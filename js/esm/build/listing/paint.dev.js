@@ -404,9 +404,34 @@ const reveal = /* @__PURE__ */ __name((items) => {
     window.setTimeout(() => pending.resolve(), fade || 0);
   }));
 }, "reveal");
+const CREST_HASH = /\/theme_dimensions\/badge\/\d+\/([0-9a-f]{40})\//;
+const shareCrests = /* @__PURE__ */ __name((cards, scope = document) => {
+  const loaded = /* @__PURE__ */ new Map();
+  scope.querySelectorAll(SELECTORS.crest).forEach((image) => {
+    const hash = CREST_HASH.exec(image.src)?.[1];
+    if (hash !== void 0 && image.naturalWidth > 0 && !loaded.has(hash)) {
+      loaded.set(hash, image.src);
+    }
+  });
+  if (!loaded.size) {
+    return cards;
+  }
+  return cards.map((card) => {
+    const badges = card.badges;
+    if (!Array.isArray(badges) || !badges.length) {
+      return card;
+    }
+    const shared = badges.map((badge) => {
+      const hash = CREST_HASH.exec(badge.url)?.[1];
+      const known = hash === void 0 ? void 0 : loaded.get(hash);
+      return known === void 0 ? badge : { ...badge, url: known };
+    });
+    return { ...card, badges: shared };
+  });
+}, "shareCrests");
 const renderCards = /* @__PURE__ */ __name(async (cards) => {
   const Templates = await load("core/templates");
-  const rendered = await Promise.all(cards.map((card) => Templates.renderForPromise(CARD_TEMPLATE, card)));
+  const rendered = await Promise.all(shareCrests(cards).map((card) => Templates.renderForPromise(CARD_TEMPLATE, card)));
   if (!rendered.length) {
     return [];
   }
@@ -527,6 +552,7 @@ export {
   paintPager,
   paintView,
   renderCards,
-  restoreMore
+  restoreMore,
+  shareCrests
 };
 //# sourceMappingURL=paint.dev.js.map

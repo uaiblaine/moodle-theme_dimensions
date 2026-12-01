@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['brandheading'] = 'Brand';
+$string['cachedef_badgeurls'] = 'The address each badge picture is shown by on one page, so a picture carried by many courses is downloaded once.';
 $string['cachedef_categorybranding'] = 'The appearance of a course category on the category showcase: its layout, colours, tagline and the name of its hero image.';
 $string['cachedef_coursecategory'] = 'The category of each course, to draw the cover of a course card without an image.';
 $string['cachedef_coursecompetencyclass'] = 'The class distribution of each course\'s competencies page: how many enrolled learners are proficient, rated and counted per competency, counts only.';

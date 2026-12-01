@@ -297,7 +297,8 @@ final class course_badges_test extends \advanced_testcase {
         $kept = \theme_dimensions\local\landing\publicfiles::viewer_may_see_many($rows);
         $reference = [];
         foreach (landingfields::values_many($kept, false) as $courseid => $values) {
-            $crests = \theme_dimensions\output\category_card::crests((object) ['id' => (int) $courseid], $values);
+            // Shared, as the callback draws them: the same request and reader then hand the answer these addresses.
+            $crests = \theme_dimensions\output\category_card::crests((object) ['id' => (int) $courseid], $values, true);
             if ($crests) {
                 $reference[(int) $courseid] = $crests;
             }

@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Several applications on a landing page are one choice** (2026100655). A course whose landing page offers two to
+- **Several applications on a landing page are one choice** (2026100657). A course whose landing page offers two to
   four enrol_apply methods (a learner method and a moderator recruitment method, or two intakes) shows them as one
   choice, "Choose how to take part", above one "Request enrolment" button, instead of identical buttons with the same
   note twice. Each choice is named by the method's custom name, or by the role it grants as the course names it; the
@@ -15,6 +15,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   cell (up to three, of at most 14 characters) sit side by side over one sliding surface, the chosen method's deadline
   and places above its button; longer names, or four choices, stack, each row with a tick at its end, and the chosen
   row opens on its own deadline and places. Every motion stops for a reader who asked for reduced motion.
+- **A badge carried by many courses is downloaded once per page** (2026100656). The badge route names a picture by
+  course, so the same file uploaded to several courses was one download per card on the category showcase and on
+  block_compass's cards. Within a request each picture is now named by the address of the first course that carries
+  it (`local\landing\badgeurls`, a request cache keyed by reader and content hash), and a later page of the listing
+  reuses the address of a crest the page already loaded. Shared only where the route serves the reader every course
+  drawn: the anonymous shell and a real account's; a visitor or the guest on the logged-in shell keep one address per
+  course.
 - **A lapsed teacher is not staff of a trail** (2026100654). Behaviour change: in the calendar's Trilhas view, a
   teacher whose own enrolment in a trail's course is suspended, has ended, or sits on a disabled method no longer sees the trail through the
   editing role that enrolment left behind; the trail is shown to them as to any account (public, or with a way in). An
