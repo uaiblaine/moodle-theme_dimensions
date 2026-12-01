@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['brandheading'] = 'Marca';
+$string['cachedef_badgeurls'] = 'O endereço pelo qual cada imagem de selo aparece numa página, para que uma imagem usada por vários cursos seja baixada uma vez só.';
 $string['cachedef_categorybranding'] = 'A aparência de uma categoria de cursos na vitrine: layout, cor, chamada e o nome da imagem do hero.';
 $string['cachedef_coursecategory'] = 'A categoria de cada curso, para desenhar a capa de um card de curso sem imagem.';
 $string['cachedef_coursecompetencyclass'] = 'A distribuição da turma na página de competências de cada curso: quantos alunos inscritos são proficientes, avaliados e contados por competência, só contagens.';

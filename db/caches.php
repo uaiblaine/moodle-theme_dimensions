@@ -25,6 +25,13 @@
 defined('MOODLE_INTERNAL') || die();
 
 $definitions = [
+    // The address a request names each badge picture by, keyed by reader and content hash
+    // (local\landing\badgeurls): one download per picture on a page where many courses carry it.
+    'badgeurls' => [
+        'mode' => \core_cache\store::MODE_REQUEST,
+        'simplekeys' => true,
+        'simpledata' => true,
+    ],
     // The branding of a course category on the category showcase: its row and the names of its
     // files, keyed by category id. Viewer-independent: no count and no course name
     // (branding::CACHED_KEYS is the whole payload). An entry holds the category's resolved colour

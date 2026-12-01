@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A badge carried by many courses is downloaded once per page** (2026100656). The badge route names a picture by
+  course, so the same file uploaded to several courses was one download per card on the category showcase and on
+  block_compass's cards. Within a request each picture is now named by the address of the first course that carries
+  it (`local\landing\badgeurls`, a request cache keyed by reader and content hash), and a later page of the listing
+  reuses the address of a crest the page already loaded. Shared only where the route serves the reader every course
+  drawn: the anonymous shell and a real account's; a visitor or the guest on the logged-in shell keep one address per
+  course.
 - **A lapsed teacher is not staff of a trail** (2026100654). Behaviour change: in the calendar's Trilhas view, a
   teacher whose own enrolment in a trail's course is suspended, has ended, or sits on a disabled method no longer sees the trail through the
   editing role that enrolment left behind; the trail is shown to them as to any account (public, or with a way in). An

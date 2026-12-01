@@ -23,7 +23,7 @@
 import {LINE, LINE_DRAWN, LISTING} from '../../src/listing/events';
 import {
     markTree, paintChips, paintControls, paintCount, paintFavToggle, paintFiltersControl, paintGrid, paintGroups, paintPager,
-    paintView, renderCards,
+    paintView, renderCards, shareCrests,
 } from '../../src/listing/paint';
 import type {ListingState} from '../../src/listing/address';
 
@@ -384,5 +384,73 @@ describe('theme_dimensions/listing/paint', () => {
         mockAmdModule('core/templates', {renderForPromise: jest.fn(), appendNodeContents: append});
         expect(await renderCards([])).toEqual([]);
         expect(append).not.toHaveBeenCalled();
+    });
+});
+
+/** A content hash as the badge route spells it. */
+const HASH = 'ab'.repeat(20);
+
+/**
+ * A badge address of the theme's route, for a course and a content hash.
+ *
+ * @param {number} course The course id.
+ * @param {string} hash The content hash.
+ * @returns {string}
+ */
+const crestUrl = (course: number, hash: string = HASH): string =>
+    `https://example.com/pluginfile.php/3${course}/theme_dimensions/badge/${course}/${hash}/crest.png`;
+
+/**
+ * Put a card's crest on the page, loaded (with a natural width) or not.
+ *
+ * @param {string} src The image's address.
+ * @param {boolean} loaded Whether the image has loaded.
+ * @returns {void}
+ */
+const crestOnPage = (src: string, loaded: boolean): void => {
+    document.body.insertAdjacentHTML('beforeend', `<ul><li class="dim-card__crest"><img src="${src}" alt=""></li></ul>`);
+    const images = document.querySelectorAll<HTMLImageElement>('.dim-card__crest img');
+    Object.defineProperty(images[images.length - 1], 'naturalWidth', {value: loaded ? 56 : 0});
+};
+
+describe('theme_dimensions/listing/paint crests', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('draws a picture the document already loaded by the document\'s address', () => {
+        crestOnPage(crestUrl(4), true);
+        const [card] = shareCrests([{id: 9, badges: [{url: crestUrl(9), alt: 'own words'}]}]) as Array<Record<string, unknown>>;
+        expect(card.badges).toEqual([{url: crestUrl(4), alt: 'own words'}]);
+    });
+
+    it('keeps the card\'s own address while the picture on the page has not loaded', () => {
+        // The control: an address the route may have refused this reader never spreads.
+        crestOnPage(crestUrl(4), false);
+        const [card] = shareCrests([{id: 9, badges: [{url: crestUrl(9), alt: 'a'}]}]) as Array<Record<string, unknown>>;
+        expect(card.badges).toEqual([{url: crestUrl(9), alt: 'a'}]);
+    });
+
+    it('keeps the address of another picture and leaves a card without crests alone', () => {
+        crestOnPage(crestUrl(4), true);
+        const other = crestUrl(9, 'cd'.repeat(20));
+        const bare = {id: 10};
+        const cards = shareCrests([{id: 9, badges: [{url: other, alt: 'a'}]}, bare]) as Array<Record<string, unknown>>;
+        expect(cards[0].badges).toEqual([{url: other, alt: 'a'}]);
+        expect(cards[1]).toBe(bare);
+    });
+
+    it('renders the shared address through the card template', async() => {
+        crestOnPage(crestUrl(4), true);
+        const contexts: Array<Record<string, unknown>> = [];
+        mockAmdModule('core/templates', {
+            renderForPromise: jest.fn(async(name: string, context: Record<string, unknown>) => {
+                contexts.push(context);
+                return {html: '<article></article>', js: ''};
+            }),
+            appendNodeContents: jest.fn((element: Element, html: string) => element.insertAdjacentHTML('beforeend', html)),
+        });
+        await renderCards([{id: 9, badges: [{url: crestUrl(9), alt: 'a'}]}]);
+        expect(contexts[0].badges).toEqual([{url: crestUrl(4), alt: 'a'}]);
     });
 });
