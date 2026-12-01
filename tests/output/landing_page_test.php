@@ -1636,7 +1636,8 @@ final class landing_page_test extends \advanced_testcase {
         $html = $renderer->render_from_template('theme_dimensions/landing_page', $page);
         $this->assertStringContainsString(get_string('landing_tracksheading', 'theme_dimensions'), $html);
         $this->assertSame(2, substr_count($html, 'type="radio"'));
-        $this->assertMatchesRegularExpression('/name="instance" value="71" checked[ >]/', $html, 'The first choice is the one shown.');
+        $shown = 'The first choice is the one shown.';
+        $this->assertMatchesRegularExpression('/name="instance" value="71" checked[ >]/', $html, $shown);
         $this->assertMatchesRegularExpression('/name="instance" value="72"[ >](?!checked)/', $html);
         foreach ([71, 72] as $id) {
             $this->assertMatchesRegularExpression('/<input type="radio"[^>]*name="instance" value="' . $id . '"/', $html);
