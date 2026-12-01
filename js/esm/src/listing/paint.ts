@@ -671,19 +671,68 @@ const reveal = (items: HTMLElement[]): void => {
 };
 
 /**
+ * A badge's content hash in the theme's badge route: publicfiles::hashed_url(), `.../badge/<course>/<contenthash>/`.
+ *
+ * With slash arguments off core spells that path encoded in the query string, which this does not read: those crests
+ * keep the address their card was given.
+ */
+const CREST_HASH = /\/theme_dimensions\/badge\/\d+\/([0-9a-f]{40})\//;
+
+/** A crest of a card context, as category_card::crests() writes it. */
+type Crest = {url: string, alt: string};
+
+/**
+ * Point the crests of the cards about to be drawn at an address of the same picture the document has already loaded.
+ *
+ * The server names each picture once per answer (local\landing\badgeurls), but a later page is another answer, whose
+ * first course with that picture mints another address, and the browser keys its cache by address. Only an image that
+ * has loaded (it has a natural width) lends its address: that is the proof the route served it to this reader. Read
+ * before the grid changes, so a replace reuses the pictures it is about to remove.
+ *
+ * @param {Array} cards The card contexts.
+ * @param {ParentNode} scope Where the loaded crests are looked for.
+ * @returns {Array} The card contexts, each crest whose picture the document holds named by the document's address.
+ */
+export const shareCrests = (cards: object[], scope: ParentNode = document): object[] => {
+    const loaded = new Map<string, string>();
+    scope.querySelectorAll<HTMLImageElement>(SELECTORS.crest).forEach((image) => {
+        const hash = CREST_HASH.exec(image.src)?.[1];
+        if (hash !== undefined && image.naturalWidth > 0 && !loaded.has(hash)) {
+            loaded.set(hash, image.src);
+        }
+    });
+    if (!loaded.size) {
+        return cards;
+    }
+    return cards.map((card) => {
+        const badges = (card as {badges?: Crest[]}).badges;
+        if (!Array.isArray(badges) || !badges.length) {
+            return card;
+        }
+        const shared = badges.map((badge) => {
+            const hash = CREST_HASH.exec(badge.url)?.[1];
+            const known = hash === undefined ? undefined : loaded.get(hash);
+            return known === undefined ? badge : {...badge, url: known};
+        });
+        return {...card, badges: shared};
+    });
+};
+
+/**
  * Render the returned rows into list items, through the server's own card template.
  *
  * The items are inserted in ONE call, into a holder the caller then empties into the grid: each insertion
  * announces its node to core's filter event, and Boost's `enableTooltips()` answers every announced node with a
  * `document` keydown listener it never removes, so one insertion per card left a listener per card for the
- * rest of the page (the panel's transplant announces its holder once the same way).
+ * rest of the page (the panel's transplant announces its holder once the same way). A crest whose picture the document
+ * already loaded is drawn by that address ({@see shareCrests}).
  *
  * @param {Array} cards The card contexts.
  * @returns {Promise} Resolving to the list items, in order.
  */
 export const renderCards = async(cards: object[]): Promise<HTMLElement[]> => {
     const Templates = await load('core/templates');
-    const rendered = await Promise.all(cards.map((card) => Templates.renderForPromise(CARD_TEMPLATE, card)));
+    const rendered = await Promise.all(shareCrests(cards).map((card) => Templates.renderForPromise(CARD_TEMPLATE, card)));
     if (!rendered.length) {
         return [];
     }

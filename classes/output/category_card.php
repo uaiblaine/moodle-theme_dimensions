@@ -30,6 +30,7 @@ use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\dialogue;
+use theme_dimensions\local\landing\badgeurls;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicfiles;
 use theme_dimensions\local\landing\redirector;
@@ -583,7 +584,23 @@ class category_card implements \core\output\renderable, \core\output\templatable
      * @return array Entries of ['url' => string, 'alt' => string], in grid order, plain spelling.
      */
     private function badges(): array {
-        return self::crests($this->course, $this->values);
+        return self::crests($this->course, $this->values, self::shares_crests($this->anonymous));
+    }
+
+    /**
+     * Whether this shell's cards may name each badge picture by one address ({@see badgeurls}).
+     *
+     * Only where every card the shell draws is a course the badge route serves this reader, or a refused course
+     * would lend a dead address to a served one: the anonymous shell lists public courses alone, which the route
+     * serves to anybody; a real account's listing admits a course by the gates {@see publicfiles::viewer_may_see()}
+     * repeats. A visitor or the guest on the logged-in shell may be listed a course the route refuses them, so
+     * their cards keep one address per course.
+     *
+     * @param bool $anonymous Whether the anonymous shell is drawing.
+     * @return bool
+     */
+    public static function shares_crests(bool $anonymous): bool {
+        return $anonymous || (isloggedin() && !isguestuser());
     }
 
     /**
@@ -600,18 +617,22 @@ class category_card implements \core\output\renderable, \core\output\templatable
      * serves a visitor a public course's badge and a logged-in viewer any course they may see. Shared
      * with theme_dimensions_course_badges(), the callback other plugins' cards ask.
      *
+     * With $share, a picture another course of the request already named keeps that course's address
+     * ({@see badgeurls}), so a page downloads each picture once; the alternative text stays this course's.
+     *
      * @param \stdClass $course The course row; only its id is read.
      * @param \stdClass $values The course's landing page values ({@see landingfields::values()} shape).
+     * @param bool $share Whether the route serves this reader every course the caller draws ({@see shares_crests()}).
      * @return array Entries of ['url' => string, 'alt' => string], in grid order, plain spelling.
      */
-    public static function crests(\stdClass $course, \stdClass $values): array {
+    public static function crests(\stdClass $course, \stdClass $values, bool $share = false): array {
         if ($values->model <= 0) {
             return [];
         }
         $badges = [];
         foreach (array_slice($values->crests, 0, self::MAX_BADGES) as $file) {
             $badges[] = [
-                'url' => publicfiles::badge_url($course, $file)->out(false),
+                'url' => $share ? badgeurls::url($course, $file) : publicfiles::badge_url($course, $file)->out(false),
                 'alt' => publicfiles::badge_alt($file->get_filename()),
             ];
         }

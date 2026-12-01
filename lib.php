@@ -686,9 +686,11 @@ function theme_dimensions_course_badges(array $courseids): array {
     $kept = \theme_dimensions\local\landing\publicfiles::viewer_may_see_many($courses);
     $values = \theme_dimensions\local\landingfields::values_many($kept, false);
     foreach ($values as $courseid => $coursevalues) {
+        // Shared addresses: every course kept is one the route serves this reader.
         $badges[(int) $courseid] = \theme_dimensions\output\category_card::crests(
             (object) ['id' => (int) $courseid],
-            $coursevalues
+            $coursevalues,
+            true
         );
     }
     return $badges;

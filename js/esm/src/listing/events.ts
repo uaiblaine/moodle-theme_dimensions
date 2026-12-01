@@ -124,6 +124,7 @@ export const SELECTORS = {
     nextpage: '[data-region="dim-vitrine-nextpage"]',
     card: '[data-region="dim-card"]',
     cardtitle: '[data-region="dim-card-titlelink"]',
+    crest: '.dim-card__crest img',
     search: 'input[type="search"]',
     viewbutton: '[data-action="dim-view"]',
     viewicon: '[data-region="dim-view-icon"]',
