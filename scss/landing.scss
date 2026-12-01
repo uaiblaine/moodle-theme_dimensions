@@ -890,7 +890,7 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
 
     .dimensions-landing__chooser--stacked .dimensions-landing__choicename {
         justify-content: flex-start;
-        padding: 0.5rem 0 0.5rem 0.875rem;
+        padding: 0.5rem 0 0.5rem 0.75rem;
         text-align: left;
     }
 
@@ -924,7 +924,7 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
     .dimensions-landing__choicemoreinner {
         min-height: 0;
         overflow: hidden;
-        padding: 0 0.875rem;
+        padding: 0 0.75rem;
 
         .dimensions-landing__offer {
             margin: 0 0 0.75rem;
