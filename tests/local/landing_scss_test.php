@@ -420,4 +420,61 @@ final class landing_scss_test extends \advanced_testcase {
             $this->assertGreaterThanOrEqual(1.25, branding::contrast($ink, $edge), "{$root}: {$edge} shows on {$ink}.");
         }
     }
+
+    /**
+     * The chooser shows the body of the checked choice, one rule per position up to the page's limit, and every body
+     * where the browser has no :has().
+     */
+    public function test_the_chooser_shows_the_checked_choice_up_to_the_pages_limit(): void {
+        $css = $this->compile('#0f6cbf');
+        $max = (new \ReflectionClassConstant(\theme_dimensions\output\landing_page::class, 'CHOICES_MAX'))->getValue();
+        $supports = strpos($css, '@supports selector(:has(a))');
+        $this->assertNotFalse($supports, 'The bodies are hidden only where :has() can show one again.');
+        $hidden = strpos($css, '.dimensions-landing__choicebody,');
+        $this->assertGreaterThan($supports, $hidden, 'No body is hidden outside the @supports block.');
+        for ($position = 1; $position <= $max + 1; $position++) {
+            $selector = '.theme_dimensions-landing .dimensions-landing__chooser:has(.dimensions-landing__choiceinput--'
+                . $position . ':checked) .dimensions-landing__choicebody--' . $position;
+            if ($position <= $max) {
+                $this->assertStringContainsString('display: block', $this->rule($css, $selector), "Position {$position}.");
+            } else {
+                $this->assertStringNotContainsString($selector, $css, 'No rule past the page\'s limit.');
+            }
+        }
+    }
+
+    /**
+     * Side by side, one surface slides to the chosen cell; stacked, the chosen row alone opens; and every motion of
+     * the choice runs only for a reader who did not ask for reduced motion.
+     */
+    public function test_the_choice_moves_only_without_reduced_motion(): void {
+        $css = $this->compile('#0f6cbf');
+        $supports = strpos($css, '@supports selector(:has(a))');
+        $this->assertNotFalse($supports);
+        $thumb = strpos($css, '.dimensions-landing__chooser--side .dimensions-landing__choicethumb');
+        $this->assertGreaterThan($supports, $thumb, 'The sliding surface is drawn only where :has() can place it.');
+        for ($position = 2; $position <= 4; $position++) {
+            $this->assertStringContainsString(
+                '--dim-landing-choice-i: ' . ($position - 1),
+                $this->rule($css, '.theme_dimensions-landing .dimensions-landing__chooser:has(.dimensions-landing__choiceinput--'
+                    . $position . ':checked)'),
+                "Position {$position}."
+            );
+        }
+        $collapsed = '.theme_dimensions-landing .dimensions-landing__chooser--stacked .dimensions-landing__choicemore';
+        $this->assertStringContainsString('grid-template-rows: 0fr', $this->rule($css, $collapsed));
+
+        $motion = strpos($css, '@media (prefers-reduced-motion: no-preference)');
+        $this->assertNotFalse($motion);
+        $movements = [
+            'transform var(--dimensions-motion-base)',
+            'grid-template-rows var(--dimensions-motion-base)',
+            'animation: dim-landing-choice-in',
+        ];
+        foreach ($movements as $moving) {
+            $at = strpos($css, $moving);
+            $this->assertNotFalse($at, "{$moving} is declared.");
+            $this->assertGreaterThan($motion, $at, "{$moving} is inside the no-preference block.");
+        }
+    }
 }
