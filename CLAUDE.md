@@ -1221,8 +1221,10 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   `landing_scss_test` measures every one of those on compiled CSS. Links and buttons are Boost Union's (`linkcolor`,
   `buttonbrandcolor`): the page sets no colour on them.
 - **A manager's way in is decided on the server, `landing_page::manage()`**: not enrolled, `is_viewing()` or
-  `moodle/course:update`, and `can_access_course()`, so an editor core keeps out gets no button that lands on the
-  enrolment page. Each condition has its gate (`landing_manage_*`).
+  `moodle/course:update`, and `local\coursestaff::enters()` (never `can_access_course()`: its two-argument form counts
+  a suspended enrolment, and its four-argument form admits a lapsed editor as a temporary guest where the guest method
+  has no password), so an editor core keeps out gets no button that lands on the enrolment page. Each condition has its
+  gate (`landing_manage_*`, `coursestaff_*`). The class report's course gate is the same predicate.
 - **The images of a public page go through the theme's own file route, whoever is looking.**
   `file_pluginfile()` dispatches on the COMPONENT IN THE URL, and its generic third-party
   branch makes no login check, while core's `course/overviewfiles` and `course/summary`

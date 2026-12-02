@@ -497,7 +497,9 @@ final class evidencelist_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         [$learner, , , $uc] = $this->learner();
-        $this->record($uc, 'evidence_coursecompleted', time() - self::DAY);
+        // The page counts back from core's clock, frozen in setUp(): the rows are dated from that clock.
+        $now = \core\di::get(\core\clock::class)->time();
+        $this->record($uc, 'evidence_coursecompleted', $now - self::DAY);
         $this->setUser($learner);
         $this->setTimezone('UTC');
 
@@ -513,8 +515,8 @@ final class evidencelist_test extends \advanced_testcase {
                     'descidentifier' => 'evidence_status_valid',
                     'desccomponent' => 'local_evidencehub',
                     'desca' => json_encode('2027-03-14'),
-                    'timecreated' => time() - (count($rows) % 20) * self::DAY,
-                    'timemodified' => time(),
+                    'timecreated' => $now - (count($rows) % 20) * self::DAY,
+                    'timemodified' => $now,
                     'usermodified' => 2,
                 ];
             }
@@ -564,9 +566,12 @@ final class evidencelist_test extends \advanced_testcase {
     public function test_rows_older_than_the_cap_are_still_counted(): void {
         $this->resetAfterTest();
         [$learner, , , $uc] = $this->learner();
-        $this->record($uc, 'evidence_coursecompleted', time() - self::DAY);
-        $this->foreign($uc, time() - self::DAY);
-        $old = time() - 1200 * self::DAY;
+        // The fold's months count back from core's clock, frozen in setUp(): the rows and the expected month key are
+        // dated from that clock, so the month the test expects is the one the page counts.
+        $now = \core\di::get(\core\clock::class)->time();
+        $this->record($uc, 'evidence_coursecompleted', $now - self::DAY);
+        $this->foreign($uc, $now - self::DAY);
+        $old = $now - 1200 * self::DAY;
         $this->foreign($uc, $old);
         $this->foreign($uc, $old - self::DAY);
         $this->foreign($uc, $old - 40 * self::DAY);
@@ -578,7 +583,7 @@ final class evidencelist_test extends \advanced_testcase {
             $folds[$fold['key']] = $fold['count'];
         }
 
-        $this->assertSame(1, $folds['local_evidencehub|' . userdate(time() - self::DAY, '%Y-%m')], 'Control: a month in range.');
+        $this->assertSame(1, $folds['local_evidencehub|' . userdate($now - self::DAY, '%Y-%m')], 'Control: a month in range.');
         $this->assertSame(3, $folds['local_evidencehub|' . evidencelist::EARLIER]);
         $this->assertCount(2, $folds);
     }

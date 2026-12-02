@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A teacher whose own enrolment has lapsed no longer reads the class report, and an editor in that state gets no
+  "Access the course" button on the landing page** (2026100658). The role a suspended or ended enrolment leaves
+  behind keeps every capability, and in a course whose guest access needs no password core let that teacher into
+  the class report (its page, its download and its three services) as a temporary guest, with every learner's
+  ratings. Both now ask for an active way into the course as staff (an active enrolment, or `moodle/course:view`),
+  with the course's visibility, before the capabilities. On the landing page, the button also stops leading a
+  suspended editor to the enrolment page when the course has no guest access.
+
 - **Several applications on a landing page are one choice** (2026100657). A course whose landing page offers two to
   four enrol_apply methods (a learner method and a moderator recruitment method, or two intakes) shows them as one
   choice, "Choose how to take part", above one "Request enrolment" button, instead of identical buttons with the same

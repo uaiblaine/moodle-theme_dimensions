@@ -1864,6 +1864,46 @@ final class landing_page_test extends \advanced_testcase {
     }
 
     /**
+     * An editor whose own enrolment is suspended gets no way in from the card, guest access closed or open.
+     *
+     * The role survives the suspension, and moodle/course:update with it. With the guest method closed the two-argument
+     * can_access_course() still counts the suspended row, so the button led to the enrolment page; with a password-less
+     * guest method core lets the editor in as a temporary guest, who manages nothing there. The control is the same
+     * editor enrolled again.
+     */
+    public function test_an_editor_whose_enrolment_lapsed_gets_no_way_in(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE);
+        $editor = self::getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $manual = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($manual, (int) $editor->id, ENROL_USER_SUSPENDED);
+        $context = \core\context\course::instance($course->id);
+        $this->setUser($editor);
+        $this->assertTrue(has_capability('moodle/course:update', $context), 'The precondition: the role survives.');
+        $this->assertTrue(can_access_course($course), 'The precondition: the suspended row still counts here.');
+
+        [$closed] = $this->export_page($course, new resolution(resolution::STATE_CLOSED));
+        $this->assertNull($closed->manage, 'Guest access closed.');
+
+        $guest = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'guest'], '*', MUST_EXIST);
+        $DB->set_field('enrol', 'password', '', ['id' => $guest->id]);
+        enrol_get_plugin('guest')->update_status($guest, ENROL_INSTANCE_ENABLED);
+        $this->setUser(null);
+        $this->setUser($editor);
+        $this->assertTrue(can_access_course($course, null, '', true), 'The precondition: core lets them in as a guest.');
+        [$open] = $this->export_page($course, new resolution(resolution::STATE_OPEN));
+        $this->assertNull($open->manage, 'Guest access open.');
+
+        enrol_get_plugin('manual')->update_user_enrol($manual, (int) $editor->id, ENROL_USER_ACTIVE);
+        $this->setUser(null);
+        $this->setUser($editor);
+        [$control] = $this->export_page($course, new resolution(resolution::STATE_OPEN));
+        $this->assertNotNull($control->manage, 'The control: the editor, enrolled again, gets the way in.');
+    }
+
+    /**
      * An editor core keeps out of the course gets no button that would land on the enrolment page.
      *
      * The editing teacher role on the category gives moodle/course:update and no way in; granting
