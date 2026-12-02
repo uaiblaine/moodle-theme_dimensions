@@ -85,6 +85,12 @@ final class scope {
     public array $enrolments = [];
 
     /**
+     * @var array|null The categories worth offering this viewer, id => true, with every ancestor of each
+     *   ({@see offers::relevant()}); null while the rule does not apply, which offers every open category.
+     */
+    public ?array $relevant = null;
+
+    /**
      * The category ids the population statement lists: the open ones and the clamped ones.
      *
      * @return int[]
@@ -101,5 +107,18 @@ final class scope {
      */
     public function is_open(int $categoryid): bool {
         return in_array($categoryid, $this->open, true);
+    }
+
+    /**
+     * Whether a category is worth offering this viewer as an area: always, unless the rule of {@see offers} applies.
+     *
+     * It prunes what is offered and withholds nothing: a category this answers false for is still open, its
+     * courses still in the population.
+     *
+     * @param int $categoryid The category id.
+     * @return bool
+     */
+    public function is_relevant(int $categoryid): bool {
+        return $this->relevant === null || isset($this->relevant[$categoryid]);
     }
 }

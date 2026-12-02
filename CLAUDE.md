@@ -1772,6 +1772,25 @@ Server and data:
   any such cache needs the owner's sign-off in both repositories first (OD-5) [S1-S4]. The one exception is the public
   calendar's two halves (`local\calendar\publiccache`, owner 2026-11-21): a public answer has no viewer and no cohort
   term, which is what the plugin's rule is about; a viewer's answer stays uncached everywhere.
+- **The areas offered to an account can be pruned to the ones with something for it** (`local\category\offers`,
+  setting `categoryrelevantareas`, only a stored `'1'`; owner 2026-12-01). It prunes what is OFFERED (the tree, hence
+  the posters and a panel's strip, and the root's directory, through `scope::is_relevant()`) and withholds nothing:
+  the population, the search, a flat listing and the area's own address are untouched, so a chip's count can name a
+  course of an area no poster shows. A seed is an active, later or pending enrolment or a favourite (a hidden course's
+  only with `moodle/course:viewhiddencourses` in it), an offer of an OPEN category, or `moodle/category:manage` there;
+  every seed marks its stored path. Two offers are judged per viewer: enrol_coursecompleted's, for a viewer actively
+  enrolled in the course it names, and an UNLISTED course's, only when `access::filter_courses()` would name it to the
+  viewer (asked per request, only for the areas nothing else offers): its "a way in now" (guest access included) is
+  narrower than an offer here (a later window, a full course), and an area shown for a course the plugin withholds would
+  tell the viewer it exists. A hidden course is no offer (a category-level `viewhiddencourses` holder loses an area of
+  hidden courses only). A system-context manager and a visitor are never judged. Its index of what the methods offer is the
+  second cache beside the public calendar's (`categoryoffers`, owner 2026-12-01): configuration with no viewer in it,
+  matched per request against the viewer's cohorts, under a revision token the enrolment method and course events
+  and local_unlistedcourses' `course_state_updated` mint (internal false; a mint purges the index under the old
+  token), turned every hour and dropped at the first counted window to close; the enabled methods and
+  the default costs are its signature, because they change with no event. `offers::terms()` is the classifier's
+  per-method rule without the viewer's terms and with a later window counted: change both together, and
+  `offers_test::test_every_course_the_classifier_opens_has_its_area_offered` holds the direction that matters.
 
 Client and stylesheet:
 

@@ -51,6 +51,17 @@ $definitions = [
     // purged together, and Boost Union's invalidation events are listed here so that a flavour
     // edited, re-sorted or deleted is read again by every session, not only by the editor's.
     // The category of a course, for the cover of a card without an image; db/events.php deletes an entry.
+    // What the showcase's areas have on offer (local\category\offers::index()): per category, whether an enrolment
+    // method or guest access is on offer, which cohorts a restricted method admits, which courses an
+    // enrol_coursecompleted method names and which unlisted courses have an offer, plus the revision token it is kept
+    // under. Configuration only, the same for everybody, no person in it; a cohort's members and what
+    // local_unlistedcourses names to a viewer are read per request. Shared by every node: the observers of
+    // db/events.php mint a new token, which every node then reads, and the index under the old one is purged.
+    'categoryoffers' => [
+        'mode' => \core_cache\store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => false,
+    ],
     'coursecategory' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,
