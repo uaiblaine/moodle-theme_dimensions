@@ -29,6 +29,7 @@ use context_course;
 use core_competency\api;
 use core_reportbuilder\local\helpers\database;
 use report_competency\output\report;
+use theme_dimensions\local\coursestaff;
 
 /**
  * Who may read the class report, which learners it lists, and which competencies it shows as columns.
@@ -102,9 +103,11 @@ final class classreport {
      * a whole class the second is asked once, as its course-level half: {@see USERVIEW} in the course context. A
      * viewer who reads learners only through per-user grants (a parent, a mentor, a plan reviewer) does not pass
      * and keeps core's one-learner page. Self-sufficient, because core's download.php calls only the site-level
-     * require_login() before the report's can_view(): the course gate is `can_access_course()` with only active
-     * enrolments, as require_login($course) would answer. The site course is no class: every user is enrolled there,
-     * so it is refused before anything is read.
+     * require_login() before the report's can_view(): the course gate is {@see coursestaff::enters()}, the course
+     * entry require_login($course) asks without its temporary guest access. A teacher whose own enrolment has lapsed
+     * keeps the role, and both capabilities with it, and a password-less guest method would let them in as a guest:
+     * the report lists every learner's ratings, a staff read. The site course is no class: every user is enrolled
+     * there, so it is refused before anything is read.
      *
      * @param context $context The report's context.
      * @return bool True when the class report may be shown.
@@ -116,7 +119,7 @@ final class classreport {
         if ((int) $context->instanceid === (int) SITEID) {
             return false;
         }
-        if (!can_access_course(get_course((int) $context->instanceid), null, '', true)) {
+        if (!coursestaff::enters(get_course((int) $context->instanceid))) {
             return false;
         }
         if (!has_any_capability(self::COURSEVIEW, $context)) {

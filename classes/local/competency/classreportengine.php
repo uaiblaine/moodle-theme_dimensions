@@ -28,6 +28,7 @@ use context_course;
 use core_competency\api;
 use core_reportbuilder\exception\report_access_exception;
 use core_reportbuilder\local\report\filter;
+use theme_dimensions\local\coursestaff;
 use theme_dimensions\reportbuilder\local\filters\rating;
 use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
 use theme_dimensions\reportbuilder\local\systemreports\class_ratings_table;
@@ -70,9 +71,10 @@ final class classreportengine {
     /**
      * The course a client names, after the class report's whole access rule; one refusal for every miss.
      *
-     * In order: the course from the id, with one refusal for an id nobody holds and a course the caller cannot enter
-     * (so an id answers nothing about whether it exists); validate_context() on the course's context; guests refused;
-     * competencies enabled; {@see classreport::may_view()}. The report built afterwards asks its can_view() again.
+     * In order: guests refused; the course from the id, with one refusal for an id nobody holds and a course the
+     * caller cannot enter as staff ({@see coursestaff::enters()}: no temporary guest access), so an id answers nothing
+     * about whether it exists; validate_context() on the course's context; competencies enabled;
+     * {@see classreport::may_view()}. The report built afterwards asks its can_view() again.
      *
      * @param int $courseid The course.
      * @return context_course The course's context.
@@ -83,15 +85,17 @@ final class classreportengine {
     public static function locate(int $courseid): context_course {
         global $DB;
 
+        // The guest first, before any course is looked up: it never enters a course as staff, so later it would be
+        // told apart only by the course rule, and the guest account is refused whatever course it names.
+        if (isguestuser()) {
+            throw new \moodle_exception('noguest');
+        }
         $course = $courseid > 0 ? $DB->get_record('course', ['id' => $courseid]) : false;
-        if (!$course || !can_access_course($course, null, '', true)) {
+        if (!$course || !coursestaff::enters($course)) {
             throw new report_access_exception();
         }
         $context = context_course::instance((int) $course->id);
         \core_external\external_api::validate_context($context);
-        if (isguestuser()) {
-            throw new \moodle_exception('noguest');
-        }
         api::require_enabled();
         if (!classreport::may_view($context)) {
             throw new report_access_exception();

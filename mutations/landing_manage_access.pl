@@ -1,2 +1,2 @@
-# Offer the way in to an editor core keeps out of the course.
-s/if \(!can_access_course\(\$this->course\)\) \{/if (false) {/;
+# Offer the way in to an editor who does not enter the course as staff.
+s/if \(!\\theme_dimensions\\local\\coursestaff::enters\(\$this->course\)\) \{/if (false) {/;

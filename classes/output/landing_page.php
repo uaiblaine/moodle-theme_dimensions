@@ -545,8 +545,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      *
      * An administrator, a manager or an editor who holds no enrolment reads the card as anybody does and had no way
      * in from it. Offered to a reader who views the course without an enrolment (is_viewing(), core's
-     * moodle/course:view) or may edit it (moodle/course:update), and only where core lets them in
-     * (can_access_course()), so an editor locked out of the course gets no button that lands on the enrolment page.
+     * moodle/course:view) or may edit it (moodle/course:update), and only where they enter it as staff
+     * ({@see \theme_dimensions\local\coursestaff::enters()}): an editor core keeps out, or whose own enrolment has
+     * lapsed (the role, and moodle/course:update, survive it), gets no button that lands on the enrolment page or
+     * lets them in as a temporary guest.
      * An enrolled reader already has the card's own way in. A visitor and the guest account hold neither capability.
      *
      * @param string|null $state The state the card is drawn in (null for a held event).
@@ -560,7 +562,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         if (!is_viewing($context) && !has_capability('moodle/course:update', $context)) {
             return null;
         }
-        if (!can_access_course($this->course)) {
+        if (!\theme_dimensions\local\coursestaff::enters($this->course)) {
             return null;
         }
         $event = $this->is_event();

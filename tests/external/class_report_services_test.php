@@ -349,9 +349,11 @@ final class class_report_services_test extends \advanced_testcase {
     }
 
     /**
-     * The guest account is refused by every service even when it has entered the course through guest access and its
-     * role holds every capability the class report asks for (so the guest rule is the only one left), and stores
-     * nothing.
+     * The guest account is refused by every service, by its own rule, even when it has entered the course through
+     * guest access and its role holds every capability the class report asks for, and stores nothing.
+     *
+     * The guest never enters a course as staff (core's is_viewing() refuses it whatever it holds), so the course rule
+     * would refuse it too, with another error code; the code is what tells the guest rule apart.
      *
      * @return void
      */
@@ -370,11 +372,50 @@ final class class_report_services_test extends \advanced_testcase {
         manager::reset_caches();
         // The course page first, as a visitor of it would: core grants the temporary guest access there.
         require_login($this->course, false, null, false, true);
-        $this->assertTrue(classreport::may_view($context), 'Precondition: only the guest rule refuses the guest.');
+        $this->assertTrue(has_capability(classreport::USERVIEW, $context), 'Precondition: the guest role holds it.');
+        $this->assertTrue(can_access_course($this->course, null, '', true), 'Precondition: core lets the guest in.');
         foreach ($this->services((int) $this->course->id) as $function => $args) {
             $this->assert_refused($this->call($function, $args), 'noguest', $function);
         }
         $this->assertFalse($this->has_choice(guest_user()));
+    }
+
+    /**
+     * An editing teacher whose own enrolment is suspended, in a course whose guest method has no password, is refused
+     * by every service and stores nothing; enrolled again, the same teacher is answered.
+     *
+     * The role survives the suspension, and both capabilities with it, and core lets the teacher in as a temporary
+     * guest: the convenient facts are asserted first, so the refusal is the class report's own.
+     *
+     * @return void
+     */
+    public function test_every_service_refuses_a_lapsed_teacher_let_in_as_a_guest(): void {
+        global $DB;
+        $this->class_of_three();
+        $context = context_course::instance($this->course->id);
+        $guest = $DB->get_record('enrol', ['courseid' => $this->course->id, 'enrol' => 'guest'], '*', MUST_EXIST);
+        $DB->set_field('enrol', 'password', '', ['id' => $guest->id]);
+        enrol_get_plugin('guest')->update_status($guest, ENROL_INSTANCE_ENABLED);
+        $manual = $DB->get_record('enrol', ['courseid' => $this->course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($manual, (int) $this->editor->id, ENROL_USER_SUSPENDED);
+
+        $this->as_user($this->editor);
+        $this->assertTrue(has_capability(classreport::USERVIEW, $context), 'Precondition: the role survives.');
+        $this->assertTrue(has_any_capability(classreport::COURSEVIEW, $context), 'Precondition: the role survives.');
+        $this->assertTrue(can_access_course($this->course, null, '', true), 'Precondition: core lets them in as a guest.');
+        $this->assertFalse(classreport::may_view($context));
+        foreach ($this->services((int) $this->course->id) as $function => $args) {
+            $this->assert_refused($this->call($function, $args), 'errorreportview', $function);
+        }
+        $this->assertFalse($this->has_choice($this->editor), 'A refused teacher stores nothing.');
+
+        enrol_get_plugin('manual')->update_user_enrol($manual, (int) $this->editor->id, ENROL_USER_ACTIVE);
+        $this->setUser(null);
+        $this->as_user($this->editor);
+        foreach ($this->services((int) $this->course->id) as $function => $args) {
+            $this->answer($function, $args);
+        }
+        $this->assertTrue($this->has_choice($this->editor), 'The control: the teacher, enrolled again, stored a choice.');
     }
 
     /**
