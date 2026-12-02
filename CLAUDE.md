@@ -1958,8 +1958,8 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   The popover's actions are keyed per event, because jQuery caches the markers core's `registerRemove()` reads.
 - **R1: the owner's review** (PROPOSAL sections 27-28). No page links a view of core's calendar (no classic marker, no
   session flag): `coreview::target()` sends every `/calendar/view.php` request of a real account, a course calendar
-  with its course's category through `coreview::course_category()` (core's `can_access_course()`, so the redirect names
-  no category of a course the reader cannot open). `/calendar/export_execute.php` is answered by `local\calendar\ical`,
+  with its course's category through `coreview::course_category()` (`local\coursestaff::enters()`, so the redirect names
+  no category of a course the reader does not enter with an active enrolment or `moodle/course:view`). `/calendar/export_execute.php` is answered by `local\calendar\ical`,
   a copy of core's script kept in step by the whole-file snapshot `ical.php.export_execute.upstream`
   (`upstream::FILES`); its one change is `ical::admitted()`, over `source\core_events::admitted_categories()`, the
   range's predicate. The after_config branch serves it outside any catch: a failure must not fall back to core's feed.

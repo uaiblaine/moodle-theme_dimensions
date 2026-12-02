@@ -44,7 +44,8 @@ use theme_dimensions\local\calendar\source\core_events;
  * - the events go through {@see admitted()} before they are serialised: an event of a category the range withholds,
  *   or of a category that no longer exists, is left out. Course events are kept as the range keeps them: the range
  *   reads the viewer's own calendar courses and withholds none of them, and the feed reads the viewer's enrolled
- *   courses (and, from a course calendar, a course the viewer can access), so nothing more is withheld there;
+ *   courses (and, from a course calendar, a course the viewer enters with an active enrolment or
+ *   moodle/course:view: {@see \theme_dimensions\local\coursestaff::enters()}), so nothing more is withheld there;
  * - an empty `preset_what` or `preset_time`, on which core's script ends in a TypeError (its period and its sets are
  *   never assigned), is sent to the export page, as an unknown one is;
  * - an activity's event is checked against modinfo built once per course before the loop ({@see hidden_activity_events()}),
@@ -197,7 +198,7 @@ final class ical {
      * the token's before it runs. serve() only sends what this returns.
      *
      * @param \stdClass $user The account the token named.
-     * @param int $userid The userid parameter.
+     * @param int $userid The id modinfo is built for: the account's own ({@see feed_for_request()}).
      * @param string $what The set, one of {@see WHAT}.
      * @param string $time The period, one of {@see TIME}.
      * @param int $courseid The course of a course calendar's export, 0 or SITEID for none.
@@ -209,7 +210,7 @@ final class ical {
     }
 
     /**
-     * The account a request's credentials name, when its token is the one core issued; core's two checks, verbatim.
+     * The account a request's credentials name, when its token is the one core issued; core's two checks.
      *
      * The user id and core's token, or (the fallback of old addresses, MDL-27542) the username and the hash of the
      * password with the export salt, the username only when the request names no id. The lookups are core's; the
@@ -275,7 +276,7 @@ final class ical {
      * by the theme's rule first.
      *
      * @param \stdClass $user The account, already the session's ({@see feed_as()}).
-     * @param int $userid The userid parameter, which core hands get_fast_modinfo() as written (0 for the old addresses).
+     * @param int $userid The id get_fast_modinfo() is built for: the account's own ({@see feed_for_request()}).
      * @param string $what The set, one of {@see WHAT}.
      * @param string $time The period, one of {@see TIME}.
      * @param int $courseid The course of a course calendar's export, 0 or SITEID for none.
@@ -283,7 +284,7 @@ final class ical {
      * @throws \coding_exception When an event carries a negative duration.
      */
     public static function feed(\stdClass $user, int $userid, string $what, string $time, int $courseid): ?string {
-        global $CFG, $DB;
+        global $CFG, $DB, $USER;
 
         require_once($CFG->dirroot . '/calendar/lib.php');
         require_once($CFG->libdir . '/bennu/bennu.inc.php');
@@ -334,8 +335,10 @@ final class ical {
         if (!empty($courseid) && $courseid != SITEID) {
             $selectedcourse = $DB->get_record('course', ['id' => $courseid], 'id, visible, shortname, category');
             // The session's account (feed_as()) enters as staff would: core's can_access_course() counts a suspended or
-            // ended enrolment, and admits a non-enrolled account through a passwordless guest method.
-            $hasaccess = $selectedcourse && \theme_dimensions\local\coursestaff::enters($selectedcourse);
+            // ended enrolment, and admits a non-enrolled account through a passwordless guest method. enters() reads
+            // the session, so a call whose session is another account reads no course at all.
+            $hasaccess = $selectedcourse && (int) $USER->id === (int) $user->id
+                && \theme_dimensions\local\coursestaff::enters($selectedcourse);
 
             // Drop every other course, but keep the site, which provides the site events.
             $paramcourses = array_intersect_key($paramcourses, [SITEID => true]);
@@ -447,7 +450,7 @@ final class ical {
      * the events of several courses interleave.
      *
      * @param \stdClass[] $events The legacy events, keyed as the feed walks them.
-     * @param int $userid The userid parameter, as core's script hands it to get_fast_modinfo() (0 for an old address).
+     * @param int $userid The id get_fast_modinfo() is built for.
      * @return array The keys of the events to leave out, as keys (values true).
      */
     public static function hidden_activity_events(array $events, int $userid): array {

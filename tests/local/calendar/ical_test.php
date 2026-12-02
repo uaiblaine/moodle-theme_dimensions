@@ -428,7 +428,8 @@ final class ical_test extends \advanced_testcase {
      *
      * The convenient fact first: can_access_course() answers yes for a suspended or ended enrolment's holder and for a
      * non-enrolled account when a guest method has no password. Then the feed carries the course's event for an active
-     * enrolment and for a non-enrolled administrator, and not for the other three.
+     * enrolment and for a non-enrolled administrator, and not for the other three, nor for an account whose feed is
+     * read under another account's session.
      *
      * @return void
      */
@@ -467,6 +468,12 @@ final class ical_test extends \advanced_testcase {
             $feed = (string) ical::feed_as($user, (int) $user->id, 'all', 'recentupcoming', (int) $course->id);
             $this->assertContains($event, self::feed_ids($feed), $name . ': control.');
         }
+
+        // The feed read for the stranger while the session is the administrator's, who enters the course (the control
+        // above): the course is decided for the session, so a session that is not the account reads no course.
+        $this->as_viewer(get_admin());
+        $feed = (string) ical::feed($stranger, (int) $stranger->id, 'all', 'recentupcoming', (int) $course->id);
+        $this->assertNotContains($event, self::feed_ids($feed), 'Another account\'s session.');
     }
 
     /**
