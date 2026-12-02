@@ -31,9 +31,10 @@ use theme_dimensions\local\landing\guestaccess;
  *
  * The form posts the session key and {@see guestaccess::ENTER_PARAM} to the landing page's own
  * address, where request::handle() logs the visitor in as the guest and sends them to the
- * course. The module landingguest submits it as soon as the page loads (unless the page was
- * reached through the browser's history); the button is the same
- * submission for a browser without JavaScript. A robot fetching the address for a link preview
+ * course. On a site with autologinguests the module landingguest submits it as soon as the page
+ * loads (unless the page was reached through the browser's history); the button is the same
+ * submission for a browser without JavaScript. Without autologinguests nothing submits it: the
+ * page says so and the visitor presses the button. A robot fetching the address for a link preview
  * runs no script and submits nothing, so it reads this page's head tags - the landing page's own,
  * registered by the request - and never opens a guest session.
  *
@@ -53,12 +54,15 @@ class landing_guestentry implements \core\output\named_templatable, \core\output
      *
      * @param \stdClass $course The course record.
      * @param \core\url $action Where the form posts: the landing page's own address.
+     * @param bool $auto Whether the module submits the form on load; false when the visitor must press the button.
      */
     public function __construct(
         /** @var \stdClass The course record. */
         private readonly \stdClass $course,
         /** @var \core\url Where the form posts: the landing page's own address. */
         private readonly \core\url $action,
+        /** @var bool Whether the module submits the form on load; false when the visitor must press the button. */
+        private readonly bool $auto = true,
     ) {
     }
 
@@ -88,8 +92,13 @@ class landing_guestentry implements \core\output\named_templatable, \core\output
             'action' => $this->action->out(false),
             'field' => guestaccess::ENTER_PARAM,
             'sesskey' => sesskey(),
-            'heading' => get_string('landing_guestentryheading', self::COMPONENT, $name),
-            'message' => get_string('landing_guestentrymessage', self::COMPONENT),
+            'auto' => $this->auto,
+            'heading' => $this->auto
+                ? get_string('landing_guestentryheading', self::COMPONENT, $name)
+                : get_string('landing_guestentryheadingpress', self::COMPONENT, $name),
+            'message' => $this->auto
+                ? get_string('landing_guestentrymessage', self::COMPONENT)
+                : get_string('landing_guestentrymessagepress', self::COMPONENT),
             'button' => get_string('landing_guestentrybutton', self::COMPONENT),
         ];
     }

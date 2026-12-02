@@ -157,6 +157,63 @@ final class request_guest_test extends \advanced_testcase {
     }
 
     /**
+     * Where the guest account is reached only through the login page's button, the interstitial waits for a press.
+     *
+     * Without autologinguests the site never logs a visitor in as the guest unasked, so nothing submits the form: the
+     * module is not armed, the progress bar is not drawn, and the page says to press the visible, labelled button,
+     * which posts the same fields without JavaScript. The control is the same course and visitor on a site with
+     * autologinguests, where the module is armed and the bar drawn.
+     */
+    public function test_without_autologinguests_the_interstitial_waits_for_the_button(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        set_config('guestloginbutton', 1);
+        set_config('autologinguests', 0);
+        $course = $this->make_course();
+        $this->setUser(null);
+
+        $answer = request::handle((int) $course->id, true);
+
+        $this->assertInstanceOf(landing_guestentry::class, $answer->page);
+        $this->assertStringNotContainsString('theme_dimensions/landingguest', $this->amd_calls(), 'Nothing submits it.');
+        $html = $PAGE->get_renderer('core')->render($answer->page);
+        $this->assertStringNotContainsString('dimensions-guestentry__bar', $html, 'No progress bar for a page that waits.');
+        $this->assertStringContainsString(
+            s(get_string('landing_guestentrymessagepress', 'theme_dimensions')),
+            $html,
+            'The page says to press the button.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~<button type="submit"[^>]*>\s*' . preg_quote(s(get_string('landing_guestentrybutton', 'theme_dimensions')), '~')
+                . '\s*</button>~',
+            $html,
+            'A labelled submit button.'
+        );
+        $this->assertStringContainsString('name="sesskey" value="' . sesskey() . '"', $html);
+        $this->assertFalse(isloggedin());
+    }
+
+    /**
+     * With autologinguests the interstitial submits itself and draws its progress bar: the control of the test above.
+     */
+    public function test_with_autologinguests_the_interstitial_submits_itself(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        set_config('guestloginbutton', 0);
+        set_config('autologinguests', 1);
+        $course = $this->make_course();
+        $this->setUser(null);
+
+        $answer = request::handle((int) $course->id, true);
+
+        $this->assertInstanceOf(landing_guestentry::class, $answer->page);
+        $this->assertStringContainsString('theme_dimensions/landingguest', $this->amd_calls());
+        $html = $PAGE->get_renderer('core')->render($answer->page);
+        $this->assertStringContainsString('dimensions-guestentry__bar', $html);
+        $this->assertStringNotContainsString(s(get_string('landing_guestentrymessagepress', 'theme_dimensions')), $html);
+    }
+
+    /**
      * Where the course offers no guest entry, asking for it is the plain landing page.
      */
     public function test_the_entry_is_ignored_where_the_course_does_not_offer_it(): void {

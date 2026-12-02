@@ -59,8 +59,100 @@ final class redirector {
      */
     public const BYPASS_PARAM = 'landing';
 
+    /** @var string The standard enrolment page, as {@see script()} spells it. */
+    public const SCRIPT_ENROL = '/enrol/index.php';
+
+    /** @var string Core's course information page, as {@see script()} spells it. */
+    public const SCRIPT_INFO = '/course/info.php';
+
+    /** @var string Core's course index, a category's page, as {@see script()} spells it. */
+    public const SCRIPT_CATEGORY = '/course/index.php';
+
     /**
-     * Whether this request must be sent to the generic "not available" page.
+     * The script of a request in the one spelling the after_config callback compares: lower case, single slashes.
+     *
+     * A web server that does not merge slashes, or a file system that ignores case, runs /course//info.php or
+     * /Course/Info.php as core's page while $SCRIPT keeps the spelling of the request, which a plain comparison
+     * would wave past every ghost.
+     *
+     * @param string $script $SCRIPT as core set it.
+     * @return string The normalised script.
+     */
+    public static function script(string $script): string {
+        return (string) preg_replace('#/{2,}#', '/', strtolower($script));
+    }
+
+    /**
+     * Which course a request to a course address names, read as the script itself reads its parameters.
+     *
+     * /course/info.php reads `name` (PARAM_RAW) first and, when it is truthy, looks the course up by shortname and
+     * never reads `id`; only without a name does `id` decide. /enrol/index.php reads `id` alone. Asking anything
+     * else would ghost one course while core shows another: ?id=1&name=<unlisted> would be judged on the site.
+     * PHP's truthiness is core's own test (`if ($name)`): a name of '0' is no name.
+     *
+     * @param string $script The script, normalised by {@see script()}.
+     * @param int $id The `id` parameter, PARAM_INT, 0 when absent.
+     * @param string $name The `name` parameter, PARAM_RAW, '' when absent.
+     * @return array|null ['shortname' => string] or ['id' => int]; null when the script is no course address or names
+     *     no course.
+     */
+    public static function addressed_course(string $script, int $id, string $name): ?array {
+        if ($script === self::SCRIPT_INFO && $name) {
+            return ['shortname' => $name];
+        }
+        if ($script !== self::SCRIPT_INFO && $script !== self::SCRIPT_ENROL) {
+            return null;
+        }
+        return $id ? ['id' => $id] : null;
+    }
+
+    /**
+     * Whether a request to a course address (/enrol/index.php, /course/info.php) must be sent to the ghost page.
+     *
+     * The after_config callback's whole decision over a course address, so that it has a unit test: the course
+     * {@see addressed_course()} reads, asked of {@see is_shortname_ghosted()} or {@see is_address_ghosted()} for that
+     * script.
+     *
+     * @param string $script The script, normalised by {@see script()}.
+     * @param int $id The `id` parameter, PARAM_INT, 0 when absent.
+     * @param string $name The `name` parameter, PARAM_RAW, '' when absent.
+     * @param string|null $predicate The predicate class; tests pass a nonexistent one to pin the fail-open answer.
+     * @return bool True when the request must be ghosted.
+     */
+    public static function is_request_ghosted(string $script, int $id, string $name, ?string $predicate = null): bool {
+        $course = self::addressed_course($script, $id, $name);
+        if ($course === null) {
+            return false;
+        }
+        if (isset($course['shortname'])) {
+            return self::is_shortname_ghosted($course['shortname'], $predicate, $script);
+        }
+        return self::is_address_ghosted($course['id'], $predicate, $script);
+    }
+
+    /**
+     * Whether core answers somebody who is not logged in with the login page on this script, before it shows them
+     * anything of the course or category the request names.
+     *
+     * /enrol/index.php always does. /course/info.php and /course/index.php call require_login() only under
+     * forcelogin, and require_login() logs the visitor in as the guest instead when autologinguests is on; without
+     * forcelogin they show the page to the visitor, and with autologinguests they show it to the guest. A script this
+     * class does not know is left to core.
+     *
+     * @param string $script The script, normalised by {@see script()}; '' for none.
+     * @return bool True when core sends the visitor to the login page.
+     */
+    public static function login_answers(string $script): bool {
+        global $CFG;
+
+        if ($script === self::SCRIPT_INFO || $script === self::SCRIPT_CATEGORY) {
+            return !empty($CFG->forcelogin) && empty($CFG->autologinguests);
+        }
+        return true;
+    }
+
+    /**
+     * Whether this session's user must be sent to the generic "not available" page over a course.
      *
      * True when the course is unlisted and the current user is none of enrolled,
      * awaiting a decision on an application, staff of the course, or able to
@@ -72,10 +164,12 @@ final class redirector {
      * otherwise core's "This course is currently unavailable" error would answer a course core hides
      * where a missing id and an unlisted course get the ghost page, and tell the three apart.
      *
-     * Visitors and the guest are not ghosted: the predicate can only answer "no"
-     * for them, and ghosting would strand somebody who would be eligible once
-     * signed in. The standard pages send them through the login, and this is
-     * decided again on the way back.
+     * The guest account is asked like any account: the predicate refuses it every unlisted course, and
+     * core shows it whatever course page it opens, so it is no candidate for a login that would admit it.
+     * Somebody who is not logged in is never ghosted here: this answers the landing page and its files,
+     * which decide that visitor first by {@see publicaccess::is_public()}, and accesslib answers no
+     * capability for them under forcelogin, so {@see core_withholds()} would ghost every public course.
+     * A course address decides its visitor in {@see is_address_ghosted()}.
      *
      * Fails open when the predicate class is missing: nobody is ghosted. The
      * opposite of {@see publicaccess::is_public()} on purpose; that class says why.
@@ -85,13 +179,24 @@ final class redirector {
      * @return bool True when the request must be ghosted.
      */
     public static function is_ghosted(int $courseid, ?string $predicate = null): bool {
+        if (!isloggedin()) {
+            return false;
+        }
+        return self::withholds($courseid, $predicate ?? \local_unlistedcourses\access::class);
+    }
+
+    /**
+     * Whether the plugin or core withholds a course from the reader core would answer: {@see is_ghosted()} without its
+     * visitor rule.
+     *
+     * @param int $courseid The course id.
+     * @param string $predicate The predicate class.
+     * @return bool True when the course is withheld.
+     */
+    private static function withholds(int $courseid, string $predicate): bool {
         if ($courseid <= 0 || $courseid == SITEID) {
             return false;
         }
-        if (!isloggedin() || isguestuser()) {
-            return false;
-        }
-        $predicate = $predicate ?? \local_unlistedcourses\access::class;
         if (!class_exists($predicate)) {
             // The plugin is a declared dependency, but never fail a page over it.
             return false;
@@ -110,21 +215,44 @@ final class redirector {
      * whose category listing the user may not view while holding no active enrolment in it. A course
      * that does not exist is not withheld here: {@see is_address_ghosted()} answers for a missing id.
      *
+     * Asked of the reader core will check: the session's user, except a visitor whom require_login() is about
+     * to log in as the guest ({@see core_reader()}).
+     *
      * @param int $courseid The course.
      * @return bool True when core would refuse it.
      */
     private static function core_withholds(int $courseid): bool {
-        global $DB, $USER;
+        global $DB;
 
         $course = $DB->get_record('course', ['id' => $courseid], 'id, category, visible');
         if (!$course) {
             return false;
         }
+        $reader = self::core_reader();
         $context = \core\context\course::instance($courseid);
-        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
+        if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context, $reader)) {
             return true;
         }
-        return !\core_course_category::can_view_course_info($course) && !is_enrolled($context, $USER, '', true);
+        return !\core_course_category::can_view_course_info($course, $reader) && !is_enrolled($context, $reader, '', true);
+    }
+
+    /**
+     * The user core's checks will run as: null for the session's own, the guest account for a visitor under forcelogin
+     * and autologinguests.
+     *
+     * after_config runs before the page's require_login(), which logs such a visitor in as the guest before it asks a
+     * capability; asked as the visitor, accesslib would refuse every capability under forcelogin and a listed course
+     * would be ghosted.
+     *
+     * @return int|null The user id, or null for the session's user.
+     */
+    private static function core_reader(): ?int {
+        global $CFG;
+
+        if (!isloggedin() && !empty($CFG->forcelogin) && !empty($CFG->autologinguests) && !empty($CFG->siteguest)) {
+            return (int) $CFG->siteguest;
+        }
+        return null;
     }
 
     /**
@@ -133,26 +261,29 @@ final class redirector {
      * {@see is_ghosted()}, plus a course that does not exist: whoever would be ghosted off an unlisted course
      * is ghosted off a missing id as well, so the ghost page cannot be told apart from core's "invalid course"
      * error and an id cannot be probed for an unlisted course behind it. A missing id is ghosted only where
-     * {@see is_ghosted()} could ghost at all (logged in, not the guest, the predicate present), so a visitor
-     * and a site without the plugin still get core's answer.
+     * a course could be ghosted at all ({@see may_ghost()}), so a visitor core sends to the login page and a site
+     * without the plugin still get core's answer.
      *
      * @param int $courseid The course id from the request.
      * @param string|null $predicate The predicate class; tests pass a nonexistent one to pin the fail-open answer.
+     * @param string $script The script the request is for, normalised by {@see script()}; '' (the landing page, which
+     *     refuses its visitor itself) never ghosts a visitor.
      * @return bool True when the request must be ghosted.
      */
-    public static function is_address_ghosted(int $courseid, ?string $predicate = null): bool {
+    public static function is_address_ghosted(int $courseid, ?string $predicate = null, string $script = ''): bool {
         global $DB;
 
         if ($courseid <= 0 || $courseid == SITEID) {
             return false;
         }
-        if (!self::may_ghost($predicate ?? \local_unlistedcourses\access::class)) {
+        $predicate = $predicate ?? \local_unlistedcourses\access::class;
+        if (!self::may_ghost($predicate, $script)) {
             return false;
         }
         if (!$DB->record_exists('course', ['id' => $courseid])) {
             return true;
         }
-        return self::is_ghosted($courseid, $predicate);
+        return self::withholds($courseid, $predicate);
     }
 
     /**
@@ -163,26 +294,36 @@ final class redirector {
      *
      * @param string $shortname The shortname from the request.
      * @param string|null $predicate The predicate class; tests pass a nonexistent one to pin the fail-open answer.
+     * @param string $script The script, as {@see is_address_ghosted()} takes it.
      * @return bool True when the request must be ghosted.
      */
-    public static function is_shortname_ghosted(string $shortname, ?string $predicate = null): bool {
+    public static function is_shortname_ghosted(string $shortname, ?string $predicate = null, string $script = ''): bool {
         global $DB;
 
         $courseid = (int) $DB->get_field('course', 'id', ['shortname' => $shortname]);
         if ($courseid) {
-            return self::is_address_ghosted($courseid, $predicate);
+            return self::is_address_ghosted($courseid, $predicate, $script);
         }
-        return self::may_ghost($predicate ?? \local_unlistedcourses\access::class);
+        return self::may_ghost($predicate ?? \local_unlistedcourses\access::class, $script);
     }
 
     /**
-     * Whether anybody in this session can be ghosted: logged in, not the guest, and the predicate present.
+     * Whether anybody in this session can be ghosted on this script: the predicate present, and either logged in
+     * (the guest included) or a visitor core shows the page to ({@see login_answers()}).
+     *
+     * A visitor core sends to the login page is not ghosted: the login would admit somebody entitled, and the
+     * decision is made again on the way back. Every other visitor would read the page itself, so is answered as
+     * the guest is.
      *
      * @param string $predicate The predicate class.
+     * @param string $script The script, normalised by {@see script()}.
      * @return bool
      */
-    private static function may_ghost(string $predicate): bool {
-        return isloggedin() && !isguestuser() && class_exists($predicate);
+    private static function may_ghost(string $predicate, string $script): bool {
+        if (!class_exists($predicate)) {
+            return false;
+        }
+        return isloggedin() || !self::login_answers($script);
     }
 
     /**
@@ -194,7 +335,8 @@ final class redirector {
      * the capability to see hidden categories there). The id 0 is the top-level pseudo-category
      * and is never ghosted: it holds no row of its own, and the predicate would fail closed on it.
      *
-     * Visitors and the guest are not ghosted, for the reason {@see is_ghosted()} gives.
+     * Asked for /course/index.php, so a visitor is ghosted exactly where core shows them that page
+     * ({@see may_ghost()}); the guest account is ghosted like any account.
      *
      * Fails open when the predicate class is missing: nobody is ghosted, mirroring
      * {@see is_ghosted()} rather than {@see publicaccess::is_public()}.
@@ -207,12 +349,12 @@ final class redirector {
         if ($categoryid <= 0) {
             return false;
         }
-        if (!isloggedin() || isguestuser()) {
-            return false;
-        }
         $predicate = $predicate ?? \local_unlistedcourses\category_access::class;
         if (!class_exists($predicate)) {
             // The plugin is a declared dependency, but never fail a page over it.
+            return false;
+        }
+        if (!isloggedin() && self::login_answers(self::SCRIPT_CATEGORY)) {
             return false;
         }
         return !$predicate::is_category_discoverable($categoryid);
@@ -284,6 +426,11 @@ final class redirector {
      * those to the course, which is the better destination; only the landing page's
      * own address keeps serving enrolled users.
      *
+     * A visitor or the guest is forwarded only to a public course, asked before the course is looked
+     * up, as {@see category_page_target()} does: the landing page refuses them every other course,
+     * so a forward would only tell a model course from one without a model or from no course at all.
+     * They keep the standard page's answer instead (the login page for a visitor).
+     *
      * @param int $courseid The course id from the request.
      * @param string $action The action parameter of the request ('' when absent).
      * @param bool $bypass Whether the request asked to stay on the standard page.
@@ -293,6 +440,9 @@ final class redirector {
         global $DB, $USER;
 
         if ($bypass || $action !== '' || $courseid <= 0 || $courseid == SITEID) {
+            return null;
+        }
+        if ((!isloggedin() || isguestuser()) && !publicaccess::is_public($courseid)) {
             return null;
         }
 

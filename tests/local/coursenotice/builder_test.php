@@ -364,7 +364,9 @@ final class builder_test extends \advanced_testcase {
     }
 
     /**
-     * The notice mints the codes for an editor, once, and never for anybody else.
+     * The notice mints the codes of a public course for an editor, once, and never for anybody else.
+     *
+     * The same editor on the same course before it is public is the control that the state decides, not the role.
      *
      * @return void
      */
@@ -372,6 +374,14 @@ final class builder_test extends \advanced_testcase {
         $course = $this->course(landingfields::MODEL_COURSE);
         $this->enable_guest($course);
         $this->assertSame(0, $this->codes($course), 'Precondition: nothing minted yet.');
+
+        // Not public: even the editor's visit mints nothing, and the notice spells the pages' own addresses.
+        $this->setUser($this->member($course, 'editingteacher'));
+        $notice = $this->build($this->page($course));
+        $this->assertSame(0, $this->codes($course), 'A course that is not public gets no short address.');
+        $this->assertSame(links::page((int) $course->id)->out(false), $notice->links[builder::KEY_LANDING]['url']);
+        $this->assertSame(links::guest_page((int) $course->id)->out(false), $notice->links[builder::KEY_GUEST]['url']);
+        $this->set_course_state($course, \local_unlistedcourses\discoverability::STATE_PUBLIC);
 
         foreach (['student', 'teacher'] as $role) {
             $this->setUser($this->member($course, $role));

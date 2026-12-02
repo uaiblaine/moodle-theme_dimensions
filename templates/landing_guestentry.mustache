@@ -21,16 +21,17 @@
     of the "enter as guest" address sees for the moment it takes to enter.
 
     One form, posting the session key and the entry field to the landing page's own
-    address. The module theme_dimensions/landingguest submits it on
+    address. Where auto is set the module theme_dimensions/landingguest submits it on
     load, unless the page was reached through the browser's history; the button is the same
-    submission without JavaScript. The bar is
-    decoration and hidden from assistive technology.
+    submission without JavaScript. Without auto the visitor presses the button, and the
+    progress bar, decoration hidden from assistive technology, is not drawn.
 
     Context variables required for this template:
     * formid - Id of the form, the module's handle on it.
     * action - The landing page's own address, where the form posts.
     * field - Name of the field asking for the entry.
     * sesskey - The session key.
+    * auto - Whether the module submits the form on load.
     * heading - The sentence naming the course being opened.
     * message - The sentence saying the visitor enters as a guest.
     * button - Text of the button.
@@ -41,6 +42,7 @@
         "action": "https://example.org/theme_dimensions/landing/2",
         "field": "guestenter",
         "sesskey": "abcdef1234",
+        "auto": true,
         "heading": "Opening “Risk management in dams”…",
         "message": "You are entering as a guest.",
         "button": "Enter now"
@@ -50,7 +52,9 @@
     <div class="dimensions-guestentry__card">
         <h1 class="dimensions-guestentry__heading">{{heading}}</h1>
         <p class="dimensions-guestentry__message">{{message}}</p>
+        {{#auto}}
         <div class="dimensions-guestentry__bar" aria-hidden="true"><span></span></div>
+        {{/auto}}
         <form id="{{formid}}" class="dimensions-guestentry__form" method="post" action="{{action}}">
             <input type="hidden" name="{{field}}" value="1">
             <input type="hidden" name="sesskey" value="{{sesskey}}">

@@ -43,6 +43,11 @@ class behat_theme_dimensions extends behat_base {
      *   forwarding.
      * - 'Landing page guest entry' (course shortname): the landing page asking for the guest entry
      *   (links::guest_page()), the route or the script as links::page() is.
+     * - 'Kept standard enrolment page' (course shortname): enrol/index.php with landing=0
+     *   (redirector::standard_page()), which the theme never forwards to the landing page.
+     * - 'Course information page' (the shortname of the course whose id to send, or SITE for the site's, a bar, then
+     *   the raw `name` to send, e.g. "SITE|REST1", "OPEN1|" or "|OPEN1"): core's course/info.php with that id and
+     *   that name, either left out when empty, so a scenario can send a name beside an id.
      * - 'Activity with focus mode off' (activity name): a mod_page view carrying the support
      *   parameter, which is the only way a scenario can reach a URL built from a course module
      *   id it does not know.
@@ -91,6 +96,21 @@ class behat_theme_dimensions extends behat_base {
             case 'standard enrolment page':
                 $courseid = $DB->get_field('course', 'id', ['shortname' => $identifier], MUST_EXIST);
                 return new moodle_url('/enrol/index.php', ['id' => $courseid]);
+            case 'kept standard enrolment page':
+                $courseid = $DB->get_field('course', 'id', ['shortname' => $identifier], MUST_EXIST);
+                return \theme_dimensions\local\landing\redirector::standard_page((int) $courseid);
+            case 'course information page':
+                [$idcourse, $name] = array_pad(explode('|', $identifier, 2), 2, '');
+                $params = [];
+                if ($idcourse === 'SITE') {
+                    $params['id'] = SITEID;
+                } else if ($idcourse !== '') {
+                    $params['id'] = $DB->get_field('course', 'id', ['shortname' => $idcourse], MUST_EXIST);
+                }
+                if ($name !== '') {
+                    $params['name'] = $name;
+                }
+                return new moodle_url('/course/info.php', $params);
             case 'category showcase':
                 [$idnumber, $query] = array_pad(explode('|', $identifier, 2), 2, '');
                 $categoryid = $DB->get_field('course_categories', 'id', ['idnumber' => $idnumber], MUST_EXIST);

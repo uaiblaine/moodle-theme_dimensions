@@ -1,4 +1,3 @@
-# Ghost visitors off a course too. The predicate can only answer "no" for somebody who is not
-# logged in, so every anonymous request for an unlisted course would dead-end instead of going
-# to the login page.
-s/(if \(\$courseid <= 0 \|\| \$courseid == SITEID\) \{\n            return false;\n        \}\n)        if \(!isloggedin\(\) \|\| isguestuser\(\)\) \{\n            return false;\n        \}\n/${1}/;
+# Ask the ghost of somebody who is not logged in too: the landing page and its files would then ghost a visitor off
+# every course the predicate or core withholds from user id 0, a public course under forcelogin among them.
+s/(public static function is_ghosted\(int \$courseid, \?string \$predicate = null\): bool \{\n)        if \(!isloggedin\(\)\) \{\n            return false;\n        \}\n/${1}/;

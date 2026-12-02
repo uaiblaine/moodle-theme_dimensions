@@ -37,6 +37,16 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(links::class)]
 final class links_test extends \advanced_testcase {
     /**
+     * Forget what local_unlistedcourses memoised: PHPUnit restores the sequences, so the last test's course id is this
+     * test's, and its public answer would carry over.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        \local_unlistedcourses\discoverability::reset_caches();
+        \local_unlistedcourses\access::reset_caches();
+    }
+
+    /**
      * Leave no router built under this test's setting behind.
      */
     protected function tearDown(): void {
@@ -57,6 +67,24 @@ final class links_test extends \advanced_testcase {
         global $CFG;
         $CFG->routerconfigured = $configured;
         \core\di::reset_container();
+    }
+
+    /**
+     * A course in local_unlistedcourses' public state, the only state a short address is minted for.
+     *
+     * @return \stdClass The course.
+     */
+    private function public_course(): \stdClass {
+        $course = $this->getDataGenerator()->create_course();
+        $current = $GLOBALS['USER'];
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $course->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
+        \local_unlistedcourses\discoverability::reset_caches();
+        $this->setUser($current);
+        return $course;
     }
 
     /**
@@ -102,7 +130,7 @@ final class links_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->set_router(false);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
 
         $this->assertFalse(links::routing_enabled());
         $this->assertSame(links::page((int) $course->id)->out(false), links::share((int) $course->id)->out(false));
@@ -116,7 +144,7 @@ final class links_test extends \advanced_testcase {
         global $CFG;
         $this->resetAfterTest();
         $this->set_router(true);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
 
         $this->assertTrue(links::routing_enabled());
         $url = links::share((int) $course->id);
@@ -139,13 +167,55 @@ final class links_test extends \advanced_testcase {
     }
 
     /**
+     * A course that is not public gets no short address: share() and guest_share() answer its pages and write no row.
+     *
+     * The handler refuses a visitor the code of a course that is not public, so the code would fail whoever it is
+     * shared with. A row minted while the course was public is not spelled either. The control is the same course,
+     * made public, minting both codes.
+     */
+    public function test_share_mints_nothing_for_a_course_that_is_not_public(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->set_router(true);
+        $course = $this->getDataGenerator()->create_course();
+
+        $this->assertSame(links::page((int) $course->id)->out(false), links::share((int) $course->id)->out(false));
+        $this->assertSame(
+            links::guest_page((int) $course->id)->out(false),
+            links::guest_share((int) $course->id)->out(false)
+        );
+        $this->assertSame(0, $DB->count_records('shortlink'), 'Nothing minted.');
+
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $course->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
+        \local_unlistedcourses\discoverability::reset_caches();
+        $this->assertStringContainsString('/p/', links::share((int) $course->id)->out(false), 'Control: public, minted.');
+        $this->assertStringContainsString('/p/', links::guest_share((int) $course->id)->out(false), 'Control: both.');
+        $this->assertCount(2, $this->rows((int) $course->id));
+
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $course->id,
+            \local_unlistedcourses\discoverability::STATE_DEFAULT
+        );
+        \local_unlistedcourses\discoverability::reset_caches();
+        $this->assertSame(
+            links::page((int) $course->id)->out(false),
+            links::share((int) $course->id)->out(false),
+            'No longer public: the earlier code is not spelled.'
+        );
+    }
+
+    /**
      * Two rows left by a race spell one address: the oldest.
      */
     public function test_share_keeps_the_oldest_of_two_rows(): void {
         global $DB;
         $this->resetAfterTest();
         $this->set_router(true);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
         foreach (['batepo', 'tamebo'] as $code) {
             $DB->insert_record('shortlink', (object) [
                 'shortcode' => $code,
@@ -167,7 +237,7 @@ final class links_test extends \advanced_testcase {
     public function test_a_minted_code_resolves_through_core_to_the_page(): void {
         $this->resetAfterTest();
         $this->set_router(true);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
         links::share((int) $course->id);
         $code = links::existing_code((int) $course->id);
         $this->assertNotNull($code);
@@ -182,8 +252,8 @@ final class links_test extends \advanced_testcase {
     public function test_forget_removes_only_the_courses_rows(): void {
         $this->resetAfterTest();
         $this->set_router(true);
-        $kept = $this->getDataGenerator()->create_course();
-        $gone = $this->getDataGenerator()->create_course();
+        $kept = $this->public_course();
+        $gone = $this->public_course();
         links::share((int) $kept->id);
         links::share((int) $gone->id);
 
@@ -219,7 +289,7 @@ final class links_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->set_router(false);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
 
         $this->assertSame(links::guest_page((int) $course->id)->out(false), links::guest_share((int) $course->id)->out(false));
         $this->assertSame(0, $DB->count_records('shortlink'));
@@ -232,7 +302,7 @@ final class links_test extends \advanced_testcase {
         global $CFG;
         $this->resetAfterTest();
         $this->set_router(true);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
         $landing = links::share((int) $course->id);
         $this->assertNull(links::existing_code((int) $course->id, links::LINKTYPE_GUEST), 'share() minted only its own.');
 
@@ -258,7 +328,7 @@ final class links_test extends \advanced_testcase {
     public function test_a_minted_guest_code_resolves_through_core_to_the_guest_page(): void {
         $this->resetAfterTest();
         $this->set_router(true);
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->public_course();
         links::guest_share((int) $course->id);
         $code = links::existing_code((int) $course->id, links::LINKTYPE_GUEST);
 
@@ -272,8 +342,8 @@ final class links_test extends \advanced_testcase {
     public function test_forget_removes_both_types_and_only_the_courses_rows(): void {
         $this->resetAfterTest();
         $this->set_router(true);
-        $kept = $this->getDataGenerator()->create_course();
-        $gone = $this->getDataGenerator()->create_course();
+        $kept = $this->public_course();
+        $gone = $this->public_course();
         foreach ([$kept, $gone] as $course) {
             links::share((int) $course->id);
             links::guest_share((int) $course->id);

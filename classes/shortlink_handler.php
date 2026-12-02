@@ -25,6 +25,8 @@
 namespace theme_dimensions;
 
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\landing\publicaccess;
+use theme_dimensions\local\landing\redirector;
 
 /**
  * Resolves this theme's short codes for core's /p/{shortcode} route.
@@ -38,6 +40,12 @@ use theme_dimensions\local\landing\links;
  *
  * A code whose course is gone answers null, which the route turns into a not-found page.
  * This is the fallback behind the course deletion hook, which forgets a course's codes.
+ *
+ * So does a code the reader may not follow: a visitor or the guest one of a course that is not
+ * public, an account one of a course it would be ghosted off ({@see redirector::is_ghosted()}).
+ * The landing page would refuse them anyway, but core's route answers before it, and a redirect
+ * where an unknown code gets a 404 would tell a stranger which codes name a course. The visitor is
+ * refused before the course is looked up, as the landing page refuses them.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -59,7 +67,15 @@ class shortlink_handler implements \core\shortlink_handler_interface {
         if (!ctype_digit($identifier) || (int) $identifier <= 0) {
             return null;
         }
-        if (!$DB->record_exists('course', ['id' => (int) $identifier])) {
+        $courseid = (int) $identifier;
+        if (!isloggedin() || isguestuser()) {
+            if (!publicaccess::is_public($courseid)) {
+                return null;
+            }
+        } else if (redirector::is_ghosted($courseid)) {
+            return null;
+        }
+        if (!$DB->record_exists('course', ['id' => $courseid])) {
             return null;
         }
         if ($type === links::LINKTYPE_GUEST) {

@@ -225,11 +225,16 @@ final class links {
      * may cause one: the course form hook and the course notice both ask only on an editor's
      * request, and nothing a learner or a visitor opens calls this.
      *
+     * Only a public course has one: the handler answers a visitor's code only for a public course
+     * ({@see \theme_dimensions\shortlink_handler}), so a code of any other course would be an address
+     * that fails the people it is shared with. Any other course answers page(), with nothing minted
+     * and an earlier code left unspelled.
+     *
      * @param int $courseid The course id.
      * @return \core\url The address.
      */
     public static function share(int $courseid): \core\url {
-        if (!self::routing_enabled()) {
+        if (!self::routing_enabled() || !publicaccess::is_public($courseid)) {
             return self::page($courseid);
         }
         $code = self::existing_code($courseid) ?? self::mint($courseid, self::LINKTYPE);
@@ -243,13 +248,13 @@ final class links {
      * while the router is not configured, with nothing minted. Whether the course offers the entry
      * at all is the caller's question ({@see guestaccess::available()}): a code minted for a course
      * that later loses passwordless guest access resolves to the landing page, which then ignores the
-     * parameter.
+     * parameter. Only a public course has one, as {@see share()} says; any other answers guest_page().
      *
      * @param int $courseid The course id.
      * @return \core\url The address.
      */
     public static function guest_share(int $courseid): \core\url {
-        if (!self::routing_enabled()) {
+        if (!self::routing_enabled() || !publicaccess::is_public($courseid)) {
             return self::guest_page($courseid);
         }
         $code = self::existing_code($courseid, self::LINKTYPE_GUEST) ?? self::mint($courseid, self::LINKTYPE_GUEST);

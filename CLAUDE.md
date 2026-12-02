@@ -1300,6 +1300,11 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   fleet stacks the flag is true and copied into the PHPUnit and Behat configs; under `mdl ci` it is
   absent, so every test sets it explicitly both ways and resets the DI container afterwards, because
   the router memoises its base path when it is built.
+- **Only a public course has a short code, and the handler answers a code only to who may follow it**:
+  `links::share()` and `guest_share()` answer `page()` and `guest_page()` for any other course, minting
+  nothing, and `shortlink_handler` answers null (the 404 of an unknown code) to a visitor or the guest for
+  a course that is not public and to an account `redirector::is_ghosted()` would ghost.
+  `redirector::enrol_page_target()` forwards a visitor or the guest only for a public course too.
 - **Codes are minted in two places, both behind an editor's right**: the course form hook (an editor who
   may edit the landing page fields) and the course notice on the course home (`coursenotice\builder`,
   after its `moodle/course:update` check; gate `coursenotice_promo_cap`). Nothing a learner, a guest or a
@@ -1358,7 +1363,9 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   link previewers and prefetchers fetch the shared address, and a GET that logged in would open a guest
   session per scrape. The GET answers a 200 interstitial with the landing page's own head tags (og:url and
   canonical stay `links::page()`), whose form the module `landingguest` submits - except on a history
-  traversal, or Back from the course would bounce straight into it again. A missing or stale key is the
+  traversal, or Back from the course would bounce straight into it again, and only on a site with
+  `$CFG->autologinguests`: where the guest account is reached through the login page's button alone, the
+  module is not armed and the page asks the visitor to press its button. A missing or stale key is the
   plain landing page, never an error page. The branch sits after every guard of `request::handle()`, so an
   anonymous visitor reaches it only for a public course. **The route declares `guest` as a query
   parameter**: core's validator strips every undeclared one from the request the controller is handed.
@@ -1445,8 +1452,16 @@ facts the code rests on.
   it reads `$SCRIPT` and ends the request with `redirect()`. Its guard is the Behat scenario
   "Guessing the URL of an unlisted category reveals nothing about it", with the listed
   category beside it as the control. `redirector::is_category_ghosted()` is the unit-tested
-  half, the exact shape of `is_ghosted()`: visitors never ghosted, a missing predicate fails
-  open.
+  half: a missing predicate fails open, the guest account is ghosted like any account, and a
+  visitor is ghosted wherever core shows them the page (`redirector::login_answers()`: forcelogin
+  off, or forcelogin with autologinguests). Only a visitor core sends to the login page is spared.
+- **A course address is decided as core reads it, in `redirector::is_request_ghosted()`**: on
+  `/course/info.php` a truthy raw `name` wins and `id` is ignored (`?id=1&name=<unlisted>` once walked
+  past the ghost), and `$SCRIPT` is compared lower-cased with repeated slashes collapsed
+  (`redirector::script()`). The visitor rule is the category's, with `/enrol/index.php` always sending
+  them to the login page; `is_ghosted()` itself never ghosts a visitor, because the landing page and its
+  files ask it after their own `is_public()` refusal and accesslib answers user id 0 no capability under
+  forcelogin.
 - **`templates/core_course/category_actionbar.mustache` overrides core's to drop the category
   selector** (D9: `make_categories_list()` names every category on the site with no capability
   required). A verbatim copy of core's template FAILS the mustache lint: core's own example
@@ -1454,9 +1469,10 @@ facts the code rests on.
   rendered string, and this pipeline lints a plugin's templates while core's never are. The
   override's example carries a string; do not copy the object back.
 - **The landing page kicker keeps `alwaysreturnhidden = true` for the anonymous visitor of a public
-  course** and adds a guard for a LOGGED-IN viewer only; the plugin's `is_public()` already
-  refuses a public course under an unlisted category, so nothing reaches the visitor path that
-  it may not be told.
+  course** and adds two guards for a LOGGED-IN viewer only: the plugin's category predicate, and
+  core's `is_uservisible()`, so an enrolled student is not told the name of a hidden category above
+  the course; the plugin's `is_public()` already refuses a public course under an unlisted or hidden
+  category, so nothing reaches the visitor path that it may not be told.
 - **The spec holds about two thousand gates (1971) and a whole theme PHPUnit run is 2360 tests in
   about 25 minutes** (m503b, Moodle 5.3.1, 2026-11-13), so a full sweep is out of reach. Sweep a change
   with `mdl mutate moodle-theme_dimensions mutations/gates.conf --fast --changed <base>`, or `--only`

@@ -1420,6 +1420,12 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * name of a category they must not discover. A visitor is not asked: is_public() has
      * already refused every course under an unlisted category.
      *
+     * A logged-in viewer, the guest account included, is told the name of a hidden category only
+     * where core would show it to them (is_uservisible(): moodle/category:viewhiddencategories),
+     * since alwaysreturnhidden hands this method the hidden one too; enrolment in the course does
+     * not reveal the hidden category above it. The visitor keeps the reasoning above: a public
+     * course has no hidden category on its path.
+     *
      * @return string|null The name, or null when the category cannot be read or must not be named.
      */
     private function category_name(): ?string {
@@ -1429,6 +1435,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         }
         $loggedin = isloggedin() && !isguestuser();
         if ($loggedin && !category_access::is_category_discoverable((int) $this->course->category)) {
+            return null;
+        }
+        if (isloggedin() && !$category->is_uservisible()) {
             return null;
         }
         return format_string($category->name, true, [

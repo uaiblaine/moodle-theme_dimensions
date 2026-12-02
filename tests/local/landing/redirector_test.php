@@ -61,6 +61,17 @@ final class redirector_test extends \advanced_testcase {
     }
 
     /**
+     * Forget what local_unlistedcourses memoised, as a new request would.
+     *
+     * @return void
+     */
+    private function forget(): void {
+        \local_unlistedcourses\discoverability::reset_caches();
+        \local_unlistedcourses\access::reset_caches();
+        \local_unlistedcourses\category_access::reset_caches();
+    }
+
+    /**
      * Forget what local_unlistedcourses memoised, so the predicate reads the fixture of this test.
      *
      * @return void
@@ -174,20 +185,43 @@ final class redirector_test extends \advanced_testcase {
     }
 
     /**
-     * A model course forwards non-enrolled users (and visitors) to the landing page.
+     * A model course forwards a non-enrolled account to the landing page; a visitor and the guest only when it is public.
+     *
+     * The landing page refuses a visitor and the guest every course that is not public, so forwarding them would
+     * only tell a model course from one without a model or from no course. The refusals are the visitor and the
+     * guest on the course before it is public and on a missing id; the controls are the account forwarded in the same
+     * run and the same visitor and guest forwarded once the course is public.
      */
     public function test_model_course_forwards(): void {
+        global $DB;
         $this->resetAfterTest();
         $course = $this->create_course_with_model(landingfields::MODEL_COURSE);
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course}') + 100;
 
         $this->setUser(self::getDataGenerator()->create_user());
         $target = redirector::enrol_page_target((int) $course->id, '', false);
         $this->assertNotNull($target);
         $this->assertSame(links::page((int) $course->id)->out(false), $target->out(false));
 
-        // A visitor forwards too: the landing page owns the login round-trip.
         $this->setUser(null);
-        $this->assertNotNull(redirector::enrol_page_target((int) $course->id, '', false));
+        $this->assertNull(redirector::enrol_page_target((int) $course->id, '', false), 'A visitor: not public, not forwarded.');
+        $this->assertNull(redirector::enrol_page_target($missing, '', false), 'Nor for a missing id.');
+        $this->setGuestUser();
+        $this->assertNull(redirector::enrol_page_target((int) $course->id, '', false), 'The guest: not forwarded either.');
+
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $course->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
+        $this->forget();
+
+        $this->setUser(null);
+        $target = redirector::enrol_page_target((int) $course->id, '', false);
+        $this->assertNotNull($target, 'Control: a visitor of the public course is forwarded.');
+        $this->assertSame(links::page((int) $course->id)->out(false), $target->out(false));
+        $this->setGuestUser();
+        $this->assertNotNull(redirector::enrol_page_target((int) $course->id, '', false), 'Control: so is the guest.');
     }
 
     /**
@@ -303,52 +337,58 @@ final class redirector_test extends \advanced_testcase {
     }
 
     /**
-     * The guest account, like a visitor, is never ghosted, because ghosting would strand somebody eligible.
+     * is_ghosted() asks the guest account like any account, and never somebody who is not logged in.
      *
-     * For an account with no identity of its own the predicate can only answer "no",
-     * so a ghost here would send a user who would be admitted the moment they signed
-     * in to a dead end instead of to the login page.
+     * The guest is refused every unlisted course by the predicate and is shown whatever course page it opens, so no
+     * login would admit it: it is ghosted. The visitor keeps "not ghosted": the landing page and its files, which ask
+     * this, refuse that visitor by publicaccess::is_public() first, and under forcelogin accesslib answers them no
+     * capability, so the core half would ghost every public course. Course addresses decide their visitor apart
+     * ({@see test_a_visitor_is_ghosted_off_a_course_address_where_core_shows_them_the_page()}).
      *
-     * The course really is marked unlisted, and a logged-in outsider is ghosted off it in the
-     * same run: against a listed course the predicate answers "discoverable" for everybody, so
-     * the assertions below would keep passing after the exemption was deleted.
+     * The controls: an outsider ghosted off the same unlisted course (the mark took), and the guest not ghosted off a
+     * listed and a public course.
      *
      * @return void
      */
-    public function test_a_visitor_is_never_ghosted(): void {
+    public function test_the_guest_is_ghosted_and_a_visitor_is_not(): void {
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
 
-        $course = $generator->create_course();
+        $unlisted = $generator->create_course();
+        $listed = $generator->create_course();
+        $public = $generator->create_course();
         $this->setAdminUser();
         \local_unlistedcourses\discoverability::set_state(
-            (int) $course->id,
+            (int) $unlisted->id,
             \local_unlistedcourses\discoverability::STATE_UNLISTED
         );
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $public->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
 
-        // Control: the mark took, so the ghosting this test denies really is switched on.
+        // Control: the mark took, so the ghosting asked below really is switched on.
         $this->setUser($generator->create_user());
-        \local_unlistedcourses\access::reset_caches();
-        $this->assertTrue(redirector::is_ghosted((int) $course->id));
+        $this->forget();
+        $this->assertTrue(redirector::is_ghosted((int) $unlisted->id));
 
         $this->setGuestUser();
-        \local_unlistedcourses\access::reset_caches();
-        $this->assertFalse(redirector::is_ghosted((int) $course->id), 'A guest must not be ghosted.');
+        $this->forget();
+        $this->assertTrue(redirector::is_ghosted((int) $unlisted->id), 'The guest is ghosted off an unlisted course.');
+        $this->assertFalse(redirector::is_ghosted((int) $listed->id), 'Control: not off a listed one.');
+        $this->assertFalse(redirector::is_ghosted((int) $public->id), 'Control: nor off a public one.');
 
         $this->setUser(null);
-        \local_unlistedcourses\access::reset_caches();
-        $this->assertFalse(
-            redirector::is_ghosted((int) $course->id),
-            'Nor must somebody who is not logged in at all.'
-        );
+        $this->forget();
+        $this->assertFalse(redirector::is_ghosted((int) $unlisted->id), 'Somebody not logged in is never ghosted here.');
     }
 
     /**
      * A missing course id answers as an unlisted course does, to whoever an unlisted course would ghost.
      *
      * The ghost page and core's "invalid course" error must not tell an existing unlisted course from a missing
-     * id. The controls: a listed course is not ghosted, the unlisted one is, and a guest, a visitor and a site
-     * without the predicate still get core's answer for the missing id.
+     * id. The controls: a listed course is not ghosted, the unlisted one is, and a site without the predicate and a
+     * visitor of the landing page (no script) still get core's answer for the missing id; the guest is ghosted.
      *
      * @return void
      */
@@ -377,9 +417,10 @@ final class redirector_test extends \advanced_testcase {
         );
 
         $this->setGuestUser();
-        $this->assertFalse(redirector::is_address_ghosted($missing), 'A guest gets core\'s answer.');
+        $this->forget();
+        $this->assertTrue(redirector::is_address_ghosted($missing), 'The guest is ghosted off a missing id too.');
         $this->setUser(null);
-        $this->assertFalse(redirector::is_address_ghosted($missing), 'So does a visitor.');
+        $this->assertFalse(redirector::is_address_ghosted($missing), 'A visitor of the landing page gets its own answer.');
     }
 
     /**
@@ -510,47 +551,47 @@ final class redirector_test extends \advanced_testcase {
     }
 
     /**
-     * A visitor is never ghosted off an unlisted category either.
+     * The guest is ghosted off an unlisted category, and so is a visitor wherever core shows them the category page.
      *
-     * Not logged in means the predicate can only answer "no", so a ghost here
-     * would strand somebody who would be admitted the moment they signed in.
-     *
-     * The category really is marked unlisted, and a logged-in outsider is
-     * ghosted off it in the same run: without that control the assertions
-     * below would be made against a category nobody was ever going to be
-     * ghosted off, and would keep passing after the exemption was deleted.
+     * core's course/index.php sends a visitor to the login page only under forcelogin without autologinguests; with
+     * forcelogin off it shows them the category, and with autologinguests it logs them in as the guest first. The
+     * refusals: the guest, the visitor with forcelogin off, the visitor under forcelogin and autologinguests. The
+     * controls: an outsider ghosted in the same run (the mark took), the guest not ghosted off a listed category, and
+     * the visitor under forcelogin alone not ghosted (the login page answers them).
      *
      * @return void
      */
-    public function test_a_visitor_is_never_ghosted_off_a_category(): void {
+    public function test_the_guest_and_a_shown_visitor_are_ghosted_off_a_category(): void {
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
 
-        $category = $generator->create_category();
-        $this->setAdminUser();
-        \local_unlistedcourses\category_discoverability::set_state(
-            (int) $category->id,
-            \local_unlistedcourses\category_discoverability::STATE_UNLISTED
-        );
+        $category = (int) $generator->create_category()->id;
+        $listed = (int) $generator->create_category()->id;
+        $this->set_category_state($category, \local_unlistedcourses\category_discoverability::STATE_UNLISTED);
 
-        // Control: the mark took, so the ghosting this test denies really is switched on.
         $this->setUser($generator->create_user());
-        \local_unlistedcourses\category_access::reset_caches();
-        $this->assertTrue(redirector::is_category_ghosted((int) $category->id));
+        $this->forget();
+        $this->assertTrue(redirector::is_category_ghosted($category), 'Control: the mark took.');
 
         $this->setGuestUser();
-        \local_unlistedcourses\category_access::reset_caches();
-        $this->assertFalse(
-            redirector::is_category_ghosted((int) $category->id),
-            'A guest must not be ghosted.'
-        );
+        $this->forget();
+        $this->assertTrue(redirector::is_category_ghosted($category), 'The guest is ghosted.');
+        $this->assertFalse(redirector::is_category_ghosted($listed), 'Control: not off a listed category.');
 
         $this->setUser(null);
-        \local_unlistedcourses\category_access::reset_caches();
-        $this->assertFalse(
-            redirector::is_category_ghosted((int) $category->id),
-            'Nor must somebody who is not logged in at all.'
-        );
+        set_config('forcelogin', 0);
+        set_config('autologinguests', 0);
+        $this->forget();
+        $this->assertTrue(redirector::is_category_ghosted($category), 'Without forcelogin core shows the visitor the page.');
+        $this->assertFalse(redirector::is_category_ghosted($listed), 'Control: a listed category is not ghosted.');
+
+        set_config('forcelogin', 1);
+        $this->forget();
+        $this->assertFalse(redirector::is_category_ghosted($category), 'Control: under forcelogin the login page answers.');
+
+        set_config('autologinguests', 1);
+        $this->forget();
+        $this->assertTrue(redirector::is_category_ghosted($category), 'With autologinguests core shows it to the guest.');
     }
 
     /**
@@ -672,5 +713,162 @@ final class redirector_test extends \advanced_testcase {
             'theme_dimensions'
         );
         $this->assertNull(redirector::category_page_target($public));
+    }
+
+    /**
+     * Three courses: listed (LISTED1), unlisted (UNLISTED1) and public (PUBLIC1), the last two marked as the admin.
+     *
+     * @return array [listed, unlisted, public] course records.
+     */
+    private function three_courses(): array {
+        $generator = $this->getDataGenerator();
+        $listed = $generator->create_course(['shortname' => 'LISTED1']);
+        $unlisted = $generator->create_course(['shortname' => 'UNLISTED1']);
+        $public = $generator->create_course(['shortname' => 'PUBLIC1']);
+        $current = $GLOBALS['USER'];
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $unlisted->id,
+            \local_unlistedcourses\discoverability::STATE_UNLISTED
+        );
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $public->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
+        $this->setUser($current);
+        $this->forget();
+        return [$listed, $unlisted, $public];
+    }
+
+    /**
+     * The guest is ghosted off an unlisted course address, by id and by shortname, and off a missing one.
+     *
+     * The controls are the listed and the public course, by id and by shortname, which the guest still reaches.
+     *
+     * @return void
+     */
+    public function test_a_course_address_ghosts_the_guest(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$listed, $unlisted, $public] = $this->three_courses();
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course}') + 100;
+
+        $this->setGuestUser();
+        $this->forget();
+        foreach ([redirector::SCRIPT_INFO, redirector::SCRIPT_ENROL] as $script) {
+            $this->assertTrue(redirector::is_address_ghosted((int) $unlisted->id, null, $script), "{$script}: by id.");
+            $this->assertTrue(redirector::is_address_ghosted($missing, null, $script), "{$script}: a missing id.");
+            $this->assertFalse(redirector::is_address_ghosted((int) $listed->id, null, $script), "{$script}: control, listed.");
+            $this->assertFalse(redirector::is_address_ghosted((int) $public->id, null, $script), "{$script}: control, public.");
+        }
+        $this->assertTrue(redirector::is_shortname_ghosted('UNLISTED1', null, redirector::SCRIPT_INFO), 'By shortname.');
+        $this->assertTrue(redirector::is_shortname_ghosted('NOSUCHCOURSE', null, redirector::SCRIPT_INFO), 'An unknown one.');
+        $this->assertFalse(redirector::is_shortname_ghosted('LISTED1', null, redirector::SCRIPT_INFO), 'Control: listed.');
+        $this->assertFalse(redirector::is_shortname_ghosted('PUBLIC1', null, redirector::SCRIPT_INFO), 'Control: public.');
+    }
+
+    /**
+     * A visitor is ghosted off a course address exactly where core shows them the page instead of the login page.
+     *
+     * /enrol/index.php always sends a visitor to the login page; /course/info.php only under forcelogin without
+     * autologinguests. The refusals: info.php with forcelogin off (unlisted, missing id, unknown shortname) and info.php
+     * under forcelogin with autologinguests. The controls: the listed and the public course not ghosted in each
+     * setting (under forcelogin and autologinguests the core half is asked as the guest core will log in, so a listed
+     * course stays reachable), enrol/index.php never ghosting the visitor, and info.php under forcelogin alone not
+     * ghosting them.
+     *
+     * @return void
+     */
+    public function test_a_visitor_is_ghosted_off_a_course_address_where_core_shows_them_the_page(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$listed, $unlisted, $public] = $this->three_courses();
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course}') + 100;
+        $info = redirector::SCRIPT_INFO;
+        $enrol = redirector::SCRIPT_ENROL;
+
+        $this->setUser(null);
+        set_config('forcelogin', 0);
+        set_config('autologinguests', 0);
+        $this->forget();
+        $this->assertTrue(redirector::is_address_ghosted((int) $unlisted->id, null, $info), 'forcelogin off: unlisted.');
+        $this->assertTrue(redirector::is_address_ghosted($missing, null, $info), 'forcelogin off: a missing id.');
+        $this->assertTrue(redirector::is_shortname_ghosted('NOSUCHCOURSE', null, $info), 'forcelogin off: unknown name.');
+        $this->assertFalse(redirector::is_address_ghosted((int) $listed->id, null, $info), 'Control: listed.');
+        $this->assertFalse(redirector::is_address_ghosted((int) $public->id, null, $info), 'Control: public.');
+        $this->assertFalse(redirector::is_address_ghosted((int) $unlisted->id, null, $enrol), 'Control: enrol/index.php logs in.');
+        $this->assertFalse(redirector::is_address_ghosted($missing, null, $enrol), 'Control: enrol/index.php, missing.');
+
+        set_config('forcelogin', 1);
+        $this->forget();
+        $this->assertFalse(redirector::is_address_ghosted((int) $unlisted->id, null, $info), 'Control: forcelogin logs in.');
+        $this->assertFalse(redirector::is_address_ghosted($missing, null, $info), 'Control: forcelogin, missing.');
+
+        set_config('autologinguests', 1);
+        $this->forget();
+        $this->assertTrue(redirector::is_address_ghosted((int) $unlisted->id, null, $info), 'autologinguests: unlisted.');
+        $this->assertTrue(redirector::is_address_ghosted($missing, null, $info), 'autologinguests: a missing id.');
+        $this->assertFalse(redirector::is_address_ghosted((int) $listed->id, null, $info), 'Control: listed, asked as the guest.');
+        $this->assertFalse(redirector::is_address_ghosted((int) $public->id, null, $info), 'Control: public.');
+        $this->assertFalse(redirector::is_address_ghosted((int) $unlisted->id, null, $enrol), 'Control: enrol/index.php.');
+    }
+
+    /**
+     * The course an address names is read as core reads it: on info.php a truthy raw name wins and id is ignored.
+     *
+     * @return void
+     */
+    public function test_the_addressed_course_is_read_as_core_reads_it(): void {
+        $info = redirector::SCRIPT_INFO;
+        $enrol = redirector::SCRIPT_ENROL;
+        $this->assertSame(['shortname' => 'X1'], redirector::addressed_course($info, 1, 'X1'), 'The name wins over id 1.');
+        $this->assertSame(['shortname' => 'X1'], redirector::addressed_course($info, 5, 'X1'), 'And over any id.');
+        $this->assertSame(['shortname' => 'X1'], redirector::addressed_course($info, 0, 'X1'));
+        $this->assertSame(['id' => 5], redirector::addressed_course($info, 5, ''), 'Without a name, the id.');
+        $this->assertSame(['id' => 5], redirector::addressed_course($info, 5, '0'), 'A name of 0 is no name to core.');
+        $this->assertSame(['id' => 5], redirector::addressed_course($enrol, 5, 'X1'), 'enrol/index.php reads no name.');
+        $this->assertNull(redirector::addressed_course($enrol, 0, 'X1'));
+        $this->assertNull(redirector::addressed_course($info, 0, ''));
+        $this->assertNull(redirector::addressed_course('/course/view.php', 5, 'X1'), 'No other script.');
+    }
+
+    /**
+     * A logged-in outsider asking info.php with a listed or the site's id and an unlisted name is ghosted.
+     *
+     * The refusals are the three shapes a name smuggled past an id took: id=1 (the site, never ghosted) with an unlisted
+     * name, a listed id with an unlisted name, id=1 with a name no course has. The controls: the listed id alone and the
+     * listed name alone are not ghosted, and enrol/index.php ignores a name.
+     *
+     * @return void
+     */
+    public function test_a_course_address_request_judges_the_name_over_the_id(): void {
+        $this->resetAfterTest();
+        [$listed] = $this->three_courses();
+        $info = redirector::SCRIPT_INFO;
+        $site = (int) SITEID;
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $this->assertTrue(redirector::is_request_ghosted($info, $site, 'UNLISTED1'), 'id=1&name=unlisted.');
+        $this->assertTrue(redirector::is_request_ghosted($info, (int) $listed->id, 'UNLISTED1'), 'id=listed&name=unlisted.');
+        $this->assertTrue(redirector::is_request_ghosted($info, $site, 'NOSUCHCOURSE'), 'id=1&name=missing.');
+        $this->assertFalse(redirector::is_request_ghosted($info, (int) $listed->id, ''), 'Control: ?id=listed.');
+        $this->assertFalse(redirector::is_request_ghosted($info, 0, 'LISTED1'), 'Control: ?name=listed.');
+        $this->assertFalse(
+            redirector::is_request_ghosted(redirector::SCRIPT_ENROL, (int) $listed->id, 'UNLISTED1'),
+            'Control: enrol/index.php reads the id alone.'
+        );
+    }
+
+    /**
+     * The script is compared in one spelling: lower case, repeated slashes collapsed.
+     *
+     * @return void
+     */
+    public function test_the_script_is_normalised(): void {
+        $this->assertSame(redirector::SCRIPT_INFO, redirector::script('/Course//INFO.php'));
+        $this->assertSame(redirector::SCRIPT_ENROL, redirector::script('//enrol///index.php'));
+        $this->assertSame(redirector::SCRIPT_CATEGORY, redirector::script('/course/index.php'), 'Control: already normal.');
+        $this->assertSame('', redirector::script(''));
     }
 }

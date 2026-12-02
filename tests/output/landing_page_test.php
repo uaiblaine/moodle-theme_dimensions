@@ -870,6 +870,47 @@ final class landing_page_test extends \advanced_testcase {
     }
 
     /**
+     * The hero kicker names a hidden category only to a logged-in viewer core would show it to.
+     *
+     * The refusal: a student enrolled in a course of a hidden category (enrolment does not reveal the category, and
+     * the plugin's predicate, which knows only the unlisted state, lets it through). The controls: the administrator,
+     * who holds moodle/category:viewhiddencategories, reads the name on the same page; the same student reads it once
+     * the category is shown.
+     */
+    public function test_category_kicker_withholds_a_hidden_category_from_who_may_not_see_it(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $generator = self::getDataGenerator();
+
+        $category = $generator->create_category(['name' => 'Hidden Category', 'visible' => 0]);
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE, [
+            'category' => $category->id,
+        ]);
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $values = landingfields::values($course->id);
+        $resolution = new resolution(resolution::STATE_CLOSED);
+        $PAGE->set_url('/theme/dimensions/landing.php', ['id' => $course->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $name = function () use ($course, $values, $resolution, $renderer): ?string {
+            \local_unlistedcourses\category_access::reset_caches();
+            return (new landing_page(get_course($course->id), $values, $resolution, []))
+                ->export_for_template($renderer)->categoryname;
+        };
+
+        $this->setUser($student);
+        $this->assertNull($name(), 'The enrolled student is not told the hidden category\'s name.');
+
+        $this->setAdminUser();
+        $this->assertSame('Hidden Category', $name(), 'Control: the administrator sees hidden categories.');
+
+        \core_course_category::get($category->id)->show();
+        $this->setUser($student);
+        $this->assertSame('Hidden Category', $name(), 'Control: shown, the student reads it.');
+    }
+
+    /**
      * The hero's style attribute is a CSS context, and the template's double stash does not protect it.
      *
      * This test asserts the sink rather than a guard: it is the reason hero_image_url() refuses a

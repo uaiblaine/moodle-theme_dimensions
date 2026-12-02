@@ -1,5 +1,3 @@
-# Ghost visitors over a category too. The predicate can only answer "no" for somebody who is not
-# logged in, so every anonymous request for a category page is sent to the not-available page -
-# stranding people who would be eligible the moment they signed in, and taking the front page's
-# own category links with it.
-s/(if \(\$categoryid <= 0\) \{\n            return false;\n        \}\n)        if \(!isloggedin\(\) \|\| isguestuser\(\)\) \{\n            return false;\n        \}\n/${1}/;
+# Ghost a visitor over an unlisted category even where core sends them to the login page (forcelogin without
+# autologinguests): somebody who would be admitted the moment they signed in is stranded on the ghost page instead.
+s/if \(!isloggedin\(\) && self::login_answers\(self::SCRIPT_CATEGORY\)\) \{/if (false) {/;
