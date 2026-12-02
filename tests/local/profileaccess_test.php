@@ -232,6 +232,85 @@ final class profileaccess_test extends \advanced_testcase {
     }
 
     /**
+     * A viewer whose own enrolment in the shared course is suspended no longer shares it.
+     *
+     * The course role outlives the suspension, so the capability the old rule asked still answers yes: that is
+     * asserted first, then the refusal, then the control with the enrolment active again.
+     *
+     * @return void
+     */
+    public function test_a_viewer_with_a_suspended_enrolment_is_prevented(): void {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $viewer = $generator->create_user();
+        $subject = $generator->create_user();
+        $generator->enrol_user($viewer->id, $course->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $generator->enrol_user($subject->id, $course->id, 'student');
+        $this->setUser($viewer);
+        $context = context_course::instance($course->id);
+        $this->assertTrue(has_capability('moodle/course:viewparticipants', $context), 'Precondition: the role answers.');
+
+        $this->assertSame(core_user::VIEWPROFILE_PREVENT, profileaccess::control_view_profile($subject));
+
+        $this->activate_enrolments((int) $viewer->id, (int) $course->id);
+        $this->assertSame(
+            core_user::VIEWPROFILE_DO_NOT_PREVENT,
+            profileaccess::control_view_profile($subject),
+            'Control: the same pair with the enrolment active.'
+        );
+    }
+
+    /**
+     * A course hidden from the viewer is not shared with them; a viewer core shows hidden courses to still shares it.
+     *
+     * @return void
+     */
+    public function test_a_course_hidden_from_the_viewer_is_not_shared(): void {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['visible' => 0]);
+        $viewer = $generator->create_user();
+        $subject = $generator->create_user();
+        $generator->enrol_user($viewer->id, $course->id, 'student');
+        $generator->enrol_user($subject->id, $course->id, 'student');
+        $this->setUser($viewer);
+        $this->assertTrue(
+            has_capability('moodle/course:viewparticipants', context_course::instance($course->id)),
+            'Precondition: the role answers.'
+        );
+
+        $this->assertSame(core_user::VIEWPROFILE_PREVENT, profileaccess::control_view_profile($subject));
+
+        $teacher = $generator->create_user();
+        $generator->enrol_user($teacher->id, $course->id, 'teacher');
+        $this->setUser($teacher);
+        $this->assertSame(
+            core_user::VIEWPROFILE_DO_NOT_PREVENT,
+            profileaccess::control_view_profile($subject),
+            'Control: a teacher of the hidden course, who may see it.'
+        );
+    }
+
+    /**
+     * Make every enrolment of a user in a course active again.
+     *
+     * @param int $userid The user.
+     * @param int $courseid The course.
+     * @return void
+     */
+    private function activate_enrolments(int $userid, int $courseid): void {
+        global $DB, $USER;
+
+        $DB->execute(
+            'UPDATE {user_enrolments} SET status = :active
+              WHERE userid = :userid AND enrolid IN (SELECT id FROM {enrol} WHERE courseid = :courseid)',
+            ['active' => ENROL_USER_ACTIVE, 'userid' => $userid, 'courseid' => $courseid]
+        );
+        // The session keeps the enrolment end it read, as a request would until the next login.
+        unset($USER->enrol);
+        profileaccess::reset_caches();
+    }
+
+    /**
      * A manager keeps seeing everybody, and so does the site administrator.
      *
      * A privacy rule without a staff escape hides content from the people who administer the site

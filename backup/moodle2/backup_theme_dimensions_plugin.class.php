@@ -33,12 +33,18 @@
  * returnall). With every picture field hidden, the data rows still travel
  * (get_instance_data_for_backup() reads every field the user can view or edit,
  * the can_backup() test, and the restore maps the editable ones), but their
- * files would neither enter the archive nor leave it. So this plugin annotates
- * the customfield_picture area of the course, and records the id and shortname
- * of every picture data row, which is what the restore side
+ * files would neither enter the archive nor leave it. So this plugin records
+ * the id and shortname of every picture data row of the theme's fields, and
+ * annotates the files of each row by its id, which is what the restore side
  * ({@see restore_theme_dimensions_plugin}) needs to map the archived
  * files onto the rows core recreated. The elements are named "picture", one
  * per picture data row, the crests and the share picture alike.
+ *
+ * A row is recorded only when core would back its data up for the acting user
+ * (the handler's can_backup(): the user may view or edit the field), so the
+ * files follow the data rows core writes into the same archive, and only the
+ * rows of the theme's own fields: the files of any other picture field are
+ * core's to carry, through that field's own callbacks.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -61,25 +67,52 @@ class backup_theme_dimensions_plugin extends backup_theme_plugin {
         $pluginwrapper->add_child($pictures);
         $pictures->add_child($picture);
 
-        // The shortnames are the theme's own constants, never user input.
-        $shortnames = array_map(
-            static fn(string $shortname): string => "'" . $shortname . "'",
-            \theme_dimensions\local\landingfields::PICTURE_SHORTNAMES
-        );
-        $picture->set_source_sql(
-            "SELECT d.id, f.shortname
-               FROM {customfield_data} d
-               JOIN {customfield_field} f ON f.id = d.fieldid
-              WHERE d.instanceid = ?
-                AND d.component = 'core_course'
-                AND d.area = 'course'
-                AND f.type = '" . \theme_dimensions\local\landingfields::PICTURE_TYPE . "'
-                AND f.shortname IN (" . implode(', ', $shortnames) . ")",
-            [backup::VAR_COURSEID]
-        );
-
-        $pluginwrapper->annotate_files('customfield_picture', 'file', null);
+        $picture->set_source_array(self::picture_rows((int) $this->task->get_courseid()));
+        $picture->annotate_files('customfield_picture', 'file', 'id');
 
         return $plugin;
+    }
+
+    /**
+     * The picture rows of the theme's fields in the course that the acting user may back up.
+     *
+     * Mirrors {@see \core_customfield\handler::get_instance_data_for_backup()}: a row with an id, of a field the user
+     * may view or edit in the course (can_backup(), which is protected there, so its two terms are asked here).
+     *
+     * @param int $courseid The course backed up.
+     * @return array Rows of ['id' => data row id, 'shortname' => field shortname].
+     */
+    private static function picture_rows(int $courseid): array {
+        global $DB;
+
+        $handler = \core_course\customfield\course_handler::create();
+        $shortnames = [];
+        foreach (\theme_dimensions\local\landingfields::PICTURE_SHORTNAMES as $shortname) {
+            $field = \theme_dimensions\local\landingfields::get_field($shortname);
+            if ($field === null) {
+                continue;
+            }
+            if (!$handler->can_view($field, $courseid) && !$handler->can_edit($field, $courseid)) {
+                continue;
+            }
+            $shortnames[(int) $field->get('id')] = $shortname;
+        }
+        if (!$shortnames) {
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($shortnames), SQL_PARAMS_NAMED);
+        $records = $DB->get_records_select(
+            'customfield_data',
+            "instanceid = :courseid AND component = 'core_course' AND area = 'course' AND fieldid {$insql}",
+            $params + ['courseid' => $courseid],
+            'id',
+            'id, fieldid'
+        );
+        $rows = [];
+        foreach ($records as $record) {
+            $rows[] = ['id' => (int) $record->id, 'shortname' => $shortnames[(int) $record->fieldid]];
+        }
+        return $rows;
     }
 }

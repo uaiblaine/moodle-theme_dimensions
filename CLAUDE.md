@@ -1060,6 +1060,10 @@ keep Boost Union's list with the "New here?" card. The design record is `docs/na
   branch and both answers, and the `profilemany_*` gates hold each step; a change to `decide()`,
   `is_course_contact_of()` or `shares_a_course_with_viewer()` changes the batch in the same commit.
   The one difference is an id with no user context: PREVENT here, an exception there.
+- **A shared course counts only where the VIEWER still has an active way in** (`coursestaff::enters()`: the
+  course visible or `moodle/course:viewhiddencourses`, then `is_viewing()` or an active enrolment), on both
+  sides. `moodle/course:viewparticipants` names a role, and a suspended or ended enrolment leaves the role
+  behind; a teacher with a role and no enrolment (and no `moodle/course:view`) counts no course either.
 - **The staff escape comes first, and has its own test.** The previous piece of privacy work on
   this platform shipped a filter with no staff escape and hid a course from the people who
   administer it, the site admin included, with every unit test green. A site administrator
@@ -1275,8 +1279,13 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   itself, over `landingfields::PICTURE_SHORTNAMES`.** Core backs a picture file up only through the
   controllers of fields the acting user can view. A new picture field that is not in that list
   restores as a row with no file, silently. The archive names one `picture` element per row (there is
-  no older archive to read). Gates `backup_picture_rows`,
-  `restore_picture_rows`.
+  no older archive to read) and annotates each row's files by its data id, so a file travels only with
+  a row the archive holds. A row is archived only when the backing-up user may view or edit its field
+  (core's `can_backup()` rule); a file is attached on restore only when the restoring user may edit the
+  field (`can_edit()`: a locked badge asks `moodle/course:changelockedcustomfields`), and never over a
+  badge the course already held when the restore merges into it (the ADDING targets, which keep the
+  existing data row as core's restore of custom fields does). Gates `backup_picture_rows`,
+  `restore_picture_rows` and this PR's `sec4_*` gates.
 - **A test of a provisioned field's DEFINITION must provision the field itself.** The PHPUnit site's
   install already created every field, and `ensure_fields()` creates only the missing ones - so a
   test that reads the installed field pins the definition as it was at install, and a mutation of
@@ -1685,7 +1694,12 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   address only (`criteria::with_remembered()`); an address naming anything is read as written, so a shared link
   means the same to whoever opens it. `remembered::record()` refuses a value outside its vocabulary and `decode()`
   re-validates every read; the write is the `remember_category_state` service, not a declared preference (core's
-  preference route refuses any value its clean callback changes). `default_sort()` is per category, never per
+  preference route refuses any value its clean callback changes). **An address never writes**: a GET carries no
+  session key, so a link, an embedded image or a crawler could otherwise change what a person's next visit shows.
+  `category_listing::view()` draws the `view` parameter for that page only and stores nothing; the client stores it
+  (below). The hero's fold is a POST form with the session key for an account (`category_hero::keep_fold()`,
+  then a redirect to the same address, post-redirect-get) and a GET form, transient, for a guest or a visitor.
+  Without JavaScript the view toggle changes the page it submits and is not remembered; the fold still is. `default_sort()` is per category, never per
   person. Client: the term, the tree and the period are not remembered (`UNREMEMBERED`); every other change is,
   after a quiet, and an unchanged state is not sent again; a page drawn from the remembered state writes its address
   out in full with `replaceState` (gate `js_history_start_replaces`). The view reads address > this category's entry

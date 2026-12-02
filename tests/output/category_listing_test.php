@@ -1181,17 +1181,27 @@ final class category_listing_test extends \advanced_testcase {
     }
 
     /**
-     * The view is remembered for a person and never for the guest account; unknown values are ignored.
+     * A view named in the address is drawn for the page and stored for nobody; the stored preference is read back.
+     *
+     * The preference is written by the listing's client alone (core's preference route, a POST with the key): set
+     * here as that route sets it, it is what a page with no view in its address draws, for a person and never for
+     * the guest account. Unknown values are ignored.
      */
-    public function test_the_view_is_remembered_per_person_only(): void {
+    public function test_the_view_is_read_per_person_and_never_written_from_an_address(): void {
         $this->resetAfterTest();
         $user = self::getDataGenerator()->create_user();
         $this->setUser($user);
         $this->assertSame(category_toolbar::VIEW_CARDS, category_listing::view(''));
-        $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view(category_toolbar::VIEW_LIST));
-        $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view(''), 'Remembered.');
+        $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view(category_toolbar::VIEW_LIST), 'For this page.');
+        $this->assertNull(get_user_preferences(category_listing::PREFERENCE_VIEW, null, (int) $user->id), 'Nothing stored.');
+        $this->assertSame(category_toolbar::VIEW_CARDS, category_listing::view(''), 'Not remembered.');
+
+        set_user_preference(category_listing::PREFERENCE_VIEW, category_toolbar::VIEW_LIST);
+        $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view(''), 'Control: the stored preference.');
         $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view('bogus'), 'Ignored, the memory stands.');
-        $this->assertSame(category_toolbar::VIEW_LIST, get_user_preferences(category_listing::PREFERENCE_VIEW, null, $user));
+        $this->assertSame(category_toolbar::VIEW_CARDS, category_listing::view(category_toolbar::VIEW_CARDS), 'The address wins.');
+        $stored = get_user_preferences(category_listing::PREFERENCE_VIEW, null, (int) $user->id);
+        $this->assertSame(category_toolbar::VIEW_LIST, $stored);
 
         $this->setGuestUser();
         $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view(category_toolbar::VIEW_LIST), 'For this page.');

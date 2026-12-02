@@ -82,6 +82,9 @@ final class evidencelist {
     /** @var string The month of the fold's line for the rows older than the last month window. */
     public const EARLIER = 'earlier';
 
+    /** @var string local_unlistedcourses' per-viewer listing predicate, asked by name as profilecourses asks it. */
+    private const PREDICATE = '\\local_unlistedcourses\\access';
+
     /** @var string The shape of a calendar day the period is given in. */
     private const DAY = '/^(\d{4})-(\d{2})-(\d{2})$/';
 
@@ -298,7 +301,8 @@ final class evidencelist {
 
         if ($filters['courseid'] > 0) {
             $course = \core\context\course::instance($filters['courseid'], IGNORE_MISSING);
-            if (!$course) {
+            // A course the viewer may not discover matches nothing, the same answer as a course that does not exist.
+            if (!$course || !self::discoverable([$filters['courseid']])) {
                 return null;
             }
             $from .= ' JOIN {context} ctx ON ctx.id = e.contextid';
@@ -589,8 +593,57 @@ final class evidencelist {
     }
 
     /**
+     * The courses among these the viewer may discover: the ones a course listing would name to them.
+     *
+     * A record's course is named in the Filters panel, and a course id filters the list, to whoever reads the user's
+     * records (a mentor, a manager of the user): neither may name, nor confirm by an answer, a course the viewer could
+     * not find in a listing. So a course is kept when core shows it to the viewer listed (hidden only with
+     * moodle/course:viewhiddencourses, and {@see \core_course_category::can_view_course_info()}'s category term,
+     * unless the viewer holds an active enrolment there), and then when local_unlistedcourses' listing predicate keeps
+     * it ({@see \local_unlistedcourses\access::filter_courses()}, which keeps a course the viewer is enrolled in or
+     * works in), as {@see \theme_dimensions\local\profilecourses::replacement()} applies it to the profile's
+     * course list. Without the plugin's class only core's rule applies.
+     *
+     * @param int[] $courseids Course ids.
+     * @return \stdClass[] Course rows (id, category, fullname, visible) keyed by id, in no particular order.
+     */
+    private static function discoverable(array $courseids): array {
+        global $DB;
+
+        $courseids = array_values(array_filter($courseids, static fn(int $id): bool => $id > 0));
+        if (!$courseids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED);
+        $select = \context_helper::get_preload_record_columns_sql('ctx');
+        $rows = $DB->get_records_sql(
+            "SELECT c.id, c.category, c.fullname, c.visible, {$select}
+               FROM {course} c
+               JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :level
+              WHERE c.id {$insql}",
+            $params + ['level' => CONTEXT_COURSE]
+        );
+        $listed = [];
+        foreach ($rows as $row) {
+            \context_helper::preload_from_record($row);
+            $context = \core\context\course::instance((int) $row->id);
+            if (!$row->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
+                continue;
+            }
+            if (!\core_course_category::can_view_course_info($row) && !is_enrolled($context, null, '', true)) {
+                continue;
+            }
+            $listed[(int) $row->id] = $row;
+        }
+        if ($listed && class_exists(self::PREDICATE)) {
+            $listed = (self::PREDICATE)::filter_courses($listed);
+        }
+        return $listed;
+    }
+
+    /**
      * What the Filters panel offers: the user's competencies, the courses their records came from that the viewer may
-     * see listed, and the plans core lists to the viewer with each plan's competencies.
+     * discover ({@see discoverable()}), and the plans core lists to the viewer with each plan's competencies.
      *
      * @param int $userid The user.
      * @return array ['competencies' => list of [id, name], 'courses' => list of [id, name], 'plans' => list of
@@ -634,20 +687,14 @@ final class evidencelist {
         }
         if ($candidates) {
             [$insql, $params] = $DB->get_in_or_equal(array_keys($candidates), SQL_PARAMS_NAMED);
-            $select = \context_helper::get_preload_record_columns_sql('ctx');
-            $rows = $DB->get_records_sql(
-                "SELECT c.id, c.fullname, c.visible, {$select}
-                   FROM {course} c
-                   JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :level
-                  WHERE ctx.id {$insql}",
+            $courseids = $DB->get_fieldset_sql(
+                "SELECT ctx.instanceid
+                   FROM {context} ctx
+                  WHERE ctx.id {$insql} AND ctx.contextlevel = :level",
                 $params + ['level' => CONTEXT_COURSE]
             );
-            foreach ($rows as $row) {
-                \context_helper::preload_from_record($row);
+            foreach (self::discoverable(array_map('intval', $courseids)) as $row) {
                 $context = \core\context\course::instance((int) $row->id);
-                if (!$row->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
-                    continue;
-                }
                 $courses[] = ['id' => (int) $row->id, 'name' => plancards::plain((string) $row->fullname, $context)];
             }
         }

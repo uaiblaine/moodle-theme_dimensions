@@ -626,4 +626,70 @@ final class evidencelist_test extends \advanced_testcase {
         $expected = [['id' => (int) $plan->get('id'), 'name' => 'Cooking', 'competencyids' => [(int) $two->get('id')]]];
         $this->assertSame($expected, $facets['plans']);
     }
+
+    /**
+     * A course the viewer may not discover is neither named in the facets nor answered as a filter.
+     *
+     * A mentor reading the learner's records (moodle/competency:usercompetencyview in the learner's user context) is
+     * not offered, and gets nothing for, a course local_unlistedcourses withholds from them or one in a category core
+     * does not list to them; the listed course beside them is offered and filters. The learner, enrolled in the
+     * unlisted course, and the administrator keep it.
+     *
+     * @return void
+     */
+    public function test_a_course_the_viewer_may_not_discover_is_not_offered_nor_filtered(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+        [$learner, , , $uc] = $this->learner();
+        $generator = self::getDataGenerator();
+        $listed = $generator->create_course(['fullname' => 'Bakery']);
+        $unlisted = $generator->create_course(['fullname' => 'Secret pantry']);
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $unlisted->id,
+            \local_unlistedcourses\discoverability::STATE_UNLISTED
+        );
+        $closed = $generator->create_category();
+        $unviewable = $generator->create_course(['fullname' => 'Closed cellar', 'category' => $closed->id]);
+        assign_capability(
+            'moodle/category:viewcourselist',
+            CAP_PROHIBIT,
+            (int) $CFG->defaultuserroleid,
+            \core\context\coursecat::instance((int) $closed->id)->id,
+            true
+        );
+        $generator->enrol_user($learner->id, $unlisted->id, 'student');
+        $generator->enrol_user($learner->id, $unviewable->id, 'student');
+        $records = [];
+        foreach (['listed' => $listed, 'unlisted' => $unlisted, 'unviewable' => $unviewable] as $label => $course) {
+            $context = ['contextid' => \context_course::instance($course->id)->id];
+            $records[$label] = $this->record($uc, 'evidence_coursecompleted', self::NOON - count($records), $context);
+        }
+        $mentor = $this->viewer_with($learner, ['moodle/competency:usercompetencyview']);
+        $userid = (int) $learner->id;
+        $named = static function (int $userid): array {
+            \local_unlistedcourses\access::reset_caches();
+            \local_unlistedcourses\discoverability::reset_caches();
+            return array_column(evidencelist::facets($userid)['courses'], 'name');
+        };
+        $filtered = function (int $courseid) use ($userid): array {
+            \local_unlistedcourses\access::reset_caches();
+            return self::ids(evidencelist::page($userid, ['courseid' => $courseid]));
+        };
+
+        $this->setUser($mentor);
+        $this->assertSame(['Bakery'], $named($userid), 'The mentor is offered the listed course alone.');
+        $this->assertSame([$records['listed']], $filtered((int) $listed->id), 'Control: a listed course filters.');
+        $this->assertSame([], $filtered((int) $unlisted->id), 'The unlisted course answers nothing.');
+        $this->assertSame([], $filtered((int) $unviewable->id), 'Nor does one in a category core does not list to them.');
+        $this->assertCount(3, self::ids(evidencelist::page($userid, [])), 'The records themselves stay core\'s to show.');
+
+        $this->setUser($learner);
+        $this->assertSame(['Bakery', 'Closed cellar', 'Secret pantry'], $named($userid), 'The learner is enrolled in both.');
+        $this->assertSame([$records['unlisted']], $filtered((int) $unlisted->id));
+
+        $this->setAdminUser();
+        $this->assertSame(['Bakery', 'Closed cellar', 'Secret pantry'], $named($userid), 'Control: the administrator.');
+        $this->assertSame([$records['unviewable']], $filtered((int) $unviewable->id));
+    }
 }

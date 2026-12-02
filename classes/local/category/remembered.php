@@ -51,12 +51,13 @@ namespace theme_dimensions\local\category;
  * Only a real account remembers anything ({@see can_remember()}): the guest account's preferences
  * live in its session alone and a visitor has none, so both read and write nothing here.
  *
- * Writes come from two places: the listing's client, through the theme's web service
+ * Writes come from one place: the listing's client, through the theme's web service
  * ({@see \theme_dimensions\external\remember_category_state}), whenever the reader changes
- * the organisation, a filter or the view - "clear filters" included; and the page itself for a view
- * named in the address ({@see \theme_dimensions\output\category_listing::view()}), which is
- * how the toggle works without JavaScript. Nothing writes from an address otherwise: following a
- * link someone shared must not rewrite what the reader left the category in.
+ * the organisation, a filter or the view - "clear filters" included. Nothing writes from an
+ * address, a view named in it included ({@see \theme_dimensions\output\category_listing::view()}
+ * draws it for that page only): a GET carries no session key, and following a link someone shared
+ * must not rewrite what the reader left the category in. So without JavaScript the view toggle
+ * changes the page it submits and is not remembered.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
