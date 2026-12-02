@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landing enrolment methods</title>
+<style>
+:root {
+    --surface: #fff;
+    --surface-alt: #f8f9fa;
+    --surface-inset: #e9ecef;
+    --line: #dee2e6;
+    --control-line: #8f959e;
+    --ink: #1d2125;
+    --ink-muted: #6a737b;
+    --ink-faint: #8f959e;
+    --page: #f1f2f6;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --elev-sm: 0 1px 2px rgba(7, 0, 147, .08), 0 1px 3px rgba(7, 0, 147, .06);
+    --elev-md: 0 4px 12px rgba(7, 0, 147, .10);
+    --ok: #0f5132;
+    --ok-tint: #d1e7dd;
+    --bad: #842029;
+    --bad-tint: #f8d7da;
+    --warn: #664d03;
+    --warn-tint: #fff3cd;
+    /* Set by the script from the chosen brand colour. */
+    --brand: #f5b50d;
+    --on-brand: #fff;
+    --brand-text: #f5b50d;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 400 1rem/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.wrap { max-width: 1320px; margin: 0 auto; padding: 2rem 1rem 4rem; }
+h1 { font-size: 1.75rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.25rem; margin: 2.5rem 0 .75rem; }
+h3 { font-size: 1rem; margin: 0; }
+p.lead { color: var(--ink-muted); max-width: 70ch; margin: 0 0 1.25rem; }
+code { font-size: .875em; background: var(--surface-inset); padding: .0625rem .25rem; border-radius: 4px; }
+
+/* Controls of the mockup itself. */
+.controls {
+    display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: .75rem 1rem; box-shadow: var(--elev-sm); position: sticky; top: .5rem; z-index: 5;
+}
+.controls .group { display: flex; align-items: center; gap: .5rem; }
+.controls .group > span { font-size: .75rem; font-weight: 600; color: var(--ink-muted); }
+.seg { display: inline-flex; gap: .125rem; padding: .1875rem; border-radius: var(--radius-lg); background: var(--surface-inset); }
+.seg button {
+    height: 2rem; padding: 0 .75rem; border: 0; border-radius: var(--radius-md); background: transparent;
+    font-family: inherit; font-size: .875rem; font-weight: 500; line-height: 1; color: var(--ink-muted); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--elev-sm); }
+.seg button:focus-visible, .mk-seg input:focus-visible + span, .btn:focus-visible {
+    outline: 3px solid var(--ink); outline-offset: 2px;
+}
+input[type="color"] { width: 2rem; height: 2rem; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0; background: none; }
+
+/* The four variants. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
+.variant { display: flex; flex-direction: column; gap: .75rem; }
+.variant header { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
+.variant header .tag {
+    font-size: .75rem; font-weight: 600; padding: .125rem .375rem; border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+}
+.tag.rec { background: var(--ok-tint); color: var(--ok); border-color: #a3cfbb; }
+.tag.alt { background: var(--surface-inset); color: var(--ink); border-color: var(--line); }
+.tag.no { background: var(--bad-tint); color: var(--bad); border-color: #f1aeb5; }
+.variant .why { font-size: .875rem; color: var(--ink-muted); margin: 0; }
+.variant .why b { color: var(--ink); font-weight: 600; }
+
+/* The landing card, as theme_dimensions draws it. */
+.card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 1rem 1rem 1.25rem; box-shadow: var(--elev-sm); width: 100%; max-width: 300px;
+}
+.facts { margin: 0 0 1rem; font-size: .8125rem; }
+.facts div { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; padding: .375rem 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; font-weight: 600; }
+.cardtitle { margin: 0 0 .75rem; font-size: 1.0625rem; font-weight: 700; }
+.method { margin: .75rem 0 0; }
+.method:first-of-type { margin-top: 0; }
+.note { margin: .5rem 0 0; font-size: .8125rem; color: var(--ink-muted); }
+.offer { margin: 0 0 .5rem; font-size: .8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.eyebrow { margin: 0 0 .375rem; font-size: .75rem; font-weight: 600; color: var(--ink-muted); }
+.eyebrow.strong { font-size: .875rem; color: var(--ink); }
+.sep { border: 0; border-top: 1px solid var(--line); margin: 1rem 0 .75rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Core's .btn, with the brand colour the script sets. Radius 8 (D15). */
+.btn {
+    display: block; width: 100%; padding: .5rem .75rem; border-radius: var(--radius-md);
+    font-family: inherit; font-size: 1rem; font-weight: 400; line-height: 1.5; text-align: center; cursor: pointer;
+    border: 1px solid transparent; transition: background-color 150ms cubic-bezier(.4, 0, .2, 1), color 150ms;
+}
+.btn-primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.btn-outline-primary { background: transparent; border-color: var(--brand-text); color: var(--brand-text); }
+.btn-outline-primary:hover { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.btn-sm { padding: .25rem .5rem; font-size: .875rem; }
+/* The "Today" card keeps today's ink whatever the toggle says. */
+.card.today { --on-brand: #fff; --brand-text: var(--brand); }
+.btn-outline-secondary { background: transparent; border-color: var(--control-line); color: var(--ink); }
+.btn-outline-secondary:hover { background: var(--surface-inset); }
+.btn.inline { display: inline-flex; width: auto; align-items: center; gap: .375rem; }
+.arrow { font-size: .875em; }
+
+/* Variant C: native radios drawn as the segmented control (DS: radios are acceptable in a form). */
+.mk-seg { display: flex; gap: .125rem; padding: .1875rem; border-radius: var(--radius-lg); background: var(--surface-inset); margin: 0 0 .75rem; border: 0; }
+.mk-seg legend { padding: 0; }
+.mk-seg label { flex: 1 1 0; display: flex; position: relative; min-width: 0; }
+.mk-seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mk-seg span {
+    flex: 1; display: flex; align-items: center; justify-content: center; text-align: center;
+    min-height: 2rem; padding: .25rem .5rem; border-radius: var(--radius-md);
+    font-size: .875rem; font-weight: 500; color: var(--ink-muted); line-height: 1.2;
+}
+.mk-seg input:checked + span { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--elev-sm); }
+.mk-seg.stack { flex-direction: column; }
+
+.mgr {
+    margin: .75rem 0 0; padding: .5rem .75rem; font-size: .8125rem; border-radius: var(--radius-sm);
+    background: var(--warn-tint); color: var(--warn); border: 1px solid #ffe69c;
+}
+.mgr b { font-weight: 600; }
+
+/* Contrast panel. */
+.contrast { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 1rem; box-shadow: var(--elev-sm); }
+.pair { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+.pair .sample { flex: 0 0 10.5rem; }
+.ratio { font-variant-numeric: tabular-nums; font-size: .875rem; }
+.verdict { font-size: .75rem; font-weight: 600; padding: .125rem .375rem; border-radius: var(--radius-sm); margin-left: .25rem; }
+.verdict.pass { background: var(--ok-tint); color: var(--ok); }
+.verdict.fail { background: var(--bad-tint); color: var(--bad); }
+
+table.ladder { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--elev-sm); font-size: .875rem; }
+table.ladder th, table.ladder td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.ladder th { background: var(--surface-alt); font-weight: 600; }
+ul.plain { padding-left: 1.25rem; max-width: 85ch; }
+ul.plain li { margin: .375rem 0; }
+/* The approved choice (C side by side, C1 stacked), with motion. In the theme every rule keys on its own
+   classes, and the position rules (--i, the shown offer) are one per position up to CHOICES_MAX. */
+.chooser { --i: 0; }
+.chooser:has(.ch__cell:nth-of-type(2) .ch__input:checked) { --i: 1; }
+.chooser:has(.ch__cell:nth-of-type(3) .ch__input:checked) { --i: 2; }
+.chooser:has(.ch__cell:nth-of-type(4) .ch__input:checked) { --i: 3; }
+.ch { position: relative; display: grid; gap: .125rem; margin: 0; padding: .1875rem; border: 0;
+    border-radius: var(--radius-lg); background: var(--surface-inset); min-width: 0; }
+.ch--h { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.ch--v { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+.ch__cell { position: relative; z-index: 1; display: flex; min-width: 0; margin: 0; cursor: pointer; }
+.ch__input { position: absolute; z-index: 2; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ch__label { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.25rem;
+    padding: .375rem .75rem; border-radius: var(--radius-md); font-size: .875rem; font-weight: 500; line-height: 1.25;
+    text-align: center; overflow-wrap: anywhere; color: var(--ink-muted);
+    transition: color 150ms cubic-bezier(.4, 0, .2, 1), background-color 150ms cubic-bezier(.4, 0, .2, 1),
+        box-shadow 150ms cubic-bezier(.4, 0, .2, 1); }
+.ch__input:checked + .ch__label { color: var(--ink); font-weight: 600; }
+.ch__input:focus-visible + .ch__label { outline: 3px solid var(--ink); outline-offset: 2px; }
+.ch[data-motion="fade"] .ch__input:checked + .ch__label { background: var(--surface); box-shadow: var(--elev-sm); }
+/* Slide: one surface moves under the cells; the cells keep no ground of their own. */
+.ch__thumb { display: none; }
+.ch[data-motion="slide"] .ch__thumb { display: block; position: absolute; z-index: 0; top: .1875rem; left: .1875rem;
+    border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elev-sm);
+    transition: transform 250ms cubic-bezier(.4, 0, .2, 1); }
+.ch--h[data-motion="slide"] .ch__thumb { width: calc((100% - .375rem - (var(--n) - 1) * .125rem) / var(--n));
+    height: calc(100% - .375rem); transform: translateX(calc(var(--i) * (100% + .125rem))); }
+.ch--v[data-motion="slide"] .ch__thumb { width: calc(100% - .375rem);
+    height: calc((100% - .375rem - (var(--n) - 1) * .125rem) / var(--n)); transform: translateY(calc(var(--i) * (100% + .125rem))); }
+/* Stacked: the name at the start, the tick in its own column at the end, the same breathing room on every row. */
+.ch--v .ch__label { display: grid; grid-template-columns: minmax(0, 1fr) 1.25rem; column-gap: .75rem; align-items: center;
+    justify-content: stretch; padding: .5rem .75rem .5rem .875rem; text-align: left; }
+.ch__tick { display: grid; place-items: center; width: 1.25rem; height: 1.25rem; color: var(--ink); opacity: 0; transform: scale(.6);
+    transition: opacity 150ms cubic-bezier(.4, 0, .2, 1), transform 250ms cubic-bezier(.4, 0, .2, 1); }
+.ch__input:checked + .ch__label .ch__tick { opacity: 1; transform: none; }
+.ch__tick svg { width: .875rem; height: .875rem; }
+
+/* What the chosen method declares, one block per position, only the chosen one shown. */
+.info { display: none; margin: 0; padding: 0; list-style: none; font-size: .875rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.chooser:has(.ch__cell:nth-of-type(1) .ch__input:checked) .info--1,
+.chooser:has(.ch__cell:nth-of-type(2) .ch__input:checked) .info--2,
+.chooser:has(.ch__cell:nth-of-type(3) .ch__input:checked) .info--3,
+.chooser:has(.ch__cell:nth-of-type(4) .ch__input:checked) .info--4 { display: flex; }
+.info { flex-direction: column; gap: .375rem; }
+.info li { display: flex; align-items: center; gap: .5rem; }
+.info svg { flex: none; width: 1rem; height: 1rem; color: var(--ink-muted); }
+.info .none { color: var(--ink-muted); }
+.info__name { font-weight: 600; }
+@keyframes infoin { from { opacity: 0; transform: translateY(-.25rem); } to { opacity: 1; transform: none; } }
+
+/* O0, as built: a loose line above the button. */
+.o0 .info { margin: .75rem 0 .5rem; }
+/* O1, a tray hung under the choice, its pointer on the chosen cell. */
+.o1 .ch { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.tray { position: relative; padding: .5625rem .1875rem .1875rem; border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--surface-inset); margin-bottom: .75rem; }
+.tray__inner { position: relative; padding: .75rem .875rem; border-radius: var(--radius-md); background: var(--surface);
+    border: 1px solid var(--line); }
+.tray__pointer { position: absolute; top: -.4375rem; width: .75rem; height: .75rem; background: var(--surface);
+    border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg);
+    left: calc((var(--i) + .5) * (100% - (var(--n) - 1) * .125rem) / var(--n) + var(--i) * .125rem - .375rem);
+    transition: left 250ms cubic-bezier(.4, 0, .2, 1); }
+.o1 .ch--v + .tray .tray__pointer { display: none; }
+.o1 .ch--v + .tray .tray__inner { border-top: 3px solid var(--brand-text); }
+/* O2, inside the choice: stacked, the chosen row opens; side by side, the chosen cell is a tab over a panel. */
+.ch--grow { grid-auto-rows: auto; }
+.ch--grow .ch__thumb { display: none; }
+.ch--grow .ch__input:checked + .ch__label { background: var(--surface); box-shadow: var(--elev-sm); }
+.ch__more { grid-column: 1 / -1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows 250ms cubic-bezier(.4, 0, .2, 1); }
+.ch__more > div { overflow: hidden; }
+.ch__more .info { display: flex; padding-top: .625rem; font-weight: 400; }
+.ch__input:checked + .ch__label .ch__more { grid-template-rows: 1fr; }
+.ch--tab { row-gap: 0; padding-bottom: .1875rem; }
+.ch--tab[data-motion="slide"] .ch__thumb { height: calc(2.25rem + .1875rem); border-radius: var(--radius-md) var(--radius-md) 0 0; box-shadow: none; }
+.ch--tab[data-motion="fade"] .ch__input:checked + .ch__label { border-radius: var(--radius-md) var(--radius-md) 0 0; box-shadow: none; padding-bottom: .5625rem; }
+.ch__panel { grid-column: 1 / -1; position: relative; z-index: 1; padding: .75rem .875rem; background: var(--surface);
+    border-radius: 0 0 var(--radius-md) var(--radius-md); }
+/* O3, a summary card: the chosen name, what it declares and its button, in one frame. */
+.sumcard { padding: .875rem .875rem .875rem 1rem; margin-top: .75rem; border: 1px solid var(--line); border-radius: var(--radius-md);
+    box-shadow: inset 3px 0 0 var(--brand-text); }
+.sumcard .info { gap: .375rem; }
+.sumcard .info__name { margin-bottom: .125rem; font-size: .9375rem; }
+.sumcard .btn { margin-top: .875rem; }
+/* O4, a caption in the button. */
+.o4 .btn { margin-top: .75rem; display: flex; flex-direction: column; align-items: center; gap: .125rem; line-height: 1.3; }
+.o4 .btn .cap { display: none; font-size: .8125rem; font-weight: 400; opacity: .85; font-variant-numeric: tabular-nums; }
+.chooser:has(.ch__cell:nth-of-type(1) .ch__input:checked) .cap--1,
+.chooser:has(.ch__cell:nth-of-type(2) .ch__input:checked) .cap--2,
+.chooser:has(.ch__cell:nth-of-type(3) .ch__input:checked) .cap--3,
+.chooser:has(.ch__cell:nth-of-type(4) .ch__input:checked) .cap--4 { display: block; }
+.rule { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: .75rem 1rem;
+    font-size: .875rem; max-width: 85ch; box-shadow: var(--elev-sm); }
+.rule code { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+    .ch__label, .ch__thumb, .ch__tick, .ch__more, .tray__pointer { transition: none; }
+}
+/* A shown block plays its entrance when it starts to render: no script, and nothing under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .info, .cap { animation: infoin 250ms cubic-bezier(.4, 0, .2, 1); }
+}
+@media (max-width: 600px) {
+    .controls { position: static; }
+    .pair { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <h1>Landing page: telling enrolment methods apart</h1>
+    <p class="lead">
+        A course with two enrol_apply methods (a learner method and a moderator recruitment method, or two intakes) draws
+        two identical "Request enrolment" buttons today: the instance's name appears only on a hybrid event's tracks and
+        in a visitor's offers. Four ways to label them without long button text, and the contrast of the production
+        colour (<code>#f5b50d</code>) fixed under each.
+    </p>
+
+    <div class="controls" role="group" aria-label="Mockup controls">
+        <div class="group"><span id="lbl-scn">Course</span>
+            <div class="seg" data-control="scenario" aria-labelledby="lbl-scn">
+                <button type="button" data-value="recruit" aria-pressed="true">Student + moderator</button>
+                <button type="button" data-value="intakes" aria-pressed="false">Two intakes</button>
+                <button type="button" data-value="nameless" aria-pressed="false">Same role, no names</button>
+            </div>
+        </div>
+        <div class="group"><span id="lbl-col">Brand colour</span>
+            <div class="seg" data-control="brand" aria-labelledby="lbl-col">
+                <button type="button" data-value="#f5b50d" aria-pressed="true">Production</button>
+                <button type="button" data-value="#0f6cbf" aria-pressed="false">Moodle blue</button>
+            </div>
+            <input type="color" id="brandpick" value="#f5b50d" aria-label="Any brand colour">
+        </div>
+        <div class="group"><span id="lbl-fix">Button ink</span>
+            <div class="seg" data-control="fix" aria-labelledby="lbl-fix">
+                <button type="button" data-value="today" aria-pressed="false">Today</button>
+                <button type="button" data-value="fixed" aria-pressed="true">Proposed</button>
+            </div>
+        </div>
+        <div class="group"><span id="lbl-lang">Language</span>
+            <div class="seg" data-control="lang" aria-labelledby="lbl-lang">
+                <button type="button" data-value="pt" aria-pressed="true">pt_br</button>
+                <button type="button" data-value="en" aria-pressed="false">en</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid" id="variants"></div>
+
+    <h2>The choice, approved: motion and the chosen method's offer</h2>
+    <p class="lead">
+        C (side by side) and C1 (stacked) are approved; the server picks one by the labels' length. Both now move when
+        the choice changes, and the stacked rows keep the tick in a column of its own at the end. Below, five ways to
+        show the deadline and the places of the chosen method only, tied to the choice. Every one works without a
+        script: the theme renders each method's block and a stylesheet rule shows the chosen one, which plays its
+        entrance as it appears.
+    </p>
+    <div class="controls" role="group" aria-label="Choice controls" style="position: static">
+        <div class="group"><span id="lbl-long">Labels</span>
+            <div class="seg" data-control="longscenario" aria-labelledby="lbl-long">
+                <button type="button" data-value="roles" aria-pressed="true">Student + moderator</button>
+                <button type="button" data-value="names" aria-pressed="false">Two long names</button>
+                <button type="button" data-value="three" aria-pressed="false">Three intakes</button>
+            </div>
+        </div>
+        <div class="group"><span id="lbl-layout">Form</span>
+            <div class="seg" data-control="layout" aria-labelledby="lbl-layout">
+                <button type="button" data-value="auto" aria-pressed="true">By the rule</button>
+                <button type="button" data-value="h" aria-pressed="false">Side by side</button>
+                <button type="button" data-value="v" aria-pressed="false">Stacked</button>
+            </div>
+        </div>
+        <div class="group"><span id="lbl-motion">Motion</span>
+            <div class="seg" data-control="motion" aria-labelledby="lbl-motion">
+                <button type="button" data-value="slide" aria-pressed="true">Slide</button>
+                <button type="button" data-value="fade" aria-pressed="false">Fade</button>
+            </div>
+        </div>
+    </div>
+    <div class="grid" id="longvariants"></div>
+    <h3 style="margin: 1.5rem 0 .5rem">Which form, decided on the server</h3>
+    <div class="rule">
+        The page cannot measure a label before it draws it and runs no script, so the form is chosen from the labels'
+        length (<code>core_text::strlen()</code>, the plain spelling): <b>side by side</b> when there are two or three
+        choices and every label has at most 14 characters ("Estudante", "Moderador", "Turma A");
+        <b>stacked</b> otherwise. The limit is one constant beside <code>CHOICES_MAX</code>, held by a test of each side.
+        <b>Slide</b> moves one surface under the cells, which needs rows of one height: the stacked form gives every row
+        the tallest one's height. <b>Fade</b> cross-fades the chosen cell's own ground, and is what O2's stacked form
+        uses, since its chosen row grows. Both run at the family's motion steps (150 and 250 ms) and stop under
+        reduced motion.
+    </div>
+
+    <h2>Contrast of the brand colour</h2>
+    <p class="lead">
+        The production colour is a light yellow: white on it, and the colour itself on white, both read at about 1.8:1
+        (WCAG AA asks 4.5:1 for text, 3:1 for a control's edge). The proposal keeps the fill and changes only the ink:
+        the solid button takes whichever of white or the body ink reads better on the fill (Bootstrap's own
+        <code>color-contrast()</code>), and the outlined button's text and edge take the lightest shade of the brand
+        that reaches 4.5:1 on the page. The segmented control of C carries no brand colour at all.
+    </p>
+    <div class="contrast" id="contrast"></div>
+
+    <h2>Where each label comes from</h2>
+    <p class="lead">
+        One rule for B, C and D, read per method among the methods the viewer is shown (a method hidden from them,
+        such as a recruitment method kept to a cohort, does not count). The automatic name that
+        <code>enrol_apply::get_instance_name()</code> builds for an unnamed method ("Inscrição com chave de grupo e
+        análise") is never used: only a name an editor typed.
+    </p>
+    <table class="ladder">
+        <thead><tr><th>Step</th><th>Label</th><th>Read from</th><th>Example</th></tr></thead>
+        <tbody>
+            <tr><td>1</td><td>The instance's custom name, when an editor typed one</td><td><code>trim($instance-&gt;name) !== ''</code>, through <code>format_string()</code></td><td>"Turma de março", "Turma de agosto"</td></tr>
+            <tr><td>2</td><td>Otherwise the name of the role the method grants, in this course</td><td><code>role_get_name($role, $context)</code>, course alias first</td><td>"Estudante", "Moderador"</td></tr>
+            <tr><td>3</td><td>When the labels still repeat, none is drawn; the course's managers see a notice asking for a custom name</td><td>the labels of step 1 and 2 compared</td><td>two unnamed methods for students</td></tr>
+        </tbody>
+    </table>
+
+    <h2>What each variant changes</h2>
+    <ul class="plain">
+        <li><b>A, the label inside the button.</b> Every button gets longer: a role name still fits the card's
+            width (about 250 px of content), a custom name of more than a word or two wraps the button to two lines,
+            and a role name inside a sentence breaks sentence case ("como Moderador"). Shown to be ruled out.</li>
+        <li><b>B, a label above each button.</b> Template only: an eyebrow (0.75rem / 600, muted) above each method,
+            the shared note drawn once after the last method when every method's note is the same. The button's
+            accessible name carries the label (<code>visually-hidden</code> text), so a screen reader does not hear
+            "Request enrolment" twice. Works for any number of methods.</li>
+        <li><b>C, one button and a choice above it.</b> The methods become cells of a segmented control ("Take part
+            as"), native radios named <code>instance</code> inside the form that already posts to
+            <code>/enrol/apply/apply.php</code>, so it works without JavaScript. One button, one note, and the chosen
+            method's offer (deadline, places) under the choice. With JavaScript the theme copies the chosen cell's
+            <code>data-instance</code> and <code>data-title</code> onto the button before
+            <code>enrol_apply/enrol_page</code> reads them; that module's binding must be checked (it may read the
+            attributes when the page loads). Two to four cells; past four, or when a label wraps past two lines, the
+            cells stack. Only for apply methods: a self, fee or guest method keeps its own button.</li>
+        <li><b>D, a main button and a quiet second way.</b> Only when one shown method grants a learning role and the
+            other a role that decides applications: enrol_apply knows which
+            (<code>\enrol_apply\local\decidingrole::method_decides()</code>), and the theme would ask through a public
+            plugin method behind <code>is_callable()</code>, as it does for <code>allow_apply()</code>. The
+            recruitment method becomes a small secondary button under a separator. Any other pair falls back to B.</li>
+        <li><b>The mobile bar</b> keeps anchoring to the card when the primary action is an application; with C it
+            could carry the button directly, since there is one.</li>
+    </ul>
+
+    <h2>Open</h2>
+    <ul class="plain">
+        <li>Which variant: C is the recommendation (one call to action, no repeated text, no case problem with role
+            names); D reads best for the recruitment case alone; B is the smallest change.</li>
+        <li>How the production colour was set: through the brand colour setting (Bootstrap computes the button ink when
+            the SCSS compiles) or through a flavour or custom CSS that swaps <code>--bs-primary</code> at run time, where
+            the ink stays white. The fix differs: the second needs the theme to declare the ink beside the colour.</li>
+        <li>A dedicated "label on the course page" field in enrol_apply instead of the custom name (step 1), for an
+            editor who wants a long administrative name and a short public one.</li>
+    </ul>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    const STR = {
+        pt: {
+            enrol: 'Inscrição',
+            request: 'Solicitar inscrição',
+            note: 'Sujeita a aprovação. Você será avisado por e-mail.',
+            takepart: 'Escolha como participar',
+            another: 'Outra forma de participar',
+            student: 'Estudante',
+            moderator: 'Moderador',
+            march: 'Turma de março',
+            august: 'Turma de agosto',
+            offerMarch: 'Inscrições até 28/02 · 18 vagas',
+            offerAugust: 'Inscrições até 31/07 · 30 vagas',
+            mgr: '<b>Só gestores do curso veem isto.</b> Estes métodos não se distinguem para quem se inscreve: dê um nome personalizado a cada um.',
+            facts: [['Modalidade', 'Híbrido'], ['Formato', 'Com tutoria'], ['Início', '31/10/26']],
+            withLabel: (b, l) => b + ' — ' + l,
+        },
+        en: {
+            enrol: 'Enrolment',
+            request: 'Request enrolment',
+            note: 'Subject to approval. You will be notified by email.',
+            takepart: 'Choose how to take part',
+            another: 'Another way to take part',
+            student: 'Student',
+            moderator: 'Moderator',
+            march: 'March intake',
+            august: 'August intake',
+            offerMarch: 'Applications until 28 Feb · 18 places',
+            offerAugust: 'Applications until 31 Jul · 30 places',
+            mgr: '<b>Only the course\'s managers see this.</b> These methods look the same to applicants: give each one a custom name.',
+            facts: [['Modality', 'Hybrid'], ['Format', 'Tutored'], ['Start', '31/10/26']],
+            withLabel: (b, l) => b + ' — ' + l,
+        },
+    };
+
+    // Each method: its custom name key (or null), its role key, whether that role decides applications, its offer.
+    const SCENARIOS = {
+        recruit: [
+            {id: 101, name: null, role: 'student', decides: false, offer: null},
+            {id: 102, name: null, role: 'moderator', decides: true, offer: null},
+        ],
+        intakes: [
+            {id: 201, name: 'march', role: 'student', decides: false, offer: 'offerMarch'},
+            {id: 202, name: 'august', role: 'student', decides: false, offer: 'offerAugust'},
+        ],
+        nameless: [
+            {id: 301, name: null, role: 'student', decides: false, offer: null},
+            {id: 302, name: null, role: 'student', decides: false, offer: null},
+        ],
+    };
+
+    const state = {scenario: 'recruit', brand: '#f5b50d', fix: 'fixed', lang: 'pt'};
+
+    /* ---- Colour ---------------------------------------------------------- */
+    const BODY_INK = '#1d2125';
+    const rgb = (hex) => {
+        const h = hex.replace('#', '');
+        return [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16));
+    };
+    const hex = (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const lum = (hexv) => {
+        const [r, g, b] = rgb(hexv).map((v) => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a, b) => {
+        const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+    };
+    const shade = (hexv, p) => hex(rgb(hexv).map((v) => v * (1 - p)));
+    const textShade = (brand) => {
+        for (let p = 0; p <= 1.0001; p += 0.02) {
+            const c = shade(brand, p);
+            if (ratio(c, '#ffffff') >= 4.5) {
+                return c;
+            }
+        }
+        return BODY_INK;
+    };
+    const fillInk = (brand) => (ratio('#ffffff', brand) >= ratio(BODY_INK, brand) ? '#ffffff' : BODY_INK);
+
+    function colours() {
+        const b = state.brand;
+        if (state.fix === 'today') {
+            return {brand: b, onBrand: '#ffffff', brandText: b};
+        }
+        return {brand: b, onBrand: fillInk(b), brandText: textShade(b)};
+    }
+
+    /* ---- Labels ---------------------------------------------------------- */
+    function labels(methods, s) {
+        const ls = methods.map((m) => (m.name ? s[m.name] : s[m.role]));
+        const distinct = new Set(ls).size === ls.length;
+        return {labels: distinct ? ls : ls.map(() => null), distinct};
+    }
+
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+    function facts(s) {
+        return '<dl class="facts">' + s.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('') + '</dl>';
+    }
+    const offer = (m, s) => (m.offer ? `<p class="offer">${esc(s[m.offer])}</p>` : '');
+    const mgr = (ok, s) => (ok ? '' : `<p class="mgr">${s.mgr}</p>`);
+    const btnClass = (i) => (i === 0 ? 'btn btn-primary' : 'btn btn-outline-primary');
+
+    /* ---- Variants -------------------------------------------------------- */
+    function variantToday(methods, s) {
+        return methods.map((m, i) => `
+            <div class="method">${offer(m, s)}
+                <button type="button" class="${btnClass(i)}">${esc(s.request)}</button>
+                <p class="note">${esc(s.note)}</p>
+            </div>`).join('');
+    }
+
+    function variantA(methods, s) {
+        const {labels: ls, distinct} = labels(methods, s);
+        return methods.map((m, i) => `
+            <div class="method">${offer(m, s)}
+                <button type="button" class="${btnClass(i)}">${esc(ls[i] ? s.withLabel(s.request, ls[i]) : s.request)}</button>
+                <p class="note">${esc(s.note)}</p>
+            </div>`).join('') + mgr(distinct, s);
+    }
+
+    function variantB(methods, s) {
+        const {labels: ls, distinct} = labels(methods, s);
+        return methods.map((m, i) => `
+            <div class="method">
+                ${ls[i] ? `<p class="eyebrow strong" aria-hidden="true">${esc(ls[i])}</p>` : ''}${offer(m, s)}
+                <button type="button" class="${btnClass(i)}">${esc(s.request)}${ls[i] ? `<span class="visually-hidden"> (${esc(ls[i])})</span>` : ''}</button>
+            </div>`).join('') + `<p class="note">${esc(s.note)}</p>` + mgr(distinct, s);
+    }
+
+    function variantC(methods, s, key) {
+        const {labels: ls, distinct} = labels(methods, s);
+        if (!distinct) {
+            // Nothing tells the cells apart: draw what B draws without labels, and the managers' notice.
+            return variantB(methods, s);
+        }
+        const name = 'instance-' + key;
+        const long = ls.some((l) => l.length > 18) || ls.length > 4;
+        const cells = methods.map((m, i) => `
+            <label><input type="radio" name="${name}" value="${m.id}" ${i === 0 ? 'checked' : ''} data-offer="${m.offer ? esc(s[m.offer]) : ''}">
+            <span>${esc(ls[i])}</span></label>`).join('');
+        const first = methods[0].offer ? esc(s[methods[0].offer]) : '';
+        return `
+            <form class="method" action="#" onsubmit="return false">
+                <fieldset class="mk-seg${long ? ' stack' : ''}" aria-describedby="${name}-lbl">
+                    <legend class="visually-hidden">${esc(s.takepart)}</legend>${cells}
+                </fieldset>
+                <p class="offer" data-region="offer" ${first ? '' : 'hidden'}>${first}</p>
+                <button type="submit" class="btn btn-primary">${esc(s.request)}</button>
+                <p class="note">${esc(s.note)}</p>
+            </form>`.replace('<fieldset', `<p class="eyebrow" id="${name}-lbl">${esc(s.takepart)}</p><fieldset`);
+    }
+
+    function variantD(methods, s) {
+        const main = methods.filter((m) => !m.decides);
+        const second = methods.filter((m) => m.decides);
+        if (main.length !== 1 || second.length !== 1) {
+            return {html: variantB(methods, s), fallback: true};
+        }
+        const {labels: ls} = labels(methods, s);
+        const l2 = ls[methods.indexOf(second[0])];
+        return {fallback: false, html: `
+            <div class="method">${offer(main[0], s)}
+                <button type="button" class="btn btn-primary">${esc(s.request)}</button>
+                <p class="note">${esc(s.note)}</p>
+            </div>
+            <hr class="sep">
+            <p class="eyebrow">${esc(s.another)}</p>
+            <button type="button" class="btn btn-sm btn-outline-secondary inline">${esc(l2)}<span class="visually-hidden"> — ${esc(s.request)}</span><span class="arrow" aria-hidden="true">→</span></button>`};
+    }
+
+    function card(inner, s, withFacts) {
+        return `<div class="card${withFacts ? ' today' : ''}">${withFacts ? facts(s) : ''}<h3 class="cardtitle">${esc(s.enrol)}</h3>${inner}</div>`;
+    }
+
+    function render() {
+        const s = STR[state.lang];
+        const methods = SCENARIOS[state.scenario];
+        const d = variantD(methods, s);
+        const html = [
+            {
+                title: 'Today', tag: ['alt', 'current'],
+                why: 'Two identical buttons and the same note twice; what tells them apart is only in the modal.',
+                body: variantToday(methods, s),
+            },
+            {
+                title: 'A · Label in the button', tag: ['no', 'ruled out'],
+                why: '<b>Longer every time:</b> a role fits, but a custom name of more than a word or two wraps the button, and a role name inside the sentence breaks sentence case.',
+                body: variantA(methods, s),
+            },
+            {
+                title: 'B · Label above each button', tag: ['alt', 'smallest change'],
+                why: '<b>Template only.</b> A short label over each button, the shared note once. Still two buttons with the same word.',
+                body: variantB(methods, s),
+            },
+            {
+                title: 'C · Choose, then one button', tag: ['rec', 'recommended'],
+                why: '<b>One call to action.</b> The methods are a choice above a single button; the chosen one\'s offer shows under it. Works without JavaScript.',
+                body: variantC(methods, s, state.scenario),
+            },
+            {
+                title: 'D · Main button, quiet second way', tag: ['alt', 'recruitment only'],
+                why: d.fallback
+                    ? '<b>Falls back to B here:</b> D needs one learner method and one method whose role decides applications.'
+                    : '<b>Hierarchy:</b> most visitors are students; the recruitment method is a small secondary button under a separator.',
+                body: d.html,
+            },
+        ].map((v, i) => `
+            <section class="variant">
+                <header><h3>${v.title}</h3><span class="tag ${v.tag[0]}">${v.tag[1]}</span></header>
+                <p class="why">${v.why}</p>
+                ${card(v.body, s, i === 0)}
+            </section>`).join('');
+        document.getElementById('variants').innerHTML = html;
+
+        document.querySelectorAll('.mk-seg input').forEach((input) => {
+            input.addEventListener('change', () => {
+                const p = input.closest('form').querySelector('[data-region="offer"]');
+                p.textContent = input.dataset.offer;
+                p.hidden = input.dataset.offer === '';
+            });
+        });
+
+        const c = colours();
+        const root = document.documentElement.style;
+        root.setProperty('--brand', c.brand);
+        root.setProperty('--on-brand', c.onBrand);
+        root.setProperty('--brand-text', c.brandText);
+        renderContrast();
+    }
+
+    function verdict(r, min) {
+        const ok = r >= min;
+        return `<span class="ratio">${r.toFixed(2)}:1</span><span class="verdict ${ok ? 'pass' : 'fail'}">${ok ? 'passes' : 'fails'} ${min}:1</span>`;
+    }
+
+    function renderContrast() {
+        const b = state.brand;
+        const s = STR[state.lang];
+        const today = {onBrand: '#ffffff', text: b};
+        const fixed = {onBrand: fillInk(b), text: textShade(b)};
+        const block = (title, c) => `
+            <div class="panel">
+                <h3>${title}</h3>
+                <div class="pair"><button type="button" class="btn sample" style="background:${b};border-color:${b};color:${c.onBrand}">${esc(s.request)}</button>
+                    <div>${verdict(ratio(c.onBrand, b), 4.5)}<br><span class="note">ink ${c.onBrand} on ${b}</span></div></div>
+                <div class="pair"><button type="button" class="btn sample" style="background:#fff;border-color:${c.text};color:${c.text}">${esc(s.request)}</button>
+                    <div>${verdict(ratio(c.text, '#ffffff'), 4.5)}<br><span class="note">text and edge ${c.text} on #ffffff</span></div></div>
+            </div>`;
+        document.getElementById('contrast').innerHTML =
+            block('Today', today) + block('Proposed', fixed);
+    }
+
+    document.querySelectorAll('.controls .seg').forEach((seg) => {
+        seg.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) {
+                return;
+            }
+            seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === btn)));
+            state[seg.dataset.control] = btn.dataset.value;
+            if (seg.dataset.control === 'brand') {
+                document.getElementById('brandpick').value = btn.dataset.value;
+            }
+            render();
+        });
+    });
+    /* ---- The approved choice: motion and the offer ------------------------- */
+    // Each choice: its label, its deadline (or null) and its places (or null).
+    const LONG = {
+        roles: {
+            pt: [['Estudante', '12/12', 30], ['Moderador', null, null]],
+            en: [['Student', '12 Dec', 30], ['Non-editing teacher', null, null]],
+        },
+        names: {
+            pt: [['Turma noturna de março (presencial)', '28/02', 18], ['Moderação dos grupos de estudo', '31/01', null]],
+            en: [['March evening intake (on site)', '28 Feb', 18], ['Study group moderation', '31 Jan', null]],
+        },
+        three: {
+            pt: [['Turma de março', '28/02', 18], ['Turma de agosto', '31/07', 30], ['Turma de outubro', '30/09', null]],
+            en: [['March intake', '28 Feb', 18], ['August intake', '31 Jul', 30], ['October intake', '30 Sep', null]],
+        },
+    };
+    const OFFER = {
+        pt: {until: (d) => `Inscrições até ${d}`, seats: (n) => `${n} vagas`, none: 'Sem prazo nem limite de vagas',
+            short: (d, n) => [d ? `Até ${d}` : null, n ? `${n} vagas` : null].filter(Boolean).join(' · ') || 'Sem prazo nem limite'},
+        en: {until: (d) => `Applications until ${d}`, seats: (n) => `${n} places`, none: 'No closing date or place limit',
+            short: (d, n) => [d ? `Until ${d}` : null, n ? `${n} places` : null].filter(Boolean).join(' · ') || 'No closing date or limit'},
+    };
+    const ICON = {
+        cal: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3"/></svg>',
+        users: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="6" cy="5.5" r="2.5"/><path d="M1.5 14c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M11 3a2.5 2.5 0 0 1 0 5M12.5 10.2c1.3.6 2 1.9 2 3.8"/></svg>',
+        tick: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+    };
+    state.longscenario = 'roles';
+    state.layout = 'auto';
+    state.motion = 'slide';
+
+    function infoList(choice, pos, withName) {
+        const o = OFFER[state.lang];
+        const [label, until, seats] = choice;
+        const lines = [];
+        if (withName) {
+            lines.push(`<li class="info__name">${esc(label)}</li>`);
+        }
+        if (until) {
+            lines.push(`<li>${ICON.cal}<span>${esc(o.until(until))}</span></li>`);
+        }
+        if (seats) {
+            lines.push(`<li>${ICON.users}<span>${esc(o.seats(seats))}</span></li>`);
+        }
+        if (!until && !seats) {
+            lines.push(`<li class="none">${esc(o.none)}</li>`);
+        }
+        return `<ul class="info${pos ? ' info--' + pos : ''}">${lines.join('')}</ul>`;
+    }
+
+    function control(choices, key, layout, opts = {}) {
+        const s = STR[state.lang];
+        const motion = opts.grow ? 'fade' : state.motion;
+        const cells = choices.map((choice, i) => `
+            <label class="ch__cell"><input class="ch__input" type="radio" name="${key}" value="${i}" ${i === 0 ? 'checked' : ''}>
+                <span class="ch__label"><span class="ch__text">${esc(choice[0])}</span>${layout === 'v'
+                    ? `<span class="ch__tick">${ICON.tick}</span>` : ''}${opts.grow
+                    ? `<span class="ch__more"><div>${infoList(choice, 0, false)}</div></span>` : ''}</span>
+            </label>`).join('');
+        const classes = ['ch', 'ch--' + layout, opts.grow ? 'ch--grow' : '', opts.tab ? 'ch--tab' : ''].filter(Boolean).join(' ');
+        return `<p class="eyebrow">${esc(s.takepart)}</p>
+            <fieldset class="${classes}" data-motion="${motion}" style="--n: ${choices.length}">
+                <legend class="visually-hidden">${esc(s.takepart)}</legend>
+                <span class="ch__thumb" aria-hidden="true"></span>${cells}${opts.panel || ''}
+            </fieldset>`;
+    }
+
+    const allInfo = (choices, withName) => choices.map((c, i) => infoList(c, i + 1, withName)).join('');
+    const button = (s, caption = '') => `<button type="button" class="btn btn-primary"><span>${esc(s.request)}</span>${caption}</button>`;
+    const note = (s) => `<p class="note">${esc(s.note)}</p>`;
+
+    function renderLong() {
+        const s = STR[state.lang];
+        const choices = LONG[state.longscenario][state.lang];
+        const fits = choices.length <= 3 && choices.every((c) => c[0].length <= 14);
+        const layout = state.layout === 'auto' ? (fits ? 'h' : 'v') : state.layout;
+        const o = OFFER[state.lang];
+        const card = (cls, title, tag, why, inner) => `
+            <section class="variant">
+                <header><h3>${title}</h3><span class="tag ${tag[0]}">${tag[1]}</span></header>
+                <p class="why">${why}</p>
+                <div class="card chooser ${cls}" style="--n: ${choices.length}"><h3 class="cardtitle">${esc(s.enrol)}</h3>${inner}</div>
+            </section>`;
+        const tray = `<div class="tray"><div class="tray__inner"><span class="tray__pointer" aria-hidden="true"></span>${allInfo(choices, layout === 'v')}</div></div>`;
+        const o2 = layout === 'v'
+            ? control(choices, 'o2', 'v', {grow: true})
+            : control(choices, 'o2', 'h', {tab: true, panel: `<div class="ch__panel">${allInfo(choices, false)}</div>`});
+        const caps = choices.map((c, i) => `<span class="cap cap--${i + 1}">${esc(o.short(c[1], c[2]))}</span>`).join('');
+        document.getElementById('longvariants').innerHTML = [
+            card('o0', 'O0 · As built', ['alt', 'today'],
+                '<b>Loose.</b> The lines sit between the choice and the button with nothing to say whose they are.',
+                control(choices, 'o0', layout) + allInfo(choices, false) + button(s) + note(s)),
+            card('o1', 'O1 · Tray under the choice', ['rec', 'recommended'],
+                '<b>Hung from the control.</b> The platter continues into a tray holding the chosen method\'s lines; side by side, a pointer travels to the chosen cell. Stacked, the tray names the choice under a brand edge.',
+                control(choices, 'o1', layout) + tray + button(s) + note(s)),
+            card('o2', 'O2 · Inside the choice', ['alt', 'closest'],
+                layout === 'v'
+                    ? '<b>The chosen row opens.</b> Its lines unfold under its name; the other rows stay one line. Fade only: the rows are not of one height.'
+                    : '<b>A tab and its panel.</b> The chosen cell joins a white panel under the control, like a folder tab.',
+                o2 + '<div style="height:.75rem"></div>' + button(s) + note(s)),
+            card('o3', 'O3 · Summary card', ['alt', 'most explicit'],
+                '<b>Name, lines and button in one frame.</b> The card repeats the chosen name and holds the button, so the action reads as that method\'s.',
+                control(choices, 'o3', layout) + `<div class="sumcard">${allInfo(choices, true)}${button(s)}</div>` + note(s)),
+            card('o4', 'O4 · Caption in the button', ['alt', 'most compact'],
+                '<b>On the action itself.</b> The deadline and places become the button\'s second line; nothing between the choice and the button.',
+                control(choices, 'o4', layout) + button(s, caps) + note(s)),
+        ].join('');
+        const b = state.brand;
+        const tint = hex(rgb(b).map((v) => v * 0.12 + 255 * 0.88));
+        document.documentElement.style.setProperty('--brand-tint', tint);
+    }
+    const renderAll = render;
+    render = function () {
+        renderAll();
+        renderLong();
+    };
+
+    document.getElementById('brandpick').addEventListener('input', (e) => {
+        state.brand = e.target.value;
+        document.querySelectorAll('[data-control="brand"] button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+        render();
+    });
+
+    render();
+})();
+</script>
+</body>
+</html>

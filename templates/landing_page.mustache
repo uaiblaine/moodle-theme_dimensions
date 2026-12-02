@@ -68,7 +68,16 @@
     enrol_apply/enrol_page (the apply form's action is the no-JavaScript
     transport); the payment button carries the data attributes read by
     core_payment/gateways_modal (action, component, paymentarea, itemid, cost,
-    successurl, description). Fallback widget HTML comes from third-party
+    successurl, description). Two to four applications are one chooser
+    (landing_page::choose_applications()): a form of radios named instance
+    with no button, so Enter on a radio sends the chosen instance to apply.php,
+    then one form per choice with the application button as above; the
+    stylesheet shows the body whose position matches the checked radio, every
+    body where the browser lacks :has(). Short names sit side by side over a
+    sliding surface (choicethumb), the chosen offer in its body; stacked rows
+    carry a tick and open on their own offer (choicemore), which each radio
+    names as its description. choicenames tells somebody who
+    configures enrolment that two applications look the same. Fallback widget HTML comes from third-party
     enrol plugins' own page hooks and is inserted raw, as core's enrolment
     page does.
 
@@ -211,6 +220,7 @@
         "scheduleduntil": "12/02/2027",
         "isopen": true,
         "tracksheading": "Choose how to take part",
+        "choicenames": false,
         "isclosed": false,
         "showclosed": false,
         "loginurl": "https://example.com/login/index.php",
@@ -278,6 +288,45 @@
                 "applyurl": "https://example.com/enrol/apply/apply.php?id=42",
                 "dataform": "enrol_example\\form\\apply_form",
                 "datatitle": "Apply for a seat"
+            },
+            {
+                "instanceid": 8,
+                "isself": false,
+                "isapply": false,
+                "ischooser": true,
+                "isfee": false,
+                "isguest": false,
+                "isfallback": false,
+                "primary": false,
+                "applyurl": "https://example.com/enrol/apply/apply.php",
+                "stacked": false,
+                "choicecount": 2,
+                "choices": [
+                    {
+                        "position": 1,
+                        "instanceid": 8,
+                        "label": "Student",
+                        "checked": true,
+                        "primary": false,
+                        "stacked": false,
+                        "offer": {"hasseats": true, "seats": "30 seats", "hasuntil": false},
+                        "applyurl": "https://example.com/enrol/apply/apply.php",
+                        "dataform": "enrol_apply\\form\\application_form",
+                        "datatitle": "Enrolment on approval"
+                    },
+                    {
+                        "position": 2,
+                        "instanceid": 9,
+                        "label": "Moderator",
+                        "checked": false,
+                        "primary": false,
+                        "stacked": false,
+                        "offer": null,
+                        "applyurl": "https://example.com/enrol/apply/apply.php",
+                        "dataform": "enrol_apply\\form\\application_form",
+                        "datatitle": "Moderator recruitment"
+                    }
+                ]
             },
             {
                 "instanceid": 6,
@@ -537,6 +586,63 @@
                                     <p class="dimensions-landing__note">{{#str}} landing_applynote, theme_dimensions {{/str}}</p>
                                 </form>
                             {{/isapply}}
+                            {{#ischooser}}
+                                <div class="dimensions-landing__method dimensions-landing__chooser {{#stacked}}dimensions-landing__chooser--stacked{{/stacked}}{{^stacked}}dimensions-landing__chooser--side{{/stacked}} dimensions-landing__chooser--count{{choicecount}}" data-region="dimensions-landing-chooser">
+                                    <form method="get" action="{{applyurl}}" class="dimensions-landing__choices">
+                                        <fieldset>
+                                            <legend class="dimensions-landing__choicelegend">{{#str}} landing_tracksheading, theme_dimensions {{/str}}</legend>
+                                            <div class="dimensions-landing__choicecells">
+                                                {{^stacked}}
+                                                    <span class="dimensions-landing__choicethumb" aria-hidden="true"></span>
+                                                {{/stacked}}
+                                                {{#choices}}
+                                                    <div class="dimensions-landing__choice">
+                                                        <label class="dimensions-landing__choicelabel">
+                                                            <input type="radio" class="dimensions-landing__choiceinput dimensions-landing__choiceinput--{{position}}" name="instance" value="{{instanceid}}"{{#checked}} checked{{/checked}}{{#stacked}} aria-describedby="dimensions-landing-choicemore-{{instanceid}}"{{/stacked}}>
+                                                            <span class="dimensions-landing__choicename">{{label}}</span>
+                                                            {{#stacked}}
+                                                                <span class="dimensions-landing__choicetick">{{#pix}} i/checked, core {{/pix}}</span>
+                                                            {{/stacked}}
+                                                        </label>
+                                                        {{#stacked}}
+                                                            <div class="dimensions-landing__choicemore" id="dimensions-landing-choicemore-{{instanceid}}">
+                                                                <div class="dimensions-landing__choicemoreinner">
+                                                                    {{#offer}}
+                                                                        {{> theme_dimensions/landing_offer }}
+                                                                    {{/offer}}
+                                                                    {{^offer}}
+                                                                        <p class="dimensions-landing__choicenooffer">{{#str}} landing_choicenooffer, theme_dimensions {{/str}}</p>
+                                                                    {{/offer}}
+                                                                </div>
+                                                            </div>
+                                                        {{/stacked}}
+                                                    </div>
+                                                {{/choices}}
+                                            </div>
+                                        </fieldset>
+                                    </form>
+                                    {{#choices}}
+                                        <form method="get" action="{{applyurl}}" class="dimensions-landing__choicebody dimensions-landing__choicebody--{{position}}">
+                                            <p class="dimensions-landing__choicebodyname">{{label}}</p>
+                                            {{^stacked}}
+                                                {{#offer}}
+                                                    {{> theme_dimensions/landing_offer }}
+                                                {{/offer}}
+                                            {{/stacked}}
+                                            <input type="hidden" name="instance" value="{{instanceid}}">
+                                            <button type="submit"
+                                                    class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}} dimensions-landing__btn"
+                                                    data-id="{{courseid}}"
+                                                    data-instance="{{instanceid}}"
+                                                    data-form="{{dataform}}"
+                                                    data-title="{{datatitle}}">
+                                                {{#str}} landing_applybutton, theme_dimensions {{/str}}
+                                            </button>
+                                        </form>
+                                    {{/choices}}
+                                    <p class="dimensions-landing__note">{{#str}} landing_applynote, theme_dimensions {{/str}}</p>
+                                </div>
+                            {{/ischooser}}
                             {{#isfee}}
                                 <form method="post" action="{{pageurl}}" class="dimensions-landing__method">
                                     <div class="dimensions-landing__cost">{{costdisplay}}</div>
@@ -572,6 +678,9 @@
                             {{/isfallback}}
                         </div>
                     {{/methods}}
+                    {{#choicenames}}
+                        <p class="alert alert-warning dimensions-landing__choicenames" data-region="dimensions-landing-choicenames">{{#str}} landing_choicenames, theme_dimensions {{/str}}</p>
+                    {{/choicenames}}
                     {{#manage}}
                         <div class="dimensions-landing__manage" data-region="dimensions-landing-manage">
                             <a class="btn btn-outline-primary dimensions-landing__btn" href="{{url}}">{{label}}</a>

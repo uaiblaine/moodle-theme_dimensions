@@ -61,6 +61,15 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
     /** @var string Component name for get_string calls. */
     private const COMPONENT = 'theme_dimensions';
 
+    /** @var int The most applications drawn as one choice: the cells a segmented control holds, and the stylesheet's rules. */
+    private const CHOICES_MAX = 4;
+
+    /** @var int The most choices drawn side by side; more are stacked. */
+    private const CHOICES_SIDE_BY_SIDE = 3;
+
+    /** @var int The longest name, in characters, a side-by-side cell holds on one line at the card's width. */
+    private const CHOICE_SHORT_LABEL = 14;
+
     /** @var string[] The textarea fields drawn as the page's content sections, in their order. */
     private const SECTION_SHORTNAMES = [
         landingfields::SHORTNAME_AUDIENCE,
@@ -178,6 +187,11 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         if ($istracks) {
             $methods = $this->name_tracks($methods);
         }
+        // Anywhere else, several applications are one choice above one button; a hybrid event's tracks already name each.
+        $choicenames = false;
+        if ($state === resolution::STATE_OPEN && !$istracks) {
+            [$methods, $choicenames] = $this->choose_applications($methods, $context);
+        }
 
         $badges = $this->badges();
         $haslivechip = $this->values->liveclasses;
@@ -230,6 +244,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             'scheduleduntil' => $this->scheduled_date($this->resolution->endsat),
             'isopen' => $state === resolution::STATE_OPEN,
             'tracksheading' => $istracks ? get_string('landing_tracksheading', self::COMPONENT) : null,
+            'choicenames' => $choicenames,
             'isclosed' => $state === resolution::STATE_CLOSED,
             // The closed sentence sends the reader to a focal point; a conditional enrolment says what to do instead.
             'showclosed' => $state === resolution::STATE_CLOSED && $prerequisite === null,
@@ -602,6 +617,114 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             $methods[$i]['trackname'] = $this->instance_title($instance, 'enrol_' . $instance->enrol);
         }
         return $methods;
+    }
+
+    /**
+     * Draw two to four applications the viewer may send as one choice, each with its own button below it.
+     *
+     * A choice is named by the instance's custom name, or else by the role its method grants in this course
+     * ({@see choice_label()}). The name enrol_apply makes up for an unnamed method (get_instance_name(), "Enrolment
+     * with group key and review") is a label for the enrolment methods page and never shown here. Names that repeat
+     * tell an applicant nothing: the applications are then drawn apart as before, and the second value says whether
+     * the viewer may configure the course's enrolment methods and so should be told to name them.
+     *
+     * The page cannot measure a name before drawing it and runs no script, so the form is decided here: side by side,
+     * the chosen method's offer above its button, while there are at most CHOICES_SIDE_BY_SIDE choices and every name
+     * has at most CHOICE_SHORT_LABEL characters; stacked otherwise, the chosen row opening on its offer.
+     *
+     * Each choice keeps the form and the button an application has without the chooser, because
+     * enrol_apply/enrol_page binds that button by its instance id when the page loads (request::handle() arms it once
+     * per method): the template shows the chosen one by a stylesheet rule on the checked radio, and needs no script.
+     * The radios' own form has no submit button, so Enter on a radio sends the chosen instance to apply.php.
+     *
+     * @param array $methods The method contexts, as method_contexts() built them.
+     * @param \core\context\course $context The course context.
+     * @return array Two values: the method contexts, with the chooser in place of the first application and the other
+     *   applications gone; and whether the names repeat for a viewer who may configure the enrolment methods.
+     */
+    private function choose_applications(array $methods, \core\context\course $context): array {
+        $positions = array_keys(array_filter($methods, fn(array $entry): bool => $entry['isapply']));
+        if (count($positions) < 2 || count($positions) > self::CHOICES_MAX) {
+            return [$methods, false];
+        }
+        $instances = [];
+        foreach ($this->resolution->methods as $enrolmethod) {
+            $instances[(int) $enrolmethod->instance->id] = $enrolmethod->instance;
+        }
+        $roles = get_all_roles($context);
+        $primary = false;
+        $choices = [];
+        foreach ($positions as $i => $position) {
+            $entry = $methods[$position];
+            $primary = $primary || $entry['primary'];
+            $choices[] = [
+                'position' => $i + 1,
+                'instanceid' => $entry['instanceid'],
+                'label' => $this->choice_label($instances[$entry['instanceid']], $roles, $context),
+                'checked' => $i === 0,
+                'offer' => $entry['offer'],
+                'applyurl' => $entry['applyurl'],
+                'dataform' => $entry['dataform'],
+                'datatitle' => $entry['datatitle'],
+            ];
+        }
+        $labels = array_column($choices, 'label');
+        if (in_array(null, $labels, true) || count(array_unique($labels)) !== count($labels)) {
+            return [$methods, has_capability('moodle/course:enrolconfig', $context)];
+        }
+
+        // Side by side while every name fits a cell, stacked otherwise (fleet Design System D172, D173).
+        $stacked = count($choices) > self::CHOICES_SIDE_BY_SIDE
+            || max(array_map(fn(string $label): int => \core_text::strlen($label), $labels)) > self::CHOICE_SHORT_LABEL;
+
+        $chooser = $methods[$positions[0]];
+        $chooser['isapply'] = false;
+        $chooser['ischooser'] = true;
+        $chooser['primary'] = $primary;
+        $chooser['stacked'] = $stacked;
+        $chooser['choicecount'] = count($choices);
+        // Each choice carries its own offer; the bar names no deadline for a choice not yet made.
+        $chooser['offer'] = null;
+        $chooser['choices'] = array_map(
+            fn(array $choice): array => ['primary' => $primary, 'stacked' => $stacked] + $choice,
+            $choices
+        );
+        $methods[$positions[0]] = $chooser;
+        foreach (array_slice($positions, 1) as $position) {
+            unset($methods[$position]);
+        }
+        return [array_values($methods), false];
+    }
+
+    /**
+     * What a choice of the chooser is called: the instance's custom name, else the name of the role it grants.
+     *
+     * The role is named as the course names it: the course's alias first. Each source is read in its plain spelling
+     * for the template's double stash, as {@see \enrol_apply\local\preset::moderator_role_name()} reads it: an alias or
+     * a name an administrator typed comes out of role_get_name() escaped, a stock role's localised name plain.
+     *
+     * @param \stdClass $instance The {enrol} record of the application method.
+     * @param \stdClass[] $roles Every role, keyed by id, with its alias in the course (get_all_roles()).
+     * @param \core\context\course $context The course context.
+     * @return string|null The plain name, or null when the method grants a role that no longer exists.
+     */
+    private function choice_label(\stdClass $instance, array $roles, \core\context\course $context): ?string {
+        $name = trim((string) ($instance->name ?? ''));
+        if ($name !== '') {
+            return $this->plain($name, $context);
+        }
+        $role = $roles[(int) ($instance->roleid ?? 0)] ?? null;
+        if ($role === null) {
+            return null;
+        }
+        $alias = role_get_name($role, $context, ROLENAME_ALIAS_RAW);
+        if ($alias !== null && trim($alias) !== '') {
+            return format_string($alias, true, ['context' => $context, 'escape' => false]);
+        }
+        if (trim((string) $role->name) !== '') {
+            return format_string($role->name, true, ['context' => \core\context\system::instance(), 'escape' => false]);
+        }
+        return role_get_name($role, $context, ROLENAME_ORIGINAL);
     }
 
     /**
@@ -1088,6 +1211,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                 'isfee' => false,
                 'isguest' => false,
                 'isfallback' => false,
+                // Two to four applications become one chooser afterwards (choose_applications()).
+                'ischooser' => false,
+                'choices' => [],
                 'primary' => false,
                 'guestnote' => false,
                 // A hybrid event names its tracks afterwards, once the methods to be drawn are known.

@@ -1580,6 +1580,229 @@ final class landing_page_test extends \advanced_testcase {
     }
 
     /**
+     * An enrol_apply method for the chooser tests, as the resolver hands it to the page.
+     *
+     * The page names an unnamed method's dialogue after enrol_apply's own string, so the test skips where the plugin is
+     * not installed (GitHub's CI; `mdl ci` installs it from `.mdl-ci.yml`), and the chooser's gates read green there.
+     *
+     * @param int $id The instance id.
+     * @param string $name The instance's custom name, empty for none.
+     * @param int $roleid The role the method grants.
+     * @return method The application method.
+     */
+    private function application(int $id, string $name, int $roleid): method {
+        if (!\core_component::get_component_directory('enrol_apply')) {
+            $this->markTestSkipped('enrol_apply is not installed.');
+        }
+        return method::for_apply((object) [
+            'id' => $id, 'enrol' => 'apply', 'name' => $name, 'roleid' => $roleid,
+            'customint3' => 0, 'enrolstartdate' => 0, 'enrolenddate' => 0,
+        ]);
+    }
+
+    /**
+     * Two applications granting different roles are one choice named by the roles, each with its own button.
+     *
+     * Each choice keeps the form and the data attributes enrol_apply/enrol_page binds by instance id, and the radios'
+     * form has no button of its own.
+     */
+    public function test_two_applications_become_one_choice_named_by_their_roles(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $student = $DB->get_record('role', ['shortname' => 'student'], '*', MUST_EXIST);
+        $teacher = $DB->get_record('role', ['shortname' => 'teacher'], '*', MUST_EXIST);
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_HYBRID);
+        $context = \core\context\course::instance($course->id);
+        $two = new resolution(resolution::STATE_OPEN, [
+            $this->application(71, '', (int) $student->id),
+            $this->application(72, '', (int) $teacher->id),
+        ]);
+
+        [$page, $renderer] = $this->export_page($course, $two);
+        $this->assertCount(1, $page->methods, 'Both applications are one entry.');
+        $chooser = $page->methods[0];
+        $this->assertTrue($chooser['ischooser']);
+        $this->assertFalse($chooser['isapply']);
+        $this->assertTrue($chooser['primary']);
+        $this->assertFalse($page->choicenames);
+        $this->assertSame([71, 72], array_column($chooser['choices'], 'instanceid'));
+        $this->assertSame(
+            [role_get_name($student, $context), role_get_name($teacher, $context)],
+            array_column($chooser['choices'], 'label')
+        );
+        $this->assertSame([true, false], array_column($chooser['choices'], 'checked'));
+
+        $html = $renderer->render_from_template('theme_dimensions/landing_page', $page);
+        $this->assertStringContainsString(get_string('landing_tracksheading', 'theme_dimensions'), $html);
+        $this->assertSame(2, substr_count($html, 'type="radio"'));
+        $shown = 'The first choice is the one shown.';
+        $this->assertMatchesRegularExpression('/name="instance" value="71" checked[ >]/', $html, $shown);
+        $this->assertMatchesRegularExpression('/name="instance" value="72"[ >](?!checked)/', $html);
+        foreach ([71, 72] as $id) {
+            $this->assertMatchesRegularExpression('/<input type="radio"[^>]*name="instance" value="' . $id . '"/', $html);
+            $this->assertMatchesRegularExpression('/<button type="submit"[^>]*data-instance="' . $id . '"/', $html);
+        }
+        $this->assertMatchesRegularExpression(
+            '~<form[^>]*dimensions-landing__choices[^>]*>(?:(?!<button|</form>).)*</form>~s',
+            $html,
+            'The radios\' form has no button: Enter on a radio sends the chosen instance.'
+        );
+
+        // The name "Non-editing teacher" is longer than a side-by-side cell holds: the rows stack, each opening on its offer.
+        $this->assertTrue($chooser['stacked']);
+        $this->assertStringContainsString('dimensions-landing__chooser--stacked', $html);
+        $this->assertStringNotContainsString('dimensions-landing__choicethumb', $html);
+        $this->assertSame(2, substr_count($html, 'class="dimensions-landing__choicetick"'));
+        foreach ([71, 72] as $id) {
+            $this->assertStringContainsString('aria-describedby="dimensions-landing-choicemore-' . $id . '"', $html);
+            $this->assertStringContainsString('id="dimensions-landing-choicemore-' . $id . '"', $html);
+        }
+        $this->assertSame(2, substr_count($html, get_string('landing_choicenooffer', 'theme_dimensions')));
+    }
+
+    /**
+     * Names that fit a cell sit side by side over one sliding surface, the offer in the chosen body; longer names, or
+     * four choices, stack.
+     */
+    public function test_the_form_follows_the_names_length_and_their_count(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $student = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE);
+        $fourteen = str_repeat('a', 13) . 'b';
+        $fifteen = str_repeat('c', 14) . 'd';
+
+        $short = method::for_apply((object) [
+            'id' => 81, 'enrol' => 'apply', 'name' => 'Morning', 'roleid' => $student,
+            'customint3' => 30, 'enrolstartdate' => 0, 'enrolenddate' => 0,
+        ]);
+        [$side, $renderer] = $this->export_page($course, new resolution(resolution::STATE_OPEN, [
+            $short,
+            $this->application(82, $fourteen, $student),
+            $this->application(83, 'Evening', $student),
+        ]));
+        $chooser = $side->methods[0];
+        $this->assertFalse($chooser['stacked'], 'Three names of at most 14 characters sit side by side.');
+        $this->assertSame(3, $chooser['choicecount']);
+        $html = $renderer->render_from_template('theme_dimensions/landing_page', $side);
+        $this->assertStringContainsString('dimensions-landing__chooser--side dimensions-landing__chooser--count3', $html);
+        $this->assertSame(1, substr_count($html, 'class="dimensions-landing__choicethumb"'));
+        $this->assertStringNotContainsString('dimensions-landing__choicetick', $html);
+        $this->assertStringNotContainsString('dimensions-landing__choicemore', $html);
+        $seats = $chooser['choices'][0]['offer']['seats'];
+        $this->assertNotEmpty($seats);
+        $this->assertMatchesRegularExpression(
+            '~dimensions-landing__choicebody--1">.*' . preg_quote($seats, '~') . '.*data-instance="81"~s',
+            $html,
+            'Side by side, the offer is in the chosen method\'s body, above its button.'
+        );
+
+        [$long] = $this->export_page($course, new resolution(resolution::STATE_OPEN, [
+            $this->application(84, 'Morning', $student),
+            $this->application(85, $fifteen, $student),
+        ]));
+        $this->assertTrue($long->methods[0]['stacked'], 'A name of 15 characters stacks.');
+
+        [$four] = $this->export_page($course, new resolution(resolution::STATE_OPEN, [
+            $this->application(86, 'A', $student),
+            $this->application(87, 'B', $student),
+            $this->application(88, 'C', $student),
+            $this->application(89, 'D', $student),
+        ]));
+        $this->assertTrue($four->methods[0]['stacked'], 'Four choices stack, however short.');
+        $this->assertSame(4, $four->methods[0]['choicecount']);
+    }
+
+    /**
+     * A choice is named by the instance's custom name first, then by the course's alias of its role, in the plain spelling.
+     */
+    public function test_a_choice_is_named_by_its_custom_name_or_the_courses_alias(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $student = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $teacher = (int) $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE);
+        $DB->insert_record('role_names', (object) [
+            'roleid' => $teacher,
+            'contextid' => \core\context\course::instance($course->id)->id,
+            'name' => 'Moderator & tutor',
+        ]);
+        $resolution = new resolution(resolution::STATE_OPEN, [
+            $this->application(73, 'Intake A & B', $student),
+            $this->application(74, '', $teacher),
+        ]);
+
+        [$page, $renderer] = $this->export_page($course, $resolution);
+        $this->assertSame(['Intake A & B', 'Moderator & tutor'], array_column($page->methods[0]['choices'], 'label'));
+        $html = $renderer->render_from_template('theme_dimensions/landing_page', $page);
+        $this->assertStringContainsString('>Intake A &amp; B<', $html);
+        $this->assertStringContainsString('>Moderator &amp; tutor<', $html);
+        $this->assertStringNotContainsString('&amp;amp;', $html);
+    }
+
+    /**
+     * Applications whose names repeat stay apart as before, and only somebody who configures enrolment is told why.
+     */
+    public function test_applications_that_look_the_same_stay_apart_and_their_configurer_is_told(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $student = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE);
+        $alike = new resolution(resolution::STATE_OPEN, [
+            $this->application(75, '', $student),
+            $this->application(76, '', $student),
+        ]);
+        $notice = get_string('landing_choicenames', 'theme_dimensions');
+
+        $this->setAdminUser();
+        [$page, $renderer] = $this->export_page($course, $alike);
+        $this->assertSame([true, true], array_column($page->methods, 'isapply'));
+        $this->assertSame([false, false], array_column($page->methods, 'ischooser'));
+        $this->assertTrue($page->choicenames);
+        $this->assertStringContainsString($notice, $renderer->render_from_template('theme_dimensions/landing_page', $page));
+
+        // Control: a reader who configures nothing gets the same two applications and no notice.
+        $this->setUser(self::getDataGenerator()->create_user());
+        [$page, $renderer] = $this->export_page($course, $alike);
+        $this->assertSame([true, true], array_column($page->methods, 'isapply'));
+        $this->assertFalse($page->choicenames);
+        $this->assertStringNotContainsString($notice, $renderer->render_from_template('theme_dimensions/landing_page', $page));
+    }
+
+    /**
+     * The chooser is for two or more applications on an open card outside a hybrid event's tracks, and leaves other methods be.
+     */
+    public function test_the_chooser_leaves_one_application_tracks_and_other_methods_be(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $student = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $teacher = (int) $DB->get_field('role', 'id', ['shortname' => 'teacher'], MUST_EXIST);
+        $learners = $this->application(77, '', $student);
+        $moderators = $this->application(78, '', $teacher);
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE);
+
+        [$one] = $this->export_page($course, new resolution(resolution::STATE_OPEN, [$learners]));
+        $this->assertSame([true], array_column($one->methods, 'isapply'), 'One application keeps its own button.');
+
+        $self = method::for_self((object) ['id' => 79, 'enrol' => 'self', 'password' => '', 'name' => ''], false);
+        [$mixed] = $this->export_page($course, new resolution(resolution::STATE_OPEN, [$self, $learners, $moderators]));
+        $this->assertSame([true, false], array_column($mixed->methods, 'isself'));
+        $this->assertSame([false, true], array_column($mixed->methods, 'ischooser'));
+        $this->assertSame([true, false], array_column($mixed->methods, 'primary'), 'The self enrolment stays the primary action.');
+        $this->assertSame([false, false], array_column($mixed->methods[1]['choices'], 'primary'));
+
+        $event = $this->create_offering(landingfields::MODEL_EVENT, landingfields::MODALITY_HYBRID);
+        [$tracks] = $this->export_page($event, new resolution(resolution::STATE_OPEN, [$learners, $moderators]));
+        $this->assertSame([true, true], array_column($tracks->methods, 'isapply'), 'A hybrid event keeps its tracks.');
+        $this->assertNotNull($tracks->tracksheading);
+    }
+
+    /**
      * Somebody who manages the course without an enrolment gets a way into it under the enrolment, worded per model.
      */
     public function test_a_manager_without_an_enrolment_gets_a_way_into_the_course(): void {

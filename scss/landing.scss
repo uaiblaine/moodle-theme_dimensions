@@ -770,6 +770,299 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
         color: var(--dim-ds-text-heading);
     }
 
+    // Two to four applications as one choice (landing_page::choose_applications()): the fleet Design System's segmented
+    // control as a form's radios (segmented-control.md, "As a form's choice"). Short labels sit side by side and one
+    // surface slides under the chosen cell, with the chosen method's offer above its button (D172); long labels, or four
+    // choices, stack, each row with its tick in a column at the end, and the chosen row opens on its offer (D173). Where
+    // the browser has no :has(), the chosen cell carries its own surface, every row stays open and every body shows,
+    // each under its name. The position rules go up to landing_page::CHOICES_MAX, 4.
+    .dimensions-landing__chooser {
+        --dim-landing-choice-i: 0;
+        --dim-landing-choice-n: 2;
+    }
+
+    .dimensions-landing__chooser--count3 {
+        --dim-landing-choice-n: 3;
+    }
+
+    .dimensions-landing__chooser--count4 {
+        --dim-landing-choice-n: 4;
+    }
+
+    .dimensions-landing__choices {
+        margin: 0 0 0.75rem;
+
+        fieldset {
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+    }
+
+    .dimensions-landing__choicelegend {
+        margin: 0 0 0.375rem;
+        padding: 0;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.5;
+        color: var(--dimensions-ink-muted);
+    }
+
+    .dimensions-landing__choicecells {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(var(--dim-landing-choice-n), minmax(0, 1fr));
+        gap: 0.125rem;
+        padding: 0.1875rem;
+        border: 1px solid transparent;
+        border-radius: var(--dimensions-radius-lg);
+        background: var(--dimensions-surface-inset);
+    }
+
+    .dimensions-landing__chooser--stacked .dimensions-landing__choicecells {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dimensions-landing__choice {
+        position: relative;
+        z-index: 1;
+        min-width: 0;
+        border-radius: var(--dimensions-radius-md);
+    }
+
+    .dimensions-landing__choicelabel {
+        position: relative;
+        display: flex;
+        margin: 0;
+        cursor: pointer;
+    }
+
+    // The radio itself covers its row, unseen: the press, the arrow keys and the screen reader are the browser's.
+    .dimensions-landing__choiceinput {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 2;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .dimensions-landing__choicename {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.25rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: var(--dimensions-radius-md);
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25;
+        text-align: center;
+        overflow-wrap: anywhere;
+        color: var(--dimensions-ink-muted);
+    }
+
+    .dimensions-landing__choiceinput:checked + .dimensions-landing__choicename {
+        background: var(--dimensions-surface);
+        color: var(--dimensions-ink);
+        font-weight: 600;
+        box-shadow: var(--dimensions-elevation-sm);
+    }
+
+    .dimensions-landing__choiceinput:focus-visible + .dimensions-landing__choicename {
+        outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+        outline-offset: 2px;
+    }
+
+    // Stacked: the name at the start, the tick in a column of its own at the end, the same room on every row.
+    .dimensions-landing__chooser--stacked .dimensions-landing__choicelabel {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 1.25rem;
+        column-gap: 0.75rem;
+        align-items: center;
+        padding-right: 0.75rem;
+    }
+
+    .dimensions-landing__chooser--stacked .dimensions-landing__choicename {
+        justify-content: flex-start;
+        padding: 0.5rem 0 0.5rem 0.75rem;
+        text-align: left;
+    }
+
+    .dimensions-landing__choicetick {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        color: var(--dimensions-ink);
+        opacity: 0;
+        transform: scale(.6);
+
+        .icon {
+            margin: 0;
+            font-size: 0.875rem;
+        }
+    }
+
+    .dimensions-landing__choiceinput:checked ~ .dimensions-landing__choicetick {
+        opacity: 1;
+        transform: none;
+    }
+
+    // The chosen row's offer, inside the row (D173); open everywhere until :has() can close the others.
+    .dimensions-landing__choicemore {
+        display: grid;
+        grid-template-rows: 1fr;
+    }
+
+    .dimensions-landing__choicemoreinner {
+        min-height: 0;
+        overflow: hidden;
+        padding: 0 0.75rem;
+
+        .dimensions-landing__offer {
+            margin: 0 0 0.75rem;
+        }
+    }
+
+    .dimensions-landing__choicenooffer {
+        margin: 0 0 0.75rem;
+        font-size: 0.875rem;
+        color: var(--dimensions-ink-muted);
+    }
+
+    .dimensions-landing__choicethumb {
+        display: none;
+    }
+
+    .dimensions-landing__choicebody + .dimensions-landing__choicebody {
+        margin-top: 0.75rem;
+    }
+
+    .dimensions-landing__choicebodyname {
+        margin: 0 0 0.375rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    @supports selector(:has(a)) {
+        .dimensions-landing__choicebody,
+        .dimensions-landing__choicebodyname {
+            display: none;
+        }
+
+        .dimensions-landing__choicebody + .dimensions-landing__choicebody {
+            margin-top: 0;
+        }
+
+        @for $position from 1 through 4 {
+            .dimensions-landing__chooser:has(.dimensions-landing__choiceinput--#{$position}:checked)
+            .dimensions-landing__choicebody--#{$position} {
+                display: block;
+            }
+        }
+
+        @for $position from 2 through 4 {
+            .dimensions-landing__chooser:has(.dimensions-landing__choiceinput--#{$position}:checked) {
+                --dim-landing-choice-i: #{$position - 1};
+            }
+        }
+
+        // Side by side: one surface under the chosen cell, the cells keeping no ground of their own.
+        .dimensions-landing__chooser--side .dimensions-landing__choicethumb {
+            position: absolute;
+            top: 0.1875rem;
+            left: 0.1875rem;
+            z-index: 0;
+            display: block;
+            width: calc((100% - 0.375rem - (var(--dim-landing-choice-n) - 1) * 0.125rem) / var(--dim-landing-choice-n));
+            height: calc(100% - 0.375rem);
+            border-radius: var(--dimensions-radius-md);
+            background: var(--dimensions-surface);
+            box-shadow: var(--dimensions-elevation-sm);
+            transform: translateX(calc(var(--dim-landing-choice-i) * (100% + 0.125rem)));
+        }
+
+        .dimensions-landing__chooser--side .dimensions-landing__choiceinput:checked + .dimensions-landing__choicename,
+        .dimensions-landing__chooser--stacked .dimensions-landing__choiceinput:checked + .dimensions-landing__choicename {
+            background: transparent;
+            box-shadow: none;
+        }
+
+        // Stacked: the chosen row is the surface, and it alone stays open.
+        .dimensions-landing__chooser--stacked .dimensions-landing__choice:has(.dimensions-landing__choiceinput:checked) {
+            background: var(--dimensions-surface);
+            box-shadow: var(--dimensions-elevation-sm);
+        }
+
+        .dimensions-landing__chooser--stacked .dimensions-landing__choicemore {
+            grid-template-rows: 0fr;
+            visibility: hidden;
+        }
+
+        .dimensions-landing__chooser--stacked .dimensions-landing__choice:has(.dimensions-landing__choiceinput:checked)
+        .dimensions-landing__choicemore {
+            grid-template-rows: 1fr;
+            visibility: visible;
+        }
+    }
+
+    // The motion (D174): the surface slides side by side, the ground fades on a stacked row, the tick grows in, the
+    // row opens and the shown body enters. None of it for a reader who asked for reduced motion.
+    @media (prefers-reduced-motion: no-preference) {
+        .dimensions-landing__choicename,
+        .dimensions-landing__choice {
+            transition:
+                color var(--dimensions-motion-fast) var(--dimensions-motion-ease),
+                background-color var(--dimensions-motion-fast) var(--dimensions-motion-ease),
+                box-shadow var(--dimensions-motion-fast) var(--dimensions-motion-ease);
+        }
+
+        .dimensions-landing__choicethumb {
+            transition: transform var(--dimensions-motion-base) var(--dimensions-motion-ease);
+        }
+
+        .dimensions-landing__choicetick {
+            transition:
+                opacity var(--dimensions-motion-fast) var(--dimensions-motion-ease),
+                transform var(--dimensions-motion-base) var(--dimensions-motion-ease);
+        }
+
+        .dimensions-landing__choicemore {
+            transition:
+                grid-template-rows var(--dimensions-motion-base) var(--dimensions-motion-ease),
+                visibility var(--dimensions-motion-base) var(--dimensions-motion-ease);
+        }
+
+        .dimensions-landing__choicebody {
+            animation: dim-landing-choice-in var(--dimensions-motion-base) var(--dimensions-motion-ease);
+        }
+    }
+
+    @keyframes dim-landing-choice-in {
+        from {
+            opacity: 0;
+            transform: translateY(-0.25rem);
+        }
+
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    // Two applications that look the same, told to whoever configures the course's enrolment.
+    .dimensions-landing__choicenames {
+        margin: 0.75rem 0 0;
+        font-size: 0.8125rem;
+    }
+
     .dimensions-landing__cardtitle {
         margin: 0 0 0.75rem;
         font-size: 1.0625rem;
