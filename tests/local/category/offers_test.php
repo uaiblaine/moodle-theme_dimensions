@@ -1,0 +1,780 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Theme Dimensions - the areas offered only where something is the viewer's or open to them
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local\category;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use local_unlistedcourses\discoverability;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/fixture.php');
+
+/**
+ * The rule of {@see offers}: which areas the tree, the posters and the root's directory offer a viewer.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(offers::class)]
+#[CoversClass(population::class)]
+#[CoversClass(scope::class)]
+final class offers_test extends \advanced_testcase {
+    use fixture;
+
+    /**
+     * Both page-cutting modes: the rule prunes the tree both build.
+     *
+     * @return array
+     */
+    public static function statesort_provider(): array {
+        return ['cut in PHP' => [true], 'cut in SQL' => [false]];
+    }
+
+    /**
+     * Switch the rule on, offer the whole depth of the tree, and pick a page-cutting mode.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    private function rule_on(bool $statesort = true): void {
+        set_config(offers::SETTING, '1', 'theme_dimensions');
+        set_config(population::SETTING_TREEDEPTH, '0', 'theme_dimensions');
+        set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
+        offers::bump();
+    }
+
+    /**
+     * The ids of the tree a viewer is offered under a root.
+     *
+     * @param int $rootid The root.
+     * @return int[]
+     */
+    private function tree(int $rootid): array {
+        self::forget();
+        return array_map('intval', array_column(population::resolve(new criteria($rootid))->subcategories, 'id'));
+    }
+
+    /**
+     * The ids of the posters' set (the accordion of the grouped page) a viewer is offered under a root.
+     *
+     * @param int $rootid The root.
+     * @return int[]
+     */
+    private function accordion(int $rootid): array {
+        self::forget();
+        return array_map('intval', array_column(population::resolve(new criteria($rootid))->accordion, 'id'));
+    }
+
+    /**
+     * The ids of the root's directory a viewer is offered.
+     *
+     * @return int[]
+     */
+    private function directory(): array {
+        self::forget();
+        return array_map('intval', array_column(population::resolve(new criteria(0))->directory, 'id'));
+    }
+
+    /**
+     * A child category under a root holding one course, with the course.
+     *
+     * @param \core_course_category $root The parent.
+     * @param string $name The child's name.
+     * @return array [category, course]
+     */
+    private function area(\core_course_category $root, string $name): array {
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category(['parent' => $root->id, 'name' => $name]);
+        $course = $generator->create_course(['category' => $category->id]);
+        return [$category, $course];
+    }
+
+    /**
+     * Off, which is the default, every area the viewer may browse is offered, the empty one included.
+     *
+     * The control of every test below: the same tree, the rule not switched on.
+     *
+     * @return void
+     */
+    public function test_off_every_browsable_area_is_offered(): void {
+        $this->resetAfterTest();
+        set_config(population::SETTING_TREEDEPTH, '0', 'theme_dimensions');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $empty = $generator->create_category(['parent' => $root->id]);
+        [$closed] = $this->area($root, 'Closed');
+
+        $this->become($generator->create_user());
+        $this->assertFalse(offers::enabled());
+        $this->assertEqualsCanonicalizing([(int) $empty->id, (int) $closed->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * On, an area is offered for an enrolment, an open method, a later window or guest access, and for nothing else.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_an_area_is_offered_for_what_is_the_viewers_or_open_to_them(bool $statesort): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $this->enable_enrol('guest');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $empty = $generator->create_category(['parent' => $root->id, 'name' => 'Empty']);
+        [$mine, $minecourse] = $this->area($root, 'Mine');
+        [$open, $opencourse] = $this->area($root, 'Open');
+        [$later, $latercourse] = $this->area($root, 'Later');
+        [$guest, $guestcourse] = $this->area($root, 'Guest');
+        [$keyed, $keyedcourse] = $this->area($root, 'Keyed guest');
+        [$closed] = $this->area($root, 'Nothing on offer');
+        [$nonew, $nonewcourse] = $this->area($root, 'No new enrolments');
+        [$ended, $endedcourse] = $this->area($root, 'Window closed');
+        $this->enable_instance((int) $opencourse->id, 'self');
+        $this->enable_instance((int) $latercourse->id, 'self', ['enrolstartdate' => time() + WEEKSECS]);
+        $this->enable_instance((int) $guestcourse->id, 'guest');
+        $this->enable_instance((int) $keyedcourse->id, 'guest', ['password' => 'secret']);
+        $this->enable_instance((int) $nonewcourse->id, 'self', ['customint6' => 0]);
+        $this->enable_instance((int) $endedcourse->id, 'self', ['enrolenddate' => time() - DAYSECS]);
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $minecourse->id);
+        $this->rule_on($statesort);
+
+        $this->become($student);
+        $expected = [(int) $mine->id, (int) $open->id, (int) $later->id, (int) $guest->id, (int) $keyed->id];
+        $this->assertEqualsCanonicalizing($expected, $this->tree((int) $root->id));
+        $this->assertEqualsCanonicalizing($expected, $this->accordion((int) $root->id), 'The posters follow the tree.');
+        foreach ([$empty, $closed, $nonew, $ended] as $left) {
+            $this->assertNotContains((int) $left->id, $this->tree((int) $root->id));
+        }
+    }
+
+    /**
+     * An application awaiting a decision and an enrolment that starts later are the viewer's; a suspended one is not.
+     *
+     * @return void
+     */
+    public function test_a_pending_or_later_enrolment_counts_and_a_suspended_one_does_not(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$later, $latercourse] = $this->area($root, 'Starts later');
+        [$suspended, $suspendedcourse] = $this->area($root, 'Suspended');
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $latercourse->id, 'student', 'manual', time() + WEEKSECS);
+        $generator->enrol_user($student->id, $suspendedcourse->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $this->rule_on();
+
+        $this->become($student);
+        $this->assertSame([(int) $later->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * A favourite course is the viewer's own choice: its area is offered whatever its methods.
+     *
+     * @return void
+     */
+    public function test_a_favourite_course_offers_its_area(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$starred, $starredcourse] = $this->area($root, 'Starred');
+        [$plain] = $this->area($root, 'Plain');
+        $student = $generator->create_user();
+        $this->rule_on();
+
+        $this->become($student);
+        $this->assertSame([], $this->tree((int) $root->id), 'Neither area holds anything for the student yet.');
+        $service = \core_favourites\service_factory::get_service_for_user_context(\core\context\user::instance($student->id));
+        $service->create_favourite(
+            'core_course',
+            'courses',
+            (int) $starredcourse->id,
+            \core\context\course::instance($starredcourse->id)
+        );
+        $this->assertSame([(int) $starred->id], $this->tree((int) $root->id));
+        $this->assertNotContains((int) $plain->id, $this->tree((int) $root->id));
+    }
+
+    /**
+     * A method restricted to a cohort offers its area to the cohort's members alone, read in the same request.
+     *
+     * @return void
+     */
+    public function test_a_cohort_restricted_method_offers_its_area_to_members_alone(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$restricted, $course] = $this->area($root, 'Members only');
+        $cohort = $generator->create_cohort();
+        $this->enable_instance((int) $course->id, 'self', ['customint5' => (int) $cohort->id]);
+        $member = $generator->create_user();
+        $other = $generator->create_user();
+        cohort_add_member((int) $cohort->id, (int) $member->id);
+        $this->rule_on();
+
+        $this->become($other);
+        $this->assertSame([], $this->tree((int) $root->id));
+        $this->become($member);
+        $this->assertSame([(int) $restricted->id], $this->tree((int) $root->id));
+
+        // A member added without any event the index could hear is a member at once: membership is never cached.
+        cohort_add_member((int) $cohort->id, (int) $other->id);
+        $this->become($other);
+        $this->assertSame([(int) $restricted->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * An offer deep in the tree offers every area on its path, and only those.
+     *
+     * @return void
+     */
+    public function test_an_offer_deep_in_the_tree_offers_its_whole_path(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $parent = $generator->create_category(['parent' => $root->id, 'name' => 'Parent']);
+        $sibling = $generator->create_category(['parent' => $root->id, 'name' => 'Sibling']);
+        [$leaf, $course] = $this->area($parent, 'Leaf');
+        $this->enable_instance((int) $course->id, 'self');
+        $generator->create_course(['category' => $sibling->id]);
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        $this->assertSame([(int) $parent->id, (int) $leaf->id], $this->tree((int) $root->id));
+        $this->assertSame([(int) $parent->id], $this->accordion((int) $root->id), 'A poster per direct child holding an offer.');
+    }
+
+    /**
+     * An offer under a category core hides from the viewer offers nothing: they would see none of its courses.
+     *
+     * @return void
+     */
+    public function test_an_offer_under_a_clamped_category_offers_nothing(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $parent = $generator->create_category(['parent' => $root->id, 'name' => 'Parent']);
+        $hidden = $generator->create_category(['parent' => $parent->id, 'visible' => 0]);
+        // Visible itself, so the clamp is all that keeps it from the student: create_course() would copy the category's flag.
+        $course = $generator->create_course(['category' => $hidden->id, 'visible' => 1]);
+        $this->assertSame(1, (int) get_course($course->id)->visible);
+        $this->enable_instance((int) $course->id, 'self');
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        $this->assertSame([], $this->tree((int) $root->id));
+
+        // The control: the same offer in a visible category offers the parent.
+        $this->setAdminUser();
+        \core_course_category::get((int) $hidden->id)->show();
+        offers::bump();
+        $this->become($generator->create_user());
+        $this->assertSame([(int) $parent->id, (int) $hidden->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * An enrolment in a hidden course offers its area only to somebody who may see the course.
+     *
+     * @return void
+     */
+    public function test_a_hidden_course_offers_its_area_only_to_who_may_see_it(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $area = $generator->create_category(['parent' => $root->id]);
+        $course = $generator->create_course(['category' => $area->id, 'visible' => 0]);
+        $student = $generator->create_user();
+        $teacher = $generator->create_user();
+        $generator->enrol_user($student->id, $course->id, 'student');
+        $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
+        $this->rule_on();
+
+        $this->become($student);
+        $this->assertSame([], $this->tree((int) $root->id));
+        $this->become($teacher);
+        $this->assertSame([(int) $area->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * A manager of one category is offered it, its subtree and its path; one who manages at the site, everything.
+     *
+     * @return void
+     */
+    public function test_a_category_manager_is_offered_the_categories_they_manage(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $parent = $generator->create_category(['parent' => $root->id, 'name' => 'Parent']);
+        $managed = $generator->create_category(['parent' => $parent->id, 'name' => 'Managed']);
+        $under = $generator->create_category(['parent' => $managed->id, 'name' => 'Under']);
+        $other = $generator->create_category(['parent' => $root->id, 'name' => 'Other']);
+        $local = $this->user_with(offers::MANAGE, \core\context\coursecat::instance($managed->id));
+        $sitewide = $this->user_with(offers::MANAGE, \core\context\system::instance());
+        $this->rule_on();
+
+        $this->become($local);
+        $this->assertSame([(int) $parent->id, (int) $managed->id, (int) $under->id], $this->tree((int) $root->id));
+        $this->assertNotNull(population::scope(new criteria((int) $root->id))->relevant, 'A category manager is judged.');
+
+        $this->become($sitewide);
+        $this->assertEqualsCanonicalizing(
+            [(int) $parent->id, (int) $managed->id, (int) $under->id, (int) $other->id],
+            $this->tree((int) $root->id)
+        );
+        self::forget();
+        $this->assertNull(
+            population::scope(new criteria((int) $root->id))->relevant,
+            'A site-wide manager is not judged at all: no index, no statement.'
+        );
+    }
+
+    /**
+     * The root's directory offers the top-level areas with something for the viewer, and the empty ones go.
+     *
+     * @return void
+     */
+    public function test_the_root_directory_offers_only_the_areas_with_something(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top with an offer']);
+        $course = $generator->create_course(['category' => $top->id]);
+        $this->enable_instance((int) $course->id, 'self');
+        $empty = $generator->create_category(['name' => 'Top and empty']);
+        $student = $generator->create_user();
+
+        $this->become($student);
+        $this->assertContains((int) $empty->id, $this->directory(), 'Off, the empty area is a card.');
+
+        $this->rule_on();
+        $this->become($student);
+        $directory = $this->directory();
+        $this->assertContains((int) $top->id, $directory);
+        $this->assertNotContains((int) $empty->id, $directory);
+    }
+
+    /**
+     * The guest account can only use guest access: an area with a self enrolment alone is not offered to it.
+     *
+     * @return void
+     */
+    public function test_the_guest_is_offered_guest_access_alone(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $this->enable_enrol('guest');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$selfarea, $selfcourse] = $this->area($root, 'Self');
+        [$guestarea, $guestcourse] = $this->area($root, 'Guest');
+        $this->enable_instance((int) $selfcourse->id, 'self');
+        $this->enable_instance((int) $guestcourse->id, 'guest');
+        $this->rule_on();
+
+        $this->become(guest_user());
+        $this->assertSame([(int) $guestarea->id], $this->tree((int) $root->id));
+        $this->become($generator->create_user());
+        $this->assertEqualsCanonicalizing([(int) $selfarea->id, (int) $guestarea->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * The rule prunes what is offered and withholds nothing: a pruned area's course is still listed above it.
+     *
+     * @return void
+     */
+    public function test_a_pruned_areas_courses_are_still_listed(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$area, $course] = $this->area($root, 'Nothing on offer');
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        $this->assertSame([], $this->tree((int) $root->id));
+        self::forget();
+        $this->assertContains((int) $course->id, $this->ids((int) $root->id, ['sort' => criteria::SORT_NAME]));
+        $this->assertNotNull(population::scope(new criteria((int) $area->id)), 'Its own page still opens.');
+    }
+
+    /**
+     * A visitor's scope is never judged: the anonymous shell has its own rule.
+     *
+     * @return void
+     */
+    public function test_a_visitor_is_not_judged(): void {
+        $this->resetAfterTest();
+        $this->rule_on();
+        $scope = new scope();
+        $scope->anonymous = true;
+        $scope->viewerid = 0;
+        $this->assertFalse(offers::applies($scope));
+        // The control: the same scope for a logged-in viewer is judged.
+        $scope->anonymous = false;
+        $scope->viewerid = (int) self::getDataGenerator()->create_user()->id;
+        $this->assertTrue(offers::applies($scope));
+    }
+
+    /**
+     * Every course the classifier calls open, free or keyed for a viewer has its area offered to them.
+     *
+     * The direction that matters: the index may offer an area with nothing a viewer can use (it errs towards
+     * showing), and must never prune one the classifier would draw a way in for.
+     *
+     * @return void
+     */
+    public function test_every_course_the_classifier_opens_has_its_area_offered(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $this->enable_enrol('guest');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $cohort = $generator->create_cohort();
+        $student = $generator->create_user();
+        cohort_add_member((int) $cohort->id, (int) $student->id);
+        $variants = [
+            ['self', []],
+            ['self', ['customint3' => 1]],
+            ['self', ['customint5' => (int) $cohort->id]],
+            ['self', ['enrolenddate' => time() + DAYSECS]],
+            ['guest', []],
+            ['guest', ['password' => 'secret']],
+        ];
+        $courseids = [];
+        foreach ($variants as $index => [$enrol, $fields]) {
+            [, $course] = $this->area($root, 'Variant ' . $index);
+            $this->enable_instance((int) $course->id, $enrol, $fields);
+            $courseids[] = (int) $course->id;
+        }
+        $this->rule_on();
+
+        $this->become($student);
+        $scope = population::scope(new criteria((int) $root->id));
+        $verdicts = classifier::classify($courseids, $scope);
+        foreach ($courseids as $courseid) {
+            $state = $verdicts[$courseid]['state'];
+            $category = (int) get_course($courseid)->category;
+            if (classifier::rank($state) <= 1) {
+                $this->assertTrue($scope->is_relevant($category), "Course {$courseid} is {$state} and its area is offered.");
+            }
+        }
+        $this->assertCount(count($variants), array_filter(
+            $verdicts,
+            static fn(array $verdict): bool => classifier::rank($verdict['state']) === 1
+        ), 'Every variant is a way in, so the check above ran on each.');
+    }
+
+    /**
+     * The index is kept and served until a method changes: a write no event announces is not seen, an event's is.
+     *
+     * @return void
+     */
+    public function test_the_index_is_kept_until_a_method_changes(): void {
+        global $DB;
+        $this->resetAfterTest();
+        // The observers run after a commit; the rollback transaction PostgreSQL wraps a test in would hold them.
+        $this->preventResetByRollback();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$area, $course] = $this->area($root, 'Opens');
+        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'self'], '*', MUST_EXIST);
+        $this->rule_on();
+        $student = $generator->create_user();
+
+        $this->become($student);
+        $this->assertSame([], $this->tree((int) $root->id));
+
+        // A raw write fires no event: the index still serves what it read.
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['id' => $instance->id]);
+        $this->assertSame([], $this->tree((int) $root->id), 'Kept: nothing announced the write.');
+
+        // The plugin's own API fires enrol_instance_updated, which mints a new token.
+        enrol_get_plugin('self')->update_status($instance, ENROL_INSTANCE_DISABLED);
+        enrol_get_plugin('self')->update_status($instance, ENROL_INSTANCE_ENABLED);
+        $this->assertSame([(int) $area->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * A course moved into another category moves its offer with it.
+     *
+     * @return void
+     */
+    public function test_a_moved_course_moves_its_offer(): void {
+        $this->resetAfterTest();
+        // The observers run after a commit; the rollback transaction PostgreSQL wraps a test in would hold them.
+        $this->preventResetByRollback();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$from, $course] = $this->area($root, 'From');
+        $to = $generator->create_category(['parent' => $root->id, 'name' => 'To']);
+        $this->enable_instance((int) $course->id, 'self');
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        $this->assertSame([(int) $from->id], $this->tree((int) $root->id));
+        $this->setAdminUser();
+        move_courses([(int) $course->id], (int) $to->id);
+        $this->become($generator->create_user());
+        $this->assertSame([(int) $to->id], $this->tree((int) $root->id));
+    }
+
+    /**
+     * An index stops serving when a method it counted closes, with no event at all.
+     *
+     * @return void
+     */
+    public function test_the_index_stops_serving_when_a_counted_window_closes(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$area, $course] = $this->area($root, 'Closing');
+        $this->enable_instance((int) $course->id, 'self', ['enrolenddate' => $clock->time() + 100]);
+        $this->rule_on();
+        $student = $generator->create_user();
+
+        $this->become($student);
+        $this->assertSame([(int) $area->id], $this->tree((int) $root->id));
+        $index = offers::index();
+        $this->assertSame($clock->time() + 100, $index['validuntil'], 'Valid until the window closes.');
+
+        $clock->bump(101);
+        $this->assertArrayNotHasKey((int) $area->id, offers::index()['categories'], 'Rebuilt past the close.');
+    }
+
+    /**
+     * Enabling a method site-wide fires no event, and the index sees it through its signature.
+     *
+     * @return void
+     */
+    public function test_the_enabled_methods_are_part_of_the_signature(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$area, $course] = $this->area($root, 'Self');
+        $this->enable_enrol('self');
+        $this->enable_instance((int) $course->id, 'self');
+        $this->rule_on();
+        $student = $generator->create_user();
+
+        $this->become($student);
+        $this->assertSame([(int) $area->id], $this->tree((int) $root->id));
+        set_config('enrol_plugins_enabled', 'manual');
+        $this->assertSame([], $this->tree((int) $root->id), 'The method switched off site-wide offers nothing.');
+    }
+
+    /**
+     * An unlisted course offers its area only when local_unlistedcourses would name it to the viewer.
+     *
+     * A window that opens later is an offer of a listed course, and the plugin names an unlisted one only to somebody
+     * it would let in now (a method open to them, guest access): an area shown for it would tell the viewer the course
+     * exists. The controls: the unlisted courses open now and with guest access are named and offered, and the other
+     * one, listed again (the event renews the index), is offered too.
+     *
+     * @return void
+     */
+    public function test_an_unlisted_course_offers_its_area_only_when_the_plugin_names_it(): void {
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $this->enable_enrol('self');
+        $this->enable_enrol('guest');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$open, $opencourse] = $this->area($root, 'Open now');
+        [$guest, $guestcourse] = $this->area($root, 'Guest access');
+        [$later, $latercourse] = $this->area($root, 'Opens later');
+        $this->enable_instance((int) $opencourse->id, 'self');
+        $this->enable_instance((int) $guestcourse->id, 'guest');
+        $this->enable_instance((int) $latercourse->id, 'self', ['enrolstartdate' => time() + WEEKSECS]);
+        foreach ([$opencourse, $guestcourse, $latercourse] as $course) {
+            $this->set_course_state((int) $course->id, discoverability::STATE_UNLISTED);
+        }
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        $this->assertEqualsCanonicalizing([(int) $open->id, (int) $guest->id], $this->tree((int) $root->id));
+
+        $this->set_course_state((int) $latercourse->id, discoverability::STATE_DEFAULT);
+        $this->assertEqualsCanonicalizing(
+            [(int) $open->id, (int) $guest->id, (int) $later->id],
+            $this->tree((int) $root->id),
+            'Listed again, it offers its area.'
+        );
+    }
+
+    /**
+     * local_unlistedcourses answers for the session's user alone, so a scope of somebody else names no unlisted course.
+     *
+     * The student is not named a course whose window opens later; the administrator in session would be (staff), and
+     * must not lend that answer to the student's scope. That the plugin's answer seeds an area at all is held by
+     * {@see self::test_an_unlisted_course_offers_its_area_only_when_the_plugin_names_it()}.
+     *
+     * @return void
+     */
+    public function test_an_unlisted_course_is_asked_about_the_session_user_alone(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        [$hidden, $hiddencourse] = $this->area($root, 'Unlisted, closed');
+        $this->set_course_state((int) $hiddencourse->id, discoverability::STATE_UNLISTED);
+        $this->enable_instance((int) $hiddencourse->id, 'self', ['enrolstartdate' => time() + WEEKSECS]);
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        self::forget();
+        $scope = population::scope(new criteria((int) $root->id));
+        $this->assertArrayNotHasKey((int) $hidden->id, offers::relevant($scope), 'Not named to the student.');
+        $this->setAdminUser();
+        self::forget();
+        $this->assertArrayNotHasKey((int) $hidden->id, offers::relevant($scope), 'Nor on the administrator\'s word.');
+    }
+
+    /**
+     * enrol_coursecompleted offers its area to a viewer actively enrolled in the course it names, and to nobody else.
+     *
+     * The control is a viewer whose enrolment in that course is suspended.
+     *
+     * @return void
+     */
+    public function test_a_course_completed_method_offers_its_area_to_who_works_towards_it(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $elsewhere = $generator->create_category();
+        $prerequisite = $generator->create_course(['category' => $elsewhere->id]);
+        [$next, $nextcourse] = $this->area($root, 'Next step');
+        $this->completed_instance($nextcourse, (int) $prerequisite->id);
+        $working = $generator->create_user();
+        $generator->enrol_user($working->id, $prerequisite->id);
+        $suspended = $generator->create_user();
+        $generator->enrol_user($suspended->id, $prerequisite->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $this->rule_on();
+
+        $this->become($working);
+        $this->assertSame([(int) $next->id], $this->tree((int) $root->id));
+        $this->become($suspended);
+        $this->assertSame([], $this->tree((int) $root->id), 'A suspended enrolment works towards nothing.');
+    }
+
+    /**
+     * A new revision token purges the index kept under the old one, so the shared store holds one index at a time.
+     *
+     * @return void
+     */
+    public function test_a_new_token_purges_the_old_index(): void {
+        $this->resetAfterTest();
+        $cache = \cache::make('theme_dimensions', 'categoryoffers');
+        offers::index();
+        $old = $cache->get('token')['token'];
+        $this->assertIsArray($cache->get('index_' . $old), 'Control: the index is kept under its token.');
+        offers::bump();
+        $this->assertFalse($cache->get('index_' . $old));
+        $this->assertNotSame($old, $cache->get('token')['token']);
+    }
+
+    /**
+     * What one instance offers anybody, method by method.
+     *
+     * @return void
+     */
+    public function test_terms_per_method(): void {
+        $now = 1000000;
+        $costs = ['fee' => 0.0, 'paypal' => 5.0];
+        $row = static fn(string $enrol, array $fields = []): \stdClass => (object) ($fields + [
+            'enrol' => $enrol, 'password' => '', 'enrolenddate' => 0, 'customint1' => 0, 'customint4' => 0,
+            'customint5' => 0, 'customint6' => 1, 'cost' => 0,
+        ]);
+        $this->assertSame(
+            ['kind' => offers::KIND_ENROL, 'cohortid' => 0, 'after' => 0],
+            offers::terms($row('self'), $costs, $now)
+        );
+        $this->assertSame(['kind' => offers::KIND_ENROL, 'cohortid' => 7, 'after' => 0], offers::terms(
+            $row('apply', ['customint5' => 7]),
+            $costs,
+            $now
+        ));
+        $this->assertNull(offers::terms($row('apply', ['customint5' => -1]), $costs, $now), 'The restore sentinel.');
+        $this->assertNull(offers::terms($row('self', ['customint6' => 0]), $costs, $now));
+        $this->assertNull(offers::terms($row('self', ['enrolenddate' => $now - 1]), $costs, $now));
+        $this->assertNotNull(offers::terms($row('self', ['enrolenddate' => $now + 1]), $costs, $now));
+        $this->assertSame(offers::KIND_GUEST, offers::terms($row('guest', ['password' => 'x']), $costs, $now)['kind']);
+        $this->assertNull(offers::terms($row('fee'), $costs, $now), 'No price anywhere.');
+        $this->assertNotNull(offers::terms($row('fee', ['cost' => 10]), $costs, $now));
+        $this->assertNotNull(offers::terms($row('paypal'), $costs, $now), 'The default price.');
+        $this->assertNull(offers::terms($row('autoenrol'), $costs, $now));
+        $this->assertNotNull(offers::terms($row('autoenrol', ['customint4' => 1]), $costs, $now));
+        $this->assertNull(offers::terms($row('conditional', ['customint6' => 0]), $costs, $now));
+        $this->assertNotNull(offers::terms($row('conditional'), $costs, $now));
+        $this->assertNull(offers::terms($row('coursecompleted'), $costs, $now), 'It names no course.');
+        $this->assertSame(
+            ['kind' => offers::KIND_AFTER, 'cohortid' => 0, 'after' => 9],
+            offers::terms($row('coursecompleted', ['customint1' => 9]), $costs, $now)
+        );
+        $this->assertNull(offers::terms($row('manual'), $costs, $now));
+    }
+
+    /**
+     * With a warm index the rule costs the viewer's two statements, and a cold one the one statement of the build.
+     *
+     * @return void
+     */
+    public function test_the_rule_costs_two_statements_on_a_warm_index(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        for ($i = 0; $i < 5; $i++) {
+            [, $course] = $this->area($root, 'Area ' . $i);
+            $this->enable_instance((int) $course->id, 'self');
+        }
+        $student = $generator->create_user();
+        $this->become($student);
+        $criteria = static fn(): criteria => new criteria((int) $root->id);
+
+        set_config(population::SETTING_TREEDEPTH, '0', 'theme_dimensions');
+        // Each measure follows a warm-up: a setting just written leaves core's config and capability caches cold.
+        population::scope($criteria());
+        $off = $this->reads(static fn() => population::scope($criteria()));
+        $this->rule_on();
+        population::scope($criteria());
+        $warm = $this->reads(static fn() => population::scope($criteria()));
+        $this->assertSame($off + 2, $warm, 'The viewer\'s cohorts and favourites.');
+
+        offers::bump();
+        $cold = $this->reads(static fn() => population::scope($criteria()));
+        // One statement read through a recordset, which perf_get_reads() counts as up to three on PostgreSQL.
+        $this->assertGreaterThan($warm, $cold, 'A new token rebuilds the index.');
+        $this->assertLessThanOrEqual($warm + 3, $cold, 'With one statement.');
+    }
+}

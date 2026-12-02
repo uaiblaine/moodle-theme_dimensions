@@ -226,4 +226,48 @@ $observers = [
         'callback' => '\\theme_dimensions\\local\\competency\\reportpersistents::course_deleted',
         'internal' => false,
     ],
+    // What the showcase's areas have on offer (local\category\offers) is kept under a revision token: a change to an
+    // enrolment method, or to a course (its visibility, its category, its discoverability, a restore), mints a new one.
+    // After the write commits (internal false), so a rebuild under the new token reads the change.
+    [
+        'eventname' => '\\core\\event\\enrol_instance_created',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\core\\event\\enrol_instance_updated',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\core\\event\\enrol_instance_deleted',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\core\\event\\course_created',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\core\\event\\course_updated',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\core\\event\\course_deleted',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    [
+        'eventname' => '\\core\\event\\course_restored',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
+    // A course unlisted or listed again moves its offer between the two halves of the index.
+    [
+        'eventname' => '\\local_unlistedcourses\\event\\course_state_updated',
+        'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
+        'internal' => false,
+    ],
 ];

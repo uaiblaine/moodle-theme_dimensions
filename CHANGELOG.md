@@ -5,6 +5,19 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The showcase can offer only the areas with something for the person** (2026100659). A new setting, "Offer only
+  the areas with something for the person" (off by default), makes the category showcase offer a logged-in person who
+  does not manage course categories an area - a card at the root of the course index, a poster, an entry of the
+  navigation tree, a pill in a panel - only when somewhere below it they are enrolled (active, starting later, or an
+  application awaiting a decision), keep a favourite course, or could join a course (an enrolment method open to them,
+  one whose period opens later, or guest access, or a course whose completion enrols them in another). A course
+  `local_unlistedcourses` holds unlisted counts only when that plugin would name it to the person, so an area is never
+  shown for a course they must not learn exists. Empty areas go too. Nothing is withheld: the courses of an area left
+  out are still found by a search and in a flat listing, and its address still opens. A manager of a category keeps it
+  and its subtree; a manager of the whole site's categories, and every visitor, see the showcase as before. What the
+  methods offer is read once for the site into a shared application cache (`categoryoffers`), renewed by the
+  enrolment method, course and course discoverability events and every hour; a cohort's members, and what
+  `local_unlistedcourses` names to the person, are read per request.
 - **A teacher whose own enrolment has lapsed no longer reads the class report, and an editor in that state gets no
   "Access the course" button on the landing page** (2026100658). The role a suspended or ended enrolment leaves
   behind keeps every capability, and in a course whose guest access needs no password core let that teacher into

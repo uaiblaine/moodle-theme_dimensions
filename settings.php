@@ -32,6 +32,7 @@ use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\visitor;
 use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\filterfields_setting;
+use theme_dimensions\local\category\offers;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\category\publicaccess;
 use theme_dimensions\local\compactnav;
@@ -665,6 +666,15 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
                 4 => 4,
             ]
         );
+        $tab->add($setting);
+
+        /* Setting: offer a logged-in person only the areas with something for them. A yes/no select
+           like its neighbours, but read the other way round: only a stored '1' switches it on
+           (offers::enabled()), so an upgrade changes no site's showcase. */
+        $name = 'theme_dimensions/' . offers::SETTING;
+        $title = get_string('categoryrelevantareas', 'theme_dimensions', null, true);
+        $description = get_string('categoryrelevantareas_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configselect($name, $title, $description, yesno::NO, $yesnooption);
         $tab->add($setting);
 
         // Setting: The filter groups: an allowlist over the live select-type course custom

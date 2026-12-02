@@ -1032,6 +1032,10 @@ final class population {
         access::prime_relationships($active, $pending, $scheduled);
 
         self::admit_for_viewer($scope);
+        // The areas worth offering, once the open categories are known (offers: it prunes, never withholds).
+        if (offers::applies($scope)) {
+            $scope->relevant = offers::relevant($scope);
+        }
         return $scope;
     }
 
@@ -1310,6 +1314,11 @@ final class population {
      * listed child is still named - the card's own overline already prints it
      * - but has no link. Entries carry no count.
      *
+     * For a logged-in viewer under the rule of {@see offers}, a category is
+     * offered only when something below it is theirs or open to them
+     * ({@see scope::is_relevant()}), and the walk does not descend past one that
+     * is not: nothing under it is either.
+     *
      * @param scope $scope The admitted subtree.
      * @param \stdClass[] $population The gated rows, for the anonymous shell's non-empty rule.
      * @param int|null $maxdepth How many levels to offer, 0 for all of them, null for the setting.
@@ -1380,7 +1389,8 @@ final class population {
             return;
         }
         foreach ($bylevel[$parentid] ?? [] as $childid) {
-            if (!$scope->is_open($childid)) {
+            // An area with nothing for the viewer below it is not offered, nor anything under it (offers::relevant()).
+            if (!$scope->is_open($childid) || !$scope->is_relevant($childid)) {
                 continue;
             }
             if (!$scope->anonymous || isset($populated[$childid])) {
@@ -1416,7 +1426,8 @@ final class population {
      *
      * A course can never sit directly in the top-level pseudo-category, so the
      * root is a directory rather than a listing: the hero, then a card per
-     * admitted top-level category. A withheld child is not a card at all.
+     * admitted top-level category. A withheld child is not a card at all, nor,
+     * under the rule of {@see offers}, one with nothing for the viewer below it.
      *
      * No card carries a number at rest: a count per card would be tallied
      * twice, once per page-cutting mode, over material the two modes assemble
@@ -1450,7 +1461,7 @@ final class population {
 
         $children = [];
         foreach ($scope->children as $childid) {
-            if ($scope->is_open($childid)) {
+            if ($scope->is_open($childid) && $scope->is_relevant($childid)) {
                 $children[$childid] = true;
             }
         }

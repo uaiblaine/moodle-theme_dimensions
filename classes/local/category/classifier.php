@@ -251,8 +251,8 @@ final class classifier {
         access::RELATIONSHIP_NONE => 0,
     ];
 
-    /** @var string[] The enrol plugins this class has a rule for. Anything else is ignored. */
-    private const PLUGINS = ['self', 'guest', 'fee', 'apply', 'paypal', 'autoenrol', 'coursecompleted', 'conditional'];
+    /** @var string[] The enrol plugins this class has a rule for, and offers::build() reads. Anything else is ignored. */
+    public const PLUGINS = ['self', 'guest', 'fee', 'apply', 'paypal', 'autoenrol', 'coursecompleted', 'conditional'];
 
     /** @var array How good an offer is: open beats free beats key beats conditional beats nothing. */
     private const OFFER_RANK = [
@@ -351,7 +351,7 @@ final class classifier {
      *
      * @param int $userid The viewer. 0 or a guest returns nothing without a statement.
      * @return \stdClass[] courseid => {active, scheduled, inactive, pending, type, startsat, endsat,
-     *         endedat, category, instances: enrolid => true}; type is a RELATIONSHIP_* value of
+     *         endedat, category, visible (the course's flag), instances: enrolid => true}; type is a RELATIONSHIP_* value of
      *         local_unlistedcourses; startsat and endsat are the earliest scheduled row's dates, 0
      *         when there is none; endedat is the latest end date of an expired row, 0 when there is none.
      */
@@ -363,7 +363,7 @@ final class classifier {
         }
         $rows = $DB->get_records_sql(
             "SELECT ue.id, ue.enrolid, ue.status, ue.timestart, ue.timeend,
-                    e.courseid, e.enrol, e.status AS instancestatus, c.category
+                    e.courseid, e.enrol, e.status AS instancestatus, c.category, c.visible
                FROM {user_enrolments} ue
                JOIN {enrol} e ON e.id = ue.enrolid
                JOIN {course} c ON c.id = e.courseid
@@ -385,6 +385,7 @@ final class classifier {
                     'endsat' => 0,
                     'endedat' => 0,
                     'category' => (int) $row->category,
+                    'visible' => (int) $row->visible,
                     'instances' => [],
                 ];
             }
