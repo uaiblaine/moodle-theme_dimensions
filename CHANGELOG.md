@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+### Changed
+
+- Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
+  repository: many sites install straight from GitHub. The package for the Moodle plugins
+  directory stays English-only and is built apart.
+
 - **The showcase can offer only the areas with something for the person** (2026100659). A new setting, "Offer only
   the areas with something for the person" (off by default), makes the category showcase offer a logged-in person who
   does not manage course categories an area - a card at the root of the course index, a poster, an entry of the
