@@ -5,6 +5,15 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **An unlisted course or category stays unnamed to everybody it is withheld from** (2026100660). The course
+  information page is judged on the course core shows, so an address naming a listed course by id and an unlisted
+  one by short name no longer reveals the second. The guest account is now kept off unlisted courses and categories
+  like any account, and a visitor wherever core would show them the page instead of the login page. The enrolment
+  page forwards a visitor or the guest to the landing page only for a public course; a short address answers a
+  visitor or the guest only for a public course, and an account only for a course it may discover, and a short
+  address is minted only for a public course. The `[relatedcourses]` shortcode names a course to the editor only when
+  the reader may discover it, the landing page names a hidden category only to whoever may see it, and the guest
+  entry waits for its button unless the site logs visitors in as the guest by itself.
 - **The showcase can offer only the areas with something for the person** (2026100659). A new setting, "Offer only
   the areas with something for the person" (off by default), makes the category showcase offer a logged-in person who
   does not manage course categories an area - a card at the root of the course index, a poster, an entry of the
