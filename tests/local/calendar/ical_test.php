@@ -279,6 +279,197 @@ final class ical_test extends \advanced_testcase {
     }
 
     /**
+     * A request carrying one account's id and another's username is never served as the id's account.
+     *
+     * The attacker's username and token beside the target's id used to resolve to the attacker for the token and to
+     * the target's id for everything after it. With an id given, only the id names the account, so the attacker's
+     * token (a mismatch for the target) is refused; each address alone is the control.
+     *
+     * @return void
+     */
+    public function test_an_id_and_a_username_of_two_accounts_are_refused(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/calendar/lib.php');
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $attacker = $generator->create_user();
+        $target = $generator->create_user();
+        $old = sha1($attacker->username . \core_user::get_user($attacker->id)->password . $CFG->calendar_exportsalt);
+        $own = calendar_get_export_token($attacker);
+
+        $this->assertSame(
+            (int) $attacker->id,
+            (int) ical::authenticated(0, $attacker->username, $old)?->id,
+            'Control: old address.'
+        );
+        $this->assertSame((int) $attacker->id, (int) ical::authenticated((int) $attacker->id, '', $own)?->id, 'Control: own id.');
+        $this->assertSame(
+            (int) $attacker->id,
+            (int) ical::authenticated((int) $attacker->id, $attacker->username, $own)?->id,
+            'Control: id and username of the same account.'
+        );
+        $this->assertNull(ical::authenticated((int) $target->id, $attacker->username, $old), 'The old hash with the target\'s id.');
+        $this->assertNull(ical::authenticated((int) $target->id, $attacker->username, $own), 'The attacker\'s export token.');
+    }
+
+    /**
+     * The feed reads the activities as the token's account, whatever id the request named.
+     *
+     * An activity the attacker sees and the target does not (an availability condition on the first name): the feed
+     * served for the attacker through the request's door carries it. The control reads modinfo for the target's id, as
+     * the request's `userid` used to be handed on, and loses it.
+     *
+     * @return void
+     */
+    public function test_the_feed_is_read_with_the_tokens_own_id(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $attacker = $generator->create_user(['firstname' => 'Attacker']);
+        $target = $generator->create_user(['firstname' => 'Target']);
+        $this->assertSame((int) $attacker->id + 1, (int) $target->id, 'The ids are adjacent: the gate reads the next one.');
+        $course = $generator->create_course();
+        $generator->enrol_user($attacker->id, $course->id, 'student');
+        $generator->enrol_user($target->id, $course->id, 'student');
+        $page = $generator->create_module('page', ['course' => $course->id]);
+        $event = (int) $generator->create_event([
+            'name' => 'Reading',
+            'eventtype' => 'course',
+            'courseid' => $course->id,
+            'modulename' => 'page',
+            'instance' => $page->id,
+            'timestart' => time() + DAYSECS,
+        ])->id;
+        $DB->set_field('course_modules', 'availability', json_encode([
+            'op' => '&',
+            'c' => [['type' => 'profile', 'op' => 'isequalto', 'sf' => 'firstname', 'v' => 'Attacker']],
+            'showc' => [false],
+        ]), ['id' => $page->cmid]);
+        rebuild_course_cache($course->id, true);
+
+        $this->as_viewer($attacker);
+        $served = (string) ical::feed_for_request($attacker, 'all', 'recentupcoming', 0);
+        $this->assertContains($event, self::feed_ids($served), 'Served as the attacker, who sees the page.');
+
+        $this->as_viewer($attacker);
+        $misread = (string) ical::feed_as($attacker, (int) $target->id, 'all', 'recentupcoming', 0);
+        $this->assertNotContains($event, self::feed_ids($misread), 'Control: modinfo of the target hides it.');
+    }
+
+    /**
+     * The generated address carries the account's own id and a token that authenticates it, also from an old address.
+     *
+     * @return void
+     */
+    public function test_the_generated_address_names_the_token_account(): void {
+        $this->resetAfterTest();
+        $user = self::getDataGenerator()->create_user();
+
+        $params = ical::export_params($user, 'all', 'weeknow', 0);
+        $this->assertSame((int) $user->id, $params['userid']);
+        $this->assertSame((int) $user->id, (int) ical::authenticated($params['userid'], '', $params['authtoken'])?->id);
+        $this->assertArrayNotHasKey('course', $params);
+        $this->assertSame(7, ical::export_params($user, 'all', 'weeknow', 7)['course']);
+    }
+
+    /**
+     * An account in a state that ends its sessions has no feed with a token that still matches.
+     *
+     * The token is a hash of the id, the password and the site's salt, which none of these states changes, so the
+     * state is checked after the token. Each case first proves the token still matches (the convenient fact), then that
+     * the answer is the same null as a wrong token; the active account is the control.
+     *
+     * @return void
+     */
+    public function test_an_account_that_cannot_log_in_has_no_feed(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/calendar/lib.php');
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $states = [
+            'suspended' => ['suspended' => 1],
+            'nologin' => ['auth' => 'nologin'],
+            'unconfirmed' => ['confirmed' => 0],
+            'deleted' => ['deleted' => 1],
+        ];
+        $active = $generator->create_user();
+        $token = calendar_get_export_token($active);
+        $this->assertSame((int) $active->id, (int) ical::authenticated((int) $active->id, '', $token)?->id, 'Control.');
+        $oldaddress = sha1($active->username . \core_user::get_user($active->id)->password . $CFG->calendar_exportsalt);
+        $this->assertSame((int) $active->id, (int) ical::authenticated(0, $active->username, $oldaddress)?->id, 'Control.');
+
+        foreach ($states as $name => $change) {
+            $user = $generator->create_user();
+            $DB->update_record('user', (object) (['id' => $user->id] + $change));
+            \core_user::reset_caches();
+            $record = \core_user::get_user($user->id);
+            $token = calendar_get_export_token($record);
+            $this->assertTrue(ical::token_matches(calendar_get_export_token($record), $token), $name);
+            $this->assertNull(ical::authenticated((int) $user->id, '', $token), $name);
+            $old = sha1($record->username . $record->password . $CFG->calendar_exportsalt);
+            $this->assertNull(ical::authenticated(0, $record->username, $old), $name . ', old address');
+        }
+
+        // The real deletion, as core does it.
+        $user = $generator->create_user();
+        $before = calendar_get_export_token($user);
+        delete_user($user);
+        $record = \core_user::get_user($user->id);
+        $this->assertSame($before, calendar_get_export_token($record), 'Deleting changes nothing the token is made of.');
+        $this->assertNull(ical::authenticated((int) $user->id, '', $before), 'delete_user()');
+
+        $guest = guest_user();
+        $this->assertNull(ical::authenticated((int) $guest->id, '', calendar_get_export_token($guest)), 'The guest.');
+    }
+
+    /**
+     * A course calendar's export reads the course only for an account that enters it, not one a role outlives.
+     *
+     * The convenient fact first: can_access_course() answers yes for a suspended or ended enrolment's holder and for a
+     * non-enrolled account when a guest method has no password. Then the feed carries the course's event for an active
+     * enrolment and for a non-enrolled administrator, and not for the other three.
+     *
+     * @return void
+     */
+    public function test_a_course_calendar_export_asks_who_enters_the_course(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $course = $generator->create_course();
+        $generator->enrol_user($generator->create_user()->id, $course->id, 'student');
+        $guestinstance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'guest']);
+        $DB->update_record('enrol', (object) ['id' => $guestinstance->id, 'status' => ENROL_INSTANCE_ENABLED, 'password' => '']);
+        $event = (int) $generator->create_event([
+            'name' => 'Course day',
+            'eventtype' => 'course',
+            'courseid' => $course->id,
+            'timestart' => time() + DAYSECS,
+        ])->id;
+        $active = $generator->create_user();
+        $suspended = $generator->create_user();
+        $ended = $generator->create_user();
+        $stranger = $generator->create_user();
+        $generator->enrol_user($active->id, $course->id, 'student');
+        $generator->enrol_user($suspended->id, $course->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $generator->enrol_user($ended->id, $course->id, 'student', 'manual', time() - 2 * DAYSECS, time() - DAYSECS);
+        $record = $DB->get_record('course', ['id' => $course->id]);
+
+        foreach (['suspended' => $suspended, 'ended' => $ended, 'stranger' => $stranger] as $name => $user) {
+            $this->as_viewer($user);
+            $this->assertTrue(can_access_course($record, $user, '', true), $name . ': the convenient fact.');
+            $feed = (string) ical::feed_as($user, (int) $user->id, 'all', 'recentupcoming', (int) $course->id);
+            $this->assertNotContains($event, self::feed_ids($feed), $name);
+        }
+        foreach (['active' => $active, 'admin' => get_admin()] as $name => $user) {
+            $this->as_viewer($user);
+            $feed = (string) ical::feed_as($user, (int) $user->id, 'all', 'recentupcoming', (int) $course->id);
+            $this->assertContains($event, self::feed_ids($feed), $name . ': control.');
+        }
+    }
+
+    /**
      * A token that reads as zero in scientific notation is not every token that reads as zero.
      *
      * No account can be made to hold such a token (its SHA-1 would have to be found by search), so the comparison is
@@ -314,10 +505,8 @@ final class ical_test extends \advanced_testcase {
             'self::token_matches(calendar_get_export_token($user), $authtoken)',
             $body
         );
-        $this->assertStringContainsString(
-            'self::token_matches(sha1($username . $user->password . $CFG->calendar_exportsalt), $authtoken)',
-            $body
-        );
+        $this->assertStringContainsString('sha1($username . $user->password . $CFG->calendar_exportsalt)', $body);
+        $this->assertStringContainsString('self::token_matches($issued, $authtoken)', $body);
         $this->assertDoesNotMatchRegularExpression('/\$authtoken\s*!?==?|!?==?\s*\$authtoken/', $body);
     }
 

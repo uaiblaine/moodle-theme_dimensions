@@ -1,2 +1,2 @@
-# Name the category of a course the viewer may not open.
-s/        if \(!\$course \|\| !can_access_course\(\$course\)\) \{/        if (!\$course) {/;
+# Name the category of a course the viewer may not enter.
+s/ \|\| !\\theme_dimensions\\local\\coursestaff::enters\(\$course\)//;

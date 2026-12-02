@@ -116,8 +116,10 @@ final class coreview {
      * The category of a course the account may open, else 0: the scope a course calendar's address is sent with.
      *
      * The rule is core's own for a course calendar's export (calendar/export_execute.php, MDL-74915): the course exists
-     * and can_access_course() lets the viewer in, which a manager who is not enrolled passes too. A course the viewer
-     * may not open names no category, so the redirect tells nobody where a course sits; nor does a course in a category
+     * and the viewer enters it ({@see \theme_dimensions\local\coursestaff::enters()}: an active enrolment, or a role
+     * that views without one, a manager who is not enrolled included; never a suspended or ended enrolment, nor a
+     * guest method). A course the viewer may not enter names no category, so the redirect tells nobody where a course
+     * sits; nor does a course in a category
      * the page would refuse as a scope ({@see scope::accepts_category()}: hidden by core, or withheld by
      * local_unlistedcourses), whose id would otherwise land in the address.
      *
@@ -128,7 +130,7 @@ final class coreview {
         global $DB;
 
         $course = $DB->get_record('course', ['id' => $courseid], 'id, category, visible');
-        if (!$course || !can_access_course($course)) {
+        if (!$course || !\theme_dimensions\local\coursestaff::enters($course)) {
             return 0;
         }
         // Only a category the page would accept as a scope: the rule of scope::for_viewer(), not a copy of it.
