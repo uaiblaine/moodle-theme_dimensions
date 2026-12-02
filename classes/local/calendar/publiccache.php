@@ -153,10 +153,12 @@ final class publiccache {
      *
      * @param string $half {@see EVENTS} or {@see COURSES}.
      * @param window $window The days.
-     * @param bool $keep Whether the answer is read from and kept in the cache; false computes it alone.
+     * @param bool $keep Whether the answer is read from and kept in the cache; false computes it alone. A window
+     *      that is not {@see near()} is never kept, whatever is asked: the page and the route share that bound.
      * @return array The half, in publicrange's answer shape.
      */
     public static function half(string $half, window $window, bool $keep = true): array {
+        $keep = $keep && self::near($window->from);
         if (!$keep) {
             return $half === self::EVENTS ? publicrange::events($window) : publicrange::courses($window);
         }

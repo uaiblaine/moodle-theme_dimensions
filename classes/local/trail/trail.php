@@ -139,7 +139,10 @@ final class trail {
             $tracked[$courseid] = (new \completion_info($modinfo->get_course()))->is_enabled();
             $activities[$courseid] = [];
             foreach ($modinfo->get_cms() as $cm) {
-                if ($cm->modname !== self::MODNAME || $cm->deletioninprogress || !$cm->visible || !$cm->visibleoncoursepage) {
+                if (
+                    $cm->modname !== self::MODNAME || $cm->deletioninprogress || !$cm->visible || !$cm->visibleoncoursepage
+                    || $cm->is_stealth()
+                ) {
                     continue;
                 }
                 $activities[$courseid][] = $cm;

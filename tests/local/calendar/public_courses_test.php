@@ -165,6 +165,66 @@ final class public_courses_test extends \advanced_testcase {
     }
 
     /**
+     * City and venue of a visitor's answer, with multilang switched on as the test says.
+     *
+     * @param bool $site Whether multilang is on for the site (else off but on for this one course).
+     * @return array The logged-in reading's city, then the visitor's.
+     */
+    private function city_and_venue(bool $site): array {
+        global $FILTERLIB_PRIVATE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        require_once($GLOBALS['CFG']->libdir . '/filterlib.php');
+        filter_set_global_state('multilang', $site ? TEXTFILTER_ON : TEXTFILTER_OFF);
+        filter_set_applies_to_strings('multilang', true);
+        $public = (int) self::getDataGenerator()->create_category(['name' => 'Publica'])->id;
+        category_discoverability::set_state($public, category_discoverability::STATE_PUBLIC, (int) get_admin()->id);
+        $course = self::event_course($public, 3, 4);
+        self::set_model((int) $course->id, landingfields::MODEL_EVENT, [
+            landingfields::SHORTNAME_CITY => '<span lang="en" class="multilang">Rome</span>'
+                . '<span lang="xx" class="multilang">Roma</span>',
+            landingfields::SHORTNAME_VENUE => 'Hall',
+        ]);
+        self::state((int) $course->id, discoverability::STATE_PUBLIC);
+        if (!$site) {
+            filter_set_local_state('multilang', \core\context\course::instance((int) $course->id)->id, TEXTFILTER_ON);
+        }
+        $FILTERLIB_PRIVATE = null;
+        \filter_manager::reset_caches();
+        $logged = landingfields::values_many([(int) $course->id], false, [landingfields::SHORTNAME_CITY]);
+        $this->setUser(null);
+        self::forget_calendar();
+        $answer = publicrange::answer(self::month_window(), [keys::OPEN]);
+        return [$logged[(int) $course->id]->city, array_column($answer['courses'], null, 'id')[(int) $course->id]['city']];
+    }
+
+    /**
+     * A visitor's city is read by no text filter the site did not switch on for everybody.
+     *
+     * The filter that would rewrite the text is multilang on for this course only: the logged-in reading applies it
+     * (the control), the visitor's does not, so one answer cached for every visitor cannot carry a course's filter.
+     *
+     * @return void
+     */
+    public function test_a_visitor_reads_city_without_the_text_filters(): void {
+        [$logged, $visitor] = $this->city_and_venue(false);
+        $this->assertSame('Rome', $logged, 'Control: the logged-in reading filters it.');
+        $this->assertSame('RomeRoma', $visitor, 'No filter ran: both spans stay, tags stripped.');
+    }
+
+    /**
+     * Multilang switched on for the site is the one filter a visitor's city is read through.
+     *
+     * @return void
+     */
+    public function test_a_visitor_reads_city_through_multilang_when_the_site_has_it_on(): void {
+        [$logged, $visitor] = $this->city_and_venue(true);
+        $this->assertSame('Rome', $logged);
+        $this->assertSame('Rome', $visitor);
+    }
+
+    /**
      * The keys: each source is asked only for its key, and none asks nothing; the days count what was answered.
      *
      * @return void

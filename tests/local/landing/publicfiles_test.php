@@ -72,9 +72,17 @@ final class publicfiles_test extends \advanced_testcase {
      * @param int $width The width.
      * @param int $height The height.
      * @param int $orientation The EXIF orientation, 6 for "rotate 90 degrees clockwise to view".
+     * @param int|null $exifwidth The pixel width the tag claims, the real width by default.
+     * @param int|null $exifheight The pixel height the tag claims, the real height by default.
      * @return string The bytes.
      */
-    private static function exif_jpeg(int $width, int $height, int $orientation): string {
+    private static function exif_jpeg(
+        int $width,
+        int $height,
+        int $orientation,
+        ?int $exifwidth = null,
+        ?int $exifheight = null
+    ): string {
         $image = imagecreatetruecolor($width, $height);
         imagefill($image, 0, 0, imagecolorallocate($image, 20, 20, 20));
         imagefilledrectangle($image, 0, 0, intdiv($width, 2), $height, imagecolorallocate($image, 255, 255, 255));
@@ -88,8 +96,8 @@ final class publicfiles_test extends \advanced_testcase {
             . pack('vvVV', 0x8769, 4, 1, 38)
             . pack('V', 0);
         $exififd = pack('v', 2)
-            . pack('vvVV', 0xA002, 4, 1, $width)
-            . pack('vvVV', 0xA003, 4, 1, $height)
+            . pack('vvVV', 0xA002, 4, 1, $exifwidth ?? $width)
+            . pack('vvVV', 0xA003, 4, 1, $exifheight ?? $height)
             . pack('V', 0);
         $tiff = 'II' . pack('v', 42) . pack('V', 8) . $ifd0 . $exififd;
         $app1 = "Exif\0\0" . $tiff;
@@ -594,6 +602,69 @@ final class publicfiles_test extends \advanced_testcase {
         imagedestroy($image);
         $this->assertGreaterThan(200, $top['red'], 'Upright: white above.');
         $this->assertLessThan(60, $bottom['red'], 'Upright: dark below.');
+    }
+
+    /**
+     * A JPEG whose EXIF claims a zero size or an orientation core cannot turn throws nothing out of the og path.
+     *
+     * Core's rotate_image() returns the EXIF size unchecked, and the landing page's own tags ask for the
+     * derivative, so a throw here took the public page down. The size now comes from the decoded bitmap.
+     * The control is the honest Orientation 6 photo, still 1200x630.
+     *
+     * @return void
+     */
+    public function test_an_exif_that_lies_about_the_size_or_the_orientation_throws_nothing(): void {
+        $this->resetAfterTest();
+        $this->assertTrue(function_exists('exif_read_data'), 'Precondition: the exif extension.');
+        [$course] = $this->course();
+        $zero = self::store($course, 'overviewfiles', 'zero.jpg', self::exif_jpeg(1600, 900, 6, 0, 0));
+        [$rotated, $size] = $zero->rotate_image();
+        $this->assertNotFalse($rotated, 'Precondition: core accepts the tag and returns its zero size.');
+        $this->assertSame(0, (int) $size['width'], 'Precondition: the claimed size is zero.');
+
+        $path = publicfiles::derivative($zero);
+        $this->assertNotNull($path, 'The bitmap, not the tag, gives the size.');
+        $this->assertSame([1200, 630], array_slice(getimagesize($path), 0, 2));
+
+        foreach ([2, 4, 5, 7] as $orientation) {
+            $file = self::store($course, 'overviewfiles', "o{$orientation}.jpg", self::exif_jpeg(1600, 900, $orientation));
+            $this->assertNotNull(publicfiles::derivative($file), "Orientation {$orientation} is read as it is.");
+        }
+
+        // The course image is the zero-EXIF photo: the tags are still answered, with no throw.
+        $broken = $this->getDataGenerator()->create_course();
+        self::store($broken, 'overviewfiles', 'zero.jpg', self::exif_jpeg(1600, 900, 6, 0, 0));
+        $this->assertIsArray(publicfiles::ogimage($broken));
+
+        $upright = self::store($course, 'overviewfiles', 'ok.jpg', self::exif_jpeg(1600, 900, 6));
+        $path = publicfiles::derivative($upright);
+        $this->assertSame([1200, 630], array_slice(getimagesize((string) $path), 0, 2), 'Control: the honest photo.');
+    }
+
+    /**
+     * The og area looks at the name and the hash before it decodes anything.
+     *
+     * @return void
+     */
+    public function test_the_og_area_refuses_a_foreign_hash_before_making_a_derivative(): void {
+        $this->resetAfterTest();
+        [$course, $file] = $this->course();
+        // A share picture is the source whose derivative a request would make before anything compared the hash.
+        $share = $this->share($course, 'partilha.jpg', self::image(1400, 800));
+        $context = \core\context\course::instance($course->id);
+        $id = (string) $course->id;
+        $this->setUser(null);
+        $directory = make_localcache_directory('theme_dimensions/ogimage');
+        $count = static fn(): int => count(glob($directory . '/*.jpg'));
+        $before = $count();
+
+        $this->assertNull(publicfiles::resolve($context, 'ogimage', [$id, sha1('foreign'), 'og.jpg']));
+        $this->assertNull(publicfiles::resolve($context, 'ogimage', [$id, $file->get_contenthash(), 'x.jpg']));
+        $this->assertSame($before, $count(), 'Nothing was derived for a request that names no current source.');
+
+        $found = publicfiles::resolve($context, 'ogimage', [$id, $share->get_contenthash(), 'og.jpg']);
+        $this->assertSame($share->get_pathnamehash(), $found?->get_pathnamehash(), 'Control: the right hash and name.');
+        $this->assertSame($before + 1, $count(), 'Control: the current source is derived.');
     }
 
     /**

@@ -395,6 +395,20 @@ final class calendar_public_test extends \core\tests\router\route_testcase {
     }
 
     /**
+     * A lifetime of zero keeps nothing: no-store, not a public answer with a zero age.
+     *
+     * @return void
+     */
+    public function test_a_lifetime_of_zero_is_not_kept_by_any_cache(): void {
+        $this->seed();
+        set_config(publiccache::SETTING_LIFETIME[publiccache::COURSES], '0', 'theme_dimensions');
+        $response = $this->ask(publiccache::COURSES);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        $this->answered($this->ask(publiccache::EVENTS), publiccache::EVENTS);
+    }
+
+    /**
      * The language in the address is the one spoken, and the request's own is given back, after an answer and after a
      * refusal alike.
      *

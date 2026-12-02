@@ -360,17 +360,18 @@ final class publicfiles {
             return null;
         }
         raise_memory_limit(MEMORY_EXTRA);
-        $width = (int) $info['width'];
-        $height = (int) $info['height'];
-        [$source, $size] = $file->rotate_image();
-        if ($source) {
-            // Upright now; the dimensions are the rotated ones.
-            $width = (int) $size['width'];
-            $height = (int) $size['height'];
-        } else {
+        $source = self::upright($file);
+        if (!$source) {
             $source = @imagecreatefromstring($file->get_content());
         }
         if (!$source) {
+            return null;
+        }
+        // The decoded bitmap is the truth: EXIF may carry zero or any size, and core's rotation returns it unchecked.
+        $width = imagesx($source);
+        $height = imagesy($source);
+        if ($width <= 0 || $height <= 0) {
+            imagedestroy($source);
             return null;
         }
         $data = self::cover($source, $width, $height);
@@ -383,6 +384,32 @@ final class publicfiles {
     }
 
     /**
+     * The image turned upright by its EXIF orientation, or false when it needs no turn or cannot be turned.
+     *
+     * Core's rotate_image() knows only the orientations 3, 6 and 8 and reads an undefined index for the
+     * others (2, 4, 5, 7), so those never reach it; a failure of any kind falls back to the unturned bitmap.
+     *
+     * @param \stored_file $file The source image.
+     * @return \GdImage|false The upright bitmap, or false.
+     */
+    private static function upright(\stored_file $file) {
+        if ($file->get_mimetype() !== 'image/jpeg' || !function_exists('exif_read_data')) {
+            return false;
+        }
+        try {
+            $exif = @exif_read_data('data://image/jpeg;base64,' . base64_encode($file->get_content()));
+            $orientation = is_array($exif) ? ($exif['Orientation'] ?? 1) : 1;
+            if (!in_array($orientation, [3, 6, 8], true)) {
+                return false;
+            }
+            [$rotated] = $file->rotate_image();
+            return $rotated instanceof \GdImage ? $rotated : false;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * Scale an image to cover the Open Graph canvas, crop it from the centre and encode it as JPEG.
      *
      * @param \GdImage $source The decoded source image.
@@ -391,6 +418,9 @@ final class publicfiles {
      * @return string|null The JPEG bytes, or null when GD failed.
      */
     private static function cover(\GdImage $source, int $width, int $height): ?string {
+        if ($width <= 0 || $height <= 0) {
+            return null;
+        }
         $scale = max(self::OG_WIDTH / $width, self::OG_HEIGHT / $height);
         $sourcewidth = min($width, (int) round(self::OG_WIDTH / $scale));
         $sourceheight = min($height, (int) round(self::OG_HEIGHT / $scale));
@@ -476,6 +506,9 @@ final class publicfiles {
                 }
                 [$hash, $filename] = $args;
                 $course = get_course($courseid);
+                if ($filearea === self::AREA_OGIMAGE && !self::og_request_names_source($course, $hash, $filename)) {
+                    return null;
+                }
                 // The og area serves what the tags named, which may be the share picture.
                 $file = ($filearea === self::AREA_OGIMAGE) ? self::og_source($course) : self::hero_file($course);
                 if ($file === null || $file->get_contenthash() !== $hash) {
@@ -491,6 +524,29 @@ final class publicfiles {
                 return ($file && $file->is_valid_image()) ? $file : null;
         }
         return null;
+    }
+
+    /**
+     * Whether an og request names a current candidate source, asked before anything is decoded.
+     *
+     * The file name must be the og name and the hash that of the share picture or the course image, so a
+     * request with any other hash costs two lookups and never a derivative.
+     *
+     * @param \stdClass $course The course record.
+     * @param string $hash The content hash in the path.
+     * @param string $filename The file name in the path.
+     * @return bool True when both match.
+     */
+    private static function og_request_names_source(\stdClass $course, string $hash, string $filename): bool {
+        if ($filename !== self::OG_FILENAME) {
+            return false;
+        }
+        $share = landingfields::share_picture((int) $course->id);
+        if ($share !== null && $share->get_contenthash() === $hash) {
+            return true;
+        }
+        $hero = self::hero_file($course);
+        return $hero !== null && $hero->get_contenthash() === $hash;
     }
 
     /**
