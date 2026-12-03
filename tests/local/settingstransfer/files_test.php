@@ -275,7 +275,7 @@ final class files_test extends \advanced_testcase {
         return [
             'parent folder' => ['files/../manifest.json'],
             'leading slash' => ['/files/theme_boost_union/logo/1'],
-            'backslash' => ['files\\theme_boost_union\\logo\\1'],
+            'backslash' => ['files/theme_boost_union\\logo\\1'],
             'NUL' => ["files/theme_boost_union/logo/1\0.png"],
             'outside files/' => ['manifest.json'],
         ];
