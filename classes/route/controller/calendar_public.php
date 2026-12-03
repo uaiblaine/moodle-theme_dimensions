@@ -138,7 +138,7 @@ class calendar_public {
 
             $PAGE->set_context(\core\context\system::instance());
             $near = publiccache::near($from);
-            $answer = publiccache::half($half, window::from_iso($from, $to), $near);
+            $answer = publiccache::half($half, window::from_iso($from, $to));
         } finally {
             force_current_language($previous);
         }
