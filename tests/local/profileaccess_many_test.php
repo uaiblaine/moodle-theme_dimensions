@@ -97,6 +97,54 @@ final class profileaccess_many_test extends \advanced_testcase {
     }
 
     /**
+     * A viewer with no active way into the shared course is answered PREVENT by the batch as by the callback.
+     *
+     * Two viewers who still hold the course role (so the capability answers): one whose enrolment is suspended, one in
+     * a course hidden from them. Each is compared with the callback and pinned to PREVENT, beside a control viewer
+     * with an active enrolment in a visible course who gets the profile.
+     *
+     * @return void
+     */
+    public function test_a_viewer_without_an_active_way_in_is_prevented_by_both(): void {
+        $gen = $this->getDataGenerator();
+        $visible = $gen->create_course(['shortname' => 'visible']);
+        $hidden = $gen->create_course(['shortname' => 'hiddencourse', 'visible' => 0]);
+        $subject = $gen->create_user();
+        $gen->enrol_user($subject->id, $visible->id, 'student');
+        $gen->enrol_user($subject->id, $hidden->id, 'student');
+        $suspended = $gen->create_user();
+        $gen->enrol_user($suspended->id, $visible->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $outside = $gen->create_user();
+        $gen->enrol_user($outside->id, $hidden->id, 'student');
+        $active = $gen->create_user();
+        $gen->enrol_user($active->id, $visible->id, 'student');
+        $subjects = ['subject' => (int) $subject->id];
+
+        foreach (['suspended' => $suspended, 'outside' => $outside] as $label => $viewer) {
+            $this->setUser($viewer);
+            $course = $label === 'suspended' ? $visible : $hidden;
+            $this->assertTrue(
+                has_capability('moodle/course:viewparticipants', context_course::instance($course->id)),
+                "Precondition: the role answers for '$label'."
+            );
+            $this->assert_agrees($subjects, null);
+            $this->assertSame(
+                [(int) $subject->id => core_user::VIEWPROFILE_PREVENT],
+                profileaccess::control_view_profile_many([$subject->id]),
+                "Viewer '$label'."
+            );
+        }
+
+        $this->setUser($active);
+        $this->assert_agrees($subjects, null);
+        $this->assertSame(
+            [(int) $subject->id => core_user::VIEWPROFILE_DO_NOT_PREVENT],
+            profileaccess::control_view_profile_many([$subject->id]),
+            'Control: an active enrolment in a visible course.'
+        );
+    }
+
+    /**
      * Every id given comes back, once, numeric strings and duplicates included.
      *
      * @return void
@@ -177,11 +225,22 @@ final class profileaccess_many_test extends \advanced_testcase {
         );
 
         unset($CFG->coursecontact);
-        $this->assert_agrees($f->subjects, $f->contactcourse);
-        $this->assertSame(
-            core_user::VIEWPROFILE_PREVENT,
-            profileaccess::control_view_profile_many([$f->subjects['contact']], $f->contactcourse)[$f->subjects['contact']]
+        // An unset setting is read as no roles, not handed to explode() as null (deprecated since PHP 8.1).
+        set_error_handler(
+            static function (int $errno, string $errstr): bool {
+                throw new \ErrorException($errstr, 0, $errno);
+            },
+            E_DEPRECATED
         );
+        try {
+            $this->assert_agrees($f->subjects, $f->contactcourse);
+            $this->assertSame(
+                core_user::VIEWPROFILE_PREVENT,
+                profileaccess::control_view_profile_many([$f->subjects['contact']], $f->contactcourse)[$f->subjects['contact']]
+            );
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

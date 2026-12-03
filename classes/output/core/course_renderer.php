@@ -35,6 +35,7 @@ use local_unlistedcourses\category_access;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\facets;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\landing\links;
 use theme_dimensions\output\category_actions;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
@@ -134,17 +135,21 @@ class course_renderer extends \theme_boost_union\output\core\course_renderer {
 
         $isroot = $categoryid === 0;
         $fields = facets::fields();
-        /* The view first: a view named in the address is remembered for this category
-           (category_listing::view()), and the request below then knows the reader has a state here.
-           The root reads its term and its open panel and no filter (criteria::root_from_request()):
+        /* The view first: a view named in the address is drawn for this page and stored nowhere
+           (category_listing::view()). The root reads its term and its open panel and no filter (criteria::root_from_request()):
            a hand-typed filter would otherwise change every poster's number and ride along in the
            hero's fold form. */
         $view = category_listing::view(optional_param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA), $categoryid);
         $criteria = $isroot
             ? criteria::root_from_request()
             : criteria::from_request($categoryid, array_keys($fields));
+        $requestedfold = optional_param(category_hero::PARAM_FOLD, null, PARAM_BOOL);
+        if (category_hero::keep_fold($requestedfold)) {
+            // Post, redirect, get: the address the fold form carried, whose page reads the stored fold.
+            redirect(links::showcase($categoryid, $criteria->query_params(), false));
+        }
         $result = population::resolve($criteria);
-        $folded = category_hero::fold(optional_param(category_hero::PARAM_FOLD, null, PARAM_BOOL));
+        $folded = category_hero::fold($requestedfold);
 
         // Plain: set_title() formats and escapes for itself. top()'s own name is the word "Top".
         $this->page->set_title($isroot ? get_string('courses') : $coursecat->get_formatted_name(['escape' => false]));

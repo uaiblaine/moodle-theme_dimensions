@@ -47,9 +47,9 @@ require_once(__DIR__ . '/../local/category/fixture.php');
  * calendar trails, the reader's own plan cards, a course competencies page's extras and the evidence page's records,
  * the way the clients make them (the range builds core's calendar sets without the session-only key bitmask core
  * writes into $SESSION, see \theme_dimensions\local\calendar\scope).
- * $USER is not compared, as core does not compare it. The page's own preference writes
- * (category_listing::view(), category_hero::fold(), remembered::record()) are page code and the
- * remember_category_state write service; no read reaches them.
+ * $USER is not compared, as core does not compare it. The page's preference writes are the
+ * remember_category_state write service, core's preference route and the hero fold's posted form
+ * (category_hero::keep_fold()); no read reaches them.
  *
  * get_public_category_rows is the read left undeclared: it is served by service-nologin.php under
  * NO_MOODLE_COOKIES, so there is no session to lock, and it changes $SESSION->forcelang around its

@@ -91,6 +91,8 @@
         "hasfold": true,
         "fold": {
             "action": "https://example.com/course/index.php",
+            "post": true,
+            "sesskey": "AbC123dEf4",
             "name": "herofold",
             "value": 1,
             "label": "Collapse",
@@ -202,7 +204,10 @@
             <a class="btn btn-sm dim-hero__calendar" href="{{calendar.url}}" data-region="dim-hero-calendar"><i class="fa fa-calendar" aria-hidden="true"></i> {{calendar.label}}</a>
             {{/hascalendar}}
             {{#hasfold}}
-            <form class="dim-hero__fold" method="get" action="{{fold.action}}" data-region="dim-hero-fold">
+            <form class="dim-hero__fold" method="{{#fold.post}}post{{/fold.post}}{{^fold.post}}get{{/fold.post}}" action="{{fold.action}}" data-region="dim-hero-fold">
+                {{#fold.post}}
+                <input type="hidden" name="sesskey" value="{{fold.sesskey}}">
+                {{/fold.post}}
                 {{#fold.params}}
                 <input type="hidden" name="{{name}}" value="{{value}}"{{#region}} data-region="{{region}}"{{/region}}>
                 {{/fold.params}}

@@ -261,8 +261,8 @@ function theme_dimensions_user_preferences(): array {
             'permissioncallback' => [core_user::class, 'is_current_user'],
         ],
         // The category showcase's view, cards or the dense list. Declared here so core's preference
-        // service accepts the write from the listing's client module; without JavaScript the page
-        // writes it from its own form.
+        // service accepts the write from the listing's client module, its only writer: a view named in
+        // a page's address is drawn for that page and stored nowhere.
         \theme_dimensions\output\category_listing::PREFERENCE_VIEW => [
             'type' => PARAM_ALPHA,
             'null' => NULL_NOT_ALLOWED,
@@ -275,7 +275,7 @@ function theme_dimensions_user_preferences(): array {
         ],
         // The fold of the showcase's hero: folded, the hero keeps its title row and its
         // navigation and drops the tagline, the description and the counts. Written from the hero's own
-        // GET form for a logged-in person, so the page without JavaScript remembers it too.
+        // form, a POST carrying the session key, for a logged-in person (category_hero::keep_fold()).
         \theme_dimensions\output\category_hero::PREFERENCE_FOLDED => [
             'type' => PARAM_BOOL,
             'null' => NULL_NOT_ALLOWED,

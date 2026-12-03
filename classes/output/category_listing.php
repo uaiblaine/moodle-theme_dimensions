@@ -186,13 +186,14 @@ class category_listing implements \core\output\named_templatable, \core\output\r
     /**
      * The view to draw: the request's, else the one left on this category, else the last one chosen anywhere, else cards.
      *
-     * A requested view is remembered for a logged-in person who is not the
-     * guest account - as this category's ({@see remembered}) and as the one
-     * every category without a view of its own opens in - and anybody else
-     * gets it for this page only. Anything but the two known values is
-     * ignored, because it arrives from a query string. The view is the one
-     * part of a remembered state an address that names other things still
-     * leaves to the reader: it changes how the courses are drawn, never which.
+     * Reads only. A requested view is drawn for this page and stored nowhere: the toolbar's form is a GET
+     * (its filters make the address), and a GET never writes. A real account's view is stored by the
+     * listing's client, as this category's ({@see remembered}, through the remember_category_state service)
+     * and as the one every category without a view of its own opens in (the preference, through core's
+     * preference route), each a POST with the session's key. Anything but the two known values is
+     * ignored, because it arrives from a query string. The view is the one part of a remembered state an
+     * address that names other things still leaves to the reader: it changes how the courses are drawn,
+     * never which.
      *
      * @param string $requested The view parameter of the request, '' for none.
      * @param int $categoryid The category drawn, 0 for the root, which remembers no view of its own.
@@ -201,10 +202,6 @@ class category_listing implements \core\output\named_templatable, \core\output\r
     public static function view(string $requested = '', int $categoryid = 0): string {
         $known = [category_toolbar::VIEW_CARDS, category_toolbar::VIEW_LIST];
         if (in_array($requested, $known, true)) {
-            if (remembered::can_remember()) {
-                set_user_preference(self::PREFERENCE_VIEW, $requested);
-                remembered::record($categoryid, [remembered::KEY_VIEW => $requested]);
-            }
             return $requested;
         }
         if (remembered::can_remember()) {

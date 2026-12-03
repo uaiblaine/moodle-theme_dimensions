@@ -370,26 +370,68 @@ final class category_hero_test extends \advanced_testcase {
     }
 
     /**
-     * The fold is remembered for a logged-in person, not for the guest, and the folded hero is compact with an expand control.
+     * The fold is stored only from the hero's own POST with the session key, for a logged-in person; a GET draws it.
+     *
+     * A fold named in an address is drawn for that page and stored nowhere (the refusal, with the preference read
+     * back unchanged), even when the address carries the key; the same request as a POST without the key, or with
+     * another key, stores nothing either; with
+     * the key it is stored (the control). The guest account stores nothing even with the key.
      */
-    public function test_the_fold_is_remembered_for_a_logged_in_person_only(): void {
+    public function test_the_fold_is_stored_only_from_a_post_with_the_session_key(): void {
         $this->resetAfterTest();
         $generator = self::getDataGenerator();
         $categoryid = (int) $generator->create_category()->id;
         $generator->create_course(['category' => $categoryid]);
         $viewer = $generator->create_user();
+        $stored = static fn(): ?string => get_user_preferences(category_hero::PREFERENCE_FOLDED, null, (int) $viewer->id);
 
         $this->become($viewer);
         $this->assertFalse(category_hero::fold(null), 'Open until somebody folds it.');
-        $this->assertTrue(category_hero::fold(true));
-        $this->assertSame('1', get_user_preferences(category_hero::PREFERENCE_FOLDED, null, (int) $viewer->id));
-        $this->assertTrue(category_hero::fold(null), 'Remembered.');
-        $this->assertFalse(category_hero::fold(false));
-        $this->assertSame('0', get_user_preferences(category_hero::PREFERENCE_FOLDED, null, (int) $viewer->id));
+        $this->assertTrue(category_hero::fold(true), 'A fold in the address is drawn.');
+        $this->assertFalse(category_hero::keep_fold(true), 'A GET stores nothing.');
+        $this->assertNull($stored());
+        $this->assertFalse(category_hero::fold(null), 'And the next page is open again.');
 
+        try {
+            // A link that carries the key (leaked, or pasted) is still a GET: the key is read only from a post.
+            $_GET = [category_hero::PARAM_FOLD => 1, 'sesskey' => sesskey()];
+            $this->assertFalse(category_hero::keep_fold(true), 'A GET with the key stores nothing.');
+            $this->assertNull($stored());
+            $_GET = [];
+
+            $_POST = [category_hero::PARAM_FOLD => 1];
+            $this->assertFalse(category_hero::keep_fold(true), 'A POST without the key stores nothing.');
+            $_POST['sesskey'] = 'notthekey';
+            $this->assertFalse(category_hero::keep_fold(true), 'Nor one with another key.');
+            $this->assertNull($stored());
+
+            $_POST['sesskey'] = sesskey();
+            $this->assertTrue(category_hero::keep_fold(true), 'Control: the form\'s POST with the key.');
+            $this->assertSame('1', $stored());
+            $this->assertTrue(category_hero::fold(null), 'Remembered.');
+            $this->assertTrue(category_hero::keep_fold(false));
+            $this->assertSame('0', $stored());
+            $this->assertFalse(category_hero::keep_fold(null), 'A POST that names no fold stores nothing.');
+
+            $this->become(guest_user());
+            $_POST['sesskey'] = sesskey();
+            $this->assertFalse(category_hero::keep_fold(true), 'The guest account stores nothing.');
+            $this->assertTrue(category_hero::fold(true), 'For this page.');
+            $this->assertFalse(category_hero::fold(null), 'And not remembered.');
+        } finally {
+            $_GET = [];
+            $_POST = [];
+        }
+
+        // The form: a POST carrying the key for the person, a GET without one for the guest.
+        $this->become($viewer);
+        $form = $this->export($this->hero($categoryid))->fold;
+        $this->assertTrue($form['post']);
+        $this->assertSame(sesskey(), $form['sesskey']);
         $this->become(guest_user());
-        $this->assertTrue(category_hero::fold(true), 'For this page.');
-        $this->assertFalse(category_hero::fold(null), 'And not remembered.');
+        $form = $this->export($this->hero($categoryid))->fold;
+        $this->assertFalse($form['post']);
+        $this->assertSame('', $form['sesskey']);
 
         // Folded, the hero is compact and offers to expand, carrying the request's filters.
         $this->become($viewer);
@@ -411,7 +453,7 @@ final class category_hero_test extends \advanced_testcase {
     /**
      * Folding the hero keeps the open panel: the fold form carries it, each field under its own region.
      *
-     * The form is a GET to the page's own address, so what it does not carry the reload drops:
+     * The form reloads the page's own address, so what it does not carry the reload drops:
      * without the panel's two fields, folding the hero would close the panel being read. The
      * panel module rewrites the panel into the address after this form was drawn and finds the
      * two fields by their regions to keep them in step. A hero with no panel open is the control:

@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Five fixes from the security review of 2026-12-02** (2026100663).
+  - **Course image:** a course image that core's form shows frozen stays frozen, and the image picker no longer replaces
+    it with a working control.
+  - **Backup:** a backup carries a theme picture only where the person taking it may see or edit the field, and only
+    that row's file.
+  - **Restore:** a restore attaches a picture only where the person restoring may edit the field, so a locked badge
+    needs the right to change locked fields. A restore merged into a course keeps a badge the course already held.
+  - **Evidence page:** the Filters panel and the course filter name only courses the reader may discover. A course
+    hidden from the reader, or withheld by local_unlistedcourses, reads as no course.
+  - **Profiles:** a course the viewer shares with a person opens that person's profile only while the viewer still
+    has an active way into it (an active enrolment, or `moodle/course:view`), in the single check and the batch alike.
+  - **Showcase:** a page address no longer writes the remembered view or the hero's fold. The fold is kept from a
+    POST form carrying the session key, then the page redirects. Without JavaScript, the view toggle changes the page
+    it submits but is no longer remembered.
 - **The public pages stop doing work an anonymous request should not cause** (2026100662). A share image whose EXIF
   data claims a width or height of zero, or an orientation core cannot turn, no longer ends the public landing page
   in an error: the image's real size is read from the decoded picture. The share image's address now names the
