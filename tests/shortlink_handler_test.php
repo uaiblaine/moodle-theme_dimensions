@@ -37,11 +37,40 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(shortlink_handler::class)]
 final class shortlink_handler_test extends \advanced_testcase {
     /**
+     * Forget what local_unlistedcourses memoised, as a new request would.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        \local_unlistedcourses\discoverability::reset_caches();
+        \local_unlistedcourses\access::reset_caches();
+        \local_unlistedcourses\category_access::reset_caches();
+    }
+
+    /**
+     * A course in a discoverability state, set by the administrator; the session is left as it was.
+     *
+     * @param int $state A discoverability::STATE_* constant.
+     * @return \stdClass The course.
+     */
+    private function course_in(int $state): \stdClass {
+        $course = $this->getDataGenerator()->create_course();
+        if ($state !== \local_unlistedcourses\discoverability::STATE_DEFAULT) {
+            $current = $GLOBALS['USER'];
+            $this->setAdminUser();
+            \local_unlistedcourses\discoverability::set_state((int) $course->id, $state);
+            $this->setUser($current);
+        }
+        \local_unlistedcourses\discoverability::reset_caches();
+        \local_unlistedcourses\access::reset_caches();
+        return $course;
+    }
+
+    /**
      * The handler answers the two link types this theme mints, and core finds it by name.
      */
     public function test_it_answers_the_theme_types_only(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_in(\local_unlistedcourses\discoverability::STATE_PUBLIC);
         $handler = \core\di::get(shortlink_handler::class);
 
         $this->assertInstanceOf(\core\shortlink_handler_interface::class, $handler);
@@ -56,7 +85,7 @@ final class shortlink_handler_test extends \advanced_testcase {
      */
     public function test_the_guest_type_answers_with_the_guest_entry(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_in(\local_unlistedcourses\discoverability::STATE_PUBLIC);
         $handler = new shortlink_handler();
 
         $guest = $handler->process_shortlink(links::LINKTYPE_GUEST, (string) $course->id);
@@ -80,14 +109,77 @@ final class shortlink_handler_test extends \advanced_testcase {
     }
 
     /**
-     * An existing course is answered with the page's canonical address.
+     * A public course is answered with the page's canonical address, to a visitor and to an account.
      */
-    public function test_it_answers_with_the_page_of_an_existing_course(): void {
+    public function test_it_answers_with_the_page_of_a_public_course(): void {
         $this->resetAfterTest();
-        $course = $this->getDataGenerator()->create_course();
+        $course = $this->course_in(\local_unlistedcourses\discoverability::STATE_PUBLIC);
 
+        $this->setUser(null);
         $url = (new shortlink_handler())->process_shortlink(links::LINKTYPE, (string) $course->id);
         $this->assertSame(links::page((int) $course->id)->out(false), $url->out(false));
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $url = (new shortlink_handler())->process_shortlink(links::LINKTYPE, (string) $course->id);
+        $this->assertSame(links::page((int) $course->id)->out(false), $url->out(false));
+    }
+
+    /**
+     * A visitor or the guest following a code of a course that is not public gets the answer an unknown code gets.
+     *
+     * Otherwise a redirect where an unknown code gets a 404 would tell a stranger which codes name a course. The
+     * control is the same visitor and the same guest answered once the course is public, and a logged-in account
+     * answered for the listed course.
+     */
+    public function test_a_visitor_and_the_guest_are_refused_a_course_that_is_not_public(): void {
+        $this->resetAfterTest();
+        $course = $this->course_in(\local_unlistedcourses\discoverability::STATE_DEFAULT);
+        $handler = new shortlink_handler();
+
+        foreach ([links::LINKTYPE, links::LINKTYPE_GUEST] as $type) {
+            $this->setUser(null);
+            $this->assertNull($handler->process_shortlink($type, (string) $course->id), "{$type}: a visitor.");
+            $this->setGuestUser();
+            $this->assertNull($handler->process_shortlink($type, (string) $course->id), "{$type}: the guest.");
+        }
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertNotNull(
+            $handler->process_shortlink(links::LINKTYPE, (string) $course->id),
+            'Control: an account follows the listed course\'s code.'
+        );
+
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $course->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
+        \local_unlistedcourses\discoverability::reset_caches();
+        $this->setUser(null);
+        $this->assertNotNull($handler->process_shortlink(links::LINKTYPE, (string) $course->id), 'Control: public, a visitor.');
+        $this->setGuestUser();
+        $this->assertNotNull($handler->process_shortlink(links::LINKTYPE, (string) $course->id), 'Control: the guest.');
+    }
+
+    /**
+     * An account following a code of a course it would be ghosted off gets the answer an unknown code gets.
+     *
+     * The control is an enrolled account, which the same unlisted course does not ghost, following the same code.
+     */
+    public function test_an_account_is_refused_a_course_it_would_be_ghosted_off(): void {
+        $this->resetAfterTest();
+        $course = $this->course_in(\local_unlistedcourses\discoverability::STATE_UNLISTED);
+        $handler = new shortlink_handler();
+        $member = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($member->id, $course->id);
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        \local_unlistedcourses\access::reset_caches();
+        $this->assertNull($handler->process_shortlink(links::LINKTYPE, (string) $course->id));
+        $this->assertNull($handler->process_shortlink(links::LINKTYPE_GUEST, (string) $course->id));
+
+        $this->setUser($member);
+        \local_unlistedcourses\access::reset_caches();
+        $this->assertNotNull($handler->process_shortlink(links::LINKTYPE, (string) $course->id), 'Control: the member follows it.');
     }
 
     /**
@@ -104,5 +196,7 @@ final class shortlink_handler_test extends \advanced_testcase {
         $this->assertNull($handler->process_shortlink(links::LINKTYPE, '-1'));
         $this->assertNull($handler->process_shortlink(links::LINKTYPE, '1.5'));
         $this->assertNull($handler->process_shortlink(links::LINKTYPE, (string) $missing));
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertNull($handler->process_shortlink(links::LINKTYPE, (string) $missing), 'Nor to an account.');
     }
 }

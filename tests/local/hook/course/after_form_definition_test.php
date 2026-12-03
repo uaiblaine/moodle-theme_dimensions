@@ -44,6 +44,31 @@ final class after_form_definition_test extends \advanced_testcase {
     private const MODEL = 'customfield_' . landingfields::SHORTNAME_MODEL;
 
     /**
+     * Forget what local_unlistedcourses memoised: PHPUnit restores the sequences, so the last test's course id is this
+     * test's.
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        \local_unlistedcourses\discoverability::reset_caches();
+        \local_unlistedcourses\access::reset_caches();
+    }
+
+    /**
+     * Put a course in local_unlistedcourses' public state, the only one a short address is minted for.
+     *
+     * @param \stdClass $course The course.
+     * @return void
+     */
+    private function make_public(\stdClass $course): void {
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $course->id,
+            \local_unlistedcourses\discoverability::STATE_PUBLIC
+        );
+        \local_unlistedcourses\discoverability::reset_caches();
+    }
+
+    /**
      * Leave no router built under this test's setting behind.
      */
     protected function tearDown(): void {
@@ -129,13 +154,14 @@ final class after_form_definition_test extends \advanced_testcase {
     /**
      * A course with a page model gets its public address and a link to its landing page, right under the model field.
      *
-     * With the router configured the address is the short one, minted by this very visit to the
+     * With the router configured the address of a public course is the short one, minted by this very visit to the
      * form, shown as text with a copy button, and the link opens it.
      */
     public function test_link_is_added_for_a_course_with_a_model(): void {
         $this->resetAfterTest();
         $this->set_router(true);
         $course = $this->create_course_with_model(landingfields::MODEL_COURSE);
+        $this->make_public($course);
         $this->assertNull(links::existing_code((int) $course->id), 'Nothing minted before the form is built.');
 
         $hook = $this->make_hook($course);
@@ -167,6 +193,28 @@ final class after_form_definition_test extends \advanced_testcase {
     }
 
     /**
+     * A course that is not public shows the landing page's own address and mints nothing, router or not.
+     *
+     * The handler refuses a visitor the code of a course that is not public, so a short address would fail whoever
+     * it is shared with. The control is {@see test_link_is_added_for_a_course_with_a_model()}: the same form for a
+     * public course mints.
+     */
+    public function test_a_course_that_is_not_public_shows_its_page_address_and_mints_nothing(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->set_router(true);
+        $course = $this->create_course_with_model(landingfields::MODEL_COURSE);
+
+        $hook = $this->make_hook($course);
+        after_form_definition::callback($hook);
+
+        $html = $hook->mform->getElement(after_form_definition::LINK_ELEMENT)->toHtml();
+        $this->assertStringContainsString('href="' . links::page((int) $course->id)->out(false) . '"', $html);
+        $this->assertStringNotContainsString('/p/', $html);
+        $this->assertSame(0, $DB->count_records('shortlink'));
+    }
+
+    /**
      * Without the router the form shows the page's own address, says why, and mints nothing.
      */
     public function test_link_falls_back_to_the_page_address_while_the_router_is_off(): void {
@@ -187,10 +235,11 @@ final class after_form_definition_test extends \advanced_testcase {
     }
 
     /**
-     * A course whose guest access needs no password gets the guest entry's row, with a code of its own.
+     * A course whose guest access needs no password gets the guest entry's row, with a code of its own once public.
      *
-     * The course is not public, so the row says the address takes in logged-in readers only. The
-     * control is the same course with its guest access instance disabled: no row, no second code.
+     * While the course is not public the row shows the guest entry's page address, mints nothing and says the
+     * address takes in logged-in readers only. The controls are the same course with its guest access instance
+     * disabled (no row, no code) and the same course public (a code of its own, beside the landing page's).
      */
     public function test_the_guest_entry_row_is_added_where_the_course_offers_it(): void {
         global $DB;
@@ -212,6 +261,15 @@ final class after_form_definition_test extends \advanced_testcase {
         $hook = $this->make_hook($course);
         after_form_definition::callback($hook);
         $html = $hook->mform->getElement(after_form_definition::LINK_ELEMENT)->toHtml();
+        $this->assertStringContainsString($guestlabel, $html);
+        $this->assertStringContainsString('>' . links::guest_page((int) $course->id)->out(false) . '</code>', $html);
+        $this->assertStringContainsString(get_string('landing_guestaddressnotpublic', landingfields::COMPONENT), $html);
+        $this->assertSame(0, $DB->count_records('shortlink'), 'Not public: nothing minted.');
+
+        $this->make_public($course);
+        $hook = $this->make_hook($course);
+        after_form_definition::callback($hook);
+        $html = $hook->mform->getElement(after_form_definition::LINK_ELEMENT)->toHtml();
 
         $code = links::existing_code((int) $course->id, links::LINKTYPE_GUEST);
         $this->assertNotNull($code, 'Building the form minted the guest entry\'s code beside the landing page\'s.');
@@ -223,7 +281,7 @@ final class after_form_definition_test extends \advanced_testcase {
         $this->assertStringContainsString('>' . $address . '</code>', $html);
         $this->assertStringContainsString('href="' . $address . '"', $html);
         $this->assertStringContainsString('data-clipboard-target="#theme_dimensions-landingguestaddress-', $html);
-        $this->assertStringContainsString(get_string('landing_guestaddressnotpublic', landingfields::COMPONENT), $html);
+        $this->assertStringNotContainsString(get_string('landing_guestaddressnotpublic', landingfields::COMPONENT), $html);
     }
 
     /**

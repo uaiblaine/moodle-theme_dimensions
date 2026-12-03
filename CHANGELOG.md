@@ -5,6 +5,15 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **An unlisted course or category stays unnamed to everybody it is withheld from** (2026100664). The course
+  information page is judged on the course core shows, so an address naming a listed course by id and an unlisted
+  one by short name no longer reveals the second. The guest account is now kept off unlisted courses and categories
+  like any account, and a visitor wherever core would show them the page instead of the login page. The enrolment
+  page forwards a visitor or the guest to the landing page only for a public course; a short address answers a
+  visitor or the guest only for a public course, and an account only for a course it may discover, and a short
+  address is minted only for a public course. The `[relatedcourses]` shortcode names a course to the editor only when
+  the reader may discover it, the landing page names a hidden category only to whoever may see it, and the guest
+  entry waits for its button unless the site logs visitors in as the guest by itself.
 - **Five fixes from the security review of 2026-12-02** (2026100663).
   - **Course image:** a course image that core's form shows frozen stays frozen, and the image picker no longer replaces
     it with a working control.

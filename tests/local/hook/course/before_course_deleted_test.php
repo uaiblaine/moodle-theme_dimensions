@@ -45,7 +45,7 @@ final class before_course_deleted_test extends \advanced_testcase {
     }
 
     /**
-     * Two courses with a short address each.
+     * Two public courses with a short address each.
      *
      * @return array The two course records.
      */
@@ -56,6 +56,14 @@ final class before_course_deleted_test extends \advanced_testcase {
         $this->setAdminUser();
         $kept = $this->getDataGenerator()->create_course();
         $gone = $this->getDataGenerator()->create_course();
+        // Only a public course has a short address.
+        \local_unlistedcourses\discoverability::reset_caches();
+        foreach ([$kept, $gone] as $course) {
+            \local_unlistedcourses\discoverability::set_state(
+                (int) $course->id,
+                \local_unlistedcourses\discoverability::STATE_PUBLIC
+            );
+        }
         links::share((int) $kept->id);
         links::share((int) $gone->id);
         $this->assertNotNull(links::existing_code((int) $gone->id));

@@ -137,10 +137,10 @@ Feature: Course enrolment landing page
     And I should not see "Log in to enrol"
 
   Scenario: A visitor enters a public course as a guest from its guest entry while the site forces login
-    # Without JavaScript the interstitial waits for its button; the module only presses it sooner. The site
-    # admits the guest account through the login page's guest button, or the entry is withdrawn; not through
-    # auto-login of guests, which under forcelogin logs the visitor in as the guest on the front page that
-    # "I log out" lands on, so the entry would send an already logged-in guest straight to the course.
+    # The site admits the guest account through the login page's guest button, or the entry is withdrawn; not
+    # through auto-login of guests, which under forcelogin logs the visitor in as the guest on the front page that
+    # "I log out" lands on, so the entry would send an already logged-in guest straight to the course. Without
+    # auto-login the interstitial never submits itself: the visitor presses its button, as on the login page.
     Given the following config values are set as admin:
       | forcelogin       | 1 |
       | guestloginbutton | 1 |
@@ -152,7 +152,7 @@ Feature: Course enrolment landing page
     And I click on "Enable" "link" in the "Guest access" "table_row"
     And I log out
     When I am on the "VG1" "theme_dimensions > Landing page guest entry" page
-    Then I should see "You are entering as a guest."
+    Then I should see "Press the button to enter as a guest."
     And "//link[@rel='canonical']" "xpath_element" should exist
     And I press "Enter now"
     And I should see "You are currently using guest access"
@@ -350,6 +350,8 @@ Feature: Course enrolment landing page
     Given the following "courses" exist:
       | fullname      | shortname | customfield_dimensions_model |
       | Shared Course | SC1       | 1                          |
+    # Only a public course has a short address; any other is shared by the page's own.
+    And the course "SC1" is "public" for discoverability
     When I am on the "SC1" "theme_dimensions > Landing page short address" page logged in as "student1"
     Then I should see "Shared Course"
     And I should see "Enrolments are unavailable at the moment"

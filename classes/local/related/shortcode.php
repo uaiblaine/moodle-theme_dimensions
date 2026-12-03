@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local\related;
 
+use theme_dimensions\local\landing\publicaccess;
+use theme_dimensions\local\landing\redirector;
 use theme_dimensions\output\related_band;
 
 /**
@@ -296,7 +298,13 @@ final class shortcode {
     }
 
     /**
-     * The course a shortname names, never the site. SITEID is $SITE->id, which a database answers as a string.
+     * The course a shortname names, never the site, and only one the reader may discover. SITEID is $SITE->id, which a
+     * database answers as a string.
+     *
+     * A course the reader may not discover answers as a missing one does, so the editors' notice
+     * (related_shortcode_notfound) cannot tell a hidden or unlisted course from a shortname no course has: whoever
+     * writes text could otherwise probe shortnames from a forum post. A visitor or the guest discovers a public course
+     * only, as on its landing page; an account any course it is not ghosted off ({@see redirector::is_ghosted()}).
      *
      * @param string $shortname The shortname.
      * @return \stdClass|null The course record.
@@ -304,7 +312,13 @@ final class shortcode {
     private static function course_named(string $shortname): ?\stdClass {
         global $DB;
         $course = $DB->get_record('course', ['shortname' => $shortname]);
-        return $course && (int) $course->id !== (int) SITEID ? $course : null;
+        if (!$course || (int) $course->id === (int) SITEID) {
+            return null;
+        }
+        if (!isloggedin() || isguestuser()) {
+            return publicaccess::is_public((int) $course->id) ? $course : null;
+        }
+        return redirector::is_ghosted((int) $course->id) ? null : $course;
     }
 
     /**

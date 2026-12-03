@@ -64,6 +64,40 @@ Feature: Unlisted courses and categories are not named to people who cannot reac
     And I visit "/course/info.php?name=NOSUCHCOURSE"
     And I should see "This content is not available"
 
+  Scenario: A course name beside an id on the course information page is judged as core reads it
+    # course/info.php reads a name before an id and then ignores the id: the name decides, whatever id sits beside
+    # it, the site's included.
+    Given I log in as "student1"
+    When I am on the "SITE|REST1" "theme_dimensions > Course information page" page
+    Then I should see "This content is not available"
+    And I should not see "Restricted One"
+    And I am on the "OPEN1|REST1" "theme_dimensions > Course information page" page
+    And I should see "This content is not available"
+    And I should not see "Restricted One"
+    And I am on the "SITE|NOSUCHCOURSE" "theme_dimensions > Course information page" page
+    And I should see "This content is not available"
+    # The controls: the listed course by its id alone and by its name alone renders for the same user.
+    And I am on the "OPEN1|" "theme_dimensions > Course information page" page
+    And I should see "Open One"
+    And I should not see "This content is not available"
+    And I am on the "|OPEN1" "theme_dimensions > Course information page" page
+    And I should see "Open One"
+    And I should not see "This content is not available"
+
+  Scenario: The guest account is not told about an unlisted course either
+    # The guest is shown every course page it opens, so no login would admit it: it is ghosted like any account.
+    Given I log in as "guest"
+    When I am on the "REST1|" "theme_dimensions > Course information page" page
+    Then I should see "This content is not available"
+    And I should not see "Restricted One"
+    And I am on the "REST1" "theme_dimensions > Kept standard enrolment page" page
+    And I should see "This content is not available"
+    And I should not see "Restricted One"
+    # The control: the listed course still opens for the guest.
+    And I am on the "OPEN1|" "theme_dimensions > Course information page" page
+    And I should see "Open One"
+    And I should not see "This content is not available"
+
   Scenario: The enrolment page of a course that is not unlisted is untouched
     When I am on the "OPEN1" "theme_dimensions > Standard enrolment page" page logged in as "student1"
     Then I should not see "This content is not available"

@@ -248,6 +248,53 @@ final class shortcode_test extends \advanced_testcase {
     }
 
     /**
+     * A course the reader may not discover is named as a missing one: no band, and the editors' notice a missing
+     * shortname gets.
+     *
+     * The refusals: an editor of the text's course, who is not in the unlisted SEGREDO, is told SEGREDO "was not found"
+     * exactly as NENHUM, which no course has; an outsider account reads no band over SEGREDO; a visitor and the guest
+     * read no band over the listed LISTADO, which is not public. Each would otherwise read the band of REL, the public
+     * course both share a competency with. The controls: the administrator, who may discover SEGREDO, gets no notice;
+     * the same outsider reads the band over the listed LISTADO; the same visitor and guest read it over the public PAI.
+     */
+    public function test_a_course_the_reader_may_not_discover_is_named_as_a_missing_one(): void {
+        $this->course(['A'], 'PAI');
+        $this->course(['A'], 'REL');
+        $secret = $this->course(['A'], 'SEGREDO');
+        $this->set_course_state((int) $secret->id, discoverability::STATE_UNLISTED);
+        $listed = $this->course(['A'], 'LISTADO');
+        $this->set_course_state((int) $listed->id, discoverability::STATE_DEFAULT);
+        $own = self::getDataGenerator()->create_course(['category' => $this->categoryid]);
+        $owncontext = \core\context\course::instance($own->id);
+        $editor = self::getDataGenerator()->create_user();
+        self::getDataGenerator()->enrol_user($editor->id, $own->id, 'editingteacher');
+
+        self::forget();
+        $this->assertStringNotContainsString('alert-warning', self::draw(['course' => 'SEGREDO'], $owncontext), 'Control: admin.');
+
+        $this->become($editor);
+        $missing = self::draw(['course' => 'NENHUM'], $owncontext);
+        $hidden = self::draw(['course' => 'SEGREDO'], $owncontext);
+        $this->assertSame([], self::listed($hidden));
+        $this->assertSame(
+            str_replace('NENHUM', 'SEGREDO', $missing),
+            $hidden,
+            'The undiscoverable course reads exactly as the missing one.'
+        );
+        $this->assertStringContainsString('alert-warning', $hidden);
+
+        $this->become(self::getDataGenerator()->create_user());
+        $this->assertSame('', self::draw(['course' => 'SEGREDO']), 'An outsider reads nothing over the unlisted course.');
+        $this->assertNotSame([], self::listed(self::draw(['course' => 'LISTADO'])), 'Control: the listed one draws.');
+
+        foreach (['visitor' => null, 'guest' => guest_user()] as $who => $user) {
+            $this->become($user);
+            $this->assertSame('', self::draw(['course' => 'LISTADO']), "The {$who} reads nothing over a course not public.");
+            $this->assertNotSame([], self::listed(self::draw(['course' => 'PAI'])), "Control: the {$who} reads the public one.");
+        }
+    }
+
+    /**
      * Nothing on a page another theme draws, while competencies are off, inside another instance, or past the cap.
      */
     public function test_the_guards_draw_nothing(): void {

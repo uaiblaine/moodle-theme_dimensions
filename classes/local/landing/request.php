@@ -55,7 +55,8 @@ use theme_dimensions\output\opengraph;
  *    the lookup so that the lookup's error page cannot tell it apart), and asked
  *    before the model check on purpose: a course without a model is
  *    forwarded to that page, and the ghost must not depend on the forward.
- *    Visitors are never ghosted; redirector::is_ghosted() says why.
+ *    A visitor who is not logged in never reaches this step unless the course is public, and
+ *    redirector::is_ghosted() never ghosts them; the guest is asked like any account.
  * 4. A course without a landing page model keeps the standard enrolment page.
  * 5. The guards enrol/index.php applies: a hidden course, a login-as session, a
  *    category the user may not see. Where step 3 can ghost, it has already ghosted the first
@@ -290,7 +291,7 @@ final class request {
         \stdClass $values,
         \core\url $landingurl
     ): self {
-        global $PAGE;
+        global $CFG, $PAGE;
 
         $PAGE->set_url(links::guest_page((int) $course->id));
         $PAGE->set_pagetype('theme-dimensions-landing');
@@ -298,9 +299,15 @@ final class request {
         $PAGE->add_body_class('theme_dimensions-guestentry');
         $PAGE->set_title(format_string($course->fullname, true, ['context' => $context]));
         $PAGE->set_heading('');
-        $PAGE->requires->js_call_amd('theme_dimensions/landingguest', 'init', [landing_guestentry::FORM_ID]);
+        /* The form submits itself only on a site that logs visitors in as the guest without asking
+           (autologinguests); where the guest account is reached only through the login page's button, the
+           visitor presses this page's button instead, as they would press that one. */
+        $auto = !empty($CFG->autologinguests);
+        if ($auto) {
+            $PAGE->requires->js_call_amd('theme_dimensions/landingguest', 'init', [landing_guestentry::FORM_ID]);
+        }
 
-        $page = new landing_guestentry($course, $landingurl);
+        $page = new landing_guestentry($course, $landingurl, $auto);
 
         // The landing page's rule, armed last for the landing page's reason: tags for a public course only.
         if (publicaccess::is_public((int) $course->id)) {

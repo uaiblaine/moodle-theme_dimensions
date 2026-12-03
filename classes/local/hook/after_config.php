@@ -43,13 +43,15 @@ use theme_dimensions\local\landing\redirector;
  *   of defaulthomepage that must be in place before index.php or the navigation reads it.
  *   lib/setup.php dispatches after_config once the session has started, so isguestuser() reads
  *   the real session. It reads no $SCRIPT, because under the router $SCRIPT is /r.php;
- * - /enrol/index.php and /course/info.php: ghosted over the course they name, the first then
+ * - /enrol/index.php and /course/info.php: ghosted over the course they name, read as core reads it
+ *   ({@see redirector::is_request_ghosted()}: on info.php a `name` wins over `id`), the first then
  *   forwarded to the landing page;
  * - /course/index.php?categoryid=N: a visitor is forwarded to the public page of a category the
- *   site serves anonymously; a logged-in user other than the guest account is ghosted over the
+ *   site serves anonymously; anybody else core would show the page to (the guest account, and a
+ *   visitor where core does not send them to the login page) is ghosted over an unlisted
  *   category, so a guessed category URL answers as a guessed course one does instead of naming
- *   the category in the heading, breadcrumb and title. The two never collide: one is for visitors, the other for
- *   logged-in users;
+ *   the category in the heading, breadcrumb and title. The forward is asked first and only for a
+ *   public category, which is never unlisted, so the two never collide;
  * - /calendar/view.php: forwarded to the theme's calendar page ({@see coreview});
  * - /calendar/export_execute.php: core's iCal feed, answered by the theme's copy ({@see ical})
  *   so the feed withholds what the page withholds. That script defines NO_MOODLE_COOKIES, but
@@ -92,7 +94,9 @@ class after_config {
         }
         // Reads two cached settings and the session: nothing here can fail a page that loaded config.
         guesthome::apply();
-        $script = (string) ($SCRIPT ?? '');
+        // One spelling for every comparison below: a server that keeps double slashes or ignores case runs core's page
+        // under another one.
+        $script = redirector::script((string) ($SCRIPT ?? ''));
         if ($script === ownerredirect::PLAN_SCRIPT || $script === ownerredirect::COMPETENCY_SCRIPT) {
             // Decide inside the try and redirect outside it, as in the branches below.
             try {
@@ -106,7 +110,7 @@ class after_config {
             }
             return;
         }
-        if ($script === '/course/index.php') {
+        if ($script === redirector::SCRIPT_CATEGORY) {
             $categoryid = optional_param('categoryid', 0, PARAM_INT);
             /* The id 0 (the root of the course index) goes through the same two calls: the
                forward asks whether the site serves the root anonymously, and the ghost answers
@@ -168,20 +172,16 @@ class after_config {
             }
             return;
         }
-        if ($script !== '/enrol/index.php' && $script !== '/course/info.php') {
-            return;
-        }
-
-        $courseid = optional_param('id', 0, PARAM_INT);
-        // Course/info.php also accepts ?name=<shortname>, which would otherwise walk past the ghost.
-        $shortname = !$courseid && $script === '/course/info.php' ? optional_param('name', '', PARAM_TEXT) : '';
-        if (!$courseid && $shortname === '') {
+        if ($script !== redirector::SCRIPT_ENROL && $script !== redirector::SCRIPT_INFO) {
             return;
         }
 
         // Decide inside the try and redirect outside it, as in the category branch above.
         try {
-            $ghosted = $courseid ? redirector::is_address_ghosted($courseid) : redirector::is_shortname_ghosted($shortname);
+            // Read as core reads them: course/info.php takes a truthy raw `name` over `id` (redirector::addressed_course()).
+            $courseid = (int) optional_param('id', 0, PARAM_INT);
+            $name = $script === redirector::SCRIPT_INFO ? (string) optional_param('name', '', PARAM_RAW) : '';
+            $ghosted = redirector::is_request_ghosted($script, $courseid, $name);
         } catch (\Throwable $exception) {
             // A visibility convenience must never take a page down.
             return;
@@ -190,7 +190,7 @@ class after_config {
             redirect(redirector::ghost_url());
         }
 
-        if ($script !== '/enrol/index.php') {
+        if ($script !== redirector::SCRIPT_ENROL) {
             return;
         }
 
