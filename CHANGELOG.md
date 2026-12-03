@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **An unlisted course or category stays unnamed to everybody it is withheld from** (2026100660). The course
+- **An unlisted course or category stays unnamed to everybody it is withheld from** (2026100664). The course
   information page is judged on the course core shows, so an address naming a listed course by id and an unlisted
   one by short name no longer reveals the second. The guest account is now kept off unlisted courses and categories
   like any account, and a visitor wherever core would show them the page instead of the login page. The enrolment
