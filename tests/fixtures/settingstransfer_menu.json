@@ -1,0 +1,32 @@
+{
+    "format": "theme_dimensions_settingstransfer",
+    "formatversion": 1,
+    "components": {},
+    "files": {},
+    "records": {
+        "theme_boost_union_menus": [
+            {
+                "title": "Transfer menu",
+                "location": ["1"],
+                "type": 0,
+                "mode": 1,
+                "visible": 1,
+                "roles": [],
+                "cohorts": [],
+                "languages": [],
+                "items": [
+                    {
+                        "title": "Transfer item",
+                        "type": 1,
+                        "url": "https://example.com/transfer",
+                        "mode": 1,
+                        "visible": 1,
+                        "roles": [],
+                        "cohorts": [],
+                        "languages": []
+                    }
+                ]
+            }
+        ]
+    }
+}
