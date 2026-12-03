@@ -90,7 +90,7 @@ final class scale_ratchet_test extends \basic_testcase {
         'calendar.scss', 'category.scss', 'categoryhero.scss', 'compactnav.scss', 'competency.scss',
         'competencyreport.scss', 'coursenotice.scss', 'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss',
         'loginshell.scss', 'look.scss', 'phonenav.scss', 'post.scss', 'pre.scss', 'profilelayer.scss', 'readingbar.scss',
-        'sheets.scss',
+        'settingstransfer.scss', 'sheets.scss',
     ];
 
     /**

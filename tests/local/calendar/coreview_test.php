@@ -242,6 +242,46 @@ final class coreview_test extends \advanced_testcase {
     }
 
     /**
+     * A course's category is named only to an account that enters the course, not to a lapsed or guest reader.
+     *
+     * The convenient fact first: can_access_course() answers yes for the holder of a suspended or ended enrolment and,
+     * with a password-less guest method, for a stranger. The active student and the non-enrolled administrator are the
+     * controls.
+     *
+     * @return void
+     */
+    public function test_a_lapsed_enrolment_or_a_guest_method_names_no_category(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $course = $generator->create_course(['category' => $category->id]);
+        $guestinstance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'guest']);
+        $DB->update_record('enrol', (object) ['id' => $guestinstance->id, 'status' => ENROL_INSTANCE_ENABLED, 'password' => '']);
+        $record = $DB->get_record('course', ['id' => $course->id]);
+        $active = $generator->create_user();
+        $suspended = $generator->create_user();
+        $ended = $generator->create_user();
+        $stranger = $generator->create_user();
+        $generator->enrol_user($active->id, $course->id, 'student');
+        $generator->enrol_user($suspended->id, $course->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $generator->enrol_user($ended->id, $course->id, 'student', 'manual', time() - 2 * DAYSECS, time() - DAYSECS);
+
+        foreach (['suspended' => $suspended, 'ended' => $ended, 'stranger' => $stranger] as $name => $user) {
+            $this->setUser($user);
+            self::forget_calendar();
+            $this->assertTrue(can_access_course($record, $user, '', true), $name . ': the convenient fact.');
+            $this->assertSame(0, coreview::course_category((int) $course->id), $name);
+        }
+        $this->setUser($active);
+        self::forget_calendar();
+        $this->assertSame((int) $category->id, coreview::course_category((int) $course->id), 'Control: active enrolment.');
+        $this->setAdminUser();
+        self::forget_calendar();
+        $this->assertSame((int) $category->id, coreview::course_category((int) $course->id), 'Control: administrator.');
+    }
+
+    /**
      * A course's category is named only when the page would accept it as a scope.
      *
      * An unlisted category (local_unlistedcourses) and a hidden one (core) are refused by the page, so a course in

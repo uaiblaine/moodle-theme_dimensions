@@ -1,0 +1,518 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Theme Dimensions - Tests for the hardening of the settings transfer's records
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local\settingstransfer;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\local\settingstransfer\records\branding;
+use theme_dimensions\local\settingstransfer\records\flavours;
+use theme_dimensions\local\settingstransfer\records\menus;
+use theme_dimensions\output\settingstransfer_results;
+
+/**
+ * A record is written whole or not at all, a value the page's own form would refuse never reaches a row, the preview
+ * names no category its viewer may not manage, and a manifest names each entry once; each refusal beside a control.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(records::class)]
+#[CoversClass(menus::class)]
+#[CoversClass(flavours::class)]
+#[CoversClass(branding::class)]
+#[CoversClass(format::class)]
+final class records_hardening_test extends \advanced_testcase {
+    /** @var string The menus table. */
+    private const MENUS = 'theme_boost_union_menus';
+
+    /** @var string The menu items table. */
+    private const ITEMS = 'theme_boost_union_menuitems';
+
+    /** @var string The flavours table. */
+    private const FLAVOURS = 'theme_boost_union_flavours';
+
+    /** @var string The category branding table. */
+    private const BRANDING = 'theme_dimensions_cat';
+
+    /** @var int A number no INT column of Boost Union's tables (length 9) holds: the write fails inside the database. */
+    private const OVERFLOW = 5000000000;
+
+    /**
+     * Start every test as the administrator over a fresh admin tree.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        global $CFG;
+
+        parent::setUp();
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        // Each record is written in a transaction of its own, which a test-wide one would swallow.
+        $this->preventResetByRollback();
+        $this->as(get_admin());
+    }
+
+    /**
+     * Log in as a user and build the admin tree as that user sees it.
+     *
+     * @param \stdClass $user The user.
+     * @return void
+     */
+    private function as(\stdClass $user): void {
+        $this->setUser($user);
+        admin_get_root(true);
+    }
+
+    /**
+     * The JSON of a transfer file carrying records.
+     *
+     * @param array $records Rows by table.
+     * @return string The file's content.
+     */
+    private function file(array $records): string {
+        return json_encode([
+            'format' => format::FORMAT,
+            'formatversion' => format::VERSION,
+            'components' => new \stdClass(),
+            'files' => new \stdClass(),
+            'records' => $records,
+        ]);
+    }
+
+    /**
+     * Put a file in the current user's draft area and make it the source.
+     *
+     * @param string $content The file's content.
+     * @return source The source.
+     */
+    private function source(string $content): source {
+        global $USER;
+
+        $itemid = random_int(1, 999999999);
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_user::instance((int) $USER->id)->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $itemid,
+            'filepath' => '/',
+            'filename' => 'settings.json',
+        ], $content);
+        return source::draft($itemid);
+    }
+
+    /**
+     * Apply every selectable row of a file's plan, as a preview left fully ticked posts it.
+     *
+     * @param source $source The file.
+     * @return result The outcome.
+     */
+    private function apply_all(source $source): result {
+        $_POST['sesskey'] = sesskey();
+        return applier::apply($source, applier::preview($source)->changes());
+    }
+
+    /**
+     * A smart menu record of a file.
+     *
+     * @param string $title The title.
+     * @param array $extra Fields to add or replace.
+     * @return array The record.
+     */
+    private function menu(string $title, array $extra = []): array {
+        return array_merge([
+            'title' => $title,
+            'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
+            'type' => \theme_boost_union\smartmenu::TYPE_LIST,
+            'mode' => \theme_boost_union\smartmenu::MODE_SUBMENU,
+            'visible' => 1,
+            'roles' => [],
+            'cohorts' => [],
+            'languages' => [],
+            'items' => [],
+        ], $extra);
+    }
+
+    /**
+     * A static smart menu item record of a file.
+     *
+     * @param string $title The title.
+     * @param array $extra Fields to add or replace.
+     * @return array The record.
+     */
+    private function item(string $title, array $extra = []): array {
+        return array_merge([
+            'title' => $title,
+            'type' => \theme_boost_union\smartmenu_item::TYPESTATIC,
+            'url' => 'https://example.com/' . $title,
+            'mode' => \theme_boost_union\smartmenu_item::MODE_INLINE,
+            'visible' => 1,
+            'roles' => [],
+            'cohorts' => [],
+            'languages' => [],
+        ], $extra);
+    }
+
+    /**
+     * Both menu tables as they are, for a before and after.
+     *
+     * @return array menus and items, by id.
+     */
+    private function menu_tables(): array {
+        global $DB;
+
+        return [
+            'menus' => $DB->get_records(self::MENUS, null, 'id'),
+            'items' => $DB->get_records(self::ITEMS, null, 'id'),
+        ];
+    }
+
+    /**
+     * Render the results page of an outcome.
+     *
+     * @param result $result The outcome.
+     * @return string The HTML.
+     */
+    private function render_results(result $result): string {
+        global $PAGE;
+
+        $output = $PAGE->get_renderer('core');
+        $page = new settingstransfer_results($result);
+        return $output->render_from_template('theme_dimensions/settingstransfer_results', $page->export_for_template($output));
+    }
+
+    /**
+     * A menu whose second item fails inside the database is rolled back whole: the menu and its items are exactly as
+     * before, the row reads not applied, a later menu of the same import is written, and the results page renders.
+     * The same menu with a valid second item is the control.
+     *
+     * @return void
+     */
+    public function test_a_menu_that_fails_on_its_second_item_is_rolled_back_whole(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Atomic', ['items' => [$this->item('A1'), $this->item('A2')]]),
+        ]])));
+        $before = $this->menu_tables();
+        $this->assertCount(2, $before['items'], 'Precondition: the menu holds its two items.');
+
+        $failing = $this->menu('Atomic', ['showdesc' => 1, 'description' => 'Changed', 'items' => [
+            $this->item('B1'),
+            $this->item('B2', ['textposition' => self::OVERFLOW]),
+        ]]);
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [$failing, $this->menu('Later')]])));
+
+        $row = $result->rows[records::key(self::MENUS, 0)];
+        $this->assertSame(result::NOTAPPLIED, $row['outcome']);
+        $this->assertSame(get_string('settingstransfer_reason_writefailed', 'theme_dimensions'), $row['reason']);
+        $this->assertSame(result::APPLIED, $result->rows[records::key(self::MENUS, 1)]['outcome'], json_encode($result->rows));
+        $after = $this->menu_tables();
+        $this->assertEquals($before['items'], array_intersect_key($after['items'], $before['items']));
+        $this->assertEquals($before['menus'], array_intersect_key($after['menus'], $before['menus']));
+        $this->assertCount(2, $after['items'], 'No half of the new items stays.');
+        $this->assertTrue($DB->record_exists(self::MENUS, ['title' => 'Later']), 'A later record is written.');
+        $this->assertStringContainsString('Atomic', $this->render_results($result));
+
+        $control = $this->menu('Atomic', ['showdesc' => 1, 'description' => 'Changed', 'items' => [
+            $this->item('B1'),
+            $this->item('B2'),
+        ]]);
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [$control]])));
+        $this->assertSame(result::APPLIED, $result->rows[records::key(self::MENUS, 0)]['outcome']);
+        $titles = array_column($DB->get_records(self::ITEMS, null, 'sortorder'), 'title');
+        $this->assertSame(['B1', 'B2'], array_values($titles), 'Control: the same menu with a valid item is written.');
+    }
+
+    /**
+     * A flavour whose file no longer reads as its manifest says leaves no row behind; the same flavour without files
+     * is the control.
+     *
+     * @return void
+     */
+    public function test_a_flavour_with_a_missing_draft_leaves_no_row(): void {
+        global $DB;
+
+        $handler = records::handlers()[self::FLAVOURS];
+        $package = package::open($this->source($this->file([])));
+        $entry = [
+            'path' => 'files/records/' . self::FLAVOURS . '/0/flavours_look_logo/1',
+            'filepath' => '/',
+            'filename' => 'logo.png',
+            'mimetype' => 'image/png',
+            'sha1' => sha1('absent'),
+            'size' => 6,
+        ];
+        $row = function (string $title, array $files) use ($handler): array {
+            return [
+                'key' => records::key(self::FLAVOURS, 0),
+                'table' => self::FLAVOURS,
+                'remove' => false,
+                'site' => null,
+                'title' => $title,
+                'group' => 'Flavours',
+                'match' => $title,
+                'files' => $files,
+                'data' => $handler->resolve(['title' => $title], null)['data'],
+            ];
+        };
+        $before = $DB->count_records(self::FLAVOURS);
+
+        $result = new result();
+        records::write([$row('Ghost', ['flavours_look_logo' => [$entry]])], $package, $result);
+        $this->assertSame($before, $DB->count_records(self::FLAVOURS), 'No new flavour row.');
+        $this->assertSame(result::NOTAPPLIED, reset($result->rows)['outcome']);
+        $this->assertSame(
+            get_string('settingstransfer_reason_entrymismatch', 'theme_dimensions'),
+            reset($result->rows)['reason']
+        );
+
+        $result = new result();
+        records::write([$row('Visible', [])], $package, $result);
+        $this->assertSame($before + 1, $DB->count_records(self::FLAVOURS), 'Control: without a file the flavour is written.');
+        $this->assertSame(result::APPLIED, reset($result->rows)['outcome'], json_encode($result->rows));
+        $package->close();
+    }
+
+    /**
+     * A flavour colour or background position its form would refuse is an invalid row and writes nothing; valid ones
+     * are the control, and every colour field is held.
+     *
+     * @return void
+     */
+    public function test_a_flavour_value_its_form_refuses_writes_nothing(): void {
+        global $DB;
+
+        $refused = [
+            'look_brandcolor' => 'red; } x{',
+            'look_aicolcontent' => "#fff\n",
+            'look_navbartint' => 'url(javascript:1)',
+            'look_backgroundimagepos' => 'center center; } x{',
+            'look_navbarcolor' => 'purple',
+            'look_brandedgraytones' => 'maybe',
+        ];
+        $n = 0;
+        foreach ($refused as $field => $value) {
+            $title = 'Bad ' . $n++;
+            $source = $this->source($this->file([self::FLAVOURS => [['title' => $title, $field => $value]]]));
+            $plan = applier::preview($source);
+            $row = $plan->row(records::key(self::FLAVOURS, 0));
+            $this->assertSame(plan::INVALID, $row['status'], $field);
+            $this->assertStringContainsString($field, $row['reason']);
+            $this->apply_all($source);
+            $this->assertFalse($DB->record_exists(self::FLAVOURS, ['title' => $title]), $field);
+        }
+
+        $valid = [
+            'look_brandcolor' => '#0f6cbf',
+            'look_linkcolor' => 'rgb(1, 2, 3)',
+            'look_navbartint' => 'red',
+            'look_backgroundimagepos' => 'left top',
+            'look_navbarcolor' => 'coloreddark',
+            'look_brandedgraytones' => 'yes',
+        ];
+        $source = $this->source($this->file([self::FLAVOURS => [['title' => 'Good'] + $valid]]));
+        $this->assertSame(plan::NEW, applier::preview($source)->row(records::key(self::FLAVOURS, 0))['status']);
+        $this->apply_all($source);
+        $stored = $DB->get_record(self::FLAVOURS, ['title' => 'Good'], '*', MUST_EXIST);
+        foreach ($valid as $field => $value) {
+            $this->assertSame($value, $stored->$field, 'Control: ' . $field);
+        }
+    }
+
+    /**
+     * An integer field of a menu or an item outside the form's list (an unknown `byadmin` would show the menu to
+     * everyone) makes the record invalid and writes nothing; a value in the list is the control.
+     *
+     * @return void
+     */
+    public function test_a_menu_integer_outside_its_list_writes_nothing(): void {
+        global $DB;
+
+        $badmenu = $this->menu('Bad menu', ['byadmin' => 7]);
+        $baditem = $this->menu('Bad item', ['items' => [$this->item('I', ['byadmin' => 9])]]);
+        $badtype = $this->menu('Bad type', ['items' => [$this->item('T', ['type' => 99])]]);
+        $badlist = $this->menu('Bad list', ['items' => [$this->item('L', ['daterange' => [9]])]]);
+        $source = $this->source($this->file([self::MENUS => [$badmenu, $baditem, $badtype, $badlist]]));
+        $plan = applier::preview($source);
+        foreach ([0, 1, 2, 3] as $n) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], 'Record ' . $n);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+        $this->assertSame(0, $DB->count_records(self::ITEMS));
+
+        $good = $this->menu('Good', ['byadmin' => \theme_boost_union\smartmenu::BYADMIN_ADMINS, 'items' => [
+            $this->item('I', ['byadmin' => \theme_boost_union\smartmenu::BYADMIN_NONADMINS, 'daterange' => [2]]),
+        ]]);
+        $this->apply_all($this->source($this->file([self::MENUS => [$good]])));
+        $this->assertSame(
+            '1',
+            $DB->get_field(self::MENUS, 'byadmin', ['title' => 'Good']),
+            'Control: a value in the list is stored.'
+        );
+        $this->assertSame('2', $DB->get_field(self::ITEMS, 'byadmin', ['title' => 'I']));
+    }
+
+    /**
+     * A branding record of the file as the preview of a delegate sees it.
+     *
+     * @param array $key The category key.
+     * @param array $extra Fields to add or replace.
+     * @return array The record.
+     */
+    private function branding(array $key, array $extra = []): array {
+        return array_merge([
+            'category' => $key,
+            'layout' => 'solid',
+            'owncolours' => 0,
+            'overlay' => 78,
+            'tagline' => 'Secret words',
+            'defaultsort' => '',
+            'publicdescription' => '',
+            'publicdescriptionformat' => FORMAT_HTML,
+        ], $extra);
+    }
+
+    /**
+     * A manager of one category previews a file naming a category they cannot manage, mapped or not, in the invalid
+     * and the unmappable case and as a duplicate: the row shows nothing of it. The administrator sees all of it, and
+     * the delegate sees the row of the category they manage.
+     *
+     * @return void
+     */
+    public function test_the_preview_does_not_name_a_category_the_viewer_cannot_manage(): void {
+        $closed = $this->getDataGenerator()->create_category(['name' => 'Closed Path', 'idnumber' => 'closed']);
+        $managed = $this->getDataGenerator()->create_category(['name' => 'Managed Path', 'idnumber' => 'managed']);
+        $this->getDataGenerator()->create_category(['name' => 'Second Path', 'idnumber' => 'second']);
+        $lost = ['idnumber' => 'nosuchcategory', 'path' => ['Lost Path']];
+        $closedkey = ['idnumber' => 'closed', 'path' => ['Closed Path']];
+        $managedkey = ['idnumber' => 'managed', 'path' => ['Managed Path']];
+        $user = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role();
+        $coursectx = \context_coursecat::instance((int) $managed->id);
+        assign_capability('moodle/category:manage', CAP_ALLOW, $roleid, $coursectx->id);
+        role_assign($roleid, (int) $user->id, $coursectx->id);
+        $configurer = $this->getDataGenerator()->create_role();
+        assign_capability('theme/boost_union:configure', CAP_ALLOW, $configurer, \context_system::instance()->id);
+        role_assign($configurer, (int) $user->id, \context_system::instance()->id);
+        $systemrole = $this->getDataGenerator()->create_role();
+        assign_capability('theme/boost_union:configure', CAP_ALLOW, $systemrole, \context_system::instance()->id);
+        assign_capability('moodle/category:manage', CAP_ALLOW, $systemrole, \context_system::instance()->id);
+        $systemuser = $this->getDataGenerator()->create_user();
+        role_assign($systemrole, (int) $systemuser->id, \context_system::instance()->id);
+        accesslib_clear_all_caches_for_unit_testing();
+
+        $content = $this->file([self::BRANDING => [
+            $this->branding($lost),
+            $this->branding($closedkey),
+            $this->branding($closedkey, ['overlay' => 'not a number']),
+            $this->branding(['idnumber' => 'second', 'path' => ['Second Path']], ['layout' => 'nonsense']),
+            $this->branding($closedkey, ['tagline' => 'Twice']),
+            $this->branding($managedkey, ['layout' => 'nonsense']),
+        ]]);
+        $rows = function (\stdClass $viewer) use ($content): array {
+            $this->as($viewer);
+            $plan = applier::preview($this->source($content));
+            $out = [];
+            foreach (range(0, 5) as $n) {
+                $out[$n] = $plan->row(records::key(self::BRANDING, $n));
+            }
+            return $out;
+        };
+
+        $delegate = $rows($user);
+        $this->assertSame(plan::UNMAPPABLE, $delegate[0]['status']);
+        $this->assertSame(plan::NOTALLOWED, $delegate[1]['status']);
+        $this->assertSame(plan::INVALID, $delegate[2]['status'], 'A field of the wrong type.');
+        $this->assertSame(plan::INVALID, $delegate[3]['status'], 'A value the branding refuses.');
+        $this->assertSame(plan::INVALID, $delegate[4]['status'], 'The duplicate.');
+        foreach ([0, 1, 2, 3, 4] as $n) {
+            $this->assertSame('', $delegate[$n]['title'], 'Record ' . $n . ' names nothing.');
+            $this->assertStringNotContainsString('Path', json_encode($delegate[$n]), 'Record ' . $n);
+            $this->assertStringNotContainsString('Secret', json_encode($delegate[$n]), 'Record ' . $n);
+        }
+        $this->assertSame('Managed Path', $delegate[5]['title'], 'Control: the category they manage is named.');
+        $this->assertSame(plan::INVALID, $delegate[5]['status']);
+
+        $system = $rows($systemuser);
+        $this->assertSame('Lost Path', $system[0]['title'], 'A system-level manager sees the unmappable one.');
+        $this->assertSame('Closed Path', $system[1]['title']);
+        $this->assertSame('Closed Path', $system[2]['title']);
+        $this->assertSame('Second Path', $system[3]['title']);
+        $this->assertSame('Closed Path', $system[4]['title']);
+        $this->assertNotSame('', $system[3]['reason']);
+    }
+
+    /**
+     * A manifest names each entry path once: a repeated path would be read and hashed again for each reference while
+     * the zip's size caps count the entry once. Two distinct paths are the control.
+     *
+     * @return void
+     */
+    public function test_a_manifest_naming_a_path_twice_is_refused(): void {
+        $entry = fn(string $path): array => [
+            'path' => $path,
+            'filepath' => '/',
+            'filename' => 'a.png',
+            'mimetype' => 'image/png',
+            'sha1' => sha1('a'),
+            'size' => 1,
+        ];
+        $document = fn(array $files, array $records = []): string => json_encode([
+            'format' => format::FORMAT,
+            'formatversion' => format::VERSION,
+            'components' => new \stdClass(),
+            'files' => $files ?: new \stdClass(),
+            'records' => $records ?: new \stdClass(),
+        ]);
+        $one = $entry('files/one');
+        $two = $entry('files/two');
+
+        $parsed = format::parse($document(['theme_boost_union/logo' => [$one, $two]]), true);
+        $this->assertCount(2, $parsed['files']['theme_boost_union/logo'], 'Control: two distinct paths are read.');
+
+        $cases = [
+            'in one list' => $document(['theme_boost_union/logo' => [$one, $one]]),
+            'across two settings' => $document(['theme_boost_union/logo' => [$one], 'theme_boost_union/favicon' => [$one]]),
+            'across a setting and a record' => $document(
+                ['theme_boost_union/logo' => [$one]],
+                [self::FLAVOURS => [['title' => 'F', 'files' => ['flavours_look_logo' => [$one]]]]]
+            ),
+            'in records' => $document([], [self::FLAVOURS => [
+                ['title' => 'F', 'files' => ['flavours_look_logo' => [$two]]],
+                ['title' => 'G', 'files' => ['flavours_look_logo' => [$two]]],
+            ]]),
+        ];
+        foreach ($cases as $name => $content) {
+            try {
+                format::parse($content, true);
+                $this->fail('A repeated path must be refused ' . $name . '.');
+            } catch (refused $e) {
+                $this->assertSame('settingstransfer_err_duplicatepath', $e->errorcode, $name);
+            }
+        }
+    }
+}

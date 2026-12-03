@@ -1,0 +1,44 @@
+# CAMP listing (camp-registry.org): read with its screenshots from git at each `v*` tag.
+# Validate with `mdl camp lint`; the screenshots block is rewritten by `mdl shots` from
+# docs/screenshots/shots.json. Template: moodle-dev/templates/camp/listing.yml.
+name: Dimensions
+summary: A Boost Union child theme with a category showcase and one filter line, course landing pages, focus mode and competency pages.
+description: |
+  Dimensions is a Moodle 5.3 theme for catalogues people browse. It is a child of Boost Union, so it
+  keeps every Boost Union setting and template, and adds its own pages on top.
+
+  - **A category showcase** in place of the course listing: a hero with the category's navigation,
+    then the courses of the category and its subcategories as cards or a list, or as a poster for
+    each area with its courses in a panel. One filter line holds the scope (all, my courses, open for
+    enrolment), the favourites star, filters built from course custom fields, a start-date period,
+    sorting, grouping, and a search with suggestions. Each card says whether the reader can get in.
+    It works with JavaScript off, and has a public page for visitors where a category is public.
+  - **Course landing pages** with a hero, details, the reader's application and a short public address.
+  - **Focus mode** for activities, a course notice, a profile layer and navigation drawer, the
+    calendar pages, and Moodle's competency pages restyled, with a class report of ratings.
+  - **Export and import** of the theme's and Boost Union's configuration, with a preview.
+
+  Requires Moodle 5.3 and these plugins: `theme_boost_union`, `local_unlistedcourses`,
+  `local_dimensions` and `block_dimensions`. Optional, asked for at run time: `customfield_picture`,
+  `auth_loginsteps`, `local_page`, `mod_subcourse`, `filter_shortcodes`, `tool_imagepicker` and
+  `tool_courserating`. No external service.
+
+  Data: one table, `theme_dimensions_cat`, holds the branding of a course category (one row per
+  branded category, with the user who last saved it, kept until the category or the theme is
+  deleted). Seven user preferences keep the focus width, the category view, how a reader left each
+  recent category, folded headers, the calendar state and the chosen look, plus one preference per
+  course for the class report's columns. The theme declares no capabilities. Everything personal is
+  exported and deleted through the Privacy API.
+labels:
+  - fully-free
+links:
+  docs: https://github.com/uaiblaine/moodle-theme_dimensions#readme
+  issues: https://github.com/uaiblaine/moodle-theme_dimensions/issues
+  changelog: https://github.com/uaiblaine/moodle-theme_dimensions/blob/main/CHANGELOG.md
+screenshots:
+  - path: docs/screenshots/camp/01-showcase.png
+    caption: "The category showcase: the hero, the filter line, a poster for each area and the open area's courses in a panel"
+  - path: docs/screenshots/camp/02-filtered.png
+    caption: "The listing narrowed to Online courses: the count in the bar, a chip for the filter, the tree beside the cards"
+  - path: docs/screenshots/camp/03-search.png
+    caption: "Search opens in place and marks the matched letters in the course titles as you type"

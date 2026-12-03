@@ -722,4 +722,24 @@ class behat_theme_dimensions extends behat_base {
             $course->fullname
         );
     }
+
+    /**
+     * Assert that the raw response body of the current page contains a text.
+     *
+     * A download is not a page: the browser kit driver has no DOM text to search, so the core "I should see" step
+     * does not find the text of a JSON or zip response. This reads the response as it was sent.
+     *
+     * @Then /^the response should contain "(?P<text>(?:[^"]|\\")*)"$/
+     * @param string $text The text, as written in the body.
+     * @return void
+     */
+    public function the_response_should_contain(string $text): void {
+        $body = (string) $this->getSession()->getPage()->getContent();
+        if (strpos($body, $this->escape($text)) === false) {
+            throw new \Behat\Mink\Exception\ExpectationException(
+                "The response does not contain \"{$text}\".",
+                $this->getSession()
+            );
+        }
+    }
 }
