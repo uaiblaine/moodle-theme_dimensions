@@ -225,11 +225,22 @@ final class profileaccess_many_test extends \advanced_testcase {
         );
 
         unset($CFG->coursecontact);
-        $this->assert_agrees($f->subjects, $f->contactcourse);
-        $this->assertSame(
-            core_user::VIEWPROFILE_PREVENT,
-            profileaccess::control_view_profile_many([$f->subjects['contact']], $f->contactcourse)[$f->subjects['contact']]
+        // An unset setting is read as no roles, not handed to explode() as null (deprecated since PHP 8.1).
+        set_error_handler(
+            static function (int $errno, string $errstr): bool {
+                throw new \ErrorException($errstr, 0, $errno);
+            },
+            E_DEPRECATED
         );
+        try {
+            $this->assert_agrees($f->subjects, $f->contactcourse);
+            $this->assertSame(
+                core_user::VIEWPROFILE_PREVENT,
+                profileaccess::control_view_profile_many([$f->subjects['contact']], $f->contactcourse)[$f->subjects['contact']]
+            );
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

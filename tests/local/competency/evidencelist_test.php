@@ -590,7 +590,8 @@ final class evidencelist_test extends \advanced_testcase {
 
     /**
      * The facets: the learner's competencies, the courses their records came from that the viewer may see listed (a
-     * hidden course only to whom core shows it), and the plans core lists to the viewer with their competencies.
+     * hidden course only to whom core shows it, not to a student enrolled in it), and the plans core lists to the viewer
+     * with their competencies.
      *
      * @return void
      */
@@ -602,6 +603,8 @@ final class evidencelist_test extends \advanced_testcase {
         $course = $generator->create_course(['fullname' => 'Bakery']);
         $this->record($uc, 'evidence_coursecompleted', self::NOON, ['contextid' => \context_course::instance($course->id)->id]);
         $hidden = $generator->create_course(['fullname' => 'Cellar', 'visible' => 0]);
+        // Enrolled there, so only the course's visibility keeps it out: core does not list a hidden course to a student.
+        $generator->enrol_user($learner->id, $hidden->id, 'student');
         $this->record($uc, 'evidence_coursecompleted', self::NOON - 5, ['contextid' => \context_course::instance($hidden->id)->id]);
         $plan = $lpg->create_plan([
             'userid' => $learner->id,
