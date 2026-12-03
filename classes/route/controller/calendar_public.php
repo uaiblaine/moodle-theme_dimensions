@@ -138,7 +138,7 @@ class calendar_public {
 
             $PAGE->set_context(\core\context\system::instance());
             $near = publiccache::near($from);
-            $answer = publiccache::half($half, window::from_iso($from, $to), $near);
+            $answer = publiccache::half($half, window::from_iso($from, $to));
         } finally {
             force_current_language($previous);
         }
@@ -157,6 +157,10 @@ class calendar_public {
             return self::uncached($response);
         }
         $shared = publiccache::lifetime($half);
+        if ($shared <= 0) {
+            // A lifetime of zero is "keep nothing": `public, max-age=0` would still let a shared cache store and revalidate.
+            return self::uncached($response);
+        }
         return $response
             ->withHeader('Cache-Control', 'public, max-age=' . min(publiccache::BROWSER_LIFETIME, $shared)
                 . ', s-maxage=' . $shared)

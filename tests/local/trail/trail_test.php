@@ -155,6 +155,33 @@ final class trail_test extends \advanced_testcase {
     }
 
     /**
+     * A visible activity in a hidden section (a stealth activity, only where the site allows them) is no step.
+     */
+    public function test_an_activity_in_a_hidden_section_is_no_step(): void {
+        global $DB;
+
+        set_config('allowstealth', 1);
+        $t0 = make_timestamp(2026, 11, 2);
+        $trail = self::getDataGenerator()->create_course(['numsections' => 2]);
+        $ref = $this->refcourse($t0, $t0 + 86400);
+        $shown = $this->activity($trail, (int) $ref->id, 1, ['name' => 'Aberta']);
+        $stealth = $this->activity($trail, (int) $ref->id, 2, ['name' => 'Furtiva']);
+        // Written straight: the visible flag of the activity stays on, as it does where stealth activities are allowed.
+        $DB->set_field('course_sections', 'visible', 0, ['course' => $trail->id, 'section' => 2]);
+        rebuild_course_cache((int) $trail->id, true);
+
+        $cm = get_fast_modinfo($trail->id)->get_cm((int) $stealth->cmid);
+        $this->assertTrue($cm->visible && $cm->is_stealth(), 'Precondition: visible, in a hidden section, stealth.');
+
+        $result = trail::of(get_course($trail->id));
+        $this->assertSame(
+            [(int) $shown->cmid],
+            array_map(static fn(step $step): int => $step->cmid, $result->steps),
+            'The stealth activity is no step; the one in the shown section is (control).'
+        );
+    }
+
+    /**
      * An expected date counts only while the trail course tracks completion, as core's own calendar event does.
      */
     public function test_the_expected_date_needs_completion_on_the_trail(): void {

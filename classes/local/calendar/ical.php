@@ -44,7 +44,8 @@ use theme_dimensions\local\calendar\source\core_events;
  * - the events go through {@see admitted()} before they are serialised: an event of a category the range withholds,
  *   or of a category that no longer exists, is left out. Course events are kept as the range keeps them: the range
  *   reads the viewer's own calendar courses and withholds none of them, and the feed reads the viewer's enrolled
- *   courses (and, from a course calendar, a course the viewer can access), so nothing more is withheld there;
+ *   courses (and, from a course calendar, a course the viewer enters with an active enrolment or
+ *   moodle/course:view: {@see \theme_dimensions\local\coursestaff::enters()}), so nothing more is withheld there;
  * - an empty `preset_what` or `preset_time`, on which core's script ends in a TypeError (its period and its sets are
  *   never assigned), is sent to the export page, as an unknown one is;
  * - an activity's event is checked against modinfo built once per course before the loop ({@see hidden_activity_events()}),
@@ -102,23 +103,14 @@ final class ical {
 
         if (!empty($generateurl)) {
             self::start_session($user);
-            $authtoken = calendar_get_export_token($user);
-            $params = [];
-            $params['preset_what'] = $what;
-            $params['preset_time'] = $time;
-            $params['userid'] = $userid;
-            $params['authtoken'] = $authtoken;
-            $params['generateurl'] = true;
-            if (!empty($courseid) && $courseid != SITEID) {
-                $params['course'] = $courseid;
-            }
+            $params = self::export_params($user, $what, $time, $courseid);
 
             $link = new \core\url('/calendar/export.php', $params);
             redirect($link->out());
             die;
         }
 
-        $serialized = self::feed_as($user, $userid, $what, $time, $courseid);
+        $serialized = self::feed_for_request($user, $what, $time, $courseid);
         if ($serialized === null) {
             // Parameters given but incorrect, redirect back to export page.
             redirect($CFG->wwwroot . '/calendar/export.php');
@@ -145,6 +137,48 @@ final class ical {
     }
 
     /**
+     * The parameters of the export address generated for an account: its own id and its own token.
+     *
+     * Both come from the account the token named, never from the request's `userid`: an old address names the account
+     * by username and carries no id, and an address built from the request would then carry a token its own id cannot
+     * check.
+     *
+     * @param \stdClass $user The account the token named, already the session's.
+     * @param string $what The set, one of {@see WHAT}.
+     * @param string $time The period, one of {@see TIME}.
+     * @param int $courseid The course of a course calendar's export, 0 or SITEID for none.
+     * @return array The query parameters of calendar/export.php.
+     */
+    public static function export_params(\stdClass $user, string $what, string $time, int $courseid): array {
+        $params = [];
+        $params['preset_what'] = $what;
+        $params['preset_time'] = $time;
+        $params['userid'] = (int) $user->id;
+        $params['authtoken'] = calendar_get_export_token($user);
+        $params['generateurl'] = true;
+        if (!empty($courseid) && $courseid != SITEID) {
+            $params['course'] = $courseid;
+        }
+        return $params;
+    }
+
+    /**
+     * The feed of the account the token named, as the request's door asks it.
+     *
+     * The account's own id is what the feed reads modinfo for, never the request's `userid`, which the request may
+     * have sent beside another account's username.
+     *
+     * @param \stdClass $user The account the token named.
+     * @param string $what The set, one of {@see WHAT}.
+     * @param string $time The period, one of {@see TIME}.
+     * @param int $courseid The course of a course calendar's export, 0 or SITEID for none.
+     * @return string|null The iCalendar text, or null for a set or a period core does not accept.
+     */
+    public static function feed_for_request(\stdClass $user, string $what, string $time, int $courseid): ?string {
+        return self::feed_as($user, (int) $user->id, $what, $time, $courseid);
+    }
+
+    /**
      * Make the account the request's user, including web access logging, and give the page its context.
      *
      * @param \stdClass $user The account the token named.
@@ -164,7 +198,7 @@ final class ical {
      * the token's before it runs. serve() only sends what this returns.
      *
      * @param \stdClass $user The account the token named.
-     * @param int $userid The userid parameter.
+     * @param int $userid The id modinfo is built for: the account's own ({@see feed_for_request()}).
      * @param string $what The set, one of {@see WHAT}.
      * @param string $time The period, one of {@see TIME}.
      * @param int $courseid The course of a course calendar's export, 0 or SITEID for none.
@@ -176,10 +210,12 @@ final class ical {
     }
 
     /**
-     * The account a request's credentials name, when its token is the one core issued; core's two checks, verbatim.
+     * The account a request's credentials name, when its token is the one core issued; core's two checks.
      *
      * The user id and core's token, or (the fallback of old addresses, MDL-27542) the username and the hash of the
-     * password with the export salt. The lookups are core's; the comparisons are not ({@see token_matches()}).
+     * password with the export salt, the username only when the request names no id. The lookups are core's; the
+     * comparisons are not ({@see token_matches()}), and an account that is deleted, suspended, unable to log in,
+     * unconfirmed or the guest has no feed, whatever token it holds.
      *
      * @param int $userid The userid parameter.
      * @param string $username The username parameter.
@@ -191,21 +227,29 @@ final class ical {
 
         require_once($CFG->dirroot . '/calendar/lib.php');
 
-        $user = false;
-        $checkuserid = !empty($userid) && $user = \core_user::get_user($userid);
-        // Allowing for fallback check of old url - MDL-27542.
-        $checkusername = !empty($username) && $user = \core_user::get_user_by_username($username);
-        if ((!$checkuserid && !$checkusername) || !$user) {
-            // No such user.
+        if (!empty($userid)) {
+            // An id names the account alone: a username beside it would pick another account whose token the request
+            // then checks against the id's, and the two lookups would no longer name the same person.
+            $user = \core_user::get_user($userid);
+            if (!$user || !self::token_matches(calendar_get_export_token($user), $authtoken)) {
+                return null;
+            }
+        } else if (!empty($username)) {
+            // Allowing for fallback check of old url - MDL-27542.
+            $user = \core_user::get_user_by_username($username);
+            $issued = $user ? sha1($username . $user->password . $CFG->calendar_exportsalt) : '';
+            if (!$user || !self::token_matches($issued, $authtoken)) {
+                return null;
+            }
+        } else {
             return null;
         }
 
-        // Check authentication token.
-        $authuserid = !empty($userid) && self::token_matches(calendar_get_export_token($user), $authtoken);
-        // Allowing for fallback check of old url - MDL-27542.
-        $authusername = !empty($username)
-            && self::token_matches(sha1($username . $user->password . $CFG->calendar_exportsalt), $authtoken);
-        if (!$authuserid && !$authusername) {
+        // The token survives every change of the account's state: a refusal is the same answer as a wrong token.
+        if (
+            !empty($user->deleted) || !empty($user->suspended) || $user->auth === 'nologin' || empty($user->confirmed)
+            || isguestuser($user)
+        ) {
             return null;
         }
         return $user;
@@ -232,7 +276,7 @@ final class ical {
      * by the theme's rule first.
      *
      * @param \stdClass $user The account, already the session's ({@see feed_as()}).
-     * @param int $userid The userid parameter, which core hands get_fast_modinfo() as written (0 for the old addresses).
+     * @param int $userid The id get_fast_modinfo() is built for: the account's own ({@see feed_for_request()}).
      * @param string $what The set, one of {@see WHAT}.
      * @param string $time The period, one of {@see TIME}.
      * @param int $courseid The course of a course calendar's export, 0 or SITEID for none.
@@ -240,7 +284,7 @@ final class ical {
      * @throws \coding_exception When an event carries a negative duration.
      */
     public static function feed(\stdClass $user, int $userid, string $what, string $time, int $courseid): ?string {
-        global $CFG, $DB;
+        global $CFG, $DB, $USER;
 
         require_once($CFG->dirroot . '/calendar/lib.php');
         require_once($CFG->libdir . '/bennu/bennu.inc.php');
@@ -290,7 +334,11 @@ final class ical {
         // A course calendar's export is restricted to that course, as core's script restricts it (MDL-74915).
         if (!empty($courseid) && $courseid != SITEID) {
             $selectedcourse = $DB->get_record('course', ['id' => $courseid], 'id, visible, shortname, category');
-            $hasaccess = $selectedcourse && can_access_course($selectedcourse, $user);
+            // The session's account (feed_as()) enters as staff would: core's can_access_course() counts a suspended or
+            // ended enrolment, and admits a non-enrolled account through a passwordless guest method. enters() reads
+            // the session, so a call whose session is another account reads no course at all.
+            $hasaccess = $selectedcourse && (int) $USER->id === (int) $user->id
+                && \theme_dimensions\local\coursestaff::enters($selectedcourse);
 
             // Drop every other course, but keep the site, which provides the site events.
             $paramcourses = array_intersect_key($paramcourses, [SITEID => true]);
@@ -402,7 +450,7 @@ final class ical {
      * the events of several courses interleave.
      *
      * @param \stdClass[] $events The legacy events, keyed as the feed walks them.
-     * @param int $userid The userid parameter, as core's script hands it to get_fast_modinfo() (0 for an old address).
+     * @param int $userid The id get_fast_modinfo() is built for.
      * @return array The keys of the events to leave out, as keys (values true).
      */
     public static function hidden_activity_events(array $events, int $userid): array {

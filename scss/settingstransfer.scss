@@ -1,0 +1,150 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// Theme Dimensions - The settings export and import page.
+//
+// The page, the preview and the results of settingstransfer.php (templates/settingstransfer_*.mustache). This file
+// is concatenated into the theme's main SCSS and so reaches every page of the site: every selector is qualified with
+// the page's own root class. The status labels are the fleet's status label (6px rectangle, 1px edge, a family
+// tone); every colour reads the family tokens post.scss declares, which follow the colour mode.
+
+.dim-transfer .dim-transfer-block {
+    margin-bottom: var(--dim-ds-space-md);
+    padding: var(--dim-ds-space-md);
+    border: 1px solid var(--dimensions-line);
+    border-radius: var(--dim-ds-radius-lg);
+    background-color: var(--dimensions-surface);
+}
+
+.dim-transfer .dim-transfer-status {
+    display: inline-flex;
+    align-items: center;
+    padding: .125rem .5rem;
+    border: 1px solid var(--dimensions-neutral-edge);
+    border-radius: var(--dim-ds-radius-sm);
+    background-color: var(--dimensions-neutral-tint);
+    color: var(--dimensions-neutral-ink);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.dim-transfer .dim-transfer-status--info {
+    border-color: var(--dimensions-info-edge);
+    background-color: var(--dimensions-info-tint);
+    color: var(--dimensions-info-ink);
+}
+
+.dim-transfer .dim-transfer-status--success {
+    border-color: var(--dimensions-success-edge);
+    background-color: var(--dimensions-success-tint);
+    color: var(--dimensions-success-ink);
+}
+
+.dim-transfer .dim-transfer-status--warning {
+    border-color: var(--dimensions-warning-edge);
+    background-color: var(--dimensions-warning-tint);
+    color: var(--dimensions-warning-ink);
+}
+
+.dim-transfer .dim-transfer-status--danger {
+    border-color: var(--dimensions-danger-edge);
+    background-color: var(--dimensions-danger-tint);
+    color: var(--dimensions-danger-ink);
+}
+
+.dim-transfer .dim-transfer-heading {
+    margin-top: var(--dim-ds-space-md);
+    font-size: 1rem;
+}
+
+.dim-transfer .dim-transfer-key {
+    font-size: .8125rem;
+    word-break: break-all;
+}
+
+.dim-transfer .dim-transfer-short {
+    word-break: break-all;
+}
+
+.dim-transfer .dim-transfer-value pre {
+    max-height: 20rem;
+    margin: var(--dim-ds-space-xs) 0 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.dim-transfer .dim-transfer-reason,
+.dim-transfer .dim-transfer-notes,
+.dim-transfer .dim-transfer-choice,
+.dim-transfer .dim-transfer-code,
+.dim-transfer .dim-transfer-unset,
+.dim-transfer .dim-transfer-empty {
+    color: var(--dimensions-ink-muted);
+    font-size: .875rem;
+}
+
+.dim-transfer .dim-transfer-code,
+.dim-transfer .dim-transfer-reason {
+    margin-top: var(--dim-ds-space-xxs);
+}
+
+.dim-transfer .dim-transfer-notes {
+    margin: var(--dim-ds-space-xxs) 0 0;
+    padding-left: var(--dim-ds-space-md);
+}
+
+.dim-transfer .dim-transfer-files {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dim-transfer .dim-transfer-filename {
+    word-break: break-all;
+}
+
+.dim-transfer .dim-transfer-filemeta {
+    color: var(--dimensions-ink-muted);
+    font-size: .875rem;
+}
+
+.dim-transfer .dim-transfer-actions,
+.dim-transfer .dim-transfer-rowactions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dim-ds-space-xs);
+}
+
+// The image report in the export block (templates/settingstransfer_images.mustache): a count line, then the table.
+.dim-transfer .dim-transfer-images {
+    margin-bottom: var(--dim-ds-space-md);
+}
+
+.dim-transfer .dim-transfer-count {
+    font-weight: 600;
+}
+
+.dim-transfer .dim-transfer-problems {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dim-ds-space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}

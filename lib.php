@@ -122,6 +122,10 @@ function theme_dimensions_get_main_scss_content($theme) {
     // only its shell writes; it reads the family tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/competencyreport.scss');
 
+    // And the settings export and import page (settingstransfer.php), every rule qualified with the page's root class;
+    // it reads the family tokens post.scss declares.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/settingstransfer.scss');
+
     return $scss;
 }
 

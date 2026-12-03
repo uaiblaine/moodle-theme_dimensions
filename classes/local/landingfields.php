@@ -840,9 +840,17 @@ class landingfields {
      * @param bool $filters Whether the textareas go through the text filters (the landing page) or not (a listing).
      * @param string[]|null $only The shortnames to read, null for every field; `names` then holds these alone.
      * @param bool $clean Whether the textareas are cleaned past their trust mark (a public landing page).
+     * @param bool $visitor Whether the plain text fields (city, venue, ...) are read as a visitor's answer: the
+     *      language's multilang filter alone, as {@see visitor::name()} does, never the other text filters.
      * @return \stdClass[] courseid => the typed values of values(), for every id given.
      */
-    public static function values_many(array $courseids, bool $filters = true, ?array $only = null, bool $clean = false): array {
+    public static function values_many(
+        array $courseids,
+        bool $filters = true,
+        ?array $only = null,
+        bool $clean = false,
+        bool $visitor = false
+    ): array {
         global $DB;
 
         $courseids = array_values(array_unique(array_map('intval', $courseids)));
@@ -910,7 +918,7 @@ class landingfields {
                 $controllers[$fieldid] = $data[$courseid][$fieldid]
                     ?? ($defaults[$fieldid] ??= data_controller::create(0, (object) ['instanceid' => $courseid], $field));
             }
-            $results[$courseid] = self::typed_values($courseid, $controllers, $table, $names, $filters, $badges, $clean);
+            $results[$courseid] = self::typed_values($courseid, $controllers, $table, $names, $filters, $badges, $clean, $visitor);
         }
         return $results;
     }
@@ -980,6 +988,7 @@ class landingfields {
      * @param bool $filters Whether the textareas go through the text filters.
      * @param array $badges The badge files, data id => \stored_file or null ({@see crest_files()}).
      * @param bool $clean Whether the textareas are cleaned past their trust mark.
+     * @param bool $visitor Whether the plain text fields skip the text filters but multilang.
      * @return \stdClass The typed values.
      */
     private static function typed_values(
@@ -989,7 +998,8 @@ class landingfields {
         ?array $names,
         bool $filters,
         array $badges,
-        bool $clean = false
+        bool $clean = false,
+        bool $visitor = false
     ): \stdClass {
         $values = (object) [
             'model' => 0,
@@ -1040,13 +1050,13 @@ class landingfields {
                     $values->liveclasses = (bool) $data->get_value();
                     break;
                 case self::SHORTNAME_LIVECLASSESWHEN:
-                    $values->liveclasseswhen = self::plain_text_value($data->get_value(), $context);
+                    $values->liveclasseswhen = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_INPERSONWORKLOAD:
                     $values->inpersonworkload = self::hours_value($data->get_value());
                     break;
                 case self::SHORTNAME_MEETINGS:
-                    $values->meetings = self::plain_text_value($data->get_value(), $context);
+                    $values->meetings = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_AUDIENCE:
                     $values->audience = self::textarea_value($data, $context, $filters, $clean);
@@ -1058,19 +1068,19 @@ class landingfields {
                     $values->certification = self::textarea_value($data, $context, $filters, $clean);
                     break;
                 case self::SHORTNAME_CITY:
-                    $values->city = self::plain_text_value($data->get_value(), $context);
+                    $values->city = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_VENUE:
-                    $values->venue = self::plain_text_value($data->get_value(), $context);
+                    $values->venue = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_ADDRESS:
-                    $values->address = self::plain_text_value($data->get_value(), $context);
+                    $values->address = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_PUBLICDESCRIPTION:
-                    $values->publicdescription = self::plain_text_value($data->get_value(), $context);
+                    $values->publicdescription = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_VIDEOURL:
-                    $values->videourl = self::plain_text_value($data->get_value(), $context);
+                    $values->videourl = self::plain_text_value($data->get_value(), $context, $visitor);
                     break;
                 case self::SHORTNAME_RELATED:
                     $values->related = (int) $data->get_value();
@@ -1340,12 +1350,16 @@ class landingfields {
      *
      * @param mixed $raw The raw charvalue.
      * @param \core\context\course $context The course context.
+     * @param bool $visitor Whether the text is a visitor's: multilang alone, no other filter.
      * @return string|null The plain text, or null when empty.
      */
-    private static function plain_text_value($raw, \core\context\course $context): ?string {
+    private static function plain_text_value($raw, \core\context\course $context, bool $visitor = false): ?string {
         $raw = trim((string) $raw);
         if ($raw === '') {
             return null;
+        }
+        if ($visitor) {
+            return calendar\visitor::name($raw, $context);
         }
         return format_string($raw, true, ['context' => $context, 'escape' => false]);
     }
