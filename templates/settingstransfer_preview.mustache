@@ -1,0 +1,219 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/settingstransfer_preview
+
+    The preview of a settings import: one row per setting and per record of
+    the file, grouped by component and page or table, with the current value,
+    the file's value, a status and, on each row that would change, create or
+    remove something, a tick box (ticked). The form posts the ticked keys, the
+    session key and the source; the server reads the file again and writes
+    only the ticked rows that still do. A record's row lists the fields that
+    differ and its files, one line each, and the notes of its mapping (a key
+    not found here, a row written hidden).
+
+    A stored file setting's row lists its files, the site's and the file's, by
+    name and size, each of the file's marked by whether its bytes match the
+    manifest; a file's content is never shown. Entries of the zip that the
+    manifest does not list are named above the table.
+
+    Every value, key, file name and reason arrives in its plain spelling and
+    is printed through a double stash. A code setting (an HTML editor, a text area, SCSS)
+    carries a note that it is written as given and reaches every page.
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/theme/dimensions/settingstransfer.php",
+        "backurl": "https://example.com/theme/dimensions/settingstransfer.php",
+        "sesskey": "abc123",
+        "params": [{"name": "draftid", "value": 123}],
+        "restore": false,
+        "hasrows": true,
+        "changes": 1,
+        "haschanges": true,
+        "haswarnings": true,
+        "warnings": [{"text": "The file's theme_boost_union is version 2026100500; this site has 2026100503."}],
+        "hasignored": true,
+        "ignoredcount": 1,
+        "ignored": [{"name": "files/extra.txt"}],
+        "sections": [
+            {
+                "heading": "theme_boost_union - Feel: Navigation",
+                "rows": [
+                    {
+                        "index": 0,
+                        "key": "theme_boost_union/backtotopbutton",
+                        "title": "Back to top button",
+                        "hastitle": true,
+                        "current": {"isnull": false, "long": false, "value": "no"},
+                        "new": {"isnull": false, "long": false, "value": "yes"},
+                        "choice": "Yes",
+                        "haschoice": true,
+                        "status": {"label": "Changes", "tone": "info"},
+                        "reason": "",
+                        "hasreason": false,
+                        "code": false,
+                        "selectable": true,
+                        "files": false,
+                        "hasnotes": false,
+                        "notes": []
+                    },
+                    {
+                        "index": 3,
+                        "key": "records/theme_boost_union_menus/0",
+                        "title": "Staff links",
+                        "hastitle": true,
+                        "current": {"isnull": true, "long": false, "value": ""},
+                        "new": {"isnull": false, "long": true, "value": "title: Staff links\nvisible: 0"},
+                        "choice": "",
+                        "haschoice": false,
+                        "status": {"label": "New", "tone": "success"},
+                        "reason": "",
+                        "hasreason": false,
+                        "code": false,
+                        "selectable": true,
+                        "files": false,
+                        "hasnotes": true,
+                        "notes": [{"text": "cohorts: not found on this site: staff"}, {"text": "Written hidden."}]
+                    },
+                    {
+                        "index": 2,
+                        "key": "theme_boost_union/logo",
+                        "title": "Logo",
+                        "hastitle": true,
+                        "current": {"isnull": true, "long": false, "value": ""},
+                        "new": {"isnull": true, "long": false, "value": ""},
+                        "choice": "",
+                        "haschoice": false,
+                        "status": {"label": "Changes", "tone": "info"},
+                        "reason": "",
+                        "hasreason": false,
+                        "code": false,
+                        "selectable": true,
+                        "files": true,
+                        "hascurrentfiles": true,
+                        "currentfiles": {"items": [{"name": "old.png", "size": "12.3 KB", "checked": false, "matches": true}]},
+                        "hasnewfiles": true,
+                        "newfiles": {"items": [{"name": "new.png", "size": "15.1 KB", "checked": true, "matches": true}]}
+                    },
+                    {
+                        "index": 1,
+                        "key": "theme_boost_union/footnote",
+                        "title": "Footnote",
+                        "hastitle": true,
+                        "current": {"isnull": true, "long": false, "value": ""},
+                        "new": {"isnull": false, "long": true, "value": "<p>A long footnote & more</p>"},
+                        "choice": "",
+                        "haschoice": false,
+                        "status": {"label": "Invalid", "tone": "danger"},
+                        "reason": "Not one of the setting's choices.",
+                        "hasreason": true,
+                        "code": true,
+                        "selectable": false,
+                        "files": false
+                    }
+                ]
+            }
+        ]
+    }
+}}
+<div class="dim-transfer" data-region="dim-transfer-preview">
+    <h3>{{#restore}}{{#str}} settingstransfer_preview_restore, theme_dimensions {{/str}}{{/restore}}{{^restore}}{{#str}} settingstransfer_preview, theme_dimensions {{/str}}{{/restore}}</h3>
+    <p>{{#str}} settingstransfer_preview_intro, theme_dimensions {{/str}}</p>
+    {{#haswarnings}}
+    <div class="alert alert-warning" role="alert">
+        <ul class="mb-0">
+            {{#warnings}}<li>{{text}}</li>{{/warnings}}
+        </ul>
+    </div>
+    {{/haswarnings}}
+    {{#hasignored}}
+    <div class="alert alert-warning" role="alert">
+        <p class="mb-1">{{#str}} settingstransfer_ignored, theme_dimensions, {{ignoredcount}} {{/str}}</p>
+        <ul class="mb-0">
+            {{#ignored}}<li><code>{{name}}</code></li>{{/ignored}}
+        </ul>
+    </div>
+    {{/hasignored}}
+    {{^hasrows}}
+    <p class="dim-transfer-empty">{{#str}} settingstransfer_preview_empty, theme_dimensions {{/str}}</p>
+    {{/hasrows}}
+    {{#hasrows}}
+    <form method="post" action="{{actionurl}}" data-region="dim-transfer-apply">
+        <input type="hidden" name="sesskey" value="{{sesskey}}">
+        <input type="hidden" name="action" value="apply">
+        {{#params}}<input type="hidden" name="{{name}}" value="{{value}}">{{/params}}
+        {{#sections}}
+        <h4 class="dim-transfer-heading">{{heading}}</h4>
+        <div class="table-responsive">
+            <table class="table generaltable dim-transfer-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} settingstransfer_col_apply, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_setting, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_current, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_new, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_status, theme_dimensions {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#rows}}
+                    <tr data-key="{{key}}">
+                        <td>
+                            {{#selectable}}
+                            <input type="checkbox" class="form-check-input" name="keys[]" value="{{key}}" id="dim-transfer-row-{{index}}" checked>
+                            <label class="visually-hidden" for="dim-transfer-row-{{index}}">{{#str}} settingstransfer_apply_row, theme_dimensions, {{key}} {{/str}}</label>
+                            {{/selectable}}
+                        </td>
+                        <td>
+                            {{#hastitle}}<span class="dim-transfer-title">{{title}}</span><br>{{/hastitle}}
+                            <code class="dim-transfer-key">{{key}}</code>
+                        </td>
+                        <td>
+                            {{#files}}
+                            {{#hascurrentfiles}}{{#currentfiles}}{{> theme_dimensions/settingstransfer_files }}{{/currentfiles}}{{/hascurrentfiles}}
+                            {{^hascurrentfiles}}<span class="dim-transfer-unset">{{#str}} settingstransfer_files_none, theme_dimensions {{/str}}</span>{{/hascurrentfiles}}
+                            {{/files}}
+                            {{^files}}{{#current}}{{> theme_dimensions/settingstransfer_value }}{{/current}}{{/files}}
+                        </td>
+                        <td>
+                            {{#files}}
+                            {{#hasnewfiles}}{{#newfiles}}{{> theme_dimensions/settingstransfer_files }}{{/newfiles}}{{/hasnewfiles}}
+                            {{^hasnewfiles}}<span class="dim-transfer-unset">{{#str}} settingstransfer_files_none, theme_dimensions {{/str}}</span>{{/hasnewfiles}}
+                            {{/files}}
+                            {{^files}}{{#new}}{{> theme_dimensions/settingstransfer_value }}{{/new}}{{/files}}
+                            {{#haschoice}}<div class="dim-transfer-choice">{{choice}}</div>{{/haschoice}}
+                        </td>
+                        <td>
+                            <span class="dim-transfer-status dim-transfer-status--{{status.tone}}">{{status.label}}</span>
+                            {{#hasreason}}<div class="dim-transfer-reason">{{reason}}</div>{{/hasreason}}
+                            {{#hasnotes}}<ul class="dim-transfer-notes">{{#notes}}<li>{{text}}</li>{{/notes}}</ul>{{/hasnotes}}
+                            {{#code}}<div class="dim-transfer-code"><span class="dim-transfer-status dim-transfer-status--warning">{{#str}} settingstransfer_code, theme_dimensions {{/str}}</span> {{#str}} settingstransfer_code_note, theme_dimensions {{/str}}</div>{{/code}}
+                        </td>
+                    </tr>
+                    {{/rows}}
+                </tbody>
+            </table>
+        </div>
+        {{/sections}}
+        <div class="dim-transfer-actions">
+            {{#haschanges}}<button type="submit" class="btn btn-primary">{{#str}} settingstransfer_apply, theme_dimensions {{/str}}</button>{{/haschanges}}
+            <a class="btn btn-outline-secondary" href="{{backurl}}">{{#str}} cancel {{/str}}</a>
+        </div>
+    </form>
+    {{/hasrows}}
+</div>

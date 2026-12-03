@@ -91,6 +91,9 @@ final class status_label_test extends \basic_testcase {
         'category.scss' => [
             "\n    .dim-badge {",
         ],
+        'settingstransfer.scss' => [
+            "\n.dim-transfer .dim-transfer-status {",
+        ],
     ];
 
     /** @var array Every tone rule that paints a label's ground: sheet => the rule's opening text. */
@@ -140,6 +143,12 @@ final class status_label_test extends \basic_testcase {
             "\n    .dim-badge--key {",
             "\n    .dim-badge--conditional {",
             "\n    .dim-badge--done {",
+        ],
+        'settingstransfer.scss' => [
+            "\n.dim-transfer .dim-transfer-status--info {",
+            "\n.dim-transfer .dim-transfer-status--success {",
+            "\n.dim-transfer .dim-transfer-status--warning {",
+            "\n.dim-transfer .dim-transfer-status--danger {",
         ],
     ];
 
@@ -308,7 +317,7 @@ final class status_label_test extends \basic_testcase {
                 $checked++;
             }
         }
-        $this->assertSame(13, $checked, 'Control: every label in scope was read.');
+        $this->assertSame(14, $checked, 'Control: every label in scope was read.');
     }
 
     /**
@@ -337,7 +346,7 @@ final class status_label_test extends \basic_testcase {
                 $checked++;
             }
         }
-        $this->assertSame(32, $checked, 'Control: every tone in scope was read.');
+        $this->assertSame(36, $checked, 'Control: every tone in scope was read.');
 
         $scss = $this->stylesheet('competency.scss');
         foreach (['success', 'danger'] as $state) {

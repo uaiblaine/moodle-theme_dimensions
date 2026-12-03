@@ -5,6 +5,42 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Export and import the theme's settings** (2026100660). A new page under Site administration > Appearance >
+  Boost Union, "Dimensions: export and import" (capability `theme/boost_union:configure`, as every Boost Union
+  settings page), downloads the settings of Dimensions and Boost Union as a JSON file (a zip with their stored files)
+  and imports such a file on this site or another. An import shows a preview first, one row per setting with its current value, the file's value and a
+  status (changes, unchanged, not a setting of this site, not allowed for you, invalid; HTML, text area and SCSS
+  settings are marked as code that reaches every page), and writes only the ticked rows that change, each through the
+  same path as saving its settings page, reading the value back afterwards. A setting on a page the user cannot save,
+  a key of another component, a core setting or an internal key is never written. Before an import writes, the values
+  it replaces are kept as an undo snapshot (the newest ten stay, in the system file area `settingssnapshot`), listed
+  on the page with who applied the import (from the new `settings_imported` event) and restorable through the same
+  preview. One import runs at a time (core lock `theme_dimensions_settingstransfer`); a file over 5 MB, of another
+  format or of a newer format version is refused. Stored file settings (logos, images, fonts, Boost Union's uploaded
+  snippets) move too: when any holds a file the export is a zip of a `manifest.json` and the files, read on import
+  with ZipArchive and never extracted. Only the entries the manifest lists are read, a manifest naming an entry outside
+  `files/` (a parent folder, a leading slash, a backslash, a NUL) refuses the whole file, each entry must match its
+  size and sha1, and each file must be of a type and number its setting accepts; the files are written through a new
+  draft and the setting's own write, as its settings page does. The preview lists the files by name and size, never
+  their content, and an undo snapshot that replaced files is a zip holding them. A zip over 100 MB, holding more than
+  500 entries or more than 200 MB uncompressed, or with an entry over 20 MB, is refused. Boost Union's flavours (with
+  their four images), smart menus with their items, and snippets (on or off, and their order) move as records matched
+  by natural keys (a flavour by title, a menu by title and location, a snippet by source and name), and so does the
+  branding of the categories the user may edit (`moodle/category:manage` in the category; by the category's idnumber,
+  else its name path), each written through the code its own page uses: Boost Union's smart menu API, mirrors of its
+  flavour and snippet pages, the category appearance editor's save. Cohorts, roles, categories and course custom
+  fields travel by idnumber, shortname or name path; a menu or item restricted to a role or cohort this site lacks, or
+  an item whose course filter loses every key, is written hidden (an empty rule shows it to everybody), and the
+  preview says why. An import creates and updates rows and never deletes one; its undo snapshot keeps every row of
+  each table it touches, and restoring it also deletes the rows the import created. A snapshot holding the branding
+  of a category the user may not edit is not downloaded for them. A file over 10 tables, 500 records per table, 200
+  items per menu or 2000 items in all is refused whole. Boost Union's per-course settings and the category share
+  picture do not move; the setting flags (advanced, locked, Boost Union's course override) are not carried and stay as
+  the importing site has them. An export over any cap an import reads (files, settings, tables, records, menu items,
+  the JSON's or the zip's size) is refused when it is built, with the import's own reason. Above the export button the
+  page reports the images the export would carry that need work (too heavy, more pixels than they are drawn at, a
+  favicon that is not square, BMP or TIFF, or a file over 20 MB that the export refuses), each with what to do, the
+  page where it is changed and a link to the image; it informs and never blocks.
 - **The showcase can offer only the areas with something for the person** (2026100659). A new setting, "Offer only
   the areas with something for the person" (off by default), makes the category showcase offer a logged-in person who
   does not manage course categories an area - a card at the root of the course index, a poster, an entry of the
