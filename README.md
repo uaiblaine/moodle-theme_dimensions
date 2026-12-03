@@ -481,6 +481,40 @@ php theme/dimensions/cli/build_flavour_css.php --all
 php theme/dimensions/cli/build_flavour_css.php --all --dry-run
 ```
 
+### Export and import of the theme's configuration
+
+*Site administration > Appearance > Boost Union > Dimensions: export and import*
+(`/theme/dimensions/settingstransfer.php`) moves the configuration of Dimensions and Boost Union from one site to
+another, or keeps a copy of it.
+
+- **What it moves.** Every setting of `theme_dimensions` and `theme_boost_union` on a page of Boost Union's settings
+  category, with the files of the file settings (logos, images, fonts, uploaded snippets); Boost Union's flavours
+  (with their four images), smart menus with their items, and which snippets are on and their order; and the branding
+  of course categories (the appearance of the category showcase, with its image, cover, cover film and badges). Ids
+  travel as keys another site can match: a cohort by its ID number, a role by its short name, a category by its ID
+  number or else its path of names, a course custom field by its short name. A menu or item restricted to a role or a
+  cohort the site does not have is written hidden, because Boost Union would show it to everybody. Boost Union's
+  per-course settings and the category share picture do not move (the first goes with core's course backup, the
+  second is made from the hero image).
+- **How.** The export is a JSON file, or a zip of it and the files when anything holds a file. An import first shows
+  a preview: every setting and record of the file beside what the site holds, what is new, what changes, what is not
+  allowed, not mappable or invalid, each row ticked when it would change something. Only the ticked rows are written,
+  each as its own settings page or editor writes it. An import never deletes a row the file leaves out.
+- **Who.** Holders of `theme/boost_union:configure` in the system context who can open Boost Union's settings (an
+  administrator; a manager). Each setting is written only when its own page admits the person. A category's branding
+  is exported, shown and written only for a category in which the person holds `moodle/category:manage`.
+- **Undo.** Before writing, the import keeps what it replaces under *Earlier states* on the same page: the settings it
+  changes, and every row (with its files) of each table it touches. The ten newest are kept. Restoring one is an
+  import of it, with the same preview; a restore also deletes the rows the import had created. A state holding the
+  branding of a category the person may not edit is not downloaded for them.
+- One import runs at a time on the site; a second one waits 10 seconds and is then refused.
+- **Images to optimise.** Above the export button the page lists the images the export would carry that need work,
+  with the page where each one is changed and a link to the image: a raster image (JPEG, PNG, GIF, WebP) above 1 MB
+  or wider than 2560 px, an SVG above 200 KB, a BMP or TIFF, a favicon above 100 KB, larger than 512 px or not
+  square, a logo above 300 KB or larger than 1024 px, and any file above 20 MB, which the export refuses while it is
+  there. It only informs: nothing is resized or converted. An export an import would refuse (too many files,
+  settings, records or menu items, or too large) is refused when it is built.
+
 ### Pages strip
 
 With local_page installed, a category page names that category's pages under its hero, as the
@@ -790,6 +824,11 @@ they are re-pointed and shown again. A look taken off the list keeps its cohort,
 task above 500 members). Uninstalling the theme keeps the cohorts and their members and clears the
 stamp, so they become ordinary cohorts.
 
+The earlier states of the export and import page are files of the theme in the system context (file area
+`settingssnapshot`), one per applied import, the ten newest kept; core deletes them with the theme. They hold the
+settings and records the import replaced, as the site held them, and no user: who applied an import is in the log
+(event *Theme settings imported*).
+
 Beyond that the theme writes core's own rows and leaves them to core: a course a person stars on
 the showcase is core's course favourite (component `core_course`); the short address of a landing
 page is a row of core's `shortlink` table with user id 0; and installing the theme creates two
@@ -830,9 +869,10 @@ own capabilities and the visibility rules of `local_unlistedcourses`.
 Translations
 ------------
 
-The English strings ship in the package. The Brazilian Portuguese translation is maintained in
-this repository (`lang/pt_br`) and reaches sites through [AMOS](https://lang.moodle.org/), as the
-plugins directory requires; it is left out of the release package.
+The English strings and the Brazilian Portuguese translation (`lang/pt_br`) are maintained in
+this repository and ship in its downloads and release zips. The package in the Moodle plugins
+directory carries English only, as the directory requires; sites that install from there get the
+translation through [AMOS](https://lang.moodle.org/).
 
 
 Roadmap

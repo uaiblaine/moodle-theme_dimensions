@@ -476,6 +476,10 @@ final class remembered_test extends \advanced_testcase {
 
     /**
      * The view: the address's, else the one this category was left in, else the last one chosen anywhere, else cards.
+     *
+     * A view named in the address (a GET, which carries no session key) is drawn for that page and stored nowhere;
+     * the listing's client stores it, this category's through remember_category_state and the last one chosen through
+     * core's preference route, both POSTs with the session's key.
      */
     public function test_the_view_is_remembered_per_category_with_the_last_one_as_the_fallback(): void {
         $this->resetAfterTest();
@@ -485,16 +489,41 @@ final class remembered_test extends \advanced_testcase {
 
         $this->assertSame(category_toolbar::VIEW_CARDS, category_listing::view('', $one), 'Control: nothing chosen is cards.');
 
-        // A view named in the address is this category's and the last one chosen.
+        // A view named in the address is drawn, and nothing is stored.
         $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view(category_toolbar::VIEW_LIST, $one));
-        $this->assertSame([remembered::KEY_VIEW => category_toolbar::VIEW_LIST], remembered::for_category($one));
-        $this->assertSame(category_toolbar::VIEW_LIST, get_user_preferences(category_listing::PREFERENCE_VIEW));
+        $this->assertNull(remembered::for_category($one), 'The address wrote no state.');
+        $this->assertNull(get_user_preferences(category_listing::PREFERENCE_VIEW), 'Nor the preference.');
+        $this->assertSame(category_toolbar::VIEW_CARDS, category_listing::view('', $one), 'The next page is cards again.');
+
+        // The client's writes: this category's state, and the preference as core's route stores it.
+        $this->remember_view($one, category_toolbar::VIEW_LIST);
+        set_user_preference(category_listing::PREFERENCE_VIEW, category_toolbar::VIEW_LIST);
+        $this->assertSame(category_toolbar::VIEW_LIST, remembered::for_category($one)[remembered::KEY_VIEW]);
+        $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view('', $one));
         $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view('', $two), 'A category with no view of its own.');
 
         // The last view chosen anywhere moves on; the first category keeps its own.
-        category_listing::view(category_toolbar::VIEW_CARDS, $two);
+        $this->remember_view($two, category_toolbar::VIEW_CARDS);
+        set_user_preference(category_listing::PREFERENCE_VIEW, category_toolbar::VIEW_CARDS);
         $this->assertSame(category_toolbar::VIEW_LIST, category_listing::view('', $one));
         $this->assertSame(category_toolbar::VIEW_CARDS, category_listing::view('', $two));
         $this->assertSame(category_toolbar::VIEW_CARDS, get_user_preferences(category_listing::PREFERENCE_VIEW));
+    }
+
+    /**
+     * Store a view as the listing's client does: the remember_category_state service, with the session key.
+     *
+     * @param int $categoryid The category.
+     * @param string $view The view.
+     * @return void
+     */
+    private function remember_view(int $categoryid, string $view): void {
+        $_POST['sesskey'] = sesskey();
+        $response = \core_external\external_api::call_external_function(
+            'theme_dimensions_remember_category_state',
+            ['categoryid' => $categoryid, 'view' => $view]
+        );
+        unset($_POST['sesskey']);
+        $this->assertFalse($response['error'], json_encode($response['exception'] ?? null));
     }
 }

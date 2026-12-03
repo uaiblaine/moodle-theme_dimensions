@@ -201,6 +201,8 @@ final class badgeurls_test extends \advanced_testcase {
 
         $this->setUser($insider);
         access::reset_caches();
+        // The course read first names the shared address, and the query has no order: seed it with the unlisted one.
+        theme_dimensions_course_badges([$unlisted]);
         $first = theme_dimensions_course_badges([$unlisted, $listed]);
         $this->assertStringContainsString(
             '/theme_dimensions/badge/' . $unlisted . '/',

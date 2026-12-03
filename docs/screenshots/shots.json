@@ -1,0 +1,44 @@
+[
+  {
+    "name": "showcase",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&open=7&cf_49=1",
+    "viewport": "1440x1162",
+    "caption": "The category showcase: the hero, the filter line, a poster for each area and the open area's courses in a panel",
+    "camp": true
+  },
+  {
+    "name": "filtered",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&group=none&cf_49=1",
+    "viewport": "1440x1000",
+    "caption": "The listing narrowed to Online courses: the count in the bar, a chip for the filter, the tree beside the cards",
+    "camp": true
+  },
+  {
+    "name": "search",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&group=none",
+    "viewport": "1440x1000",
+    "caption": "Search opens in place and marks the matched letters in the course titles as you type",
+    "camp": true,
+    "actions": [
+      {
+        "click": ".dim-line__searchopen"
+      },
+      {
+        "wait": 500
+      },
+      {
+        "type": ".dim-toolbar__input",
+        "text": "teach"
+      },
+      {
+        "wait": 1500
+      }
+    ]
+  }
+]

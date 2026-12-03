@@ -37,6 +37,7 @@ use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\facets;
 use theme_dimensions\local\category\fixture;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\category\remembered;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_toolbar;
@@ -1046,9 +1047,13 @@ final class course_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * The view toggle's parameter reaches the page: a list view is drawn and remembered; an unknown value is ignored.
+     * The view toggle's parameter reaches the page and is stored nowhere; an unknown value is ignored.
+     *
+     * The toolbar's form is a GET, which carries no session key: the list is drawn for that page, and neither the
+     * preference nor the category's remembered state changes. The listing's client stores a view (core's preference
+     * route, set here as that route sets it), and then a page with no view in its address, or an unknown one, draws it.
      */
-    public function test_the_view_parameter_switches_and_remembers_the_view(): void {
+    public function test_the_view_parameter_switches_the_page_and_stores_nothing(): void {
         $this->prepare_showcase();
         $generator = self::getDataGenerator();
         $category = $generator->create_category();
@@ -1057,16 +1062,63 @@ final class course_renderer_test extends \advanced_testcase {
         $this->become($viewer);
         $renderer = $this->renderer();
 
-        $_GET[category_toolbar::PARAM_VIEW] = category_toolbar::VIEW_LIST;
-        $html = $renderer->course_category((int) $category->id);
-        $this->assertStringContainsString('dim-vitrine--list', $html);
-        $this->assertSame(category_toolbar::VIEW_LIST, get_user_preferences(category_listing::PREFERENCE_VIEW, null, $viewer));
+        try {
+            $_GET[category_toolbar::PARAM_VIEW] = category_toolbar::VIEW_LIST;
+            $html = $renderer->course_category((int) $category->id);
+            $this->assertStringContainsString('dim-vitrine--list', $html, 'Drawn for this page.');
+            $this->assertNull(get_user_preferences(category_listing::PREFERENCE_VIEW, null, $viewer), 'No preference.');
+            $this->assertNull(get_user_preferences(remembered::PREFERENCE, null, $viewer), 'No remembered state.');
 
-        $_GET[category_toolbar::PARAM_VIEW] = 'bogus';
-        $html = $renderer->course_category((int) $category->id);
-        unset($_GET[category_toolbar::PARAM_VIEW]);
-        $this->assertStringContainsString('dim-vitrine--list', $html, 'Control: the remembered view stands.');
-        $this->assertStringNotContainsString('dim-vitrine--cards', $html);
+            unset($_GET[category_toolbar::PARAM_VIEW]);
+            $html = $renderer->course_category((int) $category->id);
+            $this->assertStringContainsString('dim-vitrine--cards', $html, 'The next page is cards again.');
+
+            set_user_preference(category_listing::PREFERENCE_VIEW, category_toolbar::VIEW_LIST, $viewer);
+            $_GET[category_toolbar::PARAM_VIEW] = 'bogus';
+            $html = $renderer->course_category((int) $category->id);
+            $this->assertStringContainsString('dim-vitrine--list', $html, 'Control: the stored view stands.');
+            $this->assertStringNotContainsString('dim-vitrine--cards', $html);
+        } finally {
+            unset($_GET[category_toolbar::PARAM_VIEW]);
+        }
+    }
+
+    /**
+     * The hero's fold is stored from the fold form's POST with the session key, answered with a redirect; a GET only draws.
+     *
+     * The refusal: the fold named in the address folds the hero drawn and stores nothing. The control: the same fold
+     * posted with the key is stored, and the page answers with a redirect (under PHPUnit, core's redirect() throws
+     * before it sends anything) instead of drawing the POST's page.
+     */
+    public function test_the_hero_fold_is_stored_only_from_its_post_with_the_key(): void {
+        $this->prepare_showcase();
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $generator->create_course(['category' => $category->id]);
+        $viewer = $generator->create_user();
+        $this->become($viewer);
+        $renderer = $this->renderer();
+        $stored = static fn(): ?string => get_user_preferences(category_hero::PREFERENCE_FOLDED, null, (int) $viewer->id);
+
+        try {
+            $_GET[category_hero::PARAM_FOLD] = 1;
+            $html = $renderer->course_category((int) $category->id);
+            $this->assertStringContainsString('dim-vitrine', $html, 'Precondition: the showcase is drawn.');
+            $this->assertNull($stored(), 'A GET stores no fold.');
+            unset($_GET[category_hero::PARAM_FOLD]);
+
+            $_POST = [category_hero::PARAM_FOLD => 1, 'sesskey' => sesskey()];
+            try {
+                $renderer->course_category((int) $category->id);
+                $this->fail('The stored fold is answered with a redirect.');
+            } catch (\moodle_exception $exception) {
+                $this->assertSame('redirecterrordetected', $exception->errorcode);
+            }
+            $this->assertSame('1', $stored(), 'Control: the POST with the key is stored.');
+        } finally {
+            $_POST = [];
+            unset($_GET[category_hero::PARAM_FOLD]);
+        }
     }
 
     /**

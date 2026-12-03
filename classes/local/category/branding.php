@@ -857,6 +857,19 @@ final class branding {
         }
         $header = (string) fread($handle, self::SIGNATURE_BYTES);
         fclose($handle);
+        return self::video_type_of_header($header);
+    }
+
+    /**
+     * The video type the first bytes of a file name, the one reading of the signature.
+     *
+     * {@see video_type()} hands it the bytes of a stored file; the settings transfer hands it the bytes of an entry of
+     * an import, before any file is stored.
+     *
+     * @param string $header The file's first bytes, at least {@see SIGNATURE_BYTES} of them.
+     * @return string|null One of the values of {@see VIDEO_TYPES}, or null.
+     */
+    public static function video_type_of_header(string $header): ?string {
         if (strlen($header) < self::SIGNATURE_BYTES) {
             return null;
         }

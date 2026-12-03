@@ -29,6 +29,7 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\refusal;
 use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\calendar\trails;
@@ -45,7 +46,8 @@ use theme_dimensions\local\calendar\window;
  * 3. require_login(), then the guest account refused with the same refusal as every other miss;
  * 4. validate_context() with the SYSTEM context: the answer spans the viewer's trails, so there is no one course to
  *    validate, and a course's would run require_login() against it, which throws for anybody not enrolled;
- * 5. the viewer's calendar type (Gregorian only), the months in the viewer's timezone, the category narrowing
+ * 5. the trails view switched off by the site: the same refusal;
+ * 6. the viewer's calendar type (Gregorian only), the months in the viewer's timezone, the category narrowing
  *    ({@see scope::for_viewer()}, which refuses a category the viewer may not narrow to), then {@see trails::answer()},
  *    which decides every trail and step for this account.
  *
@@ -127,6 +129,10 @@ class get_calendar_trails extends external_api {
             throw new refusal();
         }
         self::validate_context(\core\context\system::instance());
+        // The switch the page honours is honoured here too: a switched-off view answers nobody, as for any other miss.
+        if (!page::trails_enabled()) {
+            throw new refusal();
+        }
 
         window::require_gregorian();
         $scope = scope::for_viewer($params['categoryid'], $params['recursive']);

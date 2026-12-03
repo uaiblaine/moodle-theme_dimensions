@@ -14,6 +14,84 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   address is minted only for a public course. The `[relatedcourses]` shortcode names a course to the editor only when
   the reader may discover it, the landing page names a hidden category only to whoever may see it, and the guest
   entry waits for its button unless the site logs visitors in as the guest by itself.
+- **Five fixes from the security review of 2026-12-02** (2026100663).
+  - **Course image:** a course image that core's form shows frozen stays frozen, and the image picker no longer replaces
+    it with a working control.
+  - **Backup:** a backup carries a theme picture only where the person taking it may see or edit the field, and only
+    that row's file.
+  - **Restore:** a restore attaches a picture only where the person restoring may edit the field, so a locked badge
+    needs the right to change locked fields. A restore merged into a course keeps a badge the course already held.
+  - **Evidence page:** the Filters panel and the course filter name only courses the reader may discover. A course
+    hidden from the reader, or withheld by local_unlistedcourses, reads as no course.
+  - **Profiles:** a course the viewer shares with a person opens that person's profile only while the viewer still
+    has an active way into it (an active enrolment, or `moodle/course:view`), in the single check and the batch alike.
+  - **Showcase:** a page address no longer writes the remembered view or the hero's fold. The fold is kept from a
+    POST form carrying the session key, then the page redirects. Without JavaScript, the view toggle changes the page
+    it submits but is no longer remembered.
+- **The public pages stop doing work an anonymous request should not cause** (2026100662). A share image whose EXIF
+  data claims a width or height of zero, or an orientation core cannot turn, no longer ends the public landing page
+  in an error: the image's real size is read from the decoded picture. The share image's address now names the
+  current picture or nothing, before any picture is decoded. The public calendar keeps no answer for a month far
+  from today, and a cache lifetime of zero now keeps its answers out of shared HTTP caches. On the public calendar a
+  visitor reads a course's city and venue through the multi-language filter alone, never through the other text
+  filters. The trails service answers nobody while the trails view is switched off, and an activity in a hidden
+  section is no step of a trail.
+- **The calendar feed answers only for the account its token belongs to, and only while that account may log in**
+  (2026100661). A feed address naming an account by id is read as that account alone, never as another account
+  that shares its username, and the feed is built for the account the token was checked against, whatever the
+  address says. A deleted, suspended, unconfirmed or no-login account, and the guest account, get the same answer
+  as a wrong token. The course calendar's course choice, in the feed and on the calendar page, now asks for an
+  active way into the course (an active enrolment, or `moodle/course:view`), so a person whose enrolment has lapsed
+  no longer reads a course's events through a password-less guest method.
+- **Release zips and GitHub downloads now carry `lang/pt_br`**, with every other language in the repository:
+  many sites install straight from GitHub. The package for the Moodle plugins directory stays English-only and is
+  built apart.
+- **Export and import the theme's settings** (2026100660). A new page under Site administration > Appearance >
+  Boost Union, "Dimensions: export and import" (capability `theme/boost_union:configure`, as every Boost Union
+  settings page), downloads the settings of Dimensions and Boost Union as a JSON file (a zip with their stored files)
+  and imports such a file on this site or another. An import shows a preview first, one row per setting with its current value, the file's value and a
+  status (changes, unchanged, not a setting of this site, not allowed for you, invalid; HTML, text area and SCSS
+  settings are marked as code that reaches every page), and writes only the ticked rows that change, each through the
+  same path as saving its settings page, reading the value back afterwards. A setting on a page the user cannot save,
+  a key of another component, a core setting or an internal key is never written. Before an import writes, the values
+  it replaces are kept as an undo snapshot (the newest ten stay, in the system file area `settingssnapshot`), listed
+  on the page with who applied the import (from the new `settings_imported` event) and restorable through the same
+  preview. One import runs at a time (core lock `theme_dimensions_settingstransfer`); a file over 5 MB, of another
+  format or of a newer format version is refused. Stored file settings (logos, images, fonts, Boost Union's uploaded
+  snippets) move too: when any holds a file the export is a zip of a `manifest.json` and the files, read on import
+  with ZipArchive and never extracted. Only the entries the manifest lists are read, a manifest naming an entry outside
+  `files/` (a parent folder, a leading slash, a backslash, a NUL) refuses the whole file, each entry must match its
+  size and sha1, and each file must be of a type and number its setting accepts; the files are written through a new
+  draft and the setting's own write, as its settings page does. The preview lists the files by name and size, never
+  their content, and an undo snapshot that replaced files is a zip holding them. A zip over 100 MB, holding more than
+  500 entries or more than 200 MB uncompressed, or with an entry over 20 MB, is refused. Boost Union's flavours (with
+  their four images), smart menus with their items, and snippets (on or off, and their order) move as records matched
+  by natural keys (a flavour by title, a menu by title and location, a snippet by source and name), and so does the
+  branding of the categories the user may edit (`moodle/category:manage` in the category; by the category's idnumber,
+  else its name path), each written through the code its own page uses: Boost Union's smart menu API, mirrors of its
+  flavour and snippet pages, the category appearance editor's save. Cohorts, roles, categories and course custom
+  fields travel by idnumber, shortname or name path; a menu or item restricted to a role or cohort this site lacks, or
+  an item whose course filter loses every key, is written hidden (an empty rule shows it to everybody), and the
+  preview says why. An import creates and updates rows and never deletes one; its undo snapshot keeps every row of
+  each table it touches, and restoring it also deletes the rows the import created. A snapshot holding the branding
+  of a category the user may not edit is not downloaded for them. A file over 10 tables, 500 records per table, 200
+  items per menu or 2000 items in all is refused whole. Boost Union's per-course settings and the category share
+  picture do not move; the setting flags (advanced, locked, Boost Union's course override) are not carried and stay as
+  the importing site has them. An export over any cap an import reads (files, settings, tables, records, menu items,
+  the JSON's or the zip's size) is refused when it is built, with the import's own reason. Above the export button the
+  page reports the images the export would carry that need work (too heavy, more pixels than they are drawn at, a
+  favicon that is not square, BMP or TIFF, or a file over 20 MB that the export refuses), each with what to do, the
+  page where it is changed and a link to the image; it informs and never blocks. Each imported record (a flavour, a
+  smart menu with its items, a snippet, a category's branding) is written in one transaction of its own: if any part
+  fails, that record is rolled back whole and reported as not applied with the reason, and the import goes on with the
+  next one. A flavour's colours and background position, and the integer options of menus, items and flavours (type,
+  mode, who sees it, ...), are checked against the same lists and rules as Boost Union's own forms, and a record with a
+  value they refuse is invalid and writes nothing. The preview names a category's branding only to someone who may
+  manage that category (or, for a category this site lacks, who manages categories site-wide), whatever the row's status.
+  A manifest that names the same file entry twice is refused whole.
+  A cohort or category a smart menu, item or flavour is restricted by is exported as an opaque token when the exporting
+  user could not see it in Boost Union's own forms (the import then writes the menu or item hidden, and says the
+  restriction could not be seen), and a snapshot holding such a key is not downloaded for that user.
 - **The showcase can offer only the areas with something for the person** (2026100659). A new setting, "Offer only
   the areas with something for the person" (off by default), makes the category showcase offer a logged-in person who
   does not manage course categories an area - a card at the root of the course index, a poster, an entry of the

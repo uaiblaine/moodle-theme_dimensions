@@ -37,6 +37,14 @@ use theme_dimensions\local\landingfields;
  * mapping pulled from the archive. Files a visible picture field's callback
  * already restored are left alone: core skips a file that exists.
  *
+ * A file goes only where core would have put the field's value (mirroring
+ * {@see \core_course\customfield\course_handler::restore_instance_data_from_backup()}):
+ * on a field the restoring user may edit in the target course, and, when the
+ * restore adds into an existing course, not on a row that course held before
+ * the restore began. Without the first, a teacher's crafted archive would put
+ * a picture on a field the site locked; without the second, an import would
+ * add a file beside the one the course already shows.
+ *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -48,13 +56,54 @@ class restore_theme_dimensions_plugin extends restore_theme_plugin {
     /** @var int[] Old data row id keyed by field shortname, collected while the XML is read. */
     private array $oldids = [];
 
+    /** @var bool[] The theme's picture fields the target course held a data row for before the restore, keyed by field id. */
+    private array $preexisting = [];
+
     /**
      * The paths this plugin reads from the course XML.
      *
      * @return restore_path_element[]
      */
     protected function define_course_plugin_structure() {
+        $this->preexisting = self::rows_before($this->task);
         return [new restore_path_element('picture', $this->get_pathfor('/pictures/picture'))];
+    }
+
+    /**
+     * The theme's picture fields the target course holds a data row for now, when the restore adds into it.
+     *
+     * Read while the step defines its paths, before any element of the archive is processed, so a row
+     * core recreates from the archive is never counted. Only the adding targets need the answer: core
+     * overwrites a row on every other target, and a deleting target has already emptied the course.
+     *
+     * @param \restore_task $task The restore task.
+     * @return bool[] Field id => true.
+     */
+    private static function rows_before(\restore_task $task): array {
+        global $DB;
+
+        $target = $task->get_target();
+        if ($target != backup::TARGET_CURRENT_ADDING && $target != backup::TARGET_EXISTING_ADDING) {
+            return [];
+        }
+        $fieldids = [];
+        foreach (landingfields::PICTURE_SHORTNAMES as $shortname) {
+            $field = landingfields::get_field($shortname);
+            if ($field !== null) {
+                $fieldids[] = (int) $field->get('id');
+            }
+        }
+        if (!$fieldids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($fieldids, SQL_PARAMS_NAMED);
+        $held = $DB->get_fieldset_select(
+            'customfield_data',
+            'fieldid',
+            "instanceid = :courseid AND fieldid {$insql}",
+            $params + ['courseid' => (int) $task->get_courseid()]
+        );
+        return array_fill_keys(array_map('intval', $held), true);
     }
 
     /**
@@ -76,12 +125,21 @@ class restore_theme_dimensions_plugin extends restore_theme_plugin {
         global $DB;
 
         $courseid = (int) $this->task->get_courseid();
+        $handler = \core_course\customfield\course_handler::create();
         foreach ($this->oldids as $shortname => $oldid) {
             if (!in_array($shortname, landingfields::PICTURE_SHORTNAMES, true)) {
                 continue;
             }
             $field = landingfields::get_field($shortname);
             if ($field === null) {
+                continue;
+            }
+            // Core restores the value of an editable field only (get_editable_fields()), and the file is that value.
+            if (!$handler->can_edit($field, $courseid)) {
+                continue;
+            }
+            // An adding restore keeps a row the course already held, as core keeps its value.
+            if (isset($this->preexisting[(int) $field->get('id')])) {
                 continue;
             }
             $newid = $DB->get_field('customfield_data', 'id', ['fieldid' => $field->get('id'), 'instanceid' => $courseid]);

@@ -59,9 +59,11 @@ use theme_dimensions\local\landing\links;
  *
  * The fold is the one thing the hero remembers per person: folded, the hero keeps its title row
  * and its navigation and drops the tagline and the description. It is written from the
- * hero's own GET form, so the page without JavaScript remembers it too, and the preference
- * belongs to the person rather than to the category - which is why the root's hero keeps it and
- * submits to /course/index.php with no category of its own.
+ * hero's own form, which for a real account is a POST carrying the session key, answered with a
+ * redirect to the page's address ({@see keep_fold()}), so the page without JavaScript remembers it
+ * too; a fold named in an address (the guest's and the visitor's GET form, an old link) is drawn for
+ * that page and stored nowhere. The preference belongs to the person rather than to the category -
+ * which is why the root's hero keeps it and submits to /course/index.php with no category of its own.
  *
  * The root of the course index is the one category drawn without a row behind it: the system
  * context, the branding defaults (no statement) over the site-wide fallback image, no pencil (the
@@ -186,21 +188,47 @@ class category_hero implements renderable, templatable {
     /**
      * The fold state to draw: what the request asked for, else what the person chose before, else open.
      *
-     * A requested state is remembered for a logged-in person who is not the guest account;
-     * anybody else gets it for this page only.
+     * Reads only: a requested state is drawn for this page, and only {@see keep_fold()} stores one.
      *
      * @param bool|null $requested The fold parameter of the request, null for none.
      * @return bool Whether the hero is folded.
      */
     public static function fold(?bool $requested): bool {
-        $remembers = isloggedin() && !isguestuser();
         if ($requested !== null) {
-            if ($remembers) {
-                set_user_preference(self::PREFERENCE_FOLDED, $requested ? 1 : 0);
-            }
             return $requested;
         }
-        return $remembers && (bool) get_user_preferences(self::PREFERENCE_FOLDED, 0);
+        return self::remembers() && (bool) get_user_preferences(self::PREFERENCE_FOLDED, 0);
+    }
+
+    /**
+     * Store the requested fold as the person's, when the request is the hero's own form: a POST with the session key.
+     *
+     * A GET never writes (a link, a prefetch or an image's address must not change what somebody left the hero in),
+     * and the session key travels in the form's body, never in an address. The caller answers a stored fold with a
+     * redirect to the page's address, so a reload does not post the form again.
+     *
+     * @param bool|null $requested The fold parameter of the request, null for none.
+     * @return bool Whether the fold was stored.
+     */
+    public static function keep_fold(?bool $requested): bool {
+        if ($requested === null || !self::remembers() || !data_submitted()) {
+            return false;
+        }
+        $key = optional_param('sesskey', '', PARAM_RAW);
+        if ($key === '' || !confirm_sesskey($key)) {
+            return false;
+        }
+        set_user_preference(self::PREFERENCE_FOLDED, $requested ? 1 : 0);
+        return true;
+    }
+
+    /**
+     * Whether the session's reader keeps a fold: a real account, never the guest, never a visitor.
+     *
+     * @return bool
+     */
+    private static function remembers(): bool {
+        return isloggedin() && !isguestuser();
     }
 
     /**
@@ -432,7 +460,10 @@ class category_hero implements renderable, templatable {
     }
 
     /**
-     * The fold control: a GET form to the page's own address, carrying the request's filters.
+     * The fold control: a form to the page's own address, carrying the request's filters.
+     *
+     * A POST carrying the session key where the fold is stored ({@see keep_fold()}: a real account on the
+     * logged-in shell), a GET everywhere else, whose fold is drawn for the page alone.
      *
      * The address and the field carrying the category come from {@see links::showcase_form()},
      * the same source the toolbar's form takes them from, so the two forms of one page always
@@ -455,8 +486,11 @@ class category_hero implements renderable, templatable {
             }
             $params[] = $field;
         }
+        $post = !$this->result->anonymous && self::remembers();
         return [
             'action' => $form['action'],
+            'post' => $post,
+            'sesskey' => $post ? sesskey() : '',
             'name' => self::PARAM_FOLD,
             'value' => $this->folded ? 0 : 1,
             'label' => get_string($this->folded ? 'categoryhero_unfold' : 'categoryhero_fold', self::COMPONENT),

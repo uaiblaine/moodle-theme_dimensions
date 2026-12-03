@@ -336,6 +336,34 @@ final class imagepicker_test extends \advanced_testcase {
     }
 
     /**
+     * A course image core froze stays core's frozen file manager; the same element unfrozen is the picker.
+     *
+     * Core hard-freezes the course image for an editor without moodle/course:changesummary (course/edit_form.php), and
+     * the hook runs after that: a picker put in its place would be a live upload the frozen field refuses.
+     */
+    public function test_a_frozen_course_image_is_never_replaced(): void {
+        $this->resetAfterTest();
+        $this->require_plugin();
+        $course = self::getDataGenerator()->create_course();
+
+        $frozen = self::course_image_form($course);
+        $frozen->hardFreeze('overviewfiles_filemanager');
+        after_form_definition::offer_course_image_picker($frozen, $course);
+        $element = $frozen->getElement('overviewfiles_filemanager');
+        $this->assertSame(\MoodleQuickForm_filemanager::class, get_class($element));
+        $this->assertTrue($element->isFrozen(), 'Still frozen.');
+        $this->assertFalse(imagepicker::replace_filemanager(
+            $frozen,
+            'overviewfiles_filemanager',
+            imagepicker::PROFILE_COURSE
+        ), 'Asked directly, it refuses too.');
+
+        $control = self::course_image_form($course);
+        after_form_definition::offer_course_image_picker($control, $course);
+        $this->assertInstanceOf(self::PICKER, $control->getElement('overviewfiles_filemanager'), 'The control: not frozen.');
+    }
+
+    /**
      * A site that allows more than one course image, or any file type, keeps core's file manager.
      */
     public function test_a_course_image_the_picker_cannot_hold_stays_cores(): void {

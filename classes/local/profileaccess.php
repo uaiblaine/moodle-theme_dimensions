@@ -49,7 +49,8 @@ use stdClass;
  * The relationship that opens a profile is a shared course, tested with
  * moodle/course:viewparticipants rather than core's moodle/user:viewdetails, so that "may this
  * person see who else is in the room" and "may this person open their profile" have one answer:
- * a course that withholds its participant list withholds the profiles with it.
+ * a course that withholds its participant list withholds the profiles with it. The course counts
+ * only while the viewer can still enter it ({@see coursestaff::enters()}).
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -201,13 +202,20 @@ class profileaccess {
      * Built the way core builds the same question in \core\user::can_view_profile(): enumerate the
      * SUBJECT's courses and ask for a capability in each, rather than intersecting the two
      * enrolment sets. The difference matters - enrol_get_shared_courses() requires an active
-     * enrolment row on both sides, so it cannot see a teacher who holds their course by role
-     * assignment alone, and that teacher would lose the students they teach.
+     * enrolment row on both sides, so it cannot see a subject who holds a course by role assignment
+     * alone, such as a teacher whose learners look for them.
      *
      * No group check, unlike core's own leg: a "do not prevent" hands the decision back to core,
      * which applies its own checks (groups included) after the callbacks, while any extra strictness
      * here would overrule core decisions unrelated to the hole this class closes. The capability
      * tested is viewparticipants rather than core's viewdetails; see the class docblock.
+     *
+     * The course counts only while the VIEWER has an active way into it ({@see coursestaff::enters()}): it is visible to
+     * them, and they hold an active enrolment or view it without one. A course role outlives a suspended or ended
+     * enrolment and keeps answering viewparticipants, so without this a learner whose enrolment lapsed, or one of a
+     * course hidden from them, would keep opening the profiles of a course they can no longer enter. A teacher who holds
+     * a course by role assignment alone, with no enrolment and without moodle/course:view, counts no course here
+     * either; core's own rule then answers for them in the courses it covers.
      *
      * @param stdClass $user The user whose profile is being asked for.
      * @return bool True when such a course exists.
@@ -217,7 +225,11 @@ class profileaccess {
         foreach ($courses as $course) {
             context_helper::preload_from_record($course);
             $coursecontext = context_course::instance($course->id, IGNORE_MISSING);
-            if ($coursecontext && has_capability('moodle/course:viewparticipants', $coursecontext)) {
+            if (
+                $coursecontext
+                && has_capability('moodle/course:viewparticipants', $coursecontext)
+                && coursestaff::enters($course)
+            ) {
                 return true;
             }
         }
@@ -232,7 +244,8 @@ class profileaccess {
      * contract is one user at a time, and through it this rule costs about three statements per
      * person. Here it is three statements for the whole list: the user contexts, the course contact
      * roles (only with a course and $CFG->coursecontact set) and every subject's courses with their
-     * contexts. The capability checks read the viewer's access data, which the request already holds.
+     * contexts. The capability checks read the viewer's access data, which the request already holds, and
+     * the viewer's enrolment end in a course is read once a session (is_enrolled() keeps it in $USER).
      *
      * It takes the decision's steps in its order and must stay clause for clause with them
      * ({@see decide()}, {@see is_course_contact_of()}, {@see shares_a_course_with_viewer()});
@@ -369,8 +382,8 @@ class profileaccess {
      *
      * {@see shares_a_course_with_viewer()} for a list: the courses are enrol_get_all_users_courses()'s
      * for each of them (any enrolment, any status, any method, the site course left out, nothing for
-     * the guest account), read in one statement with their contexts, and the capability is asked once
-     * per distinct course.
+     * the guest account), read in one statement with their contexts and visibility, and the capability and
+     * the viewer's way in ({@see coursestaff::enters()}, as there) are asked once per distinct course.
      *
      * @param array $userids User ids, as keys and values.
      * @return array The ids among them who share such a course with the viewer.
@@ -387,7 +400,7 @@ class profileaccess {
         [$usersql, $params] = $DB->get_in_or_equal(array_values($userids), SQL_PARAMS_NAMED, 'psu');
         $ctxselect = context_helper::get_preload_record_columns_sql('ctx');
         $rs = $DB->get_recordset_sql(
-            "SELECT DISTINCT en.userid AS subjectid, c.id AS courseid, $ctxselect
+            "SELECT DISTINCT en.userid AS subjectid, c.id AS courseid, c.visible, $ctxselect
                FROM {course} c
                JOIN (SELECT DISTINCT ue.userid, e.courseid
                        FROM {enrol} e
@@ -408,7 +421,8 @@ class profileaccess {
                 context_helper::preload_from_record($record);
                 $coursecontext = context_course::instance($courseid, IGNORE_MISSING);
                 $viewable[$courseid] = $coursecontext
-                    && has_capability('moodle/course:viewparticipants', $coursecontext);
+                    && has_capability('moodle/course:viewparticipants', $coursecontext)
+                    && coursestaff::enters((object) ['id' => $courseid, 'visible' => (int) $record->visible]);
             }
             if ($viewable[$courseid]) {
                 $sharing[$subjectid] = $subjectid;

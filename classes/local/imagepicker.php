@@ -204,8 +204,11 @@ final class imagepicker {
      * description), because QuickForm can only insert before a named element. The name, and so the draft
      * area core prepares and saves, is unchanged.
      *
-     * Nothing happens without the picker, for a name the form does not hold, or for an element that is not
-     * a plain file manager (already a picker, or something else under that name).
+     * Nothing happens without the picker, for a name the form does not hold, for an element that is not
+     * a plain file manager (already a picker, or something else under that name), or for a frozen one. Core
+     * freezes a field the user may not change (the course image without moodle/course:changesummary, in
+     * course/edit_form.php), and a frozen element submits nothing; the picker put in its place would be a live
+     * upload into the same draft area, which update_course() then saves.
      *
      * @param \MoodleQuickForm $mform The form.
      * @param string $name The element's name.
@@ -227,6 +230,9 @@ final class imagepicker {
         }
         $old = $mform->getElement($name);
         if (get_class($old) !== \MoodleQuickForm_filemanager::class) {
+            return false;
+        }
+        if ($old->isFrozen()) {
             return false;
         }
 

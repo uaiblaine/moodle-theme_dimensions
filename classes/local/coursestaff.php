@@ -34,8 +34,9 @@ final class coursestaff {
      * guest method has no password, and the role the enrolment left behind then answers the capability. The caller
      * asks the capability itself. Unlike {@see \theme_dimensions\local\calendar\trails} (the owner's staff rule for a
      * trail, which also counts a role with no enrolment row and a capability held above the course), this is the
-     * course entry a page of the course would ask, without the guest: it is the rule of the class report and of the
-     * landing page's way in for whoever manages the course.
+     * course entry a page of the course would ask, without the guest: it is the rule of the class report, of the
+     * landing page's way in for whoever manages the course, and of the course a viewer shares with a profile's owner
+     * ({@see profileaccess}).
      *
      * @param \stdClass $course The course record, with its visible field.
      * @return bool

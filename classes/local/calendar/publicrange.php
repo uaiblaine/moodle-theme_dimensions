@@ -219,7 +219,7 @@ final class publicrange {
             landingfields::SHORTNAME_MODALITY,
             landingfields::SHORTNAME_CITY,
             landingfields::SHORTNAME_VENUE,
-        ]);
+        ], false, true);
         $courses = [];
         foreach ($rows as $row) {
             $courseid = (int) $row->id;
