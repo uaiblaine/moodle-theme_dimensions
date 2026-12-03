@@ -66,6 +66,7 @@ class theme_dimensions_coverage extends \core\test\phpunit\coverage_info {
         'focus.php',
         'landing.php',
         'settings.php',
+        'settingstransfer.php',
         'unavailable.php',
     ];
 }

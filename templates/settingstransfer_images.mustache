@@ -1,0 +1,102 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/settingstransfer_images
+
+    The report of the images an export would carry that need work, in the
+    export block above its button: a count line, then one row per image with
+    what it is, its file, its problems (a status label and a sentence saying
+    what to do) and two links, the page where it is changed and the image
+    itself in a new tab. With nothing flagged, the count line alone is the
+    empty state. It informs and never blocks the export.
+
+    Every name, label and address arrives in its plain spelling and is printed
+    through a double stash.
+
+    Example context (json):
+    {
+        "summary": "1 of 3 images need attention.",
+        "hasrows": true,
+        "rows": [
+            {
+                "path": "files/theme_boost_union/logo/0",
+                "owner": "Logo",
+                "where": "Boost Union: Look: Site branding",
+                "filename": "logo <big>.png",
+                "format": "Image (PNG)",
+                "size": "2.4 MB",
+                "pixels": "4000 × 3000 px",
+                "haspixels": true,
+                "problems": [
+                    {"label": "Heavy", "text": "Save it again under 300 KB.", "tone": "warning"},
+                    {"label": "Too many pixels", "text": "Resize it so its longest side is at most 1024 px.", "tone": "warning"}
+                ],
+                "editurl": "https://example.com/admin/settings.php?section=theme_boost_union_look#theme_boost_union_look_sitebranding",
+                "hasediturl": true,
+                "imageurl": "https://example.com/pluginfile.php/1/theme_boost_union/logo/0x0/1/logo.png",
+                "hasimageurl": true
+            }
+        ]
+    }
+}}
+<div class="dim-transfer-images" data-region="dim-transfer-images" aria-labelledby="dim-transfer-images-title" role="region">
+    <h4 class="dim-transfer-heading" id="dim-transfer-images-title">{{#str}} settingstransfer_img_title, theme_dimensions {{/str}}</h4>
+    <p class="dim-transfer-imagesintro">{{#str}} settingstransfer_img_intro, theme_dimensions {{/str}}</p>
+    <p class="{{^hasrows}}dim-transfer-empty{{/hasrows}}{{#hasrows}}dim-transfer-count{{/hasrows}}" data-region="dim-transfer-images-summary">{{summary}}</p>
+    {{#hasrows}}
+    <div class="table-responsive">
+        <table class="table generaltable dim-transfer-table">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} settingstransfer_img_col_image, theme_dimensions {{/str}}</th>
+                    <th scope="col">{{#str}} settingstransfer_img_col_file, theme_dimensions {{/str}}</th>
+                    <th scope="col">{{#str}} settingstransfer_img_col_problems, theme_dimensions {{/str}}</th>
+                    <th scope="col">{{#str}} settingstransfer_img_col_change, theme_dimensions {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                <tr data-path="{{path}}">
+                    <td>
+                        <span class="dim-transfer-title">{{owner}}</span>
+                        <div class="dim-transfer-filemeta">{{where}}</div>
+                    </td>
+                    <td>
+                        <span class="dim-transfer-filename">{{filename}}</span>
+                        <div class="dim-transfer-filemeta">{{format}} · {{size}}{{#haspixels}} · {{pixels}}{{/haspixels}}</div>
+                        {{#hasimageurl}}<a href="{{imageurl}}" target="_blank" rel="noopener">{{#str}} settingstransfer_img_open, theme_dimensions {{/str}}<span class="visually-hidden">: {{filename}} ({{#str}} opensinnewwindow {{/str}})</span></a>{{/hasimageurl}}
+                    </td>
+                    <td>
+                        <ul class="dim-transfer-problems">
+                            {{#problems}}
+                            <li>
+                                <span class="dim-transfer-status dim-transfer-status--{{tone}}">{{label}}</span>
+                                <div class="dim-transfer-reason">{{text}}</div>
+                            </li>
+                            {{/problems}}
+                        </ul>
+                    </td>
+                    <td>
+                        {{#hasediturl}}<a href="{{editurl}}">{{#str}} settingstransfer_img_edit, theme_dimensions {{/str}}<span class="visually-hidden">: {{filename}}</span></a>{{/hasediturl}}
+                    </td>
+                </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasrows}}
+</div>

@@ -1,0 +1,118 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/settingstransfer_page
+
+    The page of the settings export and import, in three blocks: the export
+    (a POST form, session key in its body, answered by a download, with the
+    report of the images it would carry above its button), the
+    import (core's form with its file picker, rendered by the entry script
+    and printed as trusted server markup) and the earlier states (the undo
+    snapshots, each with a download POST form and a restore link that opens
+    the read-only preview).
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/theme/dimensions/settingstransfer.php",
+        "sesskey": "abc123",
+        "components": [
+            {"value": "theme_dimensions", "label": "Dimensions", "id": "dim-transfer-export-theme_dimensions"},
+            {"value": "theme_boost_union", "label": "Boost Union", "id": "dim-transfer-export-theme_boost_union"}
+        ],
+        "images": {"summary": "None of the 3 images needs attention.", "hasrows": false, "rows": []},
+        "importform": "<form class=\"mform\"><button type=\"submit\" class=\"btn btn-primary\">Preview</button></form>",
+        "keep": 10,
+        "hassnapshots": true,
+        "snapshots": [
+            {
+                "itemid": 1764698400,
+                "date": "Tuesday, 2 December 2026, 6:00 PM",
+                "applier": "Ana Souza",
+                "hasapplier": true,
+                "size": "2.1 KB",
+                "restoreurl": "https://example.com/theme/dimensions/settingstransfer.php?restore=1764698400"
+            }
+        ]
+    }
+}}
+<div class="dim-transfer" data-region="dim-transfer-page">
+    <section class="dim-transfer-block" aria-labelledby="dim-transfer-export-title">
+        <h3 id="dim-transfer-export-title">{{#str}} settingstransfer_export, theme_dimensions {{/str}}</h3>
+        <p>{{#str}} settingstransfer_export_intro, theme_dimensions {{/str}}</p>
+        <form method="post" action="{{actionurl}}" data-region="dim-transfer-export">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="export">
+            <fieldset class="mb-3">
+                <legend class="visually-hidden">{{#str}} settingstransfer_export_components, theme_dimensions {{/str}}</legend>
+                {{#components}}
+                <div class="form-check">
+                    <input type="checkbox" class="form-check-input" name="components[]" value="{{value}}" id="{{id}}" checked>
+                    <label class="form-check-label" for="{{id}}">{{label}}</label>
+                </div>
+                {{/components}}
+            </fieldset>
+            {{#images}}{{> theme_dimensions/settingstransfer_images }}{{/images}}
+            <button type="submit" class="btn btn-primary">{{#str}} settingstransfer_export_button, theme_dimensions {{/str}}</button>
+        </form>
+    </section>
+
+    <section class="dim-transfer-block" aria-labelledby="dim-transfer-import-title">
+        <h3 id="dim-transfer-import-title">{{#str}} settingstransfer_import, theme_dimensions {{/str}}</h3>
+        <p>{{#str}} settingstransfer_import_intro, theme_dimensions {{/str}}</p>
+        {{{importform}}}
+    </section>
+
+    <section class="dim-transfer-block" aria-labelledby="dim-transfer-snapshots-title">
+        <h3 id="dim-transfer-snapshots-title">{{#str}} settingstransfer_snapshots, theme_dimensions {{/str}}</h3>
+        <p>{{#str}} settingstransfer_snapshots_intro, theme_dimensions, {{keep}} {{/str}}</p>
+        {{^hassnapshots}}<p class="dim-transfer-empty">{{#str}} settingstransfer_snapshots_none, theme_dimensions {{/str}}</p>{{/hassnapshots}}
+        {{#hassnapshots}}
+        <div class="table-responsive">
+            <table class="table generaltable dim-transfer-table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}} settingstransfer_col_date, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_applier, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_size, theme_dimensions {{/str}}</th>
+                        <th scope="col">{{#str}} settingstransfer_col_actions, theme_dimensions {{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#snapshots}}
+                    <tr>
+                        <td>{{date}}</td>
+                        <td>{{#hasapplier}}{{applier}}{{/hasapplier}}{{^hasapplier}}<span class="dim-transfer-unset">{{#str}} settingstransfer_applier_unknown, theme_dimensions {{/str}}</span>{{/hasapplier}}</td>
+                        <td>{{size}}</td>
+                        <td>
+                            <div class="dim-transfer-rowactions">
+                                <a class="btn btn-sm btn-outline-secondary" href="{{restoreurl}}">{{#str}} settingstransfer_restore, theme_dimensions {{/str}}</a>
+                                <form method="post" action="{{actionurl}}">
+                                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                    <input type="hidden" name="action" value="download">
+                                    <input type="hidden" name="snapshot" value="{{itemid}}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">{{#str}} download {{/str}}</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {{/snapshots}}
+                </tbody>
+            </table>
+        </div>
+        {{/hassnapshots}}
+    </section>
+</div>
