@@ -81,6 +81,16 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         );
         $ADMIN->add('theme_boost_union', $tab);
 
+        // The export and import of this theme's and Boost Union's settings, as an external page of the same category
+        // and capability ({@see \theme_dimensions\local\settingstransfer\applier}). Added in both branches, because
+        // admin_externalpage_setup() locates it in the tree without the settings.
+        $ADMIN->add('theme_boost_union', new admin_externalpage(
+            'theme_dimensions_settingstransfer',
+            get_string('settingstransfer', 'theme_dimensions', null, true),
+            new \core\url('/theme/dimensions/settingstransfer.php'),
+            'theme/boost_union:configure'
+        ));
+
         // Create full settings page structure.
         // phpcs:disable moodle.ControlStructures.ControlSignature.Found
     } else if ($ADMIN->fulltree) {
@@ -839,5 +849,15 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
 
         // Add settings page to the admin settings category.
         $ADMIN->add('theme_boost_union', $page);
+
+        // The export and import of this theme's and Boost Union's settings, as an external page of the same category
+        // and capability ({@see \theme_dimensions\local\settingstransfer\applier}). Added in both branches, because
+        // admin_externalpage_setup() locates it in the tree without the settings.
+        $ADMIN->add('theme_boost_union', new admin_externalpage(
+            'theme_dimensions_settingstransfer',
+            get_string('settingstransfer', 'theme_dimensions', null, true),
+            new \core\url('/theme/dimensions/settingstransfer.php'),
+            'theme/boost_union:configure'
+        ));
     }
 }
