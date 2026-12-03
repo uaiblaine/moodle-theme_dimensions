@@ -37,11 +37,93 @@ namespace theme_dimensions\local\settingstransfer;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class mapper {
+    /**
+     * The key an export writes in place of a cohort or category its user could not see: it names nothing on any site,
+     * so an import maps it to nothing and the restriction it stood for fails closed.
+     */
+    public const HIDDEN = ['hidden' => true];
+
+    /** @var bool Whether keys() writes HIDDEN for a cohort or category the current user would not be offered. */
+    private bool $hideunseen;
+
+    /** @var array|null The ids of the cohorts Boost Union's forms offer the current user, as keys; read once. */
+    private ?array $cohortsseen = null;
+
+    /** @var array|null The ids of the categories Boost Union's forms offer the current user, as keys; read once. */
+    private ?array $categoriesseen = null;
+
     /** @var array Category ids by key, memoised. */
     private array $categories = [];
 
     /** @var array|null Course custom field ids by shortname, read once. */
     private ?array $fields = null;
+
+    /**
+     * Build a mapper.
+     *
+     * @param bool $hideunseen Whether keys() hides what the current user could not pick in Boost Union's forms: an
+     *        export for a download does, a snapshot (put back on the same site) does not.
+     */
+    public function __construct(bool $hideunseen = false) {
+        $this->hideunseen = $hideunseen;
+    }
+
+    /**
+     * Whether a key is the token an export writes for a cohort or category its user could not see.
+     *
+     * @param mixed $key The key.
+     * @return bool
+     */
+    public static function is_hidden($key): bool {
+        return $key === self::HIDDEN;
+    }
+
+    /**
+     * Whether a cohort exists and Boost Union's smart menu and flavour forms would not offer it to the current user:
+     * `cohort_get_all_cohorts()`, which leaves out the cohorts of a context where they hold neither
+     * moodle/cohort:view nor moodle/cohort:manage (the system context's are always offered).
+     *
+     * @param int $id The cohort id.
+     * @return bool
+     */
+    public function unseen_cohort(int $id): bool {
+        global $CFG, $DB;
+
+        if ($this->cohortsseen === null) {
+            require_once($CFG->dirroot . '/cohort/lib.php');
+            $this->cohortsseen = array_flip(array_map('intval', array_keys(cohort_get_all_cohorts(0, 0)['cohorts'])));
+        }
+        return !isset($this->cohortsseen[$id]) && $DB->record_exists('cohort', ['id' => $id]);
+    }
+
+    /**
+     * Whether a category exists and Boost Union's smart menu item and flavour forms would not offer it to the current
+     * user: `core_course_category::make_categories_list()` lists the categories they may view.
+     *
+     * @param int $id The category id.
+     * @return bool
+     */
+    public function unseen_category(int $id): bool {
+        global $DB;
+
+        $this->categoriesseen ??= array_flip(array_map('intval', array_keys(\core_course_category::make_categories_list())));
+        return !isset($this->categoriesseen[$id]) && $DB->record_exists('course_categories', ['id' => $id]);
+    }
+
+    /**
+     * Whether a key of a file names a cohort or category of this site that the current user would not be offered.
+     *
+     * @param mixed $key The key as written in a file.
+     * @param string $kind cohort or category.
+     * @return bool False for a key that names nothing here.
+     */
+    public function names_unseen($key, string $kind): bool {
+        $mapped = $this->map([$key], $kind)['ids'];
+        if (!$mapped) {
+            return false;
+        }
+        return $kind === 'cohort' ? $this->unseen_cohort((int) $mapped[0]) : $this->unseen_category((int) $mapped[0]);
+    }
 
     /**
      * The key of a cohort id: its idnumber, or '' when it has none or does not exist.
@@ -250,6 +332,24 @@ final class mapper {
     }
 
     /**
+     * Whether keys() writes the token for an id: the export hides, and the user would not be offered it.
+     *
+     * @param int $id The id.
+     * @param string $kind cohort, role or category.
+     * @return bool
+     */
+    private function hides(int $id, string $kind): bool {
+        if (!$this->hideunseen) {
+            return false;
+        }
+        return match ($kind) {
+            'cohort' => $this->unseen_cohort($id),
+            'category' => $this->unseen_category($id),
+            default => false,
+        };
+    }
+
+    /**
      * Turn a list of stored ids into keys.
      *
      * @param array $ids The ids.
@@ -260,6 +360,10 @@ final class mapper {
         $keys = [];
         foreach ($ids as $id) {
             if (!is_scalar($id) || !is_numeric($id)) {
+                continue;
+            }
+            if ($this->hides((int) $id, $kind)) {
+                $keys[] = self::HIDDEN;
                 continue;
             }
             $keys[] = match ($kind) {
@@ -278,6 +382,9 @@ final class mapper {
      * @return string The text.
      */
     public static function describe($key): string {
+        if (self::is_hidden($key)) {
+            return get_string('settingstransfer_note_hiddenkey', 'theme_dimensions');
+        }
         if (is_array($key)) {
             $idnumber = is_string($key['idnumber'] ?? null) ? $key['idnumber'] : '';
             $path = is_array($key['path'] ?? null) ? array_filter($key['path'], 'is_string') : [];

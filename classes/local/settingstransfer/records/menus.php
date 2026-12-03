@@ -168,6 +168,64 @@ final class menus extends table {
     }
 
     /**
+     * The vocabularies of the menu form, read from Boost Union's own option lists.
+     *
+     * @return array field => values offered, or a closure.
+     */
+    protected function vocabulary(): array {
+        $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
+        return [
+            'showdesc' => array_keys(smartmenu::get_showdescription_options()),
+            'location' => array_keys(smartmenu::get_locations()),
+            'type' => array_keys(smartmenu::get_types()),
+            'mode' => array_keys(smartmenu::get_mode_options()),
+            'moremenubehavior' => array_keys(smartmenu::get_moremenu_options()),
+            'rolecontext' => array_keys(smartmenu::get_rolecontext_options()),
+            'operator' => array_keys(smartmenu::get_operator_options()),
+            'byadmin' => array_keys(smartmenu::get_byadmin_options()),
+            'visible' => [0, 1],
+            'description_format' => [FORMAT_MOODLE, FORMAT_HTML, FORMAT_PLAIN, FORMAT_MARKDOWN],
+            'start_date' => $notbefore,
+            'end_date' => $notbefore,
+        ];
+    }
+
+    /**
+     * The vocabularies of the item form, read from Boost Union's own option lists.
+     *
+     * @return array field => values offered, or a closure.
+     */
+    private static function item_vocabulary(): array {
+        $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
+        return [
+            'type' => array_keys(smartmenu_item::get_types()),
+            'mode' => array_keys(smartmenu_item::get_mode_options()),
+            'display' => array_keys(smartmenu_item::get_display_options()),
+            'target' => array_keys(smartmenu_item::get_target_options()),
+            'starredcourses' => array_keys(smartmenu_item::get_starredcourses_options()),
+            'listsort' => array_keys(smartmenu_item::get_listsort_options()),
+            'displayfield' => array_keys(smartmenu_item::get_displayfield_options()),
+            'displayfieldsecond' => array_keys(smartmenu_item::get_displayfieldsecond_options()),
+            'hiddencoursesort' => array_keys(smartmenu_item::get_hiddencoursesorting_options()),
+            'completionstatus' => array_keys(smartmenu_item::get_completionstatus_options()),
+            'daterange' => array_keys(smartmenu_item::get_daterange_options()),
+            'rolecontext' => array_keys(smartmenu::get_rolecontext_options()),
+            'operator' => array_keys(smartmenu::get_operator_options()),
+            'byadmin' => array_keys(smartmenu::get_byadmin_options()),
+            'displayhiddencourses' => [0, 1],
+            'category_subcats' => [0, 1],
+            'desktop' => [0, 1],
+            'tablet' => [0, 1],
+            'mobile' => [0, 1],
+            'visible' => [0, 1],
+            'textcount' => $notbefore,
+            'textcountsecond' => $notbefore,
+            'start_date' => $notbefore,
+            'end_date' => $notbefore,
+        ];
+    }
+
+    /**
      * Clean a menu and each of its items; an item that is not an object, or not of its types, makes the menu invalid.
      *
      * @param array $raw The record as the file holds it.
@@ -184,7 +242,9 @@ final class menus extends table {
         }
         $items = [];
         foreach ($raw['items'] as $item) {
-            $result = is_array($item) ? $this->clean_fields($item, self::item_fields()) : ['invalid' => 'items'];
+            $result = is_array($item)
+                ? $this->clean_fields($item, self::item_fields(), self::item_vocabulary())
+                : ['invalid' => 'items'];
             if ($result['invalid'] !== '') {
                 $cleaned['invalid'] = get_string('settingstransfer_reason_field', 'theme_dimensions', 'items');
                 return $cleaned;
@@ -622,6 +682,15 @@ final class menus extends table {
             $item->{'customfield_' . $shortname} = $value;
         }
         return $item;
+    }
+
+    /**
+     * Drop the menus cache a rolled back write may have filled with the half it had written.
+     *
+     * @return void
+     */
+    public function rolled_back(): void {
+        smartmenu::invalidate_shared_cache(\cache::make('theme_boost_union', 'smartmenus'));
     }
 
     /**

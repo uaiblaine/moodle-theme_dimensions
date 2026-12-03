@@ -40,7 +40,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   the JSON's or the zip's size) is refused when it is built, with the import's own reason. Above the export button the
   page reports the images the export would carry that need work (too heavy, more pixels than they are drawn at, a
   favicon that is not square, BMP or TIFF, or a file over 20 MB that the export refuses), each with what to do, the
-  page where it is changed and a link to the image; it informs and never blocks.
+  page where it is changed and a link to the image; it informs and never blocks. Each imported record (a flavour, a
+  smart menu with its items, a snippet, a category's branding) is written in one transaction of its own: if any part
+  fails, that record is rolled back whole and reported as not applied with the reason, and the import goes on with the
+  next one. A flavour's colours and background position, and the integer options of menus, items and flavours (type,
+  mode, who sees it, ...), are checked against the same lists and rules as Boost Union's own forms, and a record with a
+  value they refuse is invalid and writes nothing. The preview names a category's branding only to someone who may
+  manage that category (or, for a category this site lacks, who manages categories site-wide), whatever the row's status.
+  A manifest that names the same file entry twice is refused whole.
+  A cohort or category a smart menu, item or flavour is restricted by is exported as an opaque token when the exporting
+  user could not see it in Boost Union's own forms (the import then writes the menu or item hidden, and says the
+  restriction could not be seen), and a snapshot holding such a key is not downloaded for that user.
 - **The showcase can offer only the areas with something for the person** (2026100659). A new setting, "Offer only
   the areas with something for the person" (off by default), makes the category showcase offer a logged-in person who
   does not manage course categories an area - a card at the root of the course index, a poster, an entry of the

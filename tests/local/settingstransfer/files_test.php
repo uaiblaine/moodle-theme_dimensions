@@ -488,4 +488,76 @@ final class files_test extends \advanced_testcase {
         $this->assertSame(['old.png' => sha1(self::OLD)], $this->area(self::LOGO), 'The snapshot brings the old logo back.');
         $this->assertSame('/old.png', get_config('theme_boost_union', 'logo'));
     }
+
+    /**
+     * An entry whose bytes are another size than its manifest says is invalid on its own, with a matching control.
+     *
+     * @return void
+     */
+    public function test_an_entry_of_another_size_than_its_manifest_is_invalid(): void {
+        $this->put(self::LOGO, ['old.png' => self::OLD]);
+        $this->put(self::COMPACT, ['old.png' => self::OLD]);
+        $badsize = $this->entry('files/theme_boost_union/logo/1', self::NEW, 'new.png');
+        $badsize['size']++;
+        $zip = $this->zip([
+            'manifest.json' => $this->manifest([
+                self::LOGO => [$badsize],
+                self::COMPACT => [$this->entry('files/theme_boost_union/logocompact/1', self::NEW, 'new.png')],
+            ]),
+            'files/theme_boost_union/logo/1' => self::NEW,
+            'files/theme_boost_union/logocompact/1' => self::NEW,
+        ]);
+        $source = $this->draft($zip);
+        $plan = applier::preview($source);
+        $this->assertSame(plan::INVALID, $plan->row(self::LOGO)['status']);
+        $this->assertSame(plan::CHANGES, $plan->row(self::COMPACT)['status'], 'Control: the exact size is read.');
+
+        $result = $this->apply($source, [self::LOGO, self::COMPACT]);
+        $this->assertSame(1, $result->applied);
+        $this->assertSame(['old.png' => sha1(self::OLD)], $this->area(self::LOGO));
+        $this->assertSame(['new.png' => sha1(self::NEW)], $this->area(self::COMPACT));
+    }
+
+    /**
+     * A zip whose entries sum above the total cap is refused whole, though each stays under the entry cap; one entry
+     * fewer than the cap allows, the control, is read. The entries are one stored file of zeros added under several
+     * names, which compress to almost nothing and are never read.
+     *
+     * @return void
+     */
+    public function test_a_zip_over_the_total_cap_is_refused_whole(): void {
+        $dir = make_request_directory();
+        $zeros = $dir . '/zeros.bin';
+        $handle = fopen($zeros, 'wb');
+        for ($i = 0; $i < format::MAX_ZIP_ENTRY / 1048576; $i++) {
+            fwrite($handle, str_repeat("\0", 1048576));
+        }
+        fclose($handle);
+        $per = (int) filesize($zeros);
+        $this->assertSame(format::MAX_ZIP_ENTRY, $per);
+        $entries = intdiv(format::MAX_ZIP_TOTAL, $per);
+
+        foreach ([$entries - 1, $entries + 1] as $count) {
+            $path = $dir . '/total' . $count . '.zip';
+            $archive = new \ZipArchive();
+            $archive->open($path, \ZipArchive::CREATE);
+            $archive->addFromString('manifest.json', $this->manifest([]));
+            for ($i = 0; $i < $count; $i++) {
+                $archive->addFile($zeros, 'files/x/' . $i);
+            }
+            $archive->close();
+            $source = $this->draft(file_get_contents($path));
+            if ($count > $entries) {
+                try {
+                    applier::preview($source);
+                    $this->fail('A zip over the total cap must be refused.');
+                } catch (refused $e) {
+                    $this->assertSame('settingstransfer_err_toolarge', $e->errorcode);
+                }
+            } else {
+                $this->assertInstanceOf(plan::class, applier::preview($source), 'Control: a zip under the cap is read.');
+            }
+            unlink($path);
+        }
+    }
 }

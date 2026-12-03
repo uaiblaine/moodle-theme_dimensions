@@ -733,4 +733,71 @@ final class records_test extends \advanced_testcase {
         );
         $this->assertSame([sha1($bytes)], array_values(array_map(fn($f) => $f->get_contenthash(), $files)));
     }
+
+    /**
+     * An item whose course filter (category, or the role of an enrolment) lost every key is written hidden, as an empty
+     * filter would list every course; an item whose filter maps stays visible.
+     *
+     * @return void
+     */
+    public function test_an_item_filter_that_loses_every_key_is_written_hidden(): void {
+        $this->getDataGenerator()->create_category(['name' => 'Mapped category', 'idnumber' => 'mappedcat']);
+        $this->getDataGenerator()->create_role(['shortname' => 'mappedrole']);
+        $draft = $this->draft($this->file([self::MENUS => [$this->menu('Filtered', ['items' => [
+            $this->item('Lost category', ['category' => [['idnumber' => 'nosuchcat', 'path' => ['No such category']]]]),
+            $this->item('Lost role', ['enrolmentrole' => ['nosuchrole']]),
+            $this->item('Mapped category', ['category' => [['idnumber' => 'mappedcat', 'path' => ['Mapped category']]]]),
+            $this->item('Mapped role', ['enrolmentrole' => ['mappedrole']]),
+        ]])]]));
+        $this->apply_all(source::draft($draft));
+
+        $menu = $this->stored_menu('Filtered');
+        $byname = [];
+        foreach (\theme_boost_union\smartmenu::instance($menu->id)->get_menu_items() as $item) {
+            $byname[$item->title] = (string) $item->visible;
+        }
+        $this->assertSame('0', $byname['Lost category']);
+        $this->assertSame('0', $byname['Lost role']);
+        $this->assertSame('1', $byname['Mapped category'], 'Control: a filter that maps stays visible.');
+        $this->assertSame('1', $byname['Mapped role'], 'Control: a filter that maps stays visible.');
+    }
+
+    /**
+     * A file area the table does not carry is dropped with the record's other unknown fields: the record is applied
+     * with the known area's file and nothing is stored for the other.
+     *
+     * @return void
+     */
+    public function test_a_file_area_the_table_lacks_is_ignored(): void {
+        global $DB;
+
+        $bytes = "\x89PNG flavour logo";
+        $entry = [
+            'path' => 'files/records/' . self::FLAVOURS . '/0/flavours_look_logo/1',
+            'filepath' => '/',
+            'filename' => 'logo.png',
+            'mimetype' => 'image/png',
+            'sha1' => sha1($bytes),
+            'size' => strlen($bytes),
+        ];
+        $evil = ['path' => 'files/records/' . self::FLAVOURS . '/0/evilarea/1'] + $entry;
+        $manifest = $this->file([self::FLAVOURS => [[
+            'title' => 'Odd areas',
+            'files' => ['flavours_look_logo' => [$entry], 'evilarea' => [$evil]],
+        ]]]);
+        $path = make_request_directory() . '/import.zip';
+        $zip = new \ZipArchive();
+        $zip->open($path, \ZipArchive::CREATE);
+        $zip->addFromString(package::MANIFEST, $manifest);
+        $zip->addFromString($entry['path'], $bytes);
+        $zip->addFromString($evil['path'], $bytes);
+        $zip->close();
+        $result = $this->apply_all(source::draft($this->draft(file_get_contents($path), null, 'settings.zip')));
+        $this->assertSame(1, $result->applied);
+        $this->assertCount(1, $result->rows);
+
+        $flavour = $DB->get_record(self::FLAVOURS, ['title' => 'Odd areas'], '*', MUST_EXIST);
+        $this->assertSame('logo.png', $flavour->look_logo, 'Control: the known area is written.');
+        $this->assertCount(0, $DB->get_records('files', ['component' => 'theme_boost_union', 'filearea' => 'evilarea']));
+    }
 }

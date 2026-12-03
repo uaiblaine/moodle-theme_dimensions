@@ -124,6 +124,69 @@ final class flavours extends table {
     }
 
     /**
+     * The vocabularies of the flavour form: its selects' option lists and its colour picker's rule.
+     *
+     * Boost Union's lib.php concatenates the colours and the background position into SCSS, so a value its form would
+     * refuse must never reach the row. The option lists are read from Boost Union's constants, the colour rule is its
+     * own `colorpicker_rule` (plus a refusal of control characters, which the rule's `$` would let through).
+     *
+     * @return array field => values offered, or a closure.
+     */
+    protected function vocabulary(): array {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/theme/boost_union/lib.php');
+        require_once($CFG->libdir . '/formslib.php');
+        $rule = new \theme_boost_union\formelement\colorpicker_rule();
+        $colour = static fn($value): bool => is_string($value) && ($value === '' || (
+            !preg_match('/[\x00-\x1f\x7f]/', $value) && $rule->validate($value) !== false
+        ));
+        $nochange = THEME_BOOST_UNION_SETTING_SELECT_NOCHANGE;
+        $vocabulary = [
+            'look_backgroundimagepos' => [
+                $nochange,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_CENTER_CENTER,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_CENTER_TOP,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_CENTER_BOTTOM,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_LEFT_TOP,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_LEFT_CENTER,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_LEFT_BOTTOM,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_RIGHT_TOP,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_RIGHT_CENTER,
+                THEME_BOOST_UNION_SETTING_IMAGEPOSITION_RIGHT_BOTTOM,
+            ],
+            'look_brandedgraytones' => [
+                $nochange,
+                THEME_BOOST_UNION_SETTING_SELECT_YES,
+                THEME_BOOST_UNION_SETTING_SELECT_NO,
+            ],
+            'look_navbarcolor' => [
+                $nochange,
+                THEME_BOOST_UNION_SETTING_NAVBARCOLOR_LIGHT,
+                THEME_BOOST_UNION_SETTING_NAVBARCOLOR_DARK,
+                THEME_BOOST_UNION_SETTING_NAVBARCOLOR_COLOREDLIGHT,
+                THEME_BOOST_UNION_SETTING_NAVBARCOLOR_COLOREDDARK,
+            ],
+            'applytocohorts' => [0, 1],
+            'applytocategories' => [0, 1],
+            'applytocategories_subcats' => [0, 1],
+        ];
+        $formats = [
+            'description_format',
+            'content_footnote_format',
+            'content_footerpopoverstart_format',
+            'content_footerpopoverend_format',
+        ];
+        foreach ($formats as $field) {
+            $vocabulary[$field] = [FORMAT_MOODLE, FORMAT_HTML, FORMAT_PLAIN, FORMAT_MARKDOWN];
+        }
+        foreach (self::COLOURS as $field) {
+            $vocabulary[$field] ??= $colour;
+        }
+        return $vocabulary;
+    }
+
+    /**
      * A flavour carries SCSS and footnote HTML that reach every page it applies to.
      *
      * @return bool
@@ -332,7 +395,7 @@ final class flavours extends table {
      * @param array $row The plan's row.
      * @param package $package The file.
      * @return void
-     * @throws \moodle_exception When an entry no longer reads as its manifest says.
+     * @throws \moodle_exception When an entry no longer reads as its manifest says, before anything is written.
      */
     public function write(array $row, package $package): void {
         global $CFG, $DB;
@@ -344,31 +407,42 @@ final class flavours extends table {
             $record->$list = $record->$list === null ? null : json_encode(array_values($record->$list));
         }
         $site = $row['site'];
-        if ($site) {
-            $record->id = (int) $site->id;
-            $DB->update_record(self::name(), $record);
-            $id = (int) $site->id;
-        } else {
-            // As the create branch: the next sort position, the file name columns left for the read back.
-            $count = $DB->count_records(self::name());
-            $record->sort = $count ? $count + 1 : 1;
-            foreach (self::AREAS as $column) {
-                $record->$column = null;
-            }
-            $id = (int) $DB->insert_record(self::name(), $record);
-            $this->created = true;
-        }
         $context = \context_system::instance();
-        foreach ($row['files'] as $area => $entries) {
-            $draftid = filesetting::draft($entries, $package);
-            if ($draftid === null) {
-                throw new \moodle_exception('settingstransfer_reason_entrymismatch', 'theme_dimensions');
+        // Every draft is built before the row is touched: an entry that no longer reads as its manifest says leaves
+        // nothing written, whether or not the caller's transaction would have undone it.
+        $drafts = [];
+        try {
+            foreach ($row['files'] as $area => $entries) {
+                $draftid = filesetting::draft($entries, $package);
+                if ($draftid === null) {
+                    throw new \moodle_exception('settingstransfer_reason_entrymismatch', 'theme_dimensions');
+                }
+                $drafts[$area] = $draftid;
             }
-            file_save_draft_area_files($draftid, $context->id, 'theme_boost_union', $area, $id, [
-                'subdirs' => 0,
-                'maxfiles' => 1,
-            ]);
-            filesetting::forget_draft($draftid);
+            if ($site) {
+                $record->id = (int) $site->id;
+                $DB->update_record(self::name(), $record);
+                $id = (int) $site->id;
+            } else {
+                // As the create branch: the next sort position, the file name columns left for the read back.
+                $count = $DB->count_records(self::name());
+                $record->sort = $count ? $count + 1 : 1;
+                foreach (self::AREAS as $column) {
+                    $record->$column = null;
+                }
+                $id = (int) $DB->insert_record(self::name(), $record);
+                $this->created = true;
+            }
+            foreach ($drafts as $area => $draftid) {
+                file_save_draft_area_files($draftid, $context->id, 'theme_boost_union', $area, $id, [
+                    'subdirs' => 0,
+                    'maxfiles' => 1,
+                ]);
+            }
+        } finally {
+            foreach ($drafts as $draftid) {
+                filesetting::forget_draft($draftid);
+            }
         }
         $names = $DB->get_record(self::name(), ['id' => $id], '*', MUST_EXIST);
         foreach (self::AREAS as $area => $column) {

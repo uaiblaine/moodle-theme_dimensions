@@ -177,8 +177,9 @@ final class format {
             throw new refused('settingstransfer_err_newerformat');
         }
         $entries = 0;
-        $files = self::parse_files($document['files'] ?? [], $entries);
-        $records = self::parse_records($document['records'] ?? [], $entries);
+        $paths = [];
+        $files = self::parse_files($document['files'] ?? [], $entries, $paths);
+        $records = self::parse_records($document['records'] ?? [], $entries, $paths);
         if ($entries > 0 && !$zip) {
             throw new refused('settingstransfer_err_needszip');
         }
@@ -214,10 +215,11 @@ final class format {
      *
      * @param mixed $files The document's `files`.
      * @param int $count The entries read so far across the document, added to.
+     * @param array $paths The entry paths named so far, by path, added to.
      * @return array Entries by key.
-     * @throws refused When the map is malformed, lists too many files or names an unsafe entry.
+     * @throws refused When the map is malformed, lists too many files, names an unsafe entry or names a path twice.
      */
-    private static function parse_files($files, int &$count): array {
+    private static function parse_files($files, int &$count, array &$paths): array {
         if (!is_array($files)) {
             throw new refused('settingstransfer_err_malformed');
         }
@@ -226,7 +228,7 @@ final class format {
             if (!is_string($key)) {
                 throw new refused('settingstransfer_err_malformed');
             }
-            $parsed[$key] = self::parse_entries($entries, $count);
+            $parsed[$key] = self::parse_entries($entries, $count, $paths);
         }
         return $parsed;
     }
@@ -236,10 +238,12 @@ final class format {
      *
      * @param mixed $entries The list.
      * @param int $count The entries read so far, added to.
+     * @param array $paths The entry paths named so far, by path, added to.
      * @return array The entries.
-     * @throws refused When the list is malformed, over the cap or names an unsafe entry.
+     * @throws refused When the list is malformed, over the cap, names an unsafe entry or a path the document named
+     *         before: every reference is read and hashed in full, and the zip's total size counts an entry once.
      */
-    private static function parse_entries($entries, int &$count): array {
+    private static function parse_entries($entries, int &$count, array &$paths): array {
         if (!is_array($entries) || !array_is_list($entries)) {
             throw new refused('settingstransfer_err_malformed');
         }
@@ -250,6 +254,11 @@ final class format {
         $parsed = [];
         foreach ($entries as $entry) {
             $parsed[] = self::parse_entry($entry);
+            $path = end($parsed)['path'];
+            if (isset($paths[$path])) {
+                throw new refused('settingstransfer_err_duplicatepath');
+            }
+            $paths[$path] = true;
         }
         return $parsed;
     }
@@ -262,10 +271,11 @@ final class format {
      *
      * @param mixed $records The document's `records`.
      * @param int $count The manifest entries read so far, added to.
+     * @param array $paths The entry paths named so far, by path, added to.
      * @return array Records by table.
-     * @throws refused When the map is malformed or over a cap.
+     * @throws refused When the map is malformed, over a cap or names an entry path twice.
      */
-    private static function parse_records($records, int &$count): array {
+    private static function parse_records($records, int &$count, array &$paths): array {
         if (!is_array($records)) {
             throw new refused('settingstransfer_err_malformed');
         }
@@ -308,7 +318,7 @@ final class format {
                         if (!is_string($area)) {
                             throw new refused('settingstransfer_err_malformed');
                         }
-                        $record['files'][$area] = self::parse_entries($entries, $count);
+                        $record['files'][$area] = self::parse_entries($entries, $count, $paths);
                     }
                 }
                 $parsed[$table][] = $record;

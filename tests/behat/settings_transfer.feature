@@ -13,8 +13,8 @@ Feature: An administrator exports the theme's configuration, imports it after a 
     Given I log in as "admin"
     And I visit "/theme/dimensions/settingstransfer.php"
     When I press "Export settings"
-    Then I should see "theme_dimensions_settingstransfer"
-    And I should see "theme_boost_union_snippets"
+    Then the response should contain "theme_dimensions_settingstransfer"
+    And the response should contain "theme_boost_union_snippets"
 
   @javascript @_file_upload
   Scenario: A smart menu of a file is previewed, created, and removed again by restoring the earlier state

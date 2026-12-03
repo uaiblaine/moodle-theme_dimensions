@@ -197,6 +197,73 @@ final class export_caps_test extends \advanced_testcase {
     }
 
     /**
+     * What a stored file of a given size looks like to check_caps(), which reads nothing else of it.
+     *
+     * @param int $size The size in bytes.
+     * @return object The stand-in.
+     */
+    private function sized(int $size): object {
+        return new class ($size) {
+            /** @var int The size. */
+            private int $size;
+
+            /**
+             * Remember the size.
+             *
+             * @param int $size The size in bytes.
+             */
+            public function __construct(int $size) {
+                $this->size = $size;
+            }
+
+            /**
+             * The size.
+             *
+             * @return int
+             */
+            public function get_filesize(): int {
+                return $this->size;
+            }
+        };
+    }
+
+    /**
+     * The files of an export are refused for each cap an import reads: the count (the manifest is one entry too), one
+     * entry, and the sum; each beside a control one step under it.
+     *
+     * @return void
+     */
+    public function test_the_files_of_an_export_are_checked_against_the_caps_of_an_import(): void {
+        $few = array_fill(0, format::MAX_ZIP_ENTRIES - 1, $this->sized(1));
+        exporter::check_caps($few);
+        $this->assertTrue(true, 'Control: the entries and the manifest fill the cap.');
+        try {
+            exporter::check_caps(array_fill(0, format::MAX_ZIP_ENTRIES, $this->sized(1)));
+            $this->fail('One entry too many must be refused.');
+        } catch (refused $e) {
+            $this->assertSame('settingstransfer_err_toomanyentries', $e->errorcode);
+        }
+
+        exporter::check_caps([$this->sized(format::MAX_ZIP_ENTRY)]);
+        try {
+            exporter::check_caps([$this->sized(format::MAX_ZIP_ENTRY + 1)]);
+            $this->fail('An entry over its cap must be refused.');
+        } catch (refused $e) {
+            $this->assertSame('settingstransfer_err_toolarge', $e->errorcode);
+        }
+
+        $per = format::MAX_ZIP_ENTRY;
+        $fits = intdiv(format::MAX_ZIP_TOTAL, $per);
+        exporter::check_caps(array_fill(0, $fits, $this->sized($per)));
+        try {
+            exporter::check_caps(array_fill(0, $fits + 1, $this->sized($per)));
+            $this->fail('Entries summing over the total cap must be refused.');
+        } catch (refused $e) {
+            $this->assertSame('settingstransfer_err_toolarge', $e->errorcode);
+        }
+    }
+
+    /**
      * A document as format::document() builds it, from parts.
      *
      * @param array $parts 'settings', 'files' and 'records', each optional.

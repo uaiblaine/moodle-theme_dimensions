@@ -240,6 +240,14 @@ abstract class table {
     abstract public function remove(\stdClass $row): void;
 
     /**
+     * Run after a record's write was rolled back: drop what the write may have cached before it failed.
+     *
+     * @return void
+     */
+    public function rolled_back(): void {
+    }
+
+    /**
      * Whether a restore may delete rows of this table that its snapshot does not hold.
      *
      * @return bool
@@ -267,6 +275,20 @@ abstract class table {
      */
     public function exportable(\stdClass $row): bool {
         return $this->allowed($row, []);
+    }
+
+    /**
+     * Whether the preview may name a record of the file and show its values to the current user, whatever its status.
+     *
+     * Asked for every row, the invalid, unmappable and duplicate ones included: a table whose rows are the user's only
+     * for part of the site (a category's branding) answers for the record's own key.
+     *
+     * @param array $record The cleaned record (only the fields read so far when it is invalid).
+     * @param string|null $key The natural key the record resolved to, or null when it names no row of this site.
+     * @return bool
+     */
+    public function shown(array $record, ?string $key): bool {
+        return true;
     }
 
     /**
@@ -315,7 +337,7 @@ abstract class table {
      *         is not of its type, or ''.
      */
     public function clean(array $raw): array {
-        $cleaned = $this->clean_fields($raw, $this->fields());
+        $cleaned = $this->clean_fields($raw, $this->fields(), $this->vocabulary());
         if ($cleaned['invalid'] === '' && $this->areas() && array_key_exists('files', $raw)) {
             $cleaned['record']['files'] = array_intersect_key($raw['files'], $this->areas());
         }
@@ -327,9 +349,10 @@ abstract class table {
      *
      * @param array $raw The record as the file holds it.
      * @param array $fields The allowlist: field => [type, length].
+     * @param array $vocabulary The values a field takes, as vocabulary() gives them.
      * @return array record, invalid.
      */
-    protected function clean_fields(array $raw, array $fields): array {
+    protected function clean_fields(array $raw, array $fields, array $vocabulary = []): array {
         $record = [];
         foreach ($fields as $field => $spec) {
             if (!array_key_exists($field, $raw)) {
@@ -339,9 +362,46 @@ abstract class table {
             if (!$ok) {
                 return ['record' => $record, 'invalid' => get_string('settingstransfer_reason_field', 'theme_dimensions', $field)];
             }
+            if ($value !== null && isset($vocabulary[$field]) && !self::offered($vocabulary[$field], $value)) {
+                $reason = get_string('settingstransfer_reason_vocabulary', 'theme_dimensions', $field);
+                return ['record' => $record, 'invalid' => $reason];
+            }
             $record[$field] = $value;
         }
         return ['record' => $record, 'invalid' => ''];
+    }
+
+    /**
+     * The values a field takes where the page that writes the table offers a closed list or checks a rule.
+     *
+     * A value outside it makes the whole record invalid, because the table's own code would store it as given: Boost
+     * Union's flavour code reads a colour into SCSS and a menu's `byadmin` falls through to "everyone".
+     *
+     * @return array field => a list of the values offered, or a closure taking the cleaned value and answering whether
+     *         it is acceptable. For a list-typed field every element must be offered.
+     */
+    protected function vocabulary(): array {
+        return [];
+    }
+
+    /**
+     * Whether a cleaned value is one a vocabulary entry offers.
+     *
+     * @param array|\Closure $rule A list of values offered, or a closure.
+     * @param mixed $value The cleaned value, not null.
+     * @return bool
+     */
+    protected static function offered($rule, $value): bool {
+        if ($rule instanceof \Closure) {
+            return (bool) $rule($value);
+        }
+        $allowed = array_map('strval', $rule);
+        foreach (is_array($value) ? $value : [$value] as $one) {
+            if (!is_scalar($one) || !in_array((string) $one, $allowed, true)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -372,9 +432,19 @@ abstract class table {
             case self::COHORTS:
             case self::ROLES:
                 $ok = $list($value) && count(array_filter($value, fn($e) => is_string($e) && $short($e))) === count($value);
+                if ($type === self::COHORTS) {
+                    // A cohort the exporting user could not see is the token mapper::HIDDEN, which maps to nothing.
+                    $ok = $list($value) && count(array_filter(
+                        $value,
+                        fn($e) => mapper::is_hidden($e) || (is_string($e) && $short($e))
+                    )) === count($value);
+                }
                 return [$ok, $value];
             case self::CATEGORIES:
-                $ok = $list($value) && count(array_filter($value, [$this, 'is_category_key'])) === count($value);
+                $ok = $list($value) && count(array_filter(
+                    $value,
+                    fn($e) => mapper::is_hidden($e) || $this->is_category_key($e)
+                )) === count($value);
                 return [$ok, $value];
             case self::CATEGORY:
                 return [$this->is_category_key($value), $value];

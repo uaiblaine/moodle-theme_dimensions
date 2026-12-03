@@ -173,30 +173,67 @@ final class snapshots {
     }
 
     /**
-     * Refuse the download of a snapshot that holds the branding of a category the user may not edit.
+     * Refuse the download of a snapshot that holds what the user could not have exported.
      *
-     * A snapshot keeps every branding row of the site when an import touched the table, whoever imported it; the page's
-     * capability does not reach a category's branding, moodle/category:manage in that category does (the appearance
-     * editor's rule). A row whose category cannot be found any more is judged in the system context.
+     * A snapshot keeps every row of the tables an import touched, with real keys (it is put back on this site), whoever
+     * imported it; the page's capability reaches neither a category's branding, which needs moodle/category:manage in
+     * that category (the appearance editor's rule; a row whose category cannot be found any more is judged in the system
+     * context), nor a cohort or category that a smart menu, item or flavour restricts by and that Boost Union's forms
+     * would not offer the user (the export writes a token for those).
      *
      * @param \stored_file $file The snapshot.
      * @return void
-     * @throws refused When a branding row of the snapshot is of a category the user may not edit, or the snapshot cannot
-     *         be read.
+     * @throws refused When the snapshot holds a branding row of a category the user may not edit or a key of a cohort
+     *         or category the user could not see, or the snapshot cannot be read.
      */
     public static function require_download(\stored_file $file): void {
         $package = package::open(source::snapshot((int) $file->get_itemid()));
         try {
-            $rows = $package->parsed()['records'][records\branding::name()] ?? [];
+            $records = $package->parsed()['records'];
         } finally {
             $package->close();
         }
         $mapper = new mapper();
-        foreach ($rows as $record) {
+        foreach ($records[records\branding::name()] ?? [] as $record) {
             $id = $mapper->category($record['category'] ?? null);
             $context = $id ? \core\context\coursecat::instance($id, IGNORE_MISSING) : null;
             if (!has_capability('moodle/category:manage', $context ?: \context_system::instance())) {
                 throw new refused('settingstransfer_err_snapshotdownload');
+            }
+        }
+        foreach (self::restrictions($records) as [$key, $kind]) {
+            if ($mapper->names_unseen($key, $kind)) {
+                throw new refused('settingstransfer_err_snapshotdownload');
+            }
+        }
+    }
+
+    /**
+     * Every cohort and category key a snapshot's menus, items and flavours restrict by.
+     *
+     * @param array $records The snapshot's records by table.
+     * @return \Generator [key, kind] pairs, kind cohort or category.
+     */
+    private static function restrictions(array $records): \Generator {
+        foreach ($records[records\menus::name()] ?? [] as $menu) {
+            foreach ((array) ($menu['cohorts'] ?? []) as $key) {
+                yield [$key, 'cohort'];
+            }
+            foreach ((array) ($menu['items'] ?? []) as $item) {
+                foreach ((array) ($item['cohorts'] ?? []) as $key) {
+                    yield [$key, 'cohort'];
+                }
+                foreach ((array) ($item['category'] ?? []) as $key) {
+                    yield [$key, 'category'];
+                }
+            }
+        }
+        foreach ($records[records\flavours::name()] ?? [] as $flavour) {
+            foreach ((array) ($flavour['applytocohorts_ids'] ?? []) as $key) {
+                yield [$key, 'cohort'];
+            }
+            foreach ((array) ($flavour['applytocategories_ids'] ?? []) as $key) {
+                yield [$key, 'category'];
             }
         }
     }

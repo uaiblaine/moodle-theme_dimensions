@@ -320,6 +320,21 @@ final class branding extends table {
     }
 
     /**
+     * Whether the preview may name a branding record: the user may manage the category it maps to, or, when it maps to
+     * none, holds moodle/category:manage in the system context.
+     *
+     * @param array $record The cleaned record.
+     * @param string|null $key The category id the record resolved to, or null.
+     * @return bool
+     */
+    public function shown(array $record, ?string $key): bool {
+        if ($key === null) {
+            return has_capability('moodle/category:manage', \context_system::instance());
+        }
+        return $this->allowed(null, ['categoryid' => (int) $key]);
+    }
+
+    /**
      * Why an entry of a cover video area is not a video this theme serves, or ''.
      *
      * @param string $area The area.

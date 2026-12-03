@@ -634,4 +634,100 @@ final class applier_test extends \advanced_testcase {
         ]]));
         $this->assertSame([], applier::preview(source::draft($same))->warnings(), 'Control: the same version warns nothing.');
     }
+
+    /**
+     * Without theme/boost_union:configure the preview reads nothing of the file; the administrator's previews it.
+     *
+     * @return void
+     */
+    public function test_a_user_without_the_capability_cannot_preview(): void {
+        $content = $this->file([self::BACKTOTOP => 'yes']);
+        $this->as($this->getDataGenerator()->create_user());
+        $draft = $this->draft($content);
+        try {
+            applier::preview(source::draft($draft));
+            $this->fail('A user without the capability must not preview.');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame('nopermissions', $e->errorcode);
+        }
+
+        $this->as(get_admin());
+        $plan = applier::preview(source::draft($this->draft($content)));
+        $this->assertSame(plan::CHANGES, $plan->row(self::BACKTOTOP)['status'], 'Control: the administrator previews.');
+    }
+
+    /**
+     * A page whose check_access() admits the user while the plan is built and refuses afterwards is not written: the
+     * writer takes its settings from core's finder, which asks the page again, not from the plan.
+     *
+     * @return void
+     */
+    public function test_the_finder_refuses_what_the_plan_let_through(): void {
+        $draft = $this->draft($this->file(['theme_dimensions/findfixture' => 'b']));
+        foreach ([1, 100] as $admits) {
+            set_config('findfixture', 'a', 'theme_dimensions');
+            $this->as(get_admin());
+            $page = new class ('theme_dimensions_findfixture', 'Finder fixture', 'moodle/site:config') extends \admin_settingpage {
+                /** @var int How many calls of check_access() still answer yes. */
+                public int $admits = 1;
+
+                /**
+                 * Admit the first calls only.
+                 *
+                 * @return bool
+                 */
+                public function check_access() {
+                    return $this->admits-- > 0;
+                }
+            };
+            $page->admits = $admits;
+            $page->add(new \admin_setting_configtext('theme_dimensions/findfixture', 'Finder setting', '', 'a'));
+            admin_get_root()->add('theme_boost_union', $page);
+
+            $result = $this->apply(source::draft($draft), ['theme_dimensions/findfixture']);
+            if ($admits === 1) {
+                $this->assertSame('notapplied', $result->rows['theme_dimensions/findfixture']['outcome']);
+                $this->assertSame('a', get_config('theme_dimensions', 'findfixture'), 'The finder refuses it.');
+            } else {
+                $this->assertSame('b', get_config('theme_dimensions', 'findfixture'), 'Control: a page that admits is written.');
+            }
+        }
+    }
+
+    /**
+     * A password setting and a setting of another component on a page of Boost Union's category are neither exported
+     * nor written, whoever the user is; a plain setting of the theme beside them is the control.
+     *
+     * @return void
+     */
+    public function test_a_secret_or_foreign_setting_is_neither_exported_nor_written(): void {
+        $secret = new \admin_setting_configpasswordunmask('theme_dimensions/transfersecret', 'Secret', '', '');
+        $foreign = new \admin_setting_configtext('local_other/thing', 'Foreign', '', 'x');
+        $plain = new \admin_setting_configtext('theme_dimensions/transferplain', 'Plain', '', 'p');
+        $this->assertFalse(catalogue::exportable($secret));
+        $this->assertFalse(catalogue::exportable($foreign));
+        $this->assertTrue(catalogue::exportable($plain), 'Control: a plain setting of the theme moves.');
+
+        $page = new \admin_settingpage('theme_dimensions_transferclasses', 'Classes fixture', 'moodle/site:config');
+        $page->add($secret);
+        $page->add($foreign);
+        $page->add($plain);
+        admin_get_root()->add('theme_boost_union', $page);
+        set_config('transfersecret', 'topsecret', 'theme_dimensions');
+        set_config('transferplain', 'p', 'theme_dimensions');
+        $entries = catalogue::for_user()->entries();
+        $this->assertArrayHasKey('theme_dimensions/transferplain', $entries);
+        $this->assertArrayNotHasKey('theme_dimensions/transfersecret', $entries);
+        $this->assertArrayNotHasKey('local_other/thing', $entries);
+
+        $exported = json_encode(exporter::document(catalogue::for_user(), format::COMPONENTS));
+        $this->assertStringContainsString('transferplain', $exported);
+        $this->assertStringNotContainsString('topsecret', $exported);
+        $this->assertStringNotContainsString('transfersecret', $exported);
+
+        $draft = $this->draft($this->file(['theme_dimensions/transfersecret' => 'changed', 'local_other/thing' => 'y']));
+        $plan = applier::preview(source::draft($draft));
+        $this->assertSame(plan::UNKNOWN, $plan->row('theme_dimensions/transfersecret')['status']);
+        $this->assertSame(plan::UNKNOWN, $plan->row('local_other/thing')['status']);
+    }
 }

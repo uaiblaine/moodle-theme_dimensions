@@ -96,7 +96,8 @@ final class records {
         $records = [];
         $pack = [];
         $sources = [];
-        foreach (self::handlers() as $name => $handler) {
+        // A download names no cohort or category the exporting user could not pick in Boost Union's own forms.
+        foreach (self::handlers(new mapper(true)) as $name => $handler) {
             if (!in_array($handler->component(), $components, true)) {
                 continue;
             }
@@ -210,29 +211,33 @@ final class records {
         $named = [];
         foreach ($cleaned as $n => $clean) {
             $record = $clean['record'];
+            $key = $handler->key($record);
+            $shown = $handler->shown($record, $key['key']);
             $row = self::row(self::key($name, $n), $handler, $handler->label($record));
             if ($clean['invalid'] !== '') {
                 $row['status'] = plan::INVALID;
                 $row['reason'] = $clean['invalid'];
-                $rows[$row['key']] = $row;
+                $rows[$row['key']] = self::sealed($row, $shown);
                 continue;
             }
-            $key = $handler->key($record);
             if ($key['key'] === null) {
                 $row['status'] = plan::UNMAPPABLE;
                 $row['reason'] = $key['unmappable'];
-                $rows[$row['key']] = $row;
+                $rows[$row['key']] = self::sealed($row, $shown);
                 continue;
             }
             if (isset($named[$key['key']])) {
                 $row['status'] = plan::INVALID;
                 $row['reason'] = get_string('settingstransfer_reason_twice', 'theme_dimensions');
-                $rows[$row['key']] = $row;
+                $rows[$row['key']] = self::sealed($row, $shown);
                 continue;
             }
             $named[$key['key']] = true;
             $row['match'] = $key['key'];
-            $rows[$row['key']] = self::plan_record($row, $handler, $record, $site[$key['key']] ?? null, $package);
+            $rows[$row['key']] = self::sealed(
+                self::plan_record($row, $handler, $record, $site[$key['key']] ?? null, $package),
+                $shown
+            );
         }
         if ($replace && $handler->removable()) {
             foreach ($site as $key => $siterow) {
@@ -249,6 +254,28 @@ final class records {
             }
         }
         return $rows;
+    }
+
+    /**
+     * A row the viewer may not be told about: its status stays, everything that names or shows the record goes.
+     *
+     * @param array $row The row.
+     * @param bool $shown Whether the table lets the viewer see the record.
+     * @return array The row, blanked when not shown.
+     */
+    private static function sealed(array $row, bool $shown): array {
+        if ($shown) {
+            return $row;
+        }
+        foreach (['title', 'reason'] as $field) {
+            $row[$field] = '';
+        }
+        foreach (['notes', 'data', 'files', 'currentfiles', 'newfiles'] as $field) {
+            $row[$field] = [];
+        }
+        $row['current'] = null;
+        $row['new'] = null;
+        return $row;
     }
 
     /**
@@ -418,15 +445,16 @@ final class records {
     /**
      * Write the selected rows, table by table in TABLES order, and report each.
      *
-     * A row whose write throws is reported not applied when the write left no transaction open (Boost Union's API
-     * opens its own and rolls it back); a throw inside a transaction still open is rethrown, so nothing commits half.
-     * After the writes each row is read back from the table.
+     * Every record is written inside one transaction of its own (its row, its items, its files), which Boost Union's
+     * own nested transactions join. Anything thrown rolls that record back whole and reports it not applied, with the
+     * reason when the exception is one meant to be read (not a database error), and the import goes on with the next
+     * record. No permission is asked inside it: every rule was decided while the plan was built. After the writes each
+     * row is read back from the table.
      *
      * @param array $rows The plan's record rows to write, by key.
      * @param package $package The file.
      * @param result $result The outcome, added to.
      * @return void
-     * @throws \Throwable A failure inside a transaction still open.
      */
     public static function write(array $rows, package $package, result $result): void {
         global $DB;
@@ -438,18 +466,37 @@ final class records {
                 if ($row['table'] !== $name) {
                     continue;
                 }
+                // The import runs under no transaction; one found open is the caller's, which this cannot undo alone.
+                $enclosed = $DB->is_transaction_started();
+                $transaction = $DB->start_delegated_transaction();
                 try {
                     if ($row['remove']) {
                         $handler->remove($row['site']);
                     } else {
                         $handler->write($row, $package);
                     }
+                    $transaction->allow_commit();
                     $written[$key] = $row;
-                } catch (\moodle_exception $e) {
-                    if ($DB->is_transaction_started()) {
+                } catch (\Throwable $e) {
+                    try {
+                        $transaction->rollback($e);
+                    } catch (\Throwable $rolledback) {
+                        // Core's rollback rethrows what it was given.
+                        unset($rolledback);
+                    }
+                    if ($enclosed) {
                         throw $e;
                     }
-                    $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $e->getMessage());
+                    if ($DB->is_transaction_started()) {
+                        // A transaction Boost Union opened inside the write and never closed (the exception left it
+                        // on core's stack, and core refuses every later commit): core's own way of dropping it.
+                        $DB->force_transaction_rollback();
+                    }
+                    $handler->rolled_back();
+                    $reason = $e instanceof \moodle_exception && !($e instanceof \dml_exception)
+                        ? $e->getMessage()
+                        : get_string('settingstransfer_reason_writefailed', 'theme_dimensions');
+                    $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
                 }
             }
             if ($written) {

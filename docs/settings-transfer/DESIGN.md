@@ -402,6 +402,8 @@ work, so an administrator fixes them before exporting. It informs and never bloc
    fields of its table's allowlist, each typed and bounded (`table::clean()`); ids, sort positions, file name columns,
    `usermodified` and times are computed here, never taken from the file. Ids lists are mapped from keys; the stored
    shape is built field by field and handed to the table's API, never to `insert_record()` of the file.
+   A cohort or category list may also hold the opaque token `{"hidden": true}`, which the export writes in place of a
+   key the exporting user could not see (answer 9); it maps to nothing, so the restriction fails closed.
 6. **What does the interface do, in order?** Upload (draft) → preview (GET of the script with the
    draft id; read-only) → apply (POST, sesskey) → results. Apply re-parses the draft; an apply with
    a draft the user does not own, or with no draft, is refused; applying twice applies what still
@@ -418,8 +420,15 @@ work, so an administrator fixes them before exporting. It informs and never bloc
    invalid) are rows of the plan and are not written. No delegated transaction: each setting is
    written by core as on the settings page. Every record's refusal (invalid, not mappable, not allowed, a file that
    does not match) is decided while the plan is rebuilt, before the snapshot and before any write; no rule is asked
-   inside Boost Union's transactions. A record whose write throws with no transaction open is "not applied"; one
-   left open is rethrown.
+   inside a transaction. Each record's whole write (row, items, files) runs in one outer delegated transaction of its
+   own, which Boost Union's nested ones join; a flavour builds every file draft before its row is touched. Any
+   `\Throwable` rolls that record back whole (and drops a transaction Boost Union left open on core's stack), reports
+   it "not applied" with the reason (the exception's own message when it is meant to be read, a fixed sentence for a
+   database error) and the import goes on with the next record, to the event, the cache reset and the results page.
+   If the importer is ever called inside a caller's transaction the failure is rethrown instead, since that one cannot
+   be undone from here. A value outside the vocabulary of Boost Union's forms (a colour that its colour rule refuses,
+   a background position, `byadmin`, `type`, `mode`, ...) is refused in `table::clean()`: the record is invalid and
+   nothing of it is written.
 9. **What leaves the server, to whom, and in which format?** The export file and the snapshots, to
    the same users who may open the settings pages (they hold the same values on screen). The preview
    prints file values with `s()` inside `<pre>` and names through `{{ }}`; the results page likewise.
@@ -431,6 +440,12 @@ work, so an administrator fixes them before exporting. It informs and never bloc
    by its readers (`format_text()` in the category context). The image report, to the same users, prints names,
    labels and file names through a double stash and links built with `core\url`; a category's branding is listed
    only for a user who may edit that category, as the export carries it.
+   **A cohort or category key is written only if Boost Union's own forms would have offered it to the exporting user**
+   (`cohort_get_all_cohorts()` visibility for cohorts, `make_categories_list()` for categories): any other is written
+   as the token `{"hidden": true}` (`mapper::HIDDEN`), which the import cannot map and so writes the menu or item
+   hidden, the preview saying "a restriction the exporter could not see". A snapshot keeps real keys, because it is put
+   back on this site, so `snapshots::require_download()` refuses it to a user who could not see a key it carries, as it
+   does for branding.
 
 ## Tests (written before the code)
 
