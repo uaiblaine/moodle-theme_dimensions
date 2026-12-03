@@ -5,6 +5,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Release zips and GitHub downloads now carry `lang/pt_br`**, with every other language in the repository:
+  many sites install straight from GitHub. The package for the Moodle plugins directory stays English-only and is
+  built apart.
 - **Export and import the theme's settings** (2026100660). A new page under Site administration > Appearance >
   Boost Union, "Dimensions: export and import" (capability `theme/boost_union:configure`, as every Boost Union
   settings page), downloads the settings of Dimensions and Boost Union as a JSON file (a zip with their stored files)
