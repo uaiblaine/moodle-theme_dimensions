@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The calendar feed answers only for the account its token belongs to, and only while that account may log in**
+  (2026100661). A feed address naming an account by id is read as that account alone, never as another account
+  that shares its username, and the feed is built for the account the token was checked against, whatever the
+  address says. A deleted, suspended, unconfirmed or no-login account, and the guest account, get the same answer
+  as a wrong token. The course calendar's course choice, in the feed and on the calendar page, now asks for an
+  active way into the course (an active enrolment, or `moodle/course:view`), so a person whose enrolment has lapsed
+  no longer reads a course's events through a password-less guest method.
 - **Release zips and GitHub downloads now carry `lang/pt_br`**, with every other language in the repository:
   many sites install straight from GitHub. The package for the Moodle plugins directory stays English-only and is
   built apart.
