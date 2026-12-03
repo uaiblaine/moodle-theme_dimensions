@@ -1625,9 +1625,10 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   band pays as bottom padding, at `z-index: 31` over the filter line's 30 with no overflow and no `clip-path`; and
   `.dim-hero .dim-navpills :focus-visible` gives the row the family's ring back over the hero's ink. Colours read the
   family's `--dimensions-*` (declared on the root), never the listing's `--dim-*` aliases. Core's dark mode
-  underlines links of `#page-header`; the one dark rule (`#page nav.dim-navpills a...`, (1,6,2)) holds in both
-  placements. `category_scss_test` fails `dim-hero__tabs`, `moremenu`, `nav-tabs`, `nav-link` or
-  `--dim-hero-page-primary-ink` anywhere in `category.scss`, comments included.
+  underlines links of `#page-header` (at (1,8,1) since core 5.3.1+ of 2026-12-03, (1,6,1) before); the one dark rule
+  (`#page-wrapper #page nav.dim-navpills a...`, (2,6,2)) holds in both placements, on either core.
+  `category_scss_test` fails `dim-hero__tabs`, `moremenu`, `nav-tabs`, `nav-link` or `--dim-hero-page-primary-ink`
+  anywhere in `category.scss`, comments included.
 - **Behat**: the theme's `behat_theme_dimensions_behat_navigation` answers core's `I navigate to "X" in current page
   administration` and `I select "X" from secondary navigation` on the row (the group or More opened first under
   JavaScript), and falls back to core's step without a row or without the link on it (D102).
@@ -2025,8 +2026,15 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   - The theme's `core_renderer::block()` empties core's footer under the upcoming block whenever `blocks::applies()`.
     A test of it asks for `RENDERER_TARGET_GENERAL`: under PHPUnit `get_renderer('core')` answers core's CLI renderer.
   - A visitor's category hero links the public calendar (`category_hero::calendar_link()`).
-  - In dark mode, core underlines every `#region-main` link at (1,6,1); one rule of `calendar.scss`, at (1,7,4), takes
-    the underline off the calendar's own links.
+  - In dark mode, core underlines every `#region-main` link at (1,8,1) (its `a:not(.btn:not(.btn-link))` since 5.3.1+
+    of 2026-12-03, (1,6,1) before); one rule of `calendar.scss`, at (2,7,4) through `#page` as a second id, takes the
+    underline off the calendar's own links.
+  - Its "Clear" and "Select all" are `.btn-link` buttons, which core underlines too since that build (a
+    `button.btn-link` at (1,7,1)): they are in the theme's one rule for its link buttons, the last of `post.scss`
+    (`#page-wrapper #page ...`, no underline at rest or hovered, the ink changes on hover). Every `btn-link` the theme
+    draws is listed there; `link_buttons_scss_test` enumerates them from the tree, so a new one fails until it is
+    added (owner, 2026-12-03: standalone link buttons change colour, never underline; WCAG 1.4.1 asks the underline
+    only of a link in running text).
 - **T3: the Trilhas view** (docs/trail/PLAN.md section 7). `view=trail` (`page::VIEW_TRAIL`) is an account's while
   trails are available and the site offers it (`page::trails_offered()`; setting `calendartrails`, on unless an
   explicit '0', `page::trails_enabled()`, which the landing page's "Ver no calendário" asks first: no read decides the
