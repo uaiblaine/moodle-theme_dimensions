@@ -1458,7 +1458,6 @@ body:has(#theme_boost-drawers-primary.show) .navbar.fixed-top {
         &:hover,
         &:focus {
             color: var(--dim-ds-text-link-hover);
-            text-decoration: underline;
         }
     }
 }
@@ -1600,5 +1599,30 @@ body:has(#theme_boost-drawers-primary.show) .navbar.fixed-top {
 
     > :last-child {
         margin-bottom: 0;
+    }
+}
+
+/* The theme's own link buttons are actions that stand on their own, never a link inside prose: the calendar's
+   "Clear" and "Select all", a competency report card's "Show more", a profile card's actions, the reviews count in a
+   course's dialogue and an evidence's delete icon. They carry no underline, at rest or hovered, in either mode; the
+   pointer changes their ink and the focus ring marks the keyboard. WCAG 1.4.1 asks a cue other than colour only of a
+   link in running text, which is what core's dark-mode underline is for (theme/boost/scss/moodle/dark.scss, at
+   (1,8,1) since 5.3.1+ of 2026-12-03, a .btn-link included). Two ids outweigh it, and Bootstrap's .btn-link:hover;
+   a dialogue (the course's, a competency's summary) is appended to body, outside #page, where only Bootstrap's hover
+   underlines. Every btn-link the theme draws is in this list: tests/local/link_buttons_scss_test.php enumerates them
+   from the tree. */
+#page-wrapper #page .dim-cal .btn-link,
+#page-wrapper #page .dim-comp-rview-linkbtn,
+#page-wrapper #page .dimensions-profile-actions a,
+#page-wrapper #page .dimensions-profile-actions .btn-link,
+#page-wrapper #page .btn-link[data-action="delete-evidence"],
+.modal .btn-link.dim-cmodal__reviews,
+.modal .btn-link[data-action="delete-evidence"] {
+    text-decoration: none;
+
+    &:hover,
+    &:focus {
+        color: var(--dim-ds-text-link-hover);
+        text-decoration: none;
     }
 }

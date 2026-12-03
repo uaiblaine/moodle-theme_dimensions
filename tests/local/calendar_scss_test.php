@@ -792,6 +792,9 @@ final class calendar_scss_test extends \advanced_testcase {
      * A selector's specificity as [ids, classes, elements]: an attribute and a pseudo-class count as a class, a :not()
      * counts as its argument, and the universal selector and the combinators count nothing.
      *
+     * The same in calendar_scss_test, category_scss_test, competency_scss_test, competencyreport_scss_test and
+     * link_buttons_scss_test: keep the five copies, and those of cores_dark_underline(), in step.
+     *
      * @param string $selector One complex selector, no list.
      * @return int[]
      */
@@ -812,25 +815,51 @@ final class calendar_scss_test extends \advanced_testcase {
     }
 
     /**
+     * The weight of core's dark-mode underline of a region's links, read from core's stylesheet in either spelling 5.3
+     * has shipped, as the heavier, today's selector weighs: the weight a theme rule must outweigh on any 5.3 core.
+     *
+     * Core's rule (theme/boost/scss/moodle/dark.scss) underlines the links of #page-header, #region-main and
+     * #page-footer. Up to 5.3.1+ of 2026-11-17 it spared every .btn, at (1,6,1); from 5.3.1+ of 2026-12-03 it spares a
+     * .btn but a .btn-link, and a .btn-icon, at (1,8,1), and underlines a button.btn-link at (1,7,1) as well.
+     *
+     * @param string $region The id core's rule names, with its '#'.
+     * @return array The three counts of today's selector under that id, ids first: [1, 8, 1].
+     */
+    private function cores_dark_underline(string $region): array {
+        global $CFG;
+        $core = (string) file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/dark.scss');
+        $old = 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)';
+        $new = 'a:not(.btn:not(.btn-link)):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)'
+            . ':not(.btn-icon)';
+        $spelt = [
+            $old . " {\n            text-decoration: underline;",
+            "a:not(.btn:not(.btn-link)),\n        button.btn-link {\n"
+                . "            &:not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(.btn-icon) {\n"
+                . "                text-decoration: underline;",
+        ];
+        $this->assertTrue(
+            str_contains($core, $spelt[0]) || str_contains($core, $spelt[1]),
+            "Precondition: core's dark-mode underline of links, in one of the two spellings 5.3 has shipped."
+        );
+        $this->assertStringContainsString("    {$region},\n", $core, "Precondition: core's rule reaches {$region}.");
+
+        $this->assertSame([0, 2, 0], self::specificity(':not(.btn:not(.btn-link))'), 'A nested :not() counts its argument.');
+        $this->assertSame([1, 6, 1], self::specificity('[data-bs-theme="dark"] ' . $region . ' ' . $old));
+        $cores = self::specificity('[data-bs-theme="dark"] ' . $region . ' ' . $new);
+        $this->assertSame([1, 8, 1], $cores, 'The helper reads core\'s weight as a browser does.');
+        return $cores;
+    }
+
+    /**
      * The calendar's own links keep no underline in dark mode: the rule's selector outweighs core's dark-mode underline
      * of #region-main's links, read from core's stylesheet, and spares the prose.
      *
      * @return void
      */
     public function test_the_calendars_links_outrank_cores_dark_underline(): void {
-        global $CFG;
-        $core = file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/dark.scss');
-        $link = 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)';
-        $this->assertStringContainsString(
-            $link . " {\n            text-decoration: underline;",
-            (string) $core,
-            "Precondition: core's rule, as read on 5.3."
-        );
-        $this->assertMatchesRegularExpression('~#region-main,\s*#page-footer,~', (string) $core);
-        $cores = self::specificity('[data-bs-theme="dark"] #region-main ' . $link);
-        $this->assertSame([1, 6, 1], $cores, 'The helper reads core\'s weight as a browser does.');
+        $cores = $this->cores_dark_underline('#region-main');
 
-        $inner = '#region-main .dim-cal a[href]:not(.dim-cal__popdesc a):not(.dim-cal__footer a)';
+        $inner = '#page #region-main .dim-cal a[href]:not(.dim-cal__popdesc a):not(.dim-cal__footer a)';
         $this->assertMatchesRegularExpression(
             '~^' . preg_quote(self::DARK, '~') . ' \{\s*' . preg_quote($inner, '~') . ' \{\s*text-decoration: none;\s*\}~m',
             $this->scss()

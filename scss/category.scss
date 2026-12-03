@@ -2243,8 +2243,8 @@ body.dim-category {
         }
     }
 
-    // "Clear all" is the Design System's text button: the body ink, underlined 2px off the text,
-    // no glyph and no button box beside a line of text. It is still a link, so it works with no
+    // "Clear all" is the Design System's text button (chip.md, D176): the body ink, no underline, the brand's ink
+    // under the pointer, no glyph and no button box beside a line of text. It is still a link, so it works with no
     // script. The date layer's "Clear period" is the same button.
     .dim-toolbar__clear,
     .dim-datelayer__clear {
@@ -2254,13 +2254,19 @@ body.dim-category {
         color: var(--dim-ink);
         font-size: .8125rem;
         font-weight: 600;
-        text-decoration: underline;
-        text-underline-offset: 2px;
+        text-decoration: none;
 
         &:hover {
-            color: var(--dim-ink);
-            text-decoration-thickness: 2px;
+            color: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #052c65));
+            text-decoration: none;
         }
+    }
+
+    // Core's dark mode underlines every link of #region-main at (1,8,1) (theme/boost/scss/moodle/dark.scss); the
+    // two ids that hold every page's content outweigh it, in every state (action-button.md, "Link button", D175).
+    #page-wrapper #page .dim-toolbar__clear,
+    #page-wrapper #page .dim-datelayer__clear {
+        text-decoration: none;
     }
 
     // "94 courses in {category}", its number in bold and in the ink; under a criterion the
@@ -6674,41 +6680,42 @@ body.dim-category {
 }
 
 // Core's dark mode underlines every link of #region-main but core's own controls (theme/boost/scss/moodle/dark.scss,
-// WCAG 1.4.1, for a link inside prose), at (1,6,1). A card's title is the card's stretched link, which the card's own
-// frame tells apart, so at rest it keeps the light mode's none, and the hover and the keyboard's focus underline it as
-// in light mode. The selectors' own weight is what wins, (1,7,2)
-// and (1,8,2): category_scss_test compares them with core's.
+// WCAG 1.4.1, for a link inside prose), at (1,8,1) since its a:not(.btn:not(.btn-link)), (1,6,1) before. A card's title
+// is the card's stretched link, which the card's own frame tells apart, so at rest it keeps the light mode's none, and
+// the hover and the keyboard's focus underline it as in light mode. #page, which holds #region-main, is the second id
+// that wins whatever classes core adds: (2,7,2) at rest and (2,8,2) on hover and focus, which category_scss_test
+// compares with core's.
 :root[data-bs-theme="dark"] body.dim-category {
-    #region-main .dim-card .dim-card__title a[href]:not(.btn) {
+    #page #region-main .dim-card .dim-card__title a[href]:not(.btn) {
         text-decoration: none;
     }
 
-    #region-main .dim-card--link:hover .dim-card__title a[href]:not(.btn),
-    #region-main .dim-card--link .dim-card__title a[href]:not(.btn):focus-visible {
+    #page #region-main .dim-card--link:hover .dim-card__title a[href]:not(.btn),
+    #page #region-main .dim-card--link .dim-card__title a[href]:not(.btn):focus-visible {
         text-decoration: underline;
     }
 }
 
-// The panel's heading links its category the same way, and core's dark underline reaches it as well: the weights are
-// (1,6,2) at rest and (1,7,2) on hover and focus, against core's (1,6,1) (category_scss_test).
+// The panel's heading links its category the same way, and core's dark underline reaches it as well, at (1,8,1): with
+// #page as the second id the weights are (2,6,2) at rest and (2,7,2) on hover and focus (category_scss_test).
 :root[data-bs-theme="dark"] body.dim-category {
-    #region-main .dim-panel__title a[href]:not(.btn) {
+    #page #region-main .dim-panel__title a[href]:not(.btn) {
         text-decoration: none;
     }
 
-    #region-main .dim-panel__title a[href]:not(.btn):hover,
-    #region-main .dim-panel__title a[href]:not(.btn):focus-visible {
+    #page #region-main .dim-panel__title a[href]:not(.btn):hover,
+    #page #region-main .dim-panel__title a[href]:not(.btn):focus-visible {
         text-decoration: underline;
     }
 }
 
 // The category navigation's pills and menu items are links, and core's dark mode underlines every link of the page
-// header, the main region and the footer but its own controls (theme/boost/scss/moodle/dark.scss, at (1,6,1)). Their
-// capsule and their menu already tell them apart, so they keep the light mode's none, in both placements: the hero's
-// row is in the page header, and a destination page's follows it inside #page, which holds both. The weight here is
-// (1,6,2) (category_scss_test).
-:root[data-bs-theme="dark"] #page nav.dim-navpills a.dim-navpill[href]:not(.btn),
-:root[data-bs-theme="dark"] #page nav.dim-navpills a.dim-navpill-menu__item[href]:not(.btn) {
+// header, the main region and the footer but its own controls (theme/boost/scss/moodle/dark.scss, at (1,8,1) since its
+// a:not(.btn:not(.btn-link)), (1,6,1) before). Their capsule and their menu already tell them apart, so they keep the
+// light mode's none, in both placements: the hero's row is in the page header, and a destination page's follows it
+// inside #page, which holds both, inside #page-wrapper. Those two ids are what win, (2,6,2) (category_scss_test).
+:root[data-bs-theme="dark"] #page-wrapper #page nav.dim-navpills a.dim-navpill[href]:not(.btn),
+:root[data-bs-theme="dark"] #page-wrapper #page nav.dim-navpills a.dim-navpill-menu__item[href]:not(.btn) {
     text-decoration: none;
 }
 
