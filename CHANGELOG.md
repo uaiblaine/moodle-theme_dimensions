@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The public pages stop doing work an anonymous request should not cause** (2026100662). A share image whose EXIF
+  data claims a width or height of zero, or an orientation core cannot turn, no longer ends the public landing page
+  in an error: the image's real size is read from the decoded picture. The share image's address now names the
+  current picture or nothing, before any picture is decoded. The public calendar keeps no answer for a month far
+  from today, and a cache lifetime of zero now keeps its answers out of shared HTTP caches. On the public calendar a
+  visitor reads a course's city and venue through the multi-language filter alone, never through the other text
+  filters. The trails service answers nobody while the trails view is switched off, and an activity in a hidden
+  section is no step of a trail.
 - **The calendar feed answers only for the account its token belongs to, and only while that account may log in**
   (2026100661). A feed address naming an account by id is read as that account alone, never as another account
   that shares its username, and the feed is built for the account the token was checked against, whatever the

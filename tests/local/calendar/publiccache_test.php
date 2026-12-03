@@ -329,6 +329,36 @@ final class publiccache_test extends \advanced_testcase {
     }
 
     /**
+     * A window far from this month is answered but never kept, even when the caller asks to keep it.
+     *
+     * The page asks for any month of 1900-2999 with the keep flag at its default, so the bound lives in half().
+     *
+     * @return void
+     */
+    public function test_half_keeps_nothing_for_a_distant_window(): void {
+        $this->seed();
+        $this->become(null);
+        $far = window::from_iso(...page::grid('1950-03', 1));
+        $near = window::from_iso(...page::grid(self::month_start()->format('Y-m'), 1));
+        foreach (publiccache::HALVES as $half) {
+            publiccache::half($half, $far);
+            $this->assertGreaterThan(
+                0,
+                $this->reads(static fn() => publiccache::half($half, $far)),
+                "The {$half} half of a window in 1950 is computed again: no entry was kept."
+            );
+            $cache = \cache::make('theme_dimensions', 'publiccalendar');
+            $this->assertFalse($cache->get(publiccache::key($half, publiccache::token($half), $far)));
+
+            publiccache::half($half, $near);
+            $this->assertIsArray(
+                $cache->get(publiccache::key($half, publiccache::token($half), $near)),
+                "Control: the current month's {$half} half is kept."
+            );
+        }
+    }
+
+    /**
      * A lifetime is its setting, or its default while unset; never negative.
      *
      * @return void

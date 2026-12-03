@@ -112,6 +112,22 @@ final class get_calendar_trails_test extends \advanced_testcase {
     }
 
     /**
+     * The switch that turns the trails view off turns the service off too, with the one refusal.
+     *
+     * @return void
+     */
+    public function test_a_site_with_the_trails_view_off_answers_nothing(): void {
+        $this->seed();
+        $this->setUser(self::getDataGenerator()->create_user());
+        $this->assertFalse(self::call(['month' => '2027-03'])['error'], 'Control: on, it answers.');
+
+        set_config(\theme_dimensions\local\calendar\page::TRAILS_SETTING, '0', 'theme_dimensions');
+        $result = self::call(['month' => '2027-03']);
+        $this->assertTrue($result['error']);
+        $this->assertArrayNotHasKey('data', $result);
+    }
+
+    /**
      * The answer comes through core's call path, in the plain spelling and with no markup.
      *
      * @return void
