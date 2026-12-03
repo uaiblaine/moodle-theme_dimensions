@@ -1109,7 +1109,13 @@ final class category_scss_test extends \basic_testcase {
         $this->assertMatchesRegularExpression('~border:\s*0;\s*background:\s*none;~', $clear);
         $this->assertMatchesRegularExpression('~color:\s*var\(--dim-ink\);~', $clear);
         $this->assertMatchesRegularExpression('~font-size:\s*\.8125rem;\s*font-weight:\s*600;~', $clear);
-        $this->assertMatchesRegularExpression('~text-decoration:\s*underline;\s*text-underline-offset:\s*2px;~', $clear);
+        $this->assertMatchesRegularExpression('~font-weight:\s*600;\s*text-decoration:\s*none;~', $clear, 'D176: no underline.');
+        $this->assertMatchesRegularExpression(
+            '~&:hover \{\s*color:\s*var\(--dimensions-brand-ink, [^;]+\);\s*text-decoration:\s*none;\s*\}~',
+            $clear,
+            'D176: the pointer changes the ink, never the underline.'
+        );
+        $this->assertStringNotContainsString('underline', $clear);
 
         $panel = $this->rule_body($scss, '.dim-toolbar__panel');
         $this->assertMatchesRegularExpression('~padding:\s*\.75rem;~', $panel);
@@ -2010,21 +2016,17 @@ final class category_scss_test extends \basic_testcase {
      * @return void
      */
     public function test_the_category_navigation_is_a_capsule_on_the_heros_edge(): void {
-        global $CFG;
         $scss = $this->stylesheet('category.scss');
         $half = 'calc\(var\(--dim-navpills-height\) / ';
 
         $this->assertMatchesRegularExpression('~--dim-navpills-height:\s*2\.5rem;~', $this->rule_body($scss, '.dim-hero'));
-        // Core's dark mode underlines the links of the page header at (1,6,1); the row's own rule outweighs it in both
-        // placements, inside #page, which holds the hero's header and the destination page's track.
-        $core = (string) file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/dark.scss');
-        $link = 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)';
-        $this->assertStringContainsString("    #page-header,\n", $core, "Precondition: core's rule reaches the page header.");
-        $cores = self::specificity('[data-bs-theme="dark"] #page-header ' . $link);
-        $this->assertSame([1, 6, 1], $cores);
+        // Core's dark mode underlines the links of the page header, at (1,8,1) on today's core; the row's own rule
+        // outweighs it in both placements by two ids, #page-wrapper and #page, which hold the hero's header and the
+        // destination page's track.
+        $cores = $this->cores_dark_underline('#page-header');
         $dark = [
-            ':root[data-bs-theme="dark"] #page nav.dim-navpills a.dim-navpill[href]:not(.btn)',
-            ':root[data-bs-theme="dark"] #page nav.dim-navpills a.dim-navpill-menu__item[href]:not(.btn)',
+            ':root[data-bs-theme="dark"] #page-wrapper #page nav.dim-navpills a.dim-navpill[href]:not(.btn)',
+            ':root[data-bs-theme="dark"] #page-wrapper #page nav.dim-navpills a.dim-navpill-menu__item[href]:not(.btn)',
         ];
         $this->assertMatchesRegularExpression(
             '~^' . preg_quote($dark[0], '~') . ',\s*' . preg_quote($dark[1], '~') . ' \{\s*text-decoration:\s*none;~m',
@@ -2975,6 +2977,9 @@ final class category_scss_test extends \basic_testcase {
      *
      * A :not() counts as its argument; pseudo-elements are not used in the selectors this reads.
      *
+     * The same in calendar_scss_test, category_scss_test, competency_scss_test, competencyreport_scss_test and
+     * link_buttons_scss_test: keep the five copies, and those of cores_dark_underline(), in step.
+     *
      * @param string $selector One compound selector list item.
      * @return array The three counts, ids first.
      */
@@ -2995,28 +3000,55 @@ final class category_scss_test extends \basic_testcase {
     }
 
     /**
+     * The weight of core's dark-mode underline of a region's links, read from core's stylesheet in either spelling 5.3
+     * has shipped, as the heavier, today's selector weighs: the weight a theme rule must outweigh on any 5.3 core.
+     *
+     * Core's rule (theme/boost/scss/moodle/dark.scss) underlines the links of #page-header, #region-main and
+     * #page-footer. Up to 5.3.1+ of 2026-11-17 it spared every .btn, at (1,6,1); from 5.3.1+ of 2026-12-03 it spares a
+     * .btn but a .btn-link, and a .btn-icon, at (1,8,1), and underlines a button.btn-link at (1,7,1) as well.
+     *
+     * @param string $region The id core's rule names, with its '#'.
+     * @return array The three counts of today's selector under that id, ids first: [1, 8, 1].
+     */
+    private function cores_dark_underline(string $region): array {
+        global $CFG;
+        $core = (string) file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/dark.scss');
+        $old = 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)';
+        $new = 'a:not(.btn:not(.btn-link)):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)'
+            . ':not(.btn-icon)';
+        $spelt = [
+            $old . " {\n            text-decoration: underline;",
+            "a:not(.btn:not(.btn-link)),\n        button.btn-link {\n"
+                . "            &:not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(.btn-icon) {\n"
+                . "                text-decoration: underline;",
+        ];
+        $this->assertTrue(
+            str_contains($core, $spelt[0]) || str_contains($core, $spelt[1]),
+            "Precondition: core's dark-mode underline of links, in one of the two spellings 5.3 has shipped."
+        );
+        $this->assertStringContainsString("    {$region},\n", $core, "Precondition: core's rule reaches {$region}.");
+
+        $this->assertSame([0, 2, 0], self::specificity(':not(.btn:not(.btn-link))'), 'A nested :not() counts its argument.');
+        $this->assertSame([1, 6, 1], self::specificity('[data-bs-theme="dark"] ' . $region . ' ' . $old));
+        $cores = self::specificity('[data-bs-theme="dark"] ' . $region . ' ' . $new);
+        $this->assertSame([1, 8, 1], $cores, 'The helper reads core\'s weight as a browser does.');
+        return $cores;
+    }
+
+    /**
      * A card's title keeps no underline at rest in dark mode, and the hover and the keyboard's focus underline it: the
      * two rules outweigh core's dark-mode underline of #region-main's links, read from core's stylesheet.
      *
      * @return void
      */
     public function test_the_card_title_outranks_cores_dark_underline(): void {
-        global $CFG;
-        $core = (string) file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/dark.scss');
-        $link = 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)';
-        $this->assertStringContainsString(
-            $link . " {\n            text-decoration: underline;",
-            $core,
-            "Precondition: core's rule, as read on 5.3."
-        );
-        $cores = self::specificity('[data-bs-theme="dark"] #region-main ' . $link);
-        $this->assertSame([1, 6, 1], $cores, 'The helper reads core\'s weight as a browser does.');
+        $cores = $this->cores_dark_underline('#region-main');
 
         $scss = $this->stylesheet('category.scss');
         $dark = ':root[data-bs-theme="dark"] body.dim-category';
-        $rest = '#region-main .dim-card .dim-card__title a[href]:not(.btn)';
-        $hover = '#region-main .dim-card--link:hover .dim-card__title a[href]:not(.btn)';
-        $focus = '#region-main .dim-card--link .dim-card__title a[href]:not(.btn):focus-visible';
+        $rest = '#page #region-main .dim-card .dim-card__title a[href]:not(.btn)';
+        $hover = '#page #region-main .dim-card--link:hover .dim-card__title a[href]:not(.btn)';
+        $focus = '#page #region-main .dim-card--link .dim-card__title a[href]:not(.btn):focus-visible';
         $this->assertMatchesRegularExpression(
             '~^' . preg_quote($dark, '~') . ' \{\s*' . preg_quote($rest, '~') . ' \{\s*text-decoration: none;\s*\}\s*'
                 . preg_quote($hover, '~') . ',\s*' . preg_quote($focus, '~') . ' \{\s*text-decoration: underline;\s*\}~m',
@@ -3031,11 +3063,33 @@ final class category_scss_test extends \basic_testcase {
     }
 
     /**
+     * "Clear all" and the date layer's "Clear period" keep no underline in dark mode either (D176): a rule under the
+     * showcase's body class with the two ids that hold every page's content outweighs core's dark-mode underline of
+     * #region-main's links, read from core's stylesheet, in every state.
+     *
+     * @return void
+     */
+    public function test_clear_all_outranks_cores_dark_underline(): void {
+        $cores = $this->cores_dark_underline('#region-main');
+
+        $selectors = ['#page-wrapper #page .dim-toolbar__clear', '#page-wrapper #page .dim-datelayer__clear'];
+        $this->assertMatchesRegularExpression(
+            '~^    ' . preg_quote($selectors[0], '~') . ',\n    ' . preg_quote($selectors[1], '~')
+                . ' \{\n        text-decoration: none;\n    \}~m',
+            $this->stylesheet('category.scss')
+        );
+        foreach ($selectors as $selector) {
+            $weight = self::specificity('body.dim-category ' . $selector);
+            $this->assertGreaterThan(0, $weight <=> $cores, "{$selector} must outweigh core: " . implode(',', $weight));
+        }
+    }
+
+    /**
      * The panel's heading link is underlined on hover and focus only, in both modes.
      *
      * The link reads as the card's title does. In light mode the heading's own rule says so; in
-     * dark mode core underlines every link of #region-main at (1,6,1), so the theme's two rules outweigh it, as the
-     * card title's do ({@see test_the_card_title_outranks_cores_dark_underline()}).
+     * dark mode core underlines every link of #region-main, at (1,8,1) on today's core, so the theme's two rules outweigh
+     * it, as the card title's do ({@see test_the_card_title_outranks_cores_dark_underline()}).
      */
     public function test_the_panel_heading_link_underlines_on_hover_and_focus(): void {
         $scss = $this->stylesheet('category.scss');
@@ -3051,10 +3105,9 @@ final class category_scss_test extends \basic_testcase {
             'Underlined on hover and on the keyboard\'s focus.'
         );
 
-        $cores = self::specificity('[data-bs-theme="dark"] #region-main '
-            . 'a:not(.btn):not(.nav-link):not(.dropdown-item):not(.list-group-item):not(.page-link)');
+        $cores = $this->cores_dark_underline('#region-main');
         $dark = ':root[data-bs-theme="dark"] body.dim-category';
-        $rest = '#region-main .dim-panel__title a[href]:not(.btn)';
+        $rest = '#page #region-main .dim-panel__title a[href]:not(.btn)';
         $hover = $rest . ':hover';
         $focus = $rest . ':focus-visible';
         $this->assertMatchesRegularExpression(

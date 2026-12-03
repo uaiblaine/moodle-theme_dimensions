@@ -2379,11 +2379,14 @@ body.path-admin-tool-lp table.managecompetencies {
     }
 }
 
-/* Core's dark mode underlines every link of #region-main but its own controls, at (1,6,1); the rating cell's link
-   is no prose, and its pill carries the meaning, so it keeps the light mode's none, at rest and on hover. The
-   selector's own weight wins, (1,6,2); the focus ring is the browser's and the link's own rule, untouched. */
-:root[data-bs-theme="dark"] body.path-report-competency #region-main .dim-comp-classreport a[href].dim-comp-classreport__cell {
-    text-decoration: none;
+/* Core's dark mode underlines every link of #region-main but its own controls, at (1,8,1) since its
+   a:not(.btn:not(.btn-link)) ((1,6,1) before); the rating cell's link is no prose, and its pill carries the meaning, so
+   it keeps the light mode's none, at rest and on hover. #page, which holds #region-main, is the second id that wins,
+   (2,6,2); the focus ring is the browser's and the link's own rule, untouched. */
+:root[data-bs-theme="dark"] body.path-report-competency #page #region-main {
+    .dim-comp-classreport a[href].dim-comp-classreport__cell {
+        text-decoration: none;
+    }
 }
 
 /* ---- Dark mode ------------------------------------------------------------ */

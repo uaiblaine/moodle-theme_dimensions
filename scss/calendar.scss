@@ -209,11 +209,12 @@ body.dim-calendar,
 }
 
 // Core's dark mode underlines every link of #region-main but core's own controls (theme/boost/scss/moodle/dark.scss,
-// WCAG 1.4.1, for a link inside prose), at (1,6,1). The calendar's cards, bars, lines and times are links its surface
-// already tells apart, so they keep the light mode's none; the description's prose and the iCal link stay underlined.
-// The selector's own weight is what wins, (1,7,4): calendar_scss_test compares the two.
+// WCAG 1.4.1, for a link inside prose), at (1,8,1) since its a:not(.btn:not(.btn-link)), (1,6,1) before. The calendar's
+// cards, bars, lines and times are links its surface already tells apart, so they keep the light mode's none; the
+// description's prose and the iCal link stay underlined. #page, which holds #region-main, is the second id that wins,
+// (2,7,4), whatever classes core adds: calendar_scss_test compares the two.
 :root[data-bs-theme="dark"] body.dim-calendar {
-    #region-main .dim-cal a[href]:not(.dim-cal__popdesc a):not(.dim-cal__footer a) {
+    #page #region-main .dim-cal a[href]:not(.dim-cal__popdesc a):not(.dim-cal__footer a) {
         text-decoration: none;
     }
 }

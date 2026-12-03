@@ -11,6 +11,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   id behind a short name or an ID number. Whoever core would send to the course page and the course is missing,
   unlisted for them, hidden from them or in a category they may not list now gets the "not available" page, by id,
   short name or ID number; a visitor who core sends to the login page gets the login page for a missing course too.
+
+- **Links keep their look in dark mode on Moodle 5.3.1+ of 2026-12-03** (2026100665). That build of core underlines
+  links in dark mode more firmly, which put an underline back on the showcase's card titles and panel headings, the
+  category navigation's pills and menu items, the calendar's cards, bars and times, and the rating cells of the class
+  competency report. They are drawn as before again, on that core and on the earlier ones. The class competency report
+  follows core's new markup: its hidden table caption is core's own, and the copy keeps nothing of the old summary.
+  The theme's own link buttons (the calendar's "Clear" and "Select all", a competency report card's "Show more", a
+  profile card's actions, the reviews count in a course's dialogue, an evidence's delete icon, the showcase's "Clear
+  all" and the date layer's "Clear period") carry no underline at rest or hovered, in either mode: they stand on their
+  own rather than inside a sentence, so the pointer changes their colour instead, and the focus ring marks the
+  keyboard.
+
 - **An unlisted course or category stays unnamed to everybody it is withheld from** (2026100664). The course
   information page is judged on the course core shows, so an address naming a listed course by id and an unlisted
   one by short name no longer reveals the second. The guest account is now kept off unlisted courses and categories
