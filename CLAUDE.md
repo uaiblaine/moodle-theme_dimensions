@@ -1471,6 +1471,14 @@ facts the code rests on.
   them to the login page; `is_ghosted()` itself never ghosts a visitor, because the landing page and its
   files ask it after their own `is_public()` refusal and accesslib answers user id 0 no capability under
   forcelogin.
+- **`/course/view.php` is decided on every request, by `redirector::view_answer()`.** Core looks the course up
+  (`name`, else `idnumber`, else `id`, each by truthiness) with MUST_EXIST BEFORE `require_login($course)`, so a missing
+  course answered a data error and an existing one a login page or a redirect to `enrol/index.php?id=N`, which also
+  names the id behind a shortname. A missing or ambiguous (two rows) course gets the ghost page, a withheld one too;
+  a visitor core sends to the login page (`login_answers()`: `autologinguests` off or no `siteguest`, forcelogin
+  irrelevant here) gets `require_login()` for a missing course, so the page is the one an existing course gets. A
+  visitor with `autologinguests` is read as the guest whatever forcelogin says (`core_reader()`). One two-row lookup
+  plus the memoised predicate; the row is handed to `core_withholds()`. The site course is core's.
 - **`templates/core_course/category_actionbar.mustache` overrides core's to drop the category
   selector** (D9: `make_categories_list()` names every category on the site with no capability
   required). A verbatim copy of core's template FAILS the mustache lint: core's own example

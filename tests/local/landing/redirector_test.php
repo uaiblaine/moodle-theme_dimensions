@@ -871,4 +871,266 @@ final class redirector_test extends \advanced_testcase {
         $this->assertSame(redirector::SCRIPT_CATEGORY, redirector::script('/course/index.php'), 'Control: already normal.');
         $this->assertSame('', redirector::script(''));
     }
+
+    /**
+     * Two courses for the view.php tests: LISTED (shortname VLIST, idnumber ILIST) and UNLISTED (VUNL, IUNL).
+     *
+     * @return array [listed, unlisted] course records.
+     */
+    private function view_courses(): array {
+        $generator = $this->getDataGenerator();
+        $listed = $generator->create_course(['shortname' => 'VLIST', 'idnumber' => 'ILIST']);
+        $unlisted = $generator->create_course(['shortname' => 'VUNL', 'idnumber' => 'IUNL']);
+        $current = $GLOBALS['USER'];
+        $this->setAdminUser();
+        \local_unlistedcourses\discoverability::set_state(
+            (int) $unlisted->id,
+            \local_unlistedcourses\discoverability::STATE_UNLISTED
+        );
+        $this->setUser($current);
+        $this->forget();
+        return [$listed, $unlisted];
+    }
+
+    /**
+     * A missing id, shortname or idnumber answers a logged-in user as an unlisted course does, and a visitor core
+     * sends to the login page with the login page.
+     *
+     * The controls: the listed course and the unlisted one for the visitor answer null (core shows the login page),
+     * and the listed course answers null for the student.
+     *
+     * Guards view_answer()'s missing-means-ghost and missing-means-login branches.
+     *
+     * @return void
+     */
+    public function test_a_missing_course_answers_view_php_as_an_unlisted_one_does(): void {
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $ghost = redirector::ANSWER_GHOST;
+        $login = redirector::ANSWER_LOGIN;
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $this->assertSame($ghost, redirector::view_answer(987654, '', ''), 'Missing id.');
+        $this->assertSame($ghost, redirector::view_answer(0, 'NOSUCHCOURSE', ''), 'Missing shortname.');
+        $this->assertSame($ghost, redirector::view_answer(0, '', 'NOSUCH'), 'Missing idnumber.');
+        $this->assertSame($ghost, redirector::view_answer((int) $unlisted->id, '', ''), 'The unlisted one answers the same.');
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: the listed course.');
+        $this->assertNull(redirector::view_answer(0, '', ''), 'Nothing named: core throws unspecifycourseid.');
+
+        set_config('autologinguests', 0);
+        set_config('forcelogin', 0);
+        $this->setUser(null);
+        $this->forget();
+        $this->assertSame($login, redirector::view_answer(987654, '', ''), 'Visitor, missing id.');
+        $this->assertSame($login, redirector::view_answer(0, 'NOSUCHCOURSE', ''), 'Visitor, missing shortname.');
+        $this->assertSame($login, redirector::view_answer(0, '', 'NOSUCH'), 'Visitor, missing idnumber.');
+        $this->assertNull(redirector::view_answer((int) $unlisted->id, '', ''), 'Control: the login page answers an existing one.');
+        $this->assertNull(redirector::view_answer(0, 'VUNL', ''), 'Control: by shortname.');
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: the listed one.');
+    }
+
+    /**
+     * The parameters are read in core's order: name, then idnumber, then id, each by truthiness.
+     *
+     * Each pair is a listed and an unlisted course for a student outside both, so the answer says which parameter
+     * decided; a name of '0' is no name.
+     *
+     * Guards view_answer()'s order.
+     *
+     * @return void
+     */
+    public function test_view_php_reads_name_then_idnumber_then_id(): void {
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $ghost = redirector::ANSWER_GHOST;
+        $l = (int) $listed->id;
+        $u = (int) $unlisted->id;
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $this->assertNull(redirector::view_answer($u, 'VLIST', 'IUNL'), 'The name wins over idnumber and id.');
+        $this->assertSame($ghost, redirector::view_answer($l, 'VUNL', 'ILIST'), 'The name wins, unlisted.');
+        $this->assertSame($ghost, redirector::view_answer($l, '', 'IUNL'), 'The idnumber wins over the id.');
+        $this->assertNull(redirector::view_answer($u, '', 'ILIST'), 'The idnumber wins over the id, listed.');
+        $this->assertSame($ghost, redirector::view_answer($l, 'NOSUCHCOURSE', ''), 'A name matching nothing is still the name.');
+        $this->assertSame($ghost, redirector::view_answer($l, '0', 'IUNL'), 'A name of 0 is no name: the idnumber decides.');
+        $this->assertNull(redirector::view_answer($l, '0', ''), 'Control: and then the id.');
+        $this->assertSame($ghost, redirector::view_answer($u, '0', '0'), 'Idnumber 0 is none either: the id.');
+    }
+
+    /**
+     * An unlisted course answers ghost to a student outside it; the enrolled student and the admin get core's page.
+     *
+     * Guards view_answer()'s withheld check.
+     *
+     * @return void
+     */
+    public function test_an_unlisted_course_is_ghosted_off_view_php_for_those_outside_it(): void {
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $generator = $this->getDataGenerator();
+        $outsider = $generator->create_user();
+        $member = $generator->create_user();
+        $generator->enrol_user($member->id, $unlisted->id, 'student');
+        $id = (int) $unlisted->id;
+
+        $this->setUser($outsider);
+        $this->forget();
+        $this->assertSame(redirector::ANSWER_GHOST, redirector::view_answer($id, '', ''));
+        $this->assertSame(redirector::ANSWER_GHOST, redirector::view_answer(0, '', 'IUNL'));
+        $this->assertSame(redirector::ANSWER_GHOST, redirector::view_answer(0, 'VUNL', ''));
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: a listed course.');
+
+        $this->setUser($member);
+        $this->forget();
+        $this->assertNull(redirector::view_answer($id, '', ''), 'Control: the enrolled student.');
+
+        $this->setAdminUser();
+        $this->forget();
+        $this->assertNull(redirector::view_answer($id, '', ''), 'Control: the admin.');
+        $this->assertNull(redirector::view_answer(0, 'VUNL', ''), 'Control: the admin, by shortname.');
+    }
+
+    /**
+     * The guest account, and a visitor core logs in as the guest, are ghosted off a missing and an unlisted course.
+     *
+     * The visitor is read as the guest with forcelogin off as well as on: the not-logged-in role is one that may list no
+     * course, so a reader taken for the visitor would ghost the listed course the guest may read. The controls: the
+     * listed course for each of them, and the same visitor with autologinguests off,
+     * who gets the login page.
+     *
+     * Guards core_reader()'s view.php rule and login_answers()'s view.php line.
+     *
+     * @return void
+     */
+    public function test_the_guest_and_an_auto_guest_visitor_are_ghosted_off_view_php(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $generator = $this->getDataGenerator();
+        $closed = $generator->create_category();
+        $incategory = $generator->create_course(['category' => $closed->id]);
+        $generator->enrol_user((int) $CFG->siteguest, $incategory->id, 'student');
+        assign_capability(
+            'moodle/category:viewcourselist',
+            CAP_PROHIBIT,
+            (int) $CFG->defaultuserroleid,
+            \core\context\coursecat::instance((int) $closed->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $ghost = redirector::ANSWER_GHOST;
+
+        $this->setGuestUser();
+        $this->forget();
+        $this->assertSame($ghost, redirector::view_answer(987654, '', ''), 'Guest, missing.');
+        $this->assertSame($ghost, redirector::view_answer((int) $unlisted->id, '', ''), 'Guest, unlisted.');
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: guest, listed.');
+
+        set_config('autologinguests', 1);
+        // A visitor read as themselves holds the not-logged-in role, here one that may list no course; the guest holds the
+        // guest role, which may. So only a reader taken for the guest answers the listed courses below.
+        set_config('notloggedinroleid', create_role('No course list', 'dimnolist', ''));
+        accesslib_clear_all_caches_for_unit_testing();
+        foreach ([0, 1] as $forcelogin) {
+            set_config('forcelogin', $forcelogin);
+            $this->setUser(null);
+            $this->forget();
+            $this->assertSame($ghost, redirector::view_answer(987654, '', ''), "forcelogin {$forcelogin}: missing.");
+            $this->assertSame($ghost, redirector::view_answer(0, 'VUNL', ''), "forcelogin {$forcelogin}: unlisted.");
+            $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), "Control: listed, forcelogin {$forcelogin}.");
+            $this->assertNull(
+                redirector::view_answer((int) $incategory->id, '', ''),
+                "Control: read as the guest, who is enrolled, forcelogin {$forcelogin}."
+            );
+        }
+
+        set_config('autologinguests', 0);
+        $this->forget();
+        $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer(987654, '', ''), 'Control: no auto guest, login.');
+        $this->assertNull(redirector::view_answer((int) $unlisted->id, '', ''), 'Control: and the login page for the unlisted.');
+    }
+
+    /**
+     * Two courses sharing an idnumber count as missing, as core's MUST_EXIST fails on them.
+     *
+     * The control is the same idnumber on one course, which answers null for a student.
+     *
+     * Guards view_answer()'s "more than one row" rule.
+     *
+     * @return void
+     */
+    public function test_duplicate_idnumbers_count_as_missing_on_view_php(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$listed] = $this->view_courses();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $this->assertNull(redirector::view_answer(0, '', 'ILIST'), 'Control: one course holds the idnumber.');
+
+        $second = $this->getDataGenerator()->create_course(['shortname' => 'VDUP']);
+        $DB->set_field('course', 'idnumber', 'ILIST', ['id' => $second->id]);
+        $this->forget();
+        $this->assertSame(redirector::ANSWER_GHOST, redirector::view_answer(0, '', 'ILIST'), 'Two rows: missing.');
+
+        set_config('autologinguests', 0);
+        $this->setUser(null);
+        $this->forget();
+        $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer(0, '', 'ILIST'), 'The visitor: missing too.');
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: by id it is one course.');
+    }
+
+    /**
+     * Without the predicate class nothing is decided, and the site course is never ghosted.
+     *
+     * The controls: the real predicate ghosts the same missing id, and a missing id next to the site course is ghosted.
+     *
+     * Guards view_answer()'s fail-open answer; withholds() is what leaves the site course alone.
+     *
+     * @return void
+     */
+    public function test_view_php_fails_open_and_leaves_the_site_course_alone(): void {
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+
+        $this->assertSame(redirector::ANSWER_GHOST, redirector::view_answer(987654, '', ''), 'Control: with the predicate.');
+        $this->assertNull(redirector::view_answer(987654, '', '', 'no_such_predicate_class'), 'Fails open: missing.');
+        $this->assertNull(redirector::view_answer((int) $unlisted->id, '', '', 'no_such_predicate_class'), 'Fails open: unlisted.');
+        $this->setUser(null);
+        set_config('autologinguests', 0);
+        $this->assertNull(redirector::view_answer(987654, '', '', 'no_such_predicate_class'), 'Fails open: the visitor.');
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $this->assertNull(redirector::view_answer((int) SITEID, '', ''), 'The site course is core\'s.');
+        $this->assertNull(redirector::view_answer(0, '', '', null), 'Control: nothing named.');
+    }
+
+    /**
+     * What the check costs a logged-in enrolled student on a listed course: the statements it adds.
+     *
+     * The bound is the measured count with some room; the predicate is memoised per course and the lookup is one row set.
+     *
+     * @return void
+     */
+    public function test_view_php_adds_a_few_statements_to_an_enrolled_students_request(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$listed] = $this->view_courses();
+        $student = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($student->id, $listed->id, 'student');
+        $this->setUser($student);
+        $this->forget();
+        // Warm what any request has read before the hook runs: the user's access data.
+        has_capability('moodle/course:view', \core\context\course::instance((int) $listed->id));
+
+        $before = $DB->perf_get_reads();
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''));
+        $added = $DB->perf_get_reads() - $before;
+        fwrite(STDERR, "\nview_answer statements for an enrolled student: {$added}\n");
+        $this->assertLessThanOrEqual(8, $added);
+    }
 }

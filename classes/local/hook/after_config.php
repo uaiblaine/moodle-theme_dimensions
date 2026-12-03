@@ -46,6 +46,9 @@ use theme_dimensions\local\landing\redirector;
  * - /enrol/index.php and /course/info.php: ghosted over the course they name, read as core reads it
  *   ({@see redirector::is_request_ghosted()}: on info.php a `name` wins over `id`), the first then
  *   forwarded to the landing page;
+ * - /course/view.php: every request, by `name`, `idnumber` or `id` as core reads them, is answered by
+ *   {@see redirector::view_answer()}: a missing course and a withheld one go to the ghost page, and a
+ *   visitor core sends to the login page gets that page for a missing course as for an existing one;
  * - /course/index.php?categoryid=N: a visitor is forwarded to the public page of a category the
  *   site serves anonymously; anybody else core would show the page to (the guest account, and a
  *   visitor where core does not send them to the login page) is ghosted over an unlisted
@@ -172,6 +175,20 @@ class after_config {
             }
             return;
         }
+        if ($script === redirector::SCRIPT_VIEW) {
+            $answer = self::view_decision();
+            if ($answer === redirector::ANSWER_LOGIN) {
+                // No course: the login page, wantsurl and SSO hook are the ones an existing course gets, and nothing
+                // of $PAGE is touched before the visitor branch. It returns only when an auth plugin logged the
+                // visitor in, who is then decided again as a logged-in one.
+                require_login();
+                $answer = self::view_decision();
+            }
+            if ($answer === redirector::ANSWER_GHOST) {
+                redirect(redirector::ghost_url());
+            }
+            return;
+        }
         if ($script !== redirector::SCRIPT_ENROL && $script !== redirector::SCRIPT_INFO) {
             return;
         }
@@ -205,6 +222,26 @@ class after_config {
         }
         if ($target) {
             redirect($target);
+        }
+    }
+
+    /**
+     * Read /course/view.php's parameters as core does and ask {@see redirector::view_answer()}.
+     *
+     * Never throws: a failure leaves the page to core.
+     *
+     * @return string|null One of the redirector's ANSWER_ constants, or null.
+     */
+    private static function view_decision(): ?string {
+        try {
+            return redirector::view_answer(
+                (int) optional_param('id', 0, PARAM_INT),
+                (string) optional_param('name', '', PARAM_TEXT),
+                (string) optional_param('idnumber', '', PARAM_RAW)
+            );
+        } catch (\Throwable $exception) {
+            // A visibility convenience must never take a page down.
+            return null;
         }
     }
 }
