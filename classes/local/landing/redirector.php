@@ -68,6 +68,15 @@ final class redirector {
     /** @var string Core's course index, a category's page, as {@see script()} spells it. */
     public const SCRIPT_CATEGORY = '/course/index.php';
 
+    /** @var string Core's course page, as {@see script()} spells it. */
+    public const SCRIPT_VIEW = '/course/view.php';
+
+    /** @var string {@see view_answer()}: send the request to the ghost page. */
+    public const ANSWER_GHOST = 'ghost';
+
+    /** @var string {@see view_answer()}: send the visitor to the login page, as core's require_login() does. */
+    public const ANSWER_LOGIN = 'login';
+
     /**
      * The script of a request in the one spelling the after_config callback compares: lower case, single slashes.
      *
@@ -137,7 +146,9 @@ final class redirector {
      * /enrol/index.php always does. /course/info.php and /course/index.php call require_login() only under
      * forcelogin, and require_login() logs the visitor in as the guest instead when autologinguests is on; without
      * forcelogin they show the page to the visitor, and with autologinguests they show it to the guest. A script this
-     * class does not know is left to core.
+     * class does not know is left to core. /course/view.php calls require_login($course), which logs a visitor in as
+     * the guest whenever autologinguests is on (with a site guest), forcelogin or not, and sends them to the login page
+     * otherwise.
      *
      * @param string $script The script, normalised by {@see script()}; '' for none.
      * @return bool True when core sends the visitor to the login page.
@@ -145,10 +156,65 @@ final class redirector {
     public static function login_answers(string $script): bool {
         global $CFG;
 
+        if ($script === self::SCRIPT_VIEW) {
+            return empty($CFG->autologinguests) || empty($CFG->siteguest);
+        }
         if ($script === self::SCRIPT_INFO || $script === self::SCRIPT_CATEGORY) {
             return !empty($CFG->forcelogin) && empty($CFG->autologinguests);
         }
         return true;
+    }
+
+    /**
+     * What /course/view.php must answer, decided before core's own lookup tells a missing course from a withheld one.
+     *
+     * Core reads `name` (shortname), else `idnumber`, else `id`, each by truthiness, and looks the course up with
+     * MUST_EXIST before require_login(): a missing course answers with a data error and an existing one, an unlisted
+     * course included, with the login page or a redirect to the enrolment page, which tells them apart. The answer here
+     * is the same for both:
+     * - null: leave the request to core (no course named, the site course, the predicate absent, or a visitor core
+     *   sends to the login page and an existing course);
+     * - {@see ANSWER_GHOST}: the course is missing, ambiguous (core's MUST_EXIST fails on two rows) or withheld from
+     *   this reader, who is logged in or whom require_login() logs in as the guest;
+     * - {@see ANSWER_LOGIN}: a visitor core sends to the login page, and the course is missing: the caller runs
+     *   require_login() so that a missing course gets the very page an existing one gets.
+     *
+     * The course is read once, two rows at most, and handed to the core checks.
+     *
+     * @param int $id The `id` parameter, PARAM_INT, 0 when absent.
+     * @param string $name The `name` parameter, PARAM_TEXT, '' when absent.
+     * @param string $idnumber The `idnumber` parameter, PARAM_RAW, '' when absent.
+     * @param string|null $predicate The predicate class; tests pass a nonexistent one to pin the fail-open answer.
+     * @return string|null One of the ANSWER_ constants, or null.
+     */
+    public static function view_answer(int $id, string $name, string $idnumber, ?string $predicate = null): ?string {
+        global $DB;
+
+        if (!empty($name)) {
+            $params = ['shortname' => $name];
+        } else if (!empty($idnumber)) {
+            $params = ['idnumber' => $idnumber];
+        } else if (!empty($id)) {
+            $params = ['id' => $id];
+        } else {
+            // Core throws unspecifycourseid.
+            return null;
+        }
+        $predicate = $predicate ?? \local_unlistedcourses\access::class;
+        if (!class_exists($predicate)) {
+            // The plugin is a declared dependency, but never fail a page over it.
+            return null;
+        }
+        $rows = $DB->get_records('course', $params, '', 'id, category, visible', 0, 2);
+        $found = count($rows) === 1 ? reset($rows) : null;
+
+        if (!isloggedin() && self::login_answers(self::SCRIPT_VIEW)) {
+            return $found ? null : self::ANSWER_LOGIN;
+        }
+        if ($found === null) {
+            return self::ANSWER_GHOST;
+        }
+        return self::withholds((int) $found->id, $predicate, $found, self::SCRIPT_VIEW) ? self::ANSWER_GHOST : null;
     }
 
     /**
@@ -191,9 +257,16 @@ final class redirector {
      *
      * @param int $courseid The course id.
      * @param string $predicate The predicate class.
+     * @param \stdClass|null $row The course's id, category and visible fields when the caller has read them.
+     * @param string $script The script the request is for, as {@see core_reader()} takes it.
      * @return bool True when the course is withheld.
      */
-    private static function withholds(int $courseid, string $predicate): bool {
+    private static function withholds(
+        int $courseid,
+        string $predicate,
+        ?\stdClass $row = null,
+        string $script = ''
+    ): bool {
         if ($courseid <= 0 || $courseid == SITEID) {
             return false;
         }
@@ -204,7 +277,7 @@ final class redirector {
         if (!$predicate::is_course_discoverable($courseid)) {
             return true;
         }
-        return self::core_withholds($courseid);
+        return self::core_withholds($courseid, $row, $script);
     }
 
     /**
@@ -219,16 +292,18 @@ final class redirector {
      * to log in as the guest ({@see core_reader()}).
      *
      * @param int $courseid The course.
+     * @param \stdClass|null $row The course's id, category and visible fields when the caller has read them.
+     * @param string $script The script the request is for, as {@see core_reader()} takes it.
      * @return bool True when core would refuse it.
      */
-    private static function core_withholds(int $courseid): bool {
+    private static function core_withholds(int $courseid, ?\stdClass $row = null, string $script = ''): bool {
         global $DB;
 
-        $course = $DB->get_record('course', ['id' => $courseid], 'id, category, visible');
+        $course = $row ?? $DB->get_record('course', ['id' => $courseid], 'id, category, visible');
         if (!$course) {
             return false;
         }
-        $reader = self::core_reader();
+        $reader = self::core_reader($script);
         $context = \core\context\course::instance($courseid);
         if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context, $reader)) {
             return true;
@@ -242,14 +317,19 @@ final class redirector {
      *
      * after_config runs before the page's require_login(), which logs such a visitor in as the guest before it asks a
      * capability; asked as the visitor, accesslib would refuse every capability under forcelogin and a listed course
-     * would be ghosted.
+     * would be ghosted. On /course/view.php the guest is read whenever autologinguests is on and a site guest is set,
+     * forcelogin or not: require_login($course) logs the visitor in as the guest either way.
      *
+     * @param string $script The script, normalised by {@see script()}; '' for none.
      * @return int|null The user id, or null for the session's user.
      */
-    private static function core_reader(): ?int {
+    private static function core_reader(string $script = ''): ?int {
         global $CFG;
 
-        if (!isloggedin() && !empty($CFG->forcelogin) && !empty($CFG->autologinguests) && !empty($CFG->siteguest)) {
+        if (isloggedin() || empty($CFG->autologinguests) || empty($CFG->siteguest)) {
+            return null;
+        }
+        if ($script === self::SCRIPT_VIEW || !empty($CFG->forcelogin)) {
             return (int) $CFG->siteguest;
         }
         return null;

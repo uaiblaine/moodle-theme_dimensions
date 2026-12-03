@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A guessed course page address no longer tells an unlisted course from no course** (2026100666). Core's course page
+  looked the course up before it asked for a login, so a missing course answered with an error and an existing one,
+  an unlisted one included, with the login page or a redirect to its enrolment page, and that page also revealed the
+  id behind a short name or an ID number. Whoever core would send to the course page and the course is missing,
+  unlisted for them, hidden from them or in a category they may not list now gets the "not available" page, by id,
+  short name or ID number; a visitor who core sends to the login page gets the login page for a missing course too.
 - **An unlisted course or category stays unnamed to everybody it is withheld from** (2026100664). The course
   information page is judged on the course core shows, so an address naming a listed course by id and an unlisted
   one by short name no longer reveals the second. The guest account is now kept off unlisted courses and categories

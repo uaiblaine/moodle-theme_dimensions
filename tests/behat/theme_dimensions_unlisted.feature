@@ -13,10 +13,10 @@ Feature: Unlisted courses and categories are not named to people who cannot reac
       | Restricted category | TESTCAT  | RESTCAT  |
       | Open category       | TESTCAT  | OPENCAT  |
     And the following "courses" exist:
-      | fullname         | shortname | category |
-      | Restricted One   | REST1     | TESTCAT  |
-      | Open One         | OPEN1     | TESTCAT  |
-      | Restricted Inner | RESTIN    | RESTCAT  |
+      | fullname         | shortname | category | idnumber |
+      | Restricted One   | REST1     | TESTCAT  | RESTID1  |
+      | Open One         | OPEN1     | TESTCAT  | OPENID1  |
+      | Restricted Inner | RESTIN    | RESTCAT  | RESTINID |
     And the course "REST1" is "unlisted" for discoverability
     And the category "RESTCAT" is "unlisted" for discoverability
     And the following "users" exist:
@@ -62,6 +62,18 @@ Feature: Unlisted courses and categories are not named to people who cannot reac
     And I visit "/course/info.php?id=987654"
     And I should see "This content is not available"
     And I visit "/course/info.php?name=NOSUCHCOURSE"
+    And I should see "This content is not available"
+    # course/view.php looks the course up before it asks for a login: a missing one answers as an unlisted one.
+    And I visit "/course/view.php?id=987654"
+    And I should see "This content is not available"
+    And I visit "/course/view.php?name=NOSUCHCOURSE"
+    And I should see "This content is not available"
+    And I visit "/course/view.php?idnumber=NOSUCH"
+    And I should see "This content is not available"
+    And I visit "/course/view.php?idnumber=RESTID1"
+    And I should see "This content is not available"
+    And I should not see "Restricted One"
+    And I visit "/course/view.php?name=REST1"
     And I should see "This content is not available"
 
   Scenario: A course name beside an id on the course information page is judged as core reads it
