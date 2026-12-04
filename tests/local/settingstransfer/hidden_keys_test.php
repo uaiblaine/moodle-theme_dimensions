@@ -341,4 +341,72 @@ final class hidden_keys_test extends \advanced_testcase {
         snapshots::require_download(snapshots::get($open->snapshot));
         $this->assertTrue(true, 'Control: a snapshot of keys the delegate can see is downloaded.');
     }
+
+    /**
+     * The download rule is the snapshot's own, so every door that reads a snapshot asks it: the preview and the apply
+     * of one the delegate could not download are refused the same way, and the apply writes nothing, takes no snapshot.
+     * The administrator, and the delegate over a snapshot of keys they can see, are the controls.
+     *
+     * @return void
+     */
+    public function test_a_snapshot_the_user_may_not_download_is_neither_previewed_nor_applied(): void {
+        global $DB;
+
+        $this->import_fixture();
+        $_POST['sesskey'] = sesskey();
+        $records = $this->records();
+        $records[self::MENUS][0]['title'] = 'Restricted again';
+        $source = $this->source(json_encode($this->file($records)));
+        $result = applier::apply($source, applier::preview($source)->changes());
+        $snapshot = source::snapshot($result->snapshot);
+        $menus = $DB->get_records(self::MENUS, null, 'id');
+        $kept = count(snapshots::all());
+
+        $this->as(get_admin());
+        $this->assertInstanceOf(plan::class, applier::preview($snapshot), 'Control: the administrator previews it.');
+
+        $this->as($this->delegate());
+        try {
+            applier::preview($snapshot);
+            $this->fail('The preview of a snapshot the user may not download must be refused.');
+        } catch (refused $e) {
+            $this->assertSame('settingstransfer_err_snapshotdownload', $e->errorcode);
+        }
+        $_POST['sesskey'] = sesskey();
+        try {
+            applier::apply($snapshot, ['records/' . self::MENUS . '/0']);
+            $this->fail('The apply of a snapshot the user may not download must be refused.');
+        } catch (refused $e) {
+            $this->assertSame('settingstransfer_err_snapshotdownload', $e->errorcode);
+        }
+        $this->assertEquals($menus, $DB->get_records(self::MENUS, null, 'id'));
+        $this->assertCount($kept, snapshots::all());
+    }
+
+    /**
+     * An import maps a cohort or category key the delegate could not pick as a key that names nothing, with the very
+     * note a missing key gets, so an upload cannot probe the site's idnumbers or bind a record to what they may not see.
+     * The snapshot's own reader of the raw key still sees it, and the administrator maps it.
+     *
+     * @return void
+     */
+    public function test_an_import_maps_a_key_the_user_cannot_see_as_a_missing_one(): void {
+        $this->as($this->delegate());
+        $mapper = new mapper();
+        $this->assertSame(['ids' => [], 'lost' => ['catcohort']], $mapper->map(['catcohort'], 'cohort'));
+        $this->assertSame(['ids' => [], 'lost' => ['nosuchcohort']], $mapper->map(['nosuchcohort'], 'cohort'));
+        $this->assertSame(['ids' => [], 'lost' => ['hiddencat']], $mapper->map([self::HIDDENCATEGORY], 'category'));
+        $missing = ['idnumber' => 'nosuchcat', 'path' => ['X']];
+        $this->assertSame(['ids' => [], 'lost' => ['nosuchcat']], $mapper->map([$missing], 'category'));
+        $open = $mapper->map([self::OPENCATEGORY], 'category');
+        $this->assertCount(1, $open['ids'], 'Control: the category they may view maps.');
+        $this->assertCount(1, $mapper->map(['syscohort'], 'cohort')['ids'], 'Control: the system cohort maps.');
+        $this->assertTrue($mapper->names_unseen('catcohort', 'cohort'), 'The raw reader still names it.');
+        $this->assertTrue($mapper->names_unseen(self::HIDDENCATEGORY, 'category'));
+
+        $this->as(get_admin());
+        $mapper = new mapper();
+        $this->assertCount(1, $mapper->map(['catcohort'], 'cohort')['ids'], 'Control: the administrator maps it.');
+        $this->assertCount(1, $mapper->map([self::HIDDENCATEGORY], 'category')['ids']);
+    }
 }

@@ -252,6 +252,44 @@ final class files_test extends \advanced_testcase {
     }
 
     /**
+     * The draft area a file setting's write is handed is the user's for that write only: it is gone when the write
+     * succeeds and when the setting's own after-write code throws.
+     *
+     * @return void
+     */
+    public function test_the_draft_of_a_file_setting_is_forgotten_when_its_write_throws(): void {
+        global $USER;
+
+        $drafts = fn(): int => count(get_file_storage()->get_area_files(
+            \context_user::instance((int) $USER->id)->id,
+            'user',
+            'draft',
+            false,
+            'id',
+            false
+        ));
+        $source = $this->draft($this->logo_zip());
+        $held = $drafts();
+        $this->apply($source, [self::LOGO]);
+        $this->assertSame($held, $drafts(), 'Control: a write that succeeds leaves no draft behind.');
+
+        $this->put(self::LOGO, ['old.png' => self::OLD]);
+        $found = admin_find_write_settings(admin_get_root(), ['s_theme_boost_union_logo' => '1']);
+        $setting = $found['s_theme_boost_union_logo'];
+        require_once(__DIR__ . '/../../fixtures/failing_updatedcallback.php');
+        $setting->set_updatedcallback('theme_dimensions\\tests\\fixtures\\failing_updatedcallback');
+        $source = $this->draft($this->logo_zip());
+        $held = $drafts();
+        try {
+            $this->apply($source, [self::LOGO]);
+            $this->fail('The throw of the setting must reach the caller.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('after-write code failed', $e->getMessage());
+        }
+        $this->assertSame($held, $drafts(), 'The draft made for the write is gone.');
+    }
+
+    /**
      * With no file in any area the export stays JSON: the file settings are named with no files.
      *
      * @return void

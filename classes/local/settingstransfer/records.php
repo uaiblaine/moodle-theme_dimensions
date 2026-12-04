@@ -44,6 +44,9 @@ use theme_dimensions\local\settingstransfer\records\table;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class records {
+    /** @var string The first segment of every record's plan key: no component or file setting may be named so. */
+    public const KEY = 'records';
+
     /** @var array The tables, in the order they are written. */
     public const TABLES = [flavours::class, menus::class, snippets::class, branding::class];
 
@@ -70,7 +73,7 @@ final class records {
      * @return string The key.
      */
     public static function key(string $table, int $n): string {
-        return 'records/' . $table . '/' . $n;
+        return self::KEY . '/' . $table . '/' . $n;
     }
 
     /**
@@ -81,7 +84,7 @@ final class records {
      * @return string The key.
      */
     public static function remove_key(string $table, int $id): string {
-        return 'records/' . $table . '/remove/' . $id;
+        return self::KEY . '/' . $table . '/remove/' . $id;
     }
 
     /**
@@ -257,7 +260,8 @@ final class records {
     }
 
     /**
-     * A row the viewer may not be told about: its status stays, everything that names or shows the record goes.
+     * A row the viewer may not be told about: everything that names or shows the record goes, and so does the difference
+     * between a key that names nothing and one the viewer may not manage (both are not allowed).
      *
      * @param array $row The row.
      * @param bool $shown Whether the table lets the viewer see the record.
@@ -275,6 +279,10 @@ final class records {
         }
         $row['current'] = null;
         $row['new'] = null;
+        if ($row['status'] === plan::UNMAPPABLE) {
+            // A key that names nothing and one the viewer may not manage must not tell apart.
+            $row['status'] = plan::NOTALLOWED;
+        }
         return $row;
     }
 
