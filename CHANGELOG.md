@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A visitor sent to the login page is sent there before anything the address names is looked up** (2026100667). Core's
+  course page reads the section an address names, the section page the section itself, and the course information page
+  the course, before any of them asks for a login, so a section of another course, a missing section or a missing course
+  answered with an error where an existing course, an unlisted one included, answered with the login page. Wherever core
+  sends a visitor to the login page on those three pages, the theme now sends them first, whatever the address names.
+  The section page is also decided as the course page is: a section of a missing, unlisted or withheld course gets the
+  "not available" page, as a missing section does.
+
 - **A guessed course page address no longer tells an unlisted course from no course** (2026100666). Core's course page
   looked the course up before it asked for a login, so a missing course answered with an error and an existing one,
   an unlisted one included, with the login page or a redirect to its enrolment page, and that page also revealed the

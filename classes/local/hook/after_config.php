@@ -48,7 +48,10 @@ use theme_dimensions\local\landing\redirector;
  *   forwarded to the landing page;
  * - /course/view.php: every request, by `name`, `idnumber` or `id` as core reads them, is answered by
  *   {@see redirector::view_answer()}: a missing course and a withheld one go to the ghost page, and a
- *   visitor core sends to the login page gets that page for a missing course as for an existing one;
+ *   visitor core sends to the login page gets that page here, before core reads the course or its `sectionid`
+ *   ({@see redirector::visitor_login_first()}, which /course/info.php asks too);
+ * - /course/section.php: the same, by the section's `id`, in {@see redirector::section_answer()}: a missing
+ *   section and one of a withheld course go to the ghost page;
  * - /course/index.php?categoryid=N: a visitor is forwarded to the public page of a category the
  *   site serves anonymously; anybody else core would show the page to (the guest account, and a
  *   visitor where core does not send them to the login page) is ghosted over an unlisted
@@ -175,14 +178,14 @@ class after_config {
             }
             return;
         }
-        if ($script === redirector::SCRIPT_VIEW) {
-            $answer = self::view_decision();
+        if ($script === redirector::SCRIPT_VIEW || $script === redirector::SCRIPT_SECTION) {
+            $answer = self::page_decision($script);
             if ($answer === redirector::ANSWER_LOGIN) {
-                // No course: the login page, wantsurl and SSO hook are the ones an existing course gets, and nothing
-                // of $PAGE is touched before the visitor branch. It returns only when an auth plugin logged the
-                // visitor in, who is then decided again as a logged-in one.
+                // Whatever the address names: the login page, wantsurl and SSO hook are the ones an existing course
+                // gets, and nothing of $PAGE is touched before the visitor branch. It returns only when an auth plugin
+                // logged the visitor in, who is then decided again as a logged-in one.
                 require_login();
-                $answer = self::view_decision();
+                $answer = self::page_decision($script);
             }
             if ($answer === redirector::ANSWER_GHOST) {
                 redirect(redirector::ghost_url());
@@ -191,6 +194,12 @@ class after_config {
         }
         if ($script !== redirector::SCRIPT_ENROL && $script !== redirector::SCRIPT_INFO) {
             return;
+        }
+        if (redirector::visitor_login_first($script)) {
+            // Core's info.php reads the course, and errs on a missing one, before its require_login(): the login page
+            // first, so a missing course gets the page an existing one gets. It returns only when an auth plugin
+            // logged the visitor in, who is then decided below as a logged-in one.
+            require_login();
         }
 
         // Decide inside the try and redirect outside it, as in the category branch above.
@@ -226,14 +235,19 @@ class after_config {
     }
 
     /**
-     * Read /course/view.php's parameters as core does and ask {@see redirector::view_answer()}.
+     * Read /course/view.php's or /course/section.php's parameters as core does and ask the redirector's answer for it
+     * ({@see redirector::view_answer()}, {@see redirector::section_answer()}).
      *
      * Never throws: a failure leaves the page to core.
      *
+     * @param string $script redirector::SCRIPT_VIEW or redirector::SCRIPT_SECTION.
      * @return string|null One of the redirector's ANSWER_ constants, or null.
      */
-    private static function view_decision(): ?string {
+    private static function page_decision(string $script): ?string {
         try {
+            if ($script === redirector::SCRIPT_SECTION) {
+                return redirector::section_answer((int) optional_param('id', 0, PARAM_INT));
+            }
             return redirector::view_answer(
                 (int) optional_param('id', 0, PARAM_INT),
                 (string) optional_param('name', '', PARAM_TEXT),
