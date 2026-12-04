@@ -1,2 +1,2 @@
-# A menu item address may carry a control character.
-s/!preg_match\(\x27\/\[\\x00-\\x1f\\x7f\]\/\x27, \$value\)\n(\s*)&& !preg_match\(\x27\/\^\\s\*\(javascript/true\n$1\&\& !preg_match(\x27\/^\\s*(javascript/;
+# A menu item address may carry a control character, a quote, an angle bracket or a backtick.
+s/trim\(\$value, ' '\) !== \$value \|\| preg_match\(/trim(\$value, ' ') !== \$value || false \&\& preg_match(/;

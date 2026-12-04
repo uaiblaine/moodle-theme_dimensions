@@ -221,7 +221,7 @@ final class records_hardening_test extends \advanced_testcase {
 
         $failing = $this->menu('Atomic', ['showdesc' => 1, 'description' => 'Changed', 'items' => [
             $this->item('B1'),
-            $this->item('B2', ['textposition' => self::OVERFLOW]),
+            $this->item('B2', ['textcount' => self::OVERFLOW]),
         ]]);
         $result = $this->apply_all($this->source($this->file([self::MENUS => [$failing, $this->menu('Later')]])));
 
@@ -377,10 +377,13 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
-     * The address of a smart menu item is held to what Boost Union's form accepts, and to what its own code can build a
-     * link from: a script scheme (a control character spelled into it included) and an address `parse_url()` refuses,
-     * which breaks every page carrying the navigation, make the menu invalid and write nothing. A fixed address, a
-     * relative one, one with placeholders and an empty one are the controls.
+     * The address of a smart menu item is an allowlist: relative (placeholders included), or http, https, mailto or tel.
+     * A script scheme (a control character spelled into it included), another scheme, an address `parse_url()` refuses
+     * (which breaks every page carrying the navigation), an address holding a quote, an angle bracket or a backtick
+     * (Boost Union's more menu prints it into an href with a triple stash; the third review of 2026-12-04, N3) and one
+     * with a blank at either end (which a browser strips before it reads the scheme) make the menu invalid and write
+     * nothing. A fixed address, one with a blank inside, a relative one, a protocol-relative one, one with
+     * placeholders, a mail and a phone address and an empty one are the controls.
      *
      * @return void
      */
@@ -396,6 +399,14 @@ final class records_hardening_test extends \advanced_testcase {
             'data:text/html;base64,AAAA',
             'http:///x',
             "https://example.com/\x7f",
+            '/a"onmouseover="alert(1)',
+            "/a'b",
+            '/a<b>c',
+            ' javascript:alert(1)',
+            'javascript:alert(1) ',
+            "/a\x60b",
+            'ftp://example.com/a',
+            'file:///etc/passwd',
         ];
         $records = [];
         foreach ($refused as $n => $url) {
@@ -417,6 +428,9 @@ final class records_hardening_test extends \advanced_testcase {
             '/course/view.php?id={courseid}&sesskey={sesskey}',
             '{pageurl}#top',
             'mailto:someone@example.com',
+            'tel:+5561999999999',
+            '//example.com/a',
+            'https://example.com/Open item',
             '',
         ];
         $records = [];
@@ -429,6 +443,56 @@ final class records_hardening_test extends \advanced_testcase {
         $this->apply_all($this->source($this->file([self::MENUS => $records])));
         $this->assertSame(count($accepted), $DB->count_records(self::MENUS), 'Control: each accepted address is written.');
         $this->assertSame(count($accepted), $DB->count_records(self::ITEMS));
+    }
+
+    /**
+     * A class list with a quote or an angle bracket makes the menu invalid and writes nothing, the card columns Boost
+     * Union 5.3 no longer reads are never stored, and the preview marks a smart menu as code that reaches every page
+     * (the third review of 2026-12-04, N3).
+     *
+     * Boost Union prints a menu's and an item's class list into a class attribute. The refusals: a menu's and an
+     * item's class list each in a menu of its own. The controls: class lists of letters, digits, '-', '_' and spaces
+     * are written, and the card columns of the same file (a colour that would leave a style attribute, a card size no
+     * form offers) stay at their defaults.
+     *
+     * @return void
+     */
+    public function test_a_menu_class_list_its_form_refuses_writes_nothing(): void {
+        global $DB;
+
+        $refused = [
+            ['items' => [$this->item('I', ['cssclass' => 'a"b'])]],
+            ['items' => [$this->item('I', ['cssclass' => 'a<b'])]],
+            ['cssclass' => 'x<y'],
+            ['cssclass' => "x'y"],
+        ];
+        $records = [];
+        foreach ($refused as $n => $extra) {
+            $records[] = $this->menu('Bad ' . $n, $extra);
+        }
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        foreach (array_keys($refused) as $n) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], 'Record ' . $n);
+        }
+        $this->assertTrue($plan->row(records::key(self::MENUS, 0))['code'], 'A smart menu is marked as code.');
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Good', [
+                'cssclass' => 'my-menu other_2',
+                'cardsize' => 99,
+                'items' => [
+                    $this->item('A', ['cssclass' => 'x-y', 'textcolor' => '"><b>', 'backgroundcolor' => 'url(x)']),
+                ],
+            ]),
+        ]])));
+        $this->assertSame('my-menu other_2', $DB->get_field(self::MENUS, 'cssclass', ['title' => 'Good']));
+        $this->assertSame('x-y', $DB->get_field(self::ITEMS, 'cssclass', ['title' => 'A']), 'Control: a class list is written.');
+        $this->assertNull($DB->get_field(self::MENUS, 'cardsize', ['title' => 'Good']), 'A card size is not stored.');
+        $this->assertNull($DB->get_field(self::ITEMS, 'textcolor', ['title' => 'A']), 'A text colour is not stored.');
+        $this->assertNull($DB->get_field(self::ITEMS, 'backgroundcolor', ['title' => 'A']));
     }
 
     /**

@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Settings import: a half-ticked swap of snippets is reported applied, and a smart menu carries no markup in its
+  addresses or classes** (2026100671). Ticking one snippet of a swap now leaves it where the preview showed it, and the
+  one left out takes the position it freed, instead of both being renumbered and the ticked one reported as not
+  applied. A smart menu item's address in an imported file is refused when it holds a quote, an angle bracket, a
+  backtick, a control character or a blank at either end, or names a scheme other than http, https, mailto or tel; a
+  menu's or an item's CSS classes are refused unless they are letters, digits, `-`, `_` and spaces; and the preview
+  marks smart menus as code that reaches every page. The card columns Boost Union 5.3 keeps but no longer reads (card
+  size, form and overflow, an item's image text, text position and colours) are no longer imported.
 - **Hidden things no longer answer differently from missing ones, and a few edges are tightened** (2026100669). The
   "related courses" shortcode treats a hidden competency framework exactly as one that does not exist, and the course
   form no longer offers its competencies. A category that Moodle hides from a reader now gets the "not available"

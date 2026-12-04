@@ -36,9 +36,11 @@ use theme_dimensions\local\settingstransfer\package;
  * setting holds its file: an import that brings that file and enables the snippet needs a second import (the preview
  * says the row is not mappable the first time).
  *
- * `enabled` is set as `snippets/overview.php`'s enable and disable actions set it. The order is the file's among the
- * snippets the file names: they take, in the file's `sortorder`, the positions they hold now, so the snippets the file
- * does not name keep theirs and no two snippets share one.
+ * `enabled` is set as `snippets/overview.php`'s enable and disable actions set it. Positions are ranks, one to the last
+ * in Boost Union's order (`sortorder`, then id). The order is the file's among the snippets the file names: they take,
+ * in the file's `sortorder`, the ranks they hold now, so the snippets the file does not name keep theirs. A snippet
+ * written lands on the rank the preview showed, whichever rows were ticked; the others close up around it in their
+ * order ({@see finish()}), so no two share one and the read back finds what the preview promised.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -50,6 +52,9 @@ final class snippets extends table {
 
     /** @var array|null The rows of this site, read once per plan. */
     private ?array $rows = null;
+
+    /** @var array|null The rank of every snippet id, one to the last by (sortorder, id), read once per plan. */
+    private ?array $ranks = null;
 
     /**
      * The table's name.
@@ -107,6 +112,23 @@ final class snippets extends table {
             }
         }
         return $this->rows;
+    }
+
+    /**
+     * The rank of every snippet: one to the last in Boost Union's order, every row of the table counted.
+     *
+     * @return array id => rank.
+     */
+    private function ranks(): array {
+        global $DB;
+
+        if ($this->ranks === null) {
+            $this->ranks = [];
+            foreach ($DB->get_fieldset_select(self::name(), 'id', '1 = 1', [], 'sortorder ASC, id ASC') as $id) {
+                $this->ranks[(int) $id] = count($this->ranks) + 1;
+            }
+        }
+        return $this->ranks;
     }
 
     /**
@@ -177,13 +199,10 @@ final class snippets extends table {
                 $named[(int) $site[$key]->id] = [(int) $record['sortorder'], $n];
             }
         }
+        $ranks = $this->ranks();
         $slots = [];
         foreach (array_keys($named) as $id) {
-            foreach ($site as $row) {
-                if ((int) $row->id === $id) {
-                    $slots[] = (int) $row->sortorder;
-                }
-            }
+            $slots[] = $ranks[$id];
         }
         sort($slots);
         uasort($named, fn($a, $b) => $a <=> $b);
@@ -191,7 +210,7 @@ final class snippets extends table {
     }
 
     /**
-     * The stored shape: enabled from the file, the position the order gives.
+     * The stored shape: enabled from the file, the rank the order gives, else the snippet's own rank.
      *
      * @param array $record The cleaned record.
      * @param \stdClass|null $site The matched row.
@@ -202,8 +221,8 @@ final class snippets extends table {
         if (array_key_exists('enabled', $record)) {
             $data['enabled'] = empty($record['enabled']) ? 0 : 1;
         }
-        if ($site && isset($this->positions[(int) $site->id])) {
-            $data['sortorder'] = $this->positions[(int) $site->id];
+        if ($site) {
+            $data['sortorder'] = $this->positions[(int) $site->id] ?? $this->ranks()[(int) $site->id];
         }
         return ['data' => $data, 'notes' => [], 'invalid' => ''];
     }
@@ -233,14 +252,18 @@ final class snippets extends table {
         $record->sortorder = (int) $row['data']['sortorder'];
         $DB->update_record(self::name(), $record);
         $this->rows = null;
+        $this->ranks = null;
     }
 
     /**
-     * Number the snippets one to the last by (sortorder, id), as Boost Union's cleanup_snippets() does, so a selection
-     * that wrote only part of the file's order leaves no two on one position.
+     * Number the snippets one to the last: each snippet written on the rank its row carries, the others on the ranks
+     * left, in Boost Union's order (`sortorder`, then id), as its cleanup_snippets() numbers them.
      *
-     * The file's positions were computed from the whole file and written row by row for the rows ticked; a row left out
-     * keeps its old one, and two can meet. Renumbering runs once, after the last row, in one transaction.
+     * The ranks were computed from the whole file and written for the rows ticked only, so a row left out of a swap
+     * still holds the rank a ticked one took. The ticked row keeps it, because the preview showed it there and the read
+     * back compares it; the row left out moves to the rank freed, its order among the others kept. A rank outside the
+     * table or taken twice is not held (never the case for ranks this class computed). Runs once, after the last row,
+     * in one transaction.
      *
      * @param array $rows The plan's rows written.
      * @return void
@@ -249,15 +272,26 @@ final class snippets extends table {
         global $DB;
 
         $transaction = $DB->start_delegated_transaction();
-        $position = 1;
-        foreach ($DB->get_records(self::name(), null, 'sortorder ASC, id ASC', 'id, sortorder') as $row) {
-            if ((int) $row->sortorder !== $position) {
-                $DB->set_field(self::name(), 'sortorder', $position, ['id' => $row->id]);
+        $current = $DB->get_records(self::name(), null, 'sortorder ASC, id ASC', 'id, sortorder');
+        $count = count($current);
+        $held = [];
+        foreach ($rows as $row) {
+            $id = (int) $row['site']->id;
+            $rank = (int) ($row['data']['sortorder'] ?? 0);
+            if (isset($current[$id]) && $rank >= 1 && $rank <= $count && !isset($held[$rank]) && !in_array($id, $held, true)) {
+                $held[$rank] = $id;
             }
-            $position++;
+        }
+        $others = array_values(array_diff(array_map('intval', array_keys($current)), $held));
+        for ($rank = 1; $rank <= $count; $rank++) {
+            $id = $held[$rank] ?? array_shift($others);
+            if ((int) $current[$id]->sortorder !== $rank) {
+                $DB->set_field(self::name(), 'sortorder', $rank, ['id' => $id]);
+            }
         }
         $transaction->allow_commit();
         $this->rows = null;
+        $this->ranks = null;
     }
 
     /**

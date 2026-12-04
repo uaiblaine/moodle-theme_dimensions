@@ -43,13 +43,18 @@ use theme_dimensions\local\settingstransfer\package;
  * keys keeps the rest, reported.
  *
  * Left out: `id`, `sortorder` (a created menu takes the next position, items take the file's order), an item's `menu`
- * and `timemodified`.
+ * and `timemodified`, and the card columns Boost Union 5.3 keeps in its tables but no longer offers or reads (a menu's
+ * `cardsize`, `cardform` and `cardoverflowbehavior`; an item's `imagealt`, `textposition`, `textcolor` and
+ * `backgroundcolor`): 5.3 draws no card menu, so a file cannot store values there for a later version to print.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class menus extends table {
+    /** @var array The schemes an item's address may name; an address without one is relative to the site. */
+    private const SCHEMES = ['http', 'https', 'mailto', 'tel'];
+
     /** @var array The id lists of a rule that fails closed, by field. */
     private const RULES = ['roles' => 'role', 'cohorts' => 'cohort'];
 
@@ -81,6 +86,15 @@ final class menus extends table {
     }
 
     /**
+     * A smart menu carries a description in HTML, addresses and classes that reach every page it is drawn on.
+     *
+     * @return bool
+     */
+    public function code(): bool {
+        return true;
+    }
+
+    /**
      * The allowlist of a menu; its items are cleaned by item_fields().
      *
      * @return array field => [type, length].
@@ -96,9 +110,6 @@ final class menus extends table {
             'mode' => [self::INT],
             'cssclass' => [self::CHAR, 50],
             'moremenubehavior' => [self::INT],
-            'cardsize' => [self::INT],
-            'cardform' => [self::INT],
-            'cardoverflowbehavior' => [self::INT],
             'roles' => [self::ROLES],
             'rolecontext' => [self::INT],
             'cohorts' => [self::COHORTS],
@@ -148,10 +159,6 @@ final class menus extends table {
             'tooltip' => [self::CHAR, 255],
             'target' => [self::INT],
             'cssclass' => [self::CHAR, 50],
-            'imagealt' => [self::CHAR, 255],
-            'textposition' => [self::INT],
-            'textcolor' => [self::CHAR, 10],
-            'backgroundcolor' => [self::CHAR, 10],
             'desktop' => [self::INT],
             'tablet' => [self::INT],
             'mobile' => [self::INT],
@@ -168,6 +175,18 @@ final class menus extends table {
     }
 
     /**
+     * A CSS class list as Boost Union prints it into a class attribute: letters, digits, '-', '_' and spaces.
+     *
+     * Boost Union's form takes any PARAM_TEXT; the import takes a class list and nothing else, so a file cannot carry
+     * a quote or markup into the attribute of every page the menu is drawn on.
+     *
+     * @return \Closure The rule.
+     */
+    private static function class_list(): \Closure {
+        return static fn($value): bool => is_string($value) && preg_match('/^[A-Za-z0-9_ -]*$/', $value) === 1;
+    }
+
+    /**
      * The vocabularies of the menu form, read from Boost Union's own option lists.
      *
      * @return array field => values offered, or a closure.
@@ -175,6 +194,7 @@ final class menus extends table {
     protected function vocabulary(): array {
         $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
         return [
+            'cssclass' => self::class_list(),
             'showdesc' => array_keys(smartmenu::get_showdescription_options()),
             'location' => array_keys(smartmenu::get_locations()),
             'type' => array_keys(smartmenu::get_types()),
@@ -197,16 +217,29 @@ final class menus extends table {
      */
     private static function item_vocabulary(): array {
         $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
-        // Boost Union's item form refuses a script scheme, and \core\url() in its navigation code throws on an address
-        // parse_url() cannot read, which would break every page that draws the navigation; a control character would
-        // let a browser read "java\nscript:" as the scheme the form's pattern meant to refuse.
-        $address = static fn($value): bool => is_string($value) && ($value === '' || (
-            !preg_match('/[\x00-\x1f\x7f]/', $value)
-            && !preg_match('/^\s*(javascript|vbscript|data)\s*:/i', $value)
-            && parse_url($value) !== false
-        ));
+        // An address is an allowlist: a relative one (placeholders included) or one of the schemes below. \core\url()
+        // in Boost Union's navigation code throws on an address parse_url() cannot read, which would break every page
+        // that draws the navigation, and it prints the path as given, which the more menu's template puts in an href
+        // with a triple stash between double quotes: a quote, an angle bracket or a backtick would leave the attribute,
+        // a control character would let a browser read "java\nscript:" as a scheme, and so would a blank at either end,
+        // which a browser strips. A blank inside the address stays in the attribute and names no scheme.
+        $address = static function ($value): bool {
+            if (!is_string($value)) {
+                return false;
+            }
+            if ($value === '') {
+                return true;
+            }
+            if (trim($value, ' ') !== $value || preg_match('/[\x00-\x1f\x7f"\'<>\x60]/', $value)) {
+                return false;
+            }
+            $parts = parse_url($value);
+            return $parts !== false
+                && (!isset($parts['scheme']) || in_array(strtolower($parts['scheme']), self::SCHEMES, true));
+        };
         return [
             'url' => $address,
+            'cssclass' => self::class_list(),
             'type' => array_keys(smartmenu_item::get_types()),
             'mode' => array_keys(smartmenu_item::get_mode_options()),
             'display' => array_keys(smartmenu_item::get_display_options()),
