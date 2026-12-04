@@ -147,8 +147,9 @@ final class redirector {
      * anything of the course or category the request names.
      *
      * /enrol/index.php always does. /course/info.php and /course/index.php call require_login() only under
-     * forcelogin, and require_login() logs the visitor in as the guest instead when autologinguests is on; without
-     * forcelogin they show the page to the visitor, and with autologinguests they show it to the guest. A script this
+     * forcelogin, and require_login() logs the visitor in as the guest instead when autologinguests is on and a site
+     * guest is set (it sends them to the login page when the site guest is missing); without forcelogin they show the
+     * page to the visitor, and with autologinguests they show it to the guest. A script this
      * class does not know is left to core. /course/view.php calls require_login($course), which logs a visitor in as
      * the guest whenever autologinguests is on (with a site guest), forcelogin or not, and sends them to the login page
      * otherwise; so does /course/section.php, through the same call.
@@ -163,7 +164,7 @@ final class redirector {
             return empty($CFG->autologinguests) || empty($CFG->siteguest);
         }
         if ($script === self::SCRIPT_INFO || $script === self::SCRIPT_CATEGORY) {
-            return !empty($CFG->forcelogin) && empty($CFG->autologinguests);
+            return !empty($CFG->forcelogin) && (empty($CFG->autologinguests) || empty($CFG->siteguest));
         }
         return true;
     }
@@ -430,7 +431,7 @@ final class redirector {
         if (!$DB->record_exists('course', ['id' => $courseid])) {
             return true;
         }
-        return self::withholds($courseid, $predicate);
+        return self::withholds($courseid, $predicate, null, $script);
     }
 
     /**
@@ -483,7 +484,9 @@ final class redirector {
      * and is never ghosted: it holds no row of its own, and the predicate would fail closed on it.
      *
      * A category core hides from this reader (visible = 0, without moodle/category:viewhiddencategories) is ghosted too,
-     * by core's own rule, so it answers exactly as a category that does not exist.
+     * by core's own rule, so it answers exactly as a category that does not exist. The reader is the one core will
+     * answer ({@see core_reader()}): a visitor require_login() is about to log in as the guest is asked as the guest,
+     * since accesslib refuses user id 0 every capability under forcelogin and every category would be ghosted.
      *
      * Asked for /course/index.php, so a visitor is ghosted exactly where core shows them that page
      * ({@see may_ghost()}); the guest account is ghosted like any account.
@@ -512,7 +515,12 @@ final class redirector {
         }
         // Core's own visibility rule for this reader: a hidden category they may not see is ghosted like a missing one,
         // where core would otherwise answer it with "cannotviewcategory" and tell the two apart.
-        return \core_course_category::get($categoryid, IGNORE_MISSING) === null;
+        return \core_course_category::get(
+            $categoryid,
+            IGNORE_MISSING,
+            false,
+            self::core_reader(self::SCRIPT_CATEGORY)
+        ) === null;
     }
 
     /**
