@@ -76,6 +76,27 @@ Feature: Unlisted courses and categories are not named to people who cannot reac
     And I visit "/course/view.php?name=REST1"
     And I should see "This content is not available"
 
+  Scenario: A visitor core sends to the login page meets it before anything the address names is read
+    # course/view.php reads the course and its sectionid, course/section.php the section, and course/info.php the course,
+    # before core asks for a login.
+    Given the following config values are set as admin:
+      | forcelogin      | 1 |
+      | autologinguests | 0 |
+    When I visit "/course/view.php?id=987654"
+    Then the url should match "/login/index\.php"
+    And I visit "/course/view.php?name=OPEN1&sectionid=987654"
+    And the url should match "/login/index\.php"
+    And I visit "/course/view.php?name=REST1&sectionid=987654"
+    And the url should match "/login/index\.php"
+    And I visit "/course/section.php?id=987654"
+    And the url should match "/login/index\.php"
+    And I visit "/course/info.php?id=987654"
+    And the url should match "/login/index\.php"
+    And I visit "/course/info.php?name=NOSUCHCOURSE"
+    And the url should match "/login/index\.php"
+    And I visit "/course/info.php?name=OPEN1"
+    And the url should match "/login/index\.php"
+
   Scenario: A course name beside an id on the course information page is judged as core reads it
     # course/info.php reads a name before an id and then ignores the id: the name decides, whatever id sits beside
     # it, the site's included.
