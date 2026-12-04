@@ -795,6 +795,28 @@ final class publicfiles_test extends \advanced_testcase {
     }
 
     /**
+     * Only a raster type reaches the decoder: a file the system names a vector, whatever it holds, gets no derivative.
+     *
+     * The bytes are a real PNG under a vector name, so the pixel gate passes and GD would decode them: only the type
+     * check refuses. The same bytes under a raster name are the control.
+     *
+     * @return void
+     */
+    public function test_a_non_raster_type_never_reaches_the_decoder(): void {
+        $this->resetAfterTest();
+        [$course] = $this->course();
+        $bytes = self::image(40, 30, 'image/png');
+        $vector = $this->share($course, 'partilha.svg', $bytes);
+        $this->assertSame('image/svg+xml', $vector->get_mimetype(), 'Precondition.');
+        $raster = self::store($course, 'overviewfiles', 'control.png', $bytes);
+        $this->assertSame('image/png', $raster->get_mimetype(), 'Precondition.');
+
+        $this->assertNotNull(publicfiles::derivative($raster), 'Control: the same bytes as a PNG are drawn.');
+        // Same content hash as the control: the type is asked before the cache is, or a cached file would answer.
+        $this->assertNull(publicfiles::derivative($vector));
+    }
+
+    /**
      * The badge area serves a badge of a public course to a visitor, and refuses a stale hash,
      * a foreign file name and a wrong number of path segments.
      *

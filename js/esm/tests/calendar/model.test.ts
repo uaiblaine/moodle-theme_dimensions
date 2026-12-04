@@ -163,6 +163,12 @@ describe('an address from the answer', () => {
         expect(safeHref('', '#')).toBe('#');
     });
 
+    it('refuses a protocol-relative address, which leaves the site', () => {
+        expect(safeHref('//evil.example/x', '#')).toBe('#');
+        expect(safeHref('///evil.example/x', '#')).toBe('#');
+        expect(safeHref('/local/path//double', '#')).toBe('/local/path//double');
+    });
+
     it('never leads a primary action to a script', () => {
         const bad = 'javascript:alert(1)';
         const action = item({id: 1, url: 'https://example.com/mod', actionevent: true,

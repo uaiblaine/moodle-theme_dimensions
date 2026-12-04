@@ -1763,6 +1763,8 @@ final class branding {
         }
         \core\session\manager::write_close();
         $options = ['cacheability' => 'private'];
+        // The served type is the one the code names; a browser must not second-guess it from the bytes.
+        header('X-Content-Type-Options: nosniff');
         if ($filearea === self::AREA_OGIMAGE) {
             $path = publicfiles::derivative($file);
             if ($path === null) {

@@ -150,6 +150,8 @@ final class finder {
 
         [$insql, $params] = $DB->get_in_or_equal(array_values($named), SQL_PARAMS_NAMED, 'idn');
         $params['framework'] = $framework;
+        // A hidden framework answers exactly as a missing one, so its idnumber is no probe.
+        $params['fwvisible'] = 1;
         $join = '';
         if ($parentid > 0) {
             $join = 'JOIN {competency_coursecomp} cc ON cc.competencyid = c.id AND cc.courseid = :parentid';
@@ -160,7 +162,7 @@ final class finder {
                FROM {competency} c
                JOIN {competency_framework} f ON f.id = c.competencyframeworkid
                     {$join}
-              WHERE f.idnumber = :framework AND c.idnumber {$insql}",
+              WHERE f.idnumber = :framework AND f.visible = :fwvisible AND c.idnumber {$insql}",
             $params
         );
 

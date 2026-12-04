@@ -170,6 +170,7 @@ final class trails_test extends \advanced_testcase {
      * @param int $categoryid The category narrowing.
      * @param int|null $now The moment, now by default.
      * @param int $months How many months from the month.
+     * @param int $maxpages The most pages of candidates to read.
      * @return array
      */
     private function answer(
@@ -178,7 +179,8 @@ final class trails_test extends \advanced_testcase {
         bool $mine = false,
         int $categoryid = 0,
         ?int $now = null,
-        int $months = 1
+        int $months = 1,
+        int $maxpages = trails::MAX_PAGES
     ): array {
         self::forget();
         get_fast_modinfo(0, 0, true);
@@ -187,7 +189,8 @@ final class trails_test extends \advanced_testcase {
             scope::for_viewer($categoryid),
             $trailid,
             $mine,
-            $now ?? time()
+            $now ?? time(),
+            $maxpages
         );
     }
 
@@ -435,6 +438,29 @@ final class trails_test extends \advanced_testcase {
 
         $this->become(get_admin());
         $this->assertTrue($this->answer('2027-03')['truncated'], 'Control: shown every trail, the administrator is.');
+    }
+
+    /**
+     * The read stops at the page ceiling and says "more": a site of trail courses the account is not shown costs a
+     * bounded number of pages. The control: with the pages to read them, the listed trail past the first page is drawn.
+     */
+    public function test_the_page_ceiling_stops_the_read_and_says_more(): void {
+        for ($i = 0; $i < trails::CAP; $i++) {
+            $this->course(['fullname' => "Oculta {$i}", 'visible' => 0], [
+                landingfields::SHORTNAME_MODEL => landingfields::MODEL_TRAIL,
+            ]);
+        }
+        $this->category = self::getDataGenerator()->create_category(['name' => 'Depois']);
+        $listed = $this->trail('Listada', [$this->ref('Alfa', self::at(3, 2), self::at(3, 20))]);
+        $this->become(self::getDataGenerator()->create_user());
+
+        $control = $this->answer('2027-03');
+        $this->assertSame([(int) $listed->id], self::ids($control), 'Control: the second page is read.');
+        $this->assertFalse($control['truncated']);
+
+        $stopped = $this->answer('2027-03', 0, false, 0, null, 1, 1);
+        $this->assertSame([], self::ids($stopped), 'The ceiling is one page.');
+        $this->assertTrue($stopped['truncated'], 'Candidates were left unread.');
     }
 
     /**

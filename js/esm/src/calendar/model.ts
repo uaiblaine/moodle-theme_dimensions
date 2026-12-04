@@ -354,6 +354,8 @@ export const emptyAnswer = (days: string[]): Answer => ({
 /**
  * An address from the answer, kept only when it is a web address: relative, http or https.
  *
+ * A protocol-relative `//host` is refused: it reads as relative and leaves the site.
+ *
  * Every address the server builds and the page puts in an href goes through here, so a `javascript:` or `data:`
  * address an activity module put in an action event never runs on a click.
  *
@@ -364,7 +366,7 @@ export const emptyAnswer = (days: string[]): Answer => ({
 export const safeHref = (url: string, fallback: string): string => {
     try {
         const {protocol} = new URL(url, window.location.href);
-        return url !== '' && (protocol === 'http:' || protocol === 'https:') ? url : fallback;
+        return url !== '' && !url.startsWith('//') && (protocol === 'http:' || protocol === 'https:') ? url : fallback;
     } catch {
         return fallback;
     }

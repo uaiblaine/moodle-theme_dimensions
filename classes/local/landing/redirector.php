@@ -415,6 +415,9 @@ final class redirector {
      * the capability to see hidden categories there). The id 0 is the top-level pseudo-category
      * and is never ghosted: it holds no row of its own, and the predicate would fail closed on it.
      *
+     * A category core hides from this reader (visible = 0, without moodle/category:viewhiddencategories) is ghosted too,
+     * by core's own rule, so it answers exactly as a category that does not exist.
+     *
      * Asked for /course/index.php, so a visitor is ghosted exactly where core shows them that page
      * ({@see may_ghost()}); the guest account is ghosted like any account.
      *
@@ -437,7 +440,12 @@ final class redirector {
         if (!isloggedin() && self::login_answers(self::SCRIPT_CATEGORY)) {
             return false;
         }
-        return !$predicate::is_category_discoverable($categoryid);
+        if (!$predicate::is_category_discoverable($categoryid)) {
+            return true;
+        }
+        // Core's own visibility rule for this reader: a hidden category they may not see is ghosted like a missing one,
+        // where core would otherwise answer it with "cannotviewcategory" and tell the two apart.
+        return \core_course_category::get($categoryid, IGNORE_MISSING) === null;
     }
 
     /**

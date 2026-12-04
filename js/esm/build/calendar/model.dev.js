@@ -125,7 +125,7 @@ const emptyAnswer = /* @__PURE__ */ __name((days) => ({
 const safeHref = /* @__PURE__ */ __name((url, fallback) => {
   try {
     const { protocol } = new URL(url, window.location.href);
-    return url !== "" && (protocol === "http:" || protocol === "https:") ? url : fallback;
+    return url !== "" && !url.startsWith("//") && (protocol === "http:" || protocol === "https:") ? url : fallback;
   } catch {
     return fallback;
   }

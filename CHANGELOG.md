@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Hidden things no longer answer differently from missing ones, and a few edges are tightened** (2026100669). The
+  "related courses" shortcode treats a hidden competency framework exactly as one that does not exist. A category
+  that Moodle hides from a reader now gets the "not available" page, as a missing one does, instead of Moodle's own
+  refusal. A share picture that is a vector file is never decoded for the preview image: the course image stands in.
+  The preview image and the category's files are sent with `nosniff`. The calendar's trail view reads at most twenty
+  pages of trail courses and says there are more when it stops there; its links refuse an address that begins with
+  `//`; and a name that is not valid text no longer empties the calendar's or the class report's data.
+
 - **A guessed course page address no longer tells an unlisted course from no course** (2026100666). Core's course page
   looked the course up before it asked for a login, so a missing course answered with an error and an existing one,
   an unlisted one included, with the login page or a redirect to its enrolment page, and that page also revealed the

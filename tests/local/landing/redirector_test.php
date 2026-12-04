@@ -518,6 +518,40 @@ final class redirector_test extends \advanced_testcase {
     }
 
     /**
+     * A hidden category is ghosted for a reader core hides it from, as a missing one is, and only for them.
+     *
+     * The predicate of local_unlistedcourses knows nothing of core's visibility, so the category is not unlisted: only
+     * core's rule can ghost it. The controls: a visible category is not ghosted for the same student, and a reader who
+     * holds moodle/category:viewhiddencategories is not ghosted off the hidden one.
+     *
+     * @return void
+     */
+    public function test_a_hidden_category_is_ghosted_for_a_reader_core_hides_it_from(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $hidden = $generator->create_category(['visible' => 0]);
+        $visible = $generator->create_category();
+        $student = $generator->create_user();
+        $manager = $generator->create_user();
+        $generator->role_assign(
+            (int) $DB->get_field('role', 'id', ['shortname' => 'manager']),
+            $manager->id,
+            \core\context\system::instance()->id
+        );
+
+        $this->setUser($student);
+        \local_unlistedcourses\category_access::reset_caches();
+        $this->assertTrue(redirector::is_category_ghosted((int) $hidden->id), 'Core hides it from a student.');
+        $this->assertFalse(redirector::is_category_ghosted((int) $visible->id), 'Control: a visible category is shown.');
+
+        $this->setUser($manager);
+        \local_unlistedcourses\category_access::reset_caches();
+        $this->assertFalse(redirector::is_category_ghosted((int) $hidden->id), 'Control: core shows it to this reader.');
+    }
+
+    /**
      * Without the predicate class nobody is ghosted for a category either: the redirector fails open.
      *
      * The control is the same viewer through the real predicate, who is ghosted -
