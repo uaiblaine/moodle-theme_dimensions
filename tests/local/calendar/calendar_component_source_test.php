@@ -477,7 +477,7 @@ final class calendar_component_source_test extends \basic_testcase {
     public function test_answer_addresses_are_checked_before_an_href(): void {
         $model = $this->sources()['model.ts'];
         $this->assertStringContainsString(
-            "return url !== '' && (protocol === 'http:' || protocol === 'https:') ? url : fallback;",
+            "return url !== '' && web && (absolute || resolved.origin === window.location.origin) ? url : fallback;",
             $model
         );
         $this->assertStringContainsString("const own = safeHref(item.url, '');", $model);

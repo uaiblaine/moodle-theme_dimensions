@@ -166,6 +166,10 @@ describe('an address from the answer', () => {
     it('refuses a protocol-relative address, which leaves the site', () => {
         expect(safeHref('//evil.example/x', '#')).toBe('#');
         expect(safeHref('///evil.example/x', '#')).toBe('#');
+        expect(safeHref('/\\evil.example/x', '#')).toBe('#');
+        expect(safeHref('\\\\evil.example/x', '#')).toBe('#');
+        expect(safeHref(' //evil.example/x', '#')).toBe('#');
+        expect(safeHref('https:/\\evil.example/x', '#')).toBe('#');
         expect(safeHref('/local/path//double', '#')).toBe('/local/path//double');
     });
 

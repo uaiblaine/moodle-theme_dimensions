@@ -99,7 +99,7 @@ final class choice {
      * The competencies linked to these courses, with what the form shows and what the field stores of each.
      *
      * One statement. The competency's and its framework's idnumbers are what a pair stores; a competency with an
-     * empty idnumber, or in a framework without one, cannot be named by a pair and is not offered.
+     * empty idnumber, or in a framework without one or hidden, cannot be named by a pair and is not offered.
      *
      * @param int[] $courseids The parent, and for a trail its steps' courses.
      * @return \stdClass[] competency id => (id, shortname, idnumber, framework, frameworkname, frameworkcontextid),
@@ -113,13 +113,15 @@ final class choice {
             return [];
         }
         [$insql, $params] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'crs');
+        // A hidden framework's competencies are not offered: finder::resolve() would read the pair stored as missing.
+        $params['fwvisible'] = 1;
         $rows = $DB->get_records_sql(
             "SELECT c.id, c.shortname, c.idnumber, f.idnumber AS framework, f.shortname AS frameworkname,
                     f.contextid AS frameworkcontextid, c.path, c.sortorder
                FROM {competency} c
                JOIN {competency_framework} f ON f.id = c.competencyframeworkid
               WHERE c.id IN (SELECT cc.competencyid FROM {competency_coursecomp} cc WHERE cc.courseid {$insql})
-                    AND c.idnumber <> '' AND f.idnumber <> ''
+                    AND c.idnumber <> '' AND f.idnumber <> '' AND f.visible = :fwvisible
            ORDER BY f.shortname, f.id, c.path, c.sortorder, c.id",
             $params
         );
