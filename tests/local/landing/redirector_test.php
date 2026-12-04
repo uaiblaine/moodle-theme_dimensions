@@ -894,12 +894,11 @@ final class redirector_test extends \advanced_testcase {
 
     /**
      * A missing id, shortname or idnumber answers a logged-in user as an unlisted course does, and a visitor core
-     * sends to the login page with the login page.
+     * sends to the login page with the login page, as an existing course does.
      *
-     * The controls: the listed course and the unlisted one for the visitor answer null (core shows the login page),
-     * and the listed course answers null for the student.
+     * The control: the listed course answers null for the student, so the visitor's answer comes from the visitor branch.
      *
-     * Guards view_answer()'s missing-means-ghost and missing-means-login branches.
+     * Guards view_answer()'s missing-means-ghost and visitor-means-login branches.
      *
      * @return void
      */
@@ -925,9 +924,100 @@ final class redirector_test extends \advanced_testcase {
         $this->assertSame($login, redirector::view_answer(987654, '', ''), 'Visitor, missing id.');
         $this->assertSame($login, redirector::view_answer(0, 'NOSUCHCOURSE', ''), 'Visitor, missing shortname.');
         $this->assertSame($login, redirector::view_answer(0, '', 'NOSUCH'), 'Visitor, missing idnumber.');
-        $this->assertNull(redirector::view_answer((int) $unlisted->id, '', ''), 'Control: the login page answers an existing one.');
-        $this->assertNull(redirector::view_answer(0, 'VUNL', ''), 'Control: by shortname.');
-        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: the listed one.');
+        $this->assertSame($login, redirector::view_answer((int) $unlisted->id, '', ''), 'Visitor, the unlisted one.');
+        $this->assertSame($login, redirector::view_answer(0, 'VUNL', ''), 'Visitor, the unlisted one by shortname.');
+        $this->assertSame($login, redirector::view_answer((int) $listed->id, '', ''), 'Visitor, the listed one.');
+    }
+
+    /**
+     * A visitor core sends to the login page gets it before the course is read: core's view.php reads `sectionid` with
+     * MUST_EXIST before require_login(), so handing an existing course to core answered a data error for a section
+     * that is not the course's, and the login page for a missing course.
+     *
+     * The answer reads no row, so nothing about the course or a section can change it; the control is the logged-in
+     * reader, whose answer needs the row.
+     *
+     * Guards view_answer()'s visitor branch, before the lookup.
+     *
+     * @return void
+     */
+    public function test_a_visitor_sent_to_the_login_page_gets_it_before_any_lookup(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $login = redirector::ANSWER_LOGIN;
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $reads = $DB->perf_get_reads();
+        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: the student reads the row.');
+        $this->assertGreaterThan($reads, $DB->perf_get_reads(), 'Control: a logged-in reader is answered from the row.');
+
+        $addresses = [
+            [(int) $listed->id, '', ''],
+            [(int) $unlisted->id, '', ''],
+            [987654, '', ''],
+            [0, 'VUNL', ''],
+            [0, 'NOSUCHCOURSE', ''],
+            [0, '', 'IUNL'],
+        ];
+        set_config('autologinguests', 0);
+        foreach ([0, 1] as $forcelogin) {
+            set_config('forcelogin', $forcelogin);
+            $this->setUser(null);
+            $this->forget();
+            $reads = $DB->perf_get_reads();
+            foreach ($addresses as [$id, $name, $idnumber]) {
+                $this->assertSame(
+                    $login,
+                    redirector::view_answer($id, $name, $idnumber),
+                    "forcelogin {$forcelogin}: id {$id}, name '{$name}', idnumber '{$idnumber}'."
+                );
+            }
+            $this->assertSame($reads, $DB->perf_get_reads(), "forcelogin {$forcelogin}: no statement before the login page.");
+        }
+    }
+
+    /**
+     * The theme answers a visitor with the login page itself on the two scripts that read the address before core's
+     * login page, view.php and info.php, wherever core would send that visitor there; never on the scripts that send
+     * the visitor first, nor for anybody logged in.
+     *
+     * Guards visitor_login_first()'s list of scripts and its visitor rule.
+     *
+     * @return void
+     */
+    public function test_the_visitor_meets_the_login_page_before_view_php_and_info_php_read_the_address(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $view = redirector::SCRIPT_VIEW;
+        $info = redirector::SCRIPT_INFO;
+
+        set_config('autologinguests', 0);
+        set_config('forcelogin', 1);
+        $this->setUser(null);
+        $this->assertTrue(redirector::visitor_login_first($view), 'forcelogin: view.php.');
+        $this->assertTrue(redirector::visitor_login_first($info), 'forcelogin: info.php.');
+        $this->assertFalse(redirector::visitor_login_first(redirector::SCRIPT_ENROL), 'enrol/index.php sends them first.');
+        $this->assertFalse(redirector::visitor_login_first(redirector::SCRIPT_CATEGORY), 'course/index.php logs in first.');
+        $this->assertFalse(redirector::visitor_login_first(''), 'No script of the theme\'s.');
+
+        set_config('forcelogin', 0);
+        $this->assertTrue(redirector::visitor_login_first($view), 'No forcelogin: view.php still sends them.');
+        $this->assertFalse(redirector::visitor_login_first($info), 'No forcelogin: info.php shows them the page.');
+
+        set_config('forcelogin', 1);
+        set_config('autologinguests', 1);
+        $this->assertNotEmpty($CFG->siteguest, 'Precondition: the site has a guest account.');
+        $this->assertFalse(redirector::visitor_login_first($view), 'autologinguests: read as the guest.');
+        $this->assertFalse(redirector::visitor_login_first($info), 'autologinguests: info.php too.');
+
+        set_config('autologinguests', 0);
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertFalse(redirector::visitor_login_first($view), 'Logged in: view.php is decided from the row.');
+        $this->assertFalse(redirector::visitor_login_first($info), 'Logged in: info.php too.');
+        $this->setGuestUser();
+        $this->assertFalse(redirector::visitor_login_first($info), 'The guest account is logged in.');
     }
 
     /**
@@ -1049,7 +1139,11 @@ final class redirector_test extends \advanced_testcase {
         set_config('autologinguests', 0);
         $this->forget();
         $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer(987654, '', ''), 'Control: no auto guest, login.');
-        $this->assertNull(redirector::view_answer((int) $unlisted->id, '', ''), 'Control: and the login page for the unlisted.');
+        $this->assertSame(
+            redirector::ANSWER_LOGIN,
+            redirector::view_answer((int) $unlisted->id, '', ''),
+            'No auto guest: the login page for the unlisted one too.'
+        );
     }
 
     /**
@@ -1078,11 +1172,12 @@ final class redirector_test extends \advanced_testcase {
         $this->setUser(null);
         $this->forget();
         $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer(0, '', 'ILIST'), 'The visitor: missing too.');
-        $this->assertNull(redirector::view_answer((int) $listed->id, '', ''), 'Control: by id it is one course.');
+        $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer((int) $listed->id, '', ''), 'The visitor: one course too.');
     }
 
     /**
-     * Without the predicate class nothing is decided, and the site course is never ghosted.
+     * Without the predicate class nothing is ghosted, and the site course is never ghosted; a visitor core sends to the
+     * login page gets it whatever the predicate, as core would send them.
      *
      * The controls: the real predicate ghosts the same missing id, and a missing id next to the site course is ghosted.
      *
@@ -1101,7 +1196,11 @@ final class redirector_test extends \advanced_testcase {
         $this->assertNull(redirector::view_answer((int) $unlisted->id, '', '', 'no_such_predicate_class'), 'Fails open: unlisted.');
         $this->setUser(null);
         set_config('autologinguests', 0);
-        $this->assertNull(redirector::view_answer(987654, '', '', 'no_such_predicate_class'), 'Fails open: the visitor.');
+        $this->assertSame(
+            redirector::ANSWER_LOGIN,
+            redirector::view_answer(987654, '', '', 'no_such_predicate_class'),
+            'The visitor gets core\'s login page before the predicate is asked.'
+        );
 
         $this->setUser($this->getDataGenerator()->create_user());
         $this->forget();

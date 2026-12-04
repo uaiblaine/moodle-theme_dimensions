@@ -48,7 +48,8 @@ use theme_dimensions\local\landing\redirector;
  *   forwarded to the landing page;
  * - /course/view.php: every request, by `name`, `idnumber` or `id` as core reads them, is answered by
  *   {@see redirector::view_answer()}: a missing course and a withheld one go to the ghost page, and a
- *   visitor core sends to the login page gets that page for a missing course as for an existing one;
+ *   visitor core sends to the login page gets that page here, before core reads the course or its `sectionid`
+ *   ({@see redirector::visitor_login_first()}, which /course/info.php asks too);
  * - /course/index.php?categoryid=N: a visitor is forwarded to the public page of a category the
  *   site serves anonymously; anybody else core would show the page to (the guest account, and a
  *   visitor where core does not send them to the login page) is ghosted over an unlisted
@@ -191,6 +192,12 @@ class after_config {
         }
         if ($script !== redirector::SCRIPT_ENROL && $script !== redirector::SCRIPT_INFO) {
             return;
+        }
+        if (redirector::visitor_login_first($script)) {
+            // Core's info.php reads the course, and errs on a missing one, before its require_login(): the login page
+            // first, so a missing course gets the page an existing one gets. It returns only when an auth plugin
+            // logged the visitor in, who is then decided below as a logged-in one.
+            require_login();
         }
 
         // Decide inside the try and redirect outside it, as in the category branch above.

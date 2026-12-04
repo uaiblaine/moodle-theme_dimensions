@@ -1476,7 +1476,9 @@ facts the code rests on.
   course answered a data error and an existing one a login page or a redirect to `enrol/index.php?id=N`, which also
   names the id behind a shortname. A missing or ambiguous (two rows) course gets the ghost page, a withheld one too;
   a visitor core sends to the login page (`login_answers()`: `autologinguests` off or no `siteguest`, forcelogin
-  irrelevant here) gets `require_login()` for a missing course, so the page is the one an existing course gets. A
+  irrelevant here) gets `require_login()` from the hook for EVERY address, before any row is read: core also reads
+  `sectionid` with MUST_EXIST before its own `require_login($course)`, so handing an existing course to core answered a
+  data error for a foreign section where a missing course got the login page (the second audit of 2026-12-03, N1). A
   visitor with `autologinguests` is read as the guest whatever forcelogin says (`core_reader()`). One two-row lookup
   plus the memoised predicate; the row is handed to `core_withholds()`. The site course is core's.
 - **`templates/core_course/category_actionbar.mustache` overrides core's to drop the category
