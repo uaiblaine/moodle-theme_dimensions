@@ -184,7 +184,10 @@ class calendar_block_month implements renderable, templatable {
             'today' => $this->today,
             'firstday' => $this->firstday,
             'pageurl' => page::url()->out(false),
-            'state' => json_encode($this->state->to_array(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'state' => json_encode(
+                $this->state->to_array(),
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            ),
         ];
     }
 }

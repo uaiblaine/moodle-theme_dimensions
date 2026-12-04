@@ -133,6 +133,7 @@ final class choice_test extends \advanced_testcase {
      * The form offers the competencies linked to the courses given, named with their framework, and only those.
      */
     public function test_the_form_offers_the_linked_competencies(): void {
+        global $DB;
         $course = $this->course(['FW1/B', 'FW2/A']);
         $step = $this->course(['FW1/A']);
         $this->course(['FW1/A', 'FW1/B']);
@@ -147,6 +148,10 @@ final class choice_test extends \advanced_testcase {
 
         $this->assertCount(3, choice::linked([(int) $course->id, (int) $step->id]), 'A trail offers its steps\' too.');
         $this->assertSame([], choice::linked([]));
+
+        // A hidden framework's competency is not offered: it would be stored and then resolve as missing.
+        $DB->set_field('competency_framework', 'visible', 0, ['idnumber' => 'FW2']);
+        $this->assertSame([$this->comps['FW1/B']], array_keys(choice::linked([(int) $course->id])), 'Only the visible framework.');
 
         set_config('enabled', 0, 'core_competency');
         $this->assertSame([], choice::linked([(int) $course->id]), 'Nothing while competencies are off.');

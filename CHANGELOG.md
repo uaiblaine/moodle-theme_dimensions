@@ -5,6 +5,15 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Hidden things no longer answer differently from missing ones, and a few edges are tightened** (2026100669). The
+  "related courses" shortcode treats a hidden competency framework exactly as one that does not exist, and the course
+  form no longer offers its competencies. A category that Moodle hides from a reader now gets the "not available"
+  page, as a missing one does, instead of Moodle's own refusal. A share picture that is a vector file is never decoded
+  for the preview image: the course image stands in. The preview image and the category's files are sent with
+  `nosniff`. The calendar's trail view reads at most twenty pages of trail courses and says there are more when it
+  stops there; its links refuse an address that leaves the site without naming its own scheme (`//`, a backslash); and
+  a name that is not valid text no longer empties the calendar's, the showcase's or the class report's data, nor loses
+  the calendar's remembered view.
 - **Settings import and undo: a delegated administrator can no longer reach what they could not export** (2026100668).
   Previewing or applying an undo snapshot now asks the same question as downloading it: a user who may not see a
   category's branding, or a cohort or category a menu or flavour is restricted by, is refused the snapshot whatever

@@ -82,6 +82,9 @@ final class trails {
     /** @var int The most trail courses one answer reads; past it, the answer says it was truncated. */
     public const CAP = 100;
 
+    /** @var int The most pages of candidates one answer reads; past it, the answer says it was truncated. */
+    public const MAX_PAGES = 20;
+
     /** @var int The most months one answer covers: the batch the view asks by months ({@see window::MAX_MONTHS}). */
     public const MONTHS = window::MAX_MONTHS;
 
@@ -114,9 +117,18 @@ final class trails {
      * @param int $trailid One trail to keep, 0 for every trail.
      * @param bool $mine Whether only the trails the viewer is enrolled in are kept.
      * @param int $now The moment a step's end is judged passed from.
+     * @param int $maxpages The most pages of candidates to read, so a site of many trail courses the account is not shown
+     *     costs a bounded number of statements; tests pass a small one.
      * @return array ['from', 'to', 'truncated', 'options', 'trails', 'categories'].
      */
-    public static function answer(window $window, scope $scope, int $trailid, bool $mine, int $now): array {
+    public static function answer(
+        window $window,
+        scope $scope,
+        int $trailid,
+        bool $mine,
+        int $now,
+        int $maxpages = self::MAX_PAGES
+    ): array {
         global $USER;
 
         $answer = [
@@ -150,12 +162,16 @@ final class trails {
         $enrolments = null;
         $courses = [];
         $offset = 0;
+        $pages = 0;
         do {
             $rows = self::candidates($scope->tree, (int) $field->get('id'), $offset);
             $courses += self::kept($rows, $root, $enrolments);
             $offset += self::CAP;
-        } while (count($rows) === self::CAP && count($courses) <= self::CAP);
-        $answer['truncated'] = count($courses) > self::CAP;
+            $pages++;
+            $more = count($rows) === self::CAP && count($courses) <= self::CAP;
+        } while ($more && $pages < $maxpages);
+        // Stopping on the page ceiling with candidates left unread is as much "more" as passing the cap.
+        $answer['truncated'] = count($courses) > self::CAP || ($more && $pages >= $maxpages);
         $courses = array_slice($courses, 0, self::CAP, true);
         if (!$courses) {
             return $answer;

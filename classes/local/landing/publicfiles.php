@@ -341,6 +341,11 @@ final class publicfiles {
      */
     public static function derivative(\stored_file $file, int $maxpixels = self::MAX_SOURCE_PIXELS): ?string {
         global $CFG;
+        // Only a raster file reaches the decoder: core sizes a vector file from its viewBox, so it would pass the pixel gate.
+        // Asked before the cache, because the cache is keyed by content and a file of another name shares it.
+        if (!in_array($file->get_mimetype(), self::RASTER_TYPES, true)) {
+            return null;
+        }
         require_once($CFG->libdir . '/filelib.php');
 
         $directory = make_localcache_directory(self::COMPONENT . '/' . self::AREA_OGIMAGE);
@@ -647,6 +652,8 @@ final class publicfiles {
         }
         \core\session\manager::write_close();
         $options = ['cacheability' => 'private'];
+        // The served type is the one the code names; a browser must not second-guess it from the bytes.
+        header('X-Content-Type-Options: nosniff');
         if ($filearea === self::AREA_OGIMAGE) {
             $path = self::derivative($file);
             if ($path === null) {

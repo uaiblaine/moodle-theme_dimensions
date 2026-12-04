@@ -447,6 +447,21 @@ final class finder_test extends \advanced_testcase {
     }
 
     /**
+     * A hidden framework answers as a missing one: its idnumber is not a probe for what the site keeps unlisted.
+     */
+    public function test_resolve_answers_a_hidden_framework_as_a_missing_one(): void {
+        $hidden = self::competencies()->create_framework(['idnumber' => 'FWH', 'visible' => 0]);
+        self::competencies()->create_competency(['competencyframeworkid' => $hidden->get('id'), 'idnumber' => 'H']);
+
+        $this->assertSame(['ids' => [], 'missing' => ['H']], finder::resolve('FWH', ['H']));
+        $this->assertSame(
+            ['ids' => [$this->comps['a']], 'missing' => []],
+            finder::resolve('FW1', ['A']),
+            'Control: a visible framework resolves.'
+        );
+    }
+
+    /**
      * With competencies disabled there is nothing related, whatever is linked.
      */
     public function test_nothing_is_related_while_competencies_are_off(): void {

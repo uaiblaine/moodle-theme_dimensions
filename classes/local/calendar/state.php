@@ -316,7 +316,10 @@ final class state {
             unset_user_preference(self::PREFERENCE);
             return;
         }
-        set_user_preference(self::PREFERENCE, json_encode($this->to_array(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        set_user_preference(self::PREFERENCE, json_encode(
+            $this->to_array(),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+        ));
     }
 
     /**

@@ -263,7 +263,10 @@ class class_report_view implements renderable, templatable {
             'nocompetencynotice' => $this->moduleid > 0
                 ? get_string('competency_classreport_nocompetencymodule', 'theme_dimensions')
                 : get_string('competency_classreport_nocompetency', 'theme_dimensions'),
-            'props' => json_encode($this->props(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_UNESCAPED_UNICODE),
+            'props' => json_encode(
+                $this->props(),
+                JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            ),
             'tableurl' => $this->table_url()->out(false),
             'noscript' => $this->report->output(),
         ];

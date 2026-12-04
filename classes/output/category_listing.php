@@ -332,7 +332,7 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                 'psort' => $this->criteria->psort,
                 'view' => $this->view,
                 'canpersist' => isloggedin() && !isguestuser(),
-            ]),
+            ], JSON_INVALID_UTF8_SUBSTITUTE),
         ];
     }
 
@@ -1070,7 +1070,7 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                 'filters' => (object) [],
                 'view' => category_toolbar::VIEW_CARDS,
                 'canpersist' => false,
-            ]),
+            ], JSON_INVALID_UTF8_SUBSTITUTE),
         ];
     }
 

@@ -768,7 +768,7 @@ class calendar_page implements renderable, templatable {
             'trailsempty' => empty($traillist),
             'trailstruncated' => !empty($this->trails['truncated']),
             'component' => self::COMPONENT,
-            'props' => json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'props' => json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
             'exporturl' => editing::export_url(),
         ];
     }
@@ -791,7 +791,7 @@ class calendar_page implements renderable, templatable {
             'agenda' => $agenda,
             'agendaempty' => empty($agenda),
             'component' => self::COMPONENT_PUBLIC,
-            'props' => json_encode($this->props(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'props' => json_encode($this->props(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
         ];
     }
 }
