@@ -650,7 +650,9 @@ final class records_test extends \advanced_testcase {
 
     /**
      * A selection of one half of a swap leaves the snippets in distinct, gapless positions: two never share a sortorder
-     * (Boost Union's overview sorts on it), whichever rows the reader ticks.
+     * (Boost Union's overview sorts on it), whichever rows the reader ticks. The ticked row lands where the preview put
+     * it, and so is reported applied (the third review of 2026-12-04, R2: it was renumbered away and reported not
+     * applied); the row left out takes the position it freed.
      *
      * @return void
      */
@@ -664,7 +666,8 @@ final class records_test extends \advanced_testcase {
             ['source' => 'theme_boost_union', 'name' => $first->name, 'enabled' => 1, 'sortorder' => 20],
             ['source' => 'theme_boost_union', 'name' => $second->name, 'enabled' => 1, 'sortorder' => 10],
         ]]));
-        $this->apply(source::draft($draft), [records::key(self::SNIPPETS, 0)]);
+        $key = records::key(self::SNIPPETS, 0);
+        $result = $this->apply(source::draft($draft), [$key]);
 
         $orders = array_map('intval', $DB->get_fieldset_select(self::SNIPPETS, 'sortorder', '1 = 1', [], 'sortorder'));
         sort($orders);
@@ -674,6 +677,10 @@ final class records_test extends \advanced_testcase {
             (string) $DB->get_field(self::SNIPPETS, 'enabled', ['id' => $first->id]),
             'Control: the ticked row was written.'
         );
+        $this->assertSame(2, (int) $DB->get_field(self::SNIPPETS, 'sortorder', ['id' => $first->id]), 'Where the preview put it.');
+        $this->assertSame(1, (int) $DB->get_field(self::SNIPPETS, 'sortorder', ['id' => $second->id]), 'The rank it freed.');
+        $this->assertSame(result::APPLIED, $result->rows[$key]['outcome'], 'The read back finds what was written.');
+        $this->assertSame(1, $result->applied);
     }
 
     /**
