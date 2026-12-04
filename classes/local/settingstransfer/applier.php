@@ -70,14 +70,32 @@ final class applier {
     }
 
     /**
+     * Refuse a snapshot the user may not download, whatever door reads it.
+     *
+     * A snapshot keeps the real keys and every row of the tables it touched, so the preview and the apply of one show
+     * and bind what its download would hand over: they ask the download's rule, here, and not the entry script.
+     *
+     * @param source $source The file.
+     * @return void
+     * @throws refused When the snapshot does not exist, or holds what the user could not have exported.
+     */
+    private static function require_readable(source $source): void {
+        if ($source->kind() === source::SNAPSHOT) {
+            snapshots::require_download($source->file());
+        }
+    }
+
+    /**
      * What an import of a file would change, for the preview. Writes nothing.
      *
      * @param source $source The file.
      * @return plan The plan.
-     * @throws refused When the source is not the user's or the file is refused whole.
+     * @throws refused When the source is not the user's, the snapshot may not be downloaded by them or the file is refused
+     *         whole.
      */
     public static function preview(source $source): plan {
         self::require_access();
+        self::require_readable($source);
         $package = package::open($source);
         try {
             return plan::build($package->parsed(), catalogue::for_user(), $package, $source->kind() === source::SNAPSHOT);
@@ -98,8 +116,8 @@ final class applier {
      * @return result What was applied, what was not and why.
      * @throws \moodle_exception Without the session key.
      * @throws \required_capability_exception Without the capability.
-     * @throws refused When the source is not the user's, the file is refused whole, another import holds the lock, or
-     *         the snapshot cannot be written.
+     * @throws refused When the source is not the user's, the snapshot may not be downloaded by them, the file is refused
+     *         whole, another import holds the lock, or the snapshot cannot be written.
      */
     public static function apply(source $source, array $keys): result {
         global $CFG;
@@ -107,6 +125,7 @@ final class applier {
         require_once($CFG->libdir . '/adminlib.php');
         require_sesskey();
         self::require_access();
+        self::require_readable($source);
         $ticked = array_fill_keys(array_map('strval', array_filter($keys, 'is_scalar')), true);
         $package = package::open($source);
         try {
@@ -205,52 +224,57 @@ final class applier {
         $recordrows = array_filter($write, fn(array $row) => $row['record']);
         $write = array_diff_key($write, $recordrows);
         $data = [];
-        foreach ($write as $key => $row) {
-            $setting = $catalogue->entry($key)['setting'];
-            if (!$row['files']) {
-                $data[$setting->get_full_name()] = catalogue::form_value($setting, (string) $row['new']);
-                continue;
+        $drafts = [];
+        try {
+            foreach ($write as $key => $row) {
+                $setting = $catalogue->entry($key)['setting'];
+                if (!$row['files']) {
+                    $data[$setting->get_full_name()] = catalogue::form_value($setting, (string) $row['new']);
+                    continue;
+                }
+                $draftid = filesetting::draft($row['entries'], $package);
+                if ($draftid === null) {
+                    $reason = get_string('settingstransfer_reason_entrymismatch', 'theme_dimensions');
+                    $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
+                    unset($write[$key]);
+                    continue;
+                }
+                $drafts[] = $draftid;
+                $data[$setting->get_full_name()] = $draftid;
             }
-            $draftid = filesetting::draft($row['entries'], $package);
-            if ($draftid === null) {
-                $reason = get_string('settingstransfer_reason_entrymismatch', 'theme_dimensions');
-                $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
-                unset($write[$key]);
-                continue;
-            }
-            $data[$setting->get_full_name()] = $draftid;
-        }
-        $root = admin_get_root();
-        $found = admin_find_write_settings($root, $data);
+            $root = admin_get_root();
+            $found = admin_find_write_settings($root, $data);
 
-        foreach ($write as $key => $row) {
-            $setting = $catalogue->entry($key)['setting'];
-            $fullname = $setting->get_full_name();
-            if (!isset($found[$fullname])) {
-                $reason = self::status_reason(['status' => plan::NOTALLOWED]);
-                $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
-                continue;
+            foreach ($write as $key => $row) {
+                $setting = $catalogue->entry($key)['setting'];
+                $fullname = $setting->get_full_name();
+                if (!isset($found[$fullname])) {
+                    $reason = self::status_reason(['status' => plan::NOTALLOWED]);
+                    $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
+                    continue;
+                }
+                $setting = $found[$fullname];
+                try {
+                    // Core's own reader of a stored value it cannot parse (a duration that is not a number, written by
+                    // admin/cli/cfg.php) throws; the value is being replaced, so it only stops being the callback's original.
+                    $original = $setting->get_setting();
+                } catch (\TypeError | \ValueError $e) {
+                    $original = null;
+                }
+                $error = $setting->write_setting($data[$fullname]);
+                $setting->post_write_settings($original);
+                if ($error !== '') {
+                    $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, (string) $error);
+                } else if (!self::reads_back($setting, $row)) {
+                    $reason = get_string('settingstransfer_reason_readback', 'theme_dimensions');
+                    $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
+                } else {
+                    $result->add($key, $row['title'], $row['group'], result::APPLIED);
+                }
             }
-            $setting = $found[$fullname];
-            try {
-                // Core's own reader of a stored value it cannot parse (a duration that is not a number, written by
-                // admin/cli/cfg.php) throws; the value is being replaced, so it only stops being the callback's original.
-                $original = $setting->get_setting();
-            } catch (\TypeError | \ValueError $e) {
-                $original = null;
-            }
-            $error = $setting->write_setting($data[$fullname]);
-            $setting->post_write_settings($original);
-            if ($row['files']) {
-                filesetting::forget_draft((int) $data[$fullname]);
-            }
-            if ($error !== '') {
-                $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, (string) $error);
-            } else if (!self::reads_back($setting, $row)) {
-                $reason = get_string('settingstransfer_reason_readback', 'theme_dimensions');
-                $result->add($key, $row['title'], $row['group'], result::NOTAPPLIED, $reason);
-            } else {
-                $result->add($key, $row['title'], $row['group'], result::APPLIED);
+        } finally {
+            foreach ($drafts as $draftid) {
+                filesetting::forget_draft($draftid);
             }
         }
 

@@ -1,2 +1,2 @@
-# Leave a missing course to core for a visitor sent to the login page: the data error then tells it from an existing one.
-s/return \$found \? null : self::ANSWER_LOGIN;/return null;/;
+# Leave the visitor core sends to the login page to core: core's course and section lookups then answer before its login page.
+s/sends this visitor to the login page for any course; it runs after core's\n(\s*)\/\/ course and section lookups, which would answer before it.\n(\s*)return self::ANSWER_LOGIN;/sends this visitor to the login page for any course; it runs after core's\n$1\/\/ course and section lookups, which would answer before it.\n$2return null;/;

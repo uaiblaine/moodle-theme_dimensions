@@ -236,6 +236,31 @@ final class snippets extends table {
     }
 
     /**
+     * Number the snippets one to the last by (sortorder, id), as Boost Union's cleanup_snippets() does, so a selection
+     * that wrote only part of the file's order leaves no two on one position.
+     *
+     * The file's positions were computed from the whole file and written row by row for the rows ticked; a row left out
+     * keeps its old one, and two can meet. Renumbering runs once, after the last row, in one transaction.
+     *
+     * @param array $rows The plan's rows written.
+     * @return void
+     */
+    public function finish(array $rows): void {
+        global $DB;
+
+        $transaction = $DB->start_delegated_transaction();
+        $position = 1;
+        foreach ($DB->get_records(self::name(), null, 'sortorder ASC, id ASC', 'id, sortorder') as $row) {
+            if ((int) $row->sortorder !== $position) {
+                $DB->set_field(self::name(), 'sortorder', $position, ['id' => $row->id]);
+            }
+            $position++;
+        }
+        $transaction->allow_commit();
+        $this->rows = null;
+    }
+
+    /**
      * Snippets are Boost Union's catalogue of files: a restore never deletes one.
      *
      * @return bool

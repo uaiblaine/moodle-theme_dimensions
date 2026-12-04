@@ -191,7 +191,7 @@ final class format {
         $parsed = [];
         $count = 0;
         foreach ($components as $component => $part) {
-            if (!is_string($component) || !is_array($part) || !is_array($part['settings'] ?? null)) {
+            if (!is_string($component) || $component === records::KEY || !is_array($part) || !is_array($part['settings'] ?? null)) {
                 throw new refused('settingstransfer_err_malformed');
             }
             $count += count($part['settings']);
@@ -225,7 +225,7 @@ final class format {
         }
         $parsed = [];
         foreach ($files as $key => $entries) {
-            if (!is_string($key)) {
+            if (!is_string($key) || str_starts_with($key, records::KEY . '/')) {
                 throw new refused('settingstransfer_err_malformed');
             }
             $parsed[$key] = self::parse_entries($entries, $count, $paths);

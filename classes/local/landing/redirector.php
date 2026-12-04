@@ -71,6 +71,9 @@ final class redirector {
     /** @var string Core's course page, as {@see script()} spells it. */
     public const SCRIPT_VIEW = '/course/view.php';
 
+    /** @var string Core's page of one course section, as {@see script()} spells it. */
+    public const SCRIPT_SECTION = '/course/section.php';
+
     /** @var string {@see view_answer()}: send the request to the ghost page. */
     public const ANSWER_GHOST = 'ghost';
 
@@ -148,7 +151,7 @@ final class redirector {
      * forcelogin they show the page to the visitor, and with autologinguests they show it to the guest. A script this
      * class does not know is left to core. /course/view.php calls require_login($course), which logs a visitor in as
      * the guest whenever autologinguests is on (with a site guest), forcelogin or not, and sends them to the login page
-     * otherwise.
+     * otherwise; so does /course/section.php, through the same call.
      *
      * @param string $script The script, normalised by {@see script()}; '' for none.
      * @return bool True when core sends the visitor to the login page.
@@ -156,7 +159,7 @@ final class redirector {
     public static function login_answers(string $script): bool {
         global $CFG;
 
-        if ($script === self::SCRIPT_VIEW) {
+        if ($script === self::SCRIPT_VIEW || $script === self::SCRIPT_SECTION) {
             return empty($CFG->autologinguests) || empty($CFG->siteguest);
         }
         if ($script === self::SCRIPT_INFO || $script === self::SCRIPT_CATEGORY) {
@@ -166,20 +169,41 @@ final class redirector {
     }
 
     /**
+     * Whether the theme must send this visitor to the login page itself, before core reads what the address names.
+     *
+     * Core sends such a visitor to the login page ({@see login_answers()}), but /course/view.php reads the course and
+     * its `sectionid`, /course/info.php the course and /course/section.php the section, each with an error or a "not
+     * found" page for a missing row, BEFORE its require_login(): left to core, a missing course or section answers
+     * otherwise than an existing one, which answers the login page. /enrol/index.php redirects a visitor before its lookup, and
+     * /course/index.php logs one in before it reads the category, so neither is one of these.
+     *
+     * @param string $script The script, normalised by {@see script()}.
+     * @return bool True for a visitor core sends to the login page on a script that reads the address first.
+     */
+    public static function visitor_login_first(string $script): bool {
+        if ($script !== self::SCRIPT_VIEW && $script !== self::SCRIPT_INFO && $script !== self::SCRIPT_SECTION) {
+            return false;
+        }
+        return !isloggedin() && self::login_answers($script);
+    }
+
+    /**
      * What /course/view.php must answer, decided before core's own lookup tells a missing course from a withheld one.
      *
      * Core reads `name` (shortname), else `idnumber`, else `id`, each by truthiness, and looks the course up with
      * MUST_EXIST before require_login(): a missing course answers with a data error and an existing one, an unlisted
-     * course included, with the login page or a redirect to the enrolment page, which tells them apart. The answer here
-     * is the same for both:
-     * - null: leave the request to core (no course named, the site course, the predicate absent, or a visitor core
-     *   sends to the login page and an existing course);
+     * course included, with the login page or a redirect to the enrolment page, which tells them apart. Core also reads
+     * `sectionid` with MUST_EXIST, against the course, before require_login(): so nothing about an existing course may
+     * be left to core for a reader it would still send to the login page. The answer here is the same for both:
+     * - null: leave the request to core (no course named, the site course, the predicate absent, or a course this
+     *   reader may see);
      * - {@see ANSWER_GHOST}: the course is missing, ambiguous (core's MUST_EXIST fails on two rows) or withheld from
      *   this reader, who is logged in or whom require_login() logs in as the guest;
-     * - {@see ANSWER_LOGIN}: a visitor core sends to the login page, and the course is missing: the caller runs
-     *   require_login() so that a missing course gets the very page an existing one gets.
+     * - {@see ANSWER_LOGIN}: a visitor core sends to the login page, whatever the address names: the caller runs
+     *   require_login() before core reads anything, so no course and no section changes the page. Decided before the
+     *   course is read.
      *
-     * The course is read once, two rows at most, and handed to the core checks.
+     * Otherwise the course is read once, two rows at most, and handed to the core checks.
      *
      * @param int $id The `id` parameter, PARAM_INT, 0 when absent.
      * @param string $name The `name` parameter, PARAM_TEXT, '' when absent.
@@ -200,6 +224,11 @@ final class redirector {
             // Core throws unspecifycourseid.
             return null;
         }
+        if (self::visitor_login_first(self::SCRIPT_VIEW)) {
+            // Core's require_login($course) sends this visitor to the login page for any course; it runs after core's
+            // course and section lookups, which would answer before it.
+            return self::ANSWER_LOGIN;
+        }
         $predicate = $predicate ?? \local_unlistedcourses\access::class;
         if (!class_exists($predicate)) {
             // The plugin is a declared dependency, but never fail a page over it.
@@ -208,13 +237,51 @@ final class redirector {
         $rows = $DB->get_records('course', $params, '', 'id, category, visible', 0, 2);
         $found = count($rows) === 1 ? reset($rows) : null;
 
-        if (!isloggedin() && self::login_answers(self::SCRIPT_VIEW)) {
-            return $found ? null : self::ANSWER_LOGIN;
-        }
         if ($found === null) {
             return self::ANSWER_GHOST;
         }
         return self::withholds((int) $found->id, $predicate, $found, self::SCRIPT_VIEW) ? self::ANSWER_GHOST : null;
+    }
+
+    /**
+     * What /course/section.php must answer, decided before core's own lookup tells a missing section from a withheld one.
+     *
+     * Core reads the section by `id` before require_login($course): a missing one answers a "not found" page, and one of
+     * an existing course the login page, a redirect to the enrolment page (with the course's id) or, in a format without
+     * sections, a redirect to the course page (with it too). The answers are {@see view_answer()}'s:
+     * - null: leave the request to core (no section named, a section of the site course, the predicate absent, or a
+     *   course this reader may see);
+     * - {@see ANSWER_GHOST}: the section is missing, or its course is withheld from this reader;
+     * - {@see ANSWER_LOGIN}: a visitor core sends to the login page, decided before any row is read.
+     *
+     * @param int $sectionid The `id` parameter, PARAM_INT, 0 when absent.
+     * @param string|null $predicate The predicate class; tests pass a nonexistent one to pin the fail-open answer.
+     * @return string|null One of the ANSWER_ constants, or null.
+     */
+    public static function section_answer(int $sectionid, ?string $predicate = null): ?string {
+        global $DB;
+
+        if ($sectionid <= 0) {
+            // Core's required_param() refuses it, the same for everybody.
+            return null;
+        }
+        if (self::visitor_login_first(self::SCRIPT_SECTION)) {
+            return self::ANSWER_LOGIN;
+        }
+        $predicate = $predicate ?? \local_unlistedcourses\access::class;
+        if (!class_exists($predicate)) {
+            // The plugin is a declared dependency, but never fail a page over it.
+            return null;
+        }
+        $courseid = $DB->get_field('course_sections', 'course', ['id' => $sectionid]);
+        if ($courseid === false) {
+            return self::ANSWER_GHOST;
+        }
+        $found = $DB->get_record('course', ['id' => (int) $courseid], 'id, category, visible');
+        if (!$found) {
+            return self::ANSWER_GHOST;
+        }
+        return self::withholds((int) $found->id, $predicate, $found, self::SCRIPT_SECTION) ? self::ANSWER_GHOST : null;
     }
 
     /**
@@ -329,7 +396,7 @@ final class redirector {
         if (isloggedin() || empty($CFG->autologinguests) || empty($CFG->siteguest)) {
             return null;
         }
-        if ($script === self::SCRIPT_VIEW || !empty($CFG->forcelogin)) {
+        if ($script === self::SCRIPT_VIEW || $script === self::SCRIPT_SECTION || !empty($CFG->forcelogin)) {
             return (int) $CFG->siteguest;
         }
         return null;

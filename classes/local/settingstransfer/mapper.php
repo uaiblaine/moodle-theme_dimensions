@@ -118,7 +118,7 @@ final class mapper {
      * @return bool False for a key that names nothing here.
      */
     public function names_unseen($key, string $kind): bool {
-        $mapped = $this->map([$key], $kind)['ids'];
+        $mapped = $this->resolve([$key], $kind, false)['ids'];
         if (!$mapped) {
             return false;
         }
@@ -307,13 +307,29 @@ final class mapper {
     }
 
     /**
-     * Map a list of keys with one of the mappers above.
+     * Map a list of keys of a file with one of the mappers above, as an import reads them.
+     *
+     * A cohort or category the current user would not be offered in Boost Union's forms is lost, with the same note a key
+     * that names nothing gets: an upload must neither tell whether an idnumber exists here nor bind a record to what its
+     * user may not see. A key that names two rows, or none, is lost as before.
      *
      * @param array $keys The keys.
      * @param string $kind cohort, role or category.
      * @return array 'ids' => the ids found, as strings (Boost Union's spelling), 'lost' => the keys not found, as text.
      */
     public function map(array $keys, string $kind): array {
+        return $this->resolve($keys, $kind, true);
+    }
+
+    /**
+     * Map a list of keys, with or without leaving out what the current user could not see.
+     *
+     * @param array $keys The keys.
+     * @param string $kind cohort, role or category.
+     * @param bool $onlyseen Whether a cohort or category the user would not be offered counts as lost.
+     * @return array 'ids' => the ids found, as strings, 'lost' => the keys not found, as text.
+     */
+    private function resolve(array $keys, string $kind, bool $onlyseen): array {
         $ids = [];
         $lost = [];
         foreach ($keys as $key) {
@@ -322,6 +338,9 @@ final class mapper {
                 'role' => is_string($key) ? $this->role($key) : null,
                 default => $this->category($key),
             };
+            if ($id !== null && $onlyseen && $this->unseen($id, $kind)) {
+                $id = null;
+            }
             if ($id === null) {
                 $lost[] = self::describe($key);
             } else {
@@ -332,6 +351,21 @@ final class mapper {
     }
 
     /**
+     * Whether a cohort or category exists and the current user would not be offered it; false for a role.
+     *
+     * @param int $id The id.
+     * @param string $kind cohort, role or category.
+     * @return bool
+     */
+    private function unseen(int $id, string $kind): bool {
+        return match ($kind) {
+            'cohort' => $this->unseen_cohort($id),
+            'category' => $this->unseen_category($id),
+            default => false,
+        };
+    }
+
+    /**
      * Whether keys() writes the token for an id: the export hides, and the user would not be offered it.
      *
      * @param int $id The id.
@@ -339,14 +373,7 @@ final class mapper {
      * @return bool
      */
     private function hides(int $id, string $kind): bool {
-        if (!$this->hideunseen) {
-            return false;
-        }
-        return match ($kind) {
-            'cohort' => $this->unseen_cohort($id),
-            'category' => $this->unseen_category($id),
-            default => false,
-        };
+        return $this->hideunseen && $this->unseen($id, $kind);
     }
 
     /**

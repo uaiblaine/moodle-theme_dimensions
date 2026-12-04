@@ -377,6 +377,61 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
+     * The address of a smart menu item is held to what Boost Union's form accepts, and to what its own code can build a
+     * link from: a script scheme (a control character spelled into it included) and an address `parse_url()` refuses,
+     * which breaks every page carrying the navigation, make the menu invalid and write nothing. A fixed address, a
+     * relative one, one with placeholders and an empty one are the controls.
+     *
+     * @return void
+     */
+    public function test_a_menu_item_address_its_form_refuses_writes_nothing(): void {
+        global $DB;
+
+        $refused = [
+            'javascript:alert(1)',
+            "  JavaScript : alert(1)",
+            "java\nscript:alert(1)",
+            "java\tscript:alert(1)",
+            'vbscript:msgbox(1)',
+            'data:text/html;base64,AAAA',
+            'http:///x',
+            "https://example.com/\x7f",
+        ];
+        $records = [];
+        foreach ($refused as $n => $url) {
+            $records[] = $this->menu('Bad ' . $n, ['items' => [$this->item('I', ['url' => $url])]]);
+        }
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        foreach (array_keys($refused) as $n) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], 'Address ' . $n);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+        $this->assertSame(0, $DB->count_records(self::ITEMS));
+
+        $accepted = [
+            'https://example.com/a?b=c#d',
+            '/course/view.php?id=2',
+            '{courseurl}',
+            '/course/view.php?id={courseid}&sesskey={sesskey}',
+            '{pageurl}#top',
+            'mailto:someone@example.com',
+            '',
+        ];
+        $records = [];
+        foreach ($accepted as $n => $url) {
+            $type = $url === '{courseurl}' || str_contains($url, '{')
+                ? \theme_boost_union\smartmenu_item::TYPESTATICWITHPLACEHOLDERS
+                : \theme_boost_union\smartmenu_item::TYPESTATIC;
+            $records[] = $this->menu('Good ' . $n, ['items' => [$this->item('I' . $n, ['url' => $url, 'type' => $type])]]);
+        }
+        $this->apply_all($this->source($this->file([self::MENUS => $records])));
+        $this->assertSame(count($accepted), $DB->count_records(self::MENUS), 'Control: each accepted address is written.');
+        $this->assertSame(count($accepted), $DB->count_records(self::ITEMS));
+    }
+
+    /**
      * A branding record of the file as the preview of a delegate sees it.
      *
      * @param array $key The category key.
@@ -432,24 +487,34 @@ final class records_hardening_test extends \advanced_testcase {
             $this->branding(['idnumber' => 'second', 'path' => ['Second Path']], ['layout' => 'nonsense']),
             $this->branding($closedkey, ['tagline' => 'Twice']),
             $this->branding($managedkey, ['layout' => 'nonsense']),
+            $this->branding(['idnumber' => 'nosuchtoo', 'path' => ['Lost Too']], ['layout' => 'nonsense']),
         ]]);
         $rows = function (\stdClass $viewer) use ($content): array {
             $this->as($viewer);
             $plan = applier::preview($this->source($content));
             $out = [];
-            foreach (range(0, 5) as $n) {
+            foreach (range(0, 6) as $n) {
                 $out[$n] = $plan->row(records::key(self::BRANDING, $n));
             }
             return $out;
         };
 
         $delegate = $rows($user);
-        $this->assertSame(plan::UNMAPPABLE, $delegate[0]['status']);
+        $this->assertSame(
+            $delegate[0]['status'],
+            $delegate[1]['status'],
+            'A category that does not exist and one the viewer may not manage get one status.'
+        );
         $this->assertSame(plan::NOTALLOWED, $delegate[1]['status']);
-        $this->assertSame(plan::INVALID, $delegate[2]['status'], 'A field of the wrong type.');
-        $this->assertSame(plan::INVALID, $delegate[3]['status'], 'A value the branding refuses.');
-        $this->assertSame(plan::INVALID, $delegate[4]['status'], 'The duplicate.');
-        foreach ([0, 1, 2, 3, 4] as $n) {
+        $this->assertSame($delegate[0]['reason'], $delegate[1]['reason']);
+        // Whatever made a hidden row fail, its status is the one a missing category gets: an invalid record of an existing
+        // category would otherwise answer differently from the same record of a missing one.
+        $this->assertSame(plan::NOTALLOWED, $delegate[2]['status'], 'A field of the wrong type.');
+        $this->assertSame(plan::NOTALLOWED, $delegate[3]['status'], 'A value the branding refuses.');
+        $this->assertSame(plan::NOTALLOWED, $delegate[4]['status'], 'The duplicate.');
+        $this->assertSame($delegate[6]['status'], $delegate[3]['status'], 'The same refused value of a missing category.');
+        $this->assertSame($delegate[6]['reason'], $delegate[3]['reason']);
+        foreach ([0, 1, 2, 3, 4, 6] as $n) {
             $this->assertSame('', $delegate[$n]['title'], 'Record ' . $n . ' names nothing.');
             $this->assertStringNotContainsString('Path', json_encode($delegate[$n]), 'Record ' . $n);
             $this->assertStringNotContainsString('Secret', json_encode($delegate[$n]), 'Record ' . $n);
@@ -464,6 +529,37 @@ final class records_hardening_test extends \advanced_testcase {
         $this->assertSame('Second Path', $system[3]['title']);
         $this->assertSame('Closed Path', $system[4]['title']);
         $this->assertNotSame('', $system[3]['reason']);
+    }
+
+    /**
+     * A setting's plan row and a record's plan row live in one map, so no document may name a component or a file key
+     * that spells a record's key: `records` as a component, or a file setting under `records/`. Both are refused whole,
+     * as a malformed document, beside a document that names neither.
+     *
+     * @return void
+     */
+    public function test_a_manifest_cannot_name_a_key_a_record_row_uses(): void {
+        $base = [
+            'format' => format::FORMAT,
+            'formatversion' => format::VERSION,
+            'components' => new \stdClass(),
+            'files' => new \stdClass(),
+            'records' => new \stdClass(),
+        ];
+        $component = ['records' => ['version' => 1, 'settings' => ['theme_boost_union_menus/0' => 'x']]];
+        $files = ['records/theme_boost_union_menus/0' => []];
+        foreach ([['components', $component], ['files', $files]] as [$field, $value]) {
+            try {
+                format::parse(json_encode(array_merge($base, [$field => $value])));
+                $this->fail('A document naming ' . key($value) . ' must be refused.');
+            } catch (refused $e) {
+                $this->assertSame('settingstransfer_err_malformed', $e->errorcode);
+            }
+        }
+        $fine = ['theme_boost_union' => ['version' => 1, 'settings' => ['sitecolor' => '#123456']]];
+        $ordinary = array_merge($base, ['components' => $fine, 'files' => ['theme_boost_union/logo' => []]]);
+        $parsed = format::parse(json_encode($ordinary));
+        $this->assertArrayHasKey('theme_boost_union', $parsed['components'], 'Control: ordinary keys parse.');
     }
 
     /**
