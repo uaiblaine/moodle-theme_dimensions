@@ -175,6 +175,21 @@ final class menus extends table {
     }
 
     /**
+     * Whether a value stays inside a double-quoted attribute it is printed into raw, and decodes to itself there.
+     *
+     * Refused: a quote, an angle bracket or a backtick, which leave the attribute; a control character, which lets a
+     * browser read "java\nscript:" as a scheme; and a character reference (`&#106;`, `&colon;`), which the browser
+     * decodes in the attribute after every check here has read the raw text. An `&` that starts no reference, as
+     * between the parameters of a query string, is kept.
+     *
+     * @param string $value The value.
+     * @return bool
+     */
+    private static function attribute_safe(string $value): bool {
+        return !preg_match('/[\x00-\x1f\x7f"\'<>\x60]|&#|&[A-Za-z][A-Za-z0-9]*;/', $value);
+    }
+
+    /**
      * A CSS class list as Boost Union prints it into a class attribute: letters, digits, '-', '_' and spaces.
      *
      * Boost Union's form takes any PARAM_TEXT; the import takes a class list and nothing else, so a file cannot carry
@@ -183,7 +198,7 @@ final class menus extends table {
      * @return \Closure The rule.
      */
     private static function class_list(): \Closure {
-        return static fn($value): bool => is_string($value) && preg_match('/^[A-Za-z0-9_ -]*$/', $value) === 1;
+        return static fn($value): bool => is_string($value) && preg_match('/^[A-Za-z0-9_ -]*\z/', $value) === 1;
     }
 
     /**
@@ -220,9 +235,8 @@ final class menus extends table {
         // An address is an allowlist: a relative one (placeholders included) or one of the schemes below. \core\url()
         // in Boost Union's navigation code throws on an address parse_url() cannot read, which would break every page
         // that draws the navigation, and it prints the path as given, which the more menu's template puts in an href
-        // with a triple stash between double quotes: a quote, an angle bracket or a backtick would leave the attribute,
-        // a control character would let a browser read "java\nscript:" as a scheme, and so would a blank at either end,
-        // which a browser strips. A blank inside the address stays in the attribute and names no scheme.
+        // with a triple stash between double quotes ({@see attribute_safe()}). A blank at either end is refused too,
+        // since a browser strips it before it reads the scheme; a blank inside stays in the attribute and names none.
         $address = static function ($value): bool {
             if (!is_string($value)) {
                 return false;
@@ -230,15 +244,31 @@ final class menus extends table {
             if ($value === '') {
                 return true;
             }
-            if (trim($value, ' ') !== $value || preg_match('/[\x00-\x1f\x7f"\'<>\x60]/', $value)) {
+            if (trim($value, ' ') !== $value || !self::attribute_safe($value)) {
                 return false;
             }
             $parts = parse_url($value);
             return $parts !== false
                 && (!isset($parts['scheme']) || in_array(strtolower($parts['scheme']), self::SCHEMES, true));
         };
+        // A mail item's addresses as Boost Union's form checks them (each one by validate_email()), and attribute-safe:
+        // build_mailto_href() prints the "to" list into the same href unencoded, and validate_email() takes a quoted
+        // local part, quotes and slashes included.
+        $mail = static function ($value): bool {
+            if (!is_string($value)) {
+                return false;
+            }
+            if ($value === '') {
+                return true;
+            }
+            $list = smartmenu_item::parse_mailto_address_list($value);
+            return self::attribute_safe($value) && $list !== [] && smartmenu_item::validate_mailto_address_list($list);
+        };
         return [
             'url' => $address,
+            'email' => $mail,
+            'email_cc' => $mail,
+            'email_bcc' => $mail,
             'cssclass' => self::class_list(),
             'type' => array_keys(smartmenu_item::get_types()),
             'mode' => array_keys(smartmenu_item::get_mode_options()),

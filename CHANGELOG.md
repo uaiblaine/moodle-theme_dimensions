@@ -9,7 +9,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   addresses or classes** (2026100671). Ticking one snippet of a swap now leaves it where the preview showed it, and the
   one left out takes the position it freed, instead of both being renumbered and the ticked one reported as not
   applied. A smart menu item's address in an imported file is refused when it holds a quote, an angle bracket, a
-  backtick, a control character or a blank at either end, or names a scheme other than http, https, mailto or tel; a
+  backtick, a control character, a character reference such as `&colon;` or a blank at either end, or names a scheme
+  other than http, https, mailto or tel; a mail item's addresses must be valid and hold none of those characters; a
   menu's or an item's CSS classes are refused unless they are letters, digits, `-`, `_` and spaces; and the preview
   marks smart menus as code that reaches every page. The card columns Boost Union 5.3 keeps but no longer reads (card
   size, form and overflow, an item's image text, text position and colours) are no longer imported.
