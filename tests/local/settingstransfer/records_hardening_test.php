@@ -487,12 +487,13 @@ final class records_hardening_test extends \advanced_testcase {
             $this->branding(['idnumber' => 'second', 'path' => ['Second Path']], ['layout' => 'nonsense']),
             $this->branding($closedkey, ['tagline' => 'Twice']),
             $this->branding($managedkey, ['layout' => 'nonsense']),
+            $this->branding(['idnumber' => 'nosuchtoo', 'path' => ['Lost Too']], ['layout' => 'nonsense']),
         ]]);
         $rows = function (\stdClass $viewer) use ($content): array {
             $this->as($viewer);
             $plan = applier::preview($this->source($content));
             $out = [];
-            foreach (range(0, 5) as $n) {
+            foreach (range(0, 6) as $n) {
                 $out[$n] = $plan->row(records::key(self::BRANDING, $n));
             }
             return $out;
@@ -506,10 +507,14 @@ final class records_hardening_test extends \advanced_testcase {
         );
         $this->assertSame(plan::NOTALLOWED, $delegate[1]['status']);
         $this->assertSame($delegate[0]['reason'], $delegate[1]['reason']);
-        $this->assertSame(plan::INVALID, $delegate[2]['status'], 'A field of the wrong type.');
-        $this->assertSame(plan::INVALID, $delegate[3]['status'], 'A value the branding refuses.');
-        $this->assertSame(plan::INVALID, $delegate[4]['status'], 'The duplicate.');
-        foreach ([0, 1, 2, 3, 4] as $n) {
+        // Whatever made a hidden row fail, its status is the one a missing category gets: an invalid record of an existing
+        // category would otherwise answer differently from the same record of a missing one.
+        $this->assertSame(plan::NOTALLOWED, $delegate[2]['status'], 'A field of the wrong type.');
+        $this->assertSame(plan::NOTALLOWED, $delegate[3]['status'], 'A value the branding refuses.');
+        $this->assertSame(plan::NOTALLOWED, $delegate[4]['status'], 'The duplicate.');
+        $this->assertSame($delegate[6]['status'], $delegate[3]['status'], 'The same refused value of a missing category.');
+        $this->assertSame($delegate[6]['reason'], $delegate[3]['reason']);
+        foreach ([0, 1, 2, 3, 4, 6] as $n) {
             $this->assertSame('', $delegate[$n]['title'], 'Record ' . $n . ' names nothing.');
             $this->assertStringNotContainsString('Path', json_encode($delegate[$n]), 'Record ' . $n);
             $this->assertStringNotContainsString('Secret', json_encode($delegate[$n]), 'Record ' . $n);

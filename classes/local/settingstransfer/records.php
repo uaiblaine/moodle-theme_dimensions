@@ -261,7 +261,8 @@ final class records {
 
     /**
      * A row the viewer may not be told about: everything that names or shows the record goes, and so does the difference
-     * between a key that names nothing and one the viewer may not manage (both are not allowed).
+     * between a key that names nothing, a record the viewer may not manage and one that is also invalid (all are not
+     * allowed).
      *
      * @param array $row The row.
      * @param bool $shown Whether the table lets the viewer see the record.
@@ -279,10 +280,9 @@ final class records {
         }
         $row['current'] = null;
         $row['new'] = null;
-        if ($row['status'] === plan::UNMAPPABLE) {
-            // A key that names nothing and one the viewer may not manage must not tell apart.
-            $row['status'] = plan::NOTALLOWED;
-        }
+        // One status whatever stage decided the row: a key that names nothing (unmappable), and a record the viewer
+        // may not manage, valid or not, must not tell apart.
+        $row['status'] = plan::NOTALLOWED;
         return $row;
     }
 
