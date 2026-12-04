@@ -1463,7 +1463,10 @@ facts the code rests on.
   category beside it as the control. `redirector::is_category_ghosted()` is the unit-tested
   half: a missing predicate fails open, the guest account is ghosted like any account, and a
   visitor is ghosted wherever core shows them the page (`redirector::login_answers()`: forcelogin
-  off, or forcelogin with autologinguests). Only a visitor core sends to the login page is spared.
+  off, or forcelogin with autologinguests and a site guest). Only a visitor core sends to the login page is spared.
+  Core's own visibility (a hidden category, the course list capability) is asked of `core_reader()`, the guest for a
+  visitor `require_login()` is about to log in as one: asked as user id 0 under forcelogin, every category is
+  refused (the third review of 2026-12-04, R1).
 - **A course address is decided as core reads it, in `redirector::is_request_ghosted()`**: on
   `/course/info.php` a truthy raw `name` wins and `id` is ignored (`?id=1&name=<unlisted>` once walked
   past the ghost), and `$SCRIPT` is compared lower-cased with repeated slashes collapsed

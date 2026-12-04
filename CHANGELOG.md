@@ -14,6 +14,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   menu's or an item's CSS classes are refused unless they are letters, digits, `-`, `_` and spaces; and the preview
   marks smart menus as code that reaches every page. The card columns Boost Union 5.3 keeps but no longer reads (card
   size, form and overflow, an item's image text, text position and colours) are no longer imported.
+- **A visitor the site logs in as the guest sees the category pages again** (2026100670). On a site with "Force users
+  to log in" and "Auto-login guests" both on, 2026100669 sent every visitor who opened a category of the course index
+  to the "not available" page: the theme asked core whether the category could be seen before core had logged the
+  visitor in as the guest, and core refuses every question about a visitor under forced login. The theme now asks as
+  the guest, as it already did for course addresses. Without a site guest account, such a visitor is sent to the login
+  page by the category page and by the course information page, as core does, instead of being answered as a guest
+  core cannot log them in as.
 - **Hidden things no longer answer differently from missing ones, and a few edges are tightened** (2026100669). The
   "related courses" shortcode treats a hidden competency framework exactly as one that does not exist, and the course
   form no longer offers its competencies. A category that Moodle hides from a reader now gets the "not available"
