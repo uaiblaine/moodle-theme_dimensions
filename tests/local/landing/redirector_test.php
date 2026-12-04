@@ -629,6 +629,61 @@ final class redirector_test extends \advanced_testcase {
     }
 
     /**
+     * A visitor core logs in as the guest on /course/index.php is asked as the guest, and only while a site guest is set.
+     *
+     * Under forcelogin and autologinguests, require_login() makes the visitor the guest before core reads the category,
+     * so after_config must ask core's visibility as the guest: asked as user id 0, accesslib refuses every capability
+     * under forcelogin and every listed category would be ghosted (the third review of 2026-12-04, R1). The refusals:
+     * a hidden category and one whose course list the guest role may not view are ghosted. The controls: a listed
+     * category is not ghosted (only a guest reader answers it); with the site guest missing, require_login() sends the
+     * visitor to the login page, so not even an unlisted category is ghosted, against the same category ghosted while
+     * the site guest is set.
+     *
+     * Guards is_category_ghosted()'s reader and login_answers()'s site guest term for index.php and info.php.
+     *
+     * @return void
+     */
+    public function test_a_visitor_core_logs_in_as_the_guest_is_asked_as_the_guest_on_a_category(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $listed = (int) $generator->create_category()->id;
+        $hidden = (int) $generator->create_category(['visible' => 0])->id;
+        $closed = (int) $generator->create_category()->id;
+        $unlisted = (int) $generator->create_category()->id;
+        $this->set_category_state($unlisted, \local_unlistedcourses\category_discoverability::STATE_UNLISTED);
+        assign_capability(
+            'moodle/category:viewcourselist',
+            CAP_PROHIBIT,
+            (int) $CFG->guestroleid,
+            \core\context\coursecat::instance($closed)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+
+        set_config('forcelogin', 1);
+        set_config('autologinguests', 1);
+        $this->setUser(null);
+        $this->forget();
+        $this->assertFalse(redirector::is_category_ghosted($listed), 'A listed category is shown to the guest it becomes.');
+        $this->assertTrue(redirector::is_category_ghosted($hidden), 'Core hides a hidden category from the guest.');
+        $this->assertTrue(redirector::is_category_ghosted($closed), 'The guest role may not list this one.');
+        $this->assertTrue(redirector::is_category_ghosted($unlisted), 'Control: the unlisted category, with a site guest.');
+        $this->assertFalse(
+            redirector::visitor_login_first(redirector::SCRIPT_INFO),
+            'Control: info.php logs them in as the guest.'
+        );
+
+        set_config('siteguest', '');
+        $this->forget();
+        $this->assertFalse(redirector::is_category_ghosted($unlisted), 'No site guest: the login page answers the visitor.');
+        $this->assertTrue(
+            redirector::visitor_login_first(redirector::SCRIPT_INFO),
+            'No site guest: info.php sends them to log in.'
+        );
+    }
+
+    /**
      * Put a category into a discoverability state, as the administrator, whoever is logged in.
      *
      * @param int $categoryid The category.
