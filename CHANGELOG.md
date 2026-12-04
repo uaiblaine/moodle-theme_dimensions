@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Settings import and undo: a delegated administrator can no longer reach what they could not export** (2026100668).
+  Previewing or applying an undo snapshot now asks the same question as downloading it: a user who may not see a
+  category's branding, or a cohort or category a menu or flavour is restricted by, is refused the snapshot whatever
+  button they use. An uploaded file that names a cohort or category the user could not pick in Boost Union's own
+  forms is read as naming nothing, with the same note as a name that does not exist, so a file can no longer be used to
+  find out which ID numbers exist; the preview of a category's branding says "not allowed" for a category that does not
+  exist and for one the user may not manage alike. A smart menu item whose address is a script link, contains a control
+  character or cannot be read as an address is refused on import instead of breaking the navigation on every page.
+  A file that names a component `records`, or a file setting under `records/`, is refused as malformed. The
+  temporary uploads made while a file setting is written are removed even when the write fails. Applying only some of
+  the snippets of a file's order leaves every snippet on its own position, numbered from one.
 - **A visitor sent to the login page is sent there before anything the address names is looked up** (2026100667). Core's
   course page reads the section an address names, the section page the section itself, and the course information page
   the course, before any of them asks for a login, so a section of another course, a missing section or a missing course

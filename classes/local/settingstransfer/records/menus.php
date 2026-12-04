@@ -197,7 +197,16 @@ final class menus extends table {
      */
     private static function item_vocabulary(): array {
         $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
+        // Boost Union's item form refuses a script scheme, and \core\url() in its navigation code throws on an address
+        // parse_url() cannot read, which would break every page that draws the navigation; a control character would
+        // let a browser read "java\nscript:" as the scheme the form's pattern meant to refuse.
+        $address = static fn($value): bool => is_string($value) && ($value === '' || (
+            !preg_match('/[\x00-\x1f\x7f]/', $value)
+            && !preg_match('/^\s*(javascript|vbscript|data)\s*:/i', $value)
+            && parse_url($value) !== false
+        ));
         return [
+            'url' => $address,
             'type' => array_keys(smartmenu_item::get_types()),
             'mode' => array_keys(smartmenu_item::get_mode_options()),
             'display' => array_keys(smartmenu_item::get_display_options()),
