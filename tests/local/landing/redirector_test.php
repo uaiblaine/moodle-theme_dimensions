@@ -998,6 +998,7 @@ final class redirector_test extends \advanced_testcase {
         $this->setUser(null);
         $this->assertTrue(redirector::visitor_login_first($view), 'forcelogin: view.php.');
         $this->assertTrue(redirector::visitor_login_first($info), 'forcelogin: info.php.');
+        $this->assertTrue(redirector::visitor_login_first(redirector::SCRIPT_SECTION), 'forcelogin: section.php.');
         $this->assertFalse(redirector::visitor_login_first(redirector::SCRIPT_ENROL), 'enrol/index.php sends them first.');
         $this->assertFalse(redirector::visitor_login_first(redirector::SCRIPT_CATEGORY), 'course/index.php logs in first.');
         $this->assertFalse(redirector::visitor_login_first(''), 'No script of the theme\'s.');
@@ -1005,6 +1006,7 @@ final class redirector_test extends \advanced_testcase {
         set_config('forcelogin', 0);
         $this->assertTrue(redirector::visitor_login_first($view), 'No forcelogin: view.php still sends them.');
         $this->assertFalse(redirector::visitor_login_first($info), 'No forcelogin: info.php shows them the page.');
+        $this->assertTrue(redirector::visitor_login_first(redirector::SCRIPT_SECTION), 'No forcelogin: section.php sends them.');
 
         set_config('forcelogin', 1);
         set_config('autologinguests', 1);
@@ -1018,6 +1020,89 @@ final class redirector_test extends \advanced_testcase {
         $this->assertFalse(redirector::visitor_login_first($info), 'Logged in: info.php too.');
         $this->setGuestUser();
         $this->assertFalse(redirector::visitor_login_first($info), 'The guest account is logged in.');
+    }
+
+    /**
+     * course/section.php answers as course/view.php does: a missing section and a section of a course withheld from the
+     * reader get the ghost page, for an account, the guest account and a visitor read as the guest; a visitor core
+     * sends to the login page gets it before any row is read.
+     *
+     * The controls: a section of the listed course, and a section of the site course, are core's.
+     *
+     * Guards section_answer()'s branches and its share of the visitor rule.
+     *
+     * @return void
+     */
+    public function test_a_section_address_answers_as_a_course_address_does(): void {
+        global $DB, $CFG;
+        $this->resetAfterTest();
+        [$listed, $unlisted] = $this->view_courses();
+        $ghost = redirector::ANSWER_GHOST;
+        $section = fn(\stdClass $course): int => (int) $DB->get_field(
+            'course_sections',
+            'id',
+            ['course' => $course->id, 'section' => 0],
+            MUST_EXIST
+        );
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course_sections}') + 1000;
+        $site = (int) $DB->get_field('course_sections', 'id', ['course' => SITEID, 'section' => 1]);
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->forget();
+        $this->assertSame($ghost, redirector::section_answer($missing), 'Student, missing section.');
+        $this->assertSame($ghost, redirector::section_answer($section($unlisted)), 'Student, a section of the unlisted course.');
+        $this->assertNull(redirector::section_answer($section($listed)), 'Control: a section of the listed course.');
+        if ($site) {
+            $this->assertNull(redirector::section_answer($site), 'Control: the site course is core\'s.');
+        }
+        $this->assertNull(redirector::section_answer(0), 'Nothing named: core refuses it.');
+        $this->assertNull(redirector::section_answer($missing, 'no_such_predicate_class'), 'Fails open.');
+
+        $this->setGuestUser();
+        $this->forget();
+        $this->assertSame($ghost, redirector::section_answer($missing), 'Guest, missing section.');
+        $this->assertSame($ghost, redirector::section_answer($section($unlisted)), 'Guest, unlisted.');
+
+        set_config('autologinguests', 1);
+        // Without forcelogin, where only section.php's own rule reads the visitor as the guest.
+        set_config('forcelogin', 0);
+        $this->assertNotEmpty($CFG->siteguest, 'Precondition: the site has a guest account.');
+        $this->setUser(null);
+        $this->forget();
+        $this->assertSame($ghost, redirector::section_answer($section($unlisted)), 'A visitor read as the guest, unlisted.');
+        // A visitor read as themselves holds the not-logged-in role, here one that may list no course; the guest holds the
+        // guest role, which may: so only a reader taken for the guest leaves the listed course to core.
+        set_config('notloggedinroleid', create_role('No course list', 'dimnolistsection', ''));
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->forget();
+        $this->assertNull(redirector::section_answer($section($listed)), 'Control: read as the guest, the listed course.');
+        // The guest is enrolled in a course of a category nobody may list: only the enrolled reader is let through.
+        $generator = $this->getDataGenerator();
+        $closed = $generator->create_category();
+        $incategory = $generator->create_course(['category' => $closed->id]);
+        $generator->enrol_user((int) $CFG->siteguest, $incategory->id, 'student');
+        assign_capability(
+            'moodle/category:viewcourselist',
+            CAP_PROHIBIT,
+            (int) $CFG->defaultuserroleid,
+            \core\context\coursecat::instance((int) $closed->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->forget();
+        $this->assertNull(redirector::section_answer($section($incategory)), 'Control: read as the guest, who is enrolled.');
+
+        $ids = [$missing, $section($listed), $section($unlisted)];
+        set_config('autologinguests', 0);
+        foreach ([0, 1] as $forcelogin) {
+            set_config('forcelogin', $forcelogin);
+            $this->forget();
+            $reads = $DB->perf_get_reads();
+            foreach ($ids as $id) {
+                $this->assertSame(redirector::ANSWER_LOGIN, redirector::section_answer($id), "forcelogin {$forcelogin}: {$id}.");
+            }
+            $this->assertSame($reads, $DB->perf_get_reads(), "forcelogin {$forcelogin}: no statement before the login page.");
+        }
     }
 
     /**
@@ -1172,7 +1257,11 @@ final class redirector_test extends \advanced_testcase {
         $this->setUser(null);
         $this->forget();
         $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer(0, '', 'ILIST'), 'The visitor: missing too.');
-        $this->assertSame(redirector::ANSWER_LOGIN, redirector::view_answer((int) $listed->id, '', ''), 'The visitor: one course too.');
+        $this->assertSame(
+            redirector::ANSWER_LOGIN,
+            redirector::view_answer((int) $listed->id, '', ''),
+            'The visitor: one course too.'
+        );
     }
 
     /**

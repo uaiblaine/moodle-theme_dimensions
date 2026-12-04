@@ -77,7 +77,8 @@ Feature: Unlisted courses and categories are not named to people who cannot reac
     And I should see "This content is not available"
 
   Scenario: A visitor core sends to the login page meets it before anything the address names is read
-    # course/view.php reads the course and its sectionid, and course/info.php the course, before core asks for a login.
+    # course/view.php reads the course and its sectionid, course/section.php the section, and course/info.php the course,
+    # before core asks for a login.
     Given the following config values are set as admin:
       | forcelogin      | 1 |
       | autologinguests | 0 |
@@ -86,6 +87,8 @@ Feature: Unlisted courses and categories are not named to people who cannot reac
     And I visit "/course/view.php?name=OPEN1&sectionid=987654"
     And the url should match "/login/index\.php"
     And I visit "/course/view.php?name=REST1&sectionid=987654"
+    And the url should match "/login/index\.php"
+    And I visit "/course/section.php?id=987654"
     And the url should match "/login/index\.php"
     And I visit "/course/info.php?id=987654"
     And the url should match "/login/index\.php"

@@ -1481,6 +1481,11 @@ facts the code rests on.
   data error for a foreign section where a missing course got the login page (the second audit of 2026-12-03, N1). A
   visitor with `autologinguests` is read as the guest whatever forcelogin says (`core_reader()`). One two-row lookup
   plus the memoised predicate; the row is handed to `core_withholds()`. The site course is core's.
+  `/course/section.php?id=<section>` is decided the same way by `redirector::section_answer()`: core reads the
+  `course_sections` row (a missing one renders a "not found" page with status 200) before `require_login($course)`, so
+  the section's course is read and judged as `view.php`'s, and the visitor rule and the guest reader are `view.php`'s
+  (`require_login($course)` there too). `course/info.php` reads the course before its forcelogin `require_login()`: the
+  hook calls `require_login()` first for that visitor (`visitor_login_first()`).
 - **`templates/core_course/category_actionbar.mustache` overrides core's to drop the category
   selector** (D9: `make_categories_list()` names every category on the site with no capability
   required). A verbatim copy of core's template FAILS the mustache lint: core's own example
