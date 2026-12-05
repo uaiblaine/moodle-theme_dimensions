@@ -9,7 +9,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   preview marks as code a file setting that takes style sheets, scripts, markup, archives or any type (Boost Union's
   uploaded snippets and additional resources) and the snippets table, as it already marked text areas and smart menus.
   The course notice names a hidden category above the course only to who may see hidden categories, and says "a
-  category above this course is hidden" to everybody else. The no-JavaScript focus mode switch asks for a login before
+  category above this course is hidden" to everybody else; an unlisted category that is also hidden is named only to
+  them as well, however else the reader discovers it. The no-JavaScript focus mode switch asks for a login before
   it reads the activity it names, so a visitor meets the same login page for any address. Saving a course writes a
   locked "Competencies for related courses" field only for who may change locked fields, whatever the saved data
   claims. A cover video is an MP4 only when its first bytes are a whole `ftyp` box header (a size that box can have, then
