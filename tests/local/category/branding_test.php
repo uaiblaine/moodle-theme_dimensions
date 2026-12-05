@@ -1272,6 +1272,41 @@ final class branding_test extends \advanced_testcase {
     }
 
     /**
+     * An MP4 signature is a whole ftyp box header: a size that can hold the box, then a brand of four letters, digits or
+     * spaces. The fourth review of 2026-12-04 (B5): four bytes `ftyp` at offset 4 alone admitted text and markup that
+     * spelled them there.
+     *
+     * @param string $header The first twelve bytes.
+     * @param string|null $type The type the header names, or null.
+     * @return void
+     */
+    #[DataProvider('mp4_header_provider')]
+    public function test_an_mp4_signature_is_a_whole_ftyp_box_header(string $header, ?string $type): void {
+        $this->assertSame(substr($header, 4, 4), 'ftyp', 'Precondition: the bytes the old check read.');
+        $this->assertSame($type, branding::video_type_of_header($header));
+    }
+
+    /**
+     * Headers that carry `ftyp` at offset 4, and the type each names.
+     *
+     * @return array
+     */
+    public static function mp4_header_provider(): array {
+        return [
+            'the fixture, isom in a 32-byte box' => ["\x00\x00\x00\x20ftypisom", 'video/mp4'],
+            'QuickTime, a brand with spaces' => ["\x00\x00\x00\x14ftypqt  ", 'video/mp4'],
+            'a 3GP phone file' => ["\x00\x00\x00\x18ftyp3gp4", 'video/mp4'],
+            'markup spelling the bytes' => ["<!--ftypisom", null],
+            'text spelling the bytes' => ["abcdftypisom", null],
+            'a box too small for a brand and a version' => ["\x00\x00\x00\x0cftypisom", null],
+            'a box size off the four-byte grid' => ["\x00\x00\x00\x1dftypisom", null],
+            'a box larger than any ftyp' => ["\x00\x10\x00\x00ftypisom", null],
+            'a brand with markup' => ["\x00\x00\x00\x20ftyp<a> ", null],
+            'a brand with a control byte' => ["\x00\x00\x00\x20ftyp\x00iso", null],
+        ];
+    }
+
+    /**
      * The payload names the cover and the video, and names neither when the bytes are wrong.
      *
      * The hero image is the control in both halves: it is a THIRD area holding a THIRD file, so

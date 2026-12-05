@@ -243,4 +243,44 @@ final class related_choice_test extends \advanced_testcase {
         after_form_submission::callback(new \core_course\hook\after_form_submission((object) $manual, false));
         $this->assertSame([['FW1', 'B']], choice::decode(landingfields::values((int) $course->id)->relatedpairs), 'Control.');
     }
+    /**
+     * A locked pairs field is written only by who may change locked fields: core leaves it out of the form for anybody
+     * else, and the submission asks again whatever data it is handed (the fourth review of 2026-12-04, B9).
+     */
+    public function test_a_locked_pairs_field_is_written_only_by_who_may_change_it(): void {
+        $course = $this->course(['A', 'B']);
+        choice::store((int) $course->id, [['FW1', 'A']]);
+        $stored = landingfields::values((int) $course->id)->relatedpairs;
+        $field = landingfields::get_field(landingfields::SHORTNAME_RELATEDPAIRS);
+        $record = $field->to_record();
+        $config = json_decode($record->configdata, true);
+        $config['locked'] = 1;
+        $record->configdata = json_encode($config);
+        course_handler::create()->save_field_configuration($field, $record);
+        course_handler::reset_caches();
+        landingfields::reset_field_cache();
+
+        $teacher = self::getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $this->assertFalse(
+            course_handler::create()->can_edit(landingfields::get_field(landingfields::SHORTNAME_RELATEDPAIRS), (int) $course->id),
+            'Precondition: the teacher may not change a locked field.'
+        );
+        $manual = [
+            'id' => $course->id,
+            choice::MARKER => 1,
+            self::SELECT => landingfields::RELATED_MANUAL,
+            choice::ELEMENT => [$this->comps['B']],
+        ];
+        after_form_submission::callback(new \core_course\hook\after_form_submission((object) $manual, false));
+        $this->assertSame($stored, landingfields::values((int) $course->id)->relatedpairs, 'The locked choice is kept.');
+
+        $this->setAdminUser();
+        after_form_submission::callback(new \core_course\hook\after_form_submission((object) $manual, false));
+        $this->assertSame(
+            [['FW1', 'B']],
+            choice::decode(landingfields::values((int) $course->id)->relatedpairs),
+            'Control: who may change locked fields writes it.'
+        );
+    }
 }

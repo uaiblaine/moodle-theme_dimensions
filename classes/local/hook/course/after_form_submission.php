@@ -83,6 +83,11 @@ class after_form_submission {
             return;
         }
         $course = get_course((int) $data->id);
+        // Core leaves a locked field out of the form for whoever may not change it; the data handed here is asked again.
+        $field = landingfields::get_field(landingfields::SHORTNAME_RELATEDPAIRS);
+        if (!$field || !\core_course\customfield\course_handler::create()->can_edit($field, (int) $course->id)) {
+            return;
+        }
         $chosen = (array) ($data->{choice::ELEMENT} ?? []);
         choice::store((int) $course->id, choice::pairs($chosen, choice::linked_to_course($course)));
     }

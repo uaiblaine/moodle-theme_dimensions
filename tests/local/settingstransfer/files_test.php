@@ -223,6 +223,59 @@ final class files_test extends \advanced_testcase {
     }
 
     /**
+     * A file setting whose area takes code is marked as code on its row, as a text area is (the fourth review of
+     * 2026-12-04, F1): Boost Union compiles uploaded snippets into every page and serves additional resources of any type.
+     *
+     * @return void
+     */
+    public function test_a_file_setting_that_takes_code_is_marked_as_code(): void {
+        $catalogue = catalogue::for_user();
+        $this->assertTrue($catalogue->entry(self::SNIPPETS)['code'], 'Uploaded snippets take SCSS and archives of it.');
+        $this->assertTrue($catalogue->entry(self::RESOURCES)['code'], 'Additional resources take any type of file.');
+        $this->assertFalse($catalogue->entry(self::LOGO)['code'], 'Control: a logo takes web images only.');
+        // Boost Union registers the font types only where config.php does not set customfiletypes, and never under PHPUnit;
+        // without them its fonts setting takes any file, which is code.
+        $this->assertTrue($catalogue->entry('theme_boost_union/customfonts')['code'], 'Unregistered fonts take any file.');
+    }
+
+    /**
+     * Which accepted types make a stored file setting code: no restriction, a style sheet, a script, markup or an archive.
+     *
+     * @param mixed $types The setting's accepted_types option; null leaves core's default.
+     * @param bool $code Whether the setting is code.
+     * @return void
+     */
+    #[DataProvider('accepted_types_provider')]
+    public function test_which_accepted_types_are_code($types, bool $code): void {
+        $options = ($types === null) ? [] : ['accepted_types' => $types];
+        $setting = new \core_admin\setting\setting\configstoredfile('theme_dimensions/probe', 'Probe', '', 'probe', 0, $options);
+        $this->assertSame($code, filesetting::carries_code($setting));
+    }
+
+    /**
+     * Accepted types and whether they are code.
+     *
+     * @return array
+     */
+    public static function accepted_types_provider(): array {
+        return [
+            'core default' => [null, true],
+            'star' => ['*', true],
+            'star in a list' => [['web_image', '*'], true],
+            'empty list' => [[], true],
+            'scss, not a registered type' => [['.png', '.scss'], true],
+            'upper case' => [['.CSS'], true],
+            'zip' => [['.zip'], true],
+            'web file group' => [['web_file'], true],
+            'javascript' => ['.js', true],
+            'web images' => ['web_image', false],
+            'web images in a list' => [['web_image'], false],
+            'fonts' => [['.eot', '.otf', '.svg', '.ttf', '.woff', '.woff2'], false],
+            'a document' => [['.pdf'], false],
+        ];
+    }
+
+    /**
      * The export carries the files of the stored file settings; an import of it puts them back, the first path too.
      *
      * @return void

@@ -641,6 +641,11 @@ final class records_test extends \advanced_testcase {
             ['source' => 'theme_boost_union', 'name' => $first->name, 'enabled' => 1, 'sortorder' => 20],
             ['source' => 'theme_boost_union', 'name' => $second->name, 'enabled' => 0, 'sortorder' => 10],
         ]]));
+        $plan = applier::preview(source::draft($draft));
+        $this->assertTrue(
+            $plan->row(records::key(self::SNIPPETS, 0))['code'],
+            'Enabling a snippet compiles its SCSS into every page: the preview marks it as code.'
+        );
         $this->apply_all(source::draft($draft));
         $now = $DB->get_records_list(self::SNIPPETS, 'id', [$first->id, $second->id], '', 'id, enabled, sortorder');
         $this->assertSame('1', (string) $now[$first->id]->enabled);

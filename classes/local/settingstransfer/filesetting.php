@@ -39,6 +39,15 @@ use core_admin\setting\setting\configstoredfile;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class filesetting {
+    /** @var string[] The extensions of files that are code where they are served or compiled: styles, scripts, markup, archives. */
+    private const CODE_EXTENSIONS = [
+        '.css', '.scss', '.sass', '.less',
+        '.js', '.mjs',
+        '.html', '.htm', '.xhtml', '.shtml', '.xml', '.xsl',
+        '.php', '.phtml',
+        '.zip', '.tar', '.tgz', '.gz', '.7z', '.rar',
+    ];
+
     /**
      * Whether a setting holds files.
      *
@@ -47,6 +56,42 @@ final class filesetting {
      */
     public static function is(\core_admin\setting $setting): bool {
         return $setting instanceof configstoredfile;
+    }
+
+    /**
+     * Whether a setting's files can carry code: an area with no type restriction, or one that takes a style sheet, a
+     * script, markup or an archive.
+     *
+     * Boost Union compiles its uploaded snippets (`.scss`, and `.zip` archives of them) into every page and serves its
+     * additional resources, which take any type, from the site's own origin; such a row is marked as code in the preview,
+     * as a text area is. An extension the site never registered (Boost Union's `.scss`) is read as written, because
+     * core's {@see file_get_typegroup()} knows only registered types; a type group is expanded through it.
+     *
+     * @param \core_admin\setting $setting The setting.
+     * @return bool
+     */
+    public static function carries_code(\core_admin\setting $setting): bool {
+        if (!self::is($setting)) {
+            return false;
+        }
+        $types = self::area($setting)['options']['accepted_types'] ?? '*';
+        if (!is_array($types)) {
+            $types = preg_split('/[\s,;:"\']+/', (string) $types, -1, PREG_SPLIT_NO_EMPTY);
+        }
+        if ($types === [] || in_array('*', $types, true)) {
+            return true;
+        }
+        $extensions = [];
+        foreach ($types as $type) {
+            $type = strtolower((string) $type);
+            if (str_starts_with($type, '.')) {
+                $extensions[] = $type;
+            }
+            foreach (file_get_typegroup('extension', $type) as $extension) {
+                $extensions[] = strtolower($extension);
+            }
+        }
+        return array_intersect($extensions, self::CODE_EXTENSIONS) !== [];
     }
 
     /**

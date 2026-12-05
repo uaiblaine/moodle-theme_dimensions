@@ -580,6 +580,11 @@ final class builder_test extends \advanced_testcase {
         $notice = $this->build($this->page($course));
         $this->assertArrayHasKey(builder::KEY_HIDDENCATEGORY, $notice->notes, 'Said to a teacher who cannot see the category.');
         $this->assertNull($notice->notes[builder::KEY_HIDDENCATEGORY]['link'], 'A teacher may not edit the category.');
+        // The fourth review of 2026-12-04, B2: the name is theirs to read only where core shows them the category.
+        $this->assertFalse(\core_course_category::get($category->id, MUST_EXIST, true)->is_uservisible(), 'Precondition.');
+        $text = $notice->notes[builder::KEY_HIDDENCATEGORY]['text'];
+        $this->assertSame(get_string('coursenotice_hiddencategoryanon', 'theme_dimensions'), $text);
+        $this->assertStringNotContainsString('Archive', $text);
     }
 
     /**

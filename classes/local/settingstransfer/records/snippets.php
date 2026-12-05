@@ -295,6 +295,15 @@ final class snippets extends table {
     }
 
     /**
+     * Snippets are code: enabling one compiles its SCSS into every page, so the preview marks the table as code.
+     *
+     * @return bool
+     */
+    public function code(): bool {
+        return true;
+    }
+
+    /**
      * Snippets are Boost Union's catalogue of files: a restore never deletes one.
      *
      * @return bool
