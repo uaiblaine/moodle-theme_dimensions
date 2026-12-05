@@ -253,6 +253,19 @@ final class files_test extends \advanced_testcase {
     }
 
     /**
+     * The premises of two cases of {@see accepted_types_provider()}: core registers `.scss` and not `.less`.
+     *
+     * The "not a registered type" case holds the read of an extension by its own spelling only while core does not know
+     * it; if core registers `.less`, this fails and the case needs another unregistered extension.
+     *
+     * @return void
+     */
+    public function test_the_type_cases_read_what_core_registers(): void {
+        $this->assertSame([], file_get_typegroup('extension', '.less'), 'Core does not register .less.');
+        $this->assertSame(['.scss'], file_get_typegroup('extension', '.scss'), 'Core registers .scss.');
+    }
+
+    /**
      * Accepted types and whether they are code.
      *
      * @return array
