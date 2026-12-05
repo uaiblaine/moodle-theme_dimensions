@@ -64,8 +64,8 @@ final class filesetting {
      *
      * Boost Union compiles its uploaded snippets (`.scss`, and `.zip` archives of them) into every page and serves its
      * additional resources, which take any type, from the site's own origin; such a row is marked as code in the preview,
-     * as a text area is. An extension the site never registered (Boost Union's `.scss`) is read as written, because
-     * core's {@see file_get_typegroup()} knows only registered types; a type group is expanded through it.
+     * as a text area is. An extension the site never registered (`.less`, `.mjs`) is read as written, because core's
+     * {@see file_get_typegroup()} knows only registered types; a type group is expanded through it.
      *
      * @param \core_admin\setting $setting The setting.
      * @return bool
