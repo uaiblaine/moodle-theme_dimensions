@@ -148,6 +148,9 @@ final class branding {
     /** @var int How many bytes of a file the signature check reads. */
     private const SIGNATURE_BYTES = 12;
 
+    /** @var int The largest `ftyp` box accepted: a header, a brand, a version and a long list of compatible brands. */
+    private const FTYP_MAX_BYTES = 1024;
+
     /** @var string The Open Graph derivative of the hero image, in the category's context. */
     public const AREA_OGIMAGE = 'categoryogimage';
 
@@ -830,8 +833,9 @@ final class branding {
      * derives a mimetype from the file name through `mimeinfo()`, so `capa.mp4` holding a text
      * file, a PDF or a same-origin HTML document is `video/mp4` to every core reader of that
      * record - including a browser, which would be handed those bytes under a type the theme
-     * chose. So the file is asked what it is: an MP4 carries the four bytes `ftyp` at offset 4
-     * (the box type of the ISO base media file format's first box, ISO/IEC 14496-12), and a WebM
+     * chose. So the file is asked what it is: an MP4 opens with an `ftyp` box header, the four bytes
+     * `ftyp` at offset 4 behind a size that box can have and before a major brand ({@see is_ftyp_header()};
+     * the ISO base media file format's first box, ISO/IEC 14496-12), and a WebM
      * opens with the EBML magic `1A 45 DF A3` at offset 0.
      *
      * What this does not separate: the EBML magic is Matroska's, not WebM's - a `.mkv` renamed
@@ -873,13 +877,36 @@ final class branding {
         if (strlen($header) < self::SIGNATURE_BYTES) {
             return null;
         }
-        if (substr($header, 4, 4) === 'ftyp') {
+        if (self::is_ftyp_header($header)) {
             return self::VIDEO_TYPES['mp4'];
         }
         if (substr($header, 0, 4) === "\x1a\x45\xdf\xa3") {
             return self::VIDEO_TYPES['webm'];
         }
         return null;
+    }
+
+    /**
+     * Whether the first bytes are an ISO base media file's `ftyp` box header: its size, its type and its major brand.
+     *
+     * The size (four bytes, big endian) must hold the box's own header, a major brand and a minor version (16 bytes),
+     * sit on the four-byte grid the compatible brands keep, and stay within {@see FTYP_MAX_BYTES}; the major brand is
+     * four letters, digits or spaces (`isom`, `mp42`, `qt  `, `3gp4`). Text or markup that spells `ftyp` at offset 4
+     * opens with printable bytes, which read as a size no `ftyp` box has. A brand list is not kept: the brand says which
+     * player understands the file best, not whether it is a video, and an encoder's new brand would hide a real cover.
+     *
+     * @param string $header The file's first bytes, at least twelve of them.
+     * @return bool
+     */
+    private static function is_ftyp_header(string $header): bool {
+        if (strlen($header) < 12 || substr($header, 4, 4) !== 'ftyp') {
+            return false;
+        }
+        $size = unpack('N', substr($header, 0, 4))[1];
+        if ($size < 16 || $size > self::FTYP_MAX_BYTES || $size % 4 !== 0) {
+            return false;
+        }
+        return preg_match('/^[A-Za-z0-9 ]{4}\z/', substr($header, 8, 4)) === 1;
     }
 
     /**

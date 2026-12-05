@@ -38,6 +38,8 @@ use theme_dimensions\local\focusmode;
 $cmid = required_param('cmid', PARAM_INT);
 $action = required_param('action', PARAM_ALPHA);
 
+// Before the activity is read, so a visitor is answered the same login page whether or not the id names one.
+require_login();
 [$course, $cm] = get_course_and_cm_from_cmid($cmid);
 
 require_login($course, false, $cm);

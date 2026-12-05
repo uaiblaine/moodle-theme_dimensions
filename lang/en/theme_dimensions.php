@@ -720,6 +720,7 @@ $string['coursenotice_chip_unlistedcategory'] = 'Unlisted category';
 $string['coursenotice_copy'] = 'Copy {$a}';
 $string['coursenotice_copyquick'] = 'Copy the address: {$a}';
 $string['coursenotice_editcategory'] = 'Edit the category';
+$string['coursenotice_hiddencategoryanon'] = 'A category above this course is hidden. A course inside a hidden category is never shown to visitors who are not logged in, and only people allowed to see hidden categories find it by browsing the course catalogue.';
 $string['coursenotice_hiddencategorytext'] = 'The category “{$a}” is hidden. A course inside a hidden category is never shown to visitors who are not logged in, and only people allowed to see hidden categories find it by browsing the course catalogue.';
 $string['coursenotice_landing'] = 'Landing page';
 $string['coursenotice_landingsub'] = 'Enrolment page';

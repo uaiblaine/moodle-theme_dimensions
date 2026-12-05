@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Settings import and course pages: the residual items of the fourth review of 2026-12-04** (2026100672). The import's
+  preview marks as code a file setting that takes style sheets, scripts, markup, archives or any type (Boost Union's
+  uploaded snippets and additional resources) and the snippets table, as it already marked text areas and smart menus.
+  The course notice names a hidden category above the course only to who may see hidden categories, and says "a
+  category above this course is hidden" to everybody else; an unlisted category that is also hidden is named only to
+  them as well, however else the reader discovers it. The no-JavaScript focus mode switch asks for a login before
+  it reads the activity it names, so a visitor meets the same login page for any address. Saving a course writes a
+  locked "Competencies for related courses" field only for who may change locked fields, whatever the saved data
+  claims. A cover video is an MP4 only when its first bytes are a whole `ftyp` box header (a size that box can have, then
+  a brand of four letters, digits or spaces), no longer whenever `ftyp` sits at byte 4.
+
 - **Settings import: a half-ticked swap of snippets is reported applied, and a smart menu carries no markup in its
   addresses or classes** (2026100671). Ticking one snippet of a swap now leaves it where the preview showed it, and the
   one left out takes the position it freed, instead of both being renumbered and the ticked one reported as not

@@ -147,7 +147,7 @@ final class catalogue {
                     'tab' => $tabs[$setting->name] ?? '',
                     'setting' => $setting,
                     'allowed' => $allowed,
-                    'code' => $setting instanceof configtextarea,
+                    'code' => $setting instanceof configtextarea || filesetting::carries_code($setting),
                     'files' => filesetting::is($setting),
                 ];
             }

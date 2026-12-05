@@ -160,3 +160,9 @@ Feature: Focus mode on activities
     And "body.dimensions-focusmode" "css_element" should exist
     And I click on ".dimensions-focusbar-close" "css_element"
     Then "body#page-site-index" "css_element" should exist
+
+  Scenario: A visitor meets the login page before the switch reads the activity it names
+    # The no-JavaScript switch read the course module before asking for a login, so a visitor was answered an error for
+    # an id that names no activity and the login page for one that does (the fourth review of 2026-12-04, B3).
+    When I visit "/theme/dimensions/focus.php?cmid=987654&action=enter"
+    Then the url should match "/login/index\.php"

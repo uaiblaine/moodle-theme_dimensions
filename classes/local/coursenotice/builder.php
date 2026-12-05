@@ -406,7 +406,12 @@ final class builder {
                 ];
             }
             // A teacher of the course need not be allowed to discover the category: its name is theirs to read only then.
-            if (\local_unlistedcourses\category_access::is_category_discoverable((int) $unlisted->id)) {
+            // Discovering it through a role or a cohort there does not ask whether core shows it to them, so a hidden one
+            // is named only where they may see it.
+            if (
+                $unlisted->is_uservisible()
+                && \local_unlistedcourses\category_access::is_category_discoverable((int) $unlisted->id)
+            ) {
                 $text = get_string(
                     'coursenotice_unlistedcategorytext',
                     self::COMPONENT,
@@ -426,17 +431,17 @@ final class builder {
                     'label' => get_string('coursenotice_editcategory', self::COMPONENT),
                 ];
             }
-            $notice->add_note(
-                self::KEY_HIDDENCATEGORY,
-                notice::TONE_WARN,
-                '',
-                get_string(
+            // A teacher of the course need not be allowed to see a hidden category: its name is theirs to read only then.
+            if ($hidden->is_uservisible()) {
+                $text = get_string(
                     'coursenotice_hiddencategorytext',
                     self::COMPONENT,
                     $hidden->get_formatted_name(['escape' => false])
-                ),
-                $link
-            );
+                );
+            } else {
+                $text = get_string('coursenotice_hiddencategoryanon', self::COMPONENT);
+            }
+            $notice->add_note(self::KEY_HIDDENCATEGORY, notice::TONE_WARN, '', $text, $link);
         }
     }
 

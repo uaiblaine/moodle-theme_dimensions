@@ -555,6 +555,54 @@ final class builder_test extends \advanced_testcase {
     }
 
     /**
+     * An unlisted category that is also hidden is named only to who may see it, whatever discovers it.
+     *
+     * A role in the category makes it discoverable (local_unlistedcourses' role term), and that term
+     * does not ask whether the category is visible: a teacher with a role there and no
+     * moodle/category:viewhiddencategories discovers a category core hides from them (the diff read
+     * of the fourth review of 2026-12-04, a sibling of B2). The control is the same viewer once the
+     * category is visible again, who reads the name.
+     *
+     * @return void
+     */
+    public function test_an_unlisted_category_that_is_hidden_is_not_named_to_who_cannot_see_it(): void {
+        global $DB;
+        $category = $this->getDataGenerator()->create_category(['name' => 'Shadow']);
+        $course = $this->course(landingfields::MODEL_COURSE, ['category' => $category->id]);
+        $this->set_course_state($course, \local_unlistedcourses\discoverability::STATE_PUBLIC);
+        $this->setAdminUser();
+        $this->unlist_category($category);
+        \core_course_category::get($category->id)->hide();
+
+        $teacher = $this->member($course, 'editingteacher');
+        $student = $DB->get_field('role', 'id', ['shortname' => 'student']);
+        role_assign($student, $teacher->id, \core\context\coursecat::instance((int) $category->id));
+        $this->setUser($teacher);
+        $this->reset_discoverability();
+        $this->assertTrue(
+            \local_unlistedcourses\category_access::is_category_discoverable((int) $category->id),
+            'Precondition: the role in the category discovers it.'
+        );
+        $this->assertFalse(\core_course_category::get($category->id, MUST_EXIST, true)->is_uservisible(), 'Precondition.');
+        $notice = $this->build($this->page($course));
+        $this->assertArrayHasKey(builder::KEY_UNLISTEDCATEGORY, $notice->notes, 'Precondition: the note is there.');
+        $text = $notice->notes[builder::KEY_UNLISTEDCATEGORY]['text'];
+        $this->assertSame(get_string('coursenotice_unlistedcategoryanon', 'theme_dimensions'), $text);
+        $this->assertStringNotContainsString('Shadow', $text);
+
+        $this->setAdminUser();
+        \core_course_category::get($category->id, MUST_EXIST, true)->show();
+        $this->setUser($teacher);
+        $this->reset_discoverability();
+        $notice = $this->build($this->page($course));
+        $this->assertSame(
+            get_string('coursenotice_unlistedcategorytext', 'theme_dimensions', 'Shadow'),
+            $notice->notes[builder::KEY_UNLISTEDCATEGORY]['text'],
+            'Control: visible again, the name is theirs to read.'
+        );
+    }
+
+    /**
      * A public course under a hidden category is said to be withheld, with the category named.
      *
      * @return void
@@ -580,6 +628,11 @@ final class builder_test extends \advanced_testcase {
         $notice = $this->build($this->page($course));
         $this->assertArrayHasKey(builder::KEY_HIDDENCATEGORY, $notice->notes, 'Said to a teacher who cannot see the category.');
         $this->assertNull($notice->notes[builder::KEY_HIDDENCATEGORY]['link'], 'A teacher may not edit the category.');
+        // The fourth review of 2026-12-04, B2: the name is theirs to read only where core shows them the category.
+        $this->assertFalse(\core_course_category::get($category->id, MUST_EXIST, true)->is_uservisible(), 'Precondition.');
+        $text = $notice->notes[builder::KEY_HIDDENCATEGORY]['text'];
+        $this->assertSame(get_string('coursenotice_hiddencategoryanon', 'theme_dimensions'), $text);
+        $this->assertStringNotContainsString('Archive', $text);
     }
 
     /**
