@@ -243,6 +243,50 @@ final class related_choice_test extends \advanced_testcase {
         after_form_submission::callback(new \core_course\hook\after_form_submission((object) $manual, false));
         $this->assertSame([['FW1', 'B']], choice::decode(landingfields::values((int) $course->id)->relatedpairs), 'Control.');
     }
+
+    /**
+     * The course form's submission, as core's save reads it: the hidden pairs field posted by hand, then core's custom
+     * field save and the submission hook, in update_course()'s order.
+     *
+     * @param \stdClass $course The course being edited.
+     * @param array $posted The submitted values, by element name.
+     * @return void
+     */
+    private function submit(\stdClass $course, array $posted): void {
+        $mform = $this->form($course);
+        $mform->updateSubmission($posted + ['id' => $course->id], []);
+        $data = (object) ($mform->exportValues() + ['id' => $course->id]);
+        $this->assertSame($posted['shortname'], $data->shortname, 'Precondition: the form reads the submission.');
+        course_handler::create()->instance_form_save($data);
+        after_form_submission::callback(new \core_course\hook\after_form_submission($data, false));
+    }
+
+    /**
+     * A pairs value posted by hand is not what core saves: the form exports the stored value whatever arrives, so the
+     * autocomplete, behind the submission hook's checks, stays the field's only writer in the form.
+     */
+    public function test_a_posted_pairs_value_is_replaced_by_the_stored_one(): void {
+        $course = $this->course(['A', 'B']);
+        choice::store((int) $course->id, [['FW1', 'A']]);
+        $stored = landingfields::values((int) $course->id)->relatedpairs;
+        $forged = json_encode([['FW9', 'X'], ['FW1', 'C']]);
+
+        $this->submit($course, [self::SELECT => landingfields::RELATED_AUTO, self::PAIRS => $forged, 'shortname' => 'One']);
+        $this->assertSame($stored, landingfields::values((int) $course->id)->relatedpairs, 'Automatic keeps the choice.');
+
+        $this->submit($course, [
+            self::SELECT => landingfields::RELATED_MANUAL,
+            self::PAIRS => $forged,
+            choice::ELEMENT => [$this->comps['B']],
+            'shortname' => 'Two',
+        ]);
+        $this->assertSame(
+            [['FW1', 'B']],
+            choice::decode(landingfields::values((int) $course->id)->relatedpairs),
+            'Control: Manual writes the autocomplete\'s choice, not the post.'
+        );
+    }
+
     /**
      * A locked pairs field is written only by who may change locked fields: core leaves it out of the form for anybody
      * else, and the submission asks again whatever data it is handed (the fourth review of 2026-12-04, B9).

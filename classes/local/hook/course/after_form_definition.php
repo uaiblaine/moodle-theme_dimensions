@@ -157,9 +157,11 @@ class after_form_definition {
      * Put an autocomplete of the course's competencies in the place of the related courses' pairs field.
      *
      * The pairs field holds idnumbers, which nobody should have to type; its text box becomes a hidden element of
-     * the same name, which core validates and saves back unchanged, and {@see after_form_submission} then writes it
-     * from the autocomplete. It cannot leave the form as the focus mode box does: customfield_text's validation
-     * indexes the submission by the element's name, and a missing key fails every save.
+     * the same name, which core validates and saves back, and {@see after_form_submission} then writes it from the
+     * autocomplete. What core saves back is the stored value whatever the post says (a form constant), so the
+     * autocomplete, under that hook's checks, is the field's only writer in this form. It cannot leave the form as the
+     * focus mode box does: customfield_text's validation indexes the submission by the element's name, and a missing
+     * key fails every save.
      *
      * The autocomplete offers the competencies linked to the saved course (none for a course being created),
      * preselects the stored choice among them, and is shown only while the select says Manual: hidden, it is not
@@ -180,10 +182,12 @@ class after_form_definition {
             $mform->removeElement($pairs . '_static');
         }
         // Core's text field validation reads the element from every submission (customfield_text's
-        // instance_form_validation()), so the field stays as a hidden element carrying its stored value, which
-        // set_data() fills in; the submission hook then overwrites it from the autocomplete for Manual.
+        // instance_form_validation()), so the field stays as a hidden element; the submission hook then overwrites it
+        // from the autocomplete for Manual. Its value is a constant, the stored one: moodleform's export merges the
+        // constants over what was posted, so core saves back what it read and a hand-made post writes nothing.
         $mform->addElement('hidden', $pairs);
         $mform->setType($pairs, PARAM_RAW);
+        $mform->setConstant($pairs, empty($course->id) ? '' : landingfields::values((int) $course->id)->relatedpairs);
         if (!$mform->elementExists($select) || !finder::available()) {
             return;
         }
