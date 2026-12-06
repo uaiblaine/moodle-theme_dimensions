@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The related courses' competencies are written only through their own control.** In the course settings form the
+  stored competency pairs of *Related courses* are now saved back as they were whatever a hand-made request posts in
+  their hidden field, so only the *Competencies for related courses* choice under **Manual**, by somebody who may edit
+  the field, changes them.
+
 - **Program lock and focus mode: the fifth review of 2026-12-06.** A course card locked in a program whose enrolment is
   open to the learner now leads to the enrolment (the landing page when the course has one) with **Enrol now**, where
   the enrolment page itself already sent them, instead of the program. A held event no longer offers **See program**.
