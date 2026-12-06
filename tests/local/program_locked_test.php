@@ -465,22 +465,108 @@ final class program_locked_test extends \advanced_testcase {
     #[\PHPUnit\Framework\Attributes\DataProvider('modes_provider')]
     public function test_a_locked_course_is_kept_in_an_unlisted_category(bool $statesort): void {
         $learner = $this->seed();
+        $parent = $this->unlist_programs($statesort);
+
+        $this->become($learner);
+        $this->assertSame(
+            [$this->ids['base'], $this->ids['later'], $this->ids['step']],
+            $this->listed($parent),
+            'The active course and the two locked ones; not the suspension without a program, nor the stranger course.'
+        );
+
+        $this->become(self::getDataGenerator()->create_user());
+        $this->assertSame([], $this->listed($parent), 'Control: the clamp is in force.');
+    }
+
+    /**
+     * A locked course that core hides stays withheld in an unlisted category: the lock lifts the plugin's clamp only.
+     *
+     * Step is hidden; the learner, who holds no moodle/course:viewhiddencourses, still has it locked (the
+     * precondition that the lock was in force), and the listing keeps Base and Later alone, in both modes.
+     *
+     * @param bool $statesort The mode.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('modes_provider')]
+    public function test_a_hidden_locked_course_stays_withheld(bool $statesort): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $learner = $this->seed();
+        $parent = $this->unlist_programs($statesort);
+        update_course((object) ['id' => $this->ids['step'], 'visible' => 0]);
+
+        $this->become($learner);
+        $this->assertTrue(programlock::is_locked($this->ids['step']), 'Precondition: still locked.');
+        $this->assertFalse(
+            has_capability('moodle/course:viewhiddencourses', \core\context\course::instance($this->ids['step'])),
+            'Precondition: the learner may not see hidden courses.'
+        );
+        $this->assertSame([$this->ids['base'], $this->ids['later']], $this->listed($parent));
+    }
+
+    /**
+     * A program the learner has left reads as a plain suspension: no lock, no program page, no rescue.
+     *
+     * The first program's allocation ends and the later program's is archived, as tool_muprog records it; the plugin
+     * then answers neither course locked. Step and Later read suspended, their cards and enrolment pages are core's,
+     * and the unlisted category keeps Base alone. Each is shown locked first, so the force was on.
+     */
+    public function test_a_course_of_an_ended_or_archived_allocation_is_not_locked(): void {
+        global $DB;
+        $learner = $this->seed();
+        $this->become($learner);
+        $this->assertTrue(programlock::is_locked($this->ids['step']), 'Precondition: Step locked.');
+        $this->assertTrue(programlock::is_locked($this->ids['later']), 'Precondition: Later locked.');
+
+        $this->setAdminUser();
+        $first = $DB->get_field('tool_muprog_program', 'id', ['fullname' => 'First <program> & Co'], MUST_EXIST);
+        $later = $DB->get_field('tool_muprog_program', 'id', ['fullname' => 'Later program'], MUST_EXIST);
+        $DB->set_field('tool_muprog_allocation', 'timeend', time() - HOURSECS, ['programid' => $first, 'userid' => $learner->id]);
+        $DB->set_field('tool_muprog_allocation', 'archived', 1, ['programid' => $later, 'userid' => $learner->id]);
+
+        $this->become($learner);
+        $this->assertFalse(programlock::is_locked($this->ids['step']), 'An ended allocation.');
+        $this->assertFalse(programlock::is_locked($this->ids['later']), 'An archived allocation.');
+        $this->assertNull(redirector::enrol_page_target($this->ids['step'], '', false), 'Core\'s enrolment page.');
+        $this->assertSame(
+            links::page($this->ids['later'])->out(false),
+            redirector::enrol_page_target($this->ids['later'], '', false)->out(false),
+            'Later\'s landing page, as for any suspension of a course with a model.'
+        );
+        $cards = $this->cards();
+        $this->assertSame(classifier::STATE_SUSPENDED, $cards[$this->ids['step']]->state);
+        $this->assertSame(classifier::STATE_SUSPENDED, $cards[$this->ids['later']]->state);
+        $this->assertNotSame($this->programurl('step'), $cards[$this->ids['step']]->url);
+        $this->assertNotSame($this->programurl('later'), $cards[$this->ids['later']]->url);
+
+        $parent = $this->unlist_programs(true);
+        $this->become($learner);
+        $this->assertSame([$this->ids['base']], $this->listed($parent), 'Neither is rescued from the clamp.');
+    }
+
+    /**
+     * Move "Programas" under a listed parent, unlist it and Step, and choose the page-cutting mode.
+     *
+     * @param bool $statesort Whether the page is cut in PHP (state sort on) or in SQL.
+     * @return int The parent's id.
+     */
+    private function unlist_programs(bool $statesort): int {
+        $this->setAdminUser();
         $parent = self::getDataGenerator()->create_category(['name' => 'Escola']);
         core_course_category::get($this->ids['root'])->update(['parent' => $parent->id]);
         $this->set_category_state($this->ids['root'], category_discoverability::STATE_UNLISTED);
         $this->set_course_state($this->ids['step'], discoverability::STATE_UNLISTED);
         set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
-        $options = ['sort' => criteria::SORT_NAME, 'pagesize' => 96];
+        return (int) $parent->id;
+    }
 
-        $this->become($learner);
-        $this->assertSame(
-            [$this->ids['base'], $this->ids['later'], $this->ids['step']],
-            $this->ids((int) $parent->id, $options),
-            'The active course and the two locked ones; not the suspension without a program, nor the stranger course.'
-        );
-
-        $this->become(self::getDataGenerator()->create_user());
-        $this->assertSame([], $this->ids((int) $parent->id, $options), 'Control: the clamp is in force.');
+    /**
+     * The ids the parent's listing shows the current user, by name.
+     *
+     * @param int $parent The parent category.
+     * @return int[]
+     */
+    private function listed(int $parent): array {
+        return $this->ids($parent, ['sort' => criteria::SORT_NAME, 'pagesize' => 96]);
     }
 
     /**
