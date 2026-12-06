@@ -296,7 +296,7 @@ db/install.xml, db/caches.php, db/events.php, db/uninstall.php  The branding tab
                                the deletion observer, the preferences dropped on uninstall.
 classes/local/category/        The category showcase's decision layer (stage 2):
                                population (the two gates, the clamps, the probe cap, the page),
-                               classifier (eleven states, five statements), facets, cards, criteria,
+                               classifier (twelve states, five statements), facets, cards, criteria,
                                scope, page_result, unavailable_exception, dialogue (the course
                                dialogue's fetched content) and navgroups (the category navigation's
                                one table of destinations: group and icon). See "The category showcase".
@@ -2163,10 +2163,26 @@ a-f, the flows and the mockup); local_unlistedcourses 5a owns the rule. What the
   route line and its "Enrol now", never a state (decision D2, core's default kept), and the card
   draws it only beside a relationship, never for a viewer `may_enter()` lets in and never on a held
   event. Pending and waitlisted keep "View status", whose page offers the route as well.
-- **A chip is not a state.** The toolbar keeps its six chips; `classifier::chip()` maps the eleven
-  states onto them (waitlisted under pending, key under open, suspended, expired and conditional under
-  none), the histogram and the state filter go through it, and `RANK` follows the chip. A state counted
+- **A chip is not a state.** The toolbar keeps its six chips; `classifier::chip()` maps the twelve
+  states onto them (waitlisted under pending, locked under scheduled, key under open, suspended, expired and
+  conditional under none), the histogram and the state filter go through it, and `RANK` follows the chip. A state counted
   under its own name would be a key no chip reads.
+- **Locked in a program is a suspension the plugin calls locked, read in one class** (`local\programlock`, 2026-12-05).
+  enrol_muprog's allocation makes a suspended row on every program course, so the state cannot come from the rows:
+  `access::get_program_courses()` says `locked` (strongest state suspended AND an entry locked, so any other
+  enrolment wins) and `programlock` is the theme's only reader of it, never re-deriving it and never naming a class
+  of tool_muprog or enrol_muprog. It is per viewer and per request (the plugin reads `$USER`; nothing is cached), so
+  `classifier::locked_courses()` asks it only over the suspended courses of a scope built for the current user, and
+  `trails::shown_to()` and the resolver only over a suspension: a viewer with no suspended row pays no statement
+  (`program_locked_test` measures it against enrol_muprog disabled). Locked is not a route state: the card links to
+  `access::program_page_url()` (whatever the landing page model; `may_enter()` still wins for staff), prints the
+  release line in the opening line's slot ("after the previous step" when `opensat` is 0, else the date, from the
+  first locked program in the plugin's order), and never names a program (the program page does: the raw `name`
+  has no sink in the theme). `redirector::enrol_page_target()` forwards `enrol/index.php` to the program page before
+  the model check, unless `is_viewing()` or the plugin's next action is open; the landing page swaps the suspension
+  note for the program note and button (`resolution::$unlocksat`, set by the resolver for a locked suspension only).
+  The tests need tool_muprog (`.mdl-ci.yml`) and share `tests/local/programfixture.php`. Not changed, and open with
+  the owner: the population's clamp rescue and `offers` still read a locked course as a plain suspension.
 - **Suspended and expired rescue nothing.** The enrolments map keeps its flags for the population's
   rescue exactly as before (waitlisted sets pending) and carries the best `type` beside them for the
   card; the plugin's allow-list keeps no unlisted course discoverable for those two.

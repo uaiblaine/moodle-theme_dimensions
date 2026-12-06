@@ -38,6 +38,7 @@ use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\trails;
 use theme_dimensions\local\category\cards;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\programlock;
 use theme_dimensions\local\related\band;
 use theme_dimensions\local\related\shortcode;
 use theme_dimensions\local\styleurl;
@@ -178,6 +179,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
            enrolment where nothing is open. A held event drops them with everything else. */
         $relationship = $state === null ? access::RELATIONSHIP_NONE : $this->resolution->relationship;
         $iswaitlisted = $state === resolution::STATE_PENDING && $relationship === access::RELATIONSHIP_WAITLISTED;
+        /* A suspension that is a program holding the course back: the program, not a suspension, is what the reader is
+           told. The resolver sets unlocksat on such a suspension alone. */
+        $programlocked = $this->resolution->unlocksat !== null;
         $prerequisite = $state === resolution::STATE_CLOSED ? $this->prerequisite() : null;
 
         /* The tracks of a hybrid event: two or more ways to enrol in one event are its two ways to take
@@ -234,7 +238,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             'isenrolled' => $state === resolution::STATE_ENROLLED,
             'ispending' => $state === resolution::STATE_PENDING && !$iswaitlisted,
             'iswaitlisted' => $iswaitlisted,
-            'issuspended' => $relationship === access::RELATIONSHIP_SUSPENDED,
+            'issuspended' => $relationship === access::RELATIONSHIP_SUSPENDED && !$programlocked,
+            'isprogramlocked' => $programlocked,
+            'programnote' => $programlocked ? $this->program_note((int) $this->resolution->unlocksat) : null,
+            'programurl' => $programlocked ? programlock::url((int) $this->course->id)->out(false) : null,
             'isexpired' => $relationship === access::RELATIONSHIP_EXPIRED,
             'expiredon' => $relationship === access::RELATIONSHIP_EXPIRED ? $this->scheduled_date($this->resolution->endsat) : null,
             'isconditional' => $prerequisite !== null,
@@ -247,7 +254,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             'choicenames' => $choicenames,
             'isclosed' => $state === resolution::STATE_CLOSED,
             // The closed sentence sends the reader to a focal point; a conditional enrolment says what to do instead.
-            'showclosed' => $state === resolution::STATE_CLOSED && $prerequisite === null,
+            'showclosed' => $state === resolution::STATE_CLOSED && $prerequisite === null && !$programlocked,
             'loginurl' => get_login_url(),
             'courseurl' => (new \moodle_url('/course/view.php', ['id' => $this->course->id]))->out(false),
             'appliedon' => $this->applied_on(),
@@ -785,6 +792,11 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             $exported->bar = [
                 'url' => '#dimensions-landing-card',
                 'label' => get_string('landing_enrolbutton', self::COMPONENT),
+            ];
+        } else if ($exported->isprogramlocked) {
+            $exported->bar = [
+                'url' => $exported->programurl,
+                'label' => get_string('landing_programbutton', self::COMPONENT),
             ];
         }
         if ($exported->bar !== null) {
@@ -1358,6 +1370,22 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      */
     private function hours_number(float $hours): string {
         return format_float($hours, 1, true, true);
+    }
+
+    /**
+     * What the enrolment card tells a reader who has this course locked in a program: when the program releases it.
+     *
+     * The program's name is not printed: the course may be in several of the reader's programs, and the program
+     * page the button opens names them.
+     *
+     * @param int $unlocksat When the program releases the course, 0 for "after the previous step".
+     * @return string The plain sentence.
+     */
+    private function program_note(int $unlocksat): string {
+        if ($unlocksat > 0) {
+            return get_string('landing_programnoteuntil', self::COMPONENT, $this->scheduled_date($unlocksat));
+        }
+        return get_string('landing_programnote', self::COMPONENT);
     }
 
     /**

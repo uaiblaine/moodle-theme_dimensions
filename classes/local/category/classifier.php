@@ -25,14 +25,19 @@
 namespace theme_dimensions\local\category;
 
 use local_unlistedcourses\access;
+use theme_dimensions\local\programlock;
 
 /**
- * Sorts every course of a listing into one of eleven states, in five statements, never per course.
+ * Sorts every course of a listing into one of twelve states, in five statements, never per course.
  *
- * The states are what the card prints and what the listing groups by. The first six are the
+ * The states are what the card prints and what the listing groups by. The first seven are the
  * viewer's relationship with the course, read from their own enrolment rows by
  * local_unlistedcourses' {@see access::classify_enrolment()}: enrolled, enrolled from a later
- * date, an application pending, on its waiting list, suspended, ended. A course the viewer holds
+ * date, an application pending, on its waiting list, locked in a program, suspended, ended.
+ * Locked is a suspended relationship that local_unlistedcourses calls locked in a program
+ * ({@see programlock}: the viewer waits for an earlier step or the program's start, and a method
+ * of another kind enrols them nowhere better); it is asked of the plugin only when some course of
+ * the listing reads suspended, so a viewer with no suspended row pays no statement for it. A course the viewer holds
  * none of these with gets the next action instead: open to this viewer, free (guest access), guest
  * access behind a key, conditional (enrol_coursecompleted will enrol them on completing another
  * course), or nothing on offer.
@@ -136,9 +141,10 @@ use local_unlistedcourses\access;
  *
  * The states that are no relationship answer the chips in a coarser vocabulary
  * ({@see chip()}): the state chip has six values ({@see chips()}), so a
- * waiting-list application counts under "under review", guest access behind a
- * key under "open for enrolment", and suspended, ended and conditional under
- * none, which has no chip.
+ * waiting-list application counts under "under review", a course locked in a
+ * program under "scheduled" (it is the viewer's, and it opens later), guest
+ * access behind a key under "open for enrolment", and suspended, ended and
+ * conditional under none, which has no chip.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -156,6 +162,14 @@ final class classifier {
 
     /** @var string The viewer's application is on enrol_apply's waiting list. */
     public const STATE_WAITLISTED = 'waitlisted';
+
+    /**
+     * @var string The viewer waits for this course in a program: local_unlistedcourses calls it locked.
+     *
+     * Their row is suspended until the program releases the course (after the previous step, or on the
+     * allocation's start date). Counted and sorted with {@see STATE_SCHEDULED}.
+     */
+    public const STATE_LOCKED = 'locked';
 
     /** @var string The viewer's enrolment is suspended and has not ended. */
     public const STATE_SUSPENDED = 'suspended';
@@ -198,6 +212,7 @@ final class classifier {
         self::STATE_SCHEDULED => 0,
         self::STATE_PENDING => 0,
         self::STATE_WAITLISTED => 0,
+        self::STATE_LOCKED => 0,
         self::STATE_OPEN => 1,
         self::STATE_FREE => 1,
         self::STATE_KEY => 1,
@@ -227,6 +242,7 @@ final class classifier {
         self::STATE_SCHEDULED => self::STATE_SCHEDULED,
         self::STATE_PENDING => self::STATE_PENDING,
         self::STATE_WAITLISTED => self::STATE_PENDING,
+        self::STATE_LOCKED => self::STATE_SCHEDULED,
         self::STATE_OPEN => self::STATE_OPEN,
         self::STATE_FREE => self::STATE_FREE,
         self::STATE_KEY => self::STATE_OPEN,
@@ -264,7 +280,7 @@ final class classifier {
     ];
 
     /**
-     * The eleven states, in display order: the relationships, then the offers.
+     * The twelve states, in display order: the relationships, then the offers.
      *
      * @return string[]
      */
@@ -274,6 +290,7 @@ final class classifier {
             self::STATE_SCHEDULED,
             self::STATE_PENDING,
             self::STATE_WAITLISTED,
+            self::STATE_LOCKED,
             self::STATE_SUSPENDED,
             self::STATE_EXPIRED,
             self::STATE_OPEN,
@@ -458,12 +475,18 @@ final class classifier {
      * `opens`), so a page whose cards could print no date never asks it. It errs towards asking:
      * whether that window is the only refusal is the batch's rule, never this class's.
      *
+     * A suspended relationship is read as locked when local_unlistedcourses says the viewer has the course locked
+     * in a program ({@see programlock::locked()}), asked once for the suspended courses of the listing and only
+     * when the scope's viewer is the current user, the one viewer the plugin can answer for.
+     *
      * @param int[] $courseids The courses to classify - the population, before any page is cut.
      * @param scope $scope The admitted subtree, carrying the viewer and their enrolments.
      * @return array courseid => ['state' => STATE_*, 'favourite' => bool, 'startsat' => int, 'endsat' => int,
-     *         'prerequisiteid' => int, 'opening' => bool], for every id given; the two dates are the scheduled
-     *         enrolment's, endsat alone the end of an expired one, 0 for any other state; prerequisiteid is the
-     *         course a conditional one waits for, 0 for any other state; opening is false on any state but none.
+     *         'prerequisiteid' => int, 'opening' => bool, 'unlocksat' => int], for every id given; the two dates
+     *         are the scheduled enrolment's, endsat alone the end of an expired one, 0 for any other state;
+     *         prerequisiteid is the course a conditional one waits for, 0 for any other state; opening is false on
+     *         any state but none; unlocksat is when a locked course is released, 0 for "after the previous step"
+     *         and for any other state.
      */
     public static function classify(array $courseids, scope $scope): array {
         global $CFG, $DB;
@@ -541,6 +564,9 @@ final class classifier {
             )));
         }
 
+        // The courses locked in a program, asked only over the suspended ones and only for the current user.
+        $locked = self::locked_courses($courseids, $scope);
+
         // The site-wide default each paying plugin falls back to when an instance carries no cost of its own.
         $defaultcosts = [
             'fee' => (float) get_config('enrol_fee', 'cost'),
@@ -554,6 +580,7 @@ final class classifier {
             $endsat = 0;
             $prerequisiteid = 0;
             $opening = false;
+            $unlocksat = 0;
             /* The relationship is decided before the instance loop (see the method's docblock), in
                the plugin's own rank, access::get_enrolment_state(): enrolled, scheduled, pending,
                waitlisted, suspended, expired. */
@@ -565,6 +592,9 @@ final class classifier {
                 $endsat = (int) $mine->endsat;
             } else if ($mine && $mine->pending) {
                 $state = $type === access::RELATIONSHIP_WAITLISTED ? self::STATE_WAITLISTED : self::STATE_PENDING;
+            } else if ($type === access::RELATIONSHIP_SUSPENDED && array_key_exists($courseid, $locked)) {
+                $state = self::STATE_LOCKED;
+                $unlocksat = $locked[$courseid];
             } else if ($type === access::RELATIONSHIP_SUSPENDED) {
                 $state = self::STATE_SUSPENDED;
             } else if ($type === access::RELATIONSHIP_EXPIRED) {
@@ -604,9 +634,36 @@ final class classifier {
                 'endsat' => $endsat,
                 'prerequisiteid' => $prerequisiteid,
                 'opening' => $opening,
+                'unlocksat' => $unlocksat,
             ];
         }
         return $verdicts;
+    }
+
+    /**
+     * The courses among these whose viewer has them locked in a program, with when each is released.
+     *
+     * Asked of local_unlistedcourses only for the courses whose relationship reads suspended, since the plugin calls
+     * nothing else locked, and only when the scope's viewer is the current user: the plugin answers for `$USER`
+     * alone, and a scope built for somebody else must not be told the current user's programs.
+     *
+     * @param int[] $courseids The courses being classified.
+     * @param scope $scope The admitted subtree, carrying the viewer and their enrolments.
+     * @return array courseid => unlocksat ({@see programlock::locked()}).
+     */
+    private static function locked_courses(array $courseids, scope $scope): array {
+        global $USER;
+
+        if ($scope->viewerid <= 0 || $scope->viewerid !== (int) $USER->id) {
+            return [];
+        }
+        $suspended = [];
+        foreach ($courseids as $courseid) {
+            if (($scope->enrolments[$courseid]->type ?? null) === access::RELATIONSHIP_SUSPENDED) {
+                $suspended[] = $courseid;
+            }
+        }
+        return programlock::locked($suspended);
     }
 
     /**

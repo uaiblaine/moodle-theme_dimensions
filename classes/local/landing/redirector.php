@@ -25,7 +25,9 @@
 namespace theme_dimensions\local\landing;
 
 use theme_dimensions\local\category\publicaccess as categorypublicaccess;
+use local_unlistedcourses\access;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\programlock;
 
 /**
  * Decides whether a request to the standard enrolment page forwards to the landing page.
@@ -580,7 +582,14 @@ final class redirector {
     }
 
     /**
-     * The landing page URL a standard-enrolment-page request should forward to, if any.
+     * The page a standard-enrolment-page request should forward to, if any: the program page or the landing page.
+     *
+     * A course the current user has locked in a program ({@see programlock}), with no route that would take them
+     * now ({@see access::get_next_action()} open), goes to the program page, whatever its landing page model: the
+     * program releases it, and the enrolment page would only say it cannot. A course they may enter without
+     * enrolling ({@see is_viewing()}) stays with core, as staff always have. The program page decides where they
+     * land (their one program, or the list of them) and never reads the course, so a course they hold no program
+     * entry for answers as it did. A route in, by any method, keeps the standard page and its widgets.
      *
      * Null means "leave the request alone": the course did not opt into a
      * landing page model, the request carries an action the standard page must
@@ -597,7 +606,7 @@ final class redirector {
      * @param int $courseid The course id from the request.
      * @param string $action The action parameter of the request ('' when absent).
      * @param bool $bypass Whether the request asked to stay on the standard page.
-     * @return \moodle_url|null The landing page URL, or null to leave the request alone.
+     * @return \moodle_url|null The program page or landing page URL, or null to leave the request alone.
      */
     public static function enrol_page_target(int $courseid, string $action, bool $bypass): ?\moodle_url {
         global $DB, $USER;
@@ -615,6 +624,11 @@ final class redirector {
             return null;
         }
 
+        // The plugin answers a visitor and the guest with no program, without a statement.
+        if (self::waits_in_program((int) $course->id)) {
+            return programlock::url((int) $course->id);
+        }
+
         // The model alone: this runs from after_config, before any page context exists, and values()
         // would format the textareas through the text filters.
         if (!landingfields::model((int) $course->id)) {
@@ -627,5 +641,25 @@ final class redirector {
         }
 
         return links::page((int) $course->id);
+    }
+
+    /**
+     * Whether the current user waits for this course in a program, with nothing else to press on the enrolment page.
+     *
+     * Locked in a program ({@see programlock::is_locked()}, local_unlistedcourses' own answer), not able to enter the
+     * course without enrolling ({@see is_viewing()}: staff keep core's page), and no route that would take them now
+     * ({@see access::get_next_action()} is not open). The route is asked last, so a viewer with no program pays none.
+     *
+     * @param int $courseid The course, which exists.
+     * @return bool
+     */
+    private static function waits_in_program(int $courseid): bool {
+        if (!programlock::is_locked($courseid)) {
+            return false;
+        }
+        if (is_viewing(\core\context\course::instance($courseid))) {
+            return false;
+        }
+        return access::get_next_action($courseid)['type'] !== access::NEXT_OPEN;
     }
 }

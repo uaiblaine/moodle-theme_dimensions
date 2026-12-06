@@ -691,6 +691,7 @@ final class classifier_test extends \advanced_testcase {
             classifier::STATE_SCHEDULED => classifier::STATE_SCHEDULED,
             classifier::STATE_PENDING => classifier::STATE_PENDING,
             classifier::STATE_WAITLISTED => classifier::STATE_PENDING,
+            classifier::STATE_LOCKED => classifier::STATE_SCHEDULED,
             classifier::STATE_SUSPENDED => classifier::STATE_NONE,
             classifier::STATE_EXPIRED => classifier::STATE_NONE,
             classifier::STATE_OPEN => classifier::STATE_OPEN,

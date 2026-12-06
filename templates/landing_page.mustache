@@ -211,6 +211,9 @@
         "ispending": false,
         "iswaitlisted": false,
         "issuspended": false,
+        "isprogramlocked": false,
+        "programnote": null,
+        "programurl": null,
         "isexpired": true,
         "expiredon": "30/09/2026",
         "isconditional": false,
@@ -525,6 +528,13 @@
                     {{#issuspended}}
                         <p class="dimensions-landing__pending">{{#str}} landing_suspendednote, theme_dimensions {{/str}}</p>
                     {{/issuspended}}
+                    {{#isprogramlocked}}
+                        <p class="dimensions-landing__pending">{{programnote}}</p>
+                        <a class="btn {{#isopen}}btn-outline-primary{{/isopen}}{{^isopen}}btn-primary{{/isopen}} dimensions-landing__btn"
+                           href="{{programurl}}" data-region="dimensions-landing-program">
+                            {{#str}} landing_programbutton, theme_dimensions {{/str}}
+                        </a>
+                    {{/isprogramlocked}}
                     {{#isexpired}}
                         <p class="dimensions-landing__pending">{{#str}} landing_expirednote, theme_dimensions, {{expiredon}} {{/str}}</p>
                     {{/isexpired}}

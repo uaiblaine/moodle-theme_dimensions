@@ -64,8 +64,11 @@ in place.
   holds (the panel's own Recent and A-Z buttons change it too) and with a link to its page. With no
   grouping, every course of the subtree is one list in that order, with the category tree beside it.
 - **Cards that answer "can I get in?".** Each card shows the enrolment state for the reader
-  (enrolled, open for enrolment, application under review, access from a date, no enrolment
-  available and more), a favourite star and a "More information" dialogue.
+  (enrolled, open for enrolment, application under review, access from a date, not yet released
+  by the reader's program, no enrolment available and more), a favourite star and a "More information" dialogue.
+  A course the reader waits for in a program (enrol_muprog, as local_unlistedcourses reports it) says when the
+  program releases it, counts under *Scheduled*, and leads to the program page instead of the enrolment page, as
+  does its enrolment page while nothing else would enrol the reader, and its landing page offers *See program*.
 - A category manager styles the hero from *Category appearance*, in the *Settings* menu of the
   hero's navigation: layout, background image, a free colour pair refused below the WCAG AA
   contrast of 4.5:1, up to three crests, a card cover and a short cover video that plays muted on
@@ -700,7 +703,7 @@ Requirements
 | Plugin | Version | Why |
 |---|---|---|
 | [theme_boost_union](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union) | 2026100503 or later, its Moodle 5.3 version (`MOODLE_503_STABLE`, v5.3-r3 or later) | The parent theme. |
-| [local_unlistedcourses](https://github.com/uaiblaine/moodle-local_unlistedcourses) | 2026100506 or later | Decides which courses and categories are listed, unlisted or public; the category showcase, the public pages and the listings ask it. |
+| [local_unlistedcourses](https://github.com/uaiblaine/moodle-local_unlistedcourses) | 2026100517 or later | Decides which courses and categories are listed, unlisted or public; the category showcase, the public pages and the listings ask it. It also says which courses the reader waits for in a program (enrol_muprog) and where their program page is (from 2026100673). |
 | [local_dimensions](https://github.com/uaiblaine/moodle-local_dimensions) | 2026100543 or later, its Moodle 5.3 version (`main`) | Competency Dimensions: the custom fields of competencies and learning plan templates, and the learner's plan overview, where the theme sends a plan's owner (the overview opening a competency named in its address, and its link back to Moodle's plan page, from 2026100543). The theme's competency pages are being rebuilt over it; required from 2026100643, before the first of those pages arrives. |
 | [block_dimensions](https://github.com/uaiblaine/moodle-block_dimensions) | 2026100508 or later, its Moodle 5.3 version (`main`) | The learning plan card the theme's learning plans page draws (`block_dimensions\plan_cards`, from 2026100644), its favourite star and plan tag filters (from 2026100645). Required from 2026100643 with local_dimensions, which it depends on. |
 

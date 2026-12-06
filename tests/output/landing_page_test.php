@@ -380,6 +380,74 @@ final class landing_page_test extends \advanced_testcase {
     }
 
     /**
+     * A course locked in a program tells when the program releases it and sends the reader to their program.
+     *
+     * The resolution carries `unlocksat` only for a suspension local_unlistedcourses calls locked (resolver_test and
+     * program_locked_test hold that); here the page's own guard: the program note and button replace the suspension
+     * note and the closed sentence, and the mobile bar opens the program page. The controls are the same suspension
+     * without `unlocksat` (the suspension note, no program) and a locked course that also has an open method, which
+     * keeps the enrolment card's bar and draws the program button as the secondary one.
+     */
+    public function test_a_course_locked_in_a_program_sends_the_reader_to_the_program(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+
+        $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE);
+        $values = landingfields::values($course->id);
+        $PAGE->set_url('/theme/dimensions/landing.php', ['id' => $course->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $format = get_string('strftimedatefullshort', 'langconfig');
+        $component = 'theme_dimensions';
+        $programurl = \local_unlistedcourses\access::program_page_url((int) $course->id)->out(false);
+        $page = function (resolution $resolution) use ($course, $values, $renderer): array {
+            $landing = new landing_page($course, $values, $resolution, []);
+            return [$landing->export_for_template($renderer), $renderer->render($landing)];
+        };
+
+        [$step, $html] = $page(new resolution(resolution::STATE_CLOSED, [], null, null, null, 'suspended', unlocksat: 0));
+        $this->assertTrue($step->isprogramlocked);
+        $this->assertFalse($step->issuspended, 'The program, not a suspension, is what the reader is told.');
+        $this->assertSame(get_string('landing_programnote', $component), $step->programnote);
+        $this->assertSame($programurl, $step->programurl);
+        $this->assertFalse($step->showclosed, 'The program says what to do instead of the closed sentence.');
+        $this->assertSame($programurl, $step->bar['url']);
+        $this->assertSame(get_string('landing_programbutton', $component), $step->bar['label']);
+        $this->assertStringContainsString('data-region="dimensions-landing-program"', $html);
+        $this->assertStringContainsString('href="' . s($programurl) . '"', $html);
+        $this->assertStringContainsString(s(get_string('landing_programnote', $component)), $html);
+        $this->assertStringNotContainsString(get_string('landing_suspendednote', $component), $html);
+        $this->assertStringNotContainsString('dimensions-landing__closed', $html);
+
+        $opens = time() + 5 * DAYSECS;
+        [$dated, $html] = $page(new resolution(resolution::STATE_CLOSED, [], null, null, null, 'suspended', unlocksat: $opens));
+        $line = get_string('landing_programnoteuntil', $component, userdate($opens, $format));
+        $this->assertSame($line, $dated->programnote, 'A program that starts later names the day.');
+        $this->assertStringContainsString(s($line), $html);
+
+        $self = method::for_self((object) ['id' => 55, 'enrol' => 'self', 'password' => '', 'name' => ''], false);
+        [$routed, $html] = $page(new resolution(resolution::STATE_OPEN, [$self], null, null, null, 'suspended', unlocksat: 0));
+        $this->assertTrue($routed->isprogramlocked);
+        $this->assertSame('#dimensions-landing-card', $routed->bar['url'], 'An open method keeps the enrolment bar.');
+        $this->assertMatchesRegularExpression(
+            '~<a class="btn btn-outline-primary dimensions-landing__btn"\s+href="[^"]*"\s+'
+                . 'data-region="dimensions-landing-program"~',
+            $html,
+            'Beside an open method the program button is the secondary one.'
+        );
+
+        [$suspended, $html] = $page(new resolution(resolution::STATE_CLOSED, [], null, null, null, 'suspended'));
+        $this->assertFalse($suspended->isprogramlocked, 'Control: a suspension no program holds.');
+        $this->assertTrue($suspended->issuspended);
+        $this->assertNull($suspended->programurl);
+        $this->assertNull($suspended->programnote);
+        $this->assertTrue($suspended->showclosed);
+        $this->assertNull($suspended->bar);
+        $this->assertStringContainsString(get_string('landing_suspendednote', $component), $html);
+        $this->assertStringNotContainsString('dimensions-landing-program', $html);
+    }
+
+    /**
      * A provisionally open state closes when every fallback widget rendered nothing.
      */
     public function test_open_state_downgrades_when_fallback_widgets_render_nothing(): void {

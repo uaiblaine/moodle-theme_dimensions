@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\landing;
 
 use local_unlistedcourses\access;
+use theme_dimensions\local\programlock;
 
 /**
  * Decides which enrolment methods the current user can actually use.
@@ -61,7 +62,9 @@ use local_unlistedcourses\access;
  * ({@see access::get_enrolment_state()}). enrol_coursecompleted offers nothing
  * to press, so it is no method: a viewer working towards its prerequisite is
  * told which course unlocks this one ({@see access::get_next_action()}), and
- * nobody else hears of it.
+ * nobody else hears of it. A suspension that local_unlistedcourses calls locked
+ * in a program ({@see programlock}) carries when the program releases the course
+ * (`unlocksat`), so the page sends the viewer to their program.
  *
  * The resolver is deliberately side-effect free: it never calls
  * enrol_page_hook() (hooks may enrol the user, redirect, or register AMD
@@ -227,6 +230,11 @@ final class resolver {
         }
 
         $ended = in_array($enrolment['type'], [access::RELATIONSHIP_SUSPENDED, access::RELATIONSHIP_EXPIRED], true);
+        // Asked only of a suspension: local_unlistedcourses calls nothing else locked in a program.
+        $unlocksat = null;
+        if ($enrolment['type'] === access::RELATIONSHIP_SUSPENDED) {
+            $unlocksat = programlock::locked([(int) $course->id])[(int) $course->id] ?? null;
+        }
         // Only a page with nothing to press names the prerequisite; the plugin's rule decides who may hear of it.
         $prerequisiteid = null;
         if ($completed && !$methods) {
@@ -240,7 +248,8 @@ final class resolver {
             null,
             $enrolment['type'] === access::RELATIONSHIP_EXPIRED ? $enrolment['endsat'] : null,
             $ended ? $enrolment['type'] : access::RELATIONSHIP_NONE,
-            $prerequisiteid
+            $prerequisiteid,
+            unlocksat: $unlocksat
         );
     }
 
