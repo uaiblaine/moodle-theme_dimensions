@@ -448,6 +448,48 @@ final class landing_page_test extends \advanced_testcase {
     }
 
     /**
+     * A held event drops the program's way in with every other: no program note, button or bar.
+     *
+     * The held block resets the state, the methods and the relationship; the program term must read the reset
+     * relationship, not the resolution. The control is the same locked resolution on an event not yet held, which
+     * draws the program, so only the held reset can withhold it.
+     */
+    public function test_a_held_event_offers_no_program_to_a_locked_reader(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->prepare_fields();
+
+        $held = $this->create_offering(landingfields::MODEL_EVENT, landingfields::MODALITY_ONLINE, [
+            'startdate' => time() - (10 * DAYSECS),
+            'enddate' => time() - (3 * DAYSECS),
+        ]);
+        $coming = $this->create_offering(landingfields::MODEL_EVENT, landingfields::MODALITY_ONLINE, [
+            'startdate' => time() + (10 * DAYSECS),
+            'enddate' => time() + (12 * DAYSECS),
+        ]);
+        $PAGE->set_url('/theme/dimensions/landing.php', ['id' => $held->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $locked = new resolution(resolution::STATE_CLOSED, [], null, null, null, 'suspended', unlocksat: 0);
+        $page = function (\stdClass $course) use ($renderer, $locked): array {
+            $landing = new landing_page($course, landingfields::values($course->id), $locked, []);
+            return [$landing->export_for_template($renderer), $renderer->render($landing)];
+        };
+
+        [$control, $html] = $page($coming);
+        $this->assertFalse($control->isheld, 'Precondition: the control event is not held.');
+        $this->assertTrue($control->isprogramlocked, 'Control: the same reader is sent to the program.');
+        $this->assertStringContainsString('data-region="dimensions-landing-program"', $html);
+
+        [$context, $html] = $page($held);
+        $this->assertTrue($context->isheldonly);
+        $this->assertFalse($context->isprogramlocked);
+        $this->assertNull($context->programnote);
+        $this->assertNull($context->programurl);
+        $this->assertNull($context->bar);
+        $this->assertStringNotContainsString('dimensions-landing-program', $html);
+    }
+
+    /**
      * A provisionally open state closes when every fallback widget rendered nothing.
      */
     public function test_open_state_downgrades_when_fallback_widgets_render_nothing(): void {

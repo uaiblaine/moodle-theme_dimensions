@@ -522,6 +522,9 @@ final class publicfiles {
                 $expected = ($filearea === self::AREA_OGIMAGE) ? self::OG_FILENAME : $file->get_filename();
                 return ($filename === $expected) ? $file : null;
             case self::AREA_SUMMARY:
+                if ($args === []) {
+                    return null;
+                }
                 $filename = array_pop($args);
                 $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
                 $file = get_file_storage()->get_file($context->id, 'course', 'summary', 0, $filepath, $filename);

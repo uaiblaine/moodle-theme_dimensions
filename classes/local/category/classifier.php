@@ -227,8 +227,11 @@ final class classifier {
      *
      * A method that would really take the viewer now is shown beside the row (the relationship still decides the
      * state), which is core's default. The routes themselves come from local_unlistedcourses' batch ({@see cards::next_actions()}).
+     * A course locked in a program is one of them: a route that opens now sends its card to the enrolment surface
+     * instead of the program, as {@see \theme_dimensions\local\landing\redirector::enrol_page_target()} forwards.
      */
     public const ROUTE_STATES = [
+        self::STATE_LOCKED,
         self::STATE_SCHEDULED,
         self::STATE_PENDING,
         self::STATE_WAITLISTED,

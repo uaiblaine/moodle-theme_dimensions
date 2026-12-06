@@ -479,10 +479,10 @@ final class cards {
     /**
      * Whether a card asks local_unlistedcourses' batch about its course: the one decision of who pays for it.
      *
-     * Every card beside a relationship that is not active ({@see classifier::ROUTE_STATES}), for its route line
-     * and, suspended or ended, for its opening date; and a card with nothing on offer only where the classifier
-     * saw an enrolment window starting later, the only kind of instance the batch could date. No other card
-     * prints either answer.
+     * Every card beside a relationship that is not active ({@see classifier::ROUTE_STATES}, a course locked in a
+     * program included), for its route line and, suspended or ended, for its opening date; and a card with nothing
+     * on offer only where the classifier saw an enrolment window starting later, the only kind of instance the
+     * batch could date. No other card prints either answer.
      *
      * @param \stdClass $row A population row carrying the classifier state and opening flag.
      * @return bool

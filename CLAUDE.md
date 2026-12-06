@@ -2174,13 +2174,18 @@ a-f, the flows and the mockup); local_unlistedcourses 5a owns the rule. What the
   of tool_muprog or enrol_muprog. It is per viewer and per request (the plugin reads `$USER`; nothing is cached), so
   `classifier::locked_courses()` asks it only over the suspended courses of a scope built for the current user, and
   `trails::shown_to()` and the resolver only over a suspension: a viewer with no suspended row pays no statement
-  (`program_locked_test` measures it against enrol_muprog disabled). Locked is not a route state: the card links to
-  `access::program_page_url()` (whatever the landing page model; `may_enter()` still wins for staff), prints the
+  (`program_locked_test` measures it against enrol_muprog disabled). Locked is a route state, so the card and the
+  enrolment page make one decision: with a route in (the batch's `routes`), the card leads where
+  `enrol_page_target()` forwards (the landing page with a model, core's enrolment page without) with "Enrol now";
+  otherwise it links to `access::program_page_url()` (whatever the landing page model; `may_enter()` still wins for
+  staff). Change one, change the other (the fifth review of 2026-12-06, R5.2). The card prints the
   release line in the opening line's slot ("after the previous step" when `opensat` is 0, else the date, from the
   first locked program in the plugin's order), and never names a program (the program page does: the raw `name`
   has no sink in the theme). `redirector::enrol_page_target()` forwards `enrol/index.php` to the program page before
   the model check, unless `is_viewing()` or the plugin's next action is open; the landing page swaps the suspension
-  note for the program note and button (`resolution::$unlocksat`, set by the resolver for a locked suspension only).
+  note for the program note and button (`resolution::$unlocksat`, set by the resolver for a locked suspension only),
+  read through the page's `$relationship`, which a held event resets: a term added below that reset reads the reset
+  locals, never `$this->resolution` (R5.3).
   The tests need tool_muprog (`.mdl-ci.yml`) and share `tests/local/programfixture.php`. A locked course is a
   relationship for the plugin clamp and the relevant areas, as the plugin's `has_course_relationship()` counts it:
   `classifier::mark_locked()` sets the enrolment entry's `locked` flag right after the map is read (the same
