@@ -44,7 +44,8 @@ use theme_dimensions\local\category\branding;
 
 $id = required_param('id', PARAM_INT);
 
-require_login();
+// The guest account edits nothing: a visitor meets the login page, never an automatic guest session.
+require_login(null, false);
 $coursecat = categoryhero_form::editable_category($id);
 $context = $coursecat->get_context();
 

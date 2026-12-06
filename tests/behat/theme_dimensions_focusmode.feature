@@ -166,3 +166,11 @@ Feature: Focus mode on activities
     # an id that names no activity and the login page for one that does (the fourth review of 2026-12-04, B3).
     When I visit "/theme/dimensions/focus.php?cmid=987654&action=enter"
     Then the url should match "/login/index\.php"
+
+  Scenario: A visitor meets the login page before the switch reads the activity, on a site that logs visitors in as the guest
+    # A bare require_login() logs a visitor in as the guest under autologinguests, so the fix above still read the
+    # activity for them and answered an error for an id that names none (the fifth review of 2026-12-06, R5.1).
+    Given the following config values are set as admin:
+      | autologinguests | 1 |
+    When I visit "/theme/dimensions/focus.php?cmid=987654&action=enter"
+    Then the url should match "/login/index\.php"

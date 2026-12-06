@@ -180,8 +180,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         $relationship = $state === null ? access::RELATIONSHIP_NONE : $this->resolution->relationship;
         $iswaitlisted = $state === resolution::STATE_PENDING && $relationship === access::RELATIONSHIP_WAITLISTED;
         /* A suspension that is a program holding the course back: the program, not a suspension, is what the reader is
-           told. The resolver sets unlocksat on such a suspension alone. */
-        $programlocked = $this->resolution->unlocksat !== null;
+           told. The resolver sets unlocksat on such a suspension alone. Read through $relationship, which a held event
+           has already reset, never through the resolution: a held event offers no way in, the program's included. */
+        $programlocked = $relationship === access::RELATIONSHIP_SUSPENDED && $this->resolution->unlocksat !== null;
         $prerequisite = $state === resolution::STATE_CLOSED ? $this->prerequisite() : null;
 
         /* The tracks of a hybrid event: two or more ways to enrol in one event are its two ways to take

@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Program lock and focus mode: the fifth review of 2026-12-06.** A course card locked in a program whose enrolment is
+  open to the learner now leads to the enrolment (the landing page when the course has one) with **Enrol now**, where
+  the enrolment page itself already sent them, instead of the program. A held event no longer offers **See program**.
+  The no-JavaScript focus mode switch, and the category appearance editor, send a visitor to the login page before
+  anything is looked up also on a site that logs visitors in as the guest automatically.
+
 - **A course locked in a program stays on the showcase in an unlisted category.** A learner who waits for a course in
   a program now finds it, with its **Not yet released** card, in an unlisted category, as local_unlistedcourses already
   lets them reach it, and its area counts as relevant to them. A category hidden by core still shows only the courses

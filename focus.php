@@ -38,8 +38,10 @@ use theme_dimensions\local\focusmode;
 $cmid = required_param('cmid', PARAM_INT);
 $action = required_param('action', PARAM_ALPHA);
 
-// Before the activity is read, so a visitor is answered the same login page whether or not the id names one.
-require_login();
+/* Before the activity is read, so a visitor is answered the same login page whether or not the id names one.
+   No automatic guest login ($autologinguest false): under autologinguests the visitor would become the guest here
+   and reach the lookup below, whose answer differs for a missing id. */
+require_login(null, false);
 [$course, $cm] = get_course_and_cm_from_cmid($cmid);
 
 require_login($course, false, $cm);

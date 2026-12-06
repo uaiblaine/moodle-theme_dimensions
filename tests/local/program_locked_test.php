@@ -444,6 +444,55 @@ final class program_locked_test extends \advanced_testcase {
     }
 
     /**
+     * A locked card with a route in leads where the enrolment page forwards: the enrolment surface, not the program.
+     *
+     * The same decision as {@see redirector::enrol_page_target()}: Step (no model) goes to core's enrolment page, Later
+     * (a model) to its landing page, each with the "enrol now" call and the route line, and the badge still says
+     * locked. The control is the same cards before the self enrolments exist, which lead to the program, so only the
+     * route can move them.
+     */
+    public function test_a_locked_card_with_a_route_in_leads_to_the_enrolment_surface(): void {
+        $learner = $this->seed();
+        $this->become($learner);
+        $before = $this->cards();
+        $this->assertSame($this->programurl('step'), $before[$this->ids['step']]->url, 'Control: no route, the program.');
+        $this->assertFalse($before[$this->ids['step']]->hasroute);
+        $this->assertSame($this->programurl('later'), $before[$this->ids['later']]->url, 'Control: no route, the program.');
+
+        $this->setAdminUser();
+        $this->enable_enrol('self');
+        foreach (['step', 'later'] as $role) {
+            $this->assertNotEmpty(enrol_get_plugin('self')->add_instance(get_course($this->ids[$role]), [
+                'status' => ENROL_INSTANCE_ENABLED,
+                'customint6' => 1,
+            ]));
+        }
+        $this->become($learner);
+        $this->assertTrue(programlock::is_locked($this->ids['step']), 'Precondition: still locked.');
+        foreach (['step', 'later'] as $role) {
+            $this->assertSame(access::NEXT_OPEN, access::get_next_action($this->ids[$role])['type'], 'Precondition: a route in.');
+        }
+        $cards = $this->cards();
+        $enrolnow = get_string('category_cta_enrolnow', 'theme_dimensions');
+
+        $step = $cards[$this->ids['step']];
+        $standard = (new \moodle_url('/enrol/index.php', ['id' => $this->ids['step']]))->out(false);
+        $this->assertSame(classifier::STATE_LOCKED, $step->state, 'The badge still says locked.');
+        $this->assertTrue($step->hasroute);
+        $this->assertSame($standard, $step->url);
+        $this->assertSame($enrolnow, $step->cta['label']);
+        $this->assertSame($standard, $step->cta['url']);
+        $this->assertNull(redirector::enrol_page_target($this->ids['step'], '', false), 'The page it opens stays core\'s.');
+
+        $later = $cards[$this->ids['later']];
+        $landing = links::page($this->ids['later'])->out(false);
+        $this->assertTrue($later->hasroute);
+        $this->assertSame($landing, $later->url);
+        $this->assertSame($enrolnow, $later->cta['label']);
+        $this->assertSame($landing, redirector::enrol_page_target($this->ids['later'], '', false)->out(false));
+    }
+
+    /**
      * The two page-cutting modes of the population.
      *
      * @return array

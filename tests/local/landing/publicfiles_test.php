@@ -441,6 +441,8 @@ final class publicfiles_test extends \advanced_testcase {
         $found = publicfiles::resolve($contexta, 'summary', [(string) $a->id, 'foto.png']);
         $this->assertSame($own->get_contenthash(), $found?->get_contenthash(), 'Control: a public course\'s own summary file.');
         $this->assertNotSame($secret->get_contenthash(), $found?->get_contenthash());
+        // A summary address with no file name names nothing; the store is never asked for a null name.
+        $this->assertNull(publicfiles::resolve($contexta, 'summary', [(string) $a->id]));
 
         // A category inserted under A's own course id, so that only the context level can refuse it.
         // insert_record() drops a given id; only insert_record_raw() honours one, as restore does.

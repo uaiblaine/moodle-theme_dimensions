@@ -306,11 +306,11 @@ class category_card implements \core\output\renderable, \core\output\templatable
         $badgelabel = $this->badge_label($heldonly || $this->anonymous ? null : $state, $badgekey, $context);
         $mayenter = $this->may_enter($state, $context);
         $muted = $this->anonymous ? false : (!$mayenter && ($heldonly || $state === classifier::STATE_NONE));
-        $url = $this->url($mayenter, $state);
         /* A route is printed beside a row of the viewer's that is not active, when the plugin's batch reports one;
            never for somebody who may walk in already, and never on an event already held, which enrols nobody. */
         $hasroute = !$this->anonymous && !$mayenter && !$heldonly && !empty($this->routes)
             && in_array($state, classifier::ROUTE_STATES, true);
+        $url = $this->url($mayenter, $state, $hasroute);
         $openslabel = $this->opens_label($state, $mayenter, $heldonly);
         // The release line of a course locked in a program, in the opening line's place: a card prints one or the other.
         $releaselabel = $this->release_label($state, $mayenter, $heldonly);
@@ -680,6 +680,8 @@ class category_card implements \core\output\renderable, \core\output\templatable
      *
      * A course the viewer has locked in a program goes to the program page ({@see programlock::url()}), whatever
      * its landing page model: the program decides when it opens, and the enrolment surface has nothing for them.
+     * Unless a method would take them now (a route, `$hasroute`): then the enrolment surface below, as
+     * {@see redirector::enrol_page_target()} forwards the enrolment page only when no route is open.
      *
      * The landing page is the enrolment surface of a course that chose a model; the
      * standard enrolment page is everybody else's. Both are the pages the
@@ -692,15 +694,16 @@ class category_card implements \core\output\renderable, \core\output\templatable
      *
      * @param bool $mayenter Whether this viewer may enter the course without enrolling ({@see may_enter()}).
      * @param string|null $state The classifier state, null on the anonymous shell or where the state does not matter.
+     * @param bool $hasroute Whether the card prints a route line beside the viewer's row.
      * @return \moodle_url|null The link, or null for a card that must not link anywhere.
      */
-    private function url(bool $mayenter, ?string $state = null): ?\moodle_url {
+    private function url(bool $mayenter, ?string $state = null, bool $hasroute = false): ?\moodle_url {
         $courseid = (int) $this->course->id;
         if ($mayenter) {
             return new \moodle_url('/course/view.php', ['id' => $courseid]);
         }
         // Only an account's card reads locked: the classifier asks the plugin for the current user alone.
-        if ($state === classifier::STATE_LOCKED) {
+        if ($state === classifier::STATE_LOCKED && !$hasroute) {
             return programlock::url($courseid);
         }
         if ($this->values->model > 0) {
@@ -783,7 +786,8 @@ class category_card implements \core\output\renderable, \core\output\templatable
         $key = $mayenter ? 'category_cta_access' : match ($state) {
             classifier::STATE_OPEN => 'category_cta_enrol',
             classifier::STATE_PENDING, classifier::STATE_WAITLISTED => 'category_cta_status',
-            classifier::STATE_LOCKED => 'category_cta_program',
+            // The program, unless a method would take the viewer now ({@see url()}).
+            classifier::STATE_LOCKED => $hasroute ? 'category_cta_enrolnow' : 'category_cta_program',
             /* The route, where the plugin's batch reports one; else the details, which live on the landing page: without
                one there is nothing to open that would not offer an enrolment. */
             classifier::STATE_SCHEDULED => $hasroute ? 'category_cta_enrolnow'
