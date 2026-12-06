@@ -1017,6 +1017,7 @@ final class population {
         }
 
         $scope->enrolments = classifier::enrolments($scope->viewerid);
+        classifier::mark_locked($scope);
         $active = [];
         $pending = [];
         $scheduled = [];
@@ -1222,9 +1223,9 @@ final class population {
      * hidden course needs viewhiddencourses at its context, enrolled or not, as
      * can_view_course_info() requires); the clamp of its category, if any (a core clamp is lifted by
      * an active enrolment, as get_course_records()'s $mycourses bypass does; a
-     * plugin clamp by an active enrolment, an enrolment that starts later or an
-     * application awaiting a decision - the plugin's enrolment terms - or staff standing, as
-     * filter_courses()'s relationship rescue does); and the
+     * plugin clamp by an active enrolment, an enrolment that starts later, an
+     * application awaiting a decision or a course locked in a program - the plugin's relationship
+     * terms - or staff standing, as filter_courses()'s relationship rescue does); and the
      * plugin's own course term, asked of {@see access::filter_courses()} for
      * the unlisted courses only - the related ones all, the unrelated ones up
      * to the probe cap. A course withheld by the plugin's answer stays
@@ -1252,7 +1253,7 @@ final class population {
             $courseid = (int) $courseid;
             $mine = $scope->enrolments[$courseid] ?? null;
             $active = $mine && $mine->active;
-            $related = $mine && ($mine->active || $mine->inactive);
+            $related = $mine && ($mine->active || $mine->inactive || $mine->locked);
             $clamp = $scope->clamps[(int) $row->category] ?? 0;
 
             if (!$row->visible) {
@@ -2362,7 +2363,7 @@ final class population {
         $unrelated = [];
         foreach ($rows as $courseid => $row) {
             $mine = $scope->enrolments[(int) $courseid] ?? null;
-            if ($mine && ($mine->active || $mine->inactive)) {
+            if ($mine && ($mine->active || $mine->inactive || $mine->locked)) {
                 $related[(int) $courseid] = $row;
             } else {
                 $unrelated[(int) $courseid] = $row;
@@ -2398,7 +2399,8 @@ final class population {
             if ($clamp === 0) {
                 continue;
             }
-            if ($mine->active || (($clamp & scope::CLAMP_PLUGIN) && !($clamp & scope::CLAMP_CORE) && $mine->inactive)) {
+            $waits = $mine->inactive || $mine->locked;
+            if ($mine->active || (($clamp & scope::CLAMP_PLUGIN) && !($clamp & scope::CLAMP_CORE) && $waits)) {
                 $related[(int) $courseid] = true;
                 $categories[(int) $mine->category] = true;
             }
@@ -2485,7 +2487,7 @@ final class population {
         $unlisted = [];
         foreach ($rows as $courseid => $row) {
             $mine = $scope->enrolments[(int) $courseid] ?? null;
-            if ($mine && ($mine->active || $mine->inactive)) {
+            if ($mine && ($mine->active || $mine->inactive || $mine->locked)) {
                 // A related course is related_in_clamped()'s, and spends none of this list.
                 continue;
             }

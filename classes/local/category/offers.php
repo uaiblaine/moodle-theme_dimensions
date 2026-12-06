@@ -147,7 +147,7 @@ final class offers {
             if ($mine->active) {
                 $active[(int) $courseid] = true;
             }
-            if ($mine->active || $mine->scheduled || $mine->pending) {
+            if ($mine->active || $mine->scheduled || $mine->pending || $mine->locked) {
                 $own[(int) $courseid] = ['category' => (int) $mine->category, 'visible' => !empty($mine->visible)];
             }
         }

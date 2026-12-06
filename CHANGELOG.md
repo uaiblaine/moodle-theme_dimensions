@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A course locked in a program stays on the showcase in an unlisted category.** A learner who waits for a course in
+  a program now finds it, with its **Not yet released** card, in an unlisted category, as local_unlistedcourses already
+  lets them reach it, and its area counts as relevant to them. A category hidden by core still shows only the courses
+  a learner is actively enrolled in.
+
 - **A course locked in a program says so and leads to the program** (2026100673; local_unlistedcourses 2026100517 or
   later). A learner allocated to a program (enrol_muprog) waits for each course until the program releases it, after
   the previous step or on the day the program starts. Such a course now reads **Not yet released** on the course
