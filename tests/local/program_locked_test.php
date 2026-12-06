@@ -27,6 +27,8 @@ namespace theme_dimensions\local;
 use core_course\customfield\course_handler;
 use core_course_category;
 use local_unlistedcourses\access;
+use local_unlistedcourses\category_discoverability;
+use local_unlistedcourses\discoverability;
 use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
@@ -439,6 +441,71 @@ final class program_locked_test extends \advanced_testcase {
         $card = $this->cards()[$this->ids['step']];
         $this->assertSame((new \moodle_url('/course/view.php', ['id' => $this->ids['step']]))->out(false), $card->url);
         $this->assertNull(redirector::enrol_page_target($this->ids['step'], '', false), 'Core\'s enrolment page stays theirs.');
+    }
+
+    /**
+     * The two page-cutting modes of the population.
+     *
+     * @return array
+     */
+    public static function modes_provider(): array {
+        return ['state sort on (page cut in PHP)' => [true], 'state sort off (page cut in SQL)' => [false]];
+    }
+
+    /**
+     * A course locked in a program stays on the showcase inside an unlisted category, in both page-cutting modes.
+     *
+     * "Programas" is moved under a listed parent and unlisted, so the plugin clamps it for the learner, and Step is
+     * unlisted too. The listing of the parent keeps Base (active), Step and Later (locked: what the plugin counts as
+     * a relationship), and withholds Paused (a suspension no program holds) and Free (nothing): the controls that
+     * the clamp is in force. A stranger sees none of them.
+     *
+     * @param bool $statesort The mode.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('modes_provider')]
+    public function test_a_locked_course_is_kept_in_an_unlisted_category(bool $statesort): void {
+        $learner = $this->seed();
+        $parent = self::getDataGenerator()->create_category(['name' => 'Escola']);
+        core_course_category::get($this->ids['root'])->update(['parent' => $parent->id]);
+        $this->set_category_state($this->ids['root'], category_discoverability::STATE_UNLISTED);
+        $this->set_course_state($this->ids['step'], discoverability::STATE_UNLISTED);
+        set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
+        $options = ['sort' => criteria::SORT_NAME, 'pagesize' => 96];
+
+        $this->become($learner);
+        $this->assertSame(
+            [$this->ids['base'], $this->ids['later'], $this->ids['step']],
+            $this->ids((int) $parent->id, $options),
+            'The active course and the two locked ones; not the suspension without a program, nor the stranger course.'
+        );
+
+        $this->become(self::getDataGenerator()->create_user());
+        $this->assertSame([], $this->ids((int) $parent->id, $options), 'Control: the clamp is in force.');
+    }
+
+    /**
+     * A course locked in a program offers its area, as a later enrolment does; a suspension no program holds does not.
+     *
+     * Later and Paused each get an area of their own, with no method open to the learner, under a listed parent.
+     */
+    public function test_a_locked_course_offers_its_area(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $learner = $this->seed();
+        $generator = self::getDataGenerator();
+        $parent = $generator->create_category(['name' => 'Escola']);
+        $future = $generator->create_category(['name' => 'Futura', 'parent' => $parent->id]);
+        $pausedarea = $generator->create_category(['name' => 'Pausada', 'parent' => $parent->id]);
+        move_courses([$this->ids['later']], $future->id);
+        move_courses([$this->ids['paused']], $pausedarea->id);
+        set_config(category\offers::SETTING, '1', 'theme_dimensions');
+
+        $this->become($learner);
+        $this->assertTrue(programlock::is_locked($this->ids['later']), 'Precondition: locked.');
+        $scope = population::scope(new criteria((int) $parent->id));
+        $this->assertNotNull($scope->relevant, 'Precondition: the learner is judged.');
+        $this->assertTrue($scope->is_relevant((int) $future->id), 'The locked course offers its area.');
+        $this->assertFalse($scope->is_relevant((int) $pausedarea->id), 'Control: a suspension no program holds.');
     }
 
     /**

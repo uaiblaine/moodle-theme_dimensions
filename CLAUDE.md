@@ -2181,11 +2181,14 @@ a-f, the flows and the mockup); local_unlistedcourses 5a owns the rule. What the
   has no sink in the theme). `redirector::enrol_page_target()` forwards `enrol/index.php` to the program page before
   the model check, unless `is_viewing()` or the plugin's next action is open; the landing page swaps the suspension
   note for the program note and button (`resolution::$unlocksat`, set by the resolver for a locked suspension only).
-  The tests need tool_muprog (`.mdl-ci.yml`) and share `tests/local/programfixture.php`. Not changed, and open with
-  the owner: the population's clamp rescue and `offers` still read a locked course as a plain suspension.
-- **Suspended and expired rescue nothing.** The enrolments map keeps its flags for the population's
-  rescue exactly as before (waitlisted sets pending) and carries the best `type` beside them for the
-  card; the plugin's allow-list keeps no unlisted course discoverable for those two.
+  The tests need tool_muprog (`.mdl-ci.yml`) and share `tests/local/programfixture.php`. A locked course is a
+  relationship for the plugin clamp and the relevant areas, as the plugin's `has_course_relationship()` counts it:
+  `classifier::mark_locked()` sets the enrolment entry's `locked` flag right after the map is read (the same
+  suspended-only, current-user-only question), and `gate()`, `related_in_clamped()` and `offers::relevant()` read it
+  beside `inactive` (owner, 2026-12-06). A core clamp still yields to an active enrolment alone.
+- **Suspended and expired rescue nothing, except a course locked in a program.** The enrolments map keeps its flags
+  for the population's rescue exactly as before (waitlisted sets pending) and carries the best `type` beside them for
+  the card; the plugin's allow-list keeps no unlisted course discoverable for those two, save the program's wait.
 - **Key goes to the standard enrolment page past the landing page forward** (`redirector::standard_page()`):
   the key form is enrol_guest's widget there, which the landing page does not draw, so the card's own link
   would cost a redirect and a second click.

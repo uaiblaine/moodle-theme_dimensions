@@ -361,13 +361,15 @@ final class classifier {
      * application is as much the viewer's as any other. "Inactive" is a relationship that is
      * not active yet - scheduled or pending. A suspended or expired row, an application whose
      * end date has passed, or a row on a disabled instance, sets none of these flags: those
-     * keep no unlisted course discoverable (the plugin's own allow-list), so they rescue nothing.
+     * keep no unlisted course discoverable (the plugin's own allow-list), so they rescue nothing,
+     * except a suspension the plugin calls locked in a program: {@see mark_locked()} sets `locked`
+     * on those, afterwards, because only the current user's programs can be asked.
      *
      * The flags are the rescue's; the card reads `type`, the best relationship over the rows by
      * the plugin's own rank, which keeps the waiting list, a suspension and an end apart.
      *
      * @param int $userid The viewer. 0 or a guest returns nothing without a statement.
-     * @return \stdClass[] courseid => {active, scheduled, inactive, pending, type, startsat, endsat,
+     * @return \stdClass[] courseid => {active, scheduled, inactive, pending, locked (always false here), type, startsat, endsat,
      *         endedat, category, visible (the course's flag), instances: enrolid => true}; type is a RELATIONSHIP_* value of
      *         local_unlistedcourses; startsat and endsat are the earliest scheduled row's dates, 0
      *         when there is none; endedat is the latest end date of an expired row, 0 when there is none.
@@ -397,6 +399,7 @@ final class classifier {
                     'scheduled' => false,
                     'inactive' => false,
                     'pending' => false,
+                    'locked' => false,
                     'type' => access::RELATIONSHIP_NONE,
                     'startsat' => 0,
                     'endsat' => 0,
@@ -638,6 +641,23 @@ final class classifier {
             ];
         }
         return $verdicts;
+    }
+
+    /**
+     * Mark the scope's enrolments the plugin calls locked in a program, so the rescue counts them as related.
+     *
+     * local_unlistedcourses counts a course its viewer waits for in a program as a relationship
+     * (`access::has_course_relationship()`), so its own lists keep the course in an unlisted category; the
+     * population's plugin clamp and the relevant areas read these flags instead, and would otherwise withhold
+     * it. Only suspended rows are asked, and only for the current user ({@see locked_courses()}): a viewer
+     * with no suspended row pays nothing.
+     *
+     * @param scope $scope The scope whose enrolments were just read.
+     */
+    public static function mark_locked(scope $scope): void {
+        foreach (array_keys(self::locked_courses(array_keys($scope->enrolments), $scope)) as $courseid) {
+            $scope->enrolments[$courseid]->locked = true;
+        }
     }
 
     /**
