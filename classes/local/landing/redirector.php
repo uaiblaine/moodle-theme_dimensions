@@ -589,7 +589,8 @@ final class redirector {
      * program releases it, and the enrolment page would only say it cannot. A course they may enter without
      * enrolling ({@see is_viewing()}) stays with core, as staff always have. The program page decides where they
      * land (their one program, or the list of them) and never reads the course, so a course they hold no program
-     * entry for answers as it did. A route in, by any method, keeps the standard page and its widgets.
+     * entry for answers as it did. A route in, by any method, is not the program's to answer: the course's landing
+     * page takes the request when it has a model, the standard page and its widgets otherwise.
      *
      * Null means "leave the request alone": the course did not opt into a
      * landing page model, the request carries an action the standard page must

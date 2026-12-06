@@ -31,6 +31,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\redirector;
 use theme_dimensions\local\landing\resolver;
 use theme_dimensions\output\category_listing;
@@ -389,6 +390,55 @@ final class program_locked_test extends \advanced_testcase {
         $this->become($learner);
         $this->assertSame(access::NEXT_OPEN, access::get_next_action($this->ids['step'])['type'], 'Precondition: a route in.');
         $this->assertNull(redirector::enrol_page_target($this->ids['step'], '', false), 'A route in keeps core\'s page.');
+
+        // Later has a landing page model: with a route in, the landing page takes core's place.
+        $this->setAdminUser();
+        $this->assertNotEmpty(enrol_get_plugin('self')->add_instance(get_course($this->ids['later']), [
+            'status' => ENROL_INSTANCE_ENABLED,
+            'customint6' => 1,
+        ]));
+        $this->become($learner);
+        $this->assertTrue(programlock::is_locked($this->ids['later']), 'Precondition: still locked.');
+        $this->assertSame(access::NEXT_OPEN, access::get_next_action($this->ids['later'])['type'], 'Precondition: a route in.');
+        $this->assertSame(
+            links::page($this->ids['later'])->out(false),
+            redirector::enrol_page_target($this->ids['later'], '', false)->out(false),
+            'A route in on a course with a model goes to its landing page.'
+        );
+    }
+
+    /**
+     * A staff role whose own enrolment the program keeps suspended makes nobody staff here.
+     *
+     * The learner is given the editing teacher's role in Step, which a suspended enrolment leaves in place: they still
+     * wait in the program, so the card and the enrolment page lead to it. Given a role that holds moodle/course:view
+     * there, they may enter without enrolling, as core's require_login() lets them, and keep the course link: the
+     * control that the role, not the enrolment, decides.
+     */
+    public function test_a_staff_role_with_a_suspended_enrolment_still_waits_in_the_program(): void {
+        $learner = $this->seed();
+        $context = \core\context\course::instance($this->ids['step']);
+        $teacher = (int) self::getDataGenerator()->create_role(['archetype' => 'editingteacher']);
+        role_assign($teacher, $learner->id, $context->id);
+        $this->become($learner);
+        $this->assertTrue(has_capability('moodle/course:update', $context), 'Precondition: the role is in force.');
+        $this->assertFalse(is_enrolled($context, null, '', true), 'Precondition: no active enrolment.');
+        $this->assertTrue(programlock::is_locked($this->ids['step']), 'Precondition: locked.');
+
+        $card = $this->cards()[$this->ids['step']];
+        $this->assertSame(classifier::STATE_LOCKED, $card->state);
+        $this->assertSame($this->programurl('step'), $card->url);
+        $this->assertSame($this->programurl('step'), redirector::enrol_page_target($this->ids['step'], '', false)->out(false));
+
+        $this->setAdminUser();
+        $viewer = self::getDataGenerator()->create_role();
+        assign_capability('moodle/course:view', CAP_ALLOW, $viewer, $context->id, true);
+        role_assign($viewer, $learner->id, $context->id);
+        $this->become($learner);
+        $this->assertTrue(is_viewing($context), 'Precondition: core lets them in without enrolling.');
+        $card = $this->cards()[$this->ids['step']];
+        $this->assertSame((new \moodle_url('/course/view.php', ['id' => $this->ids['step']]))->out(false), $card->url);
+        $this->assertNull(redirector::enrol_page_target($this->ids['step'], '', false), 'Core\'s enrolment page stays theirs.');
     }
 
     /**
