@@ -38,7 +38,10 @@ namespace theme_dimensions\local\landing;
  * suspension or an ended enrolment above whatever methods are open or closed -
  * without a state of its own for each, which would take the methods and the
  * mobile bar away from them. The prerequisite is the course a conditional
- * enrolment waits for, when no method is open. Whether a visitor has a login
+ * enrolment waits for, when no method is open. A suspension that is a program
+ * holding the course back is told apart by when the program releases it
+ * ({@see $unlocksat}), so the page sends the viewer to their program rather than
+ * calling the enrolment suspended. Whether a visitor has a login
  * way in decides whether the visitor's page leads with the login button at all.
  *
  * @package    theme_dimensions
@@ -77,6 +80,8 @@ final class resolution {
      * @param \stdClass[] $offers The instances a visitor is told the seats and deadline of (STATE_VISITOR only).
      * @param bool $loginwayin Whether logging in could lead a visitor to an enrolment, an application, a payment or a
      *   prerequisite (STATE_VISITOR only; true elsewhere, where nobody is asked to log in).
+     * @param int|null $unlocksat For a viewer who has the course locked in a program, when the program releases it: a
+     *   timestamp, or 0 for "after the previous step"; null for anybody else.
      */
     public function __construct(
         /** @var string One of the STATE_* constants. */
@@ -97,6 +102,8 @@ final class resolution {
         public readonly array $offers = [],
         /** @var bool Whether logging in could lead a visitor anywhere on the course (STATE_VISITOR only). */
         public readonly bool $loginwayin = true,
+        /** @var int|null When a program releases the course to a viewer who has it locked there; null when not locked. */
+        public readonly ?int $unlocksat = null,
     ) {
     }
 }

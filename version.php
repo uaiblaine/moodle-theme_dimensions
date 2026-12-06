@@ -26,14 +26,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'theme_dimensions';
-$plugin->version = 2026100672;
+$plugin->version = 2026100673;
 $plugin->release = 'v5.3-r1-dev';
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->maturity = MATURITY_ALPHA;
 $plugin->dependencies = [
     'theme_boost_union' => 2026100503,
-    'local_unlistedcourses' => 2026100506,
+    'local_unlistedcourses' => 2026100517,
     'local_dimensions' => 2026100543,
     'block_dimensions' => 2026100508,
 ];

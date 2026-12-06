@@ -605,12 +605,18 @@ final class category_listing_test extends \advanced_testcase {
             $this->assertTrue($card->hasopens, "A {$state} card prints the date.");
             $this->assertSame($line, $card->openslabel);
         }
+        // Locked prints its own release line in the same place, never the opening date (program_locked_test holds it).
+        $locked = $export($id, classifier::STATE_LOCKED);
+        $this->assertTrue($locked->hasopens);
+        $this->assertSame(get_string('category_state_lockedstep', 'theme_dimensions'), $locked->openslabel);
+        $this->assertFalse($export($this->ids['held'], classifier::STATE_LOCKED)->hasopens, 'Nor on an event already held.');
         // Conditional is left out: handed no prerequisite, the card reads it as none (see the route test above).
         $others = array_diff(classifier::states(), [
             classifier::STATE_NONE,
             classifier::STATE_SUSPENDED,
             classifier::STATE_EXPIRED,
             classifier::STATE_CONDITIONAL,
+            classifier::STATE_LOCKED,
         ]);
         $this->assertCount(7, $others, 'Every other state is a control.');
         foreach ($others as $state) {

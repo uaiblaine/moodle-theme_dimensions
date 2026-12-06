@@ -374,7 +374,7 @@ final class card_markup_test extends \advanced_testcase {
                 }
             }
         }
-        $this->assertSame(14, $seen, 'Eleven states, held, public and hidden: fourteen badges.');
+        $this->assertSame(15, $seen, 'Twelve states (locked wears the scheduled tone), held, public and hidden: fifteen badges.');
     }
 
     /**

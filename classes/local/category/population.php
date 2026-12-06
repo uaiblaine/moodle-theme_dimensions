@@ -536,6 +536,7 @@ final class population {
                 $row->endsat = $verdicts[$courseid]['endsat'];
                 $row->prerequisiteid = $verdicts[$courseid]['prerequisiteid'];
                 $row->opening = $verdicts[$courseid]['opening'];
+                $row->unlocksat = $verdicts[$courseid]['unlocksat'];
             }
             $result->rows[$courseid] = $row;
         }
@@ -2146,6 +2147,7 @@ final class population {
                 $row->endsat = $verdicts[(int) $courseid]['endsat'];
                 $row->prerequisiteid = $verdicts[(int) $courseid]['prerequisiteid'];
                 $row->opening = $verdicts[(int) $courseid]['opening'];
+                $row->unlocksat = $verdicts[(int) $courseid]['unlocksat'];
             }
         }
         foreach ($rows as $courseid => $row) {

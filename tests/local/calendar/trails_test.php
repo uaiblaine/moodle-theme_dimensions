@@ -38,6 +38,7 @@ defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once(__DIR__ . '/../category/fixture.php');
+require_once(__DIR__ . '/../programfixture.php');
 require_once($CFG->libdir . '/completionlib.php');
 
 /**
@@ -53,6 +54,7 @@ require_once($CFG->libdir . '/completionlib.php');
 #[CoversClass(trails::class)]
 final class trails_test extends \advanced_testcase {
     use \theme_dimensions\local\category\fixture;
+    use \theme_dimensions\local\programfixture;
 
     /** @var \core_course_category The category every course of these tests sits in, unless a test says otherwise. */
     private \core_course_category $category;
@@ -532,6 +534,43 @@ final class trails_test extends \advanced_testcase {
         $answer = $this->answer('2027-03');
         $this->assertTrue($this->names($answer, (int) $trail->id), 'An open way in shows it.');
         $this->assertFalse($answer['trails'][0]['enrolled'], 'Shown as to anybody: no progress.');
+    }
+
+    /**
+     * A trail locked in a program keeps it shown, with no way in; a suspension no program holds keeps nothing.
+     *
+     * The trail is the second step of the learner's program, so their row waits for the first step. The control is a
+     * second learner suspended by hand in the same trail, still hidden. Runs only where tool_muprog is installed.
+     */
+    public function test_a_trail_locked_in_a_program_is_shown(): void {
+        $this->programs_or_skip();
+        $trail = $this->trail('Programa', [$this->ref('Alfa', self::at(3, 2), self::at(3, 20))], [], false);
+        $first = $this->course(['fullname' => 'Primeira', 'enablecompletion' => 1]);
+        $learner = self::getDataGenerator()->create_user();
+        $this->allocate($this->program('Formação', [$first, $trail]), $learner);
+        $paused = self::getDataGenerator()->create_user();
+        self::getDataGenerator()->enrol_user($paused->id, $trail->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+
+        $this->become($learner);
+        $this->assertTrue(\theme_dimensions\local\programlock::is_locked((int) $trail->id), 'Precondition: locked.');
+        $answer = $this->answer('2027-03');
+        $this->assertTrue($this->names($answer, (int) $trail->id));
+        $this->assertFalse($answer['trails'][0]['enrolled'], 'Waiting in the program: no progress yet.');
+
+        $this->become($paused);
+        $this->assertFalse($this->names($this->answer('2027-03'), (int) $trail->id), 'Control: no program, no way in.');
+
+        // Only a suspended trail is asked about: an account with none asks the plugin nothing; the learner does.
+        $read = function (): void {
+            get_fast_modinfo(0, 0, true);
+            trails::answer(trails::month_window('2027-03', 1), scope::for_viewer(0), 0, false, time(), trails::MAX_PAGES);
+        };
+        $enrolled = self::getDataGenerator()->create_user();
+        self::getDataGenerator()->enrol_user($enrolled->id, $trail->id);
+        $this->become($enrolled);
+        $this->assertFalse($this->asks_programs($read));
+        $this->become($learner);
+        $this->assertTrue($this->asks_programs($read), 'Control: the learner\'s locked trail asks.');
     }
 
     /**

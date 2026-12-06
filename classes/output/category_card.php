@@ -35,6 +35,7 @@ use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicfiles;
 use theme_dimensions\local\landing\redirector;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\programlock;
 
 /**
  * Builds the template context of one course card, the same markup for the card and the list view.
@@ -57,6 +58,7 @@ use theme_dimensions\local\landingfields;
  * | scheduled   | dim-badge--scheduled   | the route when there is one, else the landing page's details |
  * | pending     | dim-badge--pending     | view the application (outline)                          |
  * | waitlisted  | dim-badge--waitlisted  | view the application (outline)                          |
+ * | locked      | dim-badge--scheduled   | see the program (outline)                               |
  * | suspended   | dim-badge--suspended   | the route when there is one, else none                  |
  * | expired     | dim-badge--expired     | the route when there is one, else none                  |
  * | open        | dim-badge--open        | enrol, on the landing page when there is one                 |
@@ -65,9 +67,16 @@ use theme_dimensions\local\landingfields;
  * | conditional | dim-badge--conditional | view the prerequisite course (outline)                  |
  * | none        | dim-badge--none        | none: shown, muted, never explained                     |
  *
- * Every class string is "dim-badge" plus the class above. The three badges
+ * Every class string is "dim-badge" plus the class above. A course locked in a program wears the scheduled
+ * tone, the chip it counts under ({@see classifier::chip()}), with an icon and a sentence of its own. The three badges
  * outside the table read the same way: dim-badge plus dim-badge--held,
  * --public and --hidden.
+ *
+ * A course the viewer has locked in a program ({@see programlock}) links to the program page instead of the
+ * course's enrolment surface, landing page included: the course opens to them through the program, and that page
+ * sends them to the one program holding it, or lists their programs when several do. Under the pill it says when the
+ * program releases it: after the previous step, or on the allocation's start date (`unlocksat` on the row). The
+ * program's name is never printed here; the program page names it.
  *
  * The badge is about the course; the link is about the viewer. A viewer who may enter the course
  * without enrolling (core's {@see can_access_course()} through {@see is_viewing()}) is sent to the
@@ -132,6 +141,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
         classifier::STATE_SCHEDULED => ['dim-badge dim-badge--scheduled', 'category_state_scheduled', 'fa-calendar'],
         classifier::STATE_PENDING => ['dim-badge dim-badge--pending', 'category_state_pending', 'fa-hourglass-half'],
         classifier::STATE_WAITLISTED => ['dim-badge dim-badge--waitlisted', 'category_state_waitlisted', 'fa-list-ul'],
+        classifier::STATE_LOCKED => ['dim-badge dim-badge--scheduled', 'category_state_locked', 'fa-unlock-keyhole'],
         classifier::STATE_SUSPENDED => ['dim-badge dim-badge--suspended', 'category_state_suspended', 'fa-circle-pause'],
         classifier::STATE_EXPIRED => ['dim-badge dim-badge--expired', 'category_state_expired', 'fa-clock'],
         classifier::STATE_OPEN => ['dim-badge dim-badge--open', 'category_state_open', 'fa-right-to-bracket'],
@@ -296,12 +306,14 @@ class category_card implements \core\output\renderable, \core\output\templatable
         $badgelabel = $this->badge_label($heldonly || $this->anonymous ? null : $state, $badgekey, $context);
         $mayenter = $this->may_enter($state, $context);
         $muted = $this->anonymous ? false : (!$mayenter && ($heldonly || $state === classifier::STATE_NONE));
-        $url = $this->url($mayenter);
+        $url = $this->url($mayenter, $state);
         /* A route is printed beside a row of the viewer's that is not active, when the plugin's batch reports one;
            never for somebody who may walk in already, and never on an event already held, which enrols nobody. */
         $hasroute = !$this->anonymous && !$mayenter && !$heldonly && !empty($this->routes)
             && in_array($state, classifier::ROUTE_STATES, true);
         $openslabel = $this->opens_label($state, $mayenter, $heldonly);
+        // The release line of a course locked in a program, in the opening line's place: a card prints one or the other.
+        $releaselabel = $this->release_label($state, $mayenter, $heldonly);
         $cta = ($held && !$mayenter) ? null : $this->cta($state, $url, $mayenter, $hasroute);
         $favourite = !$this->anonymous && !empty($this->row->favourite);
         $kindkey = match ($this->values->model) {
@@ -373,8 +385,8 @@ class category_card implements \core\output\renderable, \core\output\templatable
             'badge' => ['label' => $badgelabel, 'classes' => $badgeclasses, 'icon' => $badgeicon],
             'hasroute' => $hasroute,
             'routelabel' => $hasroute ? self::text('category_route_enrol') : '',
-            'hasopens' => $openslabel !== '',
-            'openslabel' => $openslabel,
+            'hasopens' => $openslabel !== '' || $releaselabel !== '',
+            'openslabel' => $openslabel !== '' ? $openslabel : $releaselabel,
             'ishidden' => empty($this->row->visible),
             'hiddenbadge' => [
                 'label' => self::text(self::BADGE_HIDDEN[1]),
@@ -579,6 +591,30 @@ class category_card implements \core\output\renderable, \core\output\templatable
     }
 
     /**
+     * The release line of a course locked in a program, or an empty string where the card prints none.
+     *
+     * When the program releases the course to this viewer, as local_unlistedcourses reports it through the
+     * classifier (`unlocksat`, {@see \theme_dimensions\local\category\classifier::classify()}): a date when the
+     * allocation starts later, else after the previous step of the program. Never for somebody who may walk in
+     * already, nor on an event already held. Formatted as the pill's own dates are.
+     *
+     * @param string|null $state The classifier state, null on the anonymous shell.
+     * @param bool $mayenter Whether this viewer may enter the course without enrolling ({@see may_enter()}).
+     * @param bool $heldonly Whether the held badge stands in for the state.
+     * @return string The plain sentence, or '' for none.
+     */
+    private function release_label(?string $state, bool $mayenter, bool $heldonly): string {
+        if ($state !== classifier::STATE_LOCKED || $mayenter || $heldonly) {
+            return '';
+        }
+        $unlocksat = (int) ($this->row->unlocksat ?? 0);
+        if ($unlocksat > 0) {
+            return get_string('category_state_lockeduntil', self::COMPONENT, $this->date($unlocksat));
+        }
+        return self::text('category_state_lockedstep');
+    }
+
+    /**
      * The crests over the card image ({@see crests()}).
      *
      * @return array Entries of ['url' => string, 'alt' => string], in grid order, plain spelling.
@@ -642,6 +678,9 @@ class category_card implements \core\output\renderable, \core\output\templatable
     /**
      * The card's one real link: into the course for somebody who may enter it, onto the enrolment surface otherwise.
      *
+     * A course the viewer has locked in a program goes to the program page ({@see programlock::url()}), whatever
+     * its landing page model: the program decides when it opens, and the enrolment surface has nothing for them.
+     *
      * The landing page is the enrolment surface of a course that chose a model; the
      * standard enrolment page is everybody else's. Both are the pages the
      * after_config forwarding already lands people on, so the card points at
@@ -652,12 +691,17 @@ class category_card implements \core\output\renderable, \core\output\templatable
      * and its title is plain text.
      *
      * @param bool $mayenter Whether this viewer may enter the course without enrolling ({@see may_enter()}).
+     * @param string|null $state The classifier state, null on the anonymous shell or where the state does not matter.
      * @return \moodle_url|null The link, or null for a card that must not link anywhere.
      */
-    private function url(bool $mayenter): ?\moodle_url {
+    private function url(bool $mayenter, ?string $state = null): ?\moodle_url {
         $courseid = (int) $this->course->id;
         if ($mayenter) {
             return new \moodle_url('/course/view.php', ['id' => $courseid]);
+        }
+        // Only an account's card reads locked: the classifier asks the plugin for the current user alone.
+        if ($state === classifier::STATE_LOCKED) {
+            return programlock::url($courseid);
         }
         if ($this->values->model > 0) {
             return links::page($courseid);
@@ -739,6 +783,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
         $key = $mayenter ? 'category_cta_access' : match ($state) {
             classifier::STATE_OPEN => 'category_cta_enrol',
             classifier::STATE_PENDING, classifier::STATE_WAITLISTED => 'category_cta_status',
+            classifier::STATE_LOCKED => 'category_cta_program',
             /* The route, where the plugin's batch reports one; else the details, which live on the landing page: without
                one there is nothing to open that would not offer an enrolment. */
             classifier::STATE_SCHEDULED => $hasroute ? 'category_cta_enrolnow'
@@ -765,7 +810,13 @@ class category_card implements \core\output\renderable, \core\output\templatable
                offered the course, which is always a primary button. */
             'primary' => !in_array(
                 $key,
-                ['category_cta_status', 'category_cta_details', 'category_cta_enrolnow', 'category_cta_prerequisite'],
+                [
+                    'category_cta_status',
+                    'category_cta_details',
+                    'category_cta_enrolnow',
+                    'category_cta_prerequisite',
+                    'category_cta_program',
+                ],
                 true
             ),
         ];

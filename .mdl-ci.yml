@@ -39,3 +39,13 @@ extra-plugins:
     path: enrol/conditional
     branches: [MOODLE_503_STABLE]
     ref: 593b83cca6d132e20c9547ea6f3c44a162b3d004
+  # tool_muprog holds the programs whose courses local_unlistedcourses calls locked (access::get_program_courses()):
+  # the theme's "locked in a program" tests (tests/local/program_locked_test.php and the program case of trails_test)
+  # drive its generator and sync, and skip wherever it is absent (GitHub's CI, which never installs it), as do the
+  # program gates of mutations/gates.conf. Its own dependencies (tool_mulib,
+  # enrol_muprog, tool_mucatalog, tool_mureport) arrive through its $plugin->dependencies. `ref` is the commit
+  # local_unlistedcourses' program tests were written against.
+  - repo: moodle-tool_muprog
+    path: admin/tool/muprog
+    branches: [MOODLE_503_STABLE]
+    ref: b624e05d6948c804b4632e2bd3485a843e028471

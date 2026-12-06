@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A course locked in a program says so and leads to the program** (2026100673; local_unlistedcourses 2026100517 or
+  later). A learner allocated to a program (enrol_muprog) waits for each course until the program releases it, after
+  the previous step or on the day the program starts. Such a course now reads **Not yet released** on the course
+  cards, counted under *Scheduled*, with "Released after the previous step" or "Released on <date>" under the label, and
+  the card and its **See program** button open the program page: the one program holding the course, or the list of
+  the learner's programs when several do. The enrolment page of such a course goes to the same page while nothing else
+  would enrol the learner, and a course with a landing page tells when it is released and offers **See program**. A
+  trail course locked in a program stays in the learner's calendar trail view. Staff who may enter the course without
+  enrolling keep the course link; a suspension no program holds reads as before. The theme reads the plugin's answer
+  for the current user and request only, and stores nothing.
+
 - **Settings import and course pages: the residual items of the fourth review of 2026-12-04** (2026100672). The import's
   preview marks as code a file setting that takes style sheets, scripts, markup, archives or any type (Boost Union's
   uploaded snippets and additional resources) and the snippets table, as it already marked text areas and smart menus.

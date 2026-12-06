@@ -35,6 +35,7 @@ use theme_dimensions\local\category\population;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicaccess;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\programlock;
 use theme_dimensions\local\trail\display;
 use theme_dimensions\local\trail\progress;
 use theme_dimensions\local\trail\trail;
@@ -93,7 +94,8 @@ final class trails {
 
     /**
      * @var string[] The relationships that keep a trail shown: the ones local_unlistedcourses keeps an unlisted course
-     *     discoverable for (its private DISCOVERABLE_RELATIONSHIPS; keep the two in step). Suspended and expired keep nothing.
+     *     discoverable for (its private DISCOVERABLE_RELATIONSHIPS; keep the two in step). Suspended and expired keep nothing,
+     *     except a suspension the plugin calls locked in a program, which it keeps discoverable too ({@see programlock}).
      */
     private const KEPT_RELATIONSHIPS = [
         access::RELATIONSHIP_ENROLLED,
@@ -358,7 +360,9 @@ final class trails {
      * 1. A relationship that counts as enrolled or on the way: active, scheduled (starts later), an application
      *    awaiting a decision, a waiting-list place. Read as the classifier folds local_unlistedcourses'
      *    {@see access::classify_enrolment()} into `type` ({@see classifier::enrolments()}), never re-derived. A
-     *    suspended or expired enrolment counts for nothing here: such a trail goes on to the next steps.
+     *    suspended or expired enrolment counts for nothing here, unless local_unlistedcourses calls the suspension
+     *    locked in a program ({@see programlock::locked()}, asked once over the suspended trails): the viewer waits for
+     *    it, so it is theirs. Any other such trail goes on to the next steps.
      * 2. Staff ({@see staff_of()}): whoever may edit the trail course, read as `moodle/course:update` at the
      *    trail course's own context (a site administrator passes; the capability in another course does not), so a
      *    manager can check the view; except an account whose own enrolment in the trail is suspended, ended, or on a
@@ -383,10 +387,20 @@ final class trails {
     private static function shown_to(array $courseids, array $enrolments): array {
         $shown = [];
         $undecided = [];
+        $suspended = [];
+        foreach ($courseids as $courseid) {
+            if (($enrolments[(int) $courseid]->type ?? null) === access::RELATIONSHIP_SUSPENDED) {
+                $suspended[] = (int) $courseid;
+            }
+        }
+        // The plugin calls nothing but a suspension locked, so a viewer with no suspended trail asks it nothing.
+        $locked = programlock::locked($suspended);
         foreach ($courseids as $courseid) {
             $courseid = (int) $courseid;
             $type = isset($enrolments[$courseid]) ? $enrolments[$courseid]->type : access::RELATIONSHIP_NONE;
             if (in_array($type, self::KEPT_RELATIONSHIPS, true)) {
+                $shown[$courseid] = true;
+            } else if ($type === access::RELATIONSHIP_SUSPENDED && array_key_exists($courseid, $locked)) {
                 $shown[$courseid] = true;
             } else if (self::staff_of($courseid, isset($enrolments[$courseid]))) {
                 $shown[$courseid] = true;
