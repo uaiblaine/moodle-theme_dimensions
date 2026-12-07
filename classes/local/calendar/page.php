@@ -49,11 +49,13 @@ use theme_dimensions\output\opengraph;
  *    open day ({@see PARAM_DAY}) is kept only inside the shown window ({@see day_from_request()}). The Trails view
  *    ({@see VIEW_TRAIL}) is read only for an account while trails are available, its trail and "Only mine" as
  *    navigation ({@see trail_from_request()}, {@see mine_from_request()}), and so is its timeline's zoom
- *    ({@see zoom_from_request()}): written to the address, never to the state.
+ *    ({@see zoom_from_request()}): written to the address, never to the state. The Guide view ({@see VIEW_GUIDE}) is
+ *    read only for an account while the site offers it ({@see guide_offered()}), its day as the day view's, and its
+ *    grouping and zoom as navigation ({@see group_from_request()}, {@see guide_zoom_from_request()}).
  * 6. The window (the month grid's, or the week's seven days), the range's answer ({@see range::answer()}) and the
  *    category tree are computed once and handed to the renderable, which embeds them: the first paint costs no request.
  *    In the Trails view the range asks no source and the trails of the month and the next are the answer
- *    ({@see trails::answer()}).
+ *    ({@see trails::answer()}). In the Guide view the window is the one day shown.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -125,6 +127,33 @@ final class page {
 
     /** @var string The Trails timeline by months. */
     public const ZOOM_MONTH = 'month';
+
+    /**
+     * @var string The Guide view: one day as a timeline of rows, an account's only and only while the site offers it
+     *   ({@see GUIDE_SETTING}); for anyone else the address reads as the month. Its day is {@see PARAM_DAY}.
+     */
+    public const VIEW_GUIDE = 'guide';
+
+    /** @var string The setting that offers the Guide view and its choice in the view switch ({@see guide_enabled()}). */
+    public const GUIDE_SETTING = 'calendarguide';
+
+    /**
+     * @var string The address parameter of the Guide's rows: {@see GROUP_CATEGORY}, or absent for one row per course.
+     *   Navigation, like the view: never state, never saved.
+     */
+    public const PARAM_GROUP = 'group';
+
+    /** @var string The Guide's rows folded under their category. */
+    public const GROUP_CATEGORY = 'category';
+
+    /**
+     * @var string The Guide's zoom of three hours across the scroller ({@see PARAM_ZOOM}); five hours, the default, is
+     *   never written.
+     */
+    public const GUIDE_ZOOM_SHORT = '3h';
+
+    /** @var string The Guide's zoom of the whole day across the scroller. */
+    public const GUIDE_ZOOM_DAY = '24h';
 
     /** @var \core\url|null Where to send the client, or null. */
     public readonly ?\core\url $redirect;
@@ -273,12 +302,15 @@ final class page {
 
     /**
      * The view the request names: the week for exactly {@see VIEW_WEEK}, the day for exactly {@see VIEW_DAY}, the
-     * Trails view for exactly {@see VIEW_TRAIL} where {@see trails_offered()}, the month for anything else, never
-     * refused.
+     * Trails view for exactly {@see VIEW_TRAIL} where {@see trails_offered()}, the Guide for exactly {@see VIEW_GUIDE}
+     * where {@see guide_offered()}, the month for anything else, never refused.
      *
-     * @return string {@see VIEW_MONTH}, {@see VIEW_WEEK}, {@see VIEW_DAY} or {@see VIEW_TRAIL}.
+     * @return string {@see VIEW_MONTH}, {@see VIEW_WEEK}, {@see VIEW_DAY}, {@see VIEW_TRAIL} or {@see VIEW_GUIDE}.
      */
     public static function view_from_request(): string {
+        if (self::scalar_param(self::PARAM_VIEW) === self::VIEW_GUIDE) {
+            return self::guide_offered() ? self::VIEW_GUIDE : self::VIEW_MONTH;
+        }
         if (self::scalar_param(self::PARAM_VIEW) === self::VIEW_TRAIL) {
             return self::trails_offered() ? self::VIEW_TRAIL : self::VIEW_MONTH;
         }
@@ -308,6 +340,68 @@ final class page {
      */
     public static function trails_enabled(): bool {
         return (string) get_config('theme_dimensions', self::TRAILS_SETTING) !== '0';
+    }
+
+    /**
+     * Whether the page offers the Guide view: to a real account while the site offers it.
+     *
+     * A visitor's public calendar has no such view, and the guest is core's calendar's. The view reads the range's
+     * answer for one day, in the viewer's own scope: nothing else is asked.
+     *
+     * @return bool
+     */
+    public static function guide_offered(): bool {
+        return isloggedin() && !isguestuser() && self::guide_enabled();
+    }
+
+    /**
+     * Whether the site offers the Guide view: on unless an explicit '0' was stored, so no upgrade step writes it.
+     *
+     * @return bool
+     */
+    public static function guide_enabled(): bool {
+        return (string) get_config('theme_dimensions', self::GUIDE_SETTING) !== '0';
+    }
+
+    /**
+     * The Guide's rows the request names: exactly {@see GROUP_CATEGORY}, '' (one row per course) for anything else,
+     * a list included.
+     *
+     * @return string
+     */
+    public static function group_from_request(): string {
+        return self::scalar_param(self::PARAM_GROUP) === self::GROUP_CATEGORY ? self::GROUP_CATEGORY : '';
+    }
+
+    /**
+     * The Guide's zoom the request names: exactly {@see GUIDE_ZOOM_SHORT} or {@see GUIDE_ZOOM_DAY}, '' (five hours) for
+     * anything else, the Trails view's zooms and a list included.
+     *
+     * @return string
+     */
+    public static function guide_zoom_from_request(): string {
+        $zoom = self::scalar_param(self::PARAM_ZOOM);
+        return in_array($zoom, [self::GUIDE_ZOOM_SHORT, self::GUIDE_ZOOM_DAY], true) ? $zoom : '';
+    }
+
+    /**
+     * The address parameters of the Guide view: the view, the day, and the grouping and the zoom when they are not the
+     * defaults. The one spelling of a Guide address.
+     *
+     * @param string $day The day, YYYY-MM-DD.
+     * @param string $group The rows, {@see GROUP_CATEGORY}; anything else is by course, unwritten.
+     * @param string $zoom The zoom, {@see GUIDE_ZOOM_SHORT} or {@see GUIDE_ZOOM_DAY}; anything else is five hours, unwritten.
+     * @return array name => value.
+     */
+    public static function guide_params(string $day, string $group = '', string $zoom = ''): array {
+        $params = [self::PARAM_VIEW => self::VIEW_GUIDE, self::PARAM_DAY => $day];
+        if ($group === self::GROUP_CATEGORY) {
+            $params[self::PARAM_GROUP] = $group;
+        }
+        if (in_array($zoom, [self::GUIDE_ZOOM_SHORT, self::GUIDE_ZOOM_DAY], true)) {
+            $params[self::PARAM_ZOOM] = $zoom;
+        }
+        return $params;
     }
 
     /**
@@ -419,13 +513,18 @@ final class page {
      *
      * In the week view the month is the open day's, else the week's first day's: the month a switch back to the month
      * view opens. The day view (a phone's) shows its day as the open day over the day's month grid: the server cannot
-     * know the width, and a desktop shows that month with the day's drawer open.
+     * know the width, and a desktop shows that month with the day's drawer open. The Guide shows its day
+     * ({@see view_day_from_request()}) and the window is that one day.
      *
      * @param int $firstday The weekday a week begins on, 0 for Sunday.
      * @return array [view, month, week ('' in the month view), open day ('' for none), from, to].
      */
     public static function span(int $firstday): array {
         $month = self::month_from_request();
+        if (self::view_from_request() === self::VIEW_GUIDE) {
+            $day = self::view_day_from_request($month);
+            return [self::VIEW_GUIDE, substr($day, 0, 7), '', $day, $day, $day];
+        }
         if (self::view_from_request() === self::VIEW_TRAIL) {
             // The month's grid: the answer the page embeds for a switch back to the month, every key off.
             [$from, $to] = self::grid($month, $firstday);
@@ -450,13 +549,17 @@ final class page {
     /**
      * The page's own address parameters for what it shows, the state's or the visitor's keys' aside.
      *
-     * @param string $view {@see VIEW_MONTH}, {@see VIEW_WEEK}, {@see VIEW_DAY} or {@see VIEW_TRAIL}.
+     * @param string $view {@see VIEW_MONTH}, {@see VIEW_WEEK}, {@see VIEW_DAY}, {@see VIEW_TRAIL} or {@see VIEW_GUIDE}.
      * @param string $month The month, YYYY-MM.
      * @param string $week The week's first day, YYYY-MM-DD, in the week view.
-     * @param string $day The open day, or ''; in the day view its day.
-     * @return array name => value; in the Trails view its trail, "Only mine" and the zoom too, when set.
+     * @param string $day The open day, or ''; in the day view and the Guide its day.
+     * @return array name => value; in the Trails view its trail, "Only mine" and the zoom too, when set; in the Guide
+     *   its grouping and zoom, when set.
      */
     public static function span_params(string $view, string $month, string $week, string $day): array {
+        if ($view === self::VIEW_GUIDE) {
+            return self::guide_params($day, self::group_from_request(), self::guide_zoom_from_request());
+        }
         if ($view === self::VIEW_TRAIL) {
             return self::trail_params($month, self::trail_from_request(), self::mine_from_request(), self::zoom_from_request());
         }
@@ -497,7 +600,7 @@ final class page {
 
     /**
      * The state parameters of the current request a redirect to the route must carry, the month, the open day (the day
-     * view's day), the view and the week.
+     * view's and the Guide's day), the view and the week, and the Trails view's and the Guide's navigation.
      *
      * The day and the week are forwarded when each is a real day, without judging the day against the window or
      * snapping the week to its first day: both need the viewer's first weekday, and the page behind the route judges
@@ -532,6 +635,16 @@ final class page {
             }
             if (self::zoom_from_request() !== '') {
                 $params[self::PARAM_ZOOM] = self::zoom_from_request();
+            }
+        }
+        // As written too: the Guide's view, its grouping and its zoom, each only when it is one the page knows.
+        if (self::scalar_param(self::PARAM_VIEW) === self::VIEW_GUIDE) {
+            $params[self::PARAM_VIEW] = self::VIEW_GUIDE;
+            if (self::group_from_request() !== '') {
+                $params[self::PARAM_GROUP] = self::group_from_request();
+            }
+            if (self::guide_zoom_from_request() !== '') {
+                $params[self::PARAM_ZOOM] = self::guide_zoom_from_request();
             }
         }
         $week = self::scalar_param(self::PARAM_WEEK);
@@ -705,7 +818,8 @@ final class page {
             $trailsanswer,
             self::trail_from_request(),
             self::mine_from_request(),
-            self::zoom_from_request()
+            $view === self::VIEW_GUIDE ? self::guide_zoom_from_request() : self::zoom_from_request(),
+            self::group_from_request()
         ));
     }
 }

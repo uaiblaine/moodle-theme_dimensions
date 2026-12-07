@@ -5,6 +5,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The calendar's Guide view** (2026100674). An account now finds **Guide** beside the other views on a computer: one
+  day as a programme guide, a row per course (or for the site, a category and the account's own events) against the
+  day's hours, the names held still while the hours scroll. Each event is a bar from its start to its end, a deadline a
+  diamond and an all-day event a band at the top of its row; what has ended is grey, what is on now shows how far it
+  has gone along its foot, and a navy line with "Now 14:20" on the axis marks the time. **Group by** puts the courses
+  under their categories, the zoom shows 3, 5 or 24 hours across the width, and the buttons move half an hour back or
+  ahead or to now; the grouping and the zoom are in the address, never saved. A press on an event opens its details as
+  in the other views; the arrow keys move between the events. A phone shows the day as its Day view. The new setting
+  *Guide view* (on by default) offers it; a visitor and the guest never get it, and an unknown view, grouping or zoom
+  in the address reads as the month and the defaults. The view reads the same range service as the Day view, for one
+  day: no new service and no new data.
+
 - **The related courses' competencies are written only through their own control.** In the course settings form the
   stored competency pairs of *Related courses* are now saved back as they were whatever a hand-made request posts in
   their hidden field, so only the *Competencies for related courses* choice under **Manual**, by somebody who may edit

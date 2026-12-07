@@ -318,7 +318,7 @@ final class calendar_page_test extends \advanced_testcase {
         }
         $source = file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/calendar/strings.ts');
         preg_match('~export const KEYS = \[(.*?)\] as const;~s', $source, $list);
-        preg_match_all("~'([a-z_]+)'~", $list[1], $names);
+        preg_match_all("~'([a-z0-9_]+)'~", $list[1], $names);
         $this->assertSame(calendar_page::STRINGS, $names[1]);
     }
 

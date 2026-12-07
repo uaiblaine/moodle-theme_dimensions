@@ -4,10 +4,12 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The week view, pure: the span a page shows, the week's days, its layout, its "now" line and its keyboard's moves.
  *
  * - A span is what a page shows: a month (its grid of whole weeks, calendar/days.ts), a week (seven days from the
- *   viewer's first weekday), on a phone only a day, or the Trails view's month. The view, the week and the day view's
- *   day travel in the address as navigation, never in the saved state: `view=week&week=<first day>`,
- *   `view=day&day=<day>` and `view=trail&month=<month>` (local\calendar\page::PARAM_VIEW, PARAM_WEEK and PARAM_DAY),
- *   the month view writing no view.
+ *   viewer's first weekday), on a phone only a day, the Trails view's month, or the Guide's day. The view, the week and
+ *   the day view's and the Guide's day travel in the address as navigation, never in the saved state:
+ *   `view=week&week=<first day>`, `view=day&day=<day>`, `view=trail&month=<month>` and `view=guide&day=<day>`
+ *   (local\calendar\page::PARAM_VIEW, PARAM_WEEK and PARAM_DAY), the month view writing no view.
+ * - A Guide span is one day on every frame: asked for as its day, drawn as the Guide (GuideView.tsx) and on a phone as
+ *   the phone's Day view ({@see gridOf()}); it opens no drawer.
  * - A day span is a phone's: on a frame at or above MonthGrid PHONE it is drawn, and asked for, as its month with the
  *   day's drawer open ({@see deskOf()}, {@see gridOf()}); the switch offers the day only on a phone ({@see viewsOf()}).
  * - The week's layout is the month's and the drawer's, reused: the all-day strip is layout.ts weekLayout() over the
@@ -42,8 +44,8 @@ const weekStart = /* @__PURE__ */ __name((iso, firstday) => {
 }, "weekStart");
 const weekDays = /* @__PURE__ */ __name((start) => Array.from({ length: WEEK }, (unused, index) => shift(start, index)), "weekDays");
 const spanOf = /* @__PURE__ */ __name((view, iso, firstday) => {
-  if (view === "day") {
-    return { view: "day", day: iso };
+  if (view === "day" || view === "guide") {
+    return { view, day: iso };
   }
   if (view === "trail") {
     return { view: "trail", month: iso.slice(0, 7) };
@@ -51,7 +53,7 @@ const spanOf = /* @__PURE__ */ __name((view, iso, firstday) => {
   return view === "week" ? { view: "week", week: weekStart(iso, firstday) } : { view: "month", month: iso.slice(0, 7) };
 }, "spanOf");
 const spanDays = /* @__PURE__ */ __name((span, firstday) => {
-  if (span.view === "day") {
+  if (span.view === "day" || span.view === "guide") {
     return [span.day];
   }
   return span.view === "week" ? weekDays(span.week) : gridWeeks(span.month, firstday).flat();
@@ -59,6 +61,9 @@ const spanDays = /* @__PURE__ */ __name((span, firstday) => {
 const spanKey = /* @__PURE__ */ __name((span) => {
   if (span.view === "day") {
     return `day:${span.day}`;
+  }
+  if (span.view === "guide") {
+    return `guide:${span.day}`;
   }
   if (span.view === "trail") {
     return `trail:${span.month}`;
@@ -69,7 +74,7 @@ const monthOfSpan = /* @__PURE__ */ __name((span, selected) => {
   if (span.view === "month" || span.view === "trail") {
     return span.month;
   }
-  if (span.view === "day") {
+  if (span.view === "day" || span.view === "guide") {
     return span.day.slice(0, 7);
   }
   return weekDays(span.week).includes(selected) ? selected.slice(0, 7) : span.week.slice(0, 7);
@@ -78,13 +83,13 @@ const openingOf = /* @__PURE__ */ __name((span, today) => {
   if (span.view === "month" || span.view === "trail") {
     return today.startsWith(span.month) ? today : `${span.month}-01`;
   }
-  if (span.view === "day") {
+  if (span.view === "day" || span.view === "guide") {
     return span.day;
   }
   return weekDays(span.week).includes(today) ? today : span.week;
 }, "openingOf");
 const stepSpan = /* @__PURE__ */ __name((span, iso, offset) => {
-  if (span.view === "day") {
+  if (span.view === "day" || span.view === "guide") {
     return shift(span.day, offset);
   }
   return span.view === "week" ? shift(iso, offset * WEEK) : shiftMonth(iso, offset);
@@ -93,8 +98,8 @@ const inSpan = /* @__PURE__ */ __name((href, span) => {
   const url = new URL(href, window.location.href);
   const rest = [...url.searchParams.entries()].filter(([name]) => name !== "month" && name !== VIEW_PARAM && name !== WEEK_PARAM);
   url.search = "";
-  if (span.view === "day") {
-    url.searchParams.append(VIEW_PARAM, "day");
+  if (span.view === "day" || span.view === "guide") {
+    url.searchParams.append(VIEW_PARAM, span.view);
     url.searchParams.append(DAY_PARAM, span.day);
     rest.filter(([name]) => name !== DAY_PARAM).forEach(([name, value]) => url.searchParams.append(name, value));
     return url.toString();
@@ -115,10 +120,14 @@ const viewDay = /* @__PURE__ */ __name((day, month, today) => {
   const year = Number(day.slice(0, 4));
   return parse(day) !== null && year >= 1900 && year <= 2999 ? day : openingOf({ view: "month", month }, today);
 }, "viewDay");
-const readSpan = /* @__PURE__ */ __name((href, firstday, month, today, trails = false) => {
+const readSpan = /* @__PURE__ */ __name((href, firstday, month, today, trails = false, guide = false) => {
   const params = new URL(href, window.location.href).searchParams;
+  const day = viewDay(String(params.get(DAY_PARAM) || ""), month, today);
   if (params.get(VIEW_PARAM) === "day") {
-    return { view: "day", day: viewDay(String(params.get(DAY_PARAM) || ""), month, today) };
+    return { view: "day", day };
+  }
+  if (params.get(VIEW_PARAM) === "guide" && guide) {
+    return { view: "guide", day };
   }
   if (params.get(VIEW_PARAM) === "trail" && trails) {
     return { view: "trail", month };
@@ -133,7 +142,7 @@ const readSpan = /* @__PURE__ */ __name((href, firstday, month, today, trails = 
 }, "readSpan");
 const weekCaption = /* @__PURE__ */ __name((days, strings, language) => fill(strings.calendar_span, { from: say(days[0], FROM_DAY, language), to: say(days[days.length - 1], TO_DAY, language) }), "weekCaption");
 const spanLabels = /* @__PURE__ */ __name((span, days, strings, language) => {
-  if (span.view === "day") {
+  if (span.view === "day" || span.view === "guide") {
     return {
       caption: say(span.day, LONG_DAY, language),
       previous: strings.calendar_prevday,
@@ -155,19 +164,24 @@ const spanLabels = /* @__PURE__ */ __name((span, days, strings, language) => {
 }, "spanLabels");
 const dayIn = /* @__PURE__ */ __name((iso, days) => iso !== null && days.includes(iso) ? iso : null, "dayIn");
 const viewsOf = /* @__PURE__ */ __name((phone) => phone ? ["month", "week", "day"] : ["month", "week"], "viewsOf");
-const gridOf = /* @__PURE__ */ __name((span, phone) => span.view === "day" && !phone ? "month" : span.view, "gridOf");
+const gridOf = /* @__PURE__ */ __name((span, phone) => {
+  if (span.view === "guide") {
+    return phone ? "day" : "guide";
+  }
+  return span.view === "day" && !phone ? "month" : span.view;
+}, "gridOf");
 const deskOf = /* @__PURE__ */ __name((span, phone, firstday) => {
   if (span.view === "day" && !phone) {
     return { span: spanOf("month", span.day, firstday), open: span.day };
   }
   return { span, open: null };
 }, "deskOf");
-const openOf = /* @__PURE__ */ __name((span, day, days) => span.view === "day" ? null : dayIn(day, days), "openOf");
+const openOf = /* @__PURE__ */ __name((span, day, days) => span.view === "day" || span.view === "guide" ? null : dayIn(day, days), "openOf");
 const drawerOf = /* @__PURE__ */ __name((span, open, days, phone) => {
   if (span.view === "day") {
     return phone ? null : span.day;
   }
-  return span.view === "trail" ? null : dayIn(open, days);
+  return span.view === "trail" || span.view === "guide" ? null : dayIn(open, days);
 }, "drawerOf");
 const selectedIn = /* @__PURE__ */ __name((selected, span, days, today) => days.includes(selected) ? selected : openingOf(span, today), "selectedIn");
 const weekPlan = /* @__PURE__ */ __name((days, placed, zone) => {

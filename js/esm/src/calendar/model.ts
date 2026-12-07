@@ -152,7 +152,14 @@ export type Props = {
     urls: {page: string, home: string},
     edits?: Edits,
     trails?: TrailProps,
+    guide?: GuideProps,
 };
+
+/**
+ * The Guide's first paint (output\calendar_page::props()): whether the account is offered the view, and the grouping
+ * and the zoom the address named ('' for the defaults). A visitor's props carry none.
+ */
+export type GuideProps = {offered: boolean, group: string, zoom: string};
 
 /** The address parameter of the open day (local\calendar\page::PARAM_DAY): navigation, never state. */
 export const DAY_PARAM = 'day';

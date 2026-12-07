@@ -55,6 +55,11 @@
     trailsoffered adds the view's link to the switch: an account's, while
     trails are available.
 
+    With guideview set (the Guide view) the caption is the day, the toolbar's
+    links move by the day and keep its rows and zoom, the form keeps the
+    view and the day, and the agenda lists the day. guideoffered adds the
+    view's link to the switch: an account's, while the site offers it.
+
     exporturl is core's calendar/export.php where core's calendar
     offers it to this account; the footer carries it outside both layers, so
     it reads the same with and without JavaScript. A visitor has none.
@@ -67,6 +72,10 @@
         "trailview": false,
         "trailsoffered": true,
         "trailurl": "https://example.com/r.php/theme_dimensions/calendar?view=trail&month=2026-11",
+        "guideview": false,
+        "guideoffered": true,
+        "guideurl": "https://example.com/r.php/theme_dimensions/calendar?view=guide&day=2026-11-17",
+        "day": "",
         "trails": [
             {
                 "name": "Leadership trail",
@@ -162,6 +171,14 @@
         <div class="dim-cal__toolbar">
             <h1 class="dim-cal__title">{{#str}} calendar_title, theme_dimensions {{/str}}</h1>
             <a class="btn btn-secondary dim-cal__today" href="{{todayurl}}">{{#str}} calendar_today, theme_dimensions {{/str}}</a>
+            {{#guideview}}
+            <a class="btn btn-secondary dim-cal__step" href="{{prevurl}}" aria-label="{{#str}} calendar_prevday, theme_dimensions {{/str}}">
+                <i class="fa fa-chevron-left" aria-hidden="true"></i>
+            </a>
+            <a class="btn btn-secondary dim-cal__step" href="{{nexturl}}" aria-label="{{#str}} calendar_nextday, theme_dimensions {{/str}}">
+                <i class="fa fa-chevron-right" aria-hidden="true"></i>
+            </a>
+            {{/guideview}}
             {{#weekview}}
             <a class="btn btn-secondary dim-cal__step" href="{{prevurl}}" aria-label="{{#str}} calendar_prevweek, theme_dimensions {{/str}}">
                 <i class="fa fa-chevron-left" aria-hidden="true"></i>
@@ -170,14 +187,14 @@
                 <i class="fa fa-chevron-right" aria-hidden="true"></i>
             </a>
             {{/weekview}}
-            {{^weekview}}
+            {{^weekview}}{{^guideview}}
             <a class="btn btn-secondary dim-cal__step" href="{{prevurl}}" aria-label="{{#str}} calendar_prevmonth, theme_dimensions {{/str}}">
                 <i class="fa fa-chevron-left" aria-hidden="true"></i>
             </a>
             <a class="btn btn-secondary dim-cal__step" href="{{nexturl}}" aria-label="{{#str}} calendar_nextmonth, theme_dimensions {{/str}}">
                 <i class="fa fa-chevron-right" aria-hidden="true"></i>
             </a>
-            {{/weekview}}
+            {{/guideview}}{{/weekview}}
             <p class="dim-cal__caption">{{caption}}</p>
             <div class="dim-cal__views" role="group" aria-label="{{#str}} calendar_view, theme_dimensions {{/str}}">
                 <a class="dim-cal__view{{#monthview}} dim-cal__view--active{{/monthview}}" href="{{monthurl}}" data-region="dim-cal-view-month"{{#monthview}} aria-current="page"{{/monthview}}>{{#str}} calendar_viewmonth, theme_dimensions {{/str}}</a>
@@ -185,6 +202,9 @@
                 {{#trailsoffered}}
                 <a class="dim-cal__view{{#trailview}} dim-cal__view--active{{/trailview}}" href="{{trailurl}}" data-region="dim-cal-view-trail"{{#trailview}} aria-current="page"{{/trailview}}>{{#str}} calendar_viewtrail, theme_dimensions {{/str}}</a>
                 {{/trailsoffered}}
+                {{#guideoffered}}
+                <a class="dim-cal__view{{#guideview}} dim-cal__view--active{{/guideview}}" href="{{guideurl}}" data-region="dim-cal-view-guide"{{#guideview}} aria-current="page"{{/guideview}}>{{#str}} calendar_viewguide, theme_dimensions {{/str}}</a>
+                {{/guideoffered}}
             </div>
         </div>
         {{^trailview}}
@@ -193,9 +213,13 @@
             <input type="hidden" name="view" value="week">
             <input type="hidden" name="week" value="{{week}}">
             {{/weekview}}
-            {{^weekview}}
+            {{#guideview}}
+            <input type="hidden" name="view" value="guide">
+            <input type="hidden" name="day" value="{{day}}">
+            {{/guideview}}
+            {{^weekview}}{{^guideview}}
             <input type="hidden" name="month" value="{{month}}">
-            {{/weekview}}
+            {{/guideview}}{{/weekview}}
             <input type="hidden" name="keys[]" value="">
             <fieldset class="dim-cal__chips">
                 <legend class="visually-hidden">{{#str}} calendar_keys, theme_dimensions {{/str}}</legend>
@@ -308,7 +332,8 @@
                 {{/visitor}}
                 {{^visitor}}
                 {{#weekview}}{{#str}} calendar_noscriptweek, theme_dimensions {{/str}}{{/weekview}}
-                {{^weekview}}{{#str}} calendar_noscript, theme_dimensions {{/str}}{{/weekview}}
+                {{#guideview}}{{#str}} calendar_noscriptguide, theme_dimensions {{/str}}{{/guideview}}
+                {{^weekview}}{{^guideview}}{{#str}} calendar_noscript, theme_dimensions {{/str}}{{/guideview}}{{/weekview}}
                 {{/visitor}}
             </p>
             {{#truncated}}<p class="dim-cal__notice">{{#str}} calendar_truncated, theme_dimensions {{/str}}</p>{{/truncated}}
