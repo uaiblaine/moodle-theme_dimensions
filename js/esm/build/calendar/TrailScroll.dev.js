@@ -2,13 +2,17 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * The Trilhas view's horizontal scroller, drawn as block_compass's calendar strip is: one native scroller with its
+ * The sideways timeline's scroller, the Trilhas view's and the Guide's (GuideView.tsx), drawn as block_compass's
+ * calendar strip is: one native scroller with its
  * scrollbar hidden, its overscroll kept from the page, snapped by the day; round arrows over the ends of the days'
  * header, a fade over a side it can still scroll to, and under the grid the map, a 2px line of the days held whose thumb
  * is the days in view and whose tick is today.
  *
  * - The grid inside it holds its trail column still (position: sticky), so only the days move; their widths are
  *   trails.ts TRACK, and every position is trails.ts arithmetic over the scroller's three numbers.
+ * - A "day" is the timeline's unit: the Trilhas view's day at its zoom, or the Guide's quarter of an hour, whose width
+ *   the Guide hands as a number (trails.ts Scale, guide.ts scaleOf()) measured against the still column. The Guide
+ *   opens on a unit of its own choosing (`start`) instead of today's rule, and names the arrows through its strings.
  * - The layout reads are the scroller's: once per opening (the `opening` key: a new set of months) to bring today into
  *   view (trails.ts openingLeft()) and paint the thumb, never on another render; on a scroll, to paint the thumb and
  *   the arrows and tell the view which days are in view; on an arrow or a target the view asks for, where it is; on a
@@ -32,6 +36,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  dayLeft,
   dayWidth,
   keptLeft,
   nearEnd,
@@ -55,7 +60,7 @@ const place = /* @__PURE__ */ __name((element, left, smooth) => {
     element.scrollLeft = left;
   }
 }, "place");
-const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, shift, zoom, control, onView, onSettle, strings, children }) => {
+const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, shift, zoom, start = -1, control, onView, onSettle, strings, children }) => {
   const box = useRef(null);
   const thumb = useRef(null);
   const drag = useRef(null);
@@ -128,7 +133,8 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
     if (!element) {
       return;
     }
-    place(element, openingLeft(openat, trackOf(0, element.scrollWidth, element.clientWidth, days, dayWidth(zoom))), false);
+    const opened = trackOf(0, element.scrollWidth, element.clientWidth, days, dayWidth(zoom));
+    place(element, start >= 0 ? dayLeft(start, opened) : openingLeft(openat, opened), false);
     paint(measure(element), 0);
     tell();
     arrive(false);
@@ -271,18 +277,18 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 462,
+          lineNumber: 469,
           columnNumber: 17
         }
       ),
       ways.back ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailfade dim-cal__trailfade--back", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-        lineNumber: 470,
+        lineNumber: 477,
         columnNumber: 30
       }) : null,
       ways.ahead ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailfade dim-cal__trailfade--ahead", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-        lineNumber: 471,
+        lineNumber: 478,
         columnNumber: 31
       }) : null,
       ways.scrolls ? /* @__PURE__ */ jsxDEV(
@@ -296,7 +302,7 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
           onClick: () => page(-1),
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-left", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-            lineNumber: 481,
+            lineNumber: 488,
             columnNumber: 25
           })
         },
@@ -304,7 +310,7 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 473,
+          lineNumber: 480,
           columnNumber: 21
         }
       ) : null,
@@ -319,7 +325,7 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
           onClick: () => page(1),
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-right", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-            lineNumber: 493,
+            lineNumber: 500,
             columnNumber: 25
           })
         },
@@ -327,13 +333,13 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 485,
+          lineNumber: 492,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-      lineNumber: 461,
+      lineNumber: 468,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -353,7 +359,7 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
         children: /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailmapline", children: [
           /* @__PURE__ */ jsxDEV("span", { ref: thumb, className: "dim-cal__trailthumb", "data-region": "dim-cal-trailthumb" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-            lineNumber: 512,
+            lineNumber: 519,
             columnNumber: 21
           }),
           todayat >= 0 ? /* @__PURE__ */ jsxDEV(
@@ -366,13 +372,13 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-              lineNumber: 514,
+              lineNumber: 521,
               columnNumber: 25
             }
           ) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 511,
+          lineNumber: 518,
           columnNumber: 17
         })
       },
@@ -380,13 +386,13 @@ const TrailScroll = /* @__PURE__ */ __name(({ days, todayat, openat, opening, sh
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-        lineNumber: 497,
+        lineNumber: 504,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-    lineNumber: 460,
+    lineNumber: 467,
     columnNumber: 9
   });
 }, "TrailScroll");

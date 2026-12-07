@@ -15,8 +15,8 @@
 
 /**
  * The calendar page's client: the toolbar, the event types' dropdown, the category picker, "More filters" and "Clear
- * filters", the month grid, the week (WeekGrid.tsx), a phone's Day view (DayView.tsx) or the Trilhas view
- * (TrailView.tsx), the day drawer (the agenda sheet on a phone) and the event popover.
+ * filters", the month grid, the week (WeekGrid.tsx), a phone's Day view (DayView.tsx), the Trilhas view
+ * (TrailView.tsx) or the Guide (GuideView.tsx), the day drawer (the agenda sheet on a phone) and the event popover.
  *
  * Mounted by core's react_autoinit on the node calendar_page.mustache draws, never moved (a node that leaves the
  * document is unmounted). The props carry the range's first answer, so the first paint asks for nothing; once the
@@ -46,6 +46,9 @@
  *   asks for its one day, and a day span on a desktop is asked for and drawn as its month with the day's drawer open
  *   (weeks.ts deskOf(), gridOf()), in the one request path, so a first measure, Back and Forward and a phone turned
  *   wide all land there.
+ * - The Guide (GuideView.tsx) is one day of the range's answer as rows against a time axis, offered to an account where
+ *   the page says so (props.guide); its day steps as the Day view's, and its grouping and zoom are navigation written
+ *   beside the view (guide.ts withGuide()), never remembered. A phone draws its day as the Day view.
  * - "Clear filters" is drawn while any filter is applied (model.ts filtered()) and puts the keys, "More filters" and
  *   the category scope back in one change (cleared()); the focus goes to the event types' button, which stays.
  * - Editing is core's: "New event" in the toolbar and in the drawer only when the
@@ -80,6 +83,10 @@ import EventTypes, {ClearFilters} from './EventTypes';
 import {moveStart, onChange, openForm, refuse} from './editing';
 import type {Change} from './editing';
 import EventPopover from './EventPopover';
+import {guideOf, readGuide, withGuide} from './guide';
+import type {GuideNav, GuideZoom, Grouping} from './guide';
+import GuideView from './GuideView';
+import type {GuideControl} from './GuideView';
 import {writeAddress} from './history';
 import {dayDots, place} from './layout';
 import type {Placed} from './layout';
@@ -207,9 +214,13 @@ export const propsSpan = (props: {
     week?: string,
     day?: string,
     trails?: {answer: TrailAnswer | null},
+    guide?: {offered: boolean},
 }): Span => {
     if (props.view === 'trail' && props.trails?.answer) {
         return {view: 'trail', month: props.month};
+    }
+    if (props.view === 'guide' && props.guide?.offered && parse(props.day)) {
+        return {view: 'guide', day: String(props.day)};
     }
     if (props.view === 'day' && parse(props.day)) {
         return {view: 'day', day: String(props.day)};
@@ -324,6 +335,8 @@ const Calendar = (props: Props) => {
     const offered = Boolean(props.trails?.offered);
     const [filter, setFilter] = useState<TrailFilter>(() => filterOf(props.trails));
     const [zoom, setZoom] = useState<Zoom>(() => zoomOf(props.trails?.zoom));
+    const guideoffered = guideOf(props.guide).offered;
+    const [guide, setGuide] = useState<GuideNav>(() => guideOf(props.guide).nav);
     const [state, setState] = useState<State>(() => normalise(props.state));
     const [openday, setOpenday] = useState<string | null>(
         () => openOf(propsSpan(props), props.day, spanDays(propsSpan(props), firstday))
@@ -363,6 +376,10 @@ const Calendar = (props: Props) => {
     const zooming = useRef<Zoom>(zoom);
     // What the toolbar asks of the Trilhas view's timeline: a month back or ahead, and today.
     const trailnav = useRef<TrailNav | null>(null);
+    // The Guide's grouping and zoom as the last change gave them, read by the request path before the render that follows.
+    const guiding = useRef<GuideNav>(guide);
+    // What the toolbar asks of the Guide: now.
+    const guidenav = useRef<GuideControl | null>(null);
     // The days in view of the Trilhas view's timeline, for the toolbar's title, and the trails it draws, for the count.
     const [trailrange, setTrailRange] = useState<{first: string, last: string} | null>(null);
     const [trailsdrawn, setTrailsDrawn] = useState<TrailAnswer | null>(() => props.trails?.answer ?? null);
@@ -393,9 +410,12 @@ const Calendar = (props: Props) => {
          */
         const onPop = (): void => {
             const read = readAddress(window.location.href);
-            const span = readSpan(window.location.href, firstday, read.month || props.month, props.today, offered);
+            const span = readSpan(window.location.href, firstday, read.month || props.month, props.today, offered,
+                guideoffered);
             filtering.current = readTrail(window.location.href);
             setFilter(filtering.current);
+            guiding.current = readGuide(window.location.href);
+            setGuide(guiding.current);
             zooming.current = readZoom(window.location.href);
             setZoom(zooming.current);
             const day = openOf(span, new URL(window.location.href).searchParams.get(DAY_PARAM), spanDays(span, firstday));
@@ -477,6 +497,12 @@ const Calendar = (props: Props) => {
             // The Trilhas view opens no day; its trail and "Only mine" are navigation, like the view.
             writeAddress(
                 withTrail(inSpan(address(props.urls.page, span.month, next), span), filtering.current, zooming.current),
+                write === 'push'
+            );
+        } else if (write !== 'none' && span.view === 'guide') {
+            // The Guide's day is its span; its grouping and zoom are navigation, like the view.
+            writeAddress(
+                withGuide(inSpan(address(props.urls.page, span.day.slice(0, 7), next), span), guiding.current),
                 write === 'push'
             );
         } else if (write !== 'none') {
@@ -615,6 +641,23 @@ const Calendar = (props: Props) => {
         zooming.current = next;
         setZoom(next);
         writeAddress(withTrail(window.location.href, filtering.current, next), false);
+    };
+
+    /**
+     * Take a new grouping or zoom of the Guide: shown at once, the address replaced (navigation, never an entry, never
+     * remembered); nothing is asked, the day's answer stays.
+     *
+     * @param {object} fields The grouping or the zoom.
+     * @returns {void}
+     */
+    const changeGuide = (fields: {group?: Grouping, zoom?: GuideZoom}): void => {
+        const next = {...guiding.current, ...fields};
+        if (next.group === guiding.current.group && next.zoom === guiding.current.zoom) {
+            return;
+        }
+        guiding.current = next;
+        setGuide(next);
+        writeAddress(withGuide(window.location.href, next), false);
     };
 
     /**
@@ -978,6 +1021,10 @@ const Calendar = (props: Props) => {
         if (trailview && trailnav.current?.today()) {
             return;
         }
+        // The Guide on today scrolls to now; on another day it goes to today, which opens on now.
+        if (grid === 'guide' && shown.span.view === 'guide' && shown.span.day === props.today && guidenav.current?.now()) {
+            return;
+        }
         toDay(props.today, false);
     };
     const caption = captionOf(labels.caption, shown.span.view, phone, trailrange, language);
@@ -1017,11 +1064,28 @@ const Calendar = (props: Props) => {
     };
 
     /**
-     * What the frame draws: the Trilhas view, the phone's day, the week or the month (weeks.ts gridOf()).
+     * What the frame draws: the Guide, the Trilhas view, the phone's day, the week or the month (weeks.ts gridOf()).
      *
      * @returns {object} The grid.
      */
     const drawGrid = (): ReactNode => {
+        if (grid === 'guide') {
+            return (
+                <GuideView
+                    look={look}
+                    iso={days[0]}
+                    placed={placed}
+                    today={props.today}
+                    now={props.now}
+                    captionid={CAPTION}
+                    nav={guide}
+                    control={guidenav}
+                    onGroup={(group) => changeGuide({group: group})}
+                    onZoom={(next) => changeGuide({zoom: next})}
+                    onWidth={onWidth}
+                />
+            );
+        }
         if (grid === 'trail') {
             return (
                 <TrailView
@@ -1143,7 +1207,14 @@ const Calendar = (props: Props) => {
                 </button>
                 <p className="dim-cal__caption" id={CAPTION} aria-live="polite" data-region="dim-cal-caption">{caption}</p>
                 <span className="dim-cal__spacer"></span>
-                <ViewSwitch strings={strings} view={shown.span.view} phone={phone} onView={toView} trails={offered} />
+                <ViewSwitch
+                    strings={strings}
+                    view={shown.span.view}
+                    phone={phone}
+                    onView={toView}
+                    trails={offered}
+                    guide={guideoffered}
+                />
                 {trailview ? null : newEventButton(props.edits, strings.calendar_newevent, strings.calendar_newevent,
                     () => form(null, toolbarStart(own, props.today, props.now, zone, props.timezone)))}
             </div>

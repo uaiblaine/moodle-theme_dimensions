@@ -304,7 +304,7 @@ const datesOf = /* @__PURE__ */ __name((start, end, zone, language) => {
 }, "datesOf");
 const TRACK = { label: 21.25, day: 3, week: 1, month: 0.25, row: 3.5, bar: 1.5 };
 const NAMED_BAR = 3.5;
-const dayWidth = /* @__PURE__ */ __name((zoom) => TRACK[zoom], "dayWidth");
+const dayWidth = /* @__PURE__ */ __name((zoom) => typeof zoom === "number" ? zoom : TRACK[zoom], "dayWidth");
 const namedBar = /* @__PURE__ */ __name((bar, zoom) => {
   const least = zoom === "day" ? TRACK.day : NAMED_BAR;
   return (bar.to - bar.from + 1) * dayWidth(zoom) >= least;

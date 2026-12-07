@@ -14,13 +14,17 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The Trilhas view's horizontal scroller, drawn as block_compass's calendar strip is: one native scroller with its
+ * The sideways timeline's scroller, the Trilhas view's and the Guide's (GuideView.tsx), drawn as block_compass's
+ * calendar strip is: one native scroller with its
  * scrollbar hidden, its overscroll kept from the page, snapped by the day; round arrows over the ends of the days'
  * header, a fade over a side it can still scroll to, and under the grid the map, a 2px line of the days held whose thumb
  * is the days in view and whose tick is today.
  *
  * - The grid inside it holds its trail column still (position: sticky), so only the days move; their widths are
  *   trails.ts TRACK, and every position is trails.ts arithmetic over the scroller's three numbers.
+ * - A "day" is the timeline's unit: the Trilhas view's day at its zoom, or the Guide's quarter of an hour, whose width
+ *   the Guide hands as a number (trails.ts Scale, guide.ts scaleOf()) measured against the still column. The Guide
+ *   opens on a unit of its own choosing (`start`) instead of today's rule, and names the arrows through its strings.
  * - The layout reads are the scroller's: once per opening (the `opening` key: a new set of months) to bring today into
  *   view (trails.ts openingLeft()) and paint the thumb, never on another render; on a scroll, to paint the thumb and
  *   the arrows and tell the view which days are in view; on an arrow or a target the view asks for, where it is; on a
@@ -47,6 +51,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {MutableRefObject, PointerEvent, ReactNode} from 'react';
 import type {Strings} from './strings';
 import {
+    dayLeft,
     dayWidth,
     keptLeft,
     nearEnd,
@@ -59,7 +64,7 @@ import {
     trackOf,
     zoomedLeft,
 } from './trails';
-import type {ScrollTarget, Track, Zoom} from './trails';
+import type {Scale, ScrollTarget, Track} from './trails';
 
 /** How long after a scroll's last event it is taken as settled where the browser sends no `scrollend`, in ms. */
 export const SETTLE_MS = 150;
@@ -86,7 +91,8 @@ type TrailScrollProps = {
     openat: number,
     opening: string,
     shift: Shift,
-    zoom: Zoom,
+    zoom: Scale,
+    start?: number,
     control: MutableRefObject<ScrollControl | null>,
     onView: (first: number, last: number, near: Near) => void,
     onSettle: (first: number) => void,
@@ -139,7 +145,7 @@ const place = (element: HTMLDivElement, left: number, smooth: boolean): void => 
  * @param {object} props See TrailScrollProps.
  * @returns {object} The card's scroller with its arrows and fades, and the map under it.
  */
-const TrailScroll = ({days, todayat, openat, opening, shift, zoom, control, onView, onSettle, strings, children}:
+const TrailScroll = ({days, todayat, openat, opening, shift, zoom, start = -1, control, onView, onSettle, strings, children}:
     TrailScrollProps) => {
     const box = useRef<HTMLDivElement | null>(null);
     const thumb = useRef<HTMLSpanElement | null>(null);
@@ -148,7 +154,7 @@ const TrailScroll = ({days, todayat, openat, opening, shift, zoom, control, onVi
     const quiet = useRef<ReturnType<typeof setTimeout> | null>(null);
     const arriving = useRef<Arrival | null>(null);
     // The zoom the last measure was taken at: paint() sets it beside the measure.
-    const zoomed = useRef<Zoom>(zoom);
+    const zoomed = useRef<Scale>(zoom);
     const reports = useRef({onView: onView, onSettle: onSettle, days: days});
     reports.current = {onView: onView, onSettle: onSettle, days: days};
     const [ways, setWays] = useState<Ways>({back: false, ahead: false, scrolls: false});
@@ -254,14 +260,15 @@ const TrailScroll = ({days, todayat, openat, opening, shift, zoom, control, onVi
         arrive(true);
     };
 
-    // Once per opening: today into view when the month opened on holds it, else that month's 1st, then the thumb, the
-    // arrows and the days in view where that left them.
+    // Once per opening: the unit asked for at the start of the view (the Guide's), else today into view when the month
+    // opened on holds it, else that month's 1st; then the thumb, the arrows and the days in view where that left them.
     useLayoutEffect(() => {
         const element = box.current;
         if (!element) {
             return;
         }
-        place(element, openingLeft(openat, trackOf(0, element.scrollWidth, element.clientWidth, days, dayWidth(zoom))), false);
+        const opened = trackOf(0, element.scrollWidth, element.clientWidth, days, dayWidth(zoom));
+        place(element, start >= 0 ? dayLeft(start, opened) : openingLeft(openat, opened), false);
         paint(measure(element), 0);
         tell();
         // A new set of months: a target asked for over the old one is not reached.

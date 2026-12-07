@@ -332,3 +332,35 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
     And I reload the page
     And I should see "March 2027" in the "[data-region='dim-cal-caption']" "css_element"
     And "[data-region='dim-cal-app'] [data-action='dim-cal-new']" "css_element" should not exist
+
+  # The Guide (js/esm/src/calendar/GuideView.tsx): one day as rows against its hours. Who is offered it and what the
+  # address may name are PHPUnit's (tests/local/calendar/page_guide_test.php), the rows, the states and the keyboard
+  # Jest's (js/esm/tests/calendar/guide.test.ts, GuideView.test.tsx). It opens on today, so these read today's date.
+  @javascript
+  Scenario: A teacher opens the Guide on today and finds a timed event of their course in the course's row
+    Given the following "users" exist:
+      | username | firstname | lastname | email                |
+      | teacher1 | Tia       | Teacher  | teacher1@example.com |
+    And the following "course enrolments" exist:
+      | user     | course | role           |
+      | teacher1 | PROJ   | editingteacher |
+    And the following "events" exist:
+      | name          | eventtype | course | timestart        | timeduration |
+      | Guide lecture | course    | PROJ   | ##today noon##   | 3600         |
+    And I log in as "teacher1"
+    When I visit "/theme/dimensions/calendar.php?view=guide"
+    Then "[data-region='dim-cal-guide']" "css_element" should exist
+    And "[data-region='dim-cal-app'] [data-action='dim-cal-view-guide'][aria-pressed='true']" "css_element" should exist
+    And "//div[@data-region='dim-cal-guiderow'][.//span[contains(@class, 'dim-cal__guiderowname')][normalize-space(.)='Project course']]//a[contains(@class, 'dim-cal__guideitem')][starts-with(@aria-label, 'Guide lecture, Project course')]" "xpath_element" should exist
+    And the url should match "view=guide"
+
+  @javascript
+  Scenario: With the Guide setting off the view is not offered and its address shows the month
+    Given the following config values are set as admin:
+      | calendarguide | 0 | theme_dimensions |
+    And I log in as "student1"
+    When I visit "/theme/dimensions/calendar.php?view=guide&day=2027-03-09&month=2027-03"
+    Then I should see "March 2027" in the "[data-region='dim-cal-caption']" "css_element"
+    And "[data-region='dim-cal-guide']" "css_element" should not exist
+    And "[data-region='dim-cal-app'] [data-action='dim-cal-view-guide']" "css_element" should not exist
+    And "[data-region='dim-cal-app'] [data-action='dim-cal-view-month'][aria-pressed='true']" "css_element" should exist

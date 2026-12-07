@@ -17,10 +17,12 @@
  * The week view, pure: the span a page shows, the week's days, its layout, its "now" line and its keyboard's moves.
  *
  * - A span is what a page shows: a month (its grid of whole weeks, calendar/days.ts), a week (seven days from the
- *   viewer's first weekday), on a phone only a day, or the Trails view's month. The view, the week and the day view's
- *   day travel in the address as navigation, never in the saved state: `view=week&week=<first day>`,
- *   `view=day&day=<day>` and `view=trail&month=<month>` (local\calendar\page::PARAM_VIEW, PARAM_WEEK and PARAM_DAY),
- *   the month view writing no view.
+ *   viewer's first weekday), on a phone only a day, the Trails view's month, or the Guide's day. The view, the week and
+ *   the day view's and the Guide's day travel in the address as navigation, never in the saved state:
+ *   `view=week&week=<first day>`, `view=day&day=<day>`, `view=trail&month=<month>` and `view=guide&day=<day>`
+ *   (local\calendar\page::PARAM_VIEW, PARAM_WEEK and PARAM_DAY), the month view writing no view.
+ * - A Guide span is one day on every frame: asked for as its day, drawn as the Guide (GuideView.tsx) and on a phone as
+ *   the phone's Day view ({@see gridOf()}); it opens no drawer.
  * - A day span is a phone's: on a frame at or above MonthGrid PHONE it is drawn, and asked for, as its month with the
  *   day's drawer open ({@see deskOf()}, {@see gridOf()}); the switch offers the day only on a phone ({@see viewsOf()}).
  * - The week's layout is the month's and the drawer's, reused: the all-day strip is layout.ts weekLayout() over the
@@ -46,18 +48,21 @@ import {DAY_PARAM} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
 
-/** The address parameter of the view (local\calendar\page::PARAM_VIEW): `week` or `day`, or absent for the month. */
+/** The address parameter of the view (local\calendar\page::PARAM_VIEW): `week`, `day`, `trail` or `guide`, or absent. */
 export const VIEW_PARAM = 'view';
 
 /** The address parameter of the week shown, its first day (local\calendar\page::PARAM_WEEK). */
 export const WEEK_PARAM = 'week';
 
-/** The views: the day only on a phone, the Trails view only where the page offers it. */
-export type View = 'month' | 'week' | 'day' | 'trail';
+/** The views: the day only on a phone, the Trails view and the Guide only where the page offers them. */
+export type View = 'month' | 'week' | 'day' | 'trail' | 'guide';
 
-/** What a page shows: a month, YYYY-MM, a week by its first day, YYYY-MM-DD, a day, YYYY-MM-DD, or a Trails month. */
+/**
+ * What a page shows: a month, YYYY-MM, a week by its first day, YYYY-MM-DD, a day, YYYY-MM-DD, a Trails month, or the
+ * Guide's day, YYYY-MM-DD.
+ */
 export type Span = {view: 'month', month: string} | {view: 'week', week: string} | {view: 'day', day: string}
-    | {view: 'trail', month: string};
+    | {view: 'trail', month: string} | {view: 'guide', day: string};
 
 /** What the frame draws: the month grid, the week, or the phone's day. */
 export type Grid = View;
@@ -124,8 +129,8 @@ export const weekDays = (start: string): string[] => Array.from({length: WEEK}, 
  * @returns {object} The span.
  */
 export const spanOf = (view: View, iso: string, firstday: number): Span => {
-    if (view === 'day') {
-        return {view: 'day', day: iso};
+    if (view === 'day' || view === 'guide') {
+        return {view: view, day: iso};
     }
     if (view === 'trail') {
         return {view: 'trail', month: iso.slice(0, 7)};
@@ -142,7 +147,7 @@ export const spanOf = (view: View, iso: string, firstday: number): Span => {
  * @returns {Array} The days.
  */
 export const spanDays = (span: Span, firstday: number): string[] => {
-    if (span.view === 'day') {
+    if (span.view === 'day' || span.view === 'guide') {
         return [span.day];
     }
     return span.view === 'week' ? weekDays(span.week) : gridWeeks(span.month, firstday).flat();
@@ -157,6 +162,9 @@ export const spanDays = (span: Span, firstday: number): string[] => {
 export const spanKey = (span: Span): string => {
     if (span.view === 'day') {
         return `day:${span.day}`;
+    }
+    if (span.view === 'guide') {
+        return `guide:${span.day}`;
     }
     if (span.view === 'trail') {
         return `trail:${span.month}`;
@@ -175,7 +183,7 @@ export const monthOfSpan = (span: Span, selected: string): string => {
     if (span.view === 'month' || span.view === 'trail') {
         return span.month;
     }
-    if (span.view === 'day') {
+    if (span.view === 'day' || span.view === 'guide') {
         return span.day.slice(0, 7);
     }
     return weekDays(span.week).includes(selected) ? selected.slice(0, 7) : span.week.slice(0, 7);
@@ -192,7 +200,7 @@ export const openingOf = (span: Span, today: string): string => {
     if (span.view === 'month' || span.view === 'trail') {
         return today.startsWith(span.month) ? today : `${span.month}-01`;
     }
-    if (span.view === 'day') {
+    if (span.view === 'day' || span.view === 'guide') {
         return span.day;
     }
     return weekDays(span.week).includes(today) ? today : span.week;
@@ -208,7 +216,7 @@ export const openingOf = (span: Span, today: string): string => {
  * @returns {string} The day.
  */
 export const stepSpan = (span: Span, iso: string, offset: number): string => {
-    if (span.view === 'day') {
+    if (span.view === 'day' || span.view === 'guide') {
         return shift(span.day, offset);
     }
     return span.view === 'week' ? shift(iso, offset * WEEK) : shiftMonth(iso, offset);
@@ -216,7 +224,8 @@ export const stepSpan = (span: Span, iso: string, offset: number): string => {
 
 /**
  * An address with its span written: `month=` for a month, `view=week&week=` for a week, `view=day&day=` for a day,
- * `view=trail&month=` for the Trails view, first, the rest as written (a day's own `day=` replacing the open day's).
+ * `view=trail&month=` for the Trails view, `view=guide&day=` for the Guide, first, the rest as written (a day's own
+ * `day=` replacing the open day's).
  *
  * @param {string} href The address (model.ts address(), whose month this replaces).
  * @param {object} span The span.
@@ -227,8 +236,8 @@ export const inSpan = (href: string, span: Span): string => {
     const rest = [...url.searchParams.entries()]
         .filter(([name]) => name !== 'month' && name !== VIEW_PARAM && name !== WEEK_PARAM);
     url.search = '';
-    if (span.view === 'day') {
-        url.searchParams.append(VIEW_PARAM, 'day');
+    if (span.view === 'day' || span.view === 'guide') {
+        url.searchParams.append(VIEW_PARAM, span.view);
         url.searchParams.append(DAY_PARAM, span.day);
         rest.filter(([name]) => name !== DAY_PARAM).forEach(([name, value]) => url.searchParams.append(name, value));
         return url.toString();
@@ -266,19 +275,26 @@ export const viewDay = (day: string, month: string, today: string): string => {
  * the month's opening day; the week for exactly `view=week`, its day snapped to the week's first day; a week that is
  * not a day, or whose year is outside the month's bounds (1900 to 2999), being the week of the month's opening day
  * (today when the month holds it, else its 1st, page::opening_day()); the Trails view's month for exactly
- * `view=trail` on a page that offers it (page::view_from_request()); the month for anything else.
+ * `view=trail` on a page that offers it (page::view_from_request()); the Guide's day for exactly `view=guide` on a
+ * page that offers it, read as the day view's; the month for anything else.
  *
  * @param {string} href The address.
  * @param {number} firstday The weekday a week begins on.
  * @param {string} month The month the address names, or the page's.
  * @param {string} today Today, YYYY-MM-DD.
  * @param {boolean} trails Whether the page offers the Trails view: `view=trail` reads as the month otherwise.
+ * @param {boolean} guide Whether the page offers the Guide: `view=guide` reads as the month otherwise.
  * @returns {object} The span.
  */
-export const readSpan = (href: string, firstday: number, month: string, today: string, trails: boolean = false): Span => {
+export const readSpan = (href: string, firstday: number, month: string, today: string, trails: boolean = false,
+    guide: boolean = false): Span => {
     const params = new URL(href, window.location.href).searchParams;
+    const day = viewDay(String(params.get(DAY_PARAM) || ''), month, today);
     if (params.get(VIEW_PARAM) === 'day') {
-        return {view: 'day', day: viewDay(String(params.get(DAY_PARAM) || ''), month, today)};
+        return {view: 'day', day: day};
+    }
+    if (params.get(VIEW_PARAM) === 'guide' && guide) {
+        return {view: 'guide', day: day};
     }
     if (params.get(VIEW_PARAM) === 'trail' && trails) {
         return {view: 'trail', month: month};
@@ -314,7 +330,7 @@ export const weekCaption = (days: string[], strings: Strings, language: string |
  * @returns {object} The labels.
  */
 export const spanLabels = (span: Span, days: string[], strings: Strings, language: string | undefined): SpanLabels => {
-    if (span.view === 'day') {
+    if (span.view === 'day' || span.view === 'guide') {
         return {
             caption: say(span.day, LONG_DAY, language),
             previous: strings.calendar_prevday,
@@ -355,13 +371,19 @@ export const viewsOf = (phone: boolean): View[] => (phone ? ['month', 'week', 'd
 
 /**
  * What the frame draws for a span: the day only on a phone; a day span on a desktop is drawn as its month (with the
- * day's drawer, {@see drawerOf()}), which the server's answer for it covers.
+ * day's drawer, {@see drawerOf()}), which the server's answer for it covers; a Guide span is the Guide on a desktop and
+ * the phone's Day view on a phone, over the same one-day answer.
  *
  * @param {object} span The span.
  * @param {boolean} phone Whether the frame is a phone's.
  * @returns {string} The grid.
  */
-export const gridOf = (span: Span, phone: boolean): Grid => (span.view === 'day' && !phone ? 'month' : span.view);
+export const gridOf = (span: Span, phone: boolean): Grid => {
+    if (span.view === 'guide') {
+        return phone ? 'day' : 'guide';
+    }
+    return span.view === 'day' && !phone ? 'month' : span.view;
+};
 
 /**
  * The span a request asks for: a day span on a desktop is its month, with the day to open;
@@ -380,8 +402,8 @@ export const deskOf = (span: Span, phone: boolean, firstday: number): {span: Spa
 };
 
 /**
- * The open day an address names for a span: none for a day span (its `day=` is the view's own day), else the day when
- * the span's days hold it (local\calendar\page::day_from_request()).
+ * The open day an address names for a span: none for a day or a Guide span (its `day=` is the view's own day), else
+ * the day when the span's days hold it (local\calendar\page::day_from_request()).
  *
  * @param {object} span The span.
  * @param {string|null} day The address's day.
@@ -389,7 +411,7 @@ export const deskOf = (span: Span, phone: boolean, firstday: number): {span: Spa
  * @returns {string|null}
  */
 export const openOf = (span: Span, day: string | null, days: string[]): string | null =>
-    (span.view === 'day' ? null : dayIn(day, days));
+    (span.view === 'day' || span.view === 'guide' ? null : dayIn(day, days));
 
 /**
  * The day the drawer shows: on a desktop the day span's own day (the month drawn with its drawer), none on a phone's
@@ -405,8 +427,8 @@ export const drawerOf = (span: Span, open: string | null, days: string[], phone:
     if (span.view === 'day') {
         return phone ? null : span.day;
     }
-    // The Trails view opens no day.
-    return span.view === 'trail' ? null : dayIn(open, days);
+    // The Trails view and the Guide open no day.
+    return span.view === 'trail' || span.view === 'guide' ? null : dayIn(open, days);
 };
 
 /**

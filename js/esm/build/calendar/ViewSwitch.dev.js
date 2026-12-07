@@ -2,8 +2,8 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * The toolbar's view switch: Month and Week on both shells, Day on a phone, and Trilhas on the logged-in shell where the
- * page offers it.
+ * The toolbar's view switch: Month and Week on both shells, Day on a phone, and Trilhas and the Guide on the logged-in
+ * shell where the page offers them (the Guide off a phone: a phone shows the Guide's day as its Day view).
  *
  * A group of toggle buttons, the view shown pressed. Pressing another one is the shell's: it keeps the selected day and
  * shows the week holding it, its month, or the day itself. The choices are weeks.ts viewsOf(): the day only while the
@@ -21,6 +21,9 @@ const nameOf = /* @__PURE__ */ __name((strings, view) => {
   if (view === "trail") {
     return strings.calendar_viewtrail;
   }
+  if (view === "guide") {
+    return strings.calendar_viewguide;
+  }
   return view === "week" ? strings.calendar_viewweek : strings.calendar_viewmonth;
 }, "nameOf");
 const ViewButton = /* @__PURE__ */ __name(({ strings, one, view, onView }) => /* @__PURE__ */ jsxDEV(
@@ -37,26 +40,34 @@ const ViewButton = /* @__PURE__ */ __name(({ strings, one, view, onView }) => /*
   false,
   {
     fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
-    lineNumber: 69,
+    lineNumber: 73,
     columnNumber: 5
   }
 ), "ViewButton");
-const ViewSwitch = /* @__PURE__ */ __name(({ strings, view, phone, trails = false, onView }) => /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__views", role: "group", "aria-label": strings.calendar_view, "data-region": "dim-cal-views", children: [
-  viewsOf(phone).map((one) => /* @__PURE__ */ jsxDEV(ViewButton, { strings, one, view, onView }, one, false, {
+const ViewSwitch = /* @__PURE__ */ __name(({ strings, view, phone, trails = false, guide = false, onView }) => {
+  const shown = phone && view === "guide" ? "day" : view;
+  return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__views", role: "group", "aria-label": strings.calendar_view, "data-region": "dim-cal-views", children: [
+    viewsOf(phone).map((one) => /* @__PURE__ */ jsxDEV(ViewButton, { strings, one, view: shown, onView }, one, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
+      lineNumber: 94,
+      columnNumber: 17
+    })),
+    trails ? /* @__PURE__ */ jsxDEV(ViewButton, { strings, one: "trail", view: shown, onView }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
+      lineNumber: 96,
+      columnNumber: 23
+    }) : null,
+    guide && !phone ? /* @__PURE__ */ jsxDEV(ViewButton, { strings, one: "guide", view: shown, onView }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
+      lineNumber: 97,
+      columnNumber: 32
+    }) : null
+  ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
-    lineNumber: 87,
-    columnNumber: 13
-  })),
-  trails ? /* @__PURE__ */ jsxDEV(ViewButton, { strings, one: "trail", view, onView }, void 0, false, {
-    fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
-    lineNumber: 89,
-    columnNumber: 19
-  }) : null
-] }, void 0, true, {
-  fileName: "public/theme/dimensions/js/esm/src/calendar/ViewSwitch.tsx",
-  lineNumber: 85,
-  columnNumber: 5
-}), "ViewSwitch");
+    lineNumber: 92,
+    columnNumber: 9
+  });
+}, "ViewSwitch");
 var ViewSwitch_default = ViewSwitch;
 export {
   ViewSwitch_default as default

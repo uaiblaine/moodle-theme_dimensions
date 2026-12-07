@@ -770,6 +770,14 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $setting = new admin_setting_configcheckbox($name, $title, $description, 1);
         $tab->add($setting);
 
+        // Setting: The Guide view of the calendar page and its choice in the view switch. Default on, and read as on
+        // unless an explicit '0' was stored ({@see page::guide_enabled()}), so no upgrade step writes it.
+        $name = 'theme_dimensions/' . page::GUIDE_SETTING;
+        $title = get_string('calendarguide', 'theme_dimensions', null, true);
+        $description = get_string('calendarguide_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configcheckbox($name, $title, $description, 1);
+        $tab->add($setting);
+
         // Setting: The calendar page and its web service for visitors who are not logged in. Default off, and read as on
         // only for an explicit '1' ({@see visitor::enabled()}): a page and an endpoint on the internet are opened on purpose.
         $name = 'theme_dimensions/' . visitor::SETTING;

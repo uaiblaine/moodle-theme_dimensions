@@ -112,6 +112,33 @@ class calendar_page implements renderable, templatable {
         'calendar_eventtypes_all',
         'calendar_eventtypes_some',
         'calendar_filtercount',
+        'calendar_guideahead',
+        'calendar_guideback',
+        'calendar_guidebar',
+        'calendar_guidecategory',
+        'calendar_guidecount_many',
+        'calendar_guidecount_one',
+        'calendar_guideearlier',
+        'calendar_guideempty',
+        'calendar_guideended',
+        'calendar_guidegroup',
+        'calendar_guidegroupcategory',
+        'calendar_guidegroupcourse',
+        'calendar_guidein',
+        'calendar_guidelater',
+        'calendar_guidemine',
+        'calendar_guidenow',
+        'calendar_guidenowat',
+        'calendar_guidenowon',
+        'calendar_guidescheduled',
+        'calendar_guidesite',
+        'calendar_guidesiteandmine',
+        'calendar_guidestep',
+        'calendar_guidetime',
+        'calendar_guidezoom',
+        'calendar_guidezoom24h',
+        'calendar_guidezoom3h',
+        'calendar_guidezoom5h',
         'calendar_hoursbox',
         'calendar_join_free',
         'calendar_join_key',
@@ -188,6 +215,7 @@ class calendar_page implements renderable, templatable {
         'calendar_until',
         'calendar_view',
         'calendar_viewday',
+        'calendar_viewguide',
         'calendar_viewmonth',
         'calendar_viewtrail',
         'calendar_viewweek',
@@ -237,7 +265,7 @@ class calendar_page implements renderable, templatable {
     private bool $visitor;
 
     /**
-     * @var string The view, page::VIEW_MONTH, page::VIEW_WEEK, page::VIEW_DAY or page::VIEW_TRAIL.
+     * @var string The view, page::VIEW_MONTH, page::VIEW_WEEK, page::VIEW_DAY, page::VIEW_TRAIL or page::VIEW_GUIDE.
      *
      * The day view is the client's alone (a phone's): its window is the day's month grid and the
      * no-JavaScript layer draws that month, so only the props carry it.
@@ -259,6 +287,12 @@ class calendar_page implements renderable, templatable {
     /** @var string The Trilhas timeline's zoom, {@see page::ZOOM_WEEK} or {@see page::ZOOM_MONTH}; '' for days. */
     private string $zoom;
 
+    /** @var string The Guide's zoom, {@see page::GUIDE_ZOOM_SHORT} or {@see page::GUIDE_ZOOM_DAY}; '' for five hours. */
+    private string $guidezoom;
+
+    /** @var string The Guide's rows, {@see page::GROUP_CATEGORY}; '' for one row per course. */
+    private string $group;
+
     /**
      * Hold what the page draws; {@see page::handle()} computes every part.
      *
@@ -272,13 +306,16 @@ class calendar_page implements renderable, templatable {
      * @param array $tree The categories the picker offers ({@see \theme_dimensions\local\calendar\tree}).
      * @param string $day The day the drawer opens on, kept by {@see page::day_from_request()}; '' for none.
      * @param bool $visitor Whether the page is the public calendar, drawn for a visitor.
-     * @param string $view The view, {@see page::VIEW_MONTH}, {@see page::VIEW_WEEK}, {@see page::VIEW_DAY} or
-     *   {@see page::VIEW_TRAIL} (kept only for an account with a Trilhas answer).
+     * @param string $view The view, {@see page::VIEW_MONTH}, {@see page::VIEW_WEEK}, {@see page::VIEW_DAY},
+     *   {@see page::VIEW_TRAIL} (kept only for an account with a Trilhas answer) or {@see page::VIEW_GUIDE} (kept only
+     *   for an account, with its day).
      * @param string $week The week's first day in the week view ({@see page::week_from_request()}); '' in the month's.
      * @param array|null $trails The Trilhas view's answer in that view, else null.
      * @param int $trailid The one trail the Trilhas view keeps, 0 for every trail.
      * @param bool $mine Whether the Trilhas view keeps only the viewer's own trails.
-     * @param string $zoom The Trilhas timeline's zoom ({@see page::zoom_from_request()}); '' for days.
+     * @param string $zoom The timeline's zoom: the Trilhas view's ({@see page::zoom_from_request()}), '' for days; in the
+     *   Guide the Guide's ({@see page::guide_zoom_from_request()}), '' for five hours.
+     * @param string $group The Guide's rows ({@see page::group_from_request()}); '' for one row per course.
      */
     public function __construct(
         string $month,
@@ -296,7 +333,8 @@ class calendar_page implements renderable, templatable {
         ?array $trails = null,
         int $trailid = 0,
         bool $mine = false,
-        string $zoom = ''
+        string $zoom = '',
+        string $group = ''
     ) {
         $this->month = $month;
         $this->today = $today;
@@ -317,9 +355,15 @@ class calendar_page implements renderable, templatable {
         if ($this->trails !== null) {
             $this->view = page::VIEW_TRAIL;
         }
+        if (!$visitor && $view === page::VIEW_GUIDE && $day !== '') {
+            $this->view = page::VIEW_GUIDE;
+        }
         $this->trailid = $trailid;
         $this->mine = $mine;
-        $this->zoom = in_array($zoom, [page::ZOOM_WEEK, page::ZOOM_MONTH], true) ? $zoom : '';
+        $guide = $this->view === page::VIEW_GUIDE;
+        $this->zoom = !$guide && in_array($zoom, [page::ZOOM_WEEK, page::ZOOM_MONTH], true) ? $zoom : '';
+        $this->guidezoom = $guide && in_array($zoom, [page::GUIDE_ZOOM_SHORT, page::GUIDE_ZOOM_DAY], true) ? $zoom : '';
+        $this->group = $group === page::GROUP_CATEGORY ? $group : '';
     }
 
     /**
@@ -474,6 +518,13 @@ class calendar_page implements renderable, templatable {
                 'icons' => self::fold_icons(),
                 'covers' => boost_union::show_images(boost_union::VIEW_CARD),
             ],
+            // The Guide view offered to an account while the site offers it; its rows and its zoom are navigation, like
+            // the view, and read the shown day's answer above.
+            'guide' => [
+                'offered' => page::guide_offered(),
+                'group' => $this->group,
+                'zoom' => $this->guidezoom,
+            ],
             // Core's own answers ({@see editing}): whether core's calendar shows this viewer "New event", and the
             // context and the course core's site calendar hands its event form.
             'edits' => [
@@ -564,7 +615,7 @@ class calendar_page implements renderable, templatable {
      * What the toolbar draws for the view: the caption, "Today", previous and next, and the view switch's links.
      *
      * In the week view the caption is the week's span and the links move by the week; in the month and Trilhas views
-     * by the month.
+     * by the month; in the Guide the caption is the day and the links move by the day, keeping its rows and zoom.
      * Every link carries the state (or the visitor's keys), never the open day: the server's layer opens no drawer.
      *
      * @param array $query The address parameters naming the state or the keys.
@@ -577,16 +628,37 @@ class calendar_page implements renderable, templatable {
         $weekparams = static fn(string $week): array => [page::PARAM_VIEW => page::VIEW_WEEK, page::PARAM_WEEK => $week];
         $trailview = $this->view === page::VIEW_TRAIL;
         $trailparams = fn(string $month): array => page::trail_params($month, $this->trailid, $this->mine, $this->zoom);
+        $guideview = $this->view === page::VIEW_GUIDE;
+        $guideparams = fn(string $day): array => page::guide_params($day, $this->group, $this->guidezoom);
         $parts = [
             'weekview' => $this->week !== '',
             'week' => $this->week,
-            'monthview' => $this->week === '' && !$trailview,
+            'monthview' => $this->week === '' && !$trailview && !$guideview,
             'trailview' => $trailview,
             'trailsoffered' => !$this->visitor && page::trails_offered(),
+            'guideview' => $guideview,
+            'guideoffered' => !$this->visitor && page::guide_offered(),
+            'day' => $this->day,
             'monthurl' => page::url([state::PARAM_MONTH => $this->month] + $query)->out(false),
             'weekurl' => page::url($weekparams($this->week !== '' ? $this->week : $weekof) + $query)->out(false),
             'trailurl' => page::url(page::trail_params($this->month) + $query)->out(false),
+            'guideurl' => page::url(page::guide_params($guideview ? $this->day : page::opening_day($this->month)) + $query)
+                ->out(false),
         ];
+        if ($guideview) {
+            $utc = new \DateTimeZone('UTC');
+            $shifted = fn(int $days): string => \DateTimeImmutable::createFromFormat('!Y-m-d', $this->day, $utc)
+                ->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
+            return $parts + [
+                'caption' => userdate(
+                    \DateTimeImmutable::createFromFormat('!Y-m-d', $this->day, $timezone)->getTimestamp(),
+                    get_string('strftimedaydate', 'langconfig')
+                ),
+                'todayurl' => page::url($guideparams($this->today) + $query)->out(false),
+                'prevurl' => page::url($guideparams($shifted(-1)) + $query)->out(false),
+                'nexturl' => page::url($guideparams($shifted(1)) + $query)->out(false),
+            ];
+        }
         if ($trailview) {
             return $parts + [
                 'caption' => userdate(

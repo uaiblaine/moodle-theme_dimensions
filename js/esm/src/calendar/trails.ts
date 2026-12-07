@@ -825,12 +825,18 @@ export const TRACK = {label: 21.25, day: 3, week: 1, month: 0.25, row: 3.5, bar:
 export const NAMED_BAR = 3.5;
 
 /**
- * A day's width at a zoom, in rem.
+ * The scale of a sideways timeline (TrailScroll.tsx): one of the Trilhas view's zooms, or a unit's width as a number,
+ * in the measure where the still column is {@see TRACK}.label wide (the Guide's, guide.ts scaleOf()).
+ */
+export type Scale = Zoom | number;
+
+/**
+ * A day's width at a zoom, in rem; a unit's width for a numeric scale, as given.
  *
- * @param {string} zoom The zoom.
+ * @param {string|number} zoom The zoom, or a unit's width.
  * @returns {number}
  */
-export const dayWidth = (zoom: Zoom): number => TRACK[zoom];
+export const dayWidth = (zoom: Scale): number => (typeof zoom === 'number' ? zoom : TRACK[zoom]);
 
 /**
  * Whether a bar is wide enough to draw its step's name at a zoom: one day by days, {@see NAMED_BAR} off them.
@@ -865,11 +871,11 @@ export const chipLeft = (bar: TrailBar, count: number, zoom: Zoom): number | nul
  * from the first day held, at the new width (the browser keeps it inside the new furthest scroll).
  *
  * @param {number} left The scroll position at the old zoom.
- * @param {string} from The old zoom.
- * @param {string} to The new zoom.
+ * @param {string|number} from The old zoom (or scale).
+ * @param {string|number} to The new zoom (or scale).
  * @returns {number}
  */
-export const zoomedLeft = (left: number, from: Zoom, to: Zoom): number =>
+export const zoomedLeft = (left: number, from: Scale, to: Scale): number =>
     Math.max(0, Math.round(left * dayWidth(to) / dayWidth(from)));
 
 /** The scroller's geometry, from its scroll position and its two widths. */

@@ -188,7 +188,7 @@ final class calendar_component_source_test extends \basic_testcase {
      * arithmetic, then measured once) or the map, never on another render, with every position written through one
      * place. Each grid is measured by one ResizeObserver: the month's watches the rows (the density) and the frame the
      * drawer shares (the phone), the week's the frame and its own root (the height it reports to the drawer); the
-     * phone's Day view and the Trilhas view each have one of their own on the same frame.
+     * phone's Day view, the Trilhas view and the Guide each have one of their own on the same frame.
      *
      * @return void
      */
@@ -245,13 +245,21 @@ final class calendar_component_source_test extends \basic_testcase {
             'The scroller is placed once per opening, not on every render.'
         );
         $this->assertSame(0, substr_count($scroll, 'new ResizeObserver('), 'The scroller observes nothing.');
-        $this->assertSame(4, $observers, 'One per grid, one for the Day view and one for the Trilhas view, never per cell.');
+        $this->assertSame(5, $observers, 'One per grid, one each for the Day view, the Trilhas view and the Guide; none per cell.');
         $this->assertSame(1, substr_count($this->sources()['TrailView.tsx'], 'new ResizeObserver('));
         $this->assertStringContainsString('const frame = root.current?.parentElement || null;', $this->sources()['TrailView.tsx']);
         $this->assertStringContainsString(
             'if (entry.target === frame && entry.contentRect.width > 0) {',
             $this->sources()['TrailView.tsx'],
             'The Trilhas view reads the frame\'s width alone.'
+        );
+        $guide = $this->sources()['GuideView.tsx'];
+        $this->assertSame(1, substr_count($guide, 'new ResizeObserver('));
+        $this->assertStringContainsString('const element = root.current?.parentElement || null;', $guide);
+        $this->assertStringContainsString(
+            'if (entry.target === element && entry.contentRect.width > 0) {',
+            $guide,
+            'The Guide reads the frame\'s width alone: the phone and its unit.'
         );
         $this->assertSame(1, substr_count($this->sources()['DayView.tsx'], 'new ResizeObserver('));
         $this->assertStringContainsString('const frame = root.current?.parentElement || null;', $this->sources()['DayView.tsx']);
@@ -266,9 +274,9 @@ final class calendar_component_source_test extends \basic_testcase {
             $source = $this->sources()[$shell];
             $this->assertStringContainsString('const narrow = width < PHONE;', $source, 'The phone is the frame\'s width.');
             $this->assertSame(
-                $shell === 'Calendar.tsx' ? 4 : 3,
+                $shell === 'Calendar.tsx' ? 5 : 3,
                 substr_count($source, 'onWidth={onWidth}'),
-                $shell . ': the grids, the Day view and, on the account\'s, the Trilhas view report it.'
+                $shell . ': the grids, the Day view and, on the account\'s, the Trilhas view and the Guide report it.'
             );
         }
     }
@@ -767,8 +775,11 @@ final class calendar_component_source_test extends \basic_testcase {
             $this->assertStringContainsString('<WeekGrid', $source);
             // The account's switch also offers Trilhas where the page does.
             $this->assertStringContainsString(
-                '<ViewSwitch strings={strings} view={shown.span.view} phone={phone} onView={toView}'
-                    . ($shell === 'Calendar.tsx' ? ' trails={offered} />' : ' />'),
+                $shell === 'Calendar.tsx'
+                    ? "<ViewSwitch\n                    strings={strings}\n                    view={shown.span.view}\n"
+                        . "                    phone={phone}\n                    onView={toView}\n"
+                        . "                    trails={offered}\n                    guide={guideoffered}\n                />"
+                    : '<ViewSwitch strings={strings} view={shown.span.view} phone={phone} onView={toView} />',
                 $source
             );
         }
@@ -938,14 +949,16 @@ final class calendar_component_source_test extends \basic_testcase {
         $weeks = $this->sources()['weeks.ts'];
         $needles = [
             "export const viewsOf = (phone: boolean): View[] => (phone ? ['month', 'week', 'day'] : ['month', 'week']);",
-            "export const gridOf = (span: Span, phone: boolean): Grid => (span.view === 'day' && !phone ? 'month' : span.view);",
+            "export const gridOf = (span: Span, phone: boolean): Grid => {\n    if (span.view === 'guide') {\n"
+                . "        return phone ? 'day' : 'guide';\n    }\n"
+                . "    return span.view === 'day' && !phone ? 'month' : span.view;\n};",
             "if (span.view === 'day' && !phone) {\n        return {span: spanOf('month', span.day, firstday), open: span.day};",
-            "(span.view === 'day' ? null : dayIn(day, days));",
+            "(span.view === 'day' || span.view === 'guide' ? null : dayIn(day, days));",
             'return phone ? null : span.day;',
             "if (params.get(VIEW_PARAM) === 'day') {",
             "return parse(day) !== null && year >= 1900 && year <= 2999 ? day : openingOf({view: 'month', month: month}, today);",
             "url.searchParams.append(DAY_PARAM, span.day);\n        rest.filter(([name]) => name !== DAY_PARAM)",
-            "if (span.view === 'day') {\n        return [span.day];",
+            "if (span.view === 'day' || span.view === 'guide') {\n        return [span.day];",
             'return shift(span.day, offset);',
         ];
         foreach ($needles as $needle) {
@@ -1177,7 +1190,11 @@ final class calendar_component_source_test extends \basic_testcase {
             $scroll
         );
         $this->assertMatchesRegularExpression('~quiet\.current = setTimeout\(settle, SETTLE_MS\);\s*wait\(\);~', $scroll);
-        $this->assertStringContainsString('place(element, openingLeft(openat, ', $scroll);
+        $this->assertStringContainsString(
+            'place(element, start >= 0 ? dayLeft(start, opened) : openingLeft(openat, opened), false);',
+            $scroll,
+            'The opening: the unit the Guide asks for at the start, else today into view.'
+        );
 
         $view = $this->sources()['TrailView.tsx'];
         $this->assertMatchesRegularExpression(
@@ -1372,9 +1389,9 @@ final class calendar_component_source_test extends \basic_testcase {
             'Every measure reads a day at the zoom\'s width.'
         );
         $this->assertStringContainsString(
-            'place(element, openingLeft(openat, trackOf(0, element.scrollWidth, element.clientWidth, days, dayWidth(zoom))), '
-                . 'false);',
-            $scroll
+            'const opened = trackOf(0, element.scrollWidth, element.clientWidth, days, dayWidth(zoom));',
+            $scroll,
+            'The opening measures a day at the zoom\'s width too.'
         );
         $this->assertMatchesRegularExpression(
             '~const from = zoomed\.current;\s*if \(!element \|\| !was \|\| from === zoom\) \{\s*return;\s*\}\s*arrive\(false\);\s*'

@@ -14,8 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The toolbar's view switch: Month and Week on both shells, Day on a phone, and Trilhas on the logged-in shell where the
- * page offers it.
+ * The toolbar's view switch: Month and Week on both shells, Day on a phone, and Trilhas and the Guide on the logged-in
+ * shell where the page offers them (the Guide off a phone: a phone shows the Guide's day as its Day view).
  *
  * A group of toggle buttons, the view shown pressed. Pressing another one is the shell's: it keeps the selected day and
  * shows the week holding it, its month, or the day itself. The choices are weeks.ts viewsOf(): the day only while the
@@ -36,6 +36,7 @@ type ViewSwitchProps = {
     view: View,
     phone: boolean,
     trails?: boolean,
+    guide?: boolean,
     onView: (view: View) => void,
 };
 
@@ -52,6 +53,9 @@ const nameOf = (strings: Strings, view: View): string => {
     }
     if (view === 'trail') {
         return strings.calendar_viewtrail;
+    }
+    if (view === 'guide') {
+        return strings.calendar_viewguide;
     }
     return view === 'week' ? strings.calendar_viewweek : strings.calendar_viewmonth;
 };
@@ -81,13 +85,18 @@ const ViewButton = ({strings, one, view, onView}: ViewButtonProps) => (
  * @param {object} props See ViewSwitchProps.
  * @returns {object} The group.
  */
-const ViewSwitch = ({strings, view, phone, trails = false, onView}: ViewSwitchProps) => (
-    <div className="dim-cal__views" role="group" aria-label={strings.calendar_view} data-region="dim-cal-views">
-        {viewsOf(phone).map((one) => (
-            <ViewButton key={one} strings={strings} one={one} view={view} onView={onView} />
-        ))}
-        {trails ? <ViewButton strings={strings} one="trail" view={view} onView={onView} /> : null}
-    </div>
-);
+const ViewSwitch = ({strings, view, phone, trails = false, guide = false, onView}: ViewSwitchProps) => {
+    // A phone draws the Guide's day as its Day view, and says so.
+    const shown = phone && view === 'guide' ? 'day' : view;
+    return (
+        <div className="dim-cal__views" role="group" aria-label={strings.calendar_view} data-region="dim-cal-views">
+            {viewsOf(phone).map((one) => (
+                <ViewButton key={one} strings={strings} one={one} view={shown} onView={onView} />
+            ))}
+            {trails ? <ViewButton strings={strings} one="trail" view={shown} onView={onView} /> : null}
+            {guide && !phone ? <ViewButton strings={strings} one="guide" view={shown} onView={onView} /> : null}
+        </div>
+    );
+};
 
 export default ViewSwitch;
