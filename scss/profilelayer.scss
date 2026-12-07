@@ -28,9 +28,9 @@
 // button, and the opening, in the theme's base motion token: the backdrop fades in and the layer slides in from its
 // side, the sheet rises from the bottom. Closing is the same motion backwards, while amd/src/profilelayer.js keeps the
 // class dimensions-layer-closing on both; the module hides them when it ends and holds Behat through each motion. Under
-// prefers-reduced-motion: reduce both are at once. A hovered row's icon moves a step towards the row's end, which a right-to-left page mirrors; under
-// prefers-reduced-motion: reduce nothing moves. The identity header is the sparkle ground (sparkle-ground.md, D104):
-// its three sparkles are inline SVG in the template, and the sheet carries none.
+// prefers-reduced-motion: reduce both are at once. A hovered row's icon moves a step towards the row's end, which a
+// right-to-left page mirrors; under prefers-reduced-motion: reduce nothing moves. The identity header is the sparkle
+// ground (sparkle-ground.md, D104): its three sparkles are inline SVG in the template, and the sheet carries none.
 //
 // A view is display: flex and hidden at once: Bootstrap's reboot keeps [hidden] at display: none !important, so the
 // attribute wins over every rule below and a hidden view or a closed layer is never drawn.

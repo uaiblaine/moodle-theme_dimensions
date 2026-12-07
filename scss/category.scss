@@ -5024,9 +5024,9 @@ body.dim-category {
     // no word at any. Without the client no step is ever written, nothing below applies, the field is
     // drawn open and the line wraps as it always did.
 
-    // What only the client draws: the search's button, and the button that closes the search. The server's field stays open until the client has drawn the line (data-line-drawn); from
-    // then on it is the button's, and opens in place (dim-line--open) or over the line
-    // (dim-line--searching).
+    // What only the client draws: the search's button, and the button that closes the search. The server's field stays
+    // open until the client has drawn the line (data-line-drawn); from then on it is the button's, and opens in place
+    // (dim-line--open) or over the line (dim-line--searching).
     .dim-line__searchopen,
     .dim-line__searchclose {
         display: none;
