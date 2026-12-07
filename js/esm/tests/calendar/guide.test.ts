@@ -26,6 +26,9 @@ import {
     DAY_MINUTES,
     LABEL_PX,
     MORNING,
+    POINT_PX,
+    UNITS,
+    boxOf,
     groupingOf,
     guideZoomOf,
     labelStep,
@@ -284,14 +287,43 @@ describe('rows', () => {
         expect(sections[2].rows.map((row) => row.id)).toEqual(['site']);
     });
 
-    test('the day opens on now on today, else the morning or its first item', () => {
+    test('the day opens on now on today, else on its first timed item, else the morning', () => {
         const morning = rowsOf(input([item({id: 1, key: 'site', timestart: at('2026-11-18', 6), timeduration: 3600})]));
         expect(openingUnit(DAY, DAY, at(DAY, 14) + 20 * 60, UTC, [])).toBe(56 + 1 - 2);
         expect(openingUnit('2026-11-18', DAY, at(DAY, 14), UTC, [])).toBe(MORNING);
         const other = {...input([item({id: 1, key: 'site', timestart: at('2026-11-18', 6), timeduration: 3600})])};
         expect(morning).toHaveLength(0);
-        expect(openingUnit('2026-11-18', DAY, at(DAY, 14), UTC, rowsOf({...other, iso: '2026-11-18'}))).toBe(24);
+        expect(openingUnit('2026-11-18', DAY, at(DAY, 14), UTC, rowsOf({...other, iso: '2026-11-18'}))).toBe(24 - 2);
+        // A first item after the morning opens the view on it, never on an empty 08:00.
+        const late = {...input([item({id: 1, key: 'site', timestart: at('2026-11-18', 14), timeduration: 3600})])};
+        expect(openingUnit('2026-11-18', DAY, at(DAY, 9), UTC, rowsOf({...late, iso: '2026-11-18'}))).toBe(56 - 2);
+        // One at midnight cannot open before the day's start.
+        const early = {...input([item({id: 1, key: 'site', timestart: at('2026-11-18', 0), timeduration: 3600})])};
+        expect(openingUnit('2026-11-18', DAY, at(DAY, 9), UTC, rowsOf({...early, iso: '2026-11-18'}))).toBe(0);
         expect(openingUnit(DAY, DAY, at(DAY, 0) + 10 * 60, UTC, [])).toBe(0);
+    });
+});
+
+describe('an item\'s box', () => {
+    test('a bar stands on its time, a unit at least', () => {
+        expect(boxOf(slot(1, 540, 600), 10)).toEqual({at: 36, length: 4});
+        expect(boxOf(slot(1, 540, 545), 10)).toEqual({at: 36, length: 1});
+    });
+
+    test('a point is a box of POINT_PX centred on its instant', () => {
+        const box = boxOf(slot(1, 600, 600), 5);
+        expect(box.length * 5).toBeCloseTo(POINT_PX);
+        expect((box.at + box.length / 2) * 5).toBeCloseTo(600 / 15 * 5);
+        // At a wide unit the box is a unit, still centred on the instant's first 11px.
+        expect(boxOf(slot(1, 600, 600), 75)).toEqual({at: 40 - 11 / 75, length: 1});
+    });
+
+    test('no box runs past the day, at either edge', () => {
+        const late = boxOf(slot(1, 1439, 1439), 5.906);
+        expect(late.at + late.length).toBeCloseTo(UNITS);
+        expect(boxOf(slot(1, 0, 0), 5.906).at).toBe(0);
+        const last = boxOf(slot(1, 1435, 1440), 5.906);
+        expect(last.at + last.length).toBeLessThanOrEqual(UNITS);
     });
 });
 

@@ -3499,9 +3499,15 @@ body.dim-calendar {
         content: "";
     }
 
+    // A bar too narrow for its title keeps no padding, so its box is its time and no wider.
+    .dim-cal__guideitem--bare {
+        padding: 0;
+    }
+
+    // A point's box is centred on its instant (guide.ts boxOf()): the diamond's centre stands 11px in.
     .dim-cal__guideitem--point {
         justify-content: flex-start;
-        padding-inline-start: 0;
+        padding: 0;
         border-color: transparent;
         background: transparent;
     }
@@ -3514,7 +3520,7 @@ body.dim-calendar {
         flex: none;
         width: .75rem;
         height: .75rem;
-        margin-inline: .25rem .375rem;
+        margin-inline: .1875rem .375rem;
         border: 2px solid var(--dim-cal-edge);
         background: var(--dim-cal-guide-surface);
         transform: rotate(45deg);

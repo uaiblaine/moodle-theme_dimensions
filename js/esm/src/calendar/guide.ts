@@ -89,13 +89,16 @@ export const LEAST_UNIT_PX = 4;
 /** The least room between two hour labels of the axis, in px. */
 export const LABEL_ROOM_PX = 48;
 
+/** The box a point is drawn in, in px: its diamond (12px turned, 17px across) centred, with a pixel to spare. */
+export const POINT_PX = 22;
+
 /** The narrowest bar that draws its title, in px; a narrower one is named for a screen reader alone. */
 export const TITLED_PX = 40;
 
 /** How long before its start a later item says "in N min", in seconds. */
 export const SOON = 3600;
 
-/** Where the day opens when today is not shown and nothing starts earlier: 08:00, in units. */
+/** Where the day opens when today is not shown and it holds no timed item: 08:00, in units. */
 export const MORNING = 32;
 
 /** How far from the start of the view now opens on today, in units: 30 minutes. */
@@ -227,6 +230,25 @@ export const unitPx = (width: number, zoom: GuideZoom): number =>
  * @returns {number}
  */
 export const scaleOf = (unit: number): number => TRACK.label * unit / LABEL_PX;
+
+/**
+ * Where an item's box stands and how long it is, in units, at a unit's width: a bar from its start for its length (a
+ * unit at least), a point a box of {@see POINT_PX} (or a unit, when wider) centred on its instant. Every box is kept
+ * inside the day, so nothing at the day's edges widens the scroller past its 24 hours.
+ *
+ * @param {object} slot The item.
+ * @param {number} unit A unit's width, in px.
+ * @returns {object} {at, length}, in units.
+ */
+export const boxOf = (slot: Slot, unit: number): {at: number, length: number} => {
+    if (slot.kind === 'point') {
+        const length = Math.min(UNITS, Math.max(1, POINT_PX / unit));
+        const at = slot.from / UNIT - (POINT_PX / 2) / unit;
+        return {at: Math.min(UNITS - length, Math.max(0, at)), length: length};
+    }
+    const length = Math.min(UNITS, Math.max(1, (slot.to - slot.from) / UNIT));
+    return {at: Math.min(UNITS - length, slot.from / UNIT), length: length};
+};
 
 /**
  * Every how many units the axis names the time: every half hour while there is room, else every hour, two, three or
@@ -529,7 +551,8 @@ export const sectionsOf = (rows: Row[], grouping: Grouping, input: RowsInput): S
 
 /**
  * Where the scroller opens, as the unit at the start of the view: on today, now {@see NOW_INSET} units from the start;
- * on another day 08:00, or the first timed item's start when it is earlier.
+ * on another day the first timed item {@see NOW_INSET} units from the start, so the first view is never an empty
+ * morning; 08:00 on a day with no timed item.
  *
  * @param {string} iso The day shown.
  * @param {string} today Today.
@@ -543,8 +566,10 @@ export const openingUnit = (iso: string, today: string, now: number, zone: Zone,
         return Math.max(0, Math.floor(zone.minutes(now) / UNIT) - NOW_INSET);
     }
     const starts = rows.flatMap((row) => row.slots.map((slot) => slot.from));
-    const earliest = starts.length ? Math.min(...starts) : DAY_MINUTES;
-    return Math.min(MORNING, Math.floor(earliest / UNIT));
+    if (!starts.length) {
+        return MORNING;
+    }
+    return Math.max(0, Math.floor(Math.min(...starts) / UNIT) - NOW_INSET);
 };
 
 /**

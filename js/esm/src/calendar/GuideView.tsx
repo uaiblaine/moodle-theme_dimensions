@@ -25,7 +25,7 @@
  *   each category is a section a button folds.
  * - The axis scrolls in the shared scroller (TrailScroll.tsx), the rows' names held still: a unit is a quarter of an
  *   hour, its width the frame's over the zoom's hours (guide.ts unitPx()), handed to the scroller as its scale. The
- *   scroller opens on now on today, else on the morning or the day's first item (guide.ts openingUnit()).
+ *   scroller opens on now on today, else on the day's first timed item, or the morning without one (guide.ts openingUnit()).
  * - An item is a link to its own page; a press, Enter or Space opens the page's popover (the delegated listener on
  *   data-cal-pop, Calendar.tsx). One item of the grid is a Tab stop; the arrows move between the items, Left and Right
  *   along a row, Up and Down to the nearest row's item nearest in time (guide.ts moveInGuide()). A fold is a Tab stop.
@@ -57,6 +57,7 @@ import {
     momentOf,
     moveInGuide,
     nowMinutes,
+    boxOf,
     openingUnit,
     rowsOf,
     scaleOf,
@@ -451,9 +452,9 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
     const item = (entry: Drawn, slot: Slot, index: number) => {
         const it = slot.entry.item;
         const moment = momentOf(it, clock);
-        const length = slot.kind === 'point' ? 1 : Math.max(1, (slot.to - slot.from) / UNIT);
+        const box = boxOf(slot, unit);
         const ground = slot === entry.row.ground;
-        const titled = slot.kind === 'band' || length * unit >= TITLED_PX;
+        const titled = slot.kind === 'band' || box.length * unit >= TITLED_PX;
         const label = fill(strings.calendar_guidebar, {
             name: it.name,
             row: entry.row.name,
@@ -463,8 +464,8 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
         const stop = active !== null && active.row === entry.at && active.index === index;
         const style = {
             ...colourStyle(it, look),
-            '--dim-cal-guide-at': String(slot.from / UNIT),
-            '--dim-cal-guide-len': String(length),
+            '--dim-cal-guide-at': String(box.at),
+            '--dim-cal-guide-len': String(box.length),
             '--dim-cal-guide-lane-at': String(slot.kind === 'band' ? 0 : slot.lane),
             '--dim-cal-guide-band': String(ground ? 0 : entry.row.bands.indexOf(slot) + (entry.row.ground ? 1 : 0)),
             '--dim-cal-guide-progress': moment.progress.toFixed(3),
@@ -473,7 +474,8 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
             <a
                 key={`${it.source}-${it.id}`}
                 className={`dim-cal__guideitem dim-cal__guideitem--${slot.kind} dim-cal__guideitem--${moment.state} `
-                    + keyClass(it) + (ground ? ' dim-cal__guideitem--ground' : '')}
+                    + keyClass(it) + (ground ? ' dim-cal__guideitem--ground' : '')
+                    + (titled ? '' : ' dim-cal__guideitem--bare')}
                 href={itemHref(it, look.courses, look.home)}
                 style={style}
                 tabIndex={stop ? 0 : -1}

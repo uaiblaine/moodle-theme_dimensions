@@ -350,9 +350,9 @@ no new web service, no manager scope (G2), no live evidence (G3), no Host or Roo
 - **The axis**: the whole day, 00:00 to 24:00, in 15-minute ticks, a label every 30 minutes. **Zoom**, the page's
   `zoom` parameter reused with the guide's own values: `3h`, `5h` (default) and `24h`, the visible span of the
   scroller's width; navigation, never saved.
-- **Opening position**: today, the current time 30 minutes from the left edge; another day, 08:00, or the first item
-  of the day when it starts earlier. `‹ 30 min`, `Now` and `30 min ›` move the scroller (`Now` only on today); the
-  toolbar's previous/next move by a day.
+- **Opening position**: today, the current time 30 minutes from the left edge; another day, its first timed item
+  30 minutes from the left edge, so the first view is never empty (08:00 on a day without one). `‹ 30 min`, `Now`
+  and `30 min ›` move the scroller (`Now` only on today); the toolbar's previous/next move by a day.
 - **The now line**: on today only, a 2 px line with "Now HH:MM", moved every minute while the tab is visible.
 
 ### 12.3 Rows

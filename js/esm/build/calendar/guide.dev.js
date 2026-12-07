@@ -37,6 +37,7 @@ const BORDERS_PX = 2;
 const DEFAULT_FRAME = 1200;
 const LEAST_UNIT_PX = 4;
 const LABEL_ROOM_PX = 48;
+const POINT_PX = 22;
 const TITLED_PX = 40;
 const SOON = 3600;
 const MORNING = 32;
@@ -66,6 +67,15 @@ const withGuide = /* @__PURE__ */ __name((href, nav) => {
 }, "withGuide");
 const unitPx = /* @__PURE__ */ __name((width, zoom) => Math.max(LEAST_UNIT_PX, (width - BORDERS_PX - LABEL_PX) / (HOURS[zoom] * 60 / UNIT)), "unitPx");
 const scaleOf = /* @__PURE__ */ __name((unit) => TRACK.label * unit / LABEL_PX, "scaleOf");
+const boxOf = /* @__PURE__ */ __name((slot, unit) => {
+  if (slot.kind === "point") {
+    const length2 = Math.min(UNITS, Math.max(1, POINT_PX / unit));
+    const at = slot.from / UNIT - POINT_PX / 2 / unit;
+    return { at: Math.min(UNITS - length2, Math.max(0, at)), length: length2 };
+  }
+  const length = Math.min(UNITS, Math.max(1, (slot.to - slot.from) / UNIT));
+  return { at: Math.min(UNITS - length, slot.from / UNIT), length };
+}, "boxOf");
 const labelStep = /* @__PURE__ */ __name((unit) => [2, 4, 8, 12, 24].find((step) => step * unit >= LABEL_ROOM_PX) ?? 24, "labelStep");
 const axisLabel = /* @__PURE__ */ __name((index, language) => {
   const minutes = index * UNIT;
@@ -253,8 +263,10 @@ const openingUnit = /* @__PURE__ */ __name((iso, today, now, zone, rows) => {
     return Math.max(0, Math.floor(zone.minutes(now) / UNIT) - NOW_INSET);
   }
   const starts = rows.flatMap((row) => row.slots.map((slot) => slot.from));
-  const earliest = starts.length ? Math.min(...starts) : DAY_MINUTES;
-  return Math.min(MORNING, Math.floor(earliest / UNIT));
+  if (!starts.length) {
+    return MORNING;
+  }
+  return Math.max(0, Math.floor(Math.min(...starts) / UNIT) - NOW_INSET);
 }, "openingUnit");
 const nowMinutes = /* @__PURE__ */ __name((iso, now, zone) => zone.day(now) === iso ? zone.minutes(now) : null, "nowMinutes");
 const moveInGuide = /* @__PURE__ */ __name((key, at, stops) => {
@@ -304,12 +316,14 @@ export {
   LEAST_UNIT_PX,
   MORNING,
   NOW_INSET,
+  POINT_PX,
   SOON,
   STEP_UNITS,
   TITLED_PX,
   UNIT,
   UNITS,
   axisLabel,
+  boxOf,
   groupingOf,
   guideOf,
   guideZoomOf,
