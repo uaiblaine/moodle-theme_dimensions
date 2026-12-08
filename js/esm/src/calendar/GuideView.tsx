@@ -30,10 +30,21 @@
  *   data-cal-pop, Calendar.tsx). One item of the grid is a Tab stop; the arrows move between the items, Left and Right
  *   along a row, Up and Down to the nearest row's item nearest in time (guide.ts moveInGuide()). A fold is a Tab stop.
  * - The clock is the server's now, kept by the skew to the browser's, ticking every minute while the page is visible.
+ * - A room with no known end (guide.ts isRoom()) is a round mark in its row's first lane, open from its opening on. Its
+ *   marks are placed by guide.ts roomMarks() against the scroller's position, which TrailScroll hands over on each of
+ *   its paints (`onLeft`, from the measure it took) and this view takes once per animation frame, only on a day with
+ *   rooms: a mark whose opening scrolled out stands dashed after the names. A pointer (not a finger) or the focus
+ *   resting on a mark for INTENT_DELAY tells the page (`onRoomIntent`), which asks for the room's access data.
+ * - A legend under the grid names its marks: a bar, an open room, one opened before the hours in view, a deadline, now.
+ *
+ * - The axis names the time every labelStep() units, from the hour up as short whole hours; the half hours between
+ *   are unnamed ticks. A pointer (not a finger) over the hours draws a ruler: a hairline down the rows and a pill on the
+ *   axis with the time under it, to the minute.
  *
  * Its one ResizeObserver watches the frame it is drawn in and reports the frame's width alone, the grids' rule
- * (MonthGrid.tsx PHONE): the phone decision, and the unit's width. Nothing else is measured here; the scroller's reads
- * are TrailScroll's.
+ * (MonthGrid.tsx PHONE): the phone decision, and the unit's width. The ruler reads the grid's box once per frame of a
+ * moving pointer, and writes its place and time straight to the page. Nothing else is measured here; the scroller's
+ * reads are TrailScroll's.
  *
  * @module     theme_dimensions/calendar/GuideView
  * @copyright  2026 Anderson Blaine
@@ -41,34 +52,43 @@
  */
 
 import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent, MutableRefObject} from 'react';
+import type {CSSProperties, KeyboardEvent, MutableRefObject, PointerEvent, ReactNode} from 'react';
 import {keyLabel} from './EventTypes';
 import {
     DEFAULT_FRAME,
     GUIDE_ZOOMS,
+    INTENT_DELAY,
+    LABEL_PX,
     NOW_INSET,
+    ROOM_GAP,
+    ROOM_INSET,
+    ROOM_PX,
     STEP_UNITS,
+    DAY_MINUTES,
     UNIT,
     UNITS,
     TITLED_PX,
     axisLabel,
+    clockLabel,
     labelStep,
     momentLabel,
-    momentOf,
     moveInGuide,
     nowMinutes,
     boxOf,
     openingUnit,
+    roomMarks,
     rowsOf,
     scaleOf,
     sectionsOf,
+    slotMomentOf,
     unitPx,
 } from './guide';
-import type {GuideCursor, GuideNav, GuideZoom, Grouping, Row, Section, Slot} from './guide';
+import type {GuideCursor, GuideNav, GuideZoom, Grouping, Moment, RoomMark, Row, Section, Slot} from './guide';
 import type {Placed} from './layout';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
 import {itemHref} from './model';
+import type {Item} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
 import TrailScroll from './TrailScroll';
@@ -90,6 +110,61 @@ type GuideViewProps = {
     onGroup: (group: Grouping) => void,
     onZoom: (zoom: GuideZoom) => void,
     onWidth: (width: number) => void,
+    onRoomIntent?: (item: Item) => void,
+};
+
+/** The scroller's position as this view last took it, and who draws by it: the rows' room lanes. */
+type Position = {left: number, frame: number, listeners: Set<(left: number) => void>};
+
+/** The ruler's state: the pointer's last x (null away from the hours), the frame booked, the unit and language. */
+type Hover = {x: number | null, frame: number, unit: number, language: string | undefined};
+
+/**
+ * The minute of the day under a pointer's x, from the grid's box: past the names column, along the hours, from the
+ * right in a right-to-left page. Negative over the names.
+ *
+ * @param {HTMLElement} grid The grid.
+ * @param {number} x The pointer's clientX.
+ * @param {number} unit A unit's width, in px.
+ * @returns {number}
+ */
+const rulerMinutes = (grid: HTMLElement, x: number, unit: number): number => {
+    const box = grid.getBoundingClientRect();
+    const from = grid.closest('[dir="rtl"]') ? box.right - x : x - box.left;
+    return Math.floor((from - LABEL_PX) / unit * UNIT);
+};
+
+/** A room of a row: its slot and its place in the row's stops. */
+type RoomStop = {slot: Slot, index: number};
+
+/** What a row's room lane is handed. */
+type RoomLaneProps = {
+    rooms: RoomStop[],
+    position: MutableRefObject<Position>,
+    unit: number,
+    draw: (room: RoomStop, mark: RoomMark) => ReactNode,
+};
+
+/**
+ * A row's room marks, placed by the scroller's position (guide.ts roomMarks()): the lane follows the position this
+ * view takes once per frame, and re-renders alone.
+ *
+ * @param {object} props See RoomLaneProps.
+ * @returns {object}
+ */
+const RoomLane = ({rooms, position, unit, draw}: RoomLaneProps) => {
+    const [left, setLeft] = useState<number>(position.current.left);
+    useEffect(() => {
+        const listeners = position.current.listeners;
+        listeners.add(setLeft);
+        setLeft(position.current.left);
+        return () => {
+            listeners.delete(setLeft);
+        };
+    }, [position]);
+    const marks = roomMarks(rooms.map((room) => room.slot.from / UNIT * unit), left, LABEL_PX, UNITS * unit, ROOM_PX, ROOM_GAP,
+        ROOM_INSET);
+    return <>{rooms.map((room, index) => draw(room, marks[index]))}</>;
 };
 
 /** The scroller's days never move: the Guide holds one day. */
@@ -134,6 +209,48 @@ const stopsOf = (row: Row): Slot[] => [
     ...row.bands,
     ...[...row.slots].sort((a, b) => a.from - b.from || a.lane - b.lane),
 ];
+
+/**
+ * When an item happens, in its name: a room's mark is its opening ("Opens at 08:05"), never the "Until" of a deadline
+ * that whenOf() gives an item of no duration; anything else as whenOf() says it.
+ *
+ * @param {object} slot The item.
+ * @param {object} look The page's look.
+ * @returns {string}
+ */
+const spanLabel = (slot: Slot, look: Look): string => (slot.kind === 'room'
+    ? fill(look.strings.calendar_guideroomopen, look.zone.time(slot.entry.item.timestart))
+    : whenOf(slot.entry.item, look));
+
+/**
+ * An item's classes: its kind, its state, its key, and whether it is its row's ground, too narrow for its title (a
+ * room's mark has none) or a room's mark standing after the names.
+ *
+ * @param {object} slot The item.
+ * @param {object} moment Its state.
+ * @param {boolean} ground Whether it is its row's ground.
+ * @param {boolean} titled Whether it draws its title.
+ * @param {object|null} mark A room's place, or null.
+ * @returns {string}
+ */
+const itemClass = (slot: Slot, moment: Moment, ground: boolean, titled: boolean, mark: RoomMark | null): string => [
+    'dim-cal__guideitem',
+    `dim-cal__guideitem--${slot.kind}`,
+    `dim-cal__guideitem--${moment.state}`,
+    keyClass(slot.entry.item),
+    ...(ground ? ['dim-cal__guideitem--ground'] : []),
+    ...(titled || slot.kind === 'room' ? [] : ['dim-cal__guideitem--bare']),
+    ...(mark !== null && mark.stuck ? ['dim-cal__guideitem--stuck'] : []),
+].join(' ');
+
+/**
+ * A room's place as a style: its left edge from the track's start, which is the grid's less the names column.
+ *
+ * @param {object|null} mark A room's place, or null.
+ * @returns {object}
+ */
+const markStyle = (mark: RoomMark | null): Record<string, string> =>
+    (mark ? {'--dim-cal-guide-x': `${(mark.x - LABEL_PX).toFixed(1)}px`} : {});
 
 /** What the grouping menu is handed. */
 type GroupMenuProps = {strings: Strings, group: Grouping, onGroup: (group: Grouping) => void};
@@ -286,7 +403,9 @@ const GroupMenu = ({strings, group, onGroup}: GroupMenuProps) => {
  * @param {object} props See GuideViewProps.
  * @returns {object} The region.
  */
-const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, onWidth}: GuideViewProps) => {
+const GuideView = ({
+    look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, onWidth, onRoomIntent,
+}: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
     width.current = onWidth;
@@ -300,6 +419,29 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
     const [cursor, setCursor] = useState<GuideCursor | null>(null);
     const [folded, setFolded] = useState<string[]>([]);
     const strings = look.strings;
+    // The scroller's position for the room lanes, and the intent waiting on a room's mark.
+    const position = useRef<Position>({left: 0, frame: 0, listeners: new Set()});
+    const intent = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const roomintent = useRef<((item: Item) => void) | undefined>(onRoomIntent);
+    roomintent.current = onRoomIntent;
+    // The ruler: the grid and its pill, the pointer's last place (null away from the hours), and the unit and language
+    // the next frame paints with.
+    const gridbox = useRef<HTMLDivElement | null>(null);
+    const rulerpill = useRef<HTMLSpanElement | null>(null);
+    const hover = useRef<Hover>({x: null, frame: 0, unit: 0, language: undefined});
+
+    // A frame booked and an intent waiting die with the view.
+    useEffect(() => () => {
+        if (position.current.frame) {
+            cancelAnimationFrame(position.current.frame);
+        }
+        if (hover.current.frame) {
+            cancelAnimationFrame(hover.current.frame);
+        }
+        if (intent.current) {
+            clearTimeout(intent.current);
+        }
+    }, []);
 
     useEffect(() => {
         const element = root.current?.parentElement || null;
@@ -342,7 +484,9 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
     // Another day: the keyboard starts again from its first item.
     useEffect(() => setCursor(null), [iso]);
 
+    const unit = unitPx(frame, nav.zoom);
     const input = {
+        unit: unit,
         placed: placed,
         iso: iso,
         zone: look.zone,
@@ -352,13 +496,114 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
         strings: strings,
         language: look.language,
     };
-    const rows = useMemo(() => rowsOf(input), [placed, iso, look.zone, clock, look.courses, look.categories, strings]);
+    const rows = useMemo(() => rowsOf(input), [placed, iso, look.zone, clock, look.courses, look.categories, strings, unit]);
     const sections = useMemo(() => sectionsOf(rows, nav.group, input), [rows, nav.group]);
-    const unit = unitPx(frame, nav.zoom);
-    const step = labelStep(unit);
+    const step = labelStep(unit, look.language);
+    hover.current.unit = unit;
+    hover.current.language = look.language;
     const minutes = nowMinutes(iso, clock, look.zone);
     const nowunit = minutes === null ? -1 : Math.min(UNITS - 1, Math.floor(minutes / UNIT));
     const opening = openingUnit(iso, today, clock, look.zone, rows);
+    const rooms = rows.some((one) => one.slots.some((slot) => slot.kind === 'room'));
+
+    /**
+     * Draw the ruler where the pointer is, once per frame: hidden away from the hours (over the names, past the day).
+     *
+     * @returns {void}
+     */
+    const ruler = (): void => {
+        const at = hover.current;
+        if (at.frame) {
+            return;
+        }
+        at.frame = requestAnimationFrame(() => {
+            at.frame = 0;
+            const element = gridbox.current;
+            if (!element) {
+                return;
+            }
+            const minutes = at.x === null || at.unit <= 0 ? -1 : rulerMinutes(element, at.x, at.unit);
+            const on = minutes >= 0 && minutes < DAY_MINUTES;
+            element.classList.toggle('dim-cal__guidegrid--ruler', on);
+            if (on) {
+                element.style.setProperty('--dim-cal-guide-ruler-at', String(minutes / UNIT));
+                if (rulerpill.current) {
+                    rulerpill.current.textContent = clockLabel(minutes, at.language);
+                }
+            }
+        });
+    };
+
+    /**
+     * A pointer moved over the grid: a mouse or a pen moves the ruler, a finger draws none.
+     *
+     * @param {object} event The pointer event.
+     * @returns {void}
+     */
+    const onRulerMove = (event: PointerEvent<HTMLDivElement>): void => {
+        const over = event.target instanceof Element && !event.target.closest('.dim-cal__guidelabel');
+        hover.current.x = event.pointerType === 'touch' || !over || !Number.isFinite(event.clientX) ? null : event.clientX;
+        ruler();
+    };
+
+    /**
+     * The pointer left the grid: the ruler goes.
+     *
+     * @returns {void}
+     */
+    const onRulerLeave = (): void => {
+        hover.current.x = null;
+        ruler();
+    };
+
+    /**
+     * Take the scroller's position, and tell the room lanes once per frame.
+     *
+     * @param {number} left The position, in px.
+     * @returns {void}
+     */
+    const onLeft = (left: number): void => {
+        if (hover.current.x !== null) {
+            ruler();
+        }
+        const at = position.current;
+        at.left = left;
+        if (at.frame) {
+            return;
+        }
+        at.frame = requestAnimationFrame(() => {
+            at.frame = 0;
+            at.listeners.forEach((listener) => listener(at.left));
+        });
+    };
+
+    /**
+     * A pointer or the focus came to rest on a room's mark: tell the page after INTENT_DELAY, unless it moved on.
+     *
+     * @param {object} it The room's item.
+     * @returns {void}
+     */
+    const rest = (it: Item): void => {
+        if (intent.current) {
+            clearTimeout(intent.current);
+        }
+        intent.current = setTimeout(() => {
+            intent.current = null;
+            roomintent.current?.(it);
+        }, INTENT_DELAY);
+    };
+
+    /**
+     * The pointer or the focus left a room's mark before its intent was told.
+     *
+     * @returns {void}
+     */
+    const leave = (): void => {
+        if (intent.current) {
+            clearTimeout(intent.current);
+            intent.current = null;
+        }
+    };
 
     // The rows drawn, in order, each with its items in the arrows' order: a section's head row, then its rows unfolded.
     const drawn: Drawn[] = [];
@@ -442,23 +687,26 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
     };
 
     /**
-     * One item of a row: a bar, a point or a band, a link that opens the popover.
+     * One item of a row: a bar, a point, a band or a room's mark, a link that opens the popover. A room's mark stands
+     * where its lane placed it, dashed when its opening is out of view, and tells its intent.
      *
      * @param {object} entry The row drawn.
      * @param {object} slot The item.
      * @param {number} index Its place in the row's stops.
+     * @param {object|null} mark A room's place, or null.
      * @returns {object}
      */
-    const item = (entry: Drawn, slot: Slot, index: number) => {
+    const item = (entry: Drawn, slot: Slot, index: number, mark: RoomMark | null = null) => {
         const it = slot.entry.item;
-        const moment = momentOf(it, clock);
+        const moment = slotMomentOf(slot, clock);
         const box = boxOf(slot, unit);
         const ground = slot === entry.row.ground;
-        const titled = slot.kind === 'band' || box.length * unit >= TITLED_PX;
+        const room = slot.kind === 'room';
+        const titled = !room && (slot.kind === 'band' || box.length * unit >= TITLED_PX);
         const label = fill(strings.calendar_guidebar, {
             name: it.name,
             row: entry.row.name,
-            span: whenOf(it, look),
+            span: spanLabel(slot, look),
             state: momentLabel(moment, strings),
         });
         const stop = active !== null && active.row === entry.at && active.index === index;
@@ -469,13 +717,30 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
             '--dim-cal-guide-lane-at': String(slot.kind === 'band' ? 0 : slot.lane),
             '--dim-cal-guide-band': String(ground ? 0 : entry.row.bands.indexOf(slot) + (entry.row.ground ? 1 : 0)),
             '--dim-cal-guide-progress': moment.progress.toFixed(3),
+            ...markStyle(mark),
         } as CSSProperties;
+        /**
+         * A pointer came to rest on a room's mark; a finger is no intent (it presses at once).
+         *
+         * @param {object} event The pointer's arrival.
+         * @returns {void}
+         */
+        const enter = (event: PointerEvent<HTMLAnchorElement>): void => {
+            if (event.pointerType !== 'touch') {
+                rest(it);
+            }
+        };
+        // A room's mark tells its intent, and says whether it stands after the names.
+        const intents = room ? {
+            onBlur: leave,
+            onPointerEnter: enter,
+            onPointerLeave: leave,
+            'data-stuck': String(mark !== null && mark.stuck),
+        } : {};
         return (
             <a
                 key={`${it.source}-${it.id}`}
-                className={`dim-cal__guideitem dim-cal__guideitem--${slot.kind} dim-cal__guideitem--${moment.state} `
-                    + keyClass(it) + (ground ? ' dim-cal__guideitem--ground' : '')
-                    + (titled ? '' : ' dim-cal__guideitem--bare')}
+                className={itemClass(slot, moment, ground, titled, mark)}
                 href={itemHref(it, look.courses, look.home)}
                 style={style}
                 tabIndex={stop ? 0 : -1}
@@ -487,8 +752,15 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                 data-state={moment.state}
                 data-guide-row={entry.at}
                 data-guide-index={index}
-                onFocus={() => setCursor({row: entry.at, index: index})}
+                onFocus={() => {
+                    setCursor({row: entry.at, index: index});
+                    if (room) {
+                        rest(it);
+                    }
+                }}
+                {...intents}
             >
+                {room ? <i className="fa fa-video dim-cal__guideroomicon" aria-hidden="true"></i> : null}
                 {slot.kind === 'point' ? <span className="dim-cal__guidediamond" aria-hidden="true"></span> : null}
                 {titled ? (
                     <span className="dim-cal__guidetitle" aria-hidden="true">
@@ -516,6 +788,8 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                 : fill(strings.calendar_guidecount_many, entry.row.count)] : []),
         ].join(' · ');
         const open = section ? !folded.includes(section.id) : true;
+        const roomstops: RoomStop[] = entry.stops.map((slot, index) => ({slot: slot, index: index}))
+            .filter((one) => one.slot.kind === 'room');
         return (
             <div
                 key={entry.row.id}
@@ -546,7 +820,15 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                     </span>
                 </div>
                 <div role="gridcell" className="dim-cal__guidetrack">
-                    {entry.stops.map((slot, index) => item(entry, slot, index))}
+                    {entry.stops.map((slot, index) => (slot.kind === 'room' ? null : item(entry, slot, index)))}
+                    {roomstops.length ? (
+                        <RoomLane
+                            rooms={roomstops}
+                            position={position}
+                            unit={unit}
+                            draw={(one, mark) => item(entry, one.slot, one.index, mark)}
+                        />
+                    ) : null}
                 </div>
             </div>
         );
@@ -569,19 +851,26 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
             control={scroller}
             onView={(one) => {
                 first.current = one;
+                if (hover.current.x !== null) {
+                    ruler();
+                }
             }}
             onSettle={(one) => {
                 first.current = one;
             }}
+            onLeft={rooms ? onLeft : undefined}
             strings={{...strings, 'calendar_trailearlier': strings.calendar_guideearlier,
                 'calendar_traillater': strings.calendar_guidelater}}
         >
             <div
+                ref={gridbox}
                 className="dim-cal__guidegrid"
                 role="grid"
                 aria-labelledby={captionid}
                 data-region="dim-cal-guidegrid"
                 onKeyDown={onGridKey}
+                onPointerMove={onRulerMove}
+                onPointerLeave={onRulerLeave}
             >
                 <div role="rowgroup">
                     <div role="row" className="dim-cal__guiderow dim-cal__guiderow--head">
@@ -593,11 +882,12 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                             {Array.from({length: UNITS / 2}, (unused, half) => half * 2).map((index) => (
                                 <span
                                     key={index}
-                                    className="dim-cal__guidetick"
+                                    className={`dim-cal__guidetick${index % step === 0 ? '' : ' dim-cal__guidetick--minor'}`}
                                     aria-hidden="true"
                                     style={{'--dim-cal-guide-at': String(index)} as CSSProperties}
-                                >{index % step === 0 ? axisLabel(index, look.language) : ''}</span>
+                                >{index % step === 0 ? axisLabel(index, look.language, step % 4 === 0) : ''}</span>
                             ))}
+                            <span ref={rulerpill} className="dim-cal__guiderulerpill" aria-hidden="true"></span>
                             {minutes !== null ? (
                                 <span
                                     className="dim-cal__guidenowpill"
@@ -624,6 +914,7 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                         </Fragment>
                     );
                 })}
+                <span className="dim-cal__guideruler" aria-hidden="true"></span>
                 {minutes !== null ? (
                     <span
                         className="dim-cal__guidenowline"
@@ -633,6 +924,43 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                 ) : null}
             </div>
         </TrailScroll>
+    );
+
+    /**
+     * The legend under the grid: what each mark of the Guide stands for.
+     *
+     * @returns {object}
+     */
+    const legend = () => (
+        <ul className="dim-cal__guidelegend" aria-label={strings.calendar_guidelegend} data-region="dim-cal-guidelegend">
+            <li className="dim-cal__guidelegenditem">
+                <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--bar" aria-hidden="true"></span>
+                {strings.calendar_guidelegendbar}
+            </li>
+            <li className="dim-cal__guidelegenditem">
+                <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--room" aria-hidden="true">
+                    <i className="fa fa-video" aria-hidden="true"></i>
+                </span>
+                {strings.calendar_guidelegendroom}
+            </li>
+            <li className="dim-cal__guidelegenditem">
+                <span
+                    className="dim-cal__guidelegendmark dim-cal__guidelegendmark--room dim-cal__guidelegendmark--stuck"
+                    aria-hidden="true"
+                >
+                    <i className="fa fa-video" aria-hidden="true"></i>
+                </span>
+                {strings.calendar_guidelegendstuck}
+            </li>
+            <li className="dim-cal__guidelegenditem">
+                <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--point" aria-hidden="true"></span>
+                {strings.calendar_guidelegenddeadline}
+            </li>
+            <li className="dim-cal__guidelegenditem">
+                <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--now" aria-hidden="true"></span>
+                {strings.calendar_guidelegendnow}
+            </li>
+        </ul>
     );
 
     return (
@@ -688,7 +1016,12 @@ const GuideView = ({look, iso, placed, today, now, captionid, nav, control, onGr
                     <i className="fa fa-chevron-right" aria-hidden="true"></i>
                 </button>
             </div>
-            {drawn.some((entry) => entry.stops.length > 0) ? grid() : (
+            {drawn.some((entry) => entry.stops.length > 0) ? (
+                <>
+                    {grid()}
+                    {legend()}
+                </>
+            ) : (
                 <p className="dim-cal__empty" data-region="dim-cal-guideempty">{strings.calendar_guideempty}</p>
             )}
         </section>

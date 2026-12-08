@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The logged-in calendar's two services, kept out of the modules the visitor's calendar shares.
+ * The logged-in calendar's services, kept out of the modules the visitor's calendar shares.
  *
  * The page's shell and the blocks' client import them; nothing a visitor's page loads may (the visitor's import walk,
  * tests/local/category/categorypublic_source_test.php, holds that).
@@ -32,3 +32,6 @@ export const REMEMBER_METHOD = 'theme_dimensions_remember_calendar_state';
 
 /** The Trilhas view's service: the trails of one to three consecutive months. */
 export const TRAILS_METHOD = 'theme_dimensions_get_calendar_trails';
+
+/** The Guide's room service: one room's access data (classes/external/get_guide_room.php). */
+export const ROOM_METHOD = 'theme_dimensions_get_guide_room';

@@ -11,6 +11,8 @@
 #                         until moodle-dev's extra_deps_for() lists it beside the theme's other optional plugins
 #   filter_shortcodes     the [relatedcourses] shortcode through the filter; GitHub's ci.yml installs it too, as
 #                         mod_subcourse above
+#   mod_jitsi             a Jitsi room's closing (local\calendar\rooms, the Guide); GitHub's ci.yml installs it too,
+#                         and this entry stands in until extra_deps_for() lists it, as mod_subcourse above
 #   enrol_conditional     the resolver's conditional tests and the superset test's conditional shapes (the
 #                         enrolconditional block of mutations/gates.conf); its engine, local_enrolconditions,
 #                         arrives through the method's own $plugin->dependencies
@@ -33,6 +35,10 @@ extra-plugins:
   - repo: moodle-filter_shortcodes
     path: filter/shortcodes
     branches: [MOODLE_503_STABLE]
+  - repo: moodle-mod_jitsi
+    path: mod/jitsi
+    branches: [MOODLE_503_STABLE]
+    ref: master
   # The ref is the commit of the fork's audited line the method's public helpers (is_self_enrol_available(),
   # evaluate_conditions()) are relied on at; the fork's main contains it.
   - repo: moodle-enrol_conditional

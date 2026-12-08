@@ -26,6 +26,11 @@
  *   and points stack into lanes, greedily, the longest first on a tie ({@see lanesOf()}).
  * - The states are the clock's alone ({@see momentOf()}): ended, now (with its progress), later ("in 12 min" within
  *   the hour); nothing says live.
+ * - A room (a BigBlueButton or Jitsi opening with no known end, {@see isRoom()}) is a round mark in a lane of its own at
+ *   the top of its row; it is open from its opening on ({@see roomMomentOf()}). Its marks never overlap, and a mark
+ *   whose opening has scrolled out of view stands after the names, stacked in opening order ({@see roomMarks()}).
+ * - A quiz whose opening and closing are both on the day draws its opening as a bar to its closing
+ *   ({@see quizWindows()}); the closing stays a point.
  * - The zoom is the hours the scroller's width shows; a unit's width in pixels is the frame's, and the scroller is
  *   handed it as a trails.ts Scale ({@see scaleOf()}). The grouping and the zoom are navigation, in the address and
  *   never in the saved state (local\calendar\page::PARAM_GROUP, PARAM_ZOOM).
@@ -86,11 +91,41 @@ export const DEFAULT_FRAME = 1200;
 /** The narrowest unit, in px. */
 export const LEAST_UNIT_PX = 4;
 
-/** The least room between two hour labels of the axis, in px. */
-export const LABEL_ROOM_PX = 48;
+/** A character of an axis time, in px: the .75rem tabular digits and a day period's letters, rounded up. */
+export const LABEL_CHAR_PX = 7.5;
+
+/** The room an axis time takes beside its text, in px: the tick's start padding and a gap before the next time. */
+export const LABEL_PAD_PX = 16;
+
+/** The steps the axis may name the time at, in units: every half hour, hour, two, three or six hours. */
+export const LABEL_STEPS = [2, 4, 8, 12, 24];
 
 /** The box a point is drawn in, in px: its diamond (12px turned, 17px across) centred, with a pixel to spare. */
 export const POINT_PX = 22;
+
+/** The box a room's round mark is drawn in, in px. */
+export const ROOM_PX = 22;
+
+/** The least room between two room marks, in px. */
+export const ROOM_GAP = 4;
+
+/**
+ * Where a stuck room mark stands past the names, in px: clear of the scroller's fade over the hours it can scroll back
+ * to (scss/calendar.scss .dim-cal__trailfade, 2.5rem), which would wash the first mark out.
+ */
+export const ROOM_INSET = 40;
+
+/**
+ * How long a pointer or the focus rests on a room's mark before its access data is asked for, in ms: the course
+ * dialogue's (amd/src/categorycoursemodal.js).
+ */
+export const INTENT_DELAY = 180;
+
+/**
+ * The room modules and the event type of each one's opening (local\calendar\rooms::MODULES): the one event the server
+ * gives the room's window as a duration, when it is known and a session's length.
+ */
+export const ROOMS: Record<string, string> = {bigbluebuttonbn: 'meeting_start', jitsi: 'open'};
 
 /** The narrowest bar that draws its title, in px; a narrower one is named for a screen reader alone. */
 export const TITLED_PX = 40;
@@ -118,9 +153,12 @@ export type Slot = {
     entry: Placed,
     from: number,
     to: number,
-    kind: 'bar' | 'point' | 'band',
+    kind: 'bar' | 'point' | 'band' | 'room',
     lane: number,
 };
+
+/** Where a room's mark is drawn: its left edge in px from the grid's start, and whether it stands after the names. */
+export type RoomMark = {x: number, stuck: boolean};
 
 /** What a row is: a course, the site, a category's own events, or the viewer's own. */
 export type RowKind = 'course' | 'site' | 'category' | 'mine';
@@ -151,6 +189,7 @@ export type RowsInput = {
     categories: Map<number, Category>,
     strings: Strings,
     language: string | undefined,
+    unit?: number,
 };
 
 /**
@@ -232,16 +271,122 @@ export const unitPx = (width: number, zoom: GuideZoom): number =>
 export const scaleOf = (unit: number): number => TRACK.label * unit / LABEL_PX;
 
 /**
+ * Whether an item is a room with no known end: a BigBlueButton or Jitsi opening ({@see ROOMS}) of core's with no
+ * duration. An opening the server gave a session's window is a bar like any other.
+ *
+ * @param {object} item The item.
+ * @returns {boolean}
+ */
+export const isRoom = (item: Item): boolean => item.source === 'core' && item.timeduration <= 0
+    && Object.prototype.hasOwnProperty.call(ROOMS, item.modulename) && ROOMS[item.modulename] === item.eventtype;
+
+/**
+ * The course module a room's item names: the id of its own page's address (/mod/<module>/view.php?id=N), 0 when the
+ * address is not that page.
+ *
+ * @param {object} item The item.
+ * @returns {number}
+ */
+export const cmidOf = (item: Item): number => {
+    try {
+        const url = new URL(item.url, window.location.href);
+        if (!url.pathname.endsWith(`/mod/${item.modulename}/view.php`)) {
+            return 0;
+        }
+        const id = Number(url.searchParams.get('id'));
+        return Number.isInteger(id) && id > 0 ? id : 0;
+    } catch {
+        return 0;
+    }
+};
+
+/**
+ * Where a row's room marks are drawn, in the order the rooms are given. In opening order each mark stands at its own
+ * time (centred on it, kept inside the day), or `inset` after the names when its opening has scrolled out of view
+ * (`stuck`), and never before the previous mark's end and the gap: so marks never overlap, the stuck ones stack after the names in
+ * opening order, and scrolling back returns each to its own time. A day too full for its marks is pulled back from its
+ * end, the last mark first.
+ *
+ * @param {Array} times Each room's opening, in px from the day's start.
+ * @param {number} scroll The scroller's offset, in px.
+ * @param {number} names The names column's width, in px.
+ * @param {number} end The day's width, in px.
+ * @param {number} size A mark's width, in px.
+ * @param {number} gap The least room between two marks, in px.
+ * @param {number} inset Where a stuck mark stands past the names, in px.
+ * @returns {Array} Each room's mark, {x (px from the grid's start), stuck}.
+ */
+export const roomMarks = (
+    times: number[],
+    scroll: number,
+    names: number,
+    end: number,
+    size: number = ROOM_PX,
+    gap: number = ROOM_GAP,
+    inset: number = 0
+): RoomMark[] => {
+    const edge = Math.max(0, scroll) + names;
+    const order = times.map((time, index) => ({time: time, index: index})).sort((a, b) => a.time - b.time || a.index - b.index);
+    const marks: RoomMark[] = times.map(() => ({x: 0, stuck: false}));
+    let after = -Infinity;
+    order.forEach(({time, index}) => {
+        const natural = names + Math.min(Math.max(0, end - size), Math.max(0, time - size / 2));
+        const stuck = natural < edge;
+        const x = Math.max(stuck ? edge + inset : natural, after + gap);
+        marks[index] = {x: x, stuck: stuck};
+        after = x + size;
+    });
+    let limit = names + Math.max(0, end - size);
+    [...order].reverse().forEach(({index}) => {
+        marks[index] = {...marks[index], x: Math.min(marks[index].x, limit)};
+        limit = marks[index].x - gap - size;
+    });
+    return marks;
+};
+
+/**
+ * A quiz's windows on a day: each quiz opening of core's with no duration whose closing (the same quiz, and the same
+ * group: a group override has its own pair, which a teacher sees beside the quiz's) is on the day after it, by the
+ * opening's key (overlap.ts itemKey()), with the seconds to that closing. The opening is drawn as a bar
+ * to its closing; the closing stays a point. A closing on another day, or no closing, leaves the opening a point.
+ *
+ * @param {Array} placed The placed items.
+ * @param {string} iso The day.
+ * @param {object} zone The viewer's timezone reader.
+ * @returns {Map} Opening key => seconds to its closing.
+ */
+export const quizWindows = (placed: Placed[], iso: string, zone: Zone): Map<string, number> => {
+    /**
+     * The day's quiz events of a type, with no duration.
+     *
+     * @param {string} type The event type.
+     * @returns {Array} The items.
+     */
+    const ofDay = (type: string): Item[] => placed.map((entry) => entry.item).filter((item) => item.source === 'core'
+        && item.modulename === 'quiz' && item.eventtype === type && item.timeduration <= 0 && zone.day(item.timestart) === iso);
+    const closes = ofDay('close');
+    const windows = new Map<string, number>();
+    ofDay('open').forEach((open) => {
+        const close = closes.find((one) => one.instance === open.instance && one.courseid === open.courseid
+            && one.groupid === open.groupid && one.timestart > open.timestart);
+        if (close) {
+            windows.set(itemKey(open), close.timestart - open.timestart);
+        }
+    });
+    return windows;
+};
+
+/**
  * Where an item's box stands and how long it is, in units, at a unit's width: a bar from its start for its length (a
- * unit at least), a point a box of {@see POINT_PX} (or a unit, when wider) centred on its instant. Every box is kept
- * inside the day, so nothing at the day's edges widens the scroller past its 24 hours.
+ * unit at least), a point or a room a box of {@see POINT_PX} (or a unit, when wider) centred on its instant. Every box
+ * is kept inside the day, so nothing at the day's edges widens the scroller past its 24 hours.
  *
  * @param {object} slot The item.
  * @param {number} unit A unit's width, in px.
  * @returns {object} {at, length}, in units.
  */
 export const boxOf = (slot: Slot, unit: number): {at: number, length: number} => {
-    if (slot.kind === 'point') {
+    if (slot.kind === 'point' || slot.kind === 'room') {
         const length = Math.min(UNITS, Math.max(1, POINT_PX / unit));
         const at = slot.from / UNIT - (POINT_PX / 2) / unit;
         return {at: Math.min(UNITS - length, Math.max(0, at)), length: length};
@@ -250,27 +395,97 @@ export const boxOf = (slot: Slot, unit: number): {at: number, length: number} =>
     return {at: Math.min(UNITS - length, slot.from / UNIT), length: length};
 };
 
+/** The clock formats, per language and kind: Intl.DateTimeFormat is costly to build and the axis asks per tick. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
 /**
- * Every how many units the axis names the time: every half hour while there is room, else every hour, two, three or
- * six hours.
+ * The clock format of a language: hours and minutes, or the hour alone.
+ *
+ * @param {string|undefined} language The language tag.
+ * @param {boolean} hour Whether the hour alone.
+ * @returns {Intl.DateTimeFormat}
+ */
+const clockFormat = (language: string | undefined, hour: boolean): Intl.DateTimeFormat => {
+    const key = `${language ?? ''}|${hour ? 'h' : 'hm'}`;
+    let format = clocks.get(key);
+    if (!format) {
+        format = new Intl.DateTimeFormat(language, hour
+            ? {hour: 'numeric', timeZone: 'UTC'}
+            : {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'});
+        clocks.set(key, format);
+    }
+    return format;
+};
+
+/**
+ * Whether the language's clock names a day period (AM, PM): only then does a whole hour read shorter without its
+ * minutes ("10 PM"); a 24-hour clock keeps them ("22:00"), since a bare "22" reads as a count.
+ *
+ * @param {string|undefined} language The language tag.
+ * @returns {boolean}
+ */
+export const hasDayPeriod = (language: string | undefined): boolean =>
+    clockFormat(language, false).formatToParts(new Date(0)).some((part) => part.type === 'dayPeriod');
+
+/**
+ * A wall-clock time of the day as the reader's language spells it.
+ *
+ * @param {number} minutes The minutes since the day's midnight.
+ * @param {string|undefined} language The language tag.
+ * @param {boolean} short Whether a whole hour may drop its minutes.
+ * @returns {string}
+ */
+export const clockLabel = (minutes: number, language: string | undefined, short: boolean = false): string => {
+    const wall = Math.max(0, Math.floor(minutes));
+    return clockFormat(language, short && wall % 60 === 0 && hasDayPeriod(language))
+        .format(new Date(Date.UTC(2000, 0, 1, Math.floor(wall / 60), wall % 60)));
+};
+
+/** The widest axis time per language and kind, in px. */
+const widths = new Map<string, number>();
+
+/**
+ * The room the widest axis time of a language takes, in px: its characters at LABEL_CHAR_PX and LABEL_PAD_PX. An
+ * estimate from the text, so nothing is measured on the page.
+ *
+ * @param {string|undefined} language The language tag.
+ * @param {boolean} short Whether the times are whole hours, spelt short.
+ * @returns {number}
+ */
+export const labelWidth = (language: string | undefined, short: boolean): number => {
+    const key = `${language ?? ''}|${short ? 's' : 'f'}`;
+    let width = widths.get(key);
+    if (width === undefined) {
+        const every = short ? 60 : 30;
+        const longest = Array.from({length: DAY_MINUTES / every}, (unused, index) => clockLabel(index * every, language, short))
+            .reduce((most, one) => Math.max(most, one.length), 0);
+        width = longest * LABEL_CHAR_PX + LABEL_PAD_PX;
+        widths.set(key, width);
+    }
+    return width;
+};
+
+/**
+ * Every how many units the axis names the time: the first of LABEL_STEPS whose span holds the widest time it would
+ * print. From the hour up a time is a whole hour, spelt short where the language allows (labelWidth()).
  *
  * @param {number} unit A unit's width, in px.
+ * @param {string|undefined} language The language tag.
  * @returns {number} The units between two labels.
  */
-export const labelStep = (unit: number): number => [2, 4, 8, 12, 24].find((step) => step * unit >= LABEL_ROOM_PX) ?? 24;
+export const labelStep = (unit: number, language?: string): number =>
+    LABEL_STEPS.find((step) => step * unit >= labelWidth(language, step % 4 === 0)) ?? 24;
 
 /**
  * A time of the axis as the reader's language spells it.
  *
  * @param {number} index The unit.
  * @param {string|undefined} language The language tag.
+ * @param {boolean} short Whether a whole hour may drop its minutes.
  * @returns {string}
  */
-export const axisLabel = (index: number, language: string | undefined): string => {
-    const minutes = index * UNIT;
-    return new Intl.DateTimeFormat(language, {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})
-        .format(new Date(Date.UTC(2000, 0, 1, Math.floor(minutes / 60), minutes % 60)));
-};
+export const axisLabel = (index: number, language: string | undefined, short: boolean = false): string =>
+    clockLabel(index * UNIT, language, short);
 
 /**
  * An item's minutes in a day, clipped to it: from its start (0 when it began before) to its end (the day's end when it
@@ -317,6 +532,30 @@ export const momentOf = (item: Item, now: number): Moment => {
 };
 
 /**
+ * A room's state at an instant: open (now) from its opening on, for it has no known end; later before, as any item.
+ *
+ * @param {object} item The room's item.
+ * @param {number} now The instant, in seconds.
+ * @returns {object} The moment.
+ */
+export const roomMomentOf = (item: Item, now: number): Moment => {
+    if (item.timestart <= now) {
+        return {state: 'now', progress: 0, soon: null};
+    }
+    return momentOf(item, now);
+};
+
+/**
+ * A slot's state at an instant: a room's ({@see roomMomentOf()}), else its item's ({@see momentOf()}).
+ *
+ * @param {object} slot The slot.
+ * @param {number} now The instant, in seconds.
+ * @returns {object} The moment.
+ */
+export const slotMomentOf = (slot: Slot, now: number): Moment =>
+    (slot.kind === 'room' ? roomMomentOf(slot.entry.item, now) : momentOf(slot.entry.item, now));
+
+/**
  * What an item's state says: ended, happening now, in N minutes, or scheduled.
  *
  * @param {object} moment The moment.
@@ -356,22 +595,42 @@ export const rowOf = (item: Item, courses: Map<number, Course>): {id: string, ki
 
 /**
  * The lanes of a row's bars and points: by start, the longest first on a tie, each in the first lane free at its start.
- * A point, and a bar shorter than a unit, holds a unit of its lane, so a diamond never sits on a bar.
+ * A point, and a bar shorter than a unit, holds a unit of its lane after it, so a diamond never sits on a bar. Given a
+ * unit's width, a point also holds the minutes its box covers on either side ({@see boxOf()}: {@see POINT_PX} centred,
+ * a unit at least): a quiz's closing at the end of its window's bar takes the next lane instead of covering the bar's end.
  *
  * @param {Array} slots The row's bars and points.
+ * @param {number} unit A unit's width in px; 0 for none (a point then reaches no earlier than its instant).
  * @returns {object} {slots (with their lanes, in that order), lanes (at least 1)}.
  */
-export const lanesOf = (slots: Slot[]): {slots: Slot[], lanes: number} => {
+export const lanesOf = (slots: Slot[], unit: number = 0): {slots: Slot[], lanes: number} => {
+    const reach = unit > 0 ? Math.max(UNIT, POINT_PX / unit * UNIT) / 2 : 0;
+    /**
+     * Where a slot starts holding its lane: a point, its box's reach before its instant.
+     *
+     * @param {object} slot The slot.
+     * @returns {number} Minutes from the day's start.
+     */
+    const start = (slot: Slot): number => (slot.kind === 'point' ? slot.from - reach : slot.from);
+    /**
+     * Where a slot frees its lane: a point, a unit or its box's reach after its instant; a bar, its end or a unit.
+     *
+     * @param {object} slot The slot.
+     * @returns {number} Minutes from the day's start.
+     */
+    const end = (slot: Slot): number => (slot.kind === 'point'
+        ? slot.from + Math.max(UNIT, reach)
+        : Math.max(slot.to, slot.from + UNIT));
     const ends: number[] = [];
-    const sorted = [...slots].sort((a, b) => a.from - b.from || (b.to - b.from) - (a.to - a.from)
+    const sorted = [...slots].sort((a, b) => start(a) - start(b) || (b.to - b.from) - (a.to - a.from)
         || itemKey(a.entry.item).localeCompare(itemKey(b.entry.item)));
     const laid = sorted.map((slot) => {
-        let lane = ends.findIndex((end) => end <= slot.from);
+        let lane = ends.findIndex((one) => one <= start(slot));
         if (lane < 0) {
             lane = ends.length;
-            ends.push(0);
+            ends.push(-Infinity);
         }
-        ends[lane] = Math.max(slot.to, slot.from + UNIT);
+        ends[lane] = end(slot);
         return {...slot, lane: lane};
     });
     return {slots: laid, lanes: Math.max(1, ends.length)};
@@ -385,11 +644,10 @@ export const lanesOf = (slots: Slot[]): {slots: Slot[], lanes: number} => {
  * @returns {Array} [tier, instant]: compared in that order.
  */
 export const rankOf = (row: Row, now: number): [number, number] => {
-    const items = row.slots.map((slot) => slot.entry.item);
-    if (items.some((item) => momentOf(item, now).state === 'now')) {
+    if (row.slots.some((slot) => slotMomentOf(slot, now).state === 'now')) {
         return [0, 0];
     }
-    const later = items.filter((item) => momentOf(item, now).state === 'later').map((item) => item.timestart);
+    const later = row.slots.filter((slot) => slotMomentOf(slot, now).state === 'later').map((slot) => slot.entry.item.timestart);
     if (later.length) {
         return [1, Math.min(...later)];
     }
@@ -433,20 +691,27 @@ const nameOf = (kind: RowKind, ref: number, input: RowsInput): string => {
 };
 
 /**
- * The day's rows, unordered: each item of the day in its row, as a bar, a point, a band or its row's ground.
+ * The day's rows, unordered: each item of the day in its row, as a bar, a point, a room, a band or its row's ground. A
+ * quiz's opening with its closing on the day is a bar to it ({@see quizWindows()}). A row with rooms holds them in a
+ * lane of their own, its first, and its bars and points in the lanes after it.
  *
  * @param {object} input What the rows are built from.
  * @returns {Array} The rows.
  */
 export const rowsOf = (input: RowsInput): Row[] => {
-    const rows = new Map<string, {kind: RowKind, ref: number, timed: Slot[], bands: Slot[], ground: Slot | null}>();
-    input.placed.forEach((entry) => {
+    const rows = new Map<string, {
+        kind: RowKind, ref: number, timed: Slot[], rooms: Slot[], bands: Slot[], ground: Slot | null,
+    }>();
+    const windows = quizWindows(input.placed, input.iso, input.zone);
+    input.placed.forEach((given) => {
+        const toclose = windows.get(itemKey(given.item));
+        const entry = toclose === undefined ? given : {...given, item: {...given.item, timeduration: toclose}};
         const span = minutesIn(entry, input.iso, input.zone);
         if (span === null) {
             return;
         }
         const at = rowOf(entry.item, input.courses);
-        const row = rows.get(at.id) || {kind: at.kind, ref: at.ref, timed: [], bands: [], ground: null};
+        const row = rows.get(at.id) || {kind: at.kind, ref: at.ref, timed: [], rooms: [], bands: [], ground: null};
         rows.set(at.id, row);
         const whole = entry.item.timeduration > 0 && span.from === 0 && span.to === DAY_MINUTES;
         const slot: Slot = {
@@ -456,7 +721,9 @@ export const rowsOf = (input: RowsInput): Row[] => {
             kind: entry.item.timeduration <= 0 ? 'point' : 'bar',
             lane: 0,
         };
-        if (whole && entry.item.source === 'course' && row.ground === null) {
+        if (isRoom(entry.item)) {
+            row.rooms.push({...slot, kind: 'room'});
+        } else if (whole && entry.item.source === 'course' && row.ground === null) {
             row.ground = {...slot, kind: 'band'};
         } else if (whole) {
             row.bands.push({...slot, kind: 'band', lane: row.bands.length});
@@ -465,16 +732,19 @@ export const rowsOf = (input: RowsInput): Row[] => {
         }
     });
     return [...rows.entries()].map(([id, row]) => {
-        const laid = lanesOf(row.timed);
-        const items = [...row.timed, ...row.bands, ...(row.ground ? [row.ground] : [])].map((slot) => slot.entry.item);
+        const laid = lanesOf(row.timed, input.unit ?? 0);
+        const shift = row.rooms.length ? 1 : 0;
+        const timed = row.timed.length ? laid.slots.map((slot) => ({...slot, lane: slot.lane + shift})) : [];
+        const items = [...row.rooms, ...row.timed, ...row.bands, ...(row.ground ? [row.ground] : [])]
+            .map((slot) => slot.entry.item);
         return {
             id: id,
             kind: row.kind,
             name: nameOf(row.kind, row.ref, input),
-            slots: laid.slots,
+            slots: [...row.rooms, ...timed],
             bands: row.bands,
             ground: row.ground,
-            lanes: laid.lanes,
+            lanes: row.timed.length ? laid.lanes + shift : Math.max(1, shift),
             keys: KEYS.filter((key) => items.some((item) => item.key === key)),
             count: items.length,
         };

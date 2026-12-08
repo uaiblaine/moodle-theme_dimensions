@@ -82,8 +82,11 @@ export type Cursor = {column: number, index: number};
 /** The position of an hour item, in shares of the hour window (top, height) and of the day's width (left, width). */
 export type Box = {top: number, height: number, left: number, width: number};
 
-/** What the toolbar says for a span: its caption, and the labels of "previous" and "next". */
-export type SpanLabels = {caption: string, previous: string, next: string};
+/**
+ * What the toolbar says for a span: its caption, its brief caption for a narrow toolbar (the same words when there is
+ * nothing shorter), and its arrows' names.
+ */
+export type SpanLabels = {caption: string, brief: string, previous: string, next: string};
 
 /** The format of a month caption. */
 const MONTH: Intl.DateTimeFormatOptions = {month: 'long', year: 'numeric'};
@@ -96,6 +99,15 @@ const TO_DAY: Intl.DateTimeFormatOptions = {day: 'numeric', month: 'long', year:
 
 /** The format of a day caption: the day's name and its date. */
 const LONG_DAY: Intl.DateTimeFormatOptions = {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'};
+
+/** The format of a day's brief caption: its date in figures, in the language's order (07/12/2026, 12/07/2026). */
+const BRIEF_DAY: Intl.DateTimeFormatOptions = {day: '2-digit', month: '2-digit', year: 'numeric'};
+
+/** The format of a week's brief caption's ends: day and month in figures; the full caption carries the year. */
+const BRIEF_WEEK_DAY: Intl.DateTimeFormatOptions = {day: '2-digit', month: '2-digit'};
+
+/** The format of a month's brief caption: its short name and the year. */
+const BRIEF_MONTH: Intl.DateTimeFormatOptions = {month: 'short', year: 'numeric'};
 
 /**
  * The first day of the week holding a day, on the viewer's first weekday (local\calendar\page::week_start()).
@@ -320,8 +332,8 @@ export const weekCaption = (days: string[], strings: Strings, language: string |
     fill(strings.calendar_span, {from: say(days[0], FROM_DAY, language), to: say(days[days.length - 1], TO_DAY, language)});
 
 /**
- * What the toolbar says for a span: the day's, the week's or (for any other span) the month's caption, and "previous"
- * and "next" by the same unit.
+ * What the toolbar says for a span: the day's, the week's or (for any other span) the month's caption, its brief caption
+ * in figures or short names for a toolbar too narrow for the long one, and "previous" and "next" by the same unit.
  *
  * @param {object} span The span.
  * @param {Array} days Its days.
@@ -333,6 +345,7 @@ export const spanLabels = (span: Span, days: string[], strings: Strings, languag
     if (span.view === 'day' || span.view === 'guide') {
         return {
             caption: say(span.day, LONG_DAY, language),
+            brief: say(span.day, BRIEF_DAY, language),
             previous: strings.calendar_prevday,
             next: strings.calendar_nextday,
         };
@@ -340,12 +353,14 @@ export const spanLabels = (span: Span, days: string[], strings: Strings, languag
     if (span.view === 'week') {
         return {
             caption: weekCaption(days, strings, language),
+            brief: `${say(days[0], BRIEF_WEEK_DAY, language)} – ${say(days[days.length - 1], BRIEF_WEEK_DAY, language)}`,
             previous: strings.calendar_prevweek,
             next: strings.calendar_nextweek,
         };
     }
     return {
         caption: say(`${span.month}-01`, MONTH, language),
+        brief: say(`${span.month}-01`, BRIEF_MONTH, language),
         previous: strings.calendar_prevmonth,
         next: strings.calendar_nextmonth,
     };

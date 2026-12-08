@@ -41,6 +41,8 @@
  * - The map is aria-hidden and out of the tab order: the bars and the courses' rows are its Tab stops (the browser
  *   scrolls a focused bar into view, past the still column by the scroller's scroll padding), and the arrows are the
  *   named single-pointer way (WCAG 2.5.7). A press on the line jumps there, the thumb drags; snap is off while it does.
+ * - A view that places something by the position (the Guide's room marks) is told it on every paint (`onLeft`), from
+ *   the measure the paint already took: no read of its own.
  *
  * @module     theme_dimensions/calendar/TrailScroll
  * @copyright  2026 Anderson Blaine
@@ -96,6 +98,7 @@ type TrailScrollProps = {
     control: MutableRefObject<ScrollControl | null>,
     onView: (first: number, last: number, near: Near) => void,
     onSettle: (first: number) => void,
+    onLeft?: (left: number) => void,
     strings: Strings,
     children: ReactNode,
 };
@@ -145,8 +148,9 @@ const place = (element: HTMLDivElement, left: number, smooth: boolean): void => 
  * @param {object} props See TrailScrollProps.
  * @returns {object} The card's scroller with its arrows and fades, and the map under it.
  */
-const TrailScroll = ({days, todayat, openat, opening, shift, zoom, start = -1, control, onView, onSettle, strings, children}:
-    TrailScrollProps) => {
+const TrailScroll = ({
+    days, todayat, openat, opening, shift, zoom, start = -1, control, onView, onSettle, onLeft, strings, children,
+}: TrailScrollProps) => {
     const box = useRef<HTMLDivElement | null>(null);
     const thumb = useRef<HTMLSpanElement | null>(null);
     const drag = useRef<{grab: number, span: number} | null>(null);
@@ -155,8 +159,8 @@ const TrailScroll = ({days, todayat, openat, opening, shift, zoom, start = -1, c
     const arriving = useRef<Arrival | null>(null);
     // The zoom the last measure was taken at: paint() sets it beside the measure.
     const zoomed = useRef<Scale>(zoom);
-    const reports = useRef({onView: onView, onSettle: onSettle, days: days});
-    reports.current = {onView: onView, onSettle: onSettle, days: days};
+    const reports = useRef({onView: onView, onSettle: onSettle, onLeft: onLeft, days: days});
+    reports.current = {onView: onView, onSettle: onSettle, onLeft: onLeft, days: days};
     const [ways, setWays] = useState<Ways>({back: false, ahead: false, scrolls: false});
     const [dragging, setDragging] = useState<boolean>(false);
 
@@ -195,6 +199,8 @@ const TrailScroll = ({days, todayat, openat, opening, shift, zoom, start = -1, c
             near = 'start';
         }
         reports.current.onView(shown.first, shown.last, near);
+        // The position itself, from the same measure, for a view that places something by it (the Guide's rooms).
+        reports.current.onLeft?.(track.left);
     };
 
     /**

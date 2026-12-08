@@ -1,5 +1,5 @@
 /**
- * The logged-in calendar's two services, kept out of the modules the visitor's calendar shares.
+ * The logged-in calendar's services, kept out of the modules the visitor's calendar shares.
  *
  * The page's shell and the blocks' client import them; nothing a visitor's page loads may (the visitor's import walk,
  * tests/local/category/categorypublic_source_test.php, holds that).
@@ -11,9 +11,11 @@
 const RANGE_METHOD = "theme_dimensions_get_calendar_range";
 const REMEMBER_METHOD = "theme_dimensions_remember_calendar_state";
 const TRAILS_METHOD = "theme_dimensions_get_calendar_trails";
+const ROOM_METHOD = "theme_dimensions_get_guide_room";
 export {
   RANGE_METHOD,
   REMEMBER_METHOD,
+  ROOM_METHOD,
   TRAILS_METHOD
 };
 //# sourceMappingURL=account.dev.js.map

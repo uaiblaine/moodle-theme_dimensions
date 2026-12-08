@@ -15,7 +15,7 @@
 
 /**
  * Tests for the calendar's Guide, through the page's client: the switch, the rows, the states, a press that opens the
- * popover, the keyboard, the grouping and the zoom.
+ * popover, the keyboard, the grouping and the zoom, the legend, and a room's mark, its intent and its popover.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -25,6 +25,7 @@ import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {fetchOne} from '@moodle/lms/core/ajax';
 import Calendar from '../../src/calendar/Calendar';
 import {forget} from '../../src/calendar/description';
+import {forgetRooms} from '../../src/calendar/room';
 import type {Course, Item, Props} from '../../src/calendar/model';
 import {STRINGS, answer, at, item, props} from './fixture';
 
@@ -65,6 +66,19 @@ const ITEMS: Item[] = [
     item({id: 4, key: 'site', name: 'Manutenção', timestart: at(DAY, 13), timeduration: 3600}),
 ];
 
+/** A BigBlueButton room of the course, opened at 09:30 with no known end. */
+const ROOM_ITEM: Item = item({
+    id: 5, key: 'activity', courseid: 11, name: 'Plantão', modulename: 'bigbluebuttonbn', instance: 9,
+    eventtype: 'meeting_start', timestart: at(DAY, 9) + 1800, timeduration: 0,
+    url: 'https://example.com/mod/bigbluebuttonbn/view.php?id=42',
+});
+
+/** The room service's answer for it. */
+const ROOM = {
+    provider: 'BigBlueButton', openingtime: at(DAY, 9) + 1800, closingtime: 0,
+    contacts: [{fullname: 'Ana <b>Bo</b>', rolename: 'Teacher'}], url: 'https://example.com/mod/bigbluebuttonbn/view.php?id=42',
+};
+
 /**
  * The props of a page offering the Guide, showing it on a day.
  *
@@ -88,10 +102,15 @@ beforeEach(() => {
     document.documentElement.lang = 'en';
     Object.entries(STRINGS).forEach(([key, value]) => mockString(key, 'theme_dimensions', value));
     fetched.mockReset();
-    fetched.mockImplementation(({methodname, args}: {methodname: string, args: {from: string, to: string}}) =>
-        Promise.resolve(methodname === 'theme_dimensions_get_calendar_range' ? answer([], args.from, args.to) : {}));
+    fetched.mockImplementation(({methodname, args}: {methodname: string, args: {from: string, to: string}}) => {
+        if (methodname === 'theme_dimensions_get_guide_room') {
+            return Promise.resolve(ROOM);
+        }
+        return Promise.resolve(methodname === 'theme_dimensions_get_calendar_range' ? answer([], args.from, args.to) : {});
+    });
     window.history.replaceState({}, '', `/r.php/theme_dimensions/calendar?view=guide&day=${DAY}`);
     forget();
+    forgetRooms();
 });
 
 afterEach(() => {
@@ -301,5 +320,165 @@ describe('the controls', () => {
         const other = await mount(guided(ITEMS, {day: '2026-11-18'}));
         expect(other.querySelector('[data-action="dim-cal-guidenow"]')).toBeNull();
         expect(other.querySelector('[data-region="dim-cal-guidenow"]')).toBeNull();
+    });
+});
+
+describe('the legend and the rooms', () => {
+    it('draws the legend under the grid, and none on an empty day', async() => {
+        const page = await mount(guided());
+        const legend = page.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        expect(legend.getAttribute('aria-label')).toBe(STRINGS.calendar_guidelegend);
+        expect([...legend.querySelectorAll('li')].map((one) => one.textContent)).toEqual([
+            STRINGS.calendar_guidelegendbar,
+            STRINGS.calendar_guidelegendroom,
+            STRINGS.calendar_guidelegendstuck,
+            STRINGS.calendar_guidelegenddeadline,
+            STRINGS.calendar_guidelegendnow,
+        ]);
+        expect(legend.querySelector('.dim-cal__guidelegendmark--stuck')).not.toBeNull();
+        document.body.replaceChildren();
+        const empty = await mount(guided([]));
+        expect(empty.querySelector('[data-region="dim-cal-guidelegend"]')).toBeNull();
+    });
+
+    it('draws a room as a round mark in its row\'s first lane, named by its opening', async() => {
+        const page = await mount(guided([...ITEMS, ROOM_ITEM]));
+        const mark = bar(page, 5);
+        expect(mark.classList.contains('dim-cal__guideitem--room')).toBe(true);
+        expect(mark.dataset.state).toBe('now');
+        expect(mark.dataset.stuck).toBe('false');
+        expect(mark.style.getPropertyValue('--dim-cal-guide-lane-at')).toBe('0');
+        expect(mark.style.getPropertyValue('--dim-cal-guide-x')).toMatch(/^-?\d+(\.\d)?px$/);
+        const opened = new Intl.DateTimeFormat('en', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})
+            .format(new Date((at(DAY, 9) + 1800) * 1000));
+        // A room's mark names its opening, never the "Until" of a deadline (whenOf()).
+        expect(mark.getAttribute('aria-label')).toContain(`Opens at ${opened}`);
+        expect(mark.getAttribute('aria-label')).not.toContain('Until');
+        // The control: the course's other items moved down a lane, and a row without rooms keeps its first.
+        expect(bar(page, 2).style.getPropertyValue('--dim-cal-guide-lane-at')).not.toBe('0');
+        expect(bar(page, 4).style.getPropertyValue('--dim-cal-guide-lane-at')).toBe('0');
+        expect(page.querySelector('[data-row="course:11"]')?.contains(mark)).toBe(true);
+        expect(page.querySelectorAll('.dim-cal__guideitem--room')).toHaveLength(1);
+    });
+
+    it('asks for a room\'s data once the focus rests on its mark, and only for a room', async() => {
+        const page = await mount(guided([...ITEMS, ROOM_ITEM]));
+        /**
+         * The room service's calls so far.
+         *
+         * @returns {Array}
+         */
+        const asked = () => fetched.mock.calls.map(([call]) => call)
+            .filter((call) => call.methodname === 'theme_dimensions_get_guide_room');
+        // The control: resting on a bar asks for nothing.
+        await act(async() => {
+            fireEvent.focus(bar(page, 2));
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        });
+        expect(asked()).toHaveLength(0);
+        await act(async() => {
+            fireEvent.focus(bar(page, 5));
+        });
+        expect(asked()).toHaveLength(0);
+        await waitFor(() => expect(asked()).toHaveLength(1));
+        expect(asked()[0].args).toEqual({cmid: 42});
+        // A focus that leaves before the delay asks nothing more; the answer is kept for the page's life.
+        await act(async() => {
+            fireEvent.blur(bar(page, 5));
+            fireEvent.focus(bar(page, 5));
+            await new Promise((resolve) => setTimeout(resolve, 250));
+        });
+        expect(asked()).toHaveLength(1);
+    });
+
+    it('opens a room\'s popover at once with a skeleton, then its data as text and a join', async() => {
+        let release: (value: unknown) => void = () => undefined;
+        fetched.mockImplementation(({methodname, args}: {methodname: string, args: {from: string, to: string}}) => {
+            if (methodname === 'theme_dimensions_get_guide_room') {
+                return new Promise((resolve) => {
+                    release = resolve;
+                });
+            }
+            return Promise.resolve(methodname === 'theme_dimensions_get_calendar_range' ? answer([], args.from, args.to) : {});
+        });
+        const page = await mount(guided([...ITEMS, ROOM_ITEM]));
+        await act(async() => {
+            fireEvent.click(bar(page, 5));
+        });
+        const popover = await waitFor(() => page.querySelector('[data-region="dim-cal-popover"]') as HTMLElement);
+        const region = popover.querySelector('[data-region="dim-cal-poproom"]') as HTMLElement;
+        expect(region.getAttribute('aria-busy')).toBe('true');
+        expect(region.querySelector('[role="status"]')?.textContent).toBe(STRINGS.calendar_guideroomloading);
+        expect(popover.querySelector('[data-action="dim-cal-joinroom"]')).toBeNull();
+        await act(async() => {
+            release(ROOM);
+        });
+        await waitFor(() => expect(
+            popover.querySelector('[data-region="dim-cal-poproom"]')?.hasAttribute('aria-busy')
+        ).toBe(false));
+        const filled = popover.querySelector('[data-region="dim-cal-poproom"]') as HTMLElement;
+        expect(filled.textContent).toContain('BigBlueButton');
+        // A contact's name is text: its markup is never parsed.
+        expect(filled.textContent).toContain('Ana <b>Bo</b> · Teacher');
+        expect(filled.querySelector('b')).toBeNull();
+        const join = popover.querySelector('[data-action="dim-cal-joinroom"]') as HTMLAnchorElement;
+        expect(join.textContent).toBe(STRINGS.calendar_guideroomjoin);
+        expect(join.getAttribute('href')).toBe(ROOM.url);
+    });
+
+    it('names the axis at its step and leaves the ticks between unnamed', async() => {
+        const page = await mount(guided());
+        const ticks = Array.from(page.querySelectorAll('.dim-cal__guidetick')) as HTMLElement[];
+        const named = ticks.filter((tick) => tick.textContent !== '');
+        expect(named.length).toBeGreaterThan(0);
+        expect(named.every((tick) => !tick.classList.contains('dim-cal__guidetick--minor'))).toBe(true);
+        expect(ticks.filter((tick) => tick.textContent === '')
+            .every((tick) => tick.classList.contains('dim-cal__guidetick--minor'))).toBe(true);
+    });
+
+    it('draws a ruler under a pointer over the hours, to the minute, and none over the names or for a finger', async() => {
+        const page = await mount(guided());
+        const grid = page.querySelector('.dim-cal__guidegrid') as HTMLElement;
+        const pill = page.querySelector('.dim-cal__guiderulerpill') as HTMLElement;
+        const track = grid.querySelector('.dim-cal__guidetrack') as HTMLElement;
+        const names = grid.querySelector('.dim-cal__guidelabel') as HTMLElement;
+        const on = (): boolean => grid.classList.contains('dim-cal__guidegrid--ruler');
+        /**
+         * A pointer's move: jsdom has no PointerEvent, so a mouse event of its name, with its pointer type.
+         *
+         * @param {Element} target Where.
+         * @param {string} type The pointer's type.
+         * @returns {Promise}
+         */
+        const move = async(target: Element, type: string): Promise<void> => {
+            const event = new MouseEvent('pointermove', {bubbles: true, clientX: 300 + 500});
+            Object.defineProperty(event, 'pointerType', {value: type});
+            await act(async() => {
+                target.dispatchEvent(event);
+                await new Promise((resolve) => requestAnimationFrame(resolve));
+            });
+        };
+        // A finger draws none; the mouse at the same place then does. The grid's box is at 0 in jsdom: the hours start
+        // after the 300px names.
+        await move(track, 'touch');
+        expect(on()).toBe(false);
+        await move(track, 'mouse');
+        await waitFor(() => expect(on()).toBe(true));
+        const minutes = Math.round(Number(grid.style.getPropertyValue('--dim-cal-guide-ruler-at')) * 15);
+        expect(minutes).toBeGreaterThan(0);
+        expect(pill.textContent).toContain(`:${String(minutes % 60).padStart(2, '0')}`);
+        // Over the names the ruler goes.
+        await move(names, 'mouse');
+        await waitFor(() => expect(on()).toBe(false));
+    });
+
+    it('asks nothing for a bar\'s popover', async() => {
+        const page = await mount(guided([...ITEMS, ROOM_ITEM]));
+        await act(async() => {
+            fireEvent.click(bar(page, 2));
+        });
+        const popover = await waitFor(() => page.querySelector('[data-region="dim-cal-popover"]') as HTMLElement);
+        expect(popover.querySelector('[data-region="dim-cal-poproom"]')).toBeNull();
+        expect(fetched.mock.calls.some(([call]) => call.methodname === 'theme_dimensions_get_guide_room')).toBe(false);
     });
 });

@@ -13,6 +13,11 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *   and points stack into lanes, greedily, the longest first on a tie ({@see lanesOf()}).
  * - The states are the clock's alone ({@see momentOf()}): ended, now (with its progress), later ("in 12 min" within
  *   the hour); nothing says live.
+ * - A room (a BigBlueButton or Jitsi opening with no known end, {@see isRoom()}) is a round mark in a lane of its own at
+ *   the top of its row; it is open from its opening on ({@see roomMomentOf()}). Its marks never overlap, and a mark
+ *   whose opening has scrolled out of view stands after the names, stacked in opening order ({@see roomMarks()}).
+ * - A quiz whose opening and closing are both on the day draws its opening as a bar to its closing
+ *   ({@see quizWindows()}); the closing stays a point.
  * - The zoom is the hours the scroller's width shows; a unit's width in pixels is the frame's, and the scroller is
  *   handed it as a trails.ts Scale ({@see scaleOf()}). The grouping and the zoom are navigation, in the address and
  *   never in the saved state (local\calendar\page::PARAM_GROUP, PARAM_ZOOM).
@@ -36,8 +41,15 @@ const LABEL_PX = 300;
 const BORDERS_PX = 2;
 const DEFAULT_FRAME = 1200;
 const LEAST_UNIT_PX = 4;
-const LABEL_ROOM_PX = 48;
+const LABEL_CHAR_PX = 7.5;
+const LABEL_PAD_PX = 16;
+const LABEL_STEPS = [2, 4, 8, 12, 24];
 const POINT_PX = 22;
+const ROOM_PX = 22;
+const ROOM_GAP = 4;
+const ROOM_INSET = 40;
+const INTENT_DELAY = 180;
+const ROOMS = { bigbluebuttonbn: "meeting_start", jitsi: "open" };
 const TITLED_PX = 40;
 const SOON = 3600;
 const MORNING = 32;
@@ -67,8 +79,52 @@ const withGuide = /* @__PURE__ */ __name((href, nav) => {
 }, "withGuide");
 const unitPx = /* @__PURE__ */ __name((width, zoom) => Math.max(LEAST_UNIT_PX, (width - BORDERS_PX - LABEL_PX) / (HOURS[zoom] * 60 / UNIT)), "unitPx");
 const scaleOf = /* @__PURE__ */ __name((unit) => TRACK.label * unit / LABEL_PX, "scaleOf");
+const isRoom = /* @__PURE__ */ __name((item) => item.source === "core" && item.timeduration <= 0 && Object.prototype.hasOwnProperty.call(ROOMS, item.modulename) && ROOMS[item.modulename] === item.eventtype, "isRoom");
+const cmidOf = /* @__PURE__ */ __name((item) => {
+  try {
+    const url = new URL(item.url, window.location.href);
+    if (!url.pathname.endsWith(`/mod/${item.modulename}/view.php`)) {
+      return 0;
+    }
+    const id = Number(url.searchParams.get("id"));
+    return Number.isInteger(id) && id > 0 ? id : 0;
+  } catch {
+    return 0;
+  }
+}, "cmidOf");
+const roomMarks = /* @__PURE__ */ __name((times, scroll, names, end, size = ROOM_PX, gap = ROOM_GAP, inset = 0) => {
+  const edge = Math.max(0, scroll) + names;
+  const order = times.map((time, index) => ({ time, index })).sort((a, b) => a.time - b.time || a.index - b.index);
+  const marks = times.map(() => ({ x: 0, stuck: false }));
+  let after = -Infinity;
+  order.forEach(({ time, index }) => {
+    const natural = names + Math.min(Math.max(0, end - size), Math.max(0, time - size / 2));
+    const stuck = natural < edge;
+    const x = Math.max(stuck ? edge + inset : natural, after + gap);
+    marks[index] = { x, stuck };
+    after = x + size;
+  });
+  let limit = names + Math.max(0, end - size);
+  [...order].reverse().forEach(({ index }) => {
+    marks[index] = { ...marks[index], x: Math.min(marks[index].x, limit) };
+    limit = marks[index].x - gap - size;
+  });
+  return marks;
+}, "roomMarks");
+const quizWindows = /* @__PURE__ */ __name((placed, iso, zone) => {
+  const ofDay = /* @__PURE__ */ __name((type) => placed.map((entry) => entry.item).filter((item) => item.source === "core" && item.modulename === "quiz" && item.eventtype === type && item.timeduration <= 0 && zone.day(item.timestart) === iso), "ofDay");
+  const closes = ofDay("close");
+  const windows = /* @__PURE__ */ new Map();
+  ofDay("open").forEach((open) => {
+    const close = closes.find((one) => one.instance === open.instance && one.courseid === open.courseid && one.groupid === open.groupid && one.timestart > open.timestart);
+    if (close) {
+      windows.set(itemKey(open), close.timestart - open.timestart);
+    }
+  });
+  return windows;
+}, "quizWindows");
 const boxOf = /* @__PURE__ */ __name((slot, unit) => {
-  if (slot.kind === "point") {
+  if (slot.kind === "point" || slot.kind === "room") {
     const length2 = Math.min(UNITS, Math.max(1, POINT_PX / unit));
     const at = slot.from / UNIT - POINT_PX / 2 / unit;
     return { at: Math.min(UNITS - length2, Math.max(0, at)), length: length2 };
@@ -76,11 +132,35 @@ const boxOf = /* @__PURE__ */ __name((slot, unit) => {
   const length = Math.min(UNITS, Math.max(1, (slot.to - slot.from) / UNIT));
   return { at: Math.min(UNITS - length, slot.from / UNIT), length };
 }, "boxOf");
-const labelStep = /* @__PURE__ */ __name((unit) => [2, 4, 8, 12, 24].find((step) => step * unit >= LABEL_ROOM_PX) ?? 24, "labelStep");
-const axisLabel = /* @__PURE__ */ __name((index, language) => {
-  const minutes = index * UNIT;
-  return new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(2e3, 0, 1, Math.floor(minutes / 60), minutes % 60)));
-}, "axisLabel");
+const clocks = /* @__PURE__ */ new Map();
+const clockFormat = /* @__PURE__ */ __name((language, hour) => {
+  const key = `${language ?? ""}|${hour ? "h" : "hm"}`;
+  let format = clocks.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(language, hour ? { hour: "numeric", timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+    clocks.set(key, format);
+  }
+  return format;
+}, "clockFormat");
+const hasDayPeriod = /* @__PURE__ */ __name((language) => clockFormat(language, false).formatToParts(/* @__PURE__ */ new Date(0)).some((part) => part.type === "dayPeriod"), "hasDayPeriod");
+const clockLabel = /* @__PURE__ */ __name((minutes, language, short = false) => {
+  const wall = Math.max(0, Math.floor(minutes));
+  return clockFormat(language, short && wall % 60 === 0 && hasDayPeriod(language)).format(new Date(Date.UTC(2e3, 0, 1, Math.floor(wall / 60), wall % 60)));
+}, "clockLabel");
+const widths = /* @__PURE__ */ new Map();
+const labelWidth = /* @__PURE__ */ __name((language, short) => {
+  const key = `${language ?? ""}|${short ? "s" : "f"}`;
+  let width = widths.get(key);
+  if (width === void 0) {
+    const every = short ? 60 : 30;
+    const longest = Array.from({ length: DAY_MINUTES / every }, (unused, index) => clockLabel(index * every, language, short)).reduce((most, one) => Math.max(most, one.length), 0);
+    width = longest * LABEL_CHAR_PX + LABEL_PAD_PX;
+    widths.set(key, width);
+  }
+  return width;
+}, "labelWidth");
+const labelStep = /* @__PURE__ */ __name((unit, language) => LABEL_STEPS.find((step) => step * unit >= labelWidth(language, step % 4 === 0)) ?? 24, "labelStep");
+const axisLabel = /* @__PURE__ */ __name((index, language, short = false) => clockLabel(index * UNIT, language, short), "axisLabel");
 const minutesIn = /* @__PURE__ */ __name((entry, iso, zone) => {
   if (entry.last < iso || entry.first > iso) {
     return null;
@@ -105,6 +185,13 @@ const momentOf = /* @__PURE__ */ __name((item, now) => {
   const ahead = item.timestart - now;
   return { state: "later", progress: 0, soon: ahead <= SOON ? Math.max(1, Math.ceil(ahead / 60)) : null };
 }, "momentOf");
+const roomMomentOf = /* @__PURE__ */ __name((item, now) => {
+  if (item.timestart <= now) {
+    return { state: "now", progress: 0, soon: null };
+  }
+  return momentOf(item, now);
+}, "roomMomentOf");
+const slotMomentOf = /* @__PURE__ */ __name((slot, now) => slot.kind === "room" ? roomMomentOf(slot.entry.item, now) : momentOf(slot.entry.item, now), "slotMomentOf");
 const momentLabel = /* @__PURE__ */ __name((moment, strings) => {
   if (moment.state === "ended") {
     return strings.calendar_guideended;
@@ -126,26 +213,28 @@ const rowOf = /* @__PURE__ */ __name((item, courses) => {
   }
   return { id: "mine", kind: "mine", ref: 0 };
 }, "rowOf");
-const lanesOf = /* @__PURE__ */ __name((slots) => {
+const lanesOf = /* @__PURE__ */ __name((slots, unit = 0) => {
+  const reach = unit > 0 ? Math.max(UNIT, POINT_PX / unit * UNIT) / 2 : 0;
+  const start = /* @__PURE__ */ __name((slot) => slot.kind === "point" ? slot.from - reach : slot.from, "start");
+  const end = /* @__PURE__ */ __name((slot) => slot.kind === "point" ? slot.from + Math.max(UNIT, reach) : Math.max(slot.to, slot.from + UNIT), "end");
   const ends = [];
-  const sorted = [...slots].sort((a, b) => a.from - b.from || b.to - b.from - (a.to - a.from) || itemKey(a.entry.item).localeCompare(itemKey(b.entry.item)));
+  const sorted = [...slots].sort((a, b) => start(a) - start(b) || b.to - b.from - (a.to - a.from) || itemKey(a.entry.item).localeCompare(itemKey(b.entry.item)));
   const laid = sorted.map((slot) => {
-    let lane = ends.findIndex((end) => end <= slot.from);
+    let lane = ends.findIndex((one) => one <= start(slot));
     if (lane < 0) {
       lane = ends.length;
-      ends.push(0);
+      ends.push(-Infinity);
     }
-    ends[lane] = Math.max(slot.to, slot.from + UNIT);
+    ends[lane] = end(slot);
     return { ...slot, lane };
   });
   return { slots: laid, lanes: Math.max(1, ends.length) };
 }, "lanesOf");
 const rankOf = /* @__PURE__ */ __name((row, now) => {
-  const items = row.slots.map((slot) => slot.entry.item);
-  if (items.some((item) => momentOf(item, now).state === "now")) {
+  if (row.slots.some((slot) => slotMomentOf(slot, now).state === "now")) {
     return [0, 0];
   }
-  const later = items.filter((item) => momentOf(item, now).state === "later").map((item) => item.timestart);
+  const later = row.slots.filter((slot) => slotMomentOf(slot, now).state === "later").map((slot) => slot.entry.item.timestart);
   if (later.length) {
     return [1, Math.min(...later)];
   }
@@ -171,13 +260,16 @@ const nameOf = /* @__PURE__ */ __name((kind, ref, input) => {
 }, "nameOf");
 const rowsOf = /* @__PURE__ */ __name((input) => {
   const rows = /* @__PURE__ */ new Map();
-  input.placed.forEach((entry) => {
+  const windows = quizWindows(input.placed, input.iso, input.zone);
+  input.placed.forEach((given) => {
+    const toclose = windows.get(itemKey(given.item));
+    const entry = toclose === void 0 ? given : { ...given, item: { ...given.item, timeduration: toclose } };
     const span = minutesIn(entry, input.iso, input.zone);
     if (span === null) {
       return;
     }
     const at = rowOf(entry.item, input.courses);
-    const row = rows.get(at.id) || { kind: at.kind, ref: at.ref, timed: [], bands: [], ground: null };
+    const row = rows.get(at.id) || { kind: at.kind, ref: at.ref, timed: [], rooms: [], bands: [], ground: null };
     rows.set(at.id, row);
     const whole = entry.item.timeduration > 0 && span.from === 0 && span.to === DAY_MINUTES;
     const slot = {
@@ -187,7 +279,9 @@ const rowsOf = /* @__PURE__ */ __name((input) => {
       kind: entry.item.timeduration <= 0 ? "point" : "bar",
       lane: 0
     };
-    if (whole && entry.item.source === "course" && row.ground === null) {
+    if (isRoom(entry.item)) {
+      row.rooms.push({ ...slot, kind: "room" });
+    } else if (whole && entry.item.source === "course" && row.ground === null) {
       row.ground = { ...slot, kind: "band" };
     } else if (whole) {
       row.bands.push({ ...slot, kind: "band", lane: row.bands.length });
@@ -196,16 +290,18 @@ const rowsOf = /* @__PURE__ */ __name((input) => {
     }
   });
   return [...rows.entries()].map(([id, row]) => {
-    const laid = lanesOf(row.timed);
-    const items = [...row.timed, ...row.bands, ...row.ground ? [row.ground] : []].map((slot) => slot.entry.item);
+    const laid = lanesOf(row.timed, input.unit ?? 0);
+    const shift = row.rooms.length ? 1 : 0;
+    const timed = row.timed.length ? laid.slots.map((slot) => ({ ...slot, lane: slot.lane + shift })) : [];
+    const items = [...row.rooms, ...row.timed, ...row.bands, ...row.ground ? [row.ground] : []].map((slot) => slot.entry.item);
     return {
       id,
       kind: row.kind,
       name: nameOf(row.kind, row.ref, input),
-      slots: laid.slots,
+      slots: [...row.rooms, ...timed],
       bands: row.bands,
       ground: row.ground,
-      lanes: laid.lanes,
+      lanes: row.timed.length ? laid.lanes + shift : Math.max(1, shift),
       keys: KEYS.filter((key) => items.some((item) => item.key === key)),
       count: items.length
     };
@@ -311,12 +407,19 @@ export {
   GUIDE_ZOOMS,
   GUIDE_ZOOM_PARAM,
   HOURS,
+  INTENT_DELAY,
+  LABEL_CHAR_PX,
+  LABEL_PAD_PX,
   LABEL_PX,
-  LABEL_ROOM_PX,
+  LABEL_STEPS,
   LEAST_UNIT_PX,
   MORNING,
   NOW_INSET,
   POINT_PX,
+  ROOMS,
+  ROOM_GAP,
+  ROOM_INSET,
+  ROOM_PX,
   SOON,
   STEP_UNITS,
   TITLED_PX,
@@ -324,10 +427,15 @@ export {
   UNITS,
   axisLabel,
   boxOf,
+  clockLabel,
+  cmidOf,
   groupingOf,
   guideOf,
   guideZoomOf,
+  hasDayPeriod,
+  isRoom,
   labelStep,
+  labelWidth,
   lanesOf,
   minutesIn,
   momentLabel,
@@ -336,12 +444,16 @@ export {
   nowMinutes,
   openingUnit,
   ordered,
+  quizWindows,
   rankOf,
   readGuide,
+  roomMarks,
+  roomMomentOf,
   rowOf,
   rowsOf,
   scaleOf,
   sectionsOf,
+  slotMomentOf,
   unitPx,
   withGuide
 };

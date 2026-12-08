@@ -1,0 +1,132 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Theme Dimensions - The calendar's rooms: activities whose event marks a room opening.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local\calendar;
+
+/**
+ * The modules whose calendar event is a room's opening with no duration, and where each keeps its window.
+ *
+ * BigBlueButton writes one event at `openingtime` with no duration and none for `closingtime`; Jitsi one at `timeopen`
+ * and none for `timeclose` (docs/calendar/channels/STUDY.md, section 13.1). The table below is the one place that knows
+ * it: {@see source\core_events} reads a room's end through it, and {@see \theme_dimensions\external\get_guide_room}
+ * answers only for its modules. A module's table is read only where it exists (mod_jitsi is a third-party plugin), and
+ * only its id and its two time columns are ever selected: a room's secrets (BigBlueButton's moderator and viewer
+ * passwords, Jitsi's tokens) never leave the database through this class.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class rooms {
+    /**
+     * @var array[] Module name => [its instance table, the column of its opening, the column of its closing, the event type
+     *     of its opening]. The event type tells the opening from the module's other events (BigBlueButton's completion
+     *     expected date has no duration either).
+     */
+    public const MODULES = [
+        'bigbluebuttonbn' => ['bigbluebuttonbn', 'openingtime', 'closingtime', 'meeting_start'],
+        'jitsi' => ['jitsi', 'timeopen', 'timeclose', 'open'],
+    ];
+
+    /** @var int The longest window drawn as a session, in seconds: a longer one is a room left open, a point. */
+    public const SESSION_MAX = 43200;
+
+    /** @var bool[] Module name => whether its table exists, for the request. */
+    private static array $tables = [];
+
+    /**
+     * Whether a module is a room module.
+     *
+     * @param string $modname The module's name.
+     * @return bool
+     */
+    public static function is_room(string $modname): bool {
+        return isset(self::MODULES[$modname]);
+    }
+
+    /**
+     * Whether an event of a module is that room module's opening.
+     *
+     * @param string $modname The module's name.
+     * @param string $eventtype The event's type.
+     * @return bool
+     */
+    public static function is_opening(string $modname, string $eventtype): bool {
+        return self::is_room($modname) && self::MODULES[$modname][3] === $eventtype;
+    }
+
+    /**
+     * Whether a room module's table can be read on this site, asked once per request and module.
+     *
+     * @param string $modname The module's name.
+     * @return bool False for a module outside {@see MODULES} and for one whose table does not exist.
+     */
+    public static function readable(string $modname): bool {
+        global $DB;
+
+        if (!self::is_room($modname)) {
+            return false;
+        }
+        if (!isset(self::$tables[$modname])) {
+            self::$tables[$modname] = $DB->get_manager()->table_exists(self::MODULES[$modname][0]);
+        }
+        return self::$tables[$modname];
+    }
+
+    /**
+     * The opening and the closing of some instances of one room module, in one statement.
+     *
+     * @param string $modname The module's name.
+     * @param int[] $instanceids The instances.
+     * @return array Instance id => [opening, closing], each 0 when unset; empty for a module that is not readable.
+     */
+    public static function windows(string $modname, array $instanceids): array {
+        global $DB;
+
+        $instanceids = array_values(array_unique(array_map('intval', $instanceids)));
+        if (!$instanceids || !self::readable($modname)) {
+            return [];
+        }
+        [$table, $open, $close] = self::MODULES[$modname];
+        [$insql, $params] = $DB->get_in_or_equal($instanceids, SQL_PARAMS_NAMED, 'room');
+        $windows = [];
+        foreach ($DB->get_records_select($table, "id {$insql}", $params, '', "id, {$open}, {$close}") as $row) {
+            $windows[(int) $row->id] = [(int) $row->{$open}, (int) $row->{$close}];
+        }
+        return $windows;
+    }
+
+    /**
+     * How long a room opened at a start and closing at an end is drawn: the span when the end is after the start and
+     * at most {@see SESSION_MAX} later, else 0 (a point: the room opens).
+     *
+     * @param int $start The opening, as the event says it.
+     * @param int $end The closing, 0 when unset.
+     * @return int Seconds.
+     */
+    public static function span(int $start, int $end): int {
+        $span = $end - $start;
+        return $end > 0 && $span > 0 && $span <= self::SESSION_MAX ? $span : 0;
+    }
+}

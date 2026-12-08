@@ -33,6 +33,11 @@
  * - The actions: the primary is model.ts primaryOf()'s; "Open" stays beside it when the primary is something else
  *   and the item has a page of its own; the course's page comes third. An item with no page of its own (a personal
  *   event, a site event) has neither: the popover never leads to the site's home.
+ * - A room of the Guide (guide.ts isRoom()) shows its access data through the `room` it is handed (the logged-in page's
+ *   room.ts roomOf(), already asked on intent): a skeleton at once, then the service's provider, opening, closing and
+ *   the course's contacts, and "Open" becomes "Join the room" on the room's own page. The latest opening wins, as the
+ *   description's, under the Pending token theme_dimensions/calendar:guideroom; a refusal draws nothing. Every value
+ *   is drawn as text. The visitor's page hands no `room`.
  * - An event course (source `course`) opens with its cover: the course's image, an <img> with an empty alt (never a
  *   url in a style), else its category's branding pair (look.ts coverStyle()), else its key's colours, and a date tile
  *   (the month's abbreviation and the day), hidden from the screen reader, which reads the date in the facts.
@@ -51,11 +56,12 @@ import type {CSSProperties, KeyboardEvent, ReactNode} from 'react';
 import Pending from '@moodle/lms/core/pending';
 import {say} from '../daterange/calendar';
 import {keyLabel} from './EventTypes';
+import {isRoom} from './guide';
 import type {Placed} from './layout';
 import {colourStyle, coverStyle, keyClass, placeOf, whenOf} from './look';
 import type {Look} from './look';
 import {itemHref, opens, primaryOf, safeHref} from './model';
-import type {Course, Item, Option, Primary} from './model';
+import type {Course, Item, Option, Primary, Room} from './model';
 import {isAllDay} from './overlap';
 import {fill} from './strings';
 import type {Strings} from './strings';
@@ -91,6 +97,7 @@ type EventPopoverProps = {
     modalities: Option[],
     models: Option[],
     describe: ((id: number) => Promise<string>) | null,
+    room?: ((item: Item) => Promise<Room | null>) | null,
     plain: string,
     actions?: ReactNode,
     onClose: (refocus: boolean) => void,
@@ -259,23 +266,105 @@ export const coursePageLabel = (course: Course, models: Option[], strings: Strin
     return option ? fill(strings.calendar_modelpage, option.label) : strings.calendar_coursepage;
 };
 
-/** What the actions are handed: the item, its course, the page's look, the model options and the editing actions. */
-type PopActionsProps = {item: Item, course: Course | null, look: Look, models: Option[], actions?: ReactNode};
+/**
+ * When a room opens or closes, as the popover says it: the day and the time in the viewer's timezone.
+ *
+ * @param {number} timestamp The instant, in seconds.
+ * @param {object} look The page's look.
+ * @returns {string}
+ */
+const roomTime = (timestamp: number, look: Look): string =>
+    `${say(look.zone.day(timestamp), SPAN_DAY, look.language)} · ${look.zone.time(timestamp)}`;
+
+/**
+ * Whether the popover asks for an item's access data: a room, on a page that hands a reader.
+ *
+ * @param {Function|null|undefined} room The page's reader of a room's access data.
+ * @param {object} item The item.
+ * @returns {boolean}
+ */
+const asksRoom = (room: ((item: Item) => Promise<Room | null>) | null | undefined, item: Item): boolean =>
+    Boolean(room) && isRoom(item);
+
+/** What the room's part is handed: the answer (undefined while it is asked for, null for none) and the page's look. */
+type RoomFactsProps = {room: Room | null | undefined, look: Look};
+
+/**
+ * A room's access data: a skeleton while it is asked for (the region busy, one status line for a screen reader), then
+ * its provider, opening, closing and the course's contacts; nothing for a room the service did not answer.
+ *
+ * @param {object} props See RoomFactsProps.
+ * @returns {object|null}
+ */
+const RoomFacts = ({room, look}: RoomFactsProps) => {
+    if (room === null) {
+        return null;
+    }
+    const strings = look.strings;
+    if (room === undefined) {
+        return (
+            <div className="dim-cal__poproom" data-region="dim-cal-poproom" aria-busy="true">
+                <div className="dim-cal__popsk" aria-hidden="true">
+                    <span className="dim-cal__popskblock"></span>
+                    <span className="dim-cal__popskblock dim-cal__popskblock--short"></span>
+                    <span className="dim-cal__popskblock"></span>
+                </div>
+                <span className="visually-hidden" role="status">{strings.calendar_guideroomloading}</span>
+            </div>
+        );
+    }
+    return (
+        <div className="dim-cal__poproom" data-region="dim-cal-poproom">
+            <dl className="dim-cal__popfacts">
+                <dt>{strings.calendar_guideroomprovider}</dt>
+                <dd>{room.provider}</dd>
+                {room.openingtime > 0 ? <dt>{strings.calendar_guideroomopens}</dt> : null}
+                {room.openingtime > 0 ? <dd>{roomTime(room.openingtime, look)}</dd> : null}
+                {room.closingtime > 0 ? <dt>{strings.calendar_guideroomcloses}</dt> : null}
+                {room.closingtime > 0 ? <dd>{roomTime(room.closingtime, look)}</dd> : null}
+                {room.contacts.length ? <dt>{strings.calendar_guideroomcontacts}</dt> : null}
+                {room.contacts.length ? (
+                    <dd>
+                        <ul className="dim-cal__poproomcontacts">
+                            {room.contacts.map((contact, index) => (
+                                <li key={index}>{contact.fullname}{contact.rolename !== '' ? ` · ${contact.rolename}` : ''}</li>
+                            ))}
+                        </ul>
+                    </dd>
+                ) : null}
+            </dl>
+        </div>
+    );
+};
+
+/**
+ * What the actions are handed: the item, its course, the page's look, the model options, a room's access data (its own
+ * page is the join) and the editing actions.
+ */
+type PopActionsProps = {item: Item, course: Course | null, look: Look, models: Option[], room?: Room | null, actions?: ReactNode};
 
 /**
  * The popover's actions: the primary, "Open" beside another primary when the item has a page of its own, the course's
- * page, and the editing actions it is handed. Nothing here falls back to the site's home.
+ * page, and the editing actions it is handed. A room's "Open" is "Join the room", on the room's page the service
+ * answered. Nothing here falls back to the site's home.
  *
  * @param {object} props See PopActionsProps.
  * @returns {object} The row.
  */
-const PopActions = ({item, course, look, models, actions}: PopActionsProps) => {
+const PopActions = ({item, course, look, models, room = null, actions}: PopActionsProps) => {
     const primary = primaryOf(item, look.courses, look.home);
+    const join = room ? safeHref(room.url, '') : '';
     const open = opens(item, look.courses) ? itemHref(item, look.courses, look.home) : '';
     const coursepage = course && course.url !== course.landingurl ? safeHref(course.url, '') : '';
+    const joined = primary.kind === 'open' && join !== '';
     return (
         <div className="dim-cal__popactions">
-            {primary.kind !== 'none' ? (
+            {joined ? (
+                <a className="btn btn-primary" href={join} data-action="dim-cal-joinroom">
+                    {look.strings.calendar_guideroomjoin}
+                </a>
+            ) : null}
+            {primary.kind !== 'none' && !joined ? (
                 <a className="btn btn-primary" href={primary.url} data-action={`dim-cal-${primary.kind}`}>
                     {primaryLabel(primary, look)}
                 </a>
@@ -300,11 +389,15 @@ const PopActions = ({item, course, look, models, actions}: PopActionsProps) => {
  * @returns {object} The dialogue.
  */
 const EventPopover = (props: EventPopoverProps) => {
-    const {look, entry, overlaps, opener, sheet, modalities, models, describe, plain, actions, onClose} = props;
+    const {look, entry, overlaps, opener, sheet, modalities, models, describe, room, plain, actions, onClose} = props;
     const {item} = entry;
     const dialog = useRef<HTMLDivElement | null>(null);
     const heading = useRef<HTMLHeadingElement | null>(null);
     const ticket = useRef<number>(0);
+    const roomticket = useRef<number>(0);
+    // The room's answer: undefined while it is asked for, null for none (not a room, refused, failed).
+    const [access, setAccess] = useState<Room | null | undefined>(null);
+    const asks = asksRoom(room, item);
     const focused = useRef<string>('');
     const [text, setText] = useState<string | null>(null);
     const [at, setAt] = useState<{top: number, left: number, maxHeight?: number} | null>(null);
@@ -330,6 +423,33 @@ const EventPopover = (props: EventPopoverProps) => {
             ticket.current++;
         };
     }, [item.source, item.id, describe]);
+
+    // A room's access data: asked of the page's reader (one request per room per page life), the latest opening's alone.
+    useEffect(() => {
+        const turn = ++roomticket.current;
+        if (!asks || !room) {
+            setAccess(null);
+            return undefined;
+        }
+        setAccess(undefined);
+        const pending = new Pending('theme_dimensions/calendar:guideroom');
+        room(item)
+            .then((answer) => {
+                if (turn === roomticket.current) {
+                    setAccess(answer);
+                }
+                return answer;
+            })
+            .catch(() => {
+                if (turn === roomticket.current) {
+                    setAccess(null);
+                }
+            })
+            .finally(() => pending.resolve());
+        return () => {
+            roomticket.current++;
+        };
+    }, [item, asks, room]);
 
     // The position, measured once the popover is drawn for this item: an opening, never the page's mount.
     useLayoutEffect(() => {
@@ -462,6 +582,7 @@ const EventPopover = (props: EventPopoverProps) => {
                     {fill(look.strings.calendar_overlaps, overlaps.map((other) => other.item.name).join(', '))}
                 </p>
             ) : null}
+            {asks ? <RoomFacts room={access} look={look} /> : null}
             {text === null ? <p className="dim-cal__poploading">{look.strings.calendar_descriptionloading}</p> : null}
             {plain !== '' ? (
                 <p className="dim-cal__popdesc dim-cal__popdesc--text" data-region="dim-cal-description">{plain}</p>
@@ -477,7 +598,14 @@ const EventPopover = (props: EventPopoverProps) => {
                     dangerouslySetInnerHTML={{__html: text}}
                 ></div>
             ) : null}
-            <PopActions item={item} course={course} look={look} models={models} actions={actions} />
+            <PopActions
+                item={item}
+                course={course}
+                look={look}
+                models={models}
+                room={access}
+                actions={actions}
+            />
         </div>
     );
 };

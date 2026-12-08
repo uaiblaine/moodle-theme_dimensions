@@ -354,9 +354,25 @@ describe('the day view, a phone\'s (R1d)', () => {
     it('captions the day with its name and date, and its arrows move a day', () => {
         expect(spanLabels(DAYSPAN, ['2026-11-18'], STRINGS as unknown as Strings, 'en')).toEqual({
             caption: 'Wednesday, November 18, 2026',
+            brief: '11/18/2026',
             previous: 'Previous day',
             next: 'Next day',
         });
+    });
+
+    it('has a brief caption in figures or short names, in the language\'s order, for a narrow toolbar', () => {
+        const strings = STRINGS as unknown as Strings;
+        expect(spanLabels(DAYSPAN, ['2026-11-18'], strings, 'pt-BR').brief).toBe('18/11/2026');
+        const week = ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'];
+        expect(spanLabels({view: 'week', week: '2026-11-29'}, week, strings, 'en').brief).toBe('11/29 – 12/05');
+        expect(spanLabels({view: 'week', week: '2026-11-29'}, week, strings, 'pt-BR').brief).toBe('29/11 – 05/12');
+        expect(spanLabels({view: 'month', month: '2026-12'}, [], strings, 'en').brief).toBe('Dec 2026');
+        // Each brief caption is shorter than its caption, or it would not be drawn (Caption.tsx).
+        [
+            spanLabels(DAYSPAN, ['2026-11-18'], strings, 'en'),
+            spanLabels({view: 'week', week: '2026-11-29'}, week, strings, 'en'),
+            spanLabels({view: 'month', month: '2026-12'}, [], strings, 'en'),
+        ].forEach((labels) => expect(labels.brief.length).toBeLessThan(labels.caption.length));
     });
 
     it('is offered by the switch on a phone only', () => {

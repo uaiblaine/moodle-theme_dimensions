@@ -5,6 +5,28 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The calendar draws a live room for as long as it is open, and the Guide says who is in it** (2026100675; tier 3: a
+  new read and a new web service). A BigBlueButton room, and a Jitsi room where mod_jitsi is installed, whose closing
+  time is at most 12 hours after its opening is now a bar from its opening to its closing in every view of the
+  calendar, as a lesson; a room left open longer, or with no closing, stays a point. In the Guide, a room with no known
+  end is a round mark with a video icon in a lane of its own at the top of its row, named by its opening ("Opens at
+  09:30"); its marks never overlap, and a room that opened before the hours in view stays visible, dashed, just past
+  the names and clear of the scroller's fade, the rooms stacked in the order they opened, until the reader scrolls back
+  to its time. Resting on a room
+  (the pointer or the keyboard focus) loads its details, and a press opens them at once: the service, when it opens and
+  closes, the course's contacts and **Join the room**, through the new read-only web service
+  `theme_dimensions_get_guide_room`, which answers only an activity the reader may open and the same refusal for every
+  other one, and never a room's passwords or tokens. A quiz that opens and closes on the day shown is drawn as one bar
+  from its opening to its closing, the closing kept as its diamond. A legend under the Guide names its marks: an event
+  with a duration, an open room, an open room that opened before the hours in view, a deadline or a moment, and now.
+  The Guide's time axis no longer prints times over each other: it names the time as often as the reader's language
+  leaves room for (every half hour, or every one, two, three or six hours), a whole hour short where the clock has AM
+  and PM ("10 PM"), the half hours between as short unnamed ticks. A mouse or a pen over the hours draws a ruler, a
+  hairline down the rows and the time under it on the axis, to the minute, fading in and out; a finger draws none.
+  Below 1400px the calendar's title line shows its date in figures or short names in the reader's language
+  ("07/12/2026", "29/11 – 05/12", "Dec 2026"), so "New event" stays on the same line; screen readers still hear the
+  full date.
+
 - **The calendar's Guide view** (2026100674). An account now finds **Guide** beside the other views on a computer: one
   day as a programme guide, a row per course (or for the site, a category and the account's own events) against the
   day's hours, the names held still while the hours scroll. Each event is a bar from its start to its end, a deadline a
