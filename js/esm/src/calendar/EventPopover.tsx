@@ -24,7 +24,8 @@
  * - The time is the viewer's timezone's (the zone reader, as the grid places items), "all day" for a whole day, the
  *   span for a multi-day item. The place is the item's location, or an event course's venue and city.
  * - The overlap warning is text naming the other timed items the item intersects (calendar/overlap.ts), never
- *   colour alone.
+ *   colour alone. On the Guide of a holder, the schedule conflicts follow it as a list (`clashes`, guide.ts
+ *   clashesOf()): each clashing session with the room or the host it shares, plain text.
  * - The description is read lazily, for core's events alone, through the `describe` it is handed: the logged-in page
  *   hands core's own formatted description, the one feeder of the trusted sink below. The latest popover wins: a
  *   ticket is taken per opening and checked when the answer comes, so an answer for an item no longer shown, or
@@ -88,11 +89,31 @@ export type Box = {top: number, left: number, bottom: number, right: number};
 /** A size. */
 export type Size = {width: number, height: number};
 
+/**
+ * The Guide's schedule conflicts (guide.ts clashesOf()): a holder's, each clashing session with what it shares, as a
+ * list under its head; nothing without one.
+ *
+ * @param {object} props The lines, and the page's strings.
+ * @returns {object|null}
+ */
+const Clashes = ({lines, strings}: {lines: string[] | undefined, strings: Strings}) => (lines && lines.length ? (
+    <div className="dim-cal__clashes" data-region="dim-cal-clashes">
+        <p className="dim-cal__clasheshead">
+            <i className="fa fa-clone" aria-hidden="true"></i>
+            {strings.calendar_guideclashes}
+        </p>
+        <ul className="dim-cal__clasheslist">
+            {lines.map((line, at) => <li key={at}>{line}</li>)}
+        </ul>
+    </div>
+) : null);
+
 /** What the popover is handed. */
 type EventPopoverProps = {
     look: Look,
     entry: Placed,
     overlaps: Placed[],
+    clashes?: string[],
     opener: HTMLElement,
     sheet: boolean,
     modalities: Option[],
@@ -584,6 +605,7 @@ const EventPopover = (props: EventPopoverProps) => {
                     {fill(look.strings.calendar_overlaps, overlaps.map((other) => other.item.name).join(', '))}
                 </p>
             ) : null}
+            <Clashes lines={props.clashes} strings={look.strings} />
             {live ? <p className="dim-cal__poplive" data-region="dim-cal-poplive">{live}</p> : null}
             {asks ? <RoomFacts room={access} look={look} /> : null}
             {text === null ? <p className="dim-cal__poploading">{look.strings.calendar_descriptionloading}</p> : null}

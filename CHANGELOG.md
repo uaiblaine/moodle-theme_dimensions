@@ -5,6 +5,19 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The Guide groups by Host and by Room, and marks schedule conflicts** (2026100680; tier 3: statements over other
+  plugins' tables and new disclosure of people's names across courses). A holder of `theme/dimensions:viewguide` gets
+  two more choices in "Group by": **Host**, a row per person hosting a session and a **No host** row, a session of
+  several course contacts in each of their rows marked as shared; and **Room**, a row per Zoom account, Google Meet link
+  or place, with the sessions that take no room under **No room**, folded at first. In every grouping two sessions that
+  overlap by at least a minute on the same room, or on a host their activity named (a Scheduler slot's teacher, a
+  Google Meet organiser) or who is their course's only contact, carry a conflict mark; the row says how many, and the
+  popover lists the clashing sessions with what they share. The range service answers a new optional `lenses` block for
+  a holder's Guide request only (none for anybody else, not even an empty one), filled only for the courses where the
+  holder has the capability: the hosts named in the form `moodle/site:viewfullnames` allows there, the rooms keyed by a
+  hash so a Zoom account's id never leaves the server, and its label read from mod_zoom's own cache, never from Zoom.
+  `group=host` and `group=room` in the address are a holder's; anybody else reads their default. The range service's
+  `eventtype` is returned as text, since mod_scheduler writes `SSsup:<slot>`.
 - **The Guide says what is live, from the services' own reports** (2026100679; tier 3: a new web service, a new
   application cache and statements over other plugins' tables). On today the Guide asks the new read-only service
   `theme_dimensions_get_guide_live` every minute while its tab is seen, for at most 50 of the items on screen whose time

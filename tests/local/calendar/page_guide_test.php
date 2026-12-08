@@ -420,4 +420,51 @@ final class page_guide_test extends \advanced_testcase {
         $this->assertNotContains($eventid, self::item_ids($props['answer']['events']));
         $this->assertSame(['total' => 0, 'shown' => 0, 'cut' => false], $props['answer']['added']);
     }
+
+    /**
+     * Host and Room are a holder's: their address reads as written and is kept on the page, and their first paint
+     * carries the lenses; anybody else's `group=host` reads as their default, with no lenses. The holder's month carries
+     * none either.
+     *
+     * @return void
+     */
+    public function test_host_and_room_are_a_holders_and_bring_the_lenses(): void {
+        global $CFG, $DB, $PAGE;
+        require_once($CFG->dirroot . '/calendar/lib.php');
+        $CFG->routerconfigured = false;
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $course = $generator->create_course(['category' => $category->id]);
+        $day = self::month_start()->modify('+2 days')->format('Y-m-d');
+        $generator->create_event(['eventtype' => 'course', 'courseid' => $course->id, 'timestart' => self::at(3, 10)]);
+        $manager = $generator->create_user();
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+        role_assign($roleid, $manager->id, \core\context\coursecat::instance($category->id)->id);
+        $stranger = $generator->create_user();
+
+        $this->as_viewer($stranger);
+        foreach ([page::GROUP_HOST, page::GROUP_ROOM] as $group) {
+            $_GET = [page::PARAM_GROUP => $group];
+            $this->assertSame('', page::group_from_request(), "A non-holder's group={$group}.");
+        }
+        [, $props] = $this->draw([page::PARAM_VIEW => 'guide', page::PARAM_DAY => $day, page::PARAM_GROUP => 'host']);
+        $this->assertSame('', $props['guide']['group']);
+        $this->assertNull($PAGE->url->param('group'));
+        $this->assertArrayNotHasKey('lenses', $props['answer'], 'No block for a non-holder, not even an empty one.');
+
+        $this->as_viewer($manager);
+        foreach ([page::GROUP_HOST, page::GROUP_ROOM] as $group) {
+            $_GET = [page::PARAM_GROUP => $group];
+            $this->assertSame($group, page::group_from_request(), "The control: a holder's group={$group}.");
+        }
+        [, $props] = $this->draw([page::PARAM_VIEW => 'guide', page::PARAM_DAY => $day, page::PARAM_GROUP => 'room']);
+        $this->assertSame('room', $props['guide']['group']);
+        $this->assertSame('room', $PAGE->url->param('group'));
+        $this->assertArrayHasKey('lenses', $props['answer']);
+
+        // The month of the same holder carries no lenses.
+        [, $props] = $this->draw([state::PARAM_MONTH => substr($day, 0, 7)]);
+        $this->assertArrayNotHasKey('lenses', $props['answer']);
+    }
 }

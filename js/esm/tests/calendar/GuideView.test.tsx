@@ -26,7 +26,7 @@ import {fetchOne} from '@moodle/lms/core/ajax';
 import Calendar from '../../src/calendar/Calendar';
 import {forget} from '../../src/calendar/description';
 import {forgetRooms} from '../../src/calendar/room';
-import type {Course, Item, Props} from '../../src/calendar/model';
+import type {Course, Item, Lenses, Props} from '../../src/calendar/model';
 import {STRINGS, answer, at, item, props} from './fixture';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
@@ -584,5 +584,109 @@ describe('the added courses', () => {
             fireEvent.click(items[0]);
         });
         expect(new URL(window.location.href).searchParams.get('group')).toBe('course');
+    });
+});
+
+describe('the lenses', () => {
+    /** A holder's lenses: Ana hosts 1 and 2, named, which clash; 3 has two contacts; the site's 4 has no lens. */
+    const LENSES: Lenses = {
+        hosts: [{id: 7, name: 'Ana One'}, {id: 8, name: 'Bea Two'}],
+        rooms: [],
+        items: [
+            {id: 1, hosts: [7], named: true, rooms: [], conflicts: [2]},
+            {id: 2, hosts: [7], named: true, rooms: [], conflicts: [1]},
+            {id: 3, hosts: [7, 8], named: false, rooms: [], conflicts: []},
+        ],
+    };
+
+    /**
+     * The Guide's props with a grouping, for a holder or not, with or without the lenses.
+     *
+     * @param {string} group The grouping in the props.
+     * @param {boolean} holder Whether the reader holds the Guide's capability.
+     * @param {boolean} lensed Whether the answer carries the lenses.
+     * @returns {object}
+     */
+    const grouped = (group: string, holder: boolean, lensed: boolean): Props => {
+        const given = guided(ITEMS, {guide: {offered: true, group: group, zoom: '', holder: holder}});
+        return lensed ? {...given, answer: {...given.answer, lenses: LENSES}} : given;
+    };
+
+    /**
+     * The groupings the menu offers.
+     *
+     * @param {object} page The page.
+     * @returns {Promise} The groupings' data-group values.
+     */
+    const offered = async(page: HTMLElement): Promise<Array<string | undefined>> => {
+        await act(async() => {
+            fireEvent.click(page.querySelector('[data-action="dim-cal-guidegroup"]') as HTMLElement);
+        });
+        return [...page.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].map((one) => one.dataset.group);
+    };
+
+    it('groups a holder\'s day by host: a row per host, the shared item marked, conflicts on both bars', async() => {
+        const page = await mount(grouped('host', true, true));
+        const rows = [...page.querySelectorAll<HTMLElement>('[data-region="dim-cal-guiderow"]')].map((one) => one.dataset.row);
+        expect(rows).toEqual(['host:7', 'host:8', 'nohost']);
+        expect(page.querySelector('.dim-cal__guidetriggervalue')?.textContent).toBe(STRINGS.calendar_guidegrouphost);
+        [1, 2].forEach((id) => {
+            expect(bar(page, id).classList.contains('dim-cal__guideitem--conflict')).toBe(true);
+            expect(bar(page, id).querySelector('.dim-cal__guideconflictmark')).not.toBeNull();
+            expect(bar(page, id).getAttribute('aria-label')).toContain(STRINGS.calendar_guideconflicts_one);
+        });
+        expect(bar(page, 4).classList.contains('dim-cal__guideitem--conflict')).toBe(false);
+        const shared = page.querySelector('[data-row="host:8"] .dim-cal__guideitem[data-id="3"]') as HTMLElement;
+        expect(shared.querySelector('.dim-cal__guidesharedmark')).not.toBeNull();
+        expect(shared.getAttribute('aria-label')).toContain(STRINGS.calendar_guideshared_one);
+        expect(page.querySelector('[data-row="host:7"] .dim-cal__guiderowmeta')?.textContent)
+            .toContain('2 conflicts');
+        expect(page.querySelector('[data-region="dim-cal-guidelegend"]')?.textContent)
+            .toContain(STRINGS.calendar_guidelegendconflict);
+        expect(await offered(page)).toEqual(['course', 'category', 'host', 'room']);
+    });
+
+    it('lists the clashing sessions in the popover, with what they share', async() => {
+        const page = await mount(grouped('', true, true));
+        await act(async() => {
+            fireEvent.click(bar(page, 1));
+        });
+        const clashes = await waitFor(() => page.querySelector('[data-region="dim-cal-clashes"]') as HTMLElement);
+        expect(clashes.textContent).toContain(STRINGS.calendar_guideclashes);
+        expect(clashes.textContent).toContain('Aula ao vivo: same host, Ana One');
+    });
+
+    it('reads a non-holder\'s group=host as the course rows, with no lens drawn', async() => {
+        const page = await mount(grouped('host', false, false));
+        expect(page.querySelector('.dim-cal__guidetriggervalue')?.textContent).toBe(STRINGS.calendar_guidegroupcourse);
+        expect(page.querySelector('[data-row="nohost"]')).toBeNull();
+        expect(page.querySelector('.dim-cal__guideitem--conflict')).toBeNull();
+        expect(await offered(page)).toEqual(['course', 'category']);
+    });
+
+    it('draws a holder\'s default over an answer without lenses', async() => {
+        const page = await mount(grouped('host', true, false));
+        expect(page.querySelector('.dim-cal__guidetriggervalue')?.textContent).toBe(STRINGS.calendar_guidegroupcategory);
+        expect(page.querySelector('[data-row="host:7"]')).toBeNull();
+        expect(await offered(page)).toEqual(['course', 'category']);
+    });
+
+    it('folds "No room" at first by room, and opens it on a press', async() => {
+        const lenses: Lenses = {...LENSES, rooms: [{key: 'place-abc', label: 'Lab 4', kind: 'place'}], items: [
+            {id: 2, hosts: [], named: false, rooms: ['place-abc'], conflicts: []},
+        ]};
+        const given = grouped('room', true, false);
+        const page = await mount({...given, answer: {...given.answer, lenses: lenses}});
+        expect(page.querySelector('[data-row="room:place-abc"] .dim-cal__guiderowname')?.textContent).toBe('Lab 4');
+        expect(page.querySelector('[data-row="room:place-abc"] .dim-cal__guiderowmeta')?.textContent)
+            .toContain(STRINGS.calendar_guideroomkindplace);
+        expect(bar(page, 1)).toBeNull();
+        const fold = page.querySelector('[data-action="dim-cal-guidefold"]') as HTMLElement;
+        expect(fold.getAttribute('aria-expanded')).toBe('false');
+        await act(async() => {
+            fireEvent.click(fold);
+        });
+        expect(fold.getAttribute('aria-expanded')).toBe('true');
+        expect(bar(page, 1)).not.toBeNull();
     });
 });

@@ -34,8 +34,11 @@ import {
     UNITS,
     addedNote,
     boxOf,
+    clashesOf,
     cmidOf,
+    conflictsOf,
     defaultGrouping,
+    drawnGrouping,
     groupingOf,
     guideOf,
     guideZoomOf,
@@ -48,6 +51,7 @@ import {
     labelStep,
     labelWidth,
     lanesOf,
+    lensIndex,
     minutesIn,
     momentLabel,
     momentOf,
@@ -67,7 +71,7 @@ import {
 } from '../../src/calendar/guide';
 import type {RoomMark, RowsInput, Slot} from '../../src/calendar/guide';
 import {place} from '../../src/calendar/layout';
-import type {Course, Item} from '../../src/calendar/model';
+import type {Course, Item, Lenses} from '../../src/calendar/model';
 import type {Strings} from '../../src/calendar/strings';
 import {TRACK, dayWidth, trackOf} from '../../src/calendar/trails';
 import {readSpan} from '../../src/calendar/weeks';
@@ -619,5 +623,101 @@ describe('the added courses\' line', () => {
         const note = addedNote({total: 1500, shown: GUIDE_ALL, cut: true}, true, strings, 'en');
         expect(note?.text).toContain('Showing 1,000 of 1,500');
         expect(note?.more).toBe(false);
+    });
+});
+
+/**
+ * A holder's lenses over the items 1 to 5 of course 11: 1 and 2 by Ana, named; 3 by the two contacts Ana and Bea; 4 in
+ * room "Lab 4", clashing with 5 in the same room; 5 has no host; an event course's band and a site event have no lens.
+ */
+const LENSES: Lenses = {
+    hosts: [{id: 7, name: 'Ana One'}, {id: 8, name: 'Bea Two'}],
+    rooms: [{key: 'place-abc', label: 'Lab 4', kind: 'place'}, {key: 'zoom-def', label: 'Zoom account 1', kind: 'zoom'}],
+    items: [
+        {id: 1, hosts: [7], named: true, rooms: ['zoom-def'], conflicts: [2]},
+        {id: 2, hosts: [7], named: true, rooms: [], conflicts: [1]},
+        {id: 3, hosts: [7, 8], named: false, rooms: [], conflicts: []},
+        {id: 4, hosts: [], named: false, rooms: ['place-abc'], conflicts: [5]},
+        {id: 5, hosts: [], named: false, rooms: ['place-abc'], conflicts: [4]},
+    ],
+};
+
+/** The items the lenses speak of, and two they do not. */
+const LENSED: Item[] = [
+    item({id: 1, key: 'activity', courseid: 11, timestart: at(DAY, 9), timeduration: 3600, name: 'One'}),
+    item({id: 2, key: 'activity', courseid: 11, timestart: at(DAY, 9), timeduration: 1800, name: 'Two'}),
+    item({id: 3, key: 'course', courseid: 11, timestart: at(DAY, 13), timeduration: 3600, name: 'Three'}),
+    item({id: 4, key: 'course', courseid: 11, timestart: at(DAY, 15), timeduration: 3600, name: 'Four'}),
+    item({id: 5, key: 'course', courseid: 12, timestart: at(DAY, 15), timeduration: 3600, name: 'Five'}),
+    item({id: 6, key: 'site', timestart: at(DAY, 16), timeduration: 3600, name: 'Six'}),
+    item({id: 1, key: 'open', source: 'course', courseid: 12, timestart: at(DAY, 11), timeduration: 3600, name: 'Course'}),
+];
+
+describe('the lenses', () => {
+    test('Host and Room are read only for a holder, and draw only over an answer with lenses', () => {
+        expect(groupingOf('host')).toBe('course');
+        expect(groupingOf('room', 'category')).toBe('category');
+        expect(groupingOf('host', 'category', true)).toBe('host');
+        expect(groupingOf('room', 'category', true)).toBe('room');
+        expect(readGuide('https://x.test/c?view=guide&group=host')).toEqual({group: 'course', zoom: '5h'});
+        expect(readGuide('https://x.test/c?view=guide&group=host', 'category', true)).toEqual({group: 'host', zoom: '5h'});
+        expect(guideOf({offered: true, group: 'room', zoom: ''}).nav.group).toBe('course');
+        expect(guideOf({offered: true, group: 'room', zoom: '', holder: true}).nav.group).toBe('room');
+        expect(drawnGrouping('host', undefined, 'category')).toBe('category');
+        expect(drawnGrouping('host', LENSES, 'category')).toBe('host');
+        expect(drawnGrouping('course', undefined, 'category')).toBe('course');
+    });
+
+    test('by host: a row per host, an item of several contacts in each marked shared, "No host" last', () => {
+        const given = {...input(LENSED), grouping: 'host' as const, lenses: LENSES};
+        const rows = rowsOf(given);
+        const byid = new Map(rows.map((row) => [row.id, row]));
+        expect([...byid.keys()].sort()).toEqual(['host:7', 'host:8', 'nohost']);
+        expect(byid.get('host:7')?.name).toBe('Ana One');
+        expect(byid.get('host:7')?.slots.map((one) => one.entry.item.id).sort()).toEqual([1, 2, 3]);
+        expect(byid.get('host:8')?.slots.map((one) => [one.entry.item.id, one.shared])).toEqual([[3, 1]]);
+        expect(byid.get('host:7')?.slots.find((one) => one.entry.item.id === 1)?.shared).toBeUndefined();
+        expect(byid.get('nohost')?.name).toBe('No host');
+        // An item without a lens is in "No host": the site's, the event course's, and a core item of no lens' host.
+        expect(byid.get('nohost')?.count).toBe(4);
+        expect(byid.get('host:7')?.conflicts).toBe(2);
+        const sections = sectionsOf(rows, 'host', given);
+        expect(sections).toHaveLength(1);
+        expect(sections[0].rows[sections[0].rows.length - 1].id).toBe('nohost');
+    });
+
+    test('by room: a row per room with its kind, the rest by course under "No room", folded at first', () => {
+        const given = {...input(LENSED), grouping: 'room' as const, lenses: LENSES};
+        const rows = rowsOf(given);
+        const room = rows.find((row) => row.id === 'room:place-abc');
+        expect(room?.name).toBe('Lab 4');
+        expect(room?.room).toBe('place');
+        expect(room?.slots.map((one) => one.entry.item.id).sort()).toEqual([4, 5]);
+        expect(room?.conflicts).toBe(2);
+        expect(rows.find((row) => row.id === 'room:zoom-def')?.room).toBe('zoom');
+        const sections = sectionsOf(rows, 'room', given);
+        expect(sections.map((one) => [one.id, one.foldable === true, one.folded === true])).toEqual([
+            ['', false, false],
+            ['noroom', true, true],
+        ]);
+        expect(sections[1].name).toBe('No room');
+        expect(sections[1].rows.map((row) => row.id).sort()).toEqual(['course:11', 'course:12', 'site']);
+    });
+
+    test('without lenses, Host and Room rows are the course rows: nothing about people is drawn', () => {
+        const rows = rowsOf({...input(LENSED), grouping: 'host'});
+        expect(rows.some((row) => row.kind === 'host' || row.kind === 'nohost')).toBe(false);
+        expect(rows.every((row) => row.conflicts === undefined)).toBe(true);
+    });
+
+    test('a conflict is a core event\'s alone, and the popover says what is shared', () => {
+        const index = lensIndex(LENSES);
+        expect(conflictsOf(LENSED[0], index)).toEqual([2]);
+        expect(conflictsOf(LENSED[6], index)).toEqual([]);
+        expect(conflictsOf(LENSED[0], null)).toEqual([]);
+        expect(clashesOf(LENSED[0], LENSES, LENSED, strings)).toEqual(['Two: same host, Ana One']);
+        expect(clashesOf(LENSED[3], LENSES, LENSED, strings)).toEqual(['Five: same room, Lab 4']);
+        expect(clashesOf(LENSED[2], LENSES, LENSED, strings)).toEqual([]);
+        expect(clashesOf(LENSED[0], undefined, LENSED, strings)).toEqual([]);
     });
 });

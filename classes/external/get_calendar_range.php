@@ -31,6 +31,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use theme_dimensions\local\calendar\filters;
 use theme_dimensions\local\calendar\keys;
+use theme_dimensions\local\calendar\lenses;
 use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\range;
 use theme_dimensions\local\calendar\refusal;
@@ -196,7 +197,8 @@ class get_calendar_range extends external_api {
         window::require_gregorian();
         $window = window::from_iso($params['from'], $params['to']);
         // The Guide only while the site offers it: otherwise the post is answered as a non-holder's is.
-        if ($params['guide'] && page::guide_offered()) {
+        $guided = $params['guide'] && page::guide_offered();
+        if ($guided) {
             $scope = scope::for_guide(
                 $window,
                 $params['categoryid'],
@@ -210,7 +212,8 @@ class get_calendar_range extends external_api {
         }
         $filters = new filters($params['model'], $params['modality'], $params['city'], $params['actiononly']);
 
-        return range::answer($window, $scope, $on, $filters);
+        $answer = range::answer($window, $scope, $on, $filters);
+        return $guided ? lenses::answer($answer) : $answer;
     }
 
     /**
@@ -240,7 +243,10 @@ class get_calendar_range extends external_api {
                 'modulename' => new external_value(PARAM_PLUGIN, 'The module of an activity event, else empty.'),
                 'instance' => new external_value(PARAM_INT, 'The module instance, else 0.'),
                 'component' => new external_value(PARAM_COMPONENT, 'The component, else empty.'),
-                'eventtype' => new external_value(PARAM_ALPHANUMEXT, 'Core\'s eventtype, empty for an event course.'),
+                'eventtype' => new external_value(
+                    PARAM_TEXT,
+                    'Core\'s eventtype, empty for an event course; a module may spell it with a colon (SSsup:<slot>).'
+                ),
                 'location' => new external_value(PARAM_RAW, 'The location, plain spelling.'),
                 'url' => new external_value(PARAM_URL, 'The item\'s own page; empty for its course\'s page (courses[].url).'),
                 'actionevent' => new external_value(PARAM_BOOL, 'Whether the row is an action event, its action done or not.'),
@@ -301,6 +307,26 @@ class get_calendar_range extends external_api {
                 'shown' => new external_value(PARAM_INT, 'The added courses this answer covers.'),
                 'cut' => new external_value(PARAM_BOOL, 'Whether shown is short of total.'),
             ], 'The Guide\'s added courses; absent from the visitor\'s answer, which has no Guide.', VALUE_OPTIONAL),
+            'lenses' => new external_single_structure([
+                'hosts' => new external_multiple_structure(new external_single_structure([
+                    'id' => new external_value(PARAM_INT, 'The person.'),
+                    'name' => new external_value(PARAM_RAW, 'Their name, in the form the viewer may see, plain.'),
+                ])),
+                'rooms' => new external_multiple_structure(new external_single_structure([
+                    'key' => new external_value(PARAM_ALPHANUMEXT, 'The room\'s key, a hash: never its value.'),
+                    'label' => new external_value(PARAM_RAW, 'Its label, plain.'),
+                    'kind' => new external_value(PARAM_ALPHA, 'zoom, meet or place.'),
+                ])),
+                'items' => new external_multiple_structure(new external_single_structure([
+                    'id' => new external_value(PARAM_INT, 'A core event of a course where the viewer holds the Guide.'),
+                    'hosts' => new external_multiple_structure(new external_value(PARAM_INT, 'A host, hosts[].id.')),
+                    'named' => new external_value(PARAM_BOOL, 'Whether its provider named the host; else its course\'s contacts.'),
+                    'rooms' => new external_multiple_structure(new external_value(PARAM_ALPHANUMEXT, 'A room, rooms[].key.')),
+                    'conflicts' => new external_multiple_structure(
+                        new external_value(PARAM_INT, 'An item it overlaps on a counted host or a room.')
+                    ),
+                ])),
+            ], 'The Guide\'s Host and Room lenses; a holder\'s Guide answer only.', VALUE_OPTIONAL),
         ]);
     }
 }

@@ -114,7 +114,25 @@ export type Edit = {
  */
 export type Added = {total: number, shown: number, cut: boolean};
 
-/** The range's whole answer for one window; `editing` and `added` are the logged-in range's (the visitor's has none). */
+/** A host of the Guide's lenses (local\calendar\lenses): a person, named as the viewer may see them. */
+export type LensHost = {id: number, name: string};
+
+/** A room's kind: a Zoom account, a Google Meet link or a place. */
+export type RoomKind = 'zoom' | 'meet' | 'place';
+
+/** A room of the Guide's lenses: its key (a hash), its label and its kind. */
+export type LensRoom = {key: string, label: string, kind: RoomKind};
+
+/** A core event's lens: its hosts, whether its provider named them, its rooms and the events it clashes with. */
+export type LensItem = {id: number, hosts: number[], named: boolean, rooms: string[], conflicts: number[]};
+
+/** The Guide's Host and Room lenses: a holder's Guide answer only. */
+export type Lenses = {hosts: LensHost[], rooms: LensRoom[], items: LensItem[]};
+
+/**
+ * The range's whole answer for one window; `editing` and `added` are the logged-in range's (the visitor's has none),
+ * `lenses` a holder's Guide answer's alone.
+ */
 export type Answer = {
     from: string,
     to: string,
@@ -125,6 +143,7 @@ export type Answer = {
     days: Array<{date: string, counts: Record<string, number>}>,
     editing?: Edit[],
     added?: Added,
+    lenses?: Lenses,
 };
 
 /** The colourings (state::COLOURS). */

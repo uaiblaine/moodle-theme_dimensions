@@ -16,13 +16,19 @@
 /**
  * The Guide view: one day as a programme guide, its rows against a time axis (docs/calendar/channels/STUDY.md, 12).
  *
- * - Its controls: "Group by" (the fleet Design System's menu, menu.md: by course or by category), the zoom (its
+ * - Its controls: "Group by" (the fleet Design System's menu, menu.md: by course or by category, and by host or by room
+ *   over an answer with lenses, a holder's), the zoom (its
  *   segmented control, segmented-control.md: the hours the width shows) and a half-hour back, now (today only) and a
  *   half-hour ahead. The grouping and the zoom are the page's navigation (`onGroup`, `onZoom`), never saved.
  * - The rows are guide.ts's: each item a bar (with a duration), a point (none: a diamond) or a band (the whole day, at
  *   the top of its row), coloured by its key (look.ts keyClass(), colourStyle()), drawn in its state by the clock: ended
  *   grey, now white with its progress along its foot, later white. A navy line is now, named on the axis. By category
- *   each category is a section a button folds.
+ *   each category is a section a button folds; by room "No room" is one too, folded at first.
+ * - The lenses (`lenses`, a holder's Guide answer's: local\calendar\lenses): by host a row per host and "No host", an
+ *   item of several contacts in each of their rows marked shared; by room a row per room with its kind. In every
+ *   grouping a session that clashes with another on a counted host or a room carries the conflict mark, its count in
+ *   its name and in its row's meta. Host and Room over an answer without lenses draw the reader's default (guide.ts
+ *   drawnGrouping()).
  * - The axis scrolls in the shared scroller (TrailScroll.tsx), the rows' names held still: a unit is a quarter of an
  *   hour, its width the frame's over the zoom's hours (guide.ts unitPx()), handed to the scroller as its scale. The
  *   scroller opens on now on today, else on the day's first timed item, or the morning without one (guide.ts openingUnit()).
@@ -88,6 +94,10 @@ import {
     addedNote,
     axisLabel,
     clockLabel,
+    conflictsOf,
+    defaultGrouping,
+    drawnGrouping,
+    lensIndex,
     labelStep,
     momentLabel,
     moveInGuide,
@@ -107,7 +117,7 @@ import type {Placed} from './layout';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
 import {itemHref, safeHref} from './model';
-import type {Added, Item} from './model';
+import type {Added, Item, Lenses, RoomKind} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
 import TrailScroll from './TrailScroll';
@@ -134,6 +144,7 @@ type GuideViewProps = {
     onWidth: (width: number) => void,
     onRoomIntent?: (item: Item) => void,
     holder?: boolean,
+    lenses?: Lenses,
     liveAsk?: (cmids: number[]) => Promise<LiveAnswer>,
     onLive?: (state: LiveState) => void,
 };
@@ -205,8 +216,87 @@ type Drawn = {row: Row, at: number, stops: Slot[]};
  * @param {string} group The grouping.
  * @returns {string}
  */
-const groupName = (strings: Strings, group: Grouping): string =>
-    (group === 'category' ? strings.calendar_guidegroupcategory : strings.calendar_guidegroupcourse);
+const groupName = (strings: Strings, group: Grouping): string => {
+    switch (group) {
+        case 'category':
+            return strings.calendar_guidegroupcategory;
+        case 'host':
+            return strings.calendar_guidegrouphost;
+        case 'room':
+            return strings.calendar_guidegrouproom;
+        default:
+            return strings.calendar_guidegroupcourse;
+    }
+};
+
+/**
+ * A room's kind, in its row's meta.
+ *
+ * @param {object} strings The page's strings.
+ * @param {string} kind The kind.
+ * @returns {string}
+ */
+const roomKindName = (strings: Strings, kind: RoomKind): string => {
+    if (kind === 'zoom') {
+        return strings.calendar_guideroomkindzoom;
+    }
+    return kind === 'meet' ? strings.calendar_guideroomkindmeet : strings.calendar_guideroomkindplace;
+};
+
+/**
+ * How many conflicts, in a row's meta and an item's name.
+ *
+ * @param {object} strings The page's strings.
+ * @param {number} count The count, at least 1.
+ * @returns {string}
+ */
+const conflictsLabel = (strings: Strings, count: number): string =>
+    (count === 1 ? strings.calendar_guideconflicts_one : fill(strings.calendar_guideconflicts_many, count));
+
+/**
+ * What the lenses add to an item's name: how many other hosts' rows it also stands in, and how many sessions it clashes
+ * with.
+ *
+ * @param {object} strings The page's strings.
+ * @param {object} slot The item.
+ * @param {number} clashes How many sessions it clashes with.
+ * @returns {Array} Plain parts, none without either.
+ */
+const lensParts = (strings: Strings, slot: Slot, clashes: number): string[] => {
+    const parts: string[] = [];
+    if (slot.shared) {
+        parts.push(slot.shared === 1 ? strings.calendar_guideshared_one : fill(strings.calendar_guideshared_many, slot.shared));
+    }
+    if (clashes > 0) {
+        parts.push(conflictsLabel(strings, clashes));
+    }
+    return parts;
+};
+
+/**
+ * What the lenses add to a row's meta: a room's kind first, then how many of its items clash.
+ *
+ * @param {object} strings The page's strings.
+ * @param {object} row The row.
+ * @returns {Array} The kind (or nothing) and the conflicts (or nothing).
+ */
+const lensMeta = (strings: Strings, row: Row): {kind: string[], conflicts: string[]} => ({
+    kind: row.room ? [roomKindName(strings, row.room)] : [],
+    conflicts: row.conflicts ? [conflictsLabel(strings, row.conflicts)] : [],
+});
+
+/**
+ * An item's lens marks: the conflict mark, and the shared mark in a host's row.
+ *
+ * @param {object} props The item's slot and whether it clashes.
+ * @returns {object}
+ */
+const LensMarks = ({slot, clashes}: {slot: Slot, clashes: boolean}) => (
+    <>
+        {clashes ? <i className="fa fa-clone dim-cal__guideconflictmark" aria-hidden="true"></i> : null}
+        {slot.shared ? <i className="fa fa-user-group dim-cal__guidesharedmark" aria-hidden="true"></i> : null}
+    </>
+);
 
 /**
  * A zoom's name on its button.
@@ -257,6 +347,7 @@ const spanLabel = (slot: Slot, look: Look): string => (slot.kind === 'room'
  * @param {boolean} titled Whether it draws its title.
  * @param {object|null} mark A room's place, or null.
  * @param {string|null} shown Its live state (live.ts merge()), null for an item the live service does not read.
+ * @param {boolean} clashes Whether it clashes with another session on its host or its room (guide.ts conflictsOf()).
  * @returns {string}
  */
 const itemClass = (
@@ -266,6 +357,7 @@ const itemClass = (
     titled: boolean,
     mark: RoomMark | null,
     shown: Shown | null = null,
+    clashes: boolean = false,
 ): string => [
     'dim-cal__guideitem',
     `dim-cal__guideitem--${slot.kind}`,
@@ -275,6 +367,7 @@ const itemClass = (
     ...(ground ? ['dim-cal__guideitem--ground'] : []),
     ...(titled || slot.kind === 'room' ? [] : ['dim-cal__guideitem--bare']),
     ...(mark !== null && mark.stuck ? ['dim-cal__guideitem--stuck'] : []),
+    ...(clashes ? ['dim-cal__guideitem--conflict'] : []),
 ].join(' ');
 
 /**
@@ -313,20 +406,23 @@ const presentOf = (room: OffRoom, strings: Strings): string => {
     return room.count === 1 ? strings.calendar_guidepresent_one : fill(strings.calendar_guidepresent_many, room.count);
 };
 
-/** What the grouping menu is handed. */
-type GroupMenuProps = {strings: Strings, group: Grouping, onGroup: (group: Grouping) => void};
+/** What the grouping menu is handed: the groupings it offers, in its order. */
+type GroupMenuProps = {strings: Strings, group: Grouping, groupings: Grouping[], onGroup: (group: Grouping) => void};
 
-/** The groupings, in the menu's order. */
+/** The groupings everybody is offered, in the menu's order. */
 const GROUPINGS: Grouping[] = ['course', 'category'];
 
+/** The groupings over an answer with lenses (a holder's), in the menu's order. */
+const LENS_MENU: Grouping[] = ['course', 'category', 'host', 'room'];
+
 /**
- * "Group by": a button that opens a menu of the two groupings, the chosen one ticked (menu.md). Escape or a press
+ * "Group by": a button that opens a menu of the groupings offered, the chosen one ticked (menu.md). Escape or a press
  * outside closes it and the focus goes back to the button; the arrows wrap, Home and End go to the ends.
  *
  * @param {object} props See GroupMenuProps.
  * @returns {object}
  */
-const GroupMenu = ({strings, group, onGroup}: GroupMenuProps) => {
+const GroupMenu = ({strings, group, groupings, onGroup}: GroupMenuProps) => {
     const [open, setOpen] = useState<boolean>(false);
     const wrap = useRef<HTMLDivElement | null>(null);
     const trigger = useRef<HTMLButtonElement | null>(null);
@@ -431,7 +527,7 @@ const GroupMenu = ({strings, group, onGroup}: GroupMenuProps) => {
                     aria-label={strings.calendar_guidegroup}
                     onKeyDown={onKey}
                 >
-                    {GROUPINGS.map((one) => (
+                    {groupings.map((one) => (
                         <li key={one} role="none">
                             <button
                                 type="button"
@@ -466,7 +562,7 @@ const GroupMenu = ({strings, group, onGroup}: GroupMenuProps) => {
  */
 const GuideView = ({
     look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, added, all, onLoadAll, onWidth, onRoomIntent,
-    holder, liveAsk, onLive,
+    holder, lenses, liveAsk, onLive,
 }: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -479,8 +575,20 @@ const GuideView = ({
     const [clock, setClock] = useState<number>(now);
     const [frame, setFrame] = useState<number>(DEFAULT_FRAME);
     const [cursor, setCursor] = useState<GuideCursor | null>(null);
+    // The sections whose fold was pressed: each turns its section from its first fold (open, or folded at first) to the
+    // other ({@see isFolded()}).
     const [folded, setFolded] = useState<string[]>([]);
     const strings = look.strings;
+    // The grouping drawn: Host and Room only over an answer with lenses, the reader's default otherwise.
+    const group = drawnGrouping(nav.group, lenses, defaultGrouping(holder === true));
+    const lensed = useMemo(() => lensIndex(lenses), [lenses]);
+    /**
+     * Whether a section is folded now: its first fold, turned by each press on it.
+     *
+     * @param {object} section The section.
+     * @returns {boolean}
+     */
+    const isFolded = (section: Section): boolean => folded.includes(section.id) !== (section.folded === true);
     // The added courses' line: only when the answer was cut ({@see addedNote()}).
     const note = addedNote(added, all === true, strings, look.language);
     // The scroller's position for the room lanes, and the intent waiting on a room's mark.
@@ -630,9 +738,12 @@ const GuideView = ({
         categories: look.categories,
         strings: strings,
         language: look.language,
+        grouping: group,
+        lenses: lenses,
     };
-    const rows = useMemo(() => rowsOf(input), [placed, iso, look.zone, clock, look.courses, look.categories, strings, unit]);
-    const sections = useMemo(() => sectionsOf(rows, nav.group, input), [rows, nav.group]);
+    const rows = useMemo(() => rowsOf(input),
+        [placed, iso, look.zone, clock, look.courses, look.categories, strings, unit, group, lenses]);
+    const sections = useMemo(() => sectionsOf(rows, group, input), [rows, group]);
     const step = labelStep(unit, look.language);
     hover.current.unit = unit;
     hover.current.language = look.language;
@@ -744,9 +855,10 @@ const GuideView = ({
     const drawn: Drawn[] = [];
     const placedrows = new Map<string, Drawn>();
     sections.forEach((section) => {
-        const heads = nav.group === 'category' ? [section.head] : [];
-        const listed = folded.includes(section.id) ? [] : section.rows;
-        [...heads, ...listed].forEach((row, index) => {
+        const heads = section.foldable ? [section.head] : [];
+        const listed = isFolded(section) ? [] : section.rows;
+        [...heads, ...listed].forEach((row, at) => {
+            // A section folded at first tells on its head how many items it holds.
             const empty: Row = {
                 id: `head:${section.id}`,
                 kind: 'category',
@@ -756,9 +868,9 @@ const GuideView = ({
                 ground: null,
                 lanes: 1,
                 keys: [],
-                count: 0,
+                count: section.folded ? section.rows.reduce((sum, one) => sum + one.count, 0) : 0,
             };
-            const one = row || (index === 0 && nav.group === 'category' ? empty : null);
+            const one = row || (at === 0 && section.foldable ? empty : null);
             if (one) {
                 const entry = {row: one, at: drawn.length, stops: stopsOf(one)};
                 drawn.push(entry);
@@ -924,12 +1036,16 @@ const GuideView = ({
         const ground = slot === entry.row.ground;
         const room = slot.kind === 'room';
         const titled = !room && (slot.kind === 'band' || box.length * unit >= TITLED_PX);
-        const label = fill(strings.calendar_guidebar, {
-            name: it.name,
-            row: entry.row.name,
-            span: spanLabel(slot, look),
-            state: stateLabel(moment, shown),
-        });
+        const clashes = conflictsOf(it, lensed).length;
+        const label = [
+            fill(strings.calendar_guidebar, {
+                name: it.name,
+                row: entry.row.name,
+                span: spanLabel(slot, look),
+                state: stateLabel(moment, shown),
+            }),
+            ...lensParts(strings, slot, clashes),
+        ].join(', ');
         const stop = active !== null && active.row === entry.at && active.index === index;
         const style = {
             ...colourStyle(it, look),
@@ -961,7 +1077,7 @@ const GuideView = ({
         return (
             <a
                 key={`${it.source}-${it.id}`}
-                className={itemClass(slot, moment, ground, titled, mark, shown)}
+                className={itemClass(slot, moment, ground, titled, mark, shown, clashes > 0)}
                 href={itemHref(it, look.courses, look.home)}
                 style={style}
                 tabIndex={stop ? 0 : -1}
@@ -987,6 +1103,7 @@ const GuideView = ({
                 {shown === 'shouldbelive' ? (
                     <i className="fa fa-triangle-exclamation dim-cal__guidealertmark" aria-hidden="true"></i>
                 ) : null}
+                <LensMarks slot={slot} clashes={clashes > 0} />
                 {slot.kind === 'point' ? <span className="dim-cal__guidediamond" aria-hidden="true"></span> : null}
                 {titled ? (
                     <span className="dim-cal__guidetitle" aria-hidden="true">
@@ -1011,14 +1128,17 @@ const GuideView = ({
         const own = entry.row.id.startsWith('course:') && rooms.length > 0;
         const bands = entry.row.bands.length + (entry.row.ground ? 1 : 0);
         const alerts = entry.stops.filter((slot) => shownOf(slot, facts, clock) === 'shouldbelive').length;
+        const lensmeta = lensMeta(strings, entry.row);
         const meta = [
+            ...lensmeta.kind,
             ...entry.row.keys.map((key) => keyLabel(strings, key)),
             ...(entry.row.count > 0 ? [entry.row.count === 1 ? strings.calendar_guidecount_one
                 : fill(strings.calendar_guidecount_many, entry.row.count)] : []),
             ...(alerts > 0 ? [alerts === 1 ? strings.calendar_guidealerts_one : fill(strings.calendar_guidealerts_many, alerts)]
                 : []),
+            ...lensmeta.conflicts,
         ].join(' · ');
-        const open = section ? !folded.includes(section.id) : true;
+        const open = section ? !isFolded(section) : true;
         const roomstops: RoomStop[] = entry.stops.map((slot, index) => ({slot: slot, index: index}))
             .filter((one) => one.slot.kind === 'room');
         return (
@@ -1111,7 +1231,7 @@ const GuideView = ({
                 <div role="rowgroup">
                     <div role="row" className="dim-cal__guiderow dim-cal__guiderow--head" data-stick="axis">
                         <div role="columnheader" className="dim-cal__guidelabel dim-cal__guideheading">
-                            {groupName(strings, nav.group)}
+                            {groupName(strings, group)}
                         </div>
                         <div role="columnheader" className="dim-cal__guideaxis">
                             <span className="visually-hidden">{strings.calendar_guidetime}</span>
@@ -1153,9 +1273,9 @@ const GuideView = ({
                     </div>
                 ) : null}
                 {sections.map((section) => {
-                    const head = nav.group === 'category'
+                    const head = section.foldable
                         ? placedrows.get(`${section.id}|${section.head ? section.head.id : `head:${section.id}`}`) : undefined;
-                    const listed = folded.includes(section.id) ? [] : section.rows;
+                    const listed = isFolded(section) ? [] : section.rows;
                     return (
                         <Fragment key={section.id || 'rows'}>
                             {head ? <div role="rowgroup">{row(head, section)}</div> : null}
@@ -1228,6 +1348,14 @@ const GuideView = ({
                     {strings.calendar_guidelegendalert}
                 </li>
             ) : null}
+            {lenses ? (
+                <li className="dim-cal__guidelegenditem">
+                    <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--conflict" aria-hidden="true">
+                        <i className="fa fa-clone"></i>
+                    </span>
+                    {strings.calendar_guidelegendconflict}
+                </li>
+            ) : null}
         </ul>
     );
 
@@ -1241,7 +1369,7 @@ const GuideView = ({
             style={{'--dim-cal-trail-day': `${unit.toFixed(3)}px`, '--dim-cal-trail-days': String(UNITS)} as CSSProperties}
         >
             <div className="dim-cal__guidebar" data-region="dim-cal-guidebar">
-                <GroupMenu strings={strings} group={nav.group} onGroup={onGroup} />
+                <GroupMenu strings={strings} group={group} groupings={lenses ? LENS_MENU : GROUPINGS} onGroup={onGroup} />
                 <div className="dim-cal__guidezoom" role="group" aria-label={strings.calendar_guidezoom}>
                     {GUIDE_ZOOMS.map((one) => (
                         <button

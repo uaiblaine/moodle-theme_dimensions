@@ -122,6 +122,11 @@ class calendar_page implements renderable, templatable {
         'calendar_guideback',
         'calendar_guidebar',
         'calendar_guidecategory',
+        'calendar_guideclashes',
+        'calendar_guideclashhost',
+        'calendar_guideclashroom',
+        'calendar_guideconflicts_many',
+        'calendar_guideconflicts_one',
         'calendar_guidecount_many',
         'calendar_guidecount_one',
         'calendar_guideearlier',
@@ -134,11 +139,14 @@ class calendar_page implements renderable, templatable {
         'calendar_guidegroup',
         'calendar_guidegroupcategory',
         'calendar_guidegroupcourse',
+        'calendar_guidegrouphost',
+        'calendar_guidegrouproom',
         'calendar_guidein',
         'calendar_guidelater',
         'calendar_guidelegend',
         'calendar_guidelegendalert',
         'calendar_guidelegendbar',
+        'calendar_guidelegendconflict',
         'calendar_guidelegenddeadline',
         'calendar_guidelegendlive',
         'calendar_guidelegendnow',
@@ -150,6 +158,8 @@ class calendar_page implements renderable, templatable {
         'calendar_guidelivestale',
         'calendar_guideloadall',
         'calendar_guidemine',
+        'calendar_guidenohost',
+        'calendar_guidenoroom',
         'calendar_guidenotrunning',
         'calendar_guidenow',
         'calendar_guidenowat',
@@ -162,11 +172,16 @@ class calendar_page implements renderable, templatable {
         'calendar_guideroomcloses',
         'calendar_guideroomcontacts',
         'calendar_guideroomjoin',
+        'calendar_guideroomkindmeet',
+        'calendar_guideroomkindplace',
+        'calendar_guideroomkindzoom',
         'calendar_guideroomloading',
         'calendar_guideroomopen',
         'calendar_guideroomopens',
         'calendar_guideroomprovider',
         'calendar_guidescheduled',
+        'calendar_guideshared_many',
+        'calendar_guideshared_one',
         'calendar_guideshouldbelive',
         'calendar_guideshowing',
         'calendar_guidesite',
@@ -408,8 +423,10 @@ class calendar_page implements renderable, templatable {
         $guide = $this->view === page::VIEW_GUIDE;
         $this->zoom = !$guide && in_array($zoom, [page::ZOOM_WEEK, page::ZOOM_MONTH], true) ? $zoom : '';
         $this->guidezoom = $guide && in_array($zoom, [page::GUIDE_ZOOM_SHORT, page::GUIDE_ZOOM_DAY], true) ? $zoom : '';
-        $this->group = in_array($group, [page::GROUP_CATEGORY, page::GROUP_COURSE], true) ? $group : '';
         $this->holder = !$visitor && $holder;
+        // Host and Room read the lenses, a holder's alone: anybody else's address names their default.
+        $known = in_array($group, page::GROUPS, true);
+        $this->group = $known && ($this->holder || !in_array($group, page::HOLDER_GROUPS, true)) ? $group : '';
     }
 
     /**

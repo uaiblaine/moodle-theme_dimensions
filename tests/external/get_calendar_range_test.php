@@ -334,4 +334,134 @@ final class get_calendar_range_test extends \advanced_testcase {
         $this->assertContains($inalpha, array_column($on['data']['events'], 'id'), 'The control: the setting on.');
         $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $on['data']['added']);
     }
+
+    /**
+     * A teacher who is the sole contact of the course of the Guide world's event in the holder's category.
+     *
+     * @param int $eventid The event.
+     * @return \stdClass The teacher.
+     */
+    private static function teach(int $eventid): \stdClass {
+        global $DB;
+        set_config('coursecontact', (string) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST));
+        $generator = self::getDataGenerator();
+        $teacher = $generator->create_user(['firstname' => 'Tia', 'lastname' => 'Teacher']);
+        $generator->enrol_user($teacher->id, (int) $DB->get_field('event', 'courseid', ['id' => $eventid]), 'editingteacher');
+        return $teacher;
+    }
+
+    /**
+     * The lenses are a holder's alone: a non-holder posting `guide` and a holder not posting it get no `lenses` key at
+     * all, not even an empty block; the holder's Guide answer carries it, with an entry for the event of their category.
+     *
+     * @return void
+     */
+    public function test_only_a_holders_guide_answer_carries_the_lenses(): void {
+        [$manager, $inalpha] = $this->guide_world();
+        $teacher = self::teach($inalpha);
+
+        $this->setUser(self::getDataGenerator()->create_user());
+        $stranger = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($stranger['error'], json_encode($stranger['exception'] ?? null));
+        $this->assertArrayNotHasKey('lenses', $stranger['data']);
+
+        $this->setUser($manager);
+        $own = self::call(self::guide_day());
+        $this->assertFalse($own['error']);
+        $this->assertArrayNotHasKey('lenses', $own['data'], 'Without guide: no block.');
+
+        set_config(\theme_dimensions\local\calendar\page::GUIDE_SETTING, '0', 'theme_dimensions');
+        $off = self::call(self::guide_day(['guide' => true]));
+        $this->assertArrayNotHasKey('lenses', $off['data'], 'The Guide not offered: no block.');
+        set_config(\theme_dimensions\local\calendar\page::GUIDE_SETTING, '1', 'theme_dimensions');
+
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $this->assertArrayHasKey('lenses', $guide['data'], 'The control: the holder\'s Guide.');
+        $entries = array_column($guide['data']['lenses']['items'], null, 'id');
+        $this->assertSame([(int) $teacher->id], $entries[$inalpha]['hosts']);
+        $this->assertSame([['id' => (int) $teacher->id, 'name' => 'Tia Teacher']], $guide['data']['lenses']['hosts']);
+    }
+
+    /**
+     * Lens data is per course: a holder of category A sees the events of their own courses in category B and of an
+     * A course whose own context prohibits the Guide's capability, with no lens entry and no name of their teachers;
+     * the event of their category's course carries its entry (the control).
+     *
+     * @return void
+     */
+    public function test_a_course_without_the_capability_carries_no_lens(): void {
+        global $DB;
+        [$manager, $inalpha, $inbeta, $alpha] = $this->guide_world();
+        self::teach($inalpha);
+        $generator = self::getDataGenerator();
+        $hidden = $generator->create_user(['firstname' => 'Hidden', 'lastname' => 'Hostname']);
+        $betacourse = (int) $DB->get_field('event', 'courseid', ['id' => $inbeta]);
+        $generator->enrol_user($hidden->id, $betacourse, 'editingteacher');
+        $generator->enrol_user($manager->id, $betacourse, 'student');
+        $override = $generator->create_course(['category' => $alpha->id]);
+        $generator->enrol_user($hidden->id, $override->id, 'editingteacher');
+        $generator->enrol_user($manager->id, $override->id, 'student');
+        $inoverride = (int) $generator->create_event([
+            'eventtype' => 'course',
+            'courseid' => $override->id,
+            'timestart' => self::at(3, 10),
+        ])->id;
+        assign_capability(
+            scope::GUIDE_CAPABILITY,
+            CAP_PROHIBIT,
+            (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST),
+            \core\context\course::instance($override->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($manager);
+
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $ids = array_column($guide['data']['events'], 'id');
+        // The force: both events are in the answer, as the holder's own courses.
+        $this->assertContains($inbeta, $ids);
+        $this->assertContains($inoverride, $ids);
+        $entries = array_column($guide['data']['lenses']['items'], null, 'id');
+        $this->assertArrayNotHasKey($inbeta, $entries);
+        $this->assertArrayNotHasKey($inoverride, $entries);
+        $this->assertArrayHasKey($inalpha, $entries, 'The control: the category\'s course.');
+        $json = json_encode($guide['data']['lenses']);
+        $this->assertStringNotContainsString('Hostname', $json);
+        $this->assertNotContains((int) $hidden->id, array_column($guide['data']['lenses']['hosts'], 'id'));
+    }
+
+    /**
+     * A host's name takes the form moodle/site:viewfullnames allows in the host's course: the full form for a holder
+     * with it, the site's short form once the category prohibits it.
+     *
+     * @return void
+     */
+    public function test_viewfullnames_decides_the_hosts_name_form(): void {
+        global $DB;
+        [$manager, $inalpha, , $alpha] = $this->guide_world();
+        $teacher = self::teach($inalpha);
+        set_config('fullnamedisplay', 'firstname');
+        set_config('alternativefullnameformat', 'firstname lastname');
+        $this->setUser($manager);
+
+        $full = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($full['error'], json_encode($full['exception'] ?? null));
+        $this->assertSame([['id' => (int) $teacher->id, 'name' => 'Tia Teacher']], $full['data']['lenses']['hosts']);
+
+        $this->setAdminUser();
+        assign_capability(
+            'moodle/site:viewfullnames',
+            CAP_PROHIBIT,
+            (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST),
+            \core\context\coursecat::instance($alpha->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($manager);
+        $short = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($short['error'], json_encode($short['exception'] ?? null));
+        $this->assertSame([['id' => (int) $teacher->id, 'name' => 'Tia']], $short['data']['lenses']['hosts']);
+    }
 }
