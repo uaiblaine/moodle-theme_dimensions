@@ -58,6 +58,9 @@ final class lenses {
     /** @var int The longest room label, in characters. */
     public const LABEL_MAX = 100;
 
+    /** @var string The fixed prefix of a room key's message, so the site identifier keys no other hash alike. */
+    private const KEY_DOMAIN = 'theme_dimensions|guide-room|';
+
     /** @var string The scheduler's event types: a teacher's and a student's event of a slot, `SSsup:<slotid>`. */
     private const SCHEDULER_EVENT = '/^SS(?:sup|stu):(\d+)$/';
 
@@ -96,6 +99,10 @@ final class lenses {
         $meets = self::rows('googlemeet', $lensed, 'id, course, url, creatoruserid');
         $zooms = self::rows('zoom', $lensed, 'id, course, host_id');
         $slots = self::slots($lensed);
+        $viewable = [
+            'googlemeet' => self::viewable('googlemeet', $lensed),
+            'zoom' => self::viewable('zoom', $lensed),
+        ];
 
         // Who each item names, before any name is read.
         $named = [];
@@ -127,7 +134,7 @@ final class lenses {
             }
 
             $itemrooms = [];
-            foreach (self::item_rooms($item, $meets, $zooms) as [$kind, $value, $label]) {
+            foreach (self::item_rooms($item, $meets, $zooms, $viewable) as [$kind, $value, $label]) {
                 $key = self::key($kind, $value);
                 if (!isset($rooms[$key])) {
                     if ($kind === self::KIND_ZOOM) {
@@ -235,6 +242,46 @@ final class lenses {
     }
 
     /**
+     * The instances of one optional module whose activity the viewer may open: they hold the module's `view`
+     * capability in the activity's own context, so an override at the activity counts.
+     *
+     * Meet's view.php shows the room's link, and mod_zoom's view the meeting, only with
+     * `mod/<module>:view` in the module context; a room's code or an account's name leaves the server on the same
+     * terms. A module being deleted (recycle bin) is no activity.
+     *
+     * @param string $modname The module, its instance table's name.
+     * @param array $items The lensed items.
+     * @return array Instance id => the course id of its activity, for the instances the viewer may view.
+     */
+    private static function viewable(string $modname, array $items): array {
+        global $DB;
+
+        $ids = [];
+        foreach ($items as $item) {
+            if ($item['modulename'] === $modname && $item['instance'] > 0) {
+                $ids[] = (int) $item['instance'];
+            }
+        }
+        if (!$ids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_values(array_unique($ids)), SQL_PARAMS_NAMED, 'view');
+        $params['modname'] = $modname;
+        $sql = "SELECT cm.id, cm.instance, cm.course
+                  FROM {course_modules} cm
+                  JOIN {modules} m ON m.id = cm.module
+                 WHERE m.name = :modname AND cm.deletioninprogress = 0 AND cm.instance {$insql}";
+        $viewable = [];
+        foreach ($DB->get_records_sql($sql, $params) as $cm) {
+            $context = \core\context\module::instance((int) $cm->id, IGNORE_MISSING);
+            if ($context && has_capability('mod/' . $modname . ':view', $context)) {
+                $viewable[(int) $cm->instance] = (int) $cm->course;
+            }
+        }
+        return $viewable;
+    }
+
+    /**
      * The scheduler slots the items' events name, in one statement; none where mod_scheduler is not installed.
      *
      * @param array $items The lensed items.
@@ -316,21 +363,23 @@ final class lenses {
      * @param array $item The item.
      * @param array $meets Meet rows by instance.
      * @param array $zooms Zoom rows by instance.
+     * @param array $viewable Module name => {@see self::viewable()}: a Meet or Zoom room is the item's only where the
+     *     viewer may open its activity.
      * @return array Rows of [kind, the value keyed, the label].
      */
-    private static function item_rooms(array $item, array $meets, array $zooms): array {
+    private static function item_rooms(array $item, array $meets, array $zooms, array $viewable): array {
         $rooms = [];
         $instance = (int) $item['instance'];
         $courseid = (int) $item['courseid'];
         $zoom = $item['modulename'] === 'zoom' ? ($zooms[$instance] ?? null) : null;
-        if ($zoom && (int) $zoom->course === $courseid) {
+        if ($zoom && (int) $zoom->course === $courseid && ($viewable['zoom'][$instance] ?? 0) === $courseid) {
             $hostid = trim((string) $zoom->host_id);
             if ($hostid !== '') {
                 $rooms[] = [self::KIND_ZOOM, $hostid, ''];
             }
         }
         $row = $item['modulename'] === 'googlemeet' ? ($meets[$instance] ?? null) : null;
-        if ($row && (int) $row->course === $courseid) {
+        if ($row && (int) $row->course === $courseid && ($viewable['googlemeet'][$instance] ?? 0) === $courseid) {
             $meet = self::meet((string) $row->url);
             if ($meet) {
                 $rooms[] = [self::KIND_MEET, $meet[0], $meet[1]];
@@ -381,7 +430,8 @@ final class lenses {
      * @return string
      */
     private static function key(string $kind, string $value): string {
-        return $kind . '-' . substr(hash_hmac('sha256', $kind . '|' . $value, get_site_identifier()), 0, 20);
+        $message = self::KEY_DOMAIN . $kind . '|' . $value;
+        return $kind . '-' . substr(hash_hmac('sha256', $message, get_site_identifier()), 0, 20);
     }
 
     /**

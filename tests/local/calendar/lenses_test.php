@@ -178,12 +178,102 @@ final class lenses_test extends \advanced_testcase {
     private function zoom(int $courseid, string $hostid): int {
         global $DB;
         $this->table('zoom', ['course' => 'int', 'meeting_id' => 'int', 'host_id' => 'char', 'name' => 'char']);
-        return (int) $DB->insert_record('zoom', (object) [
+        $instance = (int) $DB->insert_record('zoom', (object) [
             'course' => $courseid,
             'meeting_id' => 123456789,
             'host_id' => $hostid,
             'name' => 'Meeting',
         ]);
+        $this->activity('zoom', $courseid, $instance);
+        return $instance;
+    }
+
+    /**
+     * The course module of an optional module's instance, so the instance has a module context. Where the module is not
+     * installed, its modules row and its `view` capability are stood in for, as its tables are.
+     *
+     * @param string $modname The module.
+     * @param int $courseid The course.
+     * @param int $instance The instance.
+     * @return int The course module id.
+     */
+    private function activity(string $modname, int $courseid, int $instance): int {
+        global $DB;
+        $module = $DB->get_field('modules', 'id', ['name' => $modname]);
+        if (!$module) {
+            $module = $DB->insert_record('modules', (object) ['name' => $modname, 'visible' => 1]);
+        }
+        if (!$DB->record_exists('capabilities', ['name' => "mod/{$modname}:view"])) {
+            $DB->insert_record('capabilities', (object) [
+                'name' => "mod/{$modname}:view",
+                'captype' => 'read',
+                'contextlevel' => CONTEXT_MODULE,
+                'component' => "mod_{$modname}",
+                'riskbitmask' => 0,
+            ]);
+            accesslib_clear_all_caches_for_unit_testing();
+        }
+        return (int) $DB->insert_record('course_modules', (object) [
+            'course' => $courseid,
+            'module' => $module,
+            'instance' => $instance,
+            'section' => 0,
+            'added' => time(),
+        ]);
+    }
+
+    /**
+     * The course module id of an instance the helpers made.
+     *
+     * @param string $modname The module.
+     * @param int $instance The instance.
+     * @return int
+     */
+    private function cmid(string $modname, int $instance): int {
+        global $DB;
+        return (int) $DB->get_field_sql(
+            'SELECT cm.id FROM {course_modules} cm JOIN {modules} m ON m.id = cm.module
+              WHERE m.name = :name AND cm.instance = :instance',
+            ['name' => $modname, 'instance' => $instance],
+            MUST_EXIST
+        );
+    }
+
+    /**
+     * A viewer who is no administrator and holds the Guide: a manager at the site, whose `view` capability of a module
+     * an override can prohibit.
+     *
+     * @return \stdClass
+     */
+    private function guide_viewer(): \stdClass {
+        global $DB;
+        $user = self::getDataGenerator()->create_user();
+        role_assign(
+            (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST),
+            $user->id,
+            \core\context\system::instance()->id
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        return $user;
+    }
+
+    /**
+     * Prohibit a module's `view` capability to the manager role in one activity.
+     *
+     * @param string $modname The module.
+     * @param int $cmid The activity.
+     * @return void
+     */
+    private function prohibit_view(string $modname, int $cmid): void {
+        global $DB;
+        assign_capability(
+            "mod/{$modname}:view",
+            CAP_PROHIBIT,
+            (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST),
+            \core\context\module::instance($cmid)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
     }
 
     /**
@@ -203,13 +293,15 @@ final class lenses_test extends \advanced_testcase {
             'url' => 'char',
             'creatoruserid' => 'int',
         ]);
-        return (int) $DB->insert_record('googlemeet', (object) [
+        $instance = (int) $DB->insert_record('googlemeet', (object) [
             'course' => $courseid,
             'name' => 'Room',
             'originalname' => 'Room',
             'url' => $url,
             'creatoruserid' => $creator,
         ]);
+        $this->activity('googlemeet', $courseid, $instance);
+        return $instance;
     }
 
     /**
@@ -463,6 +555,84 @@ final class lenses_test extends \advanced_testcase {
         $this->assertSame([2], self::entry($lenses, 1)['conflicts'], 'One room taken twice.');
         $this->assertSame(['Tia Teacher'], self::host_names($lenses, 3), 'Another course\'s room names nobody here.');
         $this->assertSame([], self::entry($lenses, 3)['rooms']);
+    }
+
+    /**
+     * A Meet room's code leaves only for a viewer who may open the activity: with `mod/googlemeet:view` prohibited on one
+     * activity that item has no room (no key, no label); the same viewer's other activity, the control, has it.
+     *
+     * @return void
+     */
+    public function test_a_meet_room_needs_the_view_capability_of_its_activity(): void {
+        $this->site();
+        $id = (int) self::course_with([])->id;
+        $closed = $this->meet($id, 'https://meet.google.com/aaa-bbbb-ccc');
+        $open = $this->meet($id, 'https://meet.google.com/ddd-eeee-fff');
+        $meet = ['modulename' => 'googlemeet', 'eventtype' => 'googlemeet_start'];
+        $items = [
+            self::item(1, $id, self::at(3, 10), 3600, $meet + ['instance' => $closed]),
+            self::item(2, $id, self::at(3, 12), 3600, $meet + ['instance' => $open]),
+        ];
+        $viewer = $this->guide_viewer();
+        $this->setUser($viewer);
+        $this->assertTrue(has_capability(scope::GUIDE_CAPABILITY, \core\context\course::instance($id)));
+        $closedcm = $this->cmid('googlemeet', $closed);
+        $this->prohibit_view('googlemeet', $closedcm);
+        $this->assertFalse(has_capability('mod/googlemeet:view', \core\context\module::instance($closedcm)));
+        $this->assertTrue(has_capability('mod/googlemeet:view', \core\context\module::instance($this->cmid('googlemeet', $open))));
+
+        $lenses = lenses::of($items);
+        $this->assertSame([], self::entry($lenses, 1)['rooms'], 'No key for the activity the viewer may not open.');
+        $this->assertCount(1, self::entry($lenses, 2)['rooms'], 'The control: the activity they may open.');
+        $this->assertSame(['ddd-eeee-fff'], array_column($lenses['rooms'], 'label'));
+        $this->assertStringNotContainsString('aaa-bbbb-ccc', json_encode($lenses));
+    }
+
+    /**
+     * A Zoom room's name label is the same: without `mod/zoom:view` in the activity the item contributes no room, and the
+     * cached account's name does not travel; the same viewer's other activity of the same account has the room.
+     *
+     * @return void
+     */
+    public function test_a_zoom_room_needs_the_view_capability_of_its_activity(): void {
+        $this->site();
+        $id = (int) self::course_with([])->id;
+        $hostid = 'KDcuGIm1QgePTO8WbOqwIQ';
+        $closed = $this->zoom($id, $hostid);
+        $open = $this->zoom($id, 'Zx9OtherAccount77');
+        $zoom = ['modulename' => 'zoom', 'eventtype' => 'zoom'];
+        $items = [
+            self::item(1, $id, self::at(3, 10), 3600, $zoom + ['instance' => $closed]),
+            self::item(2, $id, self::at(3, 12), 3600, $zoom + ['instance' => $open]),
+        ];
+        $viewer = $this->guide_viewer();
+        $this->setUser($viewer);
+        $closedcm = $this->cmid('zoom', $closed);
+        $this->prohibit_view('zoom', $closedcm);
+        $this->assertFalse(has_capability('mod/zoom:view', \core\context\module::instance($closedcm)));
+        $this->assertTrue(has_capability('mod/zoom:view', \core\context\module::instance($this->cmid('zoom', $open))));
+
+        $lenses = lenses::of($items);
+        $this->assertSame([], self::entry($lenses, 1)['rooms'], 'No room for the activity the viewer may not open.');
+        $this->assertCount(1, self::entry($lenses, 2)['rooms'], 'The control: the activity they may open.');
+        $this->assertCount(1, $lenses['rooms']);
+        $this->assertSame([], self::entry($lenses, 1)['conflicts']);
+    }
+
+    /**
+     * A room key is a keyed hash under a fixed domain prefix, so the site identifier signs nothing else alike.
+     *
+     * @return void
+     */
+    public function test_a_room_key_carries_its_domain_separator(): void {
+        $this->site();
+        $id = (int) self::course_with([])->id;
+        $lenses = lenses::of([self::item(1, $id, self::at(3, 10), 3600, ['location' => 'Sala 101'])]);
+        $key = $lenses['rooms'][0]['key'];
+        $hash = hash_hmac('sha256', 'theme_dimensions|guide-room|place|sala 101', get_site_identifier());
+        $this->assertSame('place-' . substr($hash, 0, 20), $key);
+        $plain = hash_hmac('sha256', 'place|sala 101', get_site_identifier());
+        $this->assertNotSame('place-' . substr($plain, 0, 20), $key, 'The control: the unseparated message.');
     }
 
     /**

@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **The Guide groups by Host and by Room, and marks schedule conflicts** (2026100680; tier 3: statements over other
+- **The Guide groups by Host and by Room, and marks schedule conflicts** (2026100681; tier 3: statements over other
   plugins' tables and new disclosure of people's names across courses). A holder of `theme/dimensions:viewguide` gets
   two more choices in "Group by": **Host**, a row per person hosting a session and a **No host** row, a session of
   several course contacts in each of their rows marked as shared; and **Room**, a row per Zoom account, Google Meet link
