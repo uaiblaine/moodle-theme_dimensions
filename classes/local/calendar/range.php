@@ -92,6 +92,18 @@ final class range {
     ];
 
     /**
+     * @var string[] The classes whose get_view_url() answers /course/view.php?id= when given no section and no option:
+     * the base class and core's topics, weeks, social and single activity formats. Read again on a core update.
+     */
+    private const CORE_VIEW_URL = [
+        \core_courseformat\base::class,
+        'format_topics',
+        'format_weeks',
+        'format_social',
+        'format_singleactivity',
+    ];
+
+    /**
      * Check an item has exactly the allowlisted keys, in order.
      *
      * @param array $item The item a source built.
@@ -286,6 +298,7 @@ final class range {
         ksort($rows);
         $images = cards::images($rows);
         $participants = self::participants($eventcourseids);
+        $plain = [];
         $courses = [];
         foreach ($rows as $courseid => $row) {
             $context = \core\context\course::instance($courseid);
@@ -296,7 +309,7 @@ final class range {
                 'fullname' => format_string($row->fullname, true, ['context' => $context, 'escape' => false]),
                 'shortname' => format_string($row->shortname, true, ['context' => $context, 'escape' => false]),
                 'categoryid' => isset($categories[$categoryid]) ? $categoryid : 0,
-                'url' => \course_get_url($row)->out(false),
+                'url' => self::view_url($row, $plain),
                 'image' => isset($images[$courseid]) ? $images[$courseid]->out(false) : '',
                 'model' => (int) $facts->model,
                 'modality' => (int) $facts->modality,
@@ -309,6 +322,41 @@ final class range {
             ];
         }
         return $courses;
+    }
+
+    /**
+     * A course's view address, as course_get_url() gives it with no section, without its two reads per course.
+     *
+     * course_get_url() asks the format for the whole course (get_course(): a course read and a format options read)
+     * only to put the id in the address. When the format keeps core's get_view_url() ({@see self::keeps_core_view_url()},
+     * decided once per format) the address is /course/view.php?id= and is built here; any other format goes through
+     * core, so a format that sends its courses elsewhere still does.
+     *
+     * @param \stdClass $row The course row: id and format.
+     * @param bool[] $plain The decisions so far, keyed by the row's format; filled here.
+     * @return string
+     */
+    private static function view_url(\stdClass $row, array &$plain): string {
+        $format = (string) $row->format;
+        if (!array_key_exists($format, $plain)) {
+            $plain[$format] = self::keeps_core_view_url(get_class(\course_get_format($row)));
+        }
+        $url = $plain[$format] ? new \moodle_url('/course/view.php', ['id' => (int) $row->id]) : \course_get_url($row);
+        return $url->out(false);
+    }
+
+    /**
+     * Whether a format's get_view_url() is one of core's, which with no section answer /course/view.php?id=.
+     *
+     * Read from the class that declares the method, so a format extending topics or weeks without its own
+     * get_view_url() counts as core's, and one declaring it does not, whatever it extends.
+     *
+     * @param string $formatclass The format's class, as course_get_format() instantiates it.
+     * @return bool
+     */
+    public static function keeps_core_view_url(string $formatclass): bool {
+        $declarer = (new \ReflectionMethod($formatclass, 'get_view_url'))->getDeclaringClass()->getName();
+        return in_array($declarer, self::CORE_VIEW_URL, true);
     }
 
     /**

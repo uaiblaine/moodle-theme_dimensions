@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The calendar's course list reads two statements fewer per course** (no version change; tier 2: PHP that reaches no
+  SQL of its own). Each course's address in the range service's `courses` was `course_get_url()`, which reads the whole
+  course and its format options to put the id in the address: 2,000 statements for the Guide's 1,000 added courses.
+  The address is now built by the theme for a format whose `get_view_url()` is core's (the base class, topics, weeks,
+  social, single activity, or a format extending one without its own), the same `/course/view.php?id=` core gives; a
+  format declaring its own `get_view_url()` still goes through core.
+
 - **The calendar's Guide shows a manager every course of their category** (2026100676; tier 3: a new capability, a
   new read and two new parameters of a web service). The new capability `theme/dimensions:viewguide`, given to the
   manager archetype at the category level, adds to the Guide view, and to no other view, the course and activity events
