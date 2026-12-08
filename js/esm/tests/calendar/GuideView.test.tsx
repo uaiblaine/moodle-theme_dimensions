@@ -334,8 +334,16 @@ describe('the legend and the rooms', () => {
             STRINGS.calendar_guidelegendstuck,
             STRINGS.calendar_guidelegenddeadline,
             STRINGS.calendar_guidelegendnow,
+            STRINGS.calendar_guidelegendlive,
         ]);
         expect(legend.querySelector('.dim-cal__guidelegendmark--stuck')).not.toBeNull();
+        expect(legend.querySelector('.dim-cal__guidelegendmark--alert')).toBeNull();
+        document.body.replaceChildren();
+        // A holder of the Guide's capability is also told what the alert's mark means.
+        const held = await mount(guided(ITEMS, {guide: {offered: true, group: '', zoom: '', holder: true}}));
+        const heldlegend = held.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        expect(heldlegend.querySelector('.dim-cal__guidelegendmark--alert')).not.toBeNull();
+        expect(heldlegend.textContent).toContain(STRINGS.calendar_guidelegendalert);
         document.body.replaceChildren();
         const empty = await mount(guided([]));
         expect(empty.querySelector('[data-region="dim-cal-guidelegend"]')).toBeNull();

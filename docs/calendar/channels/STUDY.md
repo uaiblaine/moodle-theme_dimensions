@@ -539,3 +539,128 @@ enrolled in reaches any view today.
   `viewhiddencourses`; a teacher without the capability gets their own scope; the Month view and iCal of the same
   manager do not change; the cap. Gate: tier 3 matrix with Behat, `security-diff-read`, and an MDL Shield review on the
   owner's word.
+
+## 14. G3 plan (2026-12-08)
+
+The owner said "advance to the next stages". Code read on 2026-12-08 (branch `calendar-g3` from main 29a61b4e,
+2026100678). G3 is tier 3: a new web service, a new MUC definition, SQL over other plugins' tables.
+
+### 14.1 Owner decisions (2026-12-08)
+
+1. **Google Meet** counts as live when somebody entered (`\mod_googlemeet\event\room_entered`) in the last 10 minutes,
+   inside a session's span. The popover says "people entered", never "the meeting is running". Zoom stays
+   "scheduled now", with "Zoom does not report whether it started".
+2. **The participant count** goes only to a viewer holding `moodle/course:viewparticipants` in the course. Everybody
+   else who sees the item gets the state without a number.
+3. **Off schedule**: occupied permanent Jitsi rooms (no `timeopen`, no `timeclose`) in G3, from the database. Permanent
+   BBB rooms wait for a stage of their own: they would need `getMeetings` on the BBB server, which core does not wrap.
+4. **Alerts**: only "should be live and is not", only for holders of `theme/dimensions:viewguide` in the course's
+   context. It fires when the span started at least 10 minutes ago, the provider gives evidence and says nothing runs.
+   "Running past its end" and "live and empty" are not in G3. Conflicts are G4.
+
+### 14.2 Evidence per provider (what the code offers)
+
+| Provider | Evidence | Read | Count |
+|---|---|---|---|
+| BBB | `\mod_bigbluebuttonbn\meeting::get_meeting_info_for_instance()`; `statusrunning`, `totalusercount` | through BBB's own application cache (`meetings_cache`, fresh for `waitformoderator_cache_ttl`, 60 s), so the theme never builds a BBB API call and BBB's secret stays in BBB | participants |
+| Jitsi | `{jitsi_presence}` rows with `timemodified > now - 90`, mirroring `mod_jitsi\local\presence::count()` (the 90 s is a literal there and in `view.php`) | one query; "since" is the earliest `timecreated` of the fresh rows | browsers present |
+| Google Meet | `room_entered` rows in `{logstore_standard_log}` for the cm, at or after max(session start - 30 min, now - 10 min) | one query, only when the standard log store is enabled, otherwise "unknown" | distinct people who entered |
+| Quiz | `{quiz_attempts}` with `state IN ('inprogress', 'overdue')` and `preview = 0` (core's own predicate, `mod/quiz/locallib.php`) | one count | attempts in progress |
+| Zoom, attendance, scheduler, other | none | nothing is asked | none |
+
+A provider whose tables are missing answers "unknown", never an error. `rooms::readable()` is the existing check;
+googlemeet gets the same check.
+
+### 14.3 Server
+
+- **`classes/local/calendar/live.php`** holds one adapter per provider behind one interface: `facts(array $cms): array`
+  maps a cm to `{running: ?bool, count: ?int, since: ?int}`. `null` means "no evidence".
+- **Cache `livestatus`**: application mode, simple keys and data, no store TTL. The key is `<provider>_<instance>[_<group>]`
+  and the value `{running, count, since, at}`. An entry is fresh while `now - at < 60`, so many managers watching one
+  category pay one read per meeting per minute, on any node. The cache holds provider facts only. Who may see them is
+  decided on every request, never cached. There is a `cachedef_livestatus` string in en and pt_br.
+- **The schedule comes from the server.** BBB and Jitsi use `rooms::windows()`, Meet uses the current
+  `{googlemeet_events}` session (`room_entry::current_session()` logic, early window 30 min), quiz uses `timeopen` and
+  `timeclose`. The client never posts a span.
+- **BBB groups.** A group-mode BBB runs one meeting per group. The service asks group 0 and the course module's
+  groups, up to 20. Above that the answer is "unknown" and there is no alert. The count of a separate-groups BBB goes
+  only to holders of `moodle/site:accessallgroups`.
+- **WS `theme_dimensions_get_guide_live`**: read, ajax, `readonlysession`, login required.
+  - Parameters: `cmids` (int list, at most 50: 51 is refused before any read) and the range's scope filters
+    (`categoryid`, `recursive`, `courseid`, `all`).
+  - Order of checks: `validate_parameters`, `require_login(null, false)`, guest refused, `page::guide_offered()`, the
+    cap, then per cmid:
+    1. the course is in the viewer's Guide scope (one predicate shared with the range service: the default courses, or
+       `scope::eligible()` for a holder);
+    2. `get_course_and_cm_from_cmid` with `$cm->uservisible`;
+    3. a provider the service knows.
+    A cmid that fails any of these is left out of the answer, exactly as a missing one is.
+  - Returns, as an allowlist:
+    - `items[]`: `{cmid, state: live|idle|unknown, evidence: server|presence|entries|attempts, since?, count?, alert?}`;
+    - `unscheduled[]`: `{cmid, courseid, name, since, count?}`;
+    - `now`.
+  - `count` is present only with `moodle/course:viewparticipants` in that course; `alert` (`shouldbelive`) only for
+    holders of the Guide capability there.
+- **Unscheduled Jitsi.** One query over the scope's courses: `{jitsi}` with `timeopen = 0 AND timeclose = 0` joined to
+  fresh `{jitsi_presence}` and grouped by instance. Each row is then shown only after `uservisible`. Its tokens,
+  `guestname` and `sessionhash` never leave the server.
+
+### 14.4 Client
+
+- `live.ts` has a pure `merge(item, fact, now)` that turns the clock's `ended | now | later` into
+  `later | scheduled | live | shouldbelive | ended`. "Live" comes from the fact alone, never from the clock.
+- GuideView polls `theme_dimensions_get_guide_live` every 60 s while the tab is visible. It asks only for items on
+  screen whose span touches now (start <= now < end, or an open room). There is at most one request in flight, with
+  nothing to ask there is no request, and a failure keeps the last answer and marks it stale after 3 minutes.
+- **Look**: live is filled with a live mark (motion only under `prefers-reduced-motion: no-preference`). Should be
+  live gets an alert mark plus a count in the row's meta line. An "Off schedule" lane sits at the top of its course's
+  row. The legend gains Live and, for holders, Should be live.
+- **The popover** says:
+  - BBB: "Live since 14:02 · 12 participants";
+  - Jitsi: "12 people present";
+  - Meet: "8 people entered in the last 10 min";
+  - quiz: "5 attempts in progress";
+  - Zoom: "Zoom does not report whether it started".
+- **Accessibility**: each bar's accessible name carries its state. A polite live region on the toolbar announces
+  "Now 16:19, 3 live" only when the count changes.
+- UI through the fleet Design System (status label, badge, legend).
+
+### 14.5 Tests and gate
+
+- **Refusal tests first.** The service must refuse or omit for:
+  - no login, guest, a disabled Guide, and 51 cmids;
+  - a cmid of a course outside the scope, a hidden cm and a missing cm, which all give the same answer;
+  - a viewer without `viewparticipants` (no count), a non-holder (no alert), and separate groups without
+    `accessallgroups` (no count).
+  - A test also checks that the Jitsi tokens and `sessionhash` never appear in the JSON.
+- **Per adapter**: generator data for Jitsi presence, quiz attempts and Meet log rows, freshness at 89 and 91 s, and
+  a cache hit within 60 s with a miss after it. BBB runs through core's BBB mock server where `mdl ci` has it, and
+  skips otherwise. The BBB adapter's mapping is unit-tested on the info object.
+- **Jest**: `merge()` over every state pair; the poller's in-flight, visibility and stale rules.
+- **Gate**: tier 3, `mdl ci --matrix --behat` split one leg per host. A Behat smoke test covers a live Jitsi room
+  (presence row) showing Live on the Guide.
+
+### 14.6 Not in G3
+
+Permanent BBB rooms; "running past its end"; "live and empty"; conflicts (G4); the Meet API (M2); a Zoom webhook (G5,
+on the owner's word).
+
+### 14.7 Security read 2026-12-08
+
+A read of the G3 diff found three costs and a conflation, fixed in the same stage:
+
+- **Unscheduled rooms**: the cached rows (at most 500) are grouped by course and the scan is cut at
+  `live::UNSCHEDULED_SCAN` (200) rows; each course is decided once per request (`$memo['course']`, shared with the
+  cm pass) and its modinfo built once. Below the cap the answer is the same as before.
+- **Stampede and fan-out**: a cache miss is read under a core lock per key (`theme_dimensions_live`, 2 s wait, 0 for the
+  rest of the batch after one miss), the cache read again once held; a key whose lock is not obtained is no evidence for
+  that request. A provider that costs a network call per key is read for at most `live::REMOTE_BUDGET` keys per request
+  (BigBlueButton: 20, one room's worth against a possible 21 x 50); keys beyond are no evidence now and stored nowhere,
+  so the next poll reads them.
+- **BigBlueButton unreachable read as idle**: core's `meeting::get_meeting_info_for_instance()` returns an empty info
+  for any `bigbluebutton_exception` (a FAILED reply) and caches it, which reads as "not running". The adapter now asks
+  `bigbluebutton_proxy::get_meeting_info()` itself: `running` is read from the answer, only the `notFound` reply is
+  idle, and every other failure (unreachable and checksum refusals throw `server_not_available_exception`, other
+  FAILED replies throw `bigbluebutton_exception`) is no evidence, so no alert.
+- **Decision (owner rule)**: under separate groups the course module's state and `since` are the union of its groups'
+  meetings (live when any runs), while the count stays gated by `moodle/site:accessallgroups`.

@@ -123,6 +123,15 @@ $definitions = [
         'simplekeys' => true,
         'simpledata' => true,
     ],
+    // The Guide's live status (local\calendar\live): what a provider reported of one meeting, room, session or quiz
+    // (running, a count, a start) and the instant it was read, keyed by provider, instance and group; and the site's
+    // occupied Jitsi rooms with no schedule. Facts only, the same for everybody: who may see them is decided per request.
+    // Fresh for live::FRESH seconds by the stored stamp, so every node reads one provider at most once a minute.
+    'livestatus' => [
+        'mode' => \core_cache\store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => true,
+    ],
     // The public calendar's two halves (local\calendar\publiccache::half()): what a visitor is shown, the same for
     // everybody, keyed by the half, its token, the language and the window. A bump of a token makes the entries under
     // the old one unreachable and purges them.

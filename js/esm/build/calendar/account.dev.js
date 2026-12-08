@@ -12,7 +12,9 @@ const RANGE_METHOD = "theme_dimensions_get_calendar_range";
 const REMEMBER_METHOD = "theme_dimensions_remember_calendar_state";
 const TRAILS_METHOD = "theme_dimensions_get_calendar_trails";
 const ROOM_METHOD = "theme_dimensions_get_guide_room";
+const LIVE_METHOD = "theme_dimensions_get_guide_live";
 export {
+  LIVE_METHOD,
   RANGE_METHOD,
   REMEMBER_METHOD,
   ROOM_METHOD,

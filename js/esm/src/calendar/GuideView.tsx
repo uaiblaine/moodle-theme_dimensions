@@ -38,7 +38,15 @@
  *   its paints (`onLeft`, from the measure it took) and this view takes once per animation frame, only on a day with
  *   rooms: a mark whose opening scrolled out stands dashed after the names. A pointer (not a finger) or the focus
  *   resting on a mark for INTENT_DELAY tells the page (`onRoomIntent`), which asks for the room's access data.
- * - A legend under the grid names its marks: a bar, an open room, one opened before the hours in view, a deadline, now.
+ * - A legend under the grid names its marks: a bar, an open room, one opened before the hours in view, a deadline, now,
+ *   live and, for a holder of the Guide's capability, should be live.
+ * - On today the live status (live.ts) is asked every minute while the page is seen, for the items drawn that the clock
+ *   has on now (`liveAsk`, the page's; none, no request): an item is drawn live only from its provider's fact, should be
+ *   live only from the server's alert (live.ts merge()), with a count of those in its row's meta. The occupied rooms
+ *   with no schedule stand in an "Off schedule" lane at the top of their course's row, or of a row of their own when the
+ *   course has none that day. A polite live region says "Now 16:19, 3 live" when the number of live items changes; an
+ *   answer three minutes old after a failure is no longer applied, and a line says since when. The page is told every
+ *   state (`onLive`), for the popover's line.
  *
  * - The axis names the time every labelStep() units, from the hour up as short whole hours; the half hours between
  *   are unnamed ticks. A pointer (not a finger) over the hours draws a ruler: a hairline down the rows and a pill on the
@@ -60,6 +68,8 @@
 import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent, MutableRefObject, PointerEvent, ReactNode} from 'react';
 import {keyLabel} from './EventTypes';
+import {NO_LIVE, Poller, announcement, asked, factsOf, merge, watched} from './live';
+import type {LiveAnswer, LiveFact, LiveState, OffRoom, Shown} from './live';
 import {follow} from './stick';
 import {
     DEFAULT_FRAME,
@@ -83,6 +93,7 @@ import {
     moveInGuide,
     nowMinutes,
     boxOf,
+    cmidOf,
     openingUnit,
     roomMarks,
     rowsOf,
@@ -95,7 +106,7 @@ import type {GuideCursor, GuideNav, GuideZoom, Grouping, Moment, RoomMark, Row, 
 import type {Placed} from './layout';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
-import {itemHref} from './model';
+import {itemHref, safeHref} from './model';
 import type {Added, Item} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
@@ -122,6 +133,9 @@ type GuideViewProps = {
     onLoadAll?: () => void,
     onWidth: (width: number) => void,
     onRoomIntent?: (item: Item) => void,
+    holder?: boolean,
+    liveAsk?: (cmids: number[]) => Promise<LiveAnswer>,
+    onLive?: (state: LiveState) => void,
 };
 
 /** The scroller's position as this view last took it, and who draws by it: the rows' room lanes. */
@@ -234,20 +248,29 @@ const spanLabel = (slot: Slot, look: Look): string => (slot.kind === 'room'
     : whenOf(slot.entry.item, look));
 
 /**
- * An item's classes: its kind, its state, its key, and whether it is its row's ground, too narrow for its title (a
- * room's mark has none) or a room's mark standing after the names.
+ * An item's classes: its kind, its state, live or should be live, its key, and whether it is its row's ground, too
+ * narrow for its title (a room's mark has none) or a room's mark standing after the names.
  *
  * @param {object} slot The item.
  * @param {object} moment Its state.
  * @param {boolean} ground Whether it is its row's ground.
  * @param {boolean} titled Whether it draws its title.
  * @param {object|null} mark A room's place, or null.
+ * @param {string|null} shown Its live state (live.ts merge()), null for an item the live service does not read.
  * @returns {string}
  */
-const itemClass = (slot: Slot, moment: Moment, ground: boolean, titled: boolean, mark: RoomMark | null): string => [
+const itemClass = (
+    slot: Slot,
+    moment: Moment,
+    ground: boolean,
+    titled: boolean,
+    mark: RoomMark | null,
+    shown: Shown | null = null,
+): string => [
     'dim-cal__guideitem',
     `dim-cal__guideitem--${slot.kind}`,
     `dim-cal__guideitem--${moment.state}`,
+    ...(shown === 'live' || shown === 'shouldbelive' ? [`dim-cal__guideitem--${shown}`] : []),
     keyClass(slot.entry.item),
     ...(ground ? ['dim-cal__guideitem--ground'] : []),
     ...(titled || slot.kind === 'room' ? [] : ['dim-cal__guideitem--bare']),
@@ -262,6 +285,33 @@ const itemClass = (slot: Slot, moment: Moment, ground: boolean, titled: boolean,
  */
 const markStyle = (mark: RoomMark | null): Record<string, string> =>
     (mark ? {'--dim-cal-guide-x': `${(mark.x - LABEL_PX).toFixed(1)}px`} : {});
+
+/**
+ * An item's live state on the Guide: live.ts merge() for an item the live service reads, null for any other.
+ *
+ * @param {object} slot The item.
+ * @param {Map} facts The facts by course module.
+ * @param {number} now The instant.
+ * @returns {string|null}
+ */
+const shownOf = (slot: Slot, facts: Map<number, LiveFact>, now: number): Shown | null => {
+    const it = slot.entry.item;
+    return watched(it) ? merge(it, facts.get(cmidOf(it)), now, slot.kind === 'room') : null;
+};
+
+/**
+ * What an occupied room with no schedule says of who is in it: the browsers present where the viewer was told the count.
+ *
+ * @param {object} room The room.
+ * @param {object} strings The page's strings.
+ * @returns {string}
+ */
+const presentOf = (room: OffRoom, strings: Strings): string => {
+    if (typeof room.count !== 'number') {
+        return strings.calendar_guidepresentsome;
+    }
+    return room.count === 1 ? strings.calendar_guidepresent_one : fill(strings.calendar_guidepresent_many, room.count);
+};
 
 /** What the grouping menu is handed. */
 type GroupMenuProps = {strings: Strings, group: Grouping, onGroup: (group: Grouping) => void};
@@ -416,6 +466,7 @@ const GroupMenu = ({strings, group, onGroup}: GroupMenuProps) => {
  */
 const GuideView = ({
     look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, added, all, onLoadAll, onWidth, onRoomIntent,
+    holder, liveAsk, onLive,
 }: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -444,6 +495,17 @@ const GuideView = ({
     const hover = useRef<Hover>({x: null, frame: 0, unit: 0, language: undefined});
     // The held heads, bound to the grid they were started on.
     const held = useRef<{grid: HTMLElement; bound: ReturnType<typeof follow>} | null>(null);
+    // The live status: the poller, what it holds, the page's asker and listener as last handed, and what the live region
+    // last said (null before the first answer).
+    const poller = useRef<Poller | null>(null);
+    const [live, setLive] = useState<LiveState>(NO_LIVE);
+    const asker = useRef<typeof liveAsk>(liveAsk);
+    asker.current = liveAsk;
+    const listener = useRef<typeof onLive>(onLive);
+    listener.current = onLive;
+    const told = useRef<number | null>(null);
+    const [voice, setVoice] = useState<string>('');
+    const asks = Boolean(liveAsk);
 
     // A frame booked and an intent waiting die with the view.
     useEffect(() => () => {
@@ -517,6 +579,45 @@ const GuideView = ({
 
     // Another day: the keyboard starts again from its first item.
     useEffect(() => setCursor(null), [iso]);
+
+    // The live status's poller lives with the view while the page asks, and asks again when the page is seen again.
+    useEffect(() => {
+        if (!asks) {
+            return undefined;
+        }
+        /**
+         * Ask the page's service, the latest asker given.
+         *
+         * @param {Array} cmids The course modules.
+         * @returns {Promise}
+         */
+        const ask = (cmids: number[]): Promise<LiveAnswer> =>
+            (asker.current ? asker.current(cmids) : Promise.reject(new Error('No asker')));
+        /**
+         * Hold the state told, and tell the page.
+         *
+         * @param {object} state The live status.
+         * @returns {void}
+         */
+        const hold = (state: LiveState): void => {
+            setLive(state);
+            listener.current?.(state);
+        };
+        const one = new Poller({ask: ask, onChange: hold});
+        poller.current = one;
+        /**
+         * The page is seen again: ask at once.
+         *
+         * @returns {void}
+         */
+        const seen = (): void => one.tick();
+        document.addEventListener('visibilitychange', seen);
+        return () => {
+            document.removeEventListener('visibilitychange', seen);
+            one.stop();
+            poller.current = null;
+        };
+    }, [asks]);
 
     const unit = unitPx(frame, nav.zoom);
     const input = {
@@ -665,6 +766,20 @@ const GuideView = ({
             }
         });
     });
+    // The live status of the items drawn: what to ask, the facts (none while stale), the rooms with no schedule by
+    // course, the courses of those that have a row, and how many are live.
+    const facts = factsOf(live);
+    const cmids = asked(drawn.flatMap((entry) => entry.stops.map((slot) => ({item: slot.entry.item, room: slot.kind === 'room'}))),
+        clock);
+    const askkey = cmids.join(',');
+    const offs = new Map<number, OffRoom[]>();
+    (live.answer && !live.stale ? live.answer.unscheduled : []).forEach((room) => {
+        offs.set(room.courseid, [...(offs.get(room.courseid) || []), room]);
+    });
+    const rowed = new Set(drawn.map((entry) => entry.row.id));
+    const homeless = [...offs.entries()].filter(([courseid]) => !rowed.has(`course:${courseid}`)).flatMap(([, rooms]) => rooms);
+    const livecount = [...facts.values()].filter((fact) => fact.state === 'live').length
+        + (live.answer && !live.stale ? live.answer.unscheduled.length : 0);
     const stops = drawn.map((entry) => entry.stops.map((slot) => slot.from));
     const firststop = drawn.find((entry) => entry.stops.length > 0);
     // The Tab stop: the keyboard's place while it is still drawn, else the first item.
@@ -672,6 +787,22 @@ const GuideView = ({
     if (cursor && stops[cursor.row] && cursor.index < stops[cursor.row].length) {
         active = cursor;
     }
+
+    // The set asked follows the items on now; only today asks.
+    useEffect(() => {
+        poller.current?.set(cmids, iso === today);
+    }, [askkey, iso, today, asks]);
+
+    // The live region speaks when the number of live items changes, never for the first answer's nothing.
+    useEffect(() => {
+        if (!live.answer || live.stale || told.current === livecount) {
+            return;
+        }
+        if (told.current !== null || livecount > 0) {
+            setVoice(announcement(livecount, clock, strings, look.zone));
+        }
+        told.current = livecount;
+    }, [livecount, live]);
 
     /**
      * Scroll to now, half an hour of it before the start of the view, on today.
@@ -721,6 +852,61 @@ const GuideView = ({
     };
 
     /**
+     * What an item's name says of its state: live and should be live from the live status, else the clock's.
+     *
+     * @param {object} moment The clock's state.
+     * @param {string|null} shown The live state, or null.
+     * @returns {string}
+     */
+    const stateLabel = (moment: Moment, shown: Shown | null): string => {
+        if (shown === 'live') {
+            return strings.calendar_guidelive;
+        }
+        return shown === 'shouldbelive' ? strings.calendar_guideshouldbelive : momentLabel(moment, strings);
+    };
+
+    /**
+     * The "Off schedule" lane: the rooms in a band of the row, each a link to its page with who is in it.
+     *
+     * @param {Array} rooms The rooms.
+     * @param {number} band The band it stands in.
+     * @param {boolean} named Whether each room also names its course (the lane of the row of its own).
+     * @returns {object}
+     */
+    const offLane = (rooms: OffRoom[], band: number, named: boolean) => (
+        <div
+            className="dim-cal__guideoff"
+            data-region="dim-cal-guideoff"
+            style={{'--dim-cal-guide-band': String(band)} as CSSProperties}
+        >
+            <span className="dim-cal__guideoffinner">
+                <span className="dim-cal__guideofflabel" aria-hidden="true">{strings.calendar_guideoffschedule}</span>
+                {rooms.map((room) => (
+                    <a
+                        key={room.cmid}
+                        className="dim-cal__guideoffroom"
+                        href={safeHref(room.url, look.home)}
+                        data-cmid={room.cmid}
+                        aria-label={fill(strings.calendar_guideoffroom, {
+                            name: room.name,
+                            course: room.coursename,
+                            state: presentOf(room, strings),
+                        })}
+                    >
+                        <span className="dim-cal__guidelivemark" aria-hidden="true"></span>
+                        <span className="dim-cal__guideoffname" aria-hidden="true">
+                            {named ? `${room.coursename} · ${room.name}` : room.name}
+                        </span>
+                        {typeof room.count === 'number' ? (
+                            <span className="dim-cal__guideoffcount" aria-hidden="true">{room.count}</span>
+                        ) : null}
+                    </a>
+                ))}
+            </span>
+        </div>
+    );
+
+    /**
      * One item of a row: a bar, a point, a band or a room's mark, a link that opens the popover. A room's mark stands
      * where its lane placed it, dashed when its opening is out of view, and tells its intent.
      *
@@ -733,6 +919,7 @@ const GuideView = ({
     const item = (entry: Drawn, slot: Slot, index: number, mark: RoomMark | null = null) => {
         const it = slot.entry.item;
         const moment = slotMomentOf(slot, clock);
+        const shown = shownOf(slot, facts, clock);
         const box = boxOf(slot, unit);
         const ground = slot === entry.row.ground;
         const room = slot.kind === 'room';
@@ -741,7 +928,7 @@ const GuideView = ({
             name: it.name,
             row: entry.row.name,
             span: spanLabel(slot, look),
-            state: momentLabel(moment, strings),
+            state: stateLabel(moment, shown),
         });
         const stop = active !== null && active.row === entry.at && active.index === index;
         const style = {
@@ -774,7 +961,7 @@ const GuideView = ({
         return (
             <a
                 key={`${it.source}-${it.id}`}
-                className={itemClass(slot, moment, ground, titled, mark)}
+                className={itemClass(slot, moment, ground, titled, mark, shown)}
                 href={itemHref(it, look.courses, look.home)}
                 style={style}
                 tabIndex={stop ? 0 : -1}
@@ -784,6 +971,7 @@ const GuideView = ({
                 data-source={it.source}
                 data-id={it.id}
                 data-state={moment.state}
+                data-live={shown === 'live' || shown === 'shouldbelive' ? shown : undefined}
                 data-guide-row={entry.at}
                 data-guide-index={index}
                 onFocus={() => {
@@ -795,6 +983,10 @@ const GuideView = ({
                 {...intents}
             >
                 {room ? <i className="fa fa-video dim-cal__guideroomicon" aria-hidden="true"></i> : null}
+                {shown === 'live' ? <span className="dim-cal__guidelivemark" aria-hidden="true"></span> : null}
+                {shown === 'shouldbelive' ? (
+                    <i className="fa fa-triangle-exclamation dim-cal__guidealertmark" aria-hidden="true"></i>
+                ) : null}
                 {slot.kind === 'point' ? <span className="dim-cal__guidediamond" aria-hidden="true"></span> : null}
                 {titled ? (
                     <span className="dim-cal__guidetitle" aria-hidden="true">
@@ -815,11 +1007,16 @@ const GuideView = ({
      * @returns {object}
      */
     const row = (entry: Drawn, section: Section | null) => {
+        const rooms = offs.get(Number(entry.row.id.slice('course:'.length))) || [];
+        const own = entry.row.id.startsWith('course:') && rooms.length > 0;
         const bands = entry.row.bands.length + (entry.row.ground ? 1 : 0);
+        const alerts = entry.stops.filter((slot) => shownOf(slot, facts, clock) === 'shouldbelive').length;
         const meta = [
             ...entry.row.keys.map((key) => keyLabel(strings, key)),
             ...(entry.row.count > 0 ? [entry.row.count === 1 ? strings.calendar_guidecount_one
                 : fill(strings.calendar_guidecount_many, entry.row.count)] : []),
+            ...(alerts > 0 ? [alerts === 1 ? strings.calendar_guidealerts_one : fill(strings.calendar_guidealerts_many, alerts)]
+                : []),
         ].join(' · ');
         const open = section ? !folded.includes(section.id) : true;
         const roomstops: RoomStop[] = entry.stops.map((slot, index) => ({slot: slot, index: index}))
@@ -832,7 +1029,10 @@ const GuideView = ({
                 data-region="dim-cal-guiderow"
                 data-row={entry.row.id}
                 data-stick={section ? 'section' : undefined}
-                style={{'--dim-cal-guide-lanes': String(entry.row.lanes), '--dim-cal-guide-bands': String(bands)} as CSSProperties}
+                style={{
+                    '--dim-cal-guide-lanes': String(entry.row.lanes),
+                    '--dim-cal-guide-bands': String(bands + (own ? 1 : 0)),
+                } as CSSProperties}
             >
                 <div role="rowheader" className="dim-cal__guidelabel">
                     {section && section.rows.length > 0 ? (
@@ -855,6 +1055,7 @@ const GuideView = ({
                     </span>
                 </div>
                 <div role="gridcell" className="dim-cal__guidetrack">
+                    {own ? offLane(rooms, bands, false) : null}
                     {entry.stops.map((slot, index) => (slot.kind === 'room' ? null : item(entry, slot, index)))}
                     {roomstops.length ? (
                         <RoomLane
@@ -933,6 +1134,24 @@ const GuideView = ({
                         </div>
                     </div>
                 </div>
+                {homeless.length ? (
+                    <div role="rowgroup">
+                        <div
+                            role="row"
+                            className="dim-cal__guiderow"
+                            data-region="dim-cal-guiderow"
+                            data-row="offschedule"
+                            style={{'--dim-cal-guide-lanes': '0', '--dim-cal-guide-bands': '1'} as CSSProperties}
+                        >
+                            <div role="rowheader" className="dim-cal__guidelabel">
+                                <span className="dim-cal__guidelabeltext">
+                                    <span className="dim-cal__guiderowname">{strings.calendar_guideoffschedule}</span>
+                                </span>
+                            </div>
+                            <div role="gridcell" className="dim-cal__guidetrack">{offLane(homeless, 0, true)}</div>
+                        </div>
+                    </div>
+                ) : null}
                 {sections.map((section) => {
                     const head = nav.group === 'category'
                         ? placedrows.get(`${section.id}|${section.head ? section.head.id : `head:${section.id}`}`) : undefined;
@@ -995,6 +1214,20 @@ const GuideView = ({
                 <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--now" aria-hidden="true"></span>
                 {strings.calendar_guidelegendnow}
             </li>
+            <li className="dim-cal__guidelegenditem">
+                <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--live" aria-hidden="true">
+                    <span className="dim-cal__guidelivemark"></span>
+                </span>
+                {strings.calendar_guidelegendlive}
+            </li>
+            {holder ? (
+                <li className="dim-cal__guidelegenditem">
+                    <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--alert" aria-hidden="true">
+                        <i className="fa fa-triangle-exclamation"></i>
+                    </span>
+                    {strings.calendar_guidelegendalert}
+                </li>
+            ) : null}
         </ul>
     );
 
@@ -1022,6 +1255,7 @@ const GuideView = ({
                     ))}
                 </div>
                 <span className="dim-cal__spacer"></span>
+                <span className="visually-hidden" aria-live="polite" data-region="dim-cal-guidelive">{voice}</span>
                 <button
                     type="button"
                     className="btn btn-secondary dim-cal__guidestep"
@@ -1067,7 +1301,12 @@ const GuideView = ({
                     ) : null}
                 </p>
             ) : null}
-            {drawn.some((entry) => entry.stops.length > 0) ? (
+            {live.stale && live.answer ? (
+                <p className="dim-cal__guidenote" data-region="dim-cal-guidestale">
+                    {fill(strings.calendar_guidelivestale, look.zone.time(live.answer.now))}
+                </p>
+            ) : null}
+            {drawn.some((entry) => entry.stops.length > 0) || homeless.length > 0 ? (
                 <>
                     {grid()}
                     {legend()}

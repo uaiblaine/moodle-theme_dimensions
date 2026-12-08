@@ -19,12 +19,12 @@
  *
  * The account services (the category rows, the card details, the course dialogue, the wishlist toggle, the remembered
  * category state, the drawer summary, the plan cards, the calendar range, the calendar trails, the remembered calendar
- * state, the Guide's room, focus mode and the flavour choice) are loginrequired and ajax, with no capability of their
- * own: every refusal is decided inside the function. Those that only read declare readonlysession; the writers keep a
- * writable session, and the remembered states write the reader's own preference and nothing else. The drawer summary
- * answers about the session's own user only. The plan cards repeat core's access rule for the learning plans page before
- * building. The calendar range and the Guide's room give their order of checks in their class docblocks. Focus mode
- * records a switch made in place, in the session alone.
+ * state, the Guide's room and live status, focus mode and the flavour choice) are loginrequired and ajax, with no
+ * capability of their own: every refusal is decided inside the function. Those that only read declare readonlysession;
+ * the writers keep a writable session, and the remembered states write the reader's own preference and nothing else. The
+ * drawer summary answers about the session's own user only. The plan cards repeat core's access rule for the learning
+ * plans page before building. The calendar range, the Guide's room and its live status give their order of checks in
+ * their class docblocks. Focus mode records a switch made in place, in the session alone.
  *
  * The visitor service get_public_category_rows answers over lib/ajax/service-nologin.php and so is not
  * loginrequired: it serves only the public categories' listing, refuses every logged-in session, and stays closed until
@@ -149,6 +149,16 @@ $functions = [
         'classname' => 'theme_dimensions\external\get_guide_room',
         'description' => 'One room of the calendar\'s Guide, for its popover: the provider, the opening and the closing, the '
             . 'course\'s contacts and the activity\'s page; refused alike for every activity the reader cannot see.',
+        'type' => 'read',
+        'ajax' => true,
+        'readonlysession' => true,
+        'loginrequired' => true,
+        'capabilities' => '',
+    ],
+    'theme_dimensions_get_guide_live' => [
+        'classname' => 'theme_dimensions\external\get_guide_live',
+        'description' => 'The live status of the sessions the calendar\'s Guide shows on now, as their providers report it, and '
+            . 'the occupied rooms with no schedule; a course module the reader may not see is left out.',
         'type' => 'read',
         'ajax' => true,
         'readonlysession' => true,

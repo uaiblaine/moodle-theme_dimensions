@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The Guide says what is live, from the services' own reports** (2026100679; tier 3: a new web service, a new
+  application cache and statements over other plugins' tables). On today the Guide asks the new read-only service
+  `theme_dimensions_get_guide_live` every minute while its tab is seen, for at most 50 of the items on screen whose time
+  touches now, and draws an item **Live** only when its service reports it: a BigBlueButton meeting running (through
+  mod_bigbluebuttonbn's own cache, never a call of the theme's), a Jitsi room with a browser present in the last 90 s,
+  a Google Meet session somebody entered in the last 10 minutes (from the standard log store), a quiz with an attempt in
+  progress. The clock alone never says live; a Zoom meeting stays "scheduled" with "Zoom does not report whether it
+  started". The count (participants, browsers, people who entered, attempts) goes only to a viewer who may see the
+  course's participants, and, in separate groups, all groups; a holder of `theme/dimensions:viewguide` in the course is
+  also told **Should be live** when a session began at least 10 minutes ago and its service says nothing runs. Occupied
+  Jitsi rooms with no opening and no closing appear in an **Off schedule** lane. What the services report is kept in the
+  new application cache `livestatus` (facts only, stamped, fresh for a minute, shared by every node); who may see it is
+  decided on every request. A course module of a course outside the viewer's Guide, one they cannot see and one that
+  does not exist are left out alike.
 - **The Guide's held heads no longer jump while the page scrolls** (2026100678; tier 2: JavaScript and CSS that reach no
   SQL). A transform written from a scroll listener lands a frame after the browser has scrolled the page, so the axis
   rode up with the rows and snapped back on every frame of a scroll (measured on the 1,000-course bench: 698 px out of

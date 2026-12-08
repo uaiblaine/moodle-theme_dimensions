@@ -50,6 +50,8 @@
  *   the page says so (props.guide); its day steps as the Day view's, and its grouping and zoom are navigation written
  *   beside the view (guide.ts withGuide()), never remembered. A phone draws its day as the Day view. A room's access
  *   data (room.ts roomOf()) is asked for on the intent the Guide reports and by the popover it opens, on the Guide alone.
+ *   Its live status (live.ts) is asked by the Guide with the range's narrowing; the page keeps the last state it was
+ *   told, for the line the popover says of an item's live status (live.ts liveLine()), on the Guide alone.
  * - "Clear filters" is drawn while any filter is applied (model.ts filtered()) and puts the keys, "More filters" and
  *   the category scope back in one change (cleared()); the focus goes to the event types' button, which stays.
  * - Editing is core's: "New event" in the toolbar and in the drawer only when the
@@ -79,6 +81,7 @@ import CategoryPicker from './CategoryPicker';
 import DayDrawer from './DayDrawer';
 import DayView from './DayView';
 import {frameStyle, gridWeeks, zone as zoneOf} from './days';
+import type {Zone} from './days';
 import {description} from './description';
 import EditActions from './EditActions';
 import EventTypes, {ClearFilters} from './EventTypes';
@@ -91,6 +94,8 @@ import GuideView from './GuideView';
 import type {GuideControl} from './GuideView';
 import {writeAddress} from './history';
 import {roomOf} from './room';
+import {NO_LIVE, askLive, liveLine} from './live';
+import type {LiveState} from './live';
 import {dayDots, place} from './layout';
 import type {Placed} from './layout';
 import type {Look} from './look';
@@ -334,6 +339,27 @@ const iconsOf = (props: Props): FoldIcons | undefined => props.trails?.icons;
 const roomReader = (grid: string): typeof roomOf | null => (grid === 'guide' ? roomOf : null);
 
 /**
+ * Whether the viewer holds the Guide's capability somewhere: the Guide's alerts and its legend's mark.
+ *
+ * @param {object} props The server's props.
+ * @returns {boolean}
+ */
+const holderOf = (props: Props): boolean => props.guide?.holder === true;
+
+/**
+ * What the popover says of an item's live status: the Guide's line (live.ts liveLine()), nothing on any other view.
+ *
+ * @param {string} grid The view drawn.
+ * @param {object} item The item.
+ * @param {object} live The Guide's live status.
+ * @param {object} strings The page's strings.
+ * @param {object} zone The viewer's timezone.
+ * @returns {string}
+ */
+const liveLineOf = (grid: string, item: Item, live: LiveState, strings: Strings, zone: Zone): string =>
+    (grid === 'guide' ? liveLine(item, live, strings, zone) : '');
+
+/**
  * The page.
  *
  * @param {object} props The server's props; see Props.
@@ -397,6 +423,8 @@ const Calendar = (props: Props) => {
     // Whether "Load all" was pressed: every later Guide request asks for every added course, until the page reloads.
     const loadall = useRef<boolean>(false);
     const [allloaded, setAllLoaded] = useState<boolean>(false);
+    // The Guide's live status as it last told it: the popover's line.
+    const [live, setLive] = useState<LiveState>(NO_LIVE);
     // The days in view of the Trilhas view's timeline, for the toolbar's title, and the trails it draws, for the count.
     const [trailrange, setTrailRange] = useState<{first: string, last: string} | null>(null);
     const [trailsdrawn, setTrailsDrawn] = useState<TrailAnswer | null>(() => props.trails?.answer ?? null);
@@ -1124,6 +1152,12 @@ const Calendar = (props: Props) => {
                     onRoomIntent={(one) => {
                         roomOf(one);
                     }}
+                    holder={holderOf(props)}
+                    liveAsk={(cmids) => askLive(cmids, {
+                        categoryid: latest.current.categoryid,
+                        recursive: latest.current.recursive,
+                    })}
+                    onLive={setLive}
                 />
             );
         }
@@ -1341,6 +1375,7 @@ const Calendar = (props: Props) => {
                     models={props.options.model}
                     describe={description}
                     room={roomReader(grid)}
+                    live={liveLineOf(grid, poppedentry.item, live, strings, zone)}
                     plain=""
                     actions={poppededit ? (
                         <EditActions

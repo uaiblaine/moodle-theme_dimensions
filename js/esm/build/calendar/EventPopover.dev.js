@@ -26,6 +26,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *   the course's contacts, and "Open" becomes "Join the room" on the room's own page. The latest opening wins, as the
  *   description's, under the Pending token theme_dimensions/calendar:guideroom; a refusal draws nothing. Every value
  *   is drawn as text. The visitor's page hands no `room`.
+ * - On the Guide, `live` is the line the live status says of the item (live.ts liveLine()), drawn as text when not empty.
  * - An event course (source `course`) opens with its cover: the course's image, an <img> with an empty alt (never a
  *   url in a style), else its category's branding pair (look.ts coverStyle()), else its key's colours, and a date tile
  *   (the month's abbreviation and the day), hidden from the screen reader, which reads the date in the facts.
@@ -112,23 +113,23 @@ const cover = /* @__PURE__ */ __name((entry, look) => {
       children: [
         image !== "" ? /* @__PURE__ */ jsxDEV("img", { className: "dim-cal__popcoverimg", src: image, alt: "" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 211,
+          lineNumber: 213,
           columnNumber: 29
         }) : null,
         /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__poptile", "aria-hidden": "true", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__poptilemonth", children: say(entry.first, TILE_MONTH, look.language) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 213,
+            lineNumber: 215,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__poptileday", children: Number(entry.first.slice(8, 10)) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 214,
+            lineNumber: 216,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 212,
+          lineNumber: 214,
           columnNumber: 13
         })
       ]
@@ -137,7 +138,7 @@ const cover = /* @__PURE__ */ __name((entry, look) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 206,
+      lineNumber: 208,
       columnNumber: 9
     }
   );
@@ -174,69 +175,69 @@ const RoomFacts = /* @__PURE__ */ __name(({ room, look }) => {
       /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__popsk", "aria-hidden": "true", children: [
         /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__popskblock" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 308,
+          lineNumber: 310,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__popskblock dim-cal__popskblock--short" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 309,
+          lineNumber: 311,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__popskblock" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 310,
+          lineNumber: 312,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-        lineNumber: 307,
+        lineNumber: 309,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: strings.calendar_guideroomloading }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-        lineNumber: 312,
+        lineNumber: 314,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 306,
+      lineNumber: 308,
       columnNumber: 13
     });
   }
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__poproom", "data-region": "dim-cal-poproom", children: /* @__PURE__ */ jsxDEV("dl", { className: "dim-cal__popfacts", children: [
     /* @__PURE__ */ jsxDEV("dt", { children: strings.calendar_guideroomprovider }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 319,
+      lineNumber: 321,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("dd", { children: room.provider }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 320,
+      lineNumber: 322,
       columnNumber: 17
     }),
     room.openingtime > 0 ? /* @__PURE__ */ jsxDEV("dt", { children: strings.calendar_guideroomopens }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 321,
+      lineNumber: 323,
       columnNumber: 41
     }) : null,
     room.openingtime > 0 ? /* @__PURE__ */ jsxDEV("dd", { children: roomTime(room.openingtime, look) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 322,
+      lineNumber: 324,
       columnNumber: 41
     }) : null,
     room.closingtime > 0 ? /* @__PURE__ */ jsxDEV("dt", { children: strings.calendar_guideroomcloses }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 323,
+      lineNumber: 325,
       columnNumber: 41
     }) : null,
     room.closingtime > 0 ? /* @__PURE__ */ jsxDEV("dd", { children: roomTime(room.closingtime, look) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 324,
+      lineNumber: 326,
       columnNumber: 41
     }) : null,
     room.contacts.length ? /* @__PURE__ */ jsxDEV("dt", { children: strings.calendar_guideroomcontacts }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 325,
+      lineNumber: 327,
       columnNumber: 41
     }) : null,
     room.contacts.length ? /* @__PURE__ */ jsxDEV("dd", { children: /* @__PURE__ */ jsxDEV("ul", { className: "dim-cal__poproomcontacts", children: room.contacts.map((contact, index) => /* @__PURE__ */ jsxDEV("li", { children: [
@@ -244,24 +245,24 @@ const RoomFacts = /* @__PURE__ */ __name(({ room, look }) => {
       contact.rolename !== "" ? ` \xB7 ${contact.rolename}` : ""
     ] }, index, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 330,
+      lineNumber: 332,
       columnNumber: 33
     })) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 328,
+      lineNumber: 330,
       columnNumber: 25
     }) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 327,
+      lineNumber: 329,
       columnNumber: 21
     }) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-    lineNumber: 318,
+    lineNumber: 320,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-    lineNumber: 317,
+    lineNumber: 319,
     columnNumber: 9
   });
 }, "RoomFacts");
@@ -274,33 +275,33 @@ const PopActions = /* @__PURE__ */ __name(({ item, course, look, models, room = 
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__popactions", children: [
     joined ? /* @__PURE__ */ jsxDEV("a", { className: "btn btn-primary", href: join, "data-action": "dim-cal-joinroom", children: look.strings.calendar_guideroomjoin }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 363,
+      lineNumber: 365,
       columnNumber: 17
     }) : null,
     primary.kind !== "none" && !joined ? /* @__PURE__ */ jsxDEV("a", { className: "btn btn-primary", href: primary.url, "data-action": `dim-cal-${primary.kind}`, children: primaryLabel(primary, look) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 368,
+      lineNumber: 370,
       columnNumber: 17
     }) : null,
     primary.kind !== "open" && open !== "" ? /* @__PURE__ */ jsxDEV("a", { className: "btn btn-secondary", href: open, "data-action": "dim-cal-open", children: look.strings.calendar_open }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 373,
+      lineNumber: 375,
       columnNumber: 17
     }) : null,
     coursepage !== "" ? /* @__PURE__ */ jsxDEV("a", { className: "btn btn-outline-secondary dim-cal__coursebtn", href: coursepage, "data-action": "dim-cal-course", children: course ? coursePageLabel(course, models, look.strings) : look.strings.calendar_coursepage }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 376,
+      lineNumber: 378,
       columnNumber: 17
     }) : null,
     actions
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-    lineNumber: 361,
+    lineNumber: 363,
     columnNumber: 9
   });
 }, "PopActions");
 const EventPopover = /* @__PURE__ */ __name((props) => {
-  const { look, entry, overlaps, opener, sheet, modalities, models, describe, room, plain, actions, onClose } = props;
+  const { look, entry, overlaps, opener, sheet, modalities, models, describe, room, live, plain, actions, onClose } = props;
   const { item } = entry;
   const dialog = useRef(null);
   const heading = useRef(null);
@@ -426,13 +427,13 @@ const EventPopover = /* @__PURE__ */ __name((props) => {
           /* @__PURE__ */ jsxDEV("span", { className: `dim-cal__kind ${keyClass(item)}`, children: [
             /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__swatch", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-              lineNumber: 549,
+              lineNumber: 551,
               columnNumber: 21
             }),
             keyLabel(look.strings, item.key)
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 548,
+            lineNumber: 550,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -445,7 +446,7 @@ const EventPopover = /* @__PURE__ */ __name((props) => {
               onClick: () => onClose(true),
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-                lineNumber: 559,
+                lineNumber: 561,
                 columnNumber: 21
               })
             },
@@ -453,96 +454,101 @@ const EventPopover = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-              lineNumber: 552,
+              lineNumber: 554,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 547,
+          lineNumber: 549,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("h2", { ref: heading, className: "dim-cal__poptitle", id: TITLE, tabIndex: -1, children: item.name }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 562,
+          lineNumber: 564,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("dl", { className: "dim-cal__popfacts", children: [
           /* @__PURE__ */ jsxDEV("dt", { children: look.strings.calendar_when }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 564,
+            lineNumber: 566,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("dd", { children: whenText(entry, look) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 565,
+            lineNumber: 567,
             columnNumber: 17
           }),
           place !== "" ? /* @__PURE__ */ jsxDEV("dt", { children: look.strings.calendar_place }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 566,
+            lineNumber: 568,
             columnNumber: 33
           }) : null,
           place !== "" ? /* @__PURE__ */ jsxDEV("dd", { children: place }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 567,
+            lineNumber: 569,
             columnNumber: 33
           }) : null,
           modality !== "" ? /* @__PURE__ */ jsxDEV("dt", { children: look.strings.calendar_modality }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 568,
+            lineNumber: 570,
             columnNumber: 36
           }) : null,
           modality !== "" ? /* @__PURE__ */ jsxDEV("dd", { children: modality }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 569,
+            lineNumber: 571,
             columnNumber: 36
           }) : null,
           course ? /* @__PURE__ */ jsxDEV("dt", { children: look.strings.calendar_course }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 570,
+            lineNumber: 572,
             columnNumber: 27
           }) : null,
           course ? /* @__PURE__ */ jsxDEV("dd", { children: course.fullname }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 571,
+            lineNumber: 573,
             columnNumber: 27
           }) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 563,
+          lineNumber: 565,
           columnNumber: 13
         }),
         participants !== null ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__popnote", children: participants === 1 ? look.strings.calendar_participants_one : fill(look.strings.calendar_participants_many, participants) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 574,
+          lineNumber: 576,
           columnNumber: 17
         }) : null,
         overlaps.length ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__overlapwarn", "data-region": "dim-cal-overlap", children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-triangle-exclamation", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 581,
+            lineNumber: 583,
             columnNumber: 21
           }),
           fill(look.strings.calendar_overlaps, overlaps.map((other) => other.item.name).join(", "))
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 580,
+          lineNumber: 582,
           columnNumber: 17
+        }) : null,
+        live ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__poplive", "data-region": "dim-cal-poplive", children: live }, void 0, false, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
+          lineNumber: 587,
+          columnNumber: 21
         }) : null,
         asks ? /* @__PURE__ */ jsxDEV(RoomFacts, { room: access, look }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 585,
+          lineNumber: 588,
           columnNumber: 21
         }) : null,
         text === null ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__poploading", children: look.strings.calendar_descriptionloading }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 586,
+          lineNumber: 589,
           columnNumber: 30
         }) : null,
         plain !== "" ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__popdesc dim-cal__popdesc--text", "data-region": "dim-cal-description", children: plain }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-          lineNumber: 588,
+          lineNumber: 591,
           columnNumber: 17
         }) : null,
         text ? (
@@ -561,7 +567,7 @@ const EventPopover = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-              lineNumber: 595,
+              lineNumber: 598,
               columnNumber: 17
             }
           )
@@ -580,7 +586,7 @@ const EventPopover = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-            lineNumber: 601,
+            lineNumber: 604,
             columnNumber: 13
           }
         )
@@ -590,7 +596,7 @@ const EventPopover = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/EventPopover.tsx",
-      lineNumber: 535,
+      lineNumber: 537,
       columnNumber: 9
     }
   );

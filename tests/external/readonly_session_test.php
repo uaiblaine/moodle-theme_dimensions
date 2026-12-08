@@ -67,6 +67,7 @@ require_once(__DIR__ . '/../local/category/fixture.php');
 #[CoversClass(get_calendar_range::class)]
 #[CoversClass(get_calendar_trails::class)]
 #[CoversClass(get_guide_room::class)]
+#[CoversClass(get_guide_live::class)]
 #[CoversClass(get_plan_cards::class)]
 #[CoversClass(get_course_competency_extras::class)]
 #[CoversClass(get_user_evidence_feed::class)]
@@ -127,6 +128,7 @@ final class readonly_session_test extends \advanced_testcase {
             // Three months, the most one answer covers: the read-only session holds for the longest window too.
             'theme_dimensions_get_calendar_trails' => ['month' => '2026-11', 'months' => 3],
             'theme_dimensions_get_guide_room' => ['cmid' => $roomcmid],
+            'theme_dimensions_get_guide_live' => ['cmids' => [$roomcmid]],
         ];
     }
 
@@ -279,7 +281,7 @@ final class readonly_session_test extends \advanced_testcase {
             $this->become(match ($name) {
                 'theme_dimensions_get_course_competency_extras' => $learner,
                 'theme_dimensions_class_report_rows', 'theme_dimensions_class_report_summary' => $teacher,
-                'theme_dimensions_get_guide_room' => $roomlearner,
+                'theme_dimensions_get_guide_room', 'theme_dimensions_get_guide_live' => $roomlearner,
                 default => $viewer,
             });
             $PAGE = new \moodle_page();
@@ -321,6 +323,12 @@ final class readonly_session_test extends \advanced_testcase {
             } else if ($name === 'theme_dimensions_get_guide_room') {
                 // Past the refusals to the answer: the room's own page.
                 $this->assertStringContainsString('/mod/bigbluebuttonbn/view.php', $result['data']['url'], $name);
+            } else if ($name === 'theme_dimensions_get_guide_live') {
+                // Past the refusals and the scope to the room: answered, with no session of today to read.
+                $this->assertSame([[(int) $room->cmid, 'unknown']], array_map(
+                    static fn(array $item): array => [$item['cmid'], $item['state']],
+                    $result['data']['items']
+                ), $name);
             } else if ($name === 'theme_dimensions_get_course_dialogue') {
                 // Admitted and built: the labels come only past the refusals.
                 $this->assertNotSame('', $result['data']['learnlabel'], $name);
