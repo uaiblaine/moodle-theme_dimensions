@@ -52,6 +52,7 @@ import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
 import {redirect} from '@moodle/lms/core/location';
 import Pending from '@moodle/lms/core/pending';
 import {parse} from '../daterange/calendar';
+import Caption, {CAPTION} from './Caption';
 import DayDrawer from './DayDrawer';
 import DayView from './DayView';
 import {frameStyle, gridWeeks, zone as zoneOf} from './days';
@@ -93,9 +94,6 @@ export const VISITOR_KEYS: readonly Key[] = ['category', 'open'];
 
 /** The address parameter of the keys that are on. */
 const KEYS_PARAM = 'keys[]';
-
-/** The id of the month's caption, which labels the grid. */
-const CAPTION = 'dim-cal-caption';
 
 export type {PublicAnswer} from './publichalves';
 
@@ -694,7 +692,7 @@ const PublicCalendar = (props: PublicProps) => {
                 >
                     <i className="fa fa-chevron-right" aria-hidden="true"></i>
                 </button>
-                <p className="dim-cal__caption" id={CAPTION} aria-live="polite" data-region="dim-cal-caption">{labels.caption}</p>
+                <Caption caption={labels.caption} brief={labels.brief} />
                 <span className="dim-cal__spacer"></span>
                 <ViewSwitch strings={strings} view={shown.span.view} phone={phone} onView={toView} />
             </div>

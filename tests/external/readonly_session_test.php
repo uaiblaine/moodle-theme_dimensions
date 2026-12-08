@@ -44,7 +44,8 @@ require_once(__DIR__ . '/../local/category/fixture.php');
  * (lib/classes/session/manager.php, the array_session_diff() of $SESSION taken at session start
  * and at close): no $SESSION key added, removed or changed. That is what is asserted here around
  * the showcase's three logged-in reads, the mobile drawer's summary, the calendar range, the
- * calendar trails, the reader's own plan cards, a course competencies page's extras and the evidence page's records,
+ * calendar trails, the Guide's room, the reader's own plan cards, a course competencies page's extras and the evidence
+ * page's records,
  * the way the clients make them (the range builds core's calendar sets without the session-only key bitmask core
  * writes into $SESSION, see \theme_dimensions\local\calendar\scope).
  * $USER is not compared, as core does not compare it. The page's preference writes are the
@@ -65,6 +66,7 @@ require_once(__DIR__ . '/../local/category/fixture.php');
 #[CoversClass(get_drawer_summary::class)]
 #[CoversClass(get_calendar_range::class)]
 #[CoversClass(get_calendar_trails::class)]
+#[CoversClass(get_guide_room::class)]
 #[CoversClass(get_plan_cards::class)]
 #[CoversClass(get_course_competency_extras::class)]
 #[CoversClass(get_user_evidence_feed::class)]
@@ -101,9 +103,16 @@ final class readonly_session_test extends \advanced_testcase {
      * @param int $userid The reader, whose own learning plans the plan cards are asked for.
      * @param int $competencycourseid A course with competencies, of which another user is a learner and a third the
      *     teacher who reads its class report.
+     * @param int $roomcmid A BigBlueButton room of a course another user is a student of.
      * @return array Service name => arguments.
      */
-    private static function read_only_calls(int $categoryid, int $courseid, int $userid, int $competencycourseid): array {
+    private static function read_only_calls(
+        int $categoryid,
+        int $courseid,
+        int $userid,
+        int $competencycourseid,
+        int $roomcmid
+    ): array {
         return [
             'theme_dimensions_get_category_rows' => ['categoryid' => $categoryid],
             'theme_dimensions_get_card_details' => ['courseids' => [$courseid]],
@@ -117,6 +126,7 @@ final class readonly_session_test extends \advanced_testcase {
             'theme_dimensions_get_calendar_range' => ['from' => '2026-11-01', 'to' => '2026-11-30'],
             // Three months, the most one answer covers: the read-only session holds for the longest window too.
             'theme_dimensions_get_calendar_trails' => ['month' => '2026-11', 'months' => 3],
+            'theme_dimensions_get_guide_room' => ['cmid' => $roomcmid],
         ];
     }
 
@@ -180,7 +190,7 @@ final class readonly_session_test extends \advanced_testcase {
             }
         }
         sort($declared);
-        $exercised = array_keys(self::read_only_calls(1, 1, 1, 1));
+        $exercised = array_keys(self::read_only_calls(1, 1, 1, 1, 1));
         sort($exercised);
 
         foreach (self::SESSIONLESS_READS as $name) {
@@ -246,14 +256,30 @@ final class readonly_session_test extends \advanced_testcase {
         // The class report's reader: a teacher of that course only, so the viewer above stays enrolled nowhere.
         $teacher = $generator->create_user();
         $generator->enrol_user($teacher->id, $competencycourse->id, 'teacher');
+        // The Guide's room: a BigBlueButton room of a course of its own, read by a student of that course alone.
+        $roomlearner = $generator->create_user();
+        $roomcourse = $generator->create_course(['category' => $generator->create_category()->id]);
+        $generator->enrol_user($roomlearner->id, $roomcourse->id, 'student');
+        // BigBlueButton writes its calendar event through calendar_event::create(), which asks the current user's
+        // capability: the room is made as the administrator, and nobody is logged in after it, as before.
+        $this->setAdminUser();
+        $room = $generator->create_module('bigbluebuttonbn', ['course' => $roomcourse->id, 'openingtime' => time() + DAYSECS]);
+        $this->setUser(null);
         $CFG->enable_read_only_sessions = true;
 
-        $calls = self::read_only_calls((int) $category->id, (int) $course->id, (int) $viewer->id, (int) $competencycourse->id);
+        $calls = self::read_only_calls(
+            (int) $category->id,
+            (int) $course->id,
+            (int) $viewer->id,
+            (int) $competencycourse->id,
+            (int) $room->cmid
+        );
         foreach ($calls as $name => $args) {
             \core\session\manager::init_empty_session();
             $this->become(match ($name) {
                 'theme_dimensions_get_course_competency_extras' => $learner,
                 'theme_dimensions_class_report_rows', 'theme_dimensions_class_report_summary' => $teacher,
+                'theme_dimensions_get_guide_room' => $roomlearner,
                 default => $viewer,
             });
             $PAGE = new \moodle_page();
@@ -292,6 +318,9 @@ final class readonly_session_test extends \advanced_testcase {
             } else if ($name === 'theme_dimensions_class_report_summary') {
                 // Past the door to the figures: the one learner, unrated in the one competency.
                 $this->assertSame([1, 1], [$result['data']['learners'], $result['data']['unrated']], $name);
+            } else if ($name === 'theme_dimensions_get_guide_room') {
+                // Past the refusals to the answer: the room's own page.
+                $this->assertStringContainsString('/mod/bigbluebuttonbn/view.php', $result['data']['url'], $name);
             } else if ($name === 'theme_dimensions_get_course_dialogue') {
                 // Admitted and built: the labels come only past the refusals.
                 $this->assertNotSame('', $result['data']['learnlabel'], $name);

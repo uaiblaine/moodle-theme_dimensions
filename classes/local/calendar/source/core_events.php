@@ -31,6 +31,7 @@ use local_unlistedcourses\category_access;
 use theme_dimensions\local\calendar\editing;
 use theme_dimensions\local\calendar\keys;
 use theme_dimensions\local\calendar\range;
+use theme_dimensions\local\calendar\rooms;
 use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\calendar\source;
 use theme_dimensions\local\calendar\window;
@@ -62,6 +63,10 @@ use theme_dimensions\local\calendar\window;
  * quiz's opening) or an action event whose callback returned nothing (submitted, done). Its row is read for
  * that, one statement for the window's activity events ({@see action_rows()}), and the item says it in
  * `actionevent`.
+ *
+ * A room's opening ({@see rooms}: BigBlueButton's, Jitsi's) is an event with no duration; its instance's closing is read,
+ * one statement per module for the window ({@see room_spans()}), and a room open at most rooms::SESSION_MAX is drawn
+ * with that duration, a session, in every view. A longer window or none stays a point: the room opens.
  *
  * Asked with editing on ({@see __construct()}), it also keeps core's editing answers for the events it turned into items
  * ({@see editing::entries()}, read back with {@see editing()}): the entities are here, and nowhere after.
@@ -120,6 +125,7 @@ final class core_events implements source {
         self::prime($scope);
         $events = self::unwithheld(self::events($window, $scope, $on));
         $types = self::action_rows($events);
+        $spans = self::room_spans($events);
         $items = [];
         $kept = [];
         $now = time();
@@ -128,7 +134,8 @@ final class core_events implements source {
             if (!in_array($key, $on, true)) {
                 continue;
             }
-            $items[] = self::item($event, $key, isset($types[(int) $event->get_id()]), $now);
+            $id = (int) $event->get_id();
+            $items[] = self::item($event, $key, isset($types[$id]), $now, $spans[$id] ?? 0);
             $kept[] = $event;
         }
         $this->editing = $this->withediting ? editing::entries($kept) : [];
@@ -298,15 +305,59 @@ final class core_events implements source {
     }
 
     /**
+     * The duration of each room opening among these events that has a session's window, one statement per module.
+     *
+     * Only a room module's opening event ({@see rooms::is_opening()}) with no duration of its own is asked about; its
+     * instance's closing comes from {@see rooms::windows()}, and {@see rooms::span()} decides whether that is a session.
+     * Bounded by the window's room events; a module whose table does not exist is not read.
+     *
+     * @param event_interface[] $events The events.
+     * @return int[] Event id => the duration in seconds, for each room opening drawn as a session.
+     */
+    private static function room_spans(array $events): array {
+        $asked = [];
+        foreach ($events as $event) {
+            $proxy = $event->get_course_module();
+            if (!$proxy) {
+                continue;
+            }
+            $times = $event->get_times();
+            $start = $times->get_start_time()->getTimestamp();
+            if ($times->get_end_time()->getTimestamp() !== $start) {
+                continue;
+            }
+            $cm = $proxy->get_proxied_instance();
+            if (rooms::is_opening((string) $cm->modname, (string) $event->get_type())) {
+                $asked[(string) $cm->modname][(int) $event->get_id()] = [(int) $cm->instance, $start];
+            }
+        }
+        $spans = [];
+        foreach ($asked as $modname => $instances) {
+            $windows = rooms::windows($modname, array_column($instances, 0));
+            foreach ($instances as $id => [$instance, $start]) {
+                if (!isset($windows[$instance])) {
+                    continue;
+                }
+                $span = rooms::span($start, $windows[$instance][1]);
+                if ($span > 0) {
+                    $spans[$id] = $span;
+                }
+            }
+        }
+        return $spans;
+    }
+
+    /**
      * One event as a range item.
      *
      * @param event_interface $event The event.
      * @param string $key Its key.
      * @param bool $actionevent Whether its row is an action event.
      * @param int $now The time "overdue" is judged against.
+     * @param int $roomspan A room opening's session length ({@see room_spans()}), 0 for none: it is the duration then.
      * @return array An item with exactly the keys of range::ITEM_KEYS.
      */
-    private static function item(event_interface $event, string $key, bool $actionevent, int $now): array {
+    private static function item(event_interface $event, string $key, bool $actionevent, int $now, int $roomspan): array {
         $times = $event->get_times();
         $start = $times->get_start_time()->getTimestamp();
         $courseid = (int) $event->get_course()->get('id');
@@ -344,7 +395,7 @@ final class core_events implements source {
             'key' => $key,
             'name' => format_string($event->get_name(), true, ['context' => $context, 'escape' => false]),
             'timestart' => $start,
-            'timeduration' => $times->get_end_time()->getTimestamp() - $start,
+            'timeduration' => $roomspan > 0 ? $roomspan : $times->get_end_time()->getTimestamp() - $start,
             'courseid' => $courseid,
             'categoryid' => $categoryid,
             'groupid' => $groupproxy ? (int) $groupproxy->get('id') : 0,

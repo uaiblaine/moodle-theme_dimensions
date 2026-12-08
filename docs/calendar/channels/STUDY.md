@@ -401,3 +401,114 @@ and group are address parameters (the remembered view stays the four of today). 
   setting off hides the view.
 - Gate (fleet tier 2: PHP and JS, no SQL, no service): one full leg `mdl ci <worktree> --branch MOODLE_503_STABLE
   --behat`, then a look on m503b. Version above main with a CHANGELOG entry; lang en and pt_br in lockstep.
+
+## 13. G2 plan (2026-12-07)
+
+The owner said "start G2". Stage 10 names two pieces of different weight, so G2 is two pull requests: **G2a**, the
+sessions' real shape, which shows nobody anything new; **G2b**, the manager scope, which is new disclosure.
+
+### 13.1 What the code says (read 2026-12-07)
+
+| Provider | Its calendar event | What G2 must do |
+|---|---|---|
+| Google Meet (fleet fork) | one per session, `timeduration` = the session's length | nothing: already a bar |
+| Zoom | one per occurrence, `timeduration` = its length | nothing: already a bar |
+| Attendance | one per session (when `calendarevent` is on), `timeduration` = its length | nothing: already a bar |
+| Scheduler | one per slot, `timeduration` = the slot's length | nothing: already a bar |
+| BigBlueButton (core) | `meeting_start` at `openingtime`, **`timeduration` 0**; no event for `closingtime` | the end from `{bigbluebuttonbn}.closingtime` |
+| Jitsi | `open` at `timeopen`, **`timeduration` 0** | the end from `{jitsi}.timeclose` |
+| Quiz (core) | `open` and `close` as two points (each `timeduration` 0), linked only by the instance | the window drawn as one bar |
+
+On m503 the BBB, quiz, Meet, attendance and scheduler code is installed; Zoom and Jitsi are on no stack.
+
+The range's scope (`scope::for_viewer()`) starts from `calendar_get_default_courses()`, the viewer's enrolled courses;
+`moodle/category:manage` reaches only the category events (`scope::site_categories()`). No course a manager is not
+enrolled in reaches any view today.
+
+### 13.2 G2a: the sessions' real shape
+
+**Implemented (2026-12-07, 2026100675).** As planned below, with these decisions taken in the code:
+
+- The one table of room modules is `local\calendar\rooms::MODULES` (table, opening column, closing column and the
+  **event type of the opening**: BigBlueButton's `expectcompletionon` event has no duration either and must stay a
+  point). `rooms::span()` is the 12-hour rule (`SESSION_MAX`, 43200 s, inclusive); `rooms::windows()` selects `id` and
+  the two time columns only, one statement per module per call, and `rooms::readable()` memoises `table_exists()` per
+  request.
+- On the client a room is `guide.ts isRoom()` (the same module and event type, no duration): kind `room`, a 22px round
+  mark (`ROOM_PX`) in the row's first lane, the row's other lanes one lower. `roomMarks()` is the pure placement (px from
+  the grid's start, the names' width and the day's width in, `{x, stuck}` out; a day too full is pulled back from its
+  end). The scroller's position reaches it from `TrailScroll`'s paint (`onLeft`, the measure it already took), taken once
+  per animation frame and only on a day with rooms; a lane re-renders alone.
+- The room's state is `roomMomentOf()`: open (now) from its opening on, so it ranks its row with what is on now.
+- The popover asks through `room.ts roomOf()` (cached per course module for the page's life; a refusal reads as null);
+  the intent is 180 ms (`guide.ts INTENT_DELAY`, the course dialogue's), a finger gated out. "Open" becomes **Join the
+  room** on the activity's page the service answers; an action event's own primary (core's "Join session") is kept.
+- The legend draws all five marks on every day with a grid, rooms or not.
+- The quiz's window is `guide.ts quizWindows()`: same instance and course, both on the day, the closing after the
+  opening; the opening's item is drawn with the window as its duration in the Guide alone.
+- The security design is `G2a-security.md`. `mod_jitsi` is in `ci.yml`'s plugin dependencies (and `.mdl-ci.yml` for
+  `mdl ci` until it resolves the dependency itself), so its test runs in CI.
+
+
+- **An end for a room's opening.** In `core_events`, an activity event with no duration whose module has an end column
+  (`bigbluebuttonbn.closingtime`, `jitsi.timeclose`: one table of module => table, start and end column) reads the end of
+  its instances in one statement per module for the window. When the end is after the start and **at most 12 hours**
+  later, the item's `timeduration` is that span: the session is a bar. A longer window (a room open for a term) or none
+  stays a point, "the room opens". Every view shows the same item, so the Week and Day views draw the session's length
+  too. Jitsi is read only where its table exists (`table_exists()`), and its line is data the BBB tests exercise.
+- **Decided (owner, 2026-12-07): option A**, the 12-hour rule in every view, with three additions to the Guide (mockup
+  "guide_sticky_room_points_async_popover"):
+  - **A legend** under the grid: a session with a start and an end (bar), an open room (a round mark with the video
+    icon), an open room whose opening is out of view (the same mark, dashed), a deadline (diamond), now (the line).
+  - **An open room stays in view.** A room point whose opening scrolls out at the left sticks to the row's left edge,
+    after the names, and the stuck rooms of a row stack side by side in the order they opened; scrolling back puts each
+    at its own time again. Rooms only: a deadline keeps its place (once past, it asks nothing of the reader).
+  - **Its popover is loaded on hover.** Pointer or focus on a room for 180 ms (`INTENT_DELAY`, the course dialogue's)
+    asks the server for its access data (provider, opened at, closes at, the course's teachers, the join link: the
+    course-module page) and keeps the answer per item for the page's life; a press opens the popover at once with a
+    skeleton until the answer arrives. A new read-only web service, so G2a is tier 3 and gets the secure-by-design
+    answers in its pull request.
+- **A quiz's window.** The Guide joins a quiz's `open` and `close` items of one instance when both fall on its day: the
+  opening becomes a bar to the closing (its title, "Quiz 1 opens", at the start) and the closing stays its diamond at
+  the bar's end. Client only (`guide.ts`), so the other views keep two items. Overrides need nothing: core's vault
+  already answers one `open` and one `close` per instance and viewer, the override's when it has one.
+- No new table or capability (the plan said no new service either; the popover's room facts brought one,
+  `theme_dimensions_get_guide_room`, read-only: see "Implemented" above and `G2a-security.md`). Tests: PHPUnit on
+  `core_events` (a BBB room of 90 minutes is a bar, one of three days a point, one with no closing a point, a closing
+  before the opening a point, and the statement count per window); Jest on the pairing (joined on one day, apart across
+  days, a close alone stays a diamond). Gate: tier 3 (a new SQL read), `mdl ci --matrix`.
+
+### 13.3 G2b: the manager scope
+
+- **A capability**, `theme/dimensions:viewguide` (read, category context, the manager archetype), meaning "see in the
+  Guide every course of this category, enrolled or not". A theme with a `db/access.php` for the first time: the string
+  in `en` and `pt_br`, a version bump, the marketplace test's capability list.
+- **Only the Guide.** The page's first paint of `view=guide` and the range service when it asks for the Guide (a new
+  parameter) build `scope::for_guide()`: the viewer's own scope plus every course whose **own context** grants the
+  capability (an override at the course wins), visible or with `moodle/course:viewhiddencourses` there, its category
+  kept by local_unlistedcourses' `category_access`. Month, Week, Day, Trails, iCal and the blocks keep `for_viewer()`:
+  core's calendar shows no course without enrolment, and they stay so.
+- **A cap of 100 added courses** (owner, 2026-12-07). The answer says how many courses the scope held in all and that
+  it was cut; the Guide shows that count above the grid and suggests narrowing with the filters (a category, the
+  event types). A "Load all" button comes only if a profile of the Guide with about 1,000 courses on an 8 GB laptop
+  shows a small memory cost (heap and DOM nodes, Chrome's performance panel); without that measurement there is no
+  button.
+- The events of an added course come through the same `api::get_events()` call and `core_events::visible()` closure
+  (an activity the manager could not see is still dropped by `cm->uservisible`). Only course-level and activity
+  events: group and user events of a course the viewer is not in are never asked for. Participant counts only where
+  the viewer holds `moodle/course:viewparticipants` in that course.
+- A holder's default grouping is **Category** (question 1 of section 9); everybody else keeps Course.
+- **Security design, the nine answers** (to be completed in the pull request): (1) a logged-in real account with the
+  capability, through the page and the range service only; the guest and visitors never; a suspended enrolment changes
+  nothing since enrolment is not the gate, the capability is. (2) the course's own context decides, never a posted
+  category. (3) the capability read per course from its context, the category predicate and the course's visibility
+  read live. (4) doors: the page's first paint, the range service; iCal, the blocks, Trails and the other views are
+  shown NOT to widen (tests). (5) the client posts one boolean; the category and course filters narrow the set, never
+  widen it. (6) first paint, then range requests per day, each judged again. (7) nothing created. (8) no refusal: a
+  viewer without the capability gets their own scope, the same answer as a course with nothing on. (9) the same item
+  shape; names through React text as in G1.
+- Tests first: a manager at a category sees a course there they are not in, and not one of another category; a course
+  override prohibiting it drops that course; an unlisted category's course is dropped; a hidden course needs
+  `viewhiddencourses`; a teacher without the capability gets their own scope; the Month view and iCal of the same
+  manager do not change; the cap. Gate: tier 3 matrix with Behat, `security-diff-read`, and an MDL Shield review on the
+  owner's word.

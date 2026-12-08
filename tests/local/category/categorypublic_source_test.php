@@ -137,6 +137,7 @@ final class categorypublic_source_test extends \basic_testcase {
         self::ESM . 'calendar/Calendar',
         self::ESM . 'calendar/account',
         self::ESM . 'calendar/description',
+        self::ESM . 'calendar/room',
         self::ESM . 'calendar/CategoryPicker',
         self::ESM . 'calendar/MoreFilters',
         self::ESM . 'calendar/block',
@@ -150,6 +151,7 @@ final class categorypublic_source_test extends \basic_testcase {
         'calendar/Calendar',
         'calendar/account',
         'calendar/description',
+        'calendar/room',
         'calendar/CategoryPicker',
         'calendar/MoreFilters',
         'calendar/block',
@@ -164,6 +166,7 @@ final class categorypublic_source_test extends \basic_testcase {
      */
     private const CALENDAR_FORBIDDEN_STRINGS = [
         'theme_dimensions_get_calendar_range',
+        'theme_dimensions_get_guide_room',
         'theme_dimensions_remember_calendar_state',
         'core_calendar_get_calendar_event_by_id',
         'core_calendar/modal_event_form',
@@ -1316,9 +1319,9 @@ final class categorypublic_source_test extends \basic_testcase {
      * comments included. The controls: the walk reaches the shared modules, and from the logged-in shell it finds the
      * modules it forbids here, so a name the walk could not see is not what keeps this green.
      *
-     * Changes that must make it fail: the popover importing the description module; a shared module naming the
-     * account's services; the visitor's shell importing the logged-in one or its picker. The week view's modules
-     * are shared and walked like the month's. Core's editing is the logged-in shell's alone: a shared module
+     * Changes that must make it fail: the popover importing the description module or the Guide's room reader; a shared
+     * module naming the account's services; the visitor's shell importing the logged-in one or its picker. The week
+     * view's modules are shared and walked like the month's. Core's editing is the logged-in shell's alone: a shared module
      * importing calendar/editing or the popover's EditActions, or the bridge naming core's calendar modules,
      * fails here.
      */
@@ -1329,7 +1332,7 @@ final class categorypublic_source_test extends \basic_testcase {
             $this->assertContains(self::ESM . 'calendar/' . $shared, $graph, 'The control: the walk reaches ' . $shared . '.');
         }
         $logged = $this->graph(self::ESM . 'calendar/Calendar');
-        $loggedonly = ['description', 'account', 'editing', 'EditActions'];
+        $loggedonly = ['description', 'account', 'room', 'editing', 'EditActions'];
         foreach (array_map(static fn(string $name): string => self::ESM . 'calendar/' . $name, $loggedonly) as $module) {
             $this->assertContains($module, $logged, 'The control: the logged-in shell reaches ' . $module . '.');
         }

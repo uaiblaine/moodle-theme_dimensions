@@ -187,6 +187,18 @@ describe('the keyboard', () => {
         expect(fetched).not.toHaveBeenCalled();
     });
 
+    it('draws a brief caption beside the long one, kept from screen readers, and the long one keeps the grid\'s name', async() => {
+        await mount(props());
+        const caption = document.querySelector('[data-region="dim-cal-caption"]') as HTMLElement;
+        const brief = document.querySelector('.dim-cal__captionbrief') as HTMLElement;
+        expect(caption.textContent).toBe('November 2026');
+        expect(caption.classList.contains('dim-cal__caption--briefed')).toBe(true);
+        expect(brief.textContent).toBe('Nov 2026');
+        expect(brief.getAttribute('aria-hidden')).toBe('true');
+        expect(brief.id).toBe('');
+        expect(document.querySelector('[role="grid"]')?.getAttribute('aria-labelledby')).toBe(caption.id);
+    });
+
     it('PageDown asks for the next month and lands on the same day number, pushing the address', async() => {
         const push = jest.spyOn(window.history, 'pushState');
         await mount(props());

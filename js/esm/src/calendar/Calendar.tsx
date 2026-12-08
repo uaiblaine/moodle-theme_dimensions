@@ -48,7 +48,8 @@
  *   wide all land there.
  * - The Guide (GuideView.tsx) is one day of the range's answer as rows against a time axis, offered to an account where
  *   the page says so (props.guide); its day steps as the Day view's, and its grouping and zoom are navigation written
- *   beside the view (guide.ts withGuide()), never remembered. A phone draws its day as the Day view.
+ *   beside the view (guide.ts withGuide()), never remembered. A phone draws its day as the Day view. A room's access
+ *   data (room.ts roomOf()) is asked for on the intent the Guide reports and by the popover it opens, on the Guide alone.
  * - "Clear filters" is drawn while any filter is applied (model.ts filtered()) and puts the keys, "More filters" and
  *   the category scope back in one change (cleared()); the focus goes to the event types' button, which stays.
  * - Editing is core's: "New event" in the toolbar and in the drawer only when the
@@ -73,6 +74,7 @@ import Pending from '@moodle/lms/core/pending';
 import {load} from '../amd';
 import {parse, say} from '../daterange/calendar';
 import {RANGE_METHOD, REMEMBER_METHOD, TRAILS_METHOD} from './account';
+import Caption, {CAPTION} from './Caption';
 import CategoryPicker from './CategoryPicker';
 import DayDrawer from './DayDrawer';
 import DayView from './DayView';
@@ -88,6 +90,7 @@ import type {GuideNav, GuideZoom, Grouping} from './guide';
 import GuideView from './GuideView';
 import type {GuideControl} from './GuideView';
 import {writeAddress} from './history';
+import {roomOf} from './room';
 import {dayDots, place} from './layout';
 import type {Placed} from './layout';
 import type {Look} from './look';
@@ -134,16 +137,13 @@ import {
     spanOf,
     stepSpan,
 } from './weeks';
-import type {Span, View} from './weeks';
+import type {Span, SpanLabels, View} from './weeks';
 
 /** How long a state must hold still before it is remembered, in ms. */
 export const QUIET = 800;
 
 /** The long date the drawer's "New event" names. */
 const LONG_DAY: Intl.DateTimeFormatOptions = {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'};
-
-/** The id of the month's caption, which labels the grid. */
-const CAPTION = 'dim-cal-caption';
 
 /** What the page shows: a month, a week, a day or the Trilhas view's month, and its answer, always together. */
 type Shown = {span: Span, answer: Answer, trails: TrailAnswer | null};
@@ -298,20 +298,24 @@ const editedOf = (edits: Map<number, Edit>, entry: Placed | null): {item: Item, 
 };
 
 /**
- * The toolbar's title: the span's caption, or in the Trilhas view's timeline the months in view (trails.ts
- * rangeLabel()), once the timeline has told them.
+ * The toolbar's title and its brief form: the span's, or in the Trilhas view's timeline the months in view (trails.ts
+ * rangeLabel(), which has no shorter form), once the timeline has told them.
  *
- * @param {string} caption The span's caption.
+ * @param {object} labels The span's labels (weeks.ts spanLabels()).
  * @param {string} view The view shown.
  * @param {boolean} phone Whether the frame is a phone's (its agenda has no timeline).
  * @param {object|null} range The first and the last day in view, or null.
  * @param {string|undefined} language The language tag.
- * @returns {string}
+ * @returns {object} {caption, brief}.
  */
-const captionOf = (caption: string, view: View, phone: boolean, range: {first: string, last: string} | null,
-    language: string | undefined): string => (view === 'trail' && !phone && range
-    ? rangeLabel(range.first, range.last, language)
-    : caption);
+const captionOf = (labels: SpanLabels, view: View, phone: boolean, range: {first: string, last: string} | null,
+    language: string | undefined): {caption: string, brief: string} => {
+    if (view === 'trail' && !phone && range) {
+        const months = rangeLabel(range.first, range.last, language);
+        return {caption: months, brief: months};
+    }
+    return {caption: labels.caption, brief: labels.brief};
+};
 
 /**
  * Core's chevrons for the Trilhas view's fold, as the server rendered them.
@@ -320,6 +324,14 @@ const captionOf = (caption: string, view: View, phone: boolean, range: {first: s
  * @returns {object|undefined}
  */
 const iconsOf = (props: Props): FoldIcons | undefined => props.trails?.icons;
+
+/**
+ * The popover's reader of a room's access data: the Guide's alone (room.ts roomOf()), none on another grid.
+ *
+ * @param {string} grid The grid drawn.
+ * @returns {Function|null}
+ */
+const roomReader = (grid: string): typeof roomOf | null => (grid === 'guide' ? roomOf : null);
 
 /**
  * The page.
@@ -1027,7 +1039,7 @@ const Calendar = (props: Props) => {
         }
         toDay(props.today, false);
     };
-    const caption = captionOf(labels.caption, shown.span.view, phone, trailrange, language);
+    const {caption, brief} = captionOf(labels, shown.span.view, phone, trailrange, language);
     // Core's form for a new event on a day, at its hour when one is named (the drawer's hour rows).
     const createAt = creator(props.edits, (iso, hour) => form(null, createStart(iso, hour, props.now, zone, props.timezone)));
     /**
@@ -1083,6 +1095,9 @@ const Calendar = (props: Props) => {
                     onGroup={(group) => changeGuide({group: group})}
                     onZoom={(next) => changeGuide({zoom: next})}
                     onWidth={onWidth}
+                    onRoomIntent={(one) => {
+                        roomOf(one);
+                    }}
                 />
             );
         }
@@ -1205,7 +1220,7 @@ const Calendar = (props: Props) => {
                 >
                     <i className="fa fa-chevron-right" aria-hidden="true"></i>
                 </button>
-                <p className="dim-cal__caption" id={CAPTION} aria-live="polite" data-region="dim-cal-caption">{caption}</p>
+                <Caption caption={caption} brief={brief} />
                 <span className="dim-cal__spacer"></span>
                 <ViewSwitch
                     strings={strings}
@@ -1299,6 +1314,7 @@ const Calendar = (props: Props) => {
                     modalities={props.options.modality}
                     models={props.options.model}
                     describe={description}
+                    room={roomReader(grid)}
                     plain=""
                     actions={poppededit ? (
                         <EditActions

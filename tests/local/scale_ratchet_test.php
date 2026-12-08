@@ -307,6 +307,8 @@ final class scale_ratchet_test extends \basic_testcase {
     private const OFF_SCALE_MOTION = [
         'calendar.scss' => [
             '0.1s' => 2,
+            // The Guide popover's skeleton pulse, decided off the motion scale (the Design System's D21, skeleton.md).
+            '1.3s' => 1,
             '4s' => 2,
         ],
         'category.scss' => [

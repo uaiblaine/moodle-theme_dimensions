@@ -1003,4 +1003,42 @@ final class calendar_scss_test extends \advanced_testcase {
             );
         }
     }
+
+    /**
+     * Every calc() of the theme's sheets is written on one line: core's minifier, which serves the theme's CSS, joins
+     * the lines of a calc() and drops the spaces of an operator beside a line break, and calc(a+b) is invalid. The
+     * Guide's rows and items stood every lane at the top that way (top and min-height fell back to their initial
+     * values), so a second lane drew over the first. The control is the minifier itself, on both spellings.
+     *
+     * @return void
+     */
+    public function test_no_calc_spans_two_lines(): void {
+        $this->assertSame('.a{top:calc(1px+2px)}', \core_minify::css(".a{top:calc(\n    1px\n    + 2px\n);}"));
+        $this->assertSame('.a{top:calc(1px + 2px)}', \core_minify::css('.a{top:calc(1px + 2px);}'));
+
+        $sheets = glob(dirname(__DIR__, 2) . '/scss/*.scss');
+        $this->assertNotEmpty($sheets);
+        $calls = 0;
+        foreach ($sheets as $sheet) {
+            $scss = (string) preg_replace(['~/\*.*?\*/~s', '~(^|\s)//[^\n]*~m'], ['', '$1'], (string) file_get_contents($sheet));
+            $offset = 0;
+            while (($at = strpos($scss, 'calc(', $offset)) !== false) {
+                $depth = 0;
+                $end = $at + 4;
+                do {
+                    $char = $scss[$end++] ?? ')';
+                    $depth += match ($char) {
+                        '(' => 1,
+                        ')' => -1,
+                        default => 0,
+                    };
+                } while ($depth > 0);
+                $call = substr($scss, $at, $end - $at);
+                $this->assertStringNotContainsString("\n", $call, basename($sheet) . ": a calc() spans two lines: {$call}");
+                $calls++;
+                $offset = $end;
+            }
+        }
+        $this->assertGreaterThan(20, $calls, 'The scan read the sheets\' calc() calls.');
+    }
 }

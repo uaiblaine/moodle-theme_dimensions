@@ -15,7 +15,7 @@
 
 /**
  * Tests for the Guide's pure arithmetic: its address, the unit and the scale, positions and clipping, states, rows by
- * grouping, lanes, the order, the opening position and the keyboard.
+ * grouping, lanes, the order, the opening position and the keyboard; the rooms, their marks and a quiz's window.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -27,18 +27,33 @@ import {
     LABEL_PX,
     MORNING,
     POINT_PX,
+    ROOM_GAP,
+    ROOM_INSET,
+    ROOM_PX,
     UNITS,
     boxOf,
+    cmidOf,
     groupingOf,
     guideZoomOf,
+    isRoom,
+    LABEL_CHAR_PX,
+    LABEL_PAD_PX,
+    axisLabel,
+    clockLabel,
+    hasDayPeriod,
     labelStep,
+    labelWidth,
     lanesOf,
     minutesIn,
     momentLabel,
     momentOf,
     moveInGuide,
     openingUnit,
+    ordered,
+    quizWindows,
     readGuide,
+    roomMarks,
+    roomMomentOf,
     rowOf,
     rowsOf,
     scaleOf,
@@ -46,7 +61,7 @@ import {
     unitPx,
     withGuide,
 } from '../../src/calendar/guide';
-import type {RowsInput, Slot} from '../../src/calendar/guide';
+import type {RoomMark, RowsInput, Slot} from '../../src/calendar/guide';
 import {place} from '../../src/calendar/layout';
 import type {Course, Item} from '../../src/calendar/model';
 import type {Strings} from '../../src/calendar/strings';
@@ -170,10 +185,29 @@ describe('the scale', () => {
         expect(TRACK.label / scale).toBeCloseTo(LABEL_PX / unit, 6);
     });
 
-    test('the axis names the time with room between the names', () => {
-        expect(labelStep(60)).toBe(2);
-        expect(labelStep(10)).toBe(8);
-        expect(labelStep(4)).toBe(12);
+    test('the axis names the time as often as its widest name fits', () => {
+        // English: "10:30 PM" asks 76px, a short whole hour ("10 PM") 53.5px.
+        expect(labelWidth('en', false)).toBe(8 * LABEL_CHAR_PX + LABEL_PAD_PX);
+        expect(labelWidth('en', true)).toBe(5 * LABEL_CHAR_PX + LABEL_PAD_PX);
+        expect(labelStep(60, 'en')).toBe(2);
+        expect(labelStep(28.5, 'en')).toBe(4);
+        expect(labelStep(10, 'en')).toBe(8);
+        expect(labelStep(6, 'en')).toBe(12);
+        expect(labelStep(4, 'en')).toBe(24);
+        // A 24-hour clock is shorter: "22:30" fits in a half hour of 57px.
+        expect(labelStep(28.5, 'pt-BR')).toBe(2);
+    });
+
+    test('a whole hour drops its minutes only where the clock names a day period', () => {
+        const plain = (text: string): string => text.replace(/\s/g, ' ');
+        expect(hasDayPeriod('en')).toBe(true);
+        expect(hasDayPeriod('pt-BR')).toBe(false);
+        expect(plain(clockLabel(22 * 60 + 30, 'en'))).toBe('10:30 PM');
+        expect(plain(clockLabel(22 * 60, 'en', true))).toBe('10 PM');
+        expect(plain(clockLabel(22 * 60 + 37, 'en', true))).toBe('10:37 PM');
+        expect(clockLabel(22 * 60, 'pt-BR', true)).toBe('22:00');
+        expect(clockLabel(9 * 60 + 5.9, 'pt-BR')).toBe('09:05');
+        expect(plain(axisLabel(88, 'en', true))).toBe('10 PM');
     });
 });
 
@@ -234,6 +268,22 @@ describe('rows', () => {
         // The point at 12:10 holds its lane until 12:25: the bar at 12:15 goes to the next.
         expect(lane(5)).toBe(1);
         expect(lanesOf([]).lanes).toBe(1);
+    });
+
+    test('given a unit\'s width, a point holds the minutes its box covers on both sides', () => {
+        const point = (id: number, at: number): Slot => ({...slot(id, at, at), kind: 'point'});
+        // A bar 15:00-17:00 and a point at 17:00 touch in minutes: alone, they share a lane.
+        const pair = [slot(1, 900, 1020), point(2, 1020)];
+        expect(lanesOf(pair).lanes).toBe(1);
+        // At any width the point's box reaches back over the bar's end, so it takes the next lane.
+        [unitPx(1200, '3h'), unitPx(1200, '5h'), unitPx(1200, '24h')].forEach((unit) => {
+            const laid = lanesOf(pair, unit);
+            expect(laid.lanes).toBe(2);
+            const boxes = laid.slots.map((one) => ({lane: one.lane, ...boxOf(one, unit)}));
+            expect(boxes[0].lane).not.toBe(boxes[1].lane);
+        });
+        // Well clear of the bar, the point keeps the bar's lane.
+        expect(lanesOf([slot(1, 900, 1020), point(2, 1080)], unitPx(1200, '5h')).lanes).toBe(1);
     });
 
     test('a whole day is a band; an event course over it is its row\'s ground', () => {
@@ -345,5 +395,185 @@ describe('the keyboard', () => {
         expect(moveInGuide('ArrowUp', {row: 2, index: 1}, stops)).toEqual({row: 0, index: 2});
         expect(moveInGuide('ArrowUp', {row: 0, index: 0}, stops)).toBeNull();
         expect(moveInGuide('ArrowDown', {row: 2, index: 0}, stops)).toBeNull();
+    });
+});
+
+/**
+ * A room of course 11: a BigBlueButton opening with no duration.
+ *
+ * @param {number} id The item.
+ * @param {number} timestart Its opening.
+ * @param {object} more What differs.
+ * @returns {object}
+ */
+const room = (id: number, timestart: number, more: Partial<Item> = {}): Item => item({
+    id: id, key: 'activity', courseid: 11, modulename: 'bigbluebuttonbn', instance: id, eventtype: 'meeting_start',
+    timestart: timestart, timeduration: 0, url: `https://example.com/mod/bigbluebuttonbn/view.php?id=${id + 100}`, ...more,
+});
+
+/**
+ * A quiz event of course 11 with no duration.
+ *
+ * @param {number} id The item.
+ * @param {number} instance The quiz.
+ * @param {string} type Its event type, open or close.
+ * @param {number} timestart Its instant.
+ * @returns {object}
+ */
+const quiz = (id: number, instance: number, type: string, timestart: number): Item => item({
+    id: id, key: 'activity', courseid: 11, modulename: 'quiz', instance: instance, eventtype: type, timestart: timestart,
+    timeduration: 0, url: `https://example.com/mod/quiz/view.php?id=${id + 100}`,
+});
+
+/**
+ * Whether no two marks overlap: each starts at least the gap after the previous one's end, in x order.
+ *
+ * @param {Array} marks The marks.
+ * @returns {boolean}
+ */
+const apart = (marks: RoomMark[]): boolean => {
+    const xs = marks.map((mark) => mark.x).sort((a, b) => a - b);
+    return xs.every((x, index) => index === 0 || x >= xs[index - 1] + ROOM_PX + ROOM_GAP - 1e-9);
+};
+
+describe('rooms', () => {
+    test('a room is a room module\'s opening of core\'s with no duration', () => {
+        expect(isRoom(room(1, at(DAY, 9)))).toBe(true);
+        expect(isRoom(room(1, at(DAY, 9), {modulename: 'jitsi', eventtype: 'open'}))).toBe(true);
+        // The controls: a window the server gave, another event of the module, another module, another source.
+        expect(isRoom(room(1, at(DAY, 9), {timeduration: 5400}))).toBe(false);
+        expect(isRoom(room(1, at(DAY, 9), {eventtype: 'expectcompletionon'}))).toBe(false);
+        expect(isRoom(room(1, at(DAY, 9), {modulename: 'quiz', eventtype: 'open'}))).toBe(false);
+        expect(isRoom(room(1, at(DAY, 9), {modulename: 'jitsi', eventtype: 'meeting_start'}))).toBe(false);
+        expect(isRoom(room(1, at(DAY, 9), {source: 'course'}))).toBe(false);
+        expect(isRoom(room(1, at(DAY, 9), {modulename: 'hasOwnProperty', eventtype: 'meeting_start'}))).toBe(false);
+    });
+
+    test('a room\'s course module is its own page\'s id, and nothing else', () => {
+        expect(cmidOf(room(1, at(DAY, 9)))).toBe(101);
+        expect(cmidOf(room(1, at(DAY, 9), {url: 'https://example.com/mod/quiz/view.php?id=5'}))).toBe(0);
+        expect(cmidOf(room(1, at(DAY, 9), {url: 'https://example.com/mod/bigbluebuttonbn/view.php'}))).toBe(0);
+        expect(cmidOf(room(1, at(DAY, 9), {url: 'https://example.com/mod/bigbluebuttonbn/view.php?id=4x'}))).toBe(0);
+        expect(cmidOf(room(1, at(DAY, 9), {url: 'https://example.com/mod/bigbluebuttonbn/view.php?id=-3'}))).toBe(0);
+        expect(cmidOf(room(1, at(DAY, 9), {url: ''}))).toBe(0);
+    });
+
+    test('a room is open from its opening on, and later before it', () => {
+        expect(roomMomentOf(room(1, at(DAY, 9)), at(DAY, 10)).state).toBe('now');
+        expect(roomMomentOf(room(1, at(DAY, 9)), at(DAY, 9)).state).toBe('now');
+        // The control: the same instant as a plain point has ended.
+        expect(momentOf(room(1, at(DAY, 9)), at(DAY, 10)).state).toBe('ended');
+        expect(roomMomentOf(room(1, at(DAY, 11)), at(DAY, 10) + 1800)).toEqual({state: 'later', progress: 0, soon: 30});
+    });
+
+    test('a row with rooms holds them in its first lane, and its other items in the lanes after', () => {
+        const rows = rowsOf(input([
+            room(1, at(DAY, 9)),
+            room(2, at(DAY, 9) + 600),
+            item({id: 3, key: 'course', courseid: 11, timestart: at(DAY, 9), timeduration: 3600}),
+            item({id: 4, key: 'course', courseid: 11, timestart: at(DAY, 9), timeduration: 1800}),
+            item({id: 5, key: 'site', timestart: at(DAY, 9), timeduration: 3600}),
+        ]));
+        const course = rows.find((row) => row.id === 'course:11');
+        const site = rows.find((row) => row.id === 'site');
+        const lanes = (ids: number[]) => ids.map((id) => course?.slots.find((slot) => slot.entry.item.id === id)?.lane);
+        expect(course?.slots.filter((slot) => slot.kind === 'room').map((slot) => slot.entry.item.id)).toEqual([1, 2]);
+        expect(lanes([1, 2, 3, 4])).toEqual([0, 0, 1, 2]);
+        expect(course?.lanes).toBe(3);
+        // The control: a row without rooms keeps its first lane.
+        expect(site?.slots[0].lane).toBe(0);
+        expect(site?.lanes).toBe(1);
+        // A room counts as on now in the rows' order.
+        const alone = rowsOf(input([room(1, at(DAY, 9)), item({id: 5, key: 'site', timestart: at(DAY, 11)})]));
+        expect(ordered(alone, at(DAY, 10), 'en').map((row) => row.id)).toEqual(['course:11', 'site']);
+    });
+
+    test('marks never overlap at rest, each at its own time while there is room', () => {
+        const marks = roomMarks([100, 105, 300], 0, LABEL_PX, 2000);
+        expect(apart(marks)).toBe(true);
+        expect(marks[0]).toEqual({x: LABEL_PX + 100 - ROOM_PX / 2, stuck: false});
+        expect(marks[1]).toEqual({x: marks[0].x + ROOM_PX + ROOM_GAP, stuck: false});
+        expect(marks[2]).toEqual({x: LABEL_PX + 300 - ROOM_PX / 2, stuck: false});
+    });
+
+    test('marks whose opening scrolled out stack after the names in opening order, and return on scrolling back', () => {
+        const times = [100, 50, 700, 1200];
+        const stuck = roomMarks(times, 500, LABEL_PX, 2000);
+        const edge = 500 + LABEL_PX;
+        expect(stuck[1]).toEqual({x: edge, stuck: true});
+        expect(stuck[0]).toEqual({x: edge + ROOM_PX + ROOM_GAP, stuck: true});
+        expect(stuck[2]).toEqual({x: LABEL_PX + 700 - ROOM_PX / 2, stuck: false});
+        expect(stuck[3].stuck).toBe(false);
+        expect(apart(stuck)).toBe(true);
+        // Scrolling back puts each at its own time again.
+        const back = roomMarks(times, 0, LABEL_PX, 2000);
+        expect(back.map((mark) => mark.stuck)).toEqual([false, false, false, false]);
+        expect(back.map((mark) => mark.x)).toEqual(times.map((time) => LABEL_PX + time - ROOM_PX / 2));
+        // Half way: only the earliest is stuck, and the next keeps its own time once clear of it.
+        const half = roomMarks(times, 60, LABEL_PX, 2000);
+        expect(half.map((mark) => mark.stuck)).toEqual([false, true, false, false]);
+        expect(half[0].x).toBe(LABEL_PX + 100 - ROOM_PX / 2);
+    });
+
+    test('a stuck mark stands past the scroller\'s fade, and an opening in view keeps its time', () => {
+        const times = [100, 50, 700];
+        const edge = 500 + LABEL_PX;
+        const marks = roomMarks(times, 500, LABEL_PX, 2000, ROOM_PX, ROOM_GAP, ROOM_INSET);
+        expect(marks[1]).toEqual({x: edge + ROOM_INSET, stuck: true});
+        expect(marks[0]).toEqual({x: edge + ROOM_INSET + ROOM_PX + ROOM_GAP, stuck: true});
+        expect(marks[2]).toEqual({x: LABEL_PX + 700 - ROOM_PX / 2, stuck: false});
+        expect(apart(marks)).toBe(true);
+    });
+
+    test('at the 24 hours\' scale every mark stays inside the day, apart', () => {
+        const unit = unitPx(1200, '24h');
+        const end = UNITS * unit;
+        const minute = (minutes: number) => minutes / 15 * unit;
+        const marks = roomMarks([minute(0), minute(1439), minute(1439), minute(1438)], 0, LABEL_PX, end);
+        expect(apart(marks)).toBe(true);
+        expect(marks[0].x).toBe(LABEL_PX);
+        marks.forEach((mark) => {
+            expect(mark.x).toBeGreaterThanOrEqual(LABEL_PX);
+            expect(mark.x).toBeLessThanOrEqual(LABEL_PX + end - ROOM_PX + 1e-9);
+        });
+        // Scrolled to the day's end, the early mark stands after the names and the late ones keep their order.
+        const scrolled = roomMarks([minute(0), minute(1439), minute(1439)], end, LABEL_PX, end);
+        expect(scrolled[0].stuck).toBe(true);
+        expect(apart(scrolled)).toBe(true);
+    });
+});
+
+describe('a quiz\'s window', () => {
+    test('an opening and its closing on the day are joined: a bar to the closing, the closing a point', () => {
+        const items = [quiz(1, 7, 'open', at(DAY, 9)), quiz(2, 7, 'close', at(DAY, 11))];
+        expect([...quizWindows(place(items, UTC), DAY, UTC).entries()]).toEqual([['core-1', 7200]]);
+        const row = rowsOf(input(items))[0];
+        const opening = row.slots.find((slot) => slot.entry.item.id === 1);
+        const closing = row.slots.find((slot) => slot.entry.item.id === 2);
+        expect(opening).toMatchObject({kind: 'bar', from: 540, to: 660});
+        expect(closing).toMatchObject({kind: 'point', from: 660, to: 660});
+    });
+
+    test('apart across days, another quiz\'s closing, and a closing alone stay points', () => {
+        const across = [quiz(1, 7, 'open', at(DAY, 9)), quiz(2, 7, 'close', at('2026-11-18', 11))];
+        expect(quizWindows(place(across, UTC), DAY, UTC).size).toBe(0);
+        expect(rowsOf(input(across))[0].slots.map((slot) => slot.kind)).toEqual(['point']);
+        const other = [quiz(1, 7, 'open', at(DAY, 9)), quiz(2, 8, 'close', at(DAY, 11))];
+        expect(quizWindows(place(other, UTC), DAY, UTC).size).toBe(0);
+        const backwards = [quiz(1, 7, 'open', at(DAY, 11)), quiz(2, 7, 'close', at(DAY, 9))];
+        expect(quizWindows(place(backwards, UTC), DAY, UTC).size).toBe(0);
+        const alone = rowsOf(input([quiz(2, 7, 'close', at(DAY, 11))]))[0];
+        expect(alone.slots.map((slot) => slot.kind)).toEqual(['point']);
+    });
+
+    test('a group override\'s pair is joined apart from the quiz\'s own', () => {
+        const grouped = (one: Item, groupid: number): Item => ({...one, groupid: groupid});
+        const items = [
+            quiz(1, 7, 'open', at(DAY, 9)),
+            grouped(quiz(3, 7, 'open', at(DAY, 10)), 5),
+            grouped(quiz(4, 7, 'close', at(DAY, 10) + 1800), 5),
+            quiz(2, 7, 'close', at(DAY, 12)),
+        ];
+        expect(new Map(quizWindows(place(items, UTC), DAY, UTC))).toEqual(new Map([['core-1', 10800], ['core-3', 1800]]));
     });
 });

@@ -62,6 +62,15 @@ export type Item = {
     held: boolean,
 };
 
+/** A contact of a room's course, as the room's service answers it (classes/external/get_guide_room.php). */
+export type RoomContact = {fullname: string, rolename: string};
+
+/**
+ * A room's access data, as the room's service answers it: the module's name, its opening and closing (0 for none), the
+ * course's contacts and the room's own page.
+ */
+export type Room = {provider: string, openingtime: number, closingtime: number, contacts: RoomContact[], url: string};
+
 /** One course of the answer's dictionary. */
 export type Course = {
     id: number,

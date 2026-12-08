@@ -358,6 +358,29 @@ body.dim-calendar {
         font-weight: 500;
     }
 
+    // The brief caption (Caption.tsx): shown in the long one's place below the xxl width, where the long one (a week's in
+    // Portuguese, about 400px) pushes the line of controls onto a second row; the long one stays for screen readers,
+    // hidden from sight only.
+    .dim-cal__captionbrief {
+        display: none;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 1399.98px) {
+        .dim-cal__caption--briefed {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        .dim-cal__captionbrief {
+            display: block;
+        }
+    }
+
     .dim-cal__spacer {
         flex: 1 1 auto;
     }
@@ -1756,6 +1779,55 @@ body.dim-calendar {
         font-size: .875rem;
     }
 
+    // A room's access data in the Guide's popover (EventPopover.tsx RoomFacts), and its skeleton while it is asked for
+    // (the Design System's skeleton.md: blocks on the inset ground, one slow pulse, still under reduced motion).
+    .dim-cal__poproom {
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+    }
+
+    .dim-cal__popsk {
+        display: flex;
+        flex-direction: column;
+        gap: .375rem;
+    }
+
+    .dim-cal__popskblock {
+        display: block;
+        width: 100%;
+        height: .75rem;
+        border-radius: var(--dimensions-radius-xs, 4px);
+        background: var(--dimensions-surface-inset, var(--bs-secondary-bg));
+    }
+
+    .dim-cal__popskblock--short {
+        width: 60%;
+    }
+
+    .dim-cal__poproomcontacts {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .dim-cal__popsk {
+            animation: dim-cal-sk-pulse 1.3s ease-in-out infinite;
+        }
+    }
+
+    @keyframes dim-cal-sk-pulse {
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: .55;
+        }
+    }
+
     .dim-cal__overlapwarn {
         display: flex;
         gap: .5rem;
@@ -3131,6 +3203,8 @@ body.dim-calendar {
         --dim-cal-guide-lane: 50px;
         --dim-cal-guide-bar: 42px;
         --dim-cal-guide-bandh: 20px;
+        // A room's round mark (guide.ts ROOM_PX).
+        --dim-cal-guide-room: 22px;
         --dim-cal-guide-head: 2.5rem;
         --dim-cal-guide-line: var(--dimensions-line, var(--bs-border-color));
         --dim-cal-guide-surface: var(--dimensions-surface, var(--bs-body-bg));
@@ -3294,11 +3368,10 @@ body.dim-calendar {
         grid-template-columns:
             var(--dim-cal-trail-label)
             calc(var(--dim-cal-trail-days, 96) * var(--dim-cal-trail-day));
-        min-height:
-            calc(
-                var(--dim-cal-guide-bands, 0) * var(--dim-cal-guide-bandh)
-                + var(--dim-cal-guide-lanes, 1) * var(--dim-cal-guide-lane)
-            );
+        // The bands' height, which the row's items stand below. Every calc() of the Guide is on one line: core's minifier
+        // (core_minify::css()) drops the spaces of an operator that a line break sits beside, and calc(a+b) is invalid.
+        --dim-cal-guide-ground: calc(var(--dim-cal-guide-bands, 0) * var(--dim-cal-guide-bandh));
+        min-height: calc(var(--dim-cal-guide-ground) + var(--dim-cal-guide-lanes, 1) * var(--dim-cal-guide-lane));
         border-top: 1px solid var(--dim-cal-guide-line);
     }
 
@@ -3389,7 +3462,8 @@ body.dim-calendar {
         background-size: calc(4 * var(--dim-cal-trail-day)) 100%;
     }
 
-    // The axis: a mark every half hour, the snap points of the scroller; a time every labelStep() of them.
+    // The axis: a mark every half hour, the snap points of the scroller; a time every labelStep() of them, the marks
+    // between them short and unnamed.
     .dim-cal__guideaxis {
         position: relative;
     }
@@ -3407,6 +3481,53 @@ body.dim-calendar {
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
         scroll-snap-align: start;
+    }
+
+    .dim-cal__guidetick--minor {
+        top: auto;
+        height: .375rem;
+        padding: 0;
+    }
+
+    // The ruler: under a pointer over the hours, a hairline down the rows and the time on the axis (GuideView ruler()).
+    .dim-cal__guideruler,
+    .dim-cal__guiderulerpill {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .dim-cal__guideruler {
+        position: absolute;
+        top: var(--dim-cal-guide-head);
+        bottom: 0;
+        inset-inline-start: calc(var(--dim-cal-trail-label) + var(--dim-cal-guide-ruler-at, 0) * var(--dim-cal-trail-day));
+        z-index: 2;
+        width: 1px;
+        background: var(--dim-cal-guide-muted);
+    }
+
+    .dim-cal__guiderulerpill {
+        position: absolute;
+        top: .375rem;
+        inset-inline-start: calc(var(--dim-cal-guide-ruler-at, 0) * var(--dim-cal-trail-day));
+        z-index: 3;
+        padding: .125rem .375rem;
+        border-radius: var(--dimensions-radius-sm, 6px);
+        background: var(--dim-cal-guide-ink);
+        color: var(--dim-cal-guide-surface);
+        font-size: .75rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        white-space: nowrap;
+        transform: translateX(-50%);
+    }
+
+    .dim-cal__guidegrid--ruler .dim-cal__guideruler {
+        opacity: .6;
+    }
+
+    .dim-cal__guidegrid--ruler .dim-cal__guiderulerpill {
+        opacity: 1;
     }
 
     // Now: a pill on the axis and a line down the rows, in the brand's fill.
@@ -3440,12 +3561,9 @@ body.dim-calendar {
     // An item: a bar, a point or a band, placed by its unit and its lane.
     .dim-cal__guideitem {
         position: absolute;
-        top:
-            calc(
-                var(--dim-cal-guide-bands, 0) * var(--dim-cal-guide-bandh)
-                + var(--dim-cal-guide-lane-at, 0) * var(--dim-cal-guide-lane)
-                + (var(--dim-cal-guide-lane) - var(--dim-cal-guide-bar)) / 2
-            );
+        // Below the row's bands (--dim-cal-guide-ground, on the row) and centred in its lane, then down to its lane.
+        --dim-cal-guide-offset: calc(var(--dim-cal-guide-ground) + (var(--dim-cal-guide-lane) - var(--dim-cal-guide-bar)) / 2);
+        top: calc(var(--dim-cal-guide-offset) + var(--dim-cal-guide-lane-at, 0) * var(--dim-cal-guide-lane));
         inset-inline-start: calc(var(--dim-cal-guide-at, 0) * var(--dim-cal-trail-day) + 1px);
         z-index: 1;
         display: flex;
@@ -3572,6 +3690,98 @@ body.dim-calendar {
         font-variant-numeric: tabular-nums;
     }
 
+    // A room with no known end (guide.ts isRoom()): a round mark in its key's colours, in its row's first lane, placed in
+    // px from the track's start by its lane (guide.ts roomMarks(), --dim-cal-guide-x); dashed while its opening is out of
+    // view and it stands after the names.
+    .dim-cal__guideitem--room {
+        top: calc(var(--dim-cal-guide-ground) + (var(--dim-cal-guide-lane) - var(--dim-cal-guide-room)) / 2);
+        inset-inline-start: var(--dim-cal-guide-x, 0);
+        z-index: 2;
+        justify-content: center;
+        width: var(--dim-cal-guide-room);
+        height: var(--dim-cal-guide-room);
+        padding: 0;
+        border: 2px solid var(--dim-cal-edge);
+        border-radius: 50%;
+        background: var(--dim-cal-tint);
+        color: var(--dim-cal-ink);
+        font-size: .75rem;
+    }
+
+    .dim-cal__guideitem--room::before,
+    .dim-cal__guideitem--room::after {
+        content: none;
+    }
+
+    .dim-cal__guideitem--room.dim-cal__guideitem--later {
+        background: var(--dim-cal-guide-surface);
+    }
+
+    .dim-cal__guideitem--room.dim-cal__guideitem--stuck {
+        border-style: dashed;
+    }
+
+    // The legend under the grid: one sample of each mark, then what it stands for.
+    .dim-cal__guidelegend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem 1.25rem;
+        margin: 0;
+        padding: 0;
+        color: var(--dim-cal-guide-muted);
+        font-size: .8125rem;
+        list-style: none;
+    }
+
+    .dim-cal__guidelegenditem {
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+    }
+
+    .dim-cal__guidelegendmark {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .dim-cal__guidelegendmark--bar {
+        width: 1.5rem;
+        height: .75rem;
+        border: 1px solid var(--dim-cal-guide-control);
+        border-inline-start: 3px solid var(--dim-cal-guide-now);
+        border-radius: var(--dimensions-radius-xs, 4px);
+        background: var(--dim-cal-guide-surface);
+    }
+
+    .dim-cal__guidelegendmark--room {
+        width: 1rem;
+        height: 1rem;
+        border: 2px solid var(--dim-cal-guide-control);
+        border-radius: 50%;
+        color: var(--dim-cal-guide-ink);
+        font-size: .75rem;
+    }
+
+    .dim-cal__guidelegendmark--stuck {
+        border-style: dashed;
+    }
+
+    .dim-cal__guidelegendmark--point {
+        width: .625rem;
+        height: .625rem;
+        margin-inline: .1875rem;
+        border: 2px solid var(--dim-cal-guide-control);
+        transform: rotate(45deg);
+    }
+
+    .dim-cal__guidelegendmark--now {
+        width: 2px;
+        height: 1rem;
+        background: var(--dim-cal-guide-now);
+    }
+
     @media (prefers-reduced-motion: no-preference) {
         .dim-cal__chip,
         .dim-cal__daynum,
@@ -3581,6 +3791,11 @@ body.dim-calendar {
         .dim-cal__guidezoomcell,
         .dim-cal .dim-cal__coverclose {
             transition: background-color var(--dim-ds-motion-fast, 150ms) var(--dim-ds-motion-ease, ease);
+        }
+
+        .dim-cal__guideruler,
+        .dim-cal__guiderulerpill {
+            transition: opacity var(--dim-ds-motion-fast, 150ms) var(--dim-ds-motion-ease, ease);
         }
     }
 }

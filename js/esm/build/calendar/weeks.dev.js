@@ -35,6 +35,9 @@ const MONTH = { month: "long", year: "numeric" };
 const FROM_DAY = { day: "numeric", month: "long" };
 const TO_DAY = { day: "numeric", month: "long", year: "numeric" };
 const LONG_DAY = { weekday: "long", day: "numeric", month: "long", year: "numeric" };
+const BRIEF_DAY = { day: "2-digit", month: "2-digit", year: "numeric" };
+const BRIEF_WEEK_DAY = { day: "2-digit", month: "2-digit" };
+const BRIEF_MONTH = { month: "short", year: "numeric" };
 const weekStart = /* @__PURE__ */ __name((iso, firstday) => {
   const parts = parse(iso);
   if (!parts) {
@@ -145,6 +148,7 @@ const spanLabels = /* @__PURE__ */ __name((span, days, strings, language) => {
   if (span.view === "day" || span.view === "guide") {
     return {
       caption: say(span.day, LONG_DAY, language),
+      brief: say(span.day, BRIEF_DAY, language),
       previous: strings.calendar_prevday,
       next: strings.calendar_nextday
     };
@@ -152,12 +156,14 @@ const spanLabels = /* @__PURE__ */ __name((span, days, strings, language) => {
   if (span.view === "week") {
     return {
       caption: weekCaption(days, strings, language),
+      brief: `${say(days[0], BRIEF_WEEK_DAY, language)} \u2013 ${say(days[days.length - 1], BRIEF_WEEK_DAY, language)}`,
       previous: strings.calendar_prevweek,
       next: strings.calendar_nextweek
     };
   }
   return {
     caption: say(`${span.month}-01`, MONTH, language),
+    brief: say(`${span.month}-01`, BRIEF_MONTH, language),
     previous: strings.calendar_prevmonth,
     next: strings.calendar_nextmonth
   };

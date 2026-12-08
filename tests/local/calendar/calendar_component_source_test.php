@@ -194,14 +194,28 @@ final class calendar_component_source_test extends \basic_testcase {
      */
     public function test_no_layout_read_and_one_observer(): void {
         $observers = 0;
+        $measured = ['EventPopover.tsx', 'GuideView.tsx', 'HourScroll.tsx', 'TrailPopover.tsx', 'TrailScroll.tsx'];
         $reads = '~getBoundingClientRect|getClientRects|offset(?:Height|Width|Top|Left)|client(?:Height|Width)'
             . '|scroll(?:Height|Width|Top|Left)|getComputedStyle~';
         foreach ($this->sources() as $path => $source) {
-            if (!in_array($path, ['EventPopover.tsx', 'HourScroll.tsx', 'TrailPopover.tsx', 'TrailScroll.tsx'], true)) {
+            if (!in_array($path, $measured, true)) {
                 $this->assertDoesNotMatchRegularExpression($reads, $source, "{$path} reads the layout.");
             }
             $observers += substr_count($source, 'new ResizeObserver(');
         }
+        $guide = $this->sources()['GuideView.tsx'];
+        $this->assertSame(1, preg_match_all($reads, $guide), 'The Guide reads one box: the grid\'s, under the ruler.');
+        $this->assertMatchesRegularExpression(
+            '~const rulerMinutes = \(grid: HTMLElement, x: number, unit: number\): number => \{\s*'
+                . 'const box = grid\.getBoundingClientRect\(\);~',
+            $guide,
+            'The one read is the ruler\'s measure of the grid.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~at\.frame = requestAnimationFrame\(\(\) => \{.*?rulerMinutes\(element, at\.x, at\.unit\).*?\}\);~s',
+            $guide,
+            'The ruler measures inside the frame it books, once per frame, never on a render or a mount.'
+        );
         $popover = $this->sources()['EventPopover.tsx'];
         $this->assertSame(3, preg_match_all($reads, $popover), 'The opener\'s box, the popover\'s own and the navbar\'s.');
         $this->assertMatchesRegularExpression(
@@ -469,7 +483,9 @@ final class calendar_component_source_test extends \basic_testcase {
             "const open = opens(item, look.courses) ? itemHref(item, look.courses, look.home) : '';",
             $popover
         );
-        $this->assertStringContainsString("{primary.kind !== 'none' ? (", $popover);
+        // A room's join address takes the primary's place when the primary would only open the item's page.
+        $this->assertStringContainsString("const joined = primary.kind === 'open' && join !== '';", $popover);
+        $this->assertStringContainsString("{primary.kind !== 'none' && !joined ? (", $popover);
         $this->assertStringContainsString("{primary.kind !== 'open' && open !== '' ? (", $popover);
         $this->assertStringContainsString(
             'const primary = primaryOf(item, look.courses, look.home);',

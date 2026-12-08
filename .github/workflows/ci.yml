@@ -86,6 +86,10 @@ jobs:
   # its crop element, otherwise core's file manager. It is here so the "with the plugin" half
   # of tests/local/imagepicker_test.php runs; that half skips itself where it is absent.
   #
+  # mod_jitsi (SergioComeron's master, supported [405, 503]) is optional too: the calendar reads
+  # a Jitsi room's closing where its table exists (local\calendar\rooms). It is here so the
+  # Jitsi half of tests/local/calendar/rooms_test.php runs; that half skips where it is absent.
+  #
   # behat-suite is required for a theme: core runs a theme's own features in a
   # suite named after the theme, never in the default one
   # (behat_config_util::get_behat_suites()), so without it every Behat job
@@ -109,3 +113,4 @@ jobs:
         uaiblaine/moodle-mod_subcourse,MOODLE_503_STABLE
         uaiblaine/moodle-filter_shortcodes,master
         uaiblaine/moodle-tool_imagepicker,main
+        SergioComeron/moodle-mod_jitsi,master
