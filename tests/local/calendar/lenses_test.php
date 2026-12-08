@@ -190,7 +190,8 @@ final class lenses_test extends \advanced_testcase {
 
     /**
      * The course module of an optional module's instance, so the instance has a module context. Where the module is not
-     * installed, its modules row and its `view` capability are stood in for, as its tables are.
+     * installed, its modules row and its `view` capability (allowed to the manager role, as the module's archetypes would)
+     * are stood in for, as its tables are.
      *
      * @param string $modname The module.
      * @param int $courseid The course.
@@ -211,6 +212,14 @@ final class lenses_test extends \advanced_testcase {
                 'component' => "mod_{$modname}",
                 'riskbitmask' => 0,
             ]);
+            // The module's own db/access.php would grant it to the manager archetype; nothing does for a stand-in.
+            assign_capability(
+                "mod/{$modname}:view",
+                CAP_ALLOW,
+                (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST),
+                \core\context\system::instance()->id,
+                true
+            );
             accesslib_clear_all_caches_for_unit_testing();
         }
         return (int) $DB->insert_record('course_modules', (object) [
