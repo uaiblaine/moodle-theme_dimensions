@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The Guide's time axis and its category heads stay in view while the page scrolls** (2026100677; tier 2: JavaScript
+  and CSS that reach no SQL). The axis holds under the navbar (or the window's top while the reading bar has slid the
+  navbar away), with the scroller's arrows on it; grouped by category, the head of the category in view holds under the
+  axis until the next category's head pushes it up. CSS cannot do it, because the grid's horizontal scroller is also
+  the box a `position: sticky` top would stick in: `js/esm/src/calendar/stick.ts` moves the rows marked `data-stick` by
+  a transform from one passive scroll listener, at most one paint a frame, its arithmetic (`stuck()`, `pushed()`)
+  tested in `stick.test.ts`.
 - **The calendar's course list reads two statements fewer per course** (no version change; tier 2: PHP that reaches no
   SQL of its own). Each course's address in the range service's `courses` was `course_get_url()`, which reads the whole
   course and its format options to put the id in the address: 2,000 statements for the Guide's 1,000 added courses.

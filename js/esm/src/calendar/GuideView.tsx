@@ -44,10 +44,13 @@
  *   are unnamed ticks. A pointer (not a finger) over the hours draws a ruler: a hairline down the rows and a pill on the
  *   axis with the time under it, to the minute.
  *
+ * - While the page scrolls the axis stays under the navbar, and by category so does the head of the section in view
+ *   until the next one pushes it up (stick.ts follow(), the rows marked `data-stick`, read again after every paint).
+ *
  * Its one ResizeObserver watches the frame it is drawn in and reports the frame's width alone, the grids' rule
  * (MonthGrid.tsx PHONE): the phone decision, and the unit's width. The ruler reads the grid's box once per frame of a
  * moving pointer, and writes its place and time straight to the page. Nothing else is measured here; the scroller's
- * reads are TrailScroll's.
+ * reads are TrailScroll's, the held heads' stick.ts'.
  *
  * @module     theme_dimensions/calendar/GuideView
  * @copyright  2026 Anderson Blaine
@@ -57,6 +60,7 @@
 import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent, MutableRefObject, PointerEvent, ReactNode} from 'react';
 import {keyLabel} from './EventTypes';
+import {follow} from './stick';
 import {
     DEFAULT_FRAME,
     GUIDE_ZOOMS,
@@ -438,6 +442,8 @@ const GuideView = ({
     const gridbox = useRef<HTMLDivElement | null>(null);
     const rulerpill = useRef<HTMLSpanElement | null>(null);
     const hover = useRef<Hover>({x: null, frame: 0, unit: 0, language: undefined});
+    // The held heads, bound to the grid they were started on.
+    const held = useRef<{grid: HTMLElement; bound: ReturnType<typeof follow>} | null>(null);
 
     // A frame booked and an intent waiting die with the view.
     useEffect(() => () => {
@@ -488,6 +494,25 @@ const GuideView = ({
             clearInterval(timer);
             document.removeEventListener('visibilitychange', tick);
         };
+    }, []);
+
+    // After every paint: the heads bound to the grid drawn now (none while no grid is), and read again, since a fold, a
+    // grouping or a new day moves them.
+    useEffect(() => {
+        const element = gridbox.current;
+        if (held.current && held.current.grid !== element) {
+            held.current.bound.stop();
+            held.current = null;
+        }
+        if (!held.current && element) {
+            held.current = {grid: element, bound: follow(element, element.closest<HTMLElement>('.dim-cal__trailcard'))};
+        } else if (held.current) {
+            held.current.bound.measure();
+        }
+    });
+    useEffect(() => () => {
+        held.current?.bound.stop();
+        held.current = null;
     }, []);
 
     // Another day: the keyboard starts again from its first item.
@@ -806,6 +831,7 @@ const GuideView = ({
                 className={'dim-cal__guiderow' + (section ? ' dim-cal__guiderow--section' : '')}
                 data-region="dim-cal-guiderow"
                 data-row={entry.row.id}
+                data-stick={section ? 'section' : undefined}
                 style={{'--dim-cal-guide-lanes': String(entry.row.lanes), '--dim-cal-guide-bands': String(bands)} as CSSProperties}
             >
                 <div role="rowheader" className="dim-cal__guidelabel">
@@ -882,7 +908,7 @@ const GuideView = ({
                 onPointerLeave={onRulerLeave}
             >
                 <div role="rowgroup">
-                    <div role="row" className="dim-cal__guiderow dim-cal__guiderow--head">
+                    <div role="row" className="dim-cal__guiderow dim-cal__guiderow--head" data-stick="axis">
                         <div role="columnheader" className="dim-cal__guidelabel dim-cal__guideheading">
                             {groupName(strings, nav.group)}
                         </div>

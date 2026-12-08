@@ -3373,6 +3373,8 @@ body.dim-calendar {
     // The grid: one row per course (or the site, a category, mine), its name held still, its items over the day.
     .dim-cal__guidegrid {
         position: relative;
+        // The held heads' z-indexes stay inside the grid, under the scroller's fades and arrows (stick.ts).
+        isolation: isolate;
         width: max-content;
         min-width: 100%;
     }
@@ -3394,10 +3396,32 @@ body.dim-calendar {
         min-height: var(--dim-cal-guide-head);
         border-top: 0;
         border-bottom: 1px solid var(--dim-cal-guide-line);
+        // The scroller's card's own ground, which the axis stood on before it could be held over the rows.
+        background: var(--dim-cal-surface);
     }
 
     .dim-cal__guiderow--section {
         background: var(--dim-cal-guide-inset);
+    }
+
+    // The heads held under the navbar while the page scrolls: moved by stick.ts follow(), over the rows they pass (whose
+    // still labels are at 3), the axis over the section's head; a shadow under a head while it is held.
+    .dim-cal__guiderow[data-stick] {
+        z-index: 4;
+        transform: translateY(var(--dim-cal-guide-stick, 0));
+    }
+
+    .dim-cal__guiderow[data-stick="axis"] {
+        z-index: 5;
+    }
+
+    .dim-cal__guiderow[data-stuck] {
+        box-shadow: var(--dimensions-elevation-sm, var(--bs-box-shadow-sm));
+    }
+
+    // The scroller's arrows stand on the axis: they follow it down.
+    .dim-cal__guide .dim-cal__trailedge {
+        transform: translateY(var(--dim-cal-trail-stick, 0));
     }
 
     .dim-cal__guidelabel {
