@@ -20,8 +20,9 @@
  * holds can span the following days' columns. The day button is the grid's one Tab stop when the day is the
  * selected one (roving tabindex); its label is the long date, the count of every item touching the day and "today"
  * when it is. The content draws one of three densities (calendar/layout.ts): a card, lines, or a summary ending in
- * "+N" with a dot per key of what was left out, a button that opens the day and names it. On a phone the content is
- * a dot per key with items instead (layout.ts dayDots()), hidden from the screen reader: the day button's label
+ * "+N" with a dot per item left out (its event type's colour, or its key's: look.ts markClass()), a button that opens
+ * the day and names it. On a phone the content is a dot per event type or key with items instead (layout.ts
+ * phoneMarks()), hidden from the screen reader: the day button's label
  * says the count, and the day's sheet lists the items.
  *
  * @module     theme_dimensions/calendar/DayCell
@@ -33,8 +34,8 @@ import type {CSSProperties, MouseEvent, PointerEvent, ReactNode} from 'react';
 import {say} from '../daterange/calendar';
 import {isWeekend} from './days';
 import {itemHref} from './model';
-import type {CellPlan, Dots, Placed} from './layout';
-import {colourStyle, keyClass, placeOf, whenOf} from './look';
+import type {CellPlan, Marks, Placed} from './layout';
+import {colourStyle, keyClass, markClass, placeOf, whenOf} from './look';
 import type {Look} from './look';
 import {fill} from './strings';
 
@@ -56,7 +57,7 @@ type DayCellProps = {
     contentRow: number,
     look: Look,
     bars: ReactNode,
-    dots: Dots | null,
+    dots: Marks | null,
     onOpen: (iso: string) => void,
     onGround?: (iso: string, hour: number | null, clicks: number) => void,
     onCreate?: (iso: string, hour: number | null) => void,
@@ -244,7 +245,7 @@ const DayCell = (props: DayCellProps) => {
             {bars}
             {dots ? (
                 <span className="dim-cal__daydots" style={{gridColumn: column + 1, gridRow: 2}} aria-hidden="true">
-                    {dots.keys.map((key) => <span key={key} className={`dim-cal__daydot dim-cal-key--${key}`}></span>)}
+                    {dots.marks.map((mark) => <span key={mark} className={`dim-cal__daydot ${mark}`}></span>)}
                     {dots.more ? <span className="dim-cal__daydotmore">+</span> : null}
                 </span>
             ) : null}
@@ -285,7 +286,7 @@ const DayCell = (props: DayCellProps) => {
                         >
                             {fill(look.strings.calendar_morelabel, plan.more)}
                             <span className="dim-cal__moredots" aria-hidden="true">
-                                {plan.dots.map((key, index) => <span key={index} className={`dim-cal-key--${key}`}></span>)}
+                                {plan.dots.map((item, index) => <span key={index} className={markClass(item, look)}></span>)}
                             </span>
                         </button>
                     ) : null}

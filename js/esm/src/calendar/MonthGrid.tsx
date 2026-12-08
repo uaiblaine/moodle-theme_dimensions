@@ -47,7 +47,7 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {KeyboardEvent} from 'react';
 import {WEEK, say, shift, shiftMonth} from '../daterange/calendar';
 import {ROW_DEFAULT, barSlots, dayCounts, weekLayout} from './layout';
-import type {Dots, Placed} from './layout';
+import type {Marks, Placed} from './layout';
 import type {Look} from './look';
 import {isWeekend} from './days';
 import WeekRow from './WeekRow';
@@ -62,7 +62,7 @@ type MonthGridProps = {
     selected: string,
     focusing: number,
     captionid: string,
-    dots: Map<string, Dots> | null,
+    dots: Map<string, Marks> | null,
     onSelect: (iso: string) => void,
     onMonth: (iso: string) => void,
     onOpen: (iso: string) => void,

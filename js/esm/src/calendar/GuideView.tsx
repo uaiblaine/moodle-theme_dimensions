@@ -44,8 +44,8 @@
  *   its paints (`onLeft`, from the measure it took) and this view takes once per animation frame, only on a day with
  *   rooms: a mark whose opening scrolled out stands dashed after the names. A pointer (not a finger) or the focus
  *   resting on a mark for INTENT_DELAY tells the page (`onRoomIntent`), which asks for the room's access data.
- * - A legend under the grid names its marks: a bar, an open room, a deadline, now, on air and, for a holder of the
- *   Guide's capability, should be on air.
+ * - A legend under the grid names its marks: under the default colouring the four event types' colours (kinds.ts), then
+ *   a bar, an open room, a deadline, now, on air and, for a holder of the Guide's capability, should be on air.
  * - On today the live status (live.ts) is asked every minute while the page is seen, for the items drawn that the clock
  *   has on now (`liveAsk`, the page's; none, no request): an item is drawn live only from its provider's fact, should be
  *   live only from the server's alert (live.ts merge()), with a count of those in its row's meta. The occupied rooms
@@ -123,6 +123,7 @@ import type {Placed} from './layout';
 import {say} from '../daterange/calendar';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
+import {KINDS, kindLabel} from './kinds';
 import {itemHref, safeHref} from './model';
 import type {Added, Item, Lenses, RoomKind} from './model';
 import {fill} from './strings';
@@ -1414,6 +1415,15 @@ const GuideView = ({
      */
     const legend = () => (
         <ul className="dim-cal__guidelegend" aria-label={strings.calendar_guidelegend} data-region="dim-cal-guidelegend">
+            {look.colour === 'key' ? KINDS.map((kind) => (
+                <li key={kind} className="dim-cal__guidelegenditem" data-kind={kind}>
+                    <span
+                        className={`dim-cal__guidelegendmark dim-cal__guidelegendmark--kind dim-cal-kind--${kind}`}
+                        aria-hidden="true"
+                    ></span>
+                    {kindLabel(strings, kind)}
+                </li>
+            )) : null}
             <li className="dim-cal__guidelegenditem">
                 <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--bar" aria-hidden="true"></span>
                 {strings.calendar_guidelegendbar}

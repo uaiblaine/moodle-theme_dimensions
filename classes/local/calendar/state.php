@@ -27,12 +27,14 @@ namespace theme_dimensions\local\calendar;
 use theme_dimensions\local\landingfields;
 
 /**
- * The keys that are off, the category, the subtree flag, the "More" filters and the colouring of the calendar page.
+ * The keys and the event types that are off, the category, the subtree flag, the "More" filters and the colouring of the
+ * calendar page.
  *
  * One value, three spellings: the address of the page (`query()`, `from_request()`), the props of the client and
  * the stored user preference {@see PREFERENCE} (`to_array()`, `decode()`). Every way in validates against the same
  * vocabularies and DROPS what is outside them, never refuses: a key the vocabulary does not hold, a model or a
- * modality past the lines its field has, a city longer than {@see MAX_CITY}, a colouring other than the two. The
+ * modality past the lines its field has, a city longer than {@see MAX_CITY}, an event type outside {@see kinds::ALL}, a
+ * colouring other than the three. The
  * category is only shaped here (a positive id or 0); whether the viewer may narrow to it is the range's question
  * ({@see scope::for_viewer()}), asked by the page, which drops a refused category the same way.
  *
@@ -51,14 +53,20 @@ final class state {
     /** @var string The user preference holding the state, as JSON. Not declared in lib.php: the web service writes it. */
     public const PREFERENCE = 'theme_dimensions_calendar';
 
-    /** @var string Colour an item by its key (the default). */
+    /**
+     * @var string Colour an item by its event type ({@see kinds}), the default. The value keeps the spelling it had when
+     * the default coloured by origin, so a stored or shared default stays the default.
+     */
     public const COLOUR_KEY = 'key';
+
+    /** @var string Colour an item by its origin, its key ({@see keys}). */
+    public const COLOUR_ORIGIN = 'origin';
 
     /** @var string Colour an item by its category's branding pair. */
     public const COLOUR_CATEGORY = 'category';
 
     /** @var string[] The colourings. */
-    public const COLOURS = [self::COLOUR_KEY, self::COLOUR_CATEGORY];
+    public const COLOURS = [self::COLOUR_KEY, self::COLOUR_ORIGIN, self::COLOUR_CATEGORY];
 
     /** @var int The longest city kept, in characters: longer than any place name, short enough for the preference. */
     public const MAX_CITY = 100;
@@ -90,6 +98,9 @@ final class state {
     /** @var string The address parameter of the colouring. */
     public const PARAM_COLOUR = 'colour';
 
+    /** @var string The address parameter of the event types that are ON (an array; an empty member alone means none). */
+    public const PARAM_KINDS = 'kinds';
+
     /** @var string[] The parameters an address names the state by: any of them present, the address wins. */
     public const STATE_PARAMS = [
         self::PARAM_KEYS,
@@ -100,6 +111,7 @@ final class state {
         self::PARAM_CITY,
         self::PARAM_ACTIONONLY,
         self::PARAM_COLOUR,
+        self::PARAM_KINDS,
     ];
 
     /** @var string[] The keys that are off, in vocabulary order. */
@@ -126,6 +138,9 @@ final class state {
     /** @var string One of {@see COLOURS}. */
     public readonly string $colour;
 
+    /** @var string[] The event types that are off, in vocabulary order ({@see kinds::ALL}). */
+    public readonly array $kindsoff;
+
     /**
      * Hold a state; every value is validated here, whichever spelling it came from.
      *
@@ -137,6 +152,7 @@ final class state {
      * @param string $city The city kept.
      * @param bool $actiononly Whether only things to do stay.
      * @param string $colour The colouring.
+     * @param array $kindsoff The event types that are off.
      */
     public function __construct(
         array $off = [],
@@ -146,7 +162,8 @@ final class state {
         array $modalities = [],
         string $city = '',
         bool $actiononly = false,
-        string $colour = self::COLOUR_KEY
+        string $colour = self::COLOUR_KEY,
+        array $kindsoff = []
     ) {
         $this->off = array_values(array_intersect(keys::ALL, array_filter($off, 'is_string')));
         $this->categoryid = max(0, $categoryid);
@@ -157,6 +174,7 @@ final class state {
         $this->city = \core_text::strlen($city) > self::MAX_CITY ? '' : $city;
         $this->actiononly = $actiononly;
         $this->colour = in_array($colour, self::COLOURS, true) ? $colour : self::COLOUR_KEY;
+        $this->kindsoff = kinds::kept($kindsoff);
     }
 
     /**
@@ -195,7 +213,8 @@ final class state {
             $this->modalities,
             $this->city,
             $this->actiononly,
-            $this->colour
+            $this->colour,
+            $this->kindsoff
         );
     }
 
@@ -209,12 +228,33 @@ final class state {
     }
 
     /**
-     * The range's "More" filters.
+     * The keys the range is asked for: those on, or none while every event type is off, since nothing can show then.
+     *
+     * An empty list asks no source ({@see range::answer()}): the filters' empty list of types means every type, so a
+     * state with every type off must not reach them as one.
+     *
+     * @return string[]
+     */
+    public function asked(): array {
+        return $this->kinds_on() ? $this->on() : [];
+    }
+
+    /**
+     * The event types that are on, in vocabulary order.
+     *
+     * @return string[]
+     */
+    public function kinds_on(): array {
+        return array_values(array_diff(kinds::ALL, $this->kindsoff));
+    }
+
+    /**
+     * The range's "More" filters and its event types.
      *
      * @return filters
      */
     public function filters(): filters {
-        return new filters($this->models, $this->modalities, $this->city, $this->actiononly);
+        return new filters($this->models, $this->modalities, $this->city, $this->actiononly, $this->kinds_on());
     }
 
     /**
@@ -229,7 +269,7 @@ final class state {
     /**
      * The canonical array: the props of the client, and the stored JSON.
      *
-     * @return array ['off', 'categoryid', 'recursive', 'model', 'modality', 'city', 'actiononly', 'colour'].
+     * @return array ['off', 'categoryid', 'recursive', 'model', 'modality', 'city', 'actiononly', 'colour', 'kindsoff'].
      */
     public function to_array(): array {
         return [
@@ -241,6 +281,7 @@ final class state {
             'city' => $this->city,
             'actiononly' => $this->actiononly,
             'colour' => $this->colour,
+            'kindsoff' => $this->kindsoff,
         ];
     }
 
@@ -257,6 +298,7 @@ final class state {
         $modalities = is_array($raw['modality'] ?? null) ? $raw['modality'] : [];
         $city = is_string($raw['city'] ?? null) ? $raw['city'] : '';
         $colour = is_string($raw['colour'] ?? null) ? $raw['colour'] : self::COLOUR_KEY;
+        $kindsoff = is_array($raw['kindsoff'] ?? null) ? $raw['kindsoff'] : [];
         return new self(
             $off,
             $categoryid === false ? 0 : $categoryid,
@@ -265,7 +307,8 @@ final class state {
             $modalities,
             $city,
             ($raw['actiononly'] ?? false) === true,
-            $colour
+            $colour,
+            $kindsoff
         );
     }
 
@@ -325,9 +368,9 @@ final class state {
     /**
      * The state the address names, or null when it names none of {@see STATE_PARAMS}.
      *
-     * The keys travel as the ones that are ON, an array, because that is what a form of checkboxes sends; the page's
-     * form adds one empty member so that a submission with every box cleared still names the keys (none on). An
-     * address naming the state without the keys has every key on.
+     * The keys, and the event types, travel as the ones that are ON, an array, because that is what a form of checkboxes
+     * sends; the page's form adds one empty member to each so that a submission with every box cleared still names them
+     * (none on). An address naming the state without the keys has every key on, and without the types every type on.
      *
      * @return self|null
      */
@@ -344,6 +387,7 @@ final class state {
         }
         $keys = self::array_param(self::PARAM_KEYS, PARAM_ALPHA);
         $off = $keys === null ? [] : array_diff(keys::ALL, $keys);
+        $kinds = self::array_param(self::PARAM_KINDS, PARAM_ALPHA);
         return new self(
             $off,
             (int) self::scalar_param(self::PARAM_CATEGORY, 0, PARAM_INT),
@@ -352,7 +396,8 @@ final class state {
             self::array_param(self::PARAM_MODALITY, PARAM_INT) ?? [],
             (string) self::scalar_param(self::PARAM_CITY, '', PARAM_TEXT),
             (bool) self::scalar_param(self::PARAM_ACTIONONLY, 0, PARAM_BOOL),
-            (string) self::scalar_param(self::PARAM_COLOUR, self::COLOUR_KEY, PARAM_ALPHA)
+            (string) self::scalar_param(self::PARAM_COLOUR, self::COLOUR_KEY, PARAM_ALPHA),
+            $kinds === null ? [] : array_diff(kinds::ALL, $kinds)
         );
     }
 
@@ -440,6 +485,9 @@ final class state {
             $query[self::PARAM_ACTIONONLY] = 1;
         }
         $query[self::PARAM_COLOUR] = $this->colour;
+        if ($this->kindsoff) {
+            $query[self::PARAM_KINDS] = $this->kinds_on() ?: [''];
+        }
         return $query;
     }
 }

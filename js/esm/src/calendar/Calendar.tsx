@@ -87,7 +87,9 @@ import EditActions from './EditActions';
 import ActiveFilters from './ActiveFilters';
 import {chipsOf, clearsAll} from './chips';
 import type {Chip} from './chips';
-import EventTypes, {ClearFilters} from './EventTypes';
+import EventTypes, {ChoiceFilter, ClearFilters} from './EventTypes';
+import {KINDS, kindLabel, kindOf} from './kinds';
+import type {Kind} from './kinds';
 import {moveStart, onChange, openForm, refuse} from './editing';
 import type {Change} from './editing';
 import EventPopover from './EventPopover';
@@ -99,7 +101,7 @@ import {writeAddress} from './history';
 import {roomOf} from './room';
 import {NO_LIVE, askLive, liveLine} from './live';
 import type {LiveState} from './live';
-import {dayDots, place} from './layout';
+import {phoneMarks, place} from './layout';
 import type {Placed} from './layout';
 import type {Look} from './look';
 import {
@@ -107,8 +109,8 @@ import {
     DAY_PARAM,
     address,
     cleared,
+    asksRange,
     emptyAnswer,
-    keysOn,
     normalise,
     rangeArgs,
     readAddress,
@@ -582,7 +584,7 @@ const Calendar = (props: Props) => {
                 // The Guide's own requests say so, and whether "Load all" was pressed: the service answers them with the
                 // Guide's scope. Every other view's request is the viewer's own calendar.
                 const asked = span.view === 'guide' ? {all: loadall.current} : null;
-                answer = keysOn(next).length
+                answer = asksRange(next)
                     ? await fetchOne<Answer>({
                         methodname: RANGE_METHOD,
                         args: rangeArgs(days[0], days[days.length - 1], next, asked),
@@ -1062,14 +1064,16 @@ const Calendar = (props: Props) => {
         movable: movable,
     };
     const counts: Record<string, number> = Object.fromEntries(KEYS.map((key) => [key, 0]));
+    const kindcounts: Record<string, number> = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
     shown.answer.events.forEach((item) => {
         counts[item.key] = (counts[item.key] || 0) + 1;
+        kindcounts[kindOf(item)] += 1;
     });
     const cities = [...new Set([...props.options.city, ...shown.answer.courses.map((course) => course.city)])]
         .filter((city) => city !== '').sort((a, b) => a.localeCompare(b, language));
     const week = shown.span.view === 'week';
     const labels = spanLabels(shown.span, days, strings, language);
-    const dots = phone ? new Map(shown.answer.days.map((entry) => [entry.date, dayDots(entry.counts)])) : null;
+    const dots = phone ? phoneMarks(shown.answer, placed, days, state.colour) : null;
     const poppedentry = popped ? placed.find((entry) => itemKey(entry.item) === popped.key) || null : null;
     const poppededit = editedOf(edits, poppedentry);
     const grid = gridOf(shown.span, phone);
@@ -1334,10 +1338,25 @@ const Calendar = (props: Props) => {
                 />
                 {trailview ? null : (
                     <>
+                        <ChoiceFilter<Kind>
+                            strings={strings}
+                            name={strings.calendar_kinds}
+                            all={strings.calendar_kinds_all}
+                            hint={strings.calendar_kindshint}
+                            icon="fa-shapes"
+                            region="dim-cal-kinds"
+                            values={KINDS}
+                            label={(kind) => kindLabel(strings, kind)}
+                            swatch={state.colour === 'key' ? (kind) => `dim-cal-kind--${kind}` : undefined}
+                            off={state.kindsoff}
+                            counts={kindcounts}
+                            onChange={(kindsoff: Kind[]) => change({kindsoff: kindsoff})}
+                        />
                         <EventTypes
                             strings={strings}
                             keys={KEYS}
                             off={state.off}
+                            colour={state.colour === 'origin'}
                             counts={counts}
                             onChange={(off: Key[]) => change({off: off})}
                         />

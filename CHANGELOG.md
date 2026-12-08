@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **An Event type filter, and the events coloured by type** (2026100682; tier 3: the range service, the remembered state
+  and the Guide's course statement change). Every event has a type derived from its activity, with nothing new stored:
+  **Videoconference** (BigBlueButton, Google Meet, Zoom, Jitsi), **Assessment** (quiz, assignment), **Attendance** and
+  **Other with a time**; `local\calendar\kinds` and `js/esm/src/calendar/kinds.ts` hold the one map, and a test pins
+  the two equal. The filter line reads Course category, **Event type**, Origin, More filters in Month, Week and Live; the
+  filter narrows on the server where Origin does (`theme_dimensions_get_calendar_range` takes `kinds`, refused outside
+  the vocabulary), Live's added courses included, cap and "Load all" alike, and lives in the address (`kinds[]`, the
+  types on) and in the remembered state (`kindsoff`, a new member of the preference's JSON). The colouring defaults to
+  the event type (its stored value `key` keeps its spelling) with **Origin** as a new choice beside Course category; the
+  bars, lines, cards, the day's dots and Live's legend follow the type, from fixed tokens taken from the key colours'
+  measured defaults (`--dim-cal-kind-*`), so an administrator's key colour recolours origins only. The public calendar
+  and the blocks keep the origin colours. The no-JavaScript form has the type checkboxes and the third colouring. Strings
+  `calendar_kinds`, `calendar_kinds_all`, `calendar_kindshint`, `calendar_kind_{videoconference,assessment,presence,
+  other}` and `calendar_colourbyorigin` are new; `calendar_colourbykey` now reads "Event type".
 - **Live scrolls inside its own card, and says what lies outside the hours in view** (2026100682; tier 2). The card
   takes the window's height less the header (never under 20rem) and its rows scroll inside it both ways, so the page
   scrolls only to reach its footer; the hour axis, each section's head and the names column hold still by CSS

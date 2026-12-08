@@ -205,17 +205,19 @@ type EventTypesProps = {
     strings: Strings,
     keys: readonly Key[],
     off: Key[],
+    colour?: boolean,
     counts: Record<string, number>,
     onChange: (off: Key[]) => void,
 };
 
 /**
- * The origin filter: core's event types, by the key the range files an event under.
+ * The origin filter: core's event types, by the key the range files an event under. Its values carry their swatch
+ * only while the page is coloured by origin (`colour`): under the default colouring the swatches are the event types'.
  *
  * @param {object} props See EventTypesProps.
  * @returns {object} The button and its dropdown.
  */
-const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => (
+const EventTypes = ({strings, keys, off, colour = true, counts, onChange}: EventTypesProps) => (
     <ChoiceFilter<Key>
         strings={strings}
         name={strings.calendar_origin}
@@ -225,7 +227,7 @@ const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => 
         region="dim-cal-types"
         values={keys}
         label={(key) => keyLabel(strings, key)}
-        swatch={(key) => `dim-cal-key--${key}`}
+        swatch={colour ? (key) => `dim-cal-key--${key}` : undefined}
         off={off}
         counts={counts}
         onChange={onChange}

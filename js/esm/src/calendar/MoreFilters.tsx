@@ -57,6 +57,24 @@ export const filterCount = (state: State, options: {model: Option[], modality: O
     + (state.city !== '' ? 1 : 0) + (state.actiononly ? 1 : 0);
 
 /**
+ * The name of a colouring: a literal string per colouring.
+ *
+ * @param {object} strings The page's strings.
+ * @param {string} colour The colouring.
+ * @returns {string} The name.
+ */
+const colourLabel = (strings: Strings, colour: Colour): string => {
+    switch (colour) {
+        case 'origin':
+            return strings.calendar_colourbyorigin;
+        case 'category':
+            return strings.calendar_colourbycategory;
+        default:
+            return strings.calendar_colourbykey;
+    }
+};
+
+/**
  * The panel.
  *
  * @param {object} props See MoreFiltersProps.
@@ -159,7 +177,7 @@ const MoreFilters = ({strings, state, options, onChange}: MoreFiltersProps) => {
                 </label>
                 <fieldset>
                     <legend>{strings.calendar_colourby}</legend>
-                    {(['key', 'category'] as Colour[]).map((colour) => (
+                    {(['key', 'origin', 'category'] as Colour[]).map((colour) => (
                         <label key={colour} className="dim-cal__check">
                             <input
                                 type="radio"
@@ -168,7 +186,7 @@ const MoreFilters = ({strings, state, options, onChange}: MoreFiltersProps) => {
                                 checked={state.colour === colour}
                                 onChange={() => onChange({colour: colour})}
                             />
-                            {colour === 'key' ? strings.calendar_colourbykey : strings.calendar_colourbycategory}
+                            {colourLabel(strings, colour)}
                         </label>
                     ))}
                 </fieldset>

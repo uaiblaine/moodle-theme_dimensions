@@ -220,7 +220,7 @@ const ChoiceFilter = /* @__PURE__ */ __name(({
     columnNumber: 9
   });
 }, "ChoiceFilter");
-const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChange }) => /* @__PURE__ */ jsxDEV(
+const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, colour = true, counts, onChange }) => /* @__PURE__ */ jsxDEV(
   ChoiceFilter,
   {
     strings,
@@ -231,7 +231,7 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
     region: "dim-cal-types",
     values: keys,
     label: (key) => keyLabel(strings, key),
-    swatch: (key) => `dim-cal-key--${key}`,
+    swatch: colour ? (key) => `dim-cal-key--${key}` : void 0,
     off,
     counts,
     onChange
@@ -240,7 +240,7 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
   false,
   {
     fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-    lineNumber: 219,
+    lineNumber: 221,
     columnNumber: 5
   }
 ), "EventTypes");

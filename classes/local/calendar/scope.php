@@ -280,10 +280,10 @@ final class scope {
      * may enter it as staff without an enrolment (moodle/course:view), when it is visible or the viewer holds
      * moodle/course:viewhiddencourses there, and when {@see accepts_category()} accepts its category; each is read
      * live, per course, in that order. The candidates are one statement: the courses holding an event in the window
-     * that is visible, of no group and no override, not a person's, a group's, a category's or the site's, of a kind
-     * that is on, outside the viewer's own courses and inside the narrowing's category, in category then course order,
-     * at most GUIDE_CANDIDATES. The events themselves are read by a second call ({@see source\core_events}) and each
-     * one is judged by {@see admits_added()}.
+     * that is visible, of no group and no override, not a person's, a group's, a category's or the site's, of a key
+     * that is on and of an event type that is on ({@see kinds::sql()}), outside the viewer's own courses and inside the
+     * narrowing's category, in category then course order, at most GUIDE_CANDIDATES. The events themselves are read by
+     * a second call ({@see source\core_events}) and each one is judged by {@see admits_added()}.
      *
      * A course narrowing that is not one of the viewer's own courses reaches an added course alone (own sets emptied);
      * anything else keeps the one refusal.
@@ -294,6 +294,7 @@ final class scope {
      * @param int $courseid The course to narrow to, 0 for none.
      * @param int $cap How many added courses to keep: GUIDE_CAP, or GUIDE_ALL once "Load all" was pressed.
      * @param string[] $on The keys that are on: only COURSE and ACTIVITY add courses.
+     * @param string[] $kinds The event types that are on, validated ({@see kinds::parse()}).
      * @return self
      * @throws refusal On a course or category the viewer may not narrow to.
      */
@@ -303,7 +304,8 @@ final class scope {
         bool $recursive = true,
         int $courseid = 0,
         int $cap = self::GUIDE_CAP,
-        array $on = keys::ALL
+        array $on = keys::ALL,
+        array $kinds = kinds::ALL
     ): self {
         global $USER;
 
@@ -325,7 +327,7 @@ final class scope {
         $memo = [];
         $added = [];
         $total = 0;
-        foreach (self::candidates($window, $own, $on) as $id => $row) {
+        foreach (self::candidates($window, $own, $on, $kinds) as $id => $row) {
             if (!self::eligible($row, $memo)) {
                 continue;
             }
@@ -487,22 +489,25 @@ final class scope {
      * @param window $window The days.
      * @param self $own The viewer's own scope.
      * @param string[] $on The keys that are on.
+     * @param string[] $types The event types that are on.
      * @return \stdClass[] Rows of COURSE_FIELDS keyed by id.
      */
-    private static function candidates(window $window, self $own, array $on): array {
+    private static function candidates(window $window, self $own, array $on, array $types): array {
         global $DB;
 
         $activity = "(e.modulename <> '' AND e.modulename <> '0' AND e.instance <> 0)";
-        $kinds = [];
+        $clauses = [];
         if (in_array(keys::ACTIVITY, $on, true)) {
-            $kinds[] = $activity;
+            $clauses[] = $activity;
         }
         if (in_array(keys::COURSE, $on, true)) {
-            $kinds[] = "(e.eventtype = :coursetype AND NOT {$activity} AND (e.component IS NULL OR e.component = ''))";
+            $clauses[] = "(e.eventtype = :coursetype AND NOT {$activity} AND (e.component IS NULL OR e.component = ''))";
         }
-        if (!$kinds) {
+        if (!$clauses) {
             return [];
         }
+        $kindsql = implode(' OR ', $clauses);
+        $typed = kinds::sql($types, 'e.modulename');
 
         [$typesql, $params] = $DB->get_in_or_equal(self::GUIDE_EXCLUDED_TYPES, SQL_PARAMS_NAMED, 'gtype', false);
         [$fields, $ctxselect, $ctxjoin, $ctxparams] = self::course_columns();
@@ -530,7 +535,11 @@ final class scope {
             $params += $treeparams;
         }
         $wheresql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-        $kindsql = implode(' OR ', $kinds);
+        $typedsql = '';
+        if ($typed !== null) {
+            $typedsql = "AND {$typed[0]}";
+            $params += $typed[1];
+        }
 
         // The window as core's vault reads it with a duration: begun inside, or still running at its start.
         $sql = "SELECT {$fields}, {$ctxselect}
@@ -545,6 +554,7 @@ final class scope {
                                AND e.eventtype {$typesql}
                                AND e.courseid <> :siteid
                                AND ({$kindsql})
+                               {$typedsql}
                       GROUP BY e.courseid) ev ON ev.courseid = c.id
                   JOIN {course_categories} cc ON cc.id = c.category
                   {$ctxjoin}

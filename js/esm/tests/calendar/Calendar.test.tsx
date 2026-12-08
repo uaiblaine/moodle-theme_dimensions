@@ -488,13 +488,14 @@ describe('the keys and the filters', () => {
         expect(document.querySelector('[data-action="dim-cal-clear"]')?.textContent).toBe('Clear all');
     });
 
-    it('the day\'s row holds the navigation, then the course category, the origin and "More filters"', async() => {
+    it('the day\'s row holds the navigation, then the course category, the event type, the origin and "More filters"', async() => {
         await mount(props());
         const row = document.querySelector('[data-region="dim-cal-filterline"] .dim-cal__filterrow') as HTMLElement;
         const order = Array.from(row.querySelectorAll('[data-action], [data-region]'))
             .map((one) => (one as HTMLElement).dataset.action || (one as HTMLElement).dataset.region);
         expect(order.indexOf('dim-cal-prev')).toBeLessThan(order.indexOf('dim-cal-category'));
-        expect(order.indexOf('dim-cal-category')).toBeLessThan(order.indexOf('dim-cal-types'));
+        expect(order.indexOf('dim-cal-category')).toBeLessThan(order.indexOf('dim-cal-kinds'));
+        expect(order.indexOf('dim-cal-kinds')).toBeLessThan(order.indexOf('dim-cal-types'));
         expect(order.indexOf('dim-cal-types')).toBeLessThan(order.indexOf('dim-cal-more'));
         expect(document.querySelector('.dim-cal__toolbar--head [data-region="dim-cal-views"]')).not.toBeNull();
     });
@@ -694,6 +695,93 @@ describe('the keys and the filters', () => {
         const bar = document.querySelector<HTMLElement>('.dim-cal__bar') as HTMLElement;
         expect(bar.style.getPropertyValue('--dim-cal-tint')).toBe('#0a4a85');
         expect(bar.style.getPropertyValue('--dim-cal-ink')).toBe('#ffffff');
+    });
+
+    it('the event type is a dropdown of its four types; unchecked, a type is not asked for and the address names the rest',
+        async() => {
+            const replace = jest.spyOn(window.history, 'replaceState');
+            await mount(props([
+                item({id: 1, modulename: 'quiz'}),
+                item({id: 2, modulename: 'zoom'}),
+                item({id: 3, modulename: 'zoom'}),
+                item({id: 4, modulename: 'forum'}),
+            ]));
+            const button = document.querySelector<HTMLElement>('[data-action="dim-cal-kinds"]') as HTMLElement;
+            const panel = document.getElementById(button.getAttribute('aria-controls') || '') as HTMLElement;
+            expect(button.textContent).toBe('Event typeAll');
+            fireEvent.click(button);
+            const boxes = Array.from(panel.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+            expect(boxes.map((box) => box.value)).toEqual(['videoconference', 'assessment', 'presence', 'other']);
+            expect(boxes.map((box) => box.closest('label')?.textContent)).toEqual([
+                'Videoconference2', 'Assessment1', 'Attendance0', 'Other with a time1',
+            ]);
+            // Under the default colouring each type carries its swatch, and Origin's keys carry none.
+            expect(boxes.every((box) => box.closest('label')?.querySelector('.dim-cal__swatch') !== null)).toBe(true);
+            expect(boxes[0].closest('label')?.classList.contains('dim-cal-kind--videoconference')).toBe(true);
+            expect(document.querySelector('[data-region="dim-cal-types"] .dim-cal__swatch')).toBeNull();
+            await act(async() => {
+                fireEvent.click(boxes[1]);
+            });
+            expect(button.textContent).toBe('Event type3 of 4');
+            expect(ranges()[0].kinds).toEqual(['videoconference', 'presence', 'other']);
+            // The keys are untouched: every key is still asked for.
+            expect(ranges()[0].keys).toEqual(['site', 'category', 'course', 'group', 'user', 'activity', 'other', 'open']);
+            const written = String(replace.mock.calls[replace.mock.calls.length - 1][2]);
+            expect(new URL(written).searchParams.getAll('kinds[]')).toEqual(['videoconference', 'presence', 'other']);
+            replace.mockRestore();
+        });
+
+    it('every event type off asks the range nothing, and one back on asks for it alone', async() => {
+        await mount(props([], {state: {
+            off: [], categoryid: 0, recursive: true, model: [], modality: [], city: '', actiononly: false, colour: 'key',
+            kindsoff: ['videoconference', 'assessment', 'presence'],
+        }}));
+        const other = document.querySelector('[data-region="dim-cal-kinds"] input[value="other"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(other);
+        });
+        expect(ranges()).toEqual([]);
+        await act(async() => {
+            fireEvent.click(other);
+        });
+        expect(ranges()).toHaveLength(1);
+        expect(ranges()[0].kinds).toEqual(['other']);
+    });
+
+    it('remembers the event types off with the rest of the state', async() => {
+        jest.useFakeTimers();
+        await mount(props());
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-region="dim-cal-kinds"] input[value="presence"]') as HTMLElement);
+        });
+        await act(async() => {
+            jest.advanceTimersByTime(QUIET);
+        });
+        const remembers = fetched.mock.calls.filter(([request]) => request.methodname === 'theme_dimensions_remember_calendar_state');
+        expect(remembers).toHaveLength(1);
+        expect(remembers[0][0].args.kindsoff).toEqual(['presence']);
+        expect(remembers[0][0].args.off).toEqual([]);
+    });
+
+    it('colours by event type by default, and by origin when the reader chooses it', async() => {
+        const quiz = item({id: 1, key: 'course', modulename: 'quiz', timestart: at('2026-11-10'), timeduration: 3 * 86400});
+        await mount(props([quiz]));
+        const bar = document.querySelector<HTMLElement>('.dim-cal__bar') as HTMLElement;
+        expect(bar.style.getPropertyValue('--dim-cal-tint')).toBe('var(--dim-cal-kind-assessment-tint)');
+        expect(bar.style.getPropertyValue('--dim-cal-edge')).toBe('var(--dim-cal-kind-assessment-edge)');
+        expect(bar.style.getPropertyValue('--dim-cal-ink')).toBe('var(--dim-cal-kind-assessment-ink)');
+        expect(bar.classList.contains('dim-cal-key--course')).toBe(true);
+        document.body.replaceChildren();
+        const given = props([quiz]);
+        given.state.colour = 'origin';
+        await mount(given);
+        const plain = document.querySelector<HTMLElement>('.dim-cal__bar') as HTMLElement;
+        expect(plain.getAttribute('style') || '').not.toContain('--dim-cal-tint');
+        expect(plain.classList.contains('dim-cal-key--course')).toBe(true);
+        const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="dim-cal-colour"]'));
+        expect(radios.map((radio) => radio.value)).toEqual(['key', 'origin', 'category']);
+        expect(radios.map((radio) => radio.closest('label')?.textContent)).toEqual(['Event type', 'Origin', 'Course category']);
+        expect(radios[1].checked).toBe(true);
     });
 });
 
@@ -1245,8 +1333,9 @@ describe('the phone', () => {
         expect(after.getAttribute('style')).toContain('--dim-cal-gridheight: 702px');
     });
 
-    it('draws the month as dots from the answer\'s counts, at most four and then "+"', async() => {
+    it('draws the month as dots from the answer\'s counts by origin, at most four and then "+"', async() => {
         const given = props([item({id: 1, name: 'Mentoring', timestart: at('2026-11-17', 14)})]);
+        given.state.colour = 'origin';
         given.answer.days = [
             {date: '2026-11-17', counts: {site: 1, category: 0, course: 2, group: 0, user: 0, activity: 0, other: 0, open: 0}},
             {date: '2026-11-18', counts: {site: 1, category: 1, course: 1, group: 1, user: 1, activity: 0, other: 0, open: 0}},
@@ -1259,6 +1348,22 @@ describe('the phone', () => {
         expect(document.querySelector('[data-day="2026-11-18"] .dim-cal__daydotmore')?.textContent).toBe('+');
         expect(document.querySelectorAll('.dim-cal__bar, .dim-cal__line, .dim-cal__card')).toHaveLength(0);
         expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 1 event, today');
+    });
+
+    it('draws a phone\'s dots by event type under the default colouring, from the items on each day', async() => {
+        const given = props([
+            item({id: 1, modulename: 'quiz', timestart: at('2026-11-17', 9)}),
+            item({id: 2, modulename: 'zoom', timestart: at('2026-11-17', 11)}),
+            item({id: 3, modulename: 'quiz', timestart: at('2026-11-17', 15)}),
+            item({id: 4, modulename: 'attendance', timestart: at('2026-11-18', 9), timeduration: 86400}),
+        ]);
+        await mountAt(given, 400);
+        const dots = (iso: string) => Array.from(document.querySelectorAll(`[data-day="${iso}"] .dim-cal__daydot`))
+            .map((dot) => dot.className.replace('dim-cal__daydot dim-cal-kind--', ''));
+        expect(dots('2026-11-17')).toEqual(['videoconference', 'assessment']);
+        expect(dots('2026-11-18')).toEqual(['presence']);
+        expect(dots('2026-11-19')).toEqual(['presence']);
+        expect(dots('2026-11-20')).toEqual([]);
     });
 
     it('opens the day as a sheet with no hour column, and the popover as a bottom sheet', async() => {

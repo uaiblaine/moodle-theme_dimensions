@@ -31,6 +31,7 @@ use theme_dimensions\local\calendar\blocks;
 use theme_dimensions\local\calendar\editing;
 use theme_dimensions\local\calendar\source\event_courses;
 use theme_dimensions\local\calendar\keys;
+use theme_dimensions\local\calendar\kinds;
 use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\range;
 use theme_dimensions\local\calendar\publiccache;
@@ -97,6 +98,7 @@ class calendar_page implements renderable, templatable {
         'calendar_colourby',
         'calendar_colourbycategory',
         'calendar_colourbykey',
+        'calendar_colourbyorigin',
         'calendar_course',
         'calendar_coursepage',
         'calendar_dayempty',
@@ -212,6 +214,13 @@ class calendar_page implements renderable, templatable {
         'calendar_key_other',
         'calendar_key_site',
         'calendar_key_user',
+        'calendar_kind_assessment',
+        'calendar_kind_other',
+        'calendar_kind_presence',
+        'calendar_kind_videoconference',
+        'calendar_kinds',
+        'calendar_kinds_all',
+        'calendar_kindshint',
         'calendar_modality',
         'calendar_model',
         'calendar_modelpage',
@@ -899,6 +908,11 @@ class calendar_page implements renderable, templatable {
             'hascategories' => !empty($categories),
             'nocategory' => $this->state->categoryid === 0,
             'recursive' => $this->state->recursive,
+            'kinds' => array_map(fn(string $kind): array => [
+                'kind' => $kind,
+                'label' => kinds::label($kind),
+                'checked' => !in_array($kind, $this->state->kindsoff, true),
+            ], kinds::ALL),
             'models' => $fieldoptions($props['options']['model'], $this->state->models),
             'modalities' => $fieldoptions($props['options']['modality'], $this->state->modalities),
             'cities' => array_map(fn(string $city): array => [
@@ -907,6 +921,7 @@ class calendar_page implements renderable, templatable {
             ], $props['options']['city']),
             'actiononly' => $this->state->actiononly,
             'colourkey' => $this->state->colour === state::COLOUR_KEY,
+            'colourorigin' => $this->state->colour === state::COLOUR_ORIGIN,
             'colourcategory' => $this->state->colour === state::COLOUR_CATEGORY,
             'filtercount' => $filtercount,
             'truncated' => !empty($this->answer['truncated']),

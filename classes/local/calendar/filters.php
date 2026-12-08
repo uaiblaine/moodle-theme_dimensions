@@ -34,8 +34,10 @@ namespace theme_dimensions\local\calendar;
  * module callback still offers (an assignment not yet submitted), so a site event, an event course and a
  * submitted assignment all go.
  *
- * An empty list or an empty city is no filter. A model or modality value is the field's stored option
- * index (0 = none chosen), never validated against the field's lines: an index nothing holds simply keeps
+ * The event types ({@see kinds}) apply to every item, as the origin keys do: an item of a type that is off goes.
+ *
+ * An empty list or an empty city is no filter, and so is a list naming every event type. A model or modality value is
+ * the field's stored option index (0 = none chosen), never validated against the field's lines: an index nothing holds simply keeps
  * nothing. The city is compared trimmed on both sides ({@see plain_city()}), against the course's
  * plain city.
  *
@@ -56,6 +58,9 @@ final class filters {
     /** @var bool Whether only actionable action events stay. */
     public readonly bool $actiononly;
 
+    /** @var string[] The event types to keep ({@see kinds}), empty for every type. */
+    public readonly array $kinds;
+
     /**
      * Hold the filters.
      *
@@ -63,12 +68,21 @@ final class filters {
      * @param int[] $modalities The modalities to keep.
      * @param string $city The city to keep.
      * @param bool $actiononly Whether only things to do stay.
+     * @param string[] $kinds The event types to keep, validated by the caller ({@see kinds::parse()}); every one is none.
      */
-    public function __construct(array $models = [], array $modalities = [], string $city = '', bool $actiononly = false) {
+    public function __construct(
+        array $models = [],
+        array $modalities = [],
+        string $city = '',
+        bool $actiononly = false,
+        array $kinds = []
+    ) {
         $this->models = array_values(array_unique(array_map('intval', $models)));
         $this->modalities = array_values(array_unique(array_map('intval', $modalities)));
         $this->city = self::plain_city($city);
         $this->actiononly = $actiononly;
+        $kept = kinds::kept($kinds);
+        $this->kinds = array_diff(kinds::ALL, $kept) ? $kept : [];
     }
 
     /**
@@ -103,6 +117,9 @@ final class filters {
      */
     public function keeps(array $item, ?\stdClass $values): bool {
         if ($this->actiononly && ($item['action'] === null || !$item['action']['actionable'])) {
+            return false;
+        }
+        if ($this->kinds && !in_array(kinds::of($item), $this->kinds, true)) {
             return false;
         }
         if (!$this->on_courses() || !range::course_bound($item)) {

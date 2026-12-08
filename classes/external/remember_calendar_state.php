@@ -34,13 +34,15 @@ use theme_dimensions\local\calendar\refusal;
 use theme_dimensions\local\calendar\state;
 
 /**
- * Store the keys that are off, the category, the subtree flag, the "More" filters and the colouring of the calendar.
+ * Store the keys and the event types that are off, the category, the subtree flag, the "More" filters and the colouring
+ * of the calendar.
  *
  * A web service rather than a declared preference, for the showcase's reason
  * ({@see remember_category_state}): core's preference route refuses any value its clean callback changes, so a
  * declared preference would need the client to send the value exactly as the server stores it. Here the client
  * names the state and {@see state} validates it, dropping what is outside its vocabularies: a key the range does
- * not know, a model or modality past its field's lines, an overlong city, a colouring other than the two. And
+ * not know, an event type outside its vocabulary, a model or modality past its field's lines, an overlong city, a
+ * colouring other than the three. And
  * because the preference is not declared, core's own route refuses a write of it altogether.
  *
  * The order of the checks is the range's: validate_parameters(), require_login() and the guest account's
@@ -86,7 +88,18 @@ class remember_calendar_state extends external_api {
             ),
             'city' => new external_value(PARAM_TEXT, 'The city kept, empty for any.', VALUE_DEFAULT, ''),
             'actiononly' => new external_value(PARAM_BOOL, 'Whether only things to do stay.', VALUE_DEFAULT, false),
-            'colour' => new external_value(PARAM_ALPHA, 'The colouring: key or category.', VALUE_DEFAULT, state::COLOUR_KEY),
+            'colour' => new external_value(
+                PARAM_ALPHA,
+                'The colouring: key (by event type), origin or category.',
+                VALUE_DEFAULT,
+                state::COLOUR_KEY
+            ),
+            'kindsoff' => new external_multiple_structure(
+                new external_value(PARAM_ALPHA, 'An event type that is off.'),
+                'The event types that are off; empty for every type on.',
+                VALUE_DEFAULT,
+                []
+            ),
         ]);
     }
 
@@ -101,6 +114,7 @@ class remember_calendar_state extends external_api {
      * @param string $city The city kept.
      * @param bool $actiononly Whether only things to do stay.
      * @param string $colour The colouring.
+     * @param array $kindsoff The event types that are off.
      * @return array What is stored now, in the state's canonical shape, and whether a row holds it.
      * @throws refusal For the guest account.
      */
@@ -112,7 +126,8 @@ class remember_calendar_state extends external_api {
         array $modality = [],
         string $city = '',
         bool $actiononly = false,
-        string $colour = state::COLOUR_KEY
+        string $colour = state::COLOUR_KEY,
+        array $kindsoff = []
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'off' => $off,
@@ -123,6 +138,7 @@ class remember_calendar_state extends external_api {
             'city' => $city,
             'actiononly' => $actiononly,
             'colour' => $colour,
+            'kindsoff' => $kindsoff,
         ]);
 
         require_login(null, false);
@@ -154,6 +170,7 @@ class remember_calendar_state extends external_api {
             'city' => new external_value(PARAM_TEXT, 'The city kept.'),
             'actiononly' => new external_value(PARAM_BOOL, 'Whether only things to do stay.'),
             'colour' => new external_value(PARAM_ALPHA, 'The colouring.'),
+            'kindsoff' => new external_multiple_structure(new external_value(PARAM_ALPHA, 'An event type that is off.')),
             'remembered' => new external_value(PARAM_BOOL, 'Whether a stored row holds a state now.'),
         ]);
     }

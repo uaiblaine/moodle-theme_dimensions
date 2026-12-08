@@ -121,6 +121,18 @@
         ],
         "nocategory": false,
         "recursive": true,
+        "kinds": [
+            {
+                "kind": "videoconference",
+                "label": "Videoconference",
+                "checked": true
+            },
+            {
+                "kind": "assessment",
+                "label": "Assessment",
+                "checked": false
+            }
+        ],
         "models": [
             {
                 "value": 1,
@@ -143,6 +155,7 @@
         ],
         "actiononly": false,
         "colourkey": true,
+        "colourorigin": false,
         "colourcategory": false,
         "filtercount": 1,
         "truncated": false,
@@ -247,6 +260,17 @@
                     <input type="checkbox" name="recursive" value="1"{{#recursive}} checked{{/recursive}}>
                     {{#str}} calendar_recursive, theme_dimensions {{/str}}
                 </label>
+                <input type="hidden" name="kinds[]" value="">
+                <fieldset class="dim-cal__kinds" data-region="dim-cal-kinds">
+                    <legend class="dim-cal__kindslegend">{{#str}} calendar_kinds, theme_dimensions {{/str}}</legend>
+                    {{#kinds}}
+                    <label class="dim-cal__check">
+                        <input type="checkbox" name="kinds[]" value="{{kind}}"{{#checked}} checked{{/checked}}>
+                        <span class="dim-cal__swatch dim-cal-kind--{{kind}}" aria-hidden="true"></span>
+                        {{label}}
+                    </label>
+                    {{/kinds}}
+                </fieldset>
                 <details class="dim-cal__more">
                     <summary class="btn btn-secondary">
                         {{#str}} calendar_morefilters, theme_dimensions {{/str}}
@@ -289,6 +313,10 @@
                             <label class="dim-cal__check">
                                 <input type="radio" name="colour" value="key"{{#colourkey}} checked{{/colourkey}}>
                                 {{#str}} calendar_colourbykey, theme_dimensions {{/str}}
+                            </label>
+                            <label class="dim-cal__check">
+                                <input type="radio" name="colour" value="origin"{{#colourorigin}} checked{{/colourorigin}}>
+                                {{#str}} calendar_colourbyorigin, theme_dimensions {{/str}}
                             </label>
                             <label class="dim-cal__check">
                                 <input type="radio" name="colour" value="category"{{#colourcategory}} checked{{/colourcategory}}>

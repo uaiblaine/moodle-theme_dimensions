@@ -71,6 +71,9 @@ final class calendar_scss_test extends \advanced_testcase {
     /** @var string[] The Trilhas view's own colour triples: the schedule's and each step state's, never a key's setting. */
     private const TRAIL_KEYS = ['trail', 'trailcurrent', 'traildone', 'traillate', 'traillocked', 'trailupcoming'];
 
+    /** @var string[] The event types' triples (kinds::ALL), fixed like the Trilhas view's. */
+    private const KIND_KEYS = ['kind-videoconference', 'kind-assessment', 'kind-presence', 'kind-other'];
+
     /**
      * The stylesheet, comments out.
      *
@@ -254,7 +257,8 @@ final class calendar_scss_test extends \advanced_testcase {
     }
 
     /**
-     * Every key's pairs read, and the Trilhas view's own, in both colour modes: ink on tint at 4.5:1, edge on both surfaces at 3:1.
+     * Every key's pairs read, and the Trilhas view's and the event types' own, in both colour modes: ink on tint at
+     * 4.5:1, edge on both surfaces at 3:1.
      *
      * @return void
      */
@@ -263,7 +267,7 @@ final class calendar_scss_test extends \advanced_testcase {
         $modes = $this->compiled();
         $measured = 0;
         foreach ($modes as $mode => $tokens) {
-            foreach (array_merge(self::KEYS, self::TRAIL_KEYS) as $key) {
+            foreach (array_merge(self::KEYS, self::TRAIL_KEYS, self::KIND_KEYS) as $key) {
                 foreach (['tint', 'edge', 'ink'] as $part) {
                     $this->assertMatchesRegularExpression(
                         '/^#[0-9a-f]{6}$/',
@@ -285,7 +289,7 @@ final class calendar_scss_test extends \advanced_testcase {
                 $measured++;
             }
         }
-        $this->assertSame(2 * (count(self::KEYS) + count(self::TRAIL_KEYS)), $measured);
+        $this->assertSame(2 * (count(self::KEYS) + count(self::TRAIL_KEYS) + count(self::KIND_KEYS)), $measured);
     }
 
     /**
@@ -298,7 +302,7 @@ final class calendar_scss_test extends \advanced_testcase {
         $modes = $this->compiled();
         $this->assertSame(array_keys($modes['light']), array_keys($modes['dark']));
         // The triples, the Trilhas connectors' grey, the current state label's rim and the four surfaces.
-        $this->assertCount((count(self::KEYS) + count(self::TRAIL_KEYS)) * 3 + 1 + 1 + 4, $modes['light']);
+        $this->assertCount((count(self::KEYS) + count(self::TRAIL_KEYS) + count(self::KIND_KEYS)) * 3 + 1 + 1 + 4, $modes['light']);
     }
 
     /**

@@ -29,6 +29,8 @@
 
 import {parse} from '../daterange/calendar';
 import type {TrailProps} from './trails';
+import {KINDS} from './kinds';
+import type {Kind} from './kinds';
 
 /** The eight keys, in the order the chips are drawn (keys::ALL). */
 export const KEYS = ['site', 'category', 'course', 'group', 'user', 'activity', 'other', 'open'] as const;
@@ -146,8 +148,8 @@ export type Answer = {
     lenses?: Lenses,
 };
 
-/** The colourings (state::COLOURS). */
-export type Colour = 'key' | 'category';
+/** The colourings (state::COLOURS): 'key' is by event type (kinds.ts), the default; 'origin' by the key. */
+export type Colour = 'key' | 'origin' | 'category';
 
 /** What the page shows (state::to_array()). */
 export type State = {
@@ -159,6 +161,7 @@ export type State = {
     city: string,
     actiononly: boolean,
     colour: Colour,
+    kindsoff: Kind[],
 };
 
 /** One category the picker offers (local\calendar\tree). */
@@ -213,6 +216,7 @@ export const DEFAULT_STATE: State = {
     city: '',
     actiononly: false,
     colour: 'key',
+    kindsoff: [],
 };
 
 /**
@@ -222,6 +226,31 @@ export const DEFAULT_STATE: State = {
  * @returns {Array} The keys.
  */
 export const keysOn = (state: State): Key[] => KEYS.filter((key) => !state.off.includes(key));
+
+/**
+ * The event types that are on, in vocabulary order.
+ *
+ * @param {object} state The state.
+ * @returns {Array} The types.
+ */
+export const kindsOn = (state: State): Kind[] => KINDS.filter((kind) => !(state.kindsoff || []).includes(kind));
+
+/**
+ * Whether the range is asked anything: a key and an event type on (state::asked()). With every key or every type off
+ * the answer is empty and the server is not asked, because it reads an empty list of either as all.
+ *
+ * @param {object} state The state.
+ * @returns {boolean}
+ */
+export const asksRange = (state: State): boolean => keysOn(state).length > 0 && kindsOn(state).length > 0;
+
+/**
+ * A colouring as the server reads it (state::__construct()): anything it does not know is the default.
+ *
+ * @param {string|null} colour The candidate.
+ * @returns {string} The colouring.
+ */
+export const colourOf = (colour: unknown): Colour => (colour === 'category' || colour === 'origin' ? colour : 'key');
 
 /**
  * Whether two states are the same state.
@@ -246,7 +275,8 @@ export const normalise = (state: State): State => ({
     modality: [...new Set(state.modality)].sort((a, b) => a - b),
     city: String(state.city || '').trim(),
     actiononly: state.actiononly === true,
-    colour: state.colour === 'category' ? 'category' : 'key',
+    colour: colourOf(state.colour),
+    kindsoff: KINDS.filter((kind) => (state.kindsoff || []).includes(kind)),
 });
 
 /**
@@ -274,6 +304,10 @@ export const query = (state: State): Array<[string, string]> => {
         pairs.push(['actiononly', '1']);
     }
     pairs.push(['colour', state.colour]);
+    if ((state.kindsoff || []).length) {
+        const kinds = kindsOn(state);
+        (kinds.length ? kinds : ['']).forEach((kind) => pairs.push(['kinds[]', kind]));
+    }
     return pairs;
 };
 
@@ -333,12 +367,13 @@ export const isMonth = (month: unknown): month is string => parse(`${String(mont
 export const readAddress = (href: string): {month: string | null, state: State | null} => {
     const params = new URL(href, window.location.href).searchParams;
     const month = params.get('month');
-    const named = ['keys[]', 'categoryid', 'recursive', 'model[]', 'modality[]', 'city', 'actiononly', 'colour']
+    const named = ['keys[]', 'categoryid', 'recursive', 'model[]', 'modality[]', 'city', 'actiononly', 'colour', 'kinds[]']
         .some((name) => params.has(name));
     if (!named) {
         return {month: isMonth(month) ? month : null, state: null};
     }
     const keys = params.getAll('keys[]');
+    const kinds = params.getAll('kinds[]');
     /**
      * The whole numbers an array parameter holds.
      *
@@ -356,13 +391,15 @@ export const readAddress = (href: string): {month: string | null, state: State |
             modality: ints('modality[]'),
             city: params.get('city') || '',
             actiononly: params.get('actiononly') === '1',
-            colour: params.get('colour') === 'category' ? 'category' : 'key',
+            colour: colourOf(params.get('colour')),
+            kindsoff: KINDS.filter((kind) => params.has('kinds[]') && !kinds.includes(kind)),
         }),
     };
 };
 
 /**
- * The range service's arguments for a window and a state; called only with a key on (the service reads none as all).
+ * The range service's arguments for a window and a state; called only with a key and an event type on (the service
+ * reads an empty list of either as all).
  *
  * A Guide request (`guide`) also says so, and whether "Load all" was pressed: the service answers it with the Guide's
  * scope (external\get_calendar_range). Every other request names neither, and is the viewer's own calendar.
@@ -388,6 +425,7 @@ export const rangeArgs = (
     modality: state.modality,
     city: state.city,
     actiononly: state.actiononly,
+    kinds: kindsOn(state),
     ...(guide ? {guide: true, all: guide.all} : {}),
 });
 
@@ -514,15 +552,16 @@ export const primaryOf = (item: Item, courses: Map<number, Course>, home: string
 };
 
 /**
- * Whether any filter is applied: a key off, a "More filters" value, or a category scope other than the whole calendar
- * with its subcategories. The colouring is how the page draws, not a filter. Handed the options "More filters" offers,
- * a list counts only when it narrows them ({@see narrows()}), as the panel's badge counts it.
+ * Whether any filter is applied: a key or an event type off, a "More filters" value, or a category scope other than the
+ * whole calendar with its subcategories. The colouring is how the page draws, not a filter. Handed the options "More
+ * filters" offers, a list counts only when it narrows them ({@see narrows()}), as the panel's badge counts it.
  *
  * @param {object} state The state.
  * @param {object} options The model's and the modality's options, when the page has them.
  * @returns {boolean}
  */
 export const filtered = (state: State, options?: {model: Option[], modality: Option[]}): boolean => state.off.length > 0
+    || (state.kindsoff || []).length > 0
     || (options ? narrows(state.model, options.model) : state.model.length > 0)
     || (options ? narrows(state.modality, options.modality) : state.modality.length > 0)
     || state.city !== '' || state.actiononly || state.categoryid !== 0 || !state.recursive;
@@ -570,12 +609,14 @@ export const keptAfter = (kept: number[], choices: Option[], value: number, on: 
 };
 
 /**
- * The fields "Clear filters" puts back, in one change: every key on, no "More filters" value, the whole calendar.
+ * The fields "Clear filters" puts back, in one change: every key and event type on, no "More filters" value, the whole
+ * calendar.
  *
  * @returns {object} The fields, the colouring left as it is.
  */
 export const cleared = (): Partial<State> => ({
     off: [],
+    kindsoff: [],
     model: [],
     modality: [],
     city: '',

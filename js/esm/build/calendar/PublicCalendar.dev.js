@@ -45,7 +45,7 @@ import { frameStyle, gridWeeks, zone as zoneOf } from "./days";
 import EventPopover from "./EventPopover";
 import EventTypes, { ClearFilters } from "./EventTypes";
 import { writeAddress } from "./history";
-import { dayDots, place } from "./layout";
+import { phoneMarks, place } from "./layout";
 import { DAY_PARAM, emptyAnswer, isMonth, withDay } from "./model";
 import MonthGrid, { PHONE, guessPhone } from "./MonthGrid";
 import { itemKey, overlapsOf } from "./overlap";
@@ -321,7 +321,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
     strings,
     zone,
     language,
-    colour: "key",
+    colour: "origin",
     courses: new Map(shown.answer.courses.map((course) => [course.id, course])),
     categories: new Map(shown.answer.categories.map((category) => [category.id, category])),
     home: props.urls.home
@@ -331,7 +331,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
     counts[item.key] = (counts[item.key] || 0) + 1;
   });
   const labels = spanLabels(shown.span, days, strings, language);
-  const dots = phone ? new Map(shown.answer.days.map((entry) => [entry.date, dayDots(entry.counts)])) : null;
+  const dots = phone ? phoneMarks(shown.answer, placed, days, look.colour) : null;
   const poppedentry = popped ? placed.find((entry) => itemKey(entry.item) === popped.key) || null : null;
   const grid = gridOf(shown.span, phone);
   const drawn = drawerOf(shown.span, openday, days, phone);

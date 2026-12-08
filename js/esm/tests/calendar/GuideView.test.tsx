@@ -471,7 +471,12 @@ describe('the legend and the rooms', () => {
         expect(legend.closest('[data-region="dim-cal-trailscroll"]')).toBeNull();
         expect(page.querySelector('.dim-cal__trailcard')?.classList.contains('dim-cal__trailcard--footed')).toBe(true);
         expect(legend.getAttribute('aria-label')).toBe(STRINGS.calendar_guidelegend);
+        // Under the default colouring the legend opens with the four event types, each with its type's swatch.
         expect([...legend.querySelectorAll('li')].map((one) => one.textContent)).toEqual([
+            STRINGS.calendar_kind_videoconference,
+            STRINGS.calendar_kind_assessment,
+            STRINGS.calendar_kind_presence,
+            STRINGS.calendar_kind_other,
             STRINGS.calendar_guidelegendbar,
             STRINGS.calendar_guidelegendroom,
             STRINGS.calendar_guidelegenddeadline,
@@ -485,8 +490,16 @@ describe('the legend and the rooms', () => {
         // A holder of the Guide's capability is also told what the alert's mark means.
         const held = await mount(guided(ITEMS, {guide: {offered: true, group: '', zoom: '', holder: true}}));
         const heldlegend = held.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        expect(heldlegend.querySelector('.dim-cal__guidelegendmark--kind.dim-cal-kind--presence')).not.toBeNull();
         expect(heldlegend.querySelector('.dim-cal__guidelegendmark--alert')).not.toBeNull();
         expect(heldlegend.textContent).toContain(STRINGS.calendar_guidelegendalert);
+        document.body.replaceChildren();
+        // Coloured by origin, the items wear their keys' colours and the legend names no type.
+        const given = guided();
+        const byorigin = await mount({...given, state: {...given.state, colour: 'origin'}});
+        const originlegend = byorigin.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        expect(originlegend.querySelector('.dim-cal__guidelegendmark--kind')).toBeNull();
+        expect(originlegend.querySelectorAll('li')).toHaveLength(5);
         document.body.replaceChildren();
         const empty = await mount(guided([]));
         expect(empty.querySelector('[data-region="dim-cal-guidelegend"]')).toBeNull();

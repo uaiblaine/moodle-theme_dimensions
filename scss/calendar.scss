@@ -145,6 +145,21 @@ body.dim-calendar,
     --dim-cal-trailupcoming-edge: #{$dim-ds-blue-600};
     --dim-cal-trailupcoming-ink: #{$dim-ds-blue-600};
     --dim-cal-trail-link: #{$dim-ds-gray-700};
+    // The event types' colours (kinds.ts, the default colouring): fixed like the Trilhas view's, each the hand-picked
+    // default pair of a key measured above (videoconference the activity's, assessment the user's, attendance the
+    // group's, the rest the site's), so an administrator's key colour recolours origins, never types.
+    --dim-cal-kind-videoconference-tint: #{$dim-ds-blue-100};
+    --dim-cal-kind-videoconference-edge: #{$dim-ds-blue-400};
+    --dim-cal-kind-videoconference-ink: #{$dim-ds-blue-800};
+    --dim-cal-kind-assessment-tint: #{$dim-ds-yellow-100};
+    --dim-cal-kind-assessment-edge: #{$dim-ds-yellow-800};
+    --dim-cal-kind-assessment-ink: #{$dim-ds-yellow-800};
+    --dim-cal-kind-presence-tint: #{$dim-ds-green-050};
+    --dim-cal-kind-presence-edge: #{$dim-ds-green-700};
+    --dim-cal-kind-presence-ink: #{$dim-ds-green-800};
+    --dim-cal-kind-other-tint: #{$dim-ds-gray-100};
+    --dim-cal-kind-other-edge: #{$dim-ds-gray-600};
+    --dim-cal-kind-other-ink: #{$dim-ds-gray-800};
     --dim-cal-surface: #{$dim-ds-white};
     --dim-cal-surface-quiet: #{$dim-ds-gray-050};
     --dim-cal-weekend-hatch: #{$dim-ds-gray-200};
@@ -202,6 +217,18 @@ body.dim-calendar,
     --dim-cal-trailupcoming-edge: #{dark-readable($dim-ds-blue-500, $dark-surface-raised, 3)};
     --dim-cal-trailupcoming-ink: #{dark-readable($dim-ds-blue-050, $dark-surface-raised)};
     --dim-cal-trail-link: #{dark-readable($dim-ds-gray-500, $dark-surface-raised, 3)};
+    --dim-cal-kind-videoconference-tint: #{mix($dim-ds-blue-400, $dark-surface-raised, 30%)};
+    --dim-cal-kind-videoconference-edge: #{dark-readable($dim-ds-blue-400, $dark-surface-raised, 3)};
+    --dim-cal-kind-videoconference-ink: #{dim-cal-on-mix($dim-ds-blue-100, $dim-ds-blue-400, 30%)};
+    --dim-cal-kind-assessment-tint: #{mix($dim-ds-yellow-800, $dark-surface-raised, 45%)};
+    --dim-cal-kind-assessment-edge: #{dark-readable($dim-ds-yellow-800, $dark-surface-raised, 3)};
+    --dim-cal-kind-assessment-ink: #{dim-cal-on-mix($dim-ds-yellow-100, $dim-ds-yellow-800, 45%)};
+    --dim-cal-kind-presence-tint: #{mix($dim-ds-green-700, $dark-surface-raised, 35%)};
+    --dim-cal-kind-presence-edge: #{dark-readable($dim-ds-green-700, $dark-surface-raised, 3)};
+    --dim-cal-kind-presence-ink: #{dim-cal-on-mix($dim-ds-green-050, $dim-ds-green-700, 35%)};
+    --dim-cal-kind-other-tint: #{mix($dim-ds-gray-600, $dark-surface-raised, 30%)};
+    --dim-cal-kind-other-edge: #{dark-readable($dim-ds-gray-600, $dark-surface-raised, 3)};
+    --dim-cal-kind-other-ink: #{dim-cal-on-mix($dim-ds-gray-100, $dim-ds-gray-600, 30%)};
     --dim-cal-surface: #{$dark-surface-raised};
     --dim-cal-surface-quiet: #{$dark-surface-page};
     --dim-cal-weekend-hatch: #{$dark-surface-raised};
@@ -250,6 +277,16 @@ body.dim-calendar {
             --dim-cal-tint: var(--dim-cal-#{$key}-tint);
             --dim-cal-edge: var(--dim-cal-#{$key}-edge);
             --dim-cal-ink: var(--dim-cal-#{$key}-ink);
+        }
+    }
+
+    // Each event type's class does the same with its type's tokens: the swatches and the dots of the default colouring.
+    // An item is pointed at them by its own style (look.ts colourStyle()), which its key class cannot outrank.
+    @each $kind in videoconference, assessment, presence, other {
+        .dim-cal-kind--#{$kind} {
+            --dim-cal-tint: var(--dim-cal-kind-#{$kind}-tint);
+            --dim-cal-edge: var(--dim-cal-kind-#{$kind}-edge);
+            --dim-cal-ink: var(--dim-cal-kind-#{$kind}-ink);
         }
     }
 
@@ -4150,6 +4187,16 @@ body.dim-calendar {
         background: var(--dim-cal-guide-surface);
     }
 
+    // An event type's swatch, drawn as the Guide draws an item of that type: its tint with its edge at the start.
+    .dim-cal__guidelegendmark--kind {
+        width: 1.5rem;
+        height: .75rem;
+        border: 1px solid var(--dim-cal-edge);
+        border-inline-start-width: 3px;
+        border-radius: var(--dimensions-radius-xs, 4px);
+        background: var(--dim-cal-tint);
+    }
+
     .dim-cal__guidelegendmark--room {
         width: 1rem;
         height: 1rem;
@@ -4225,6 +4272,12 @@ body.dim-calendar {
     @each $key in site, category, course, group, user, activity, other, open, overdue {
         .dim-cal-key--#{$key} {
             --dim-cal-edge: var(--dim-cal-#{$key}-edge);
+        }
+    }
+
+    @each $kind in videoconference, assessment, presence, other {
+        .dim-cal-kind--#{$kind} {
+            --dim-cal-edge: var(--dim-cal-kind-#{$kind}-edge);
         }
     }
 

@@ -149,6 +149,7 @@ final class get_calendar_range_test extends \advanced_testcase {
             'reversed' => ['from' => $start->modify('+2 days')->format('Y-m-d'), 'to' => $start->format('Y-m-d')],
             'malformed' => ['from' => 'yesterday', 'to' => $start->format('Y-m-d')],
             'unknown key' => self::month(['keys' => ['site', 'holidays']]),
+            'unknown event type' => self::month(['kinds' => ['assessment', 'holidays']]),
             'not my course' => self::month(['courseid' => (int) $foreign->id]),
             'no such course' => self::month(['courseid' => 987654]),
             'hidden category' => self::month(['categoryid' => (int) $hidden->id]),
@@ -159,8 +160,9 @@ final class get_calendar_range_test extends \advanced_testcase {
             $this->assertTrue($result['error'], $name);
             $this->assertSame('calendarrangeunavailable', $result['exception']->errorcode, $name);
         }
-        // The controls: the viewer's own course and the forty-two days answer.
+        // The controls: the viewer's own course, a known event type and the forty-two days answer.
         $this->assertFalse(self::call(self::month(['courseid' => (int) $course->id]))['error']);
+        $this->assertFalse(self::call(self::month(['kinds' => ['assessment', 'other']]))['error']);
         $this->assertFalse(self::call([
             'from' => $start->format('Y-m-d'),
             'to' => $start->modify('+41 days')->format('Y-m-d'),
@@ -277,6 +279,50 @@ final class get_calendar_range_test extends \advanced_testcase {
         $nobody = self::call(self::guide_day(['guide' => true]));
         $this->assertTrue($nobody['error']);
         $this->assertNotSame('calendarrangeunavailable', $nobody['exception']->errorcode);
+    }
+
+    /**
+     * The event types narrow the answer on the server, by the module of each event: a quiz is an assessment, a course
+     * event of no module is "other". For the viewer's own calendar the items go; for the Guide the courses go too, so a
+     * course whose events are all of a type that is off is neither added nor counted against the cap.
+     *
+     * @return void
+     */
+    public function test_the_event_types_narrow_the_answer_and_the_guides_added_courses(): void {
+        [$manager, $inalpha, , $alpha] = $this->guide_world();
+        $generator = self::getDataGenerator();
+        $quizcourse = $generator->create_course(['category' => $alpha->id]);
+        $generator->create_module('quiz', ['course' => $quizcourse->id, 'timeopen' => self::at(3, 9)]);
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $quizcourse->id, 'student');
+        $generator->enrol_user($student->id, $generator->create_course(['category' => $alpha->id])->id, 'student');
+
+        $this->setUser($student);
+        $all = self::call(self::guide_day());
+        $this->assertFalse($all['error'], json_encode($all['exception'] ?? null));
+        $this->assertSame(['quiz'], array_values(array_unique(array_column($all['data']['events'], 'modulename'))));
+        $assessment = self::call(self::guide_day(['kinds' => ['assessment']]));
+        $this->assertSame(array_column($all['data']['events'], 'id'), array_column($assessment['data']['events'], 'id'));
+        // The refusal of the type: a videoconference narrowing leaves the quiz out, its day count with it.
+        $video = self::call(self::guide_day(['kinds' => ['videoconference']]));
+        $this->assertFalse($video['error']);
+        $this->assertSame([], $video['data']['events']);
+        $this->assertSame(0, array_sum($video['data']['days'][0]['counts']));
+
+        $this->setUser($manager);
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $this->assertSame(['total' => 2, 'shown' => 2, 'cut' => false], $guide['data']['added']);
+        $this->assertContains($inalpha, array_column($guide['data']['events'], 'id'));
+        // Only the quiz's course has an assessment: the course event's course is not added.
+        $quizonly = self::call(self::guide_day(['guide' => true, 'kinds' => ['assessment']]));
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $quizonly['data']['added']);
+        $quizcourses = array_values(array_unique(array_column($quizonly['data']['events'], 'courseid')));
+        $this->assertSame([(int) $quizcourse->id], $quizcourses);
+        // And the other way: "other" keeps the course event's course alone.
+        $other = self::call(self::guide_day(['guide' => true, 'kinds' => ['other']]));
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $other['data']['added']);
+        $this->assertSame([$inalpha], array_column($other['data']['events'], 'id'));
     }
 
     /**
