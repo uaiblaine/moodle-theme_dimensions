@@ -3404,11 +3404,31 @@ body.dim-calendar {
         background: var(--dim-cal-guide-inset);
     }
 
-    // The heads held under the navbar while the page scrolls: moved by stick.ts follow(), over the rows they pass (whose
-    // still labels are at 3), the axis over the section's head; a shadow under a head while it is held.
+    // The heads held under the navbar while the page scrolls (stick.ts follow()), over the rows they pass (whose still
+    // labels are at 3), the axis over the section's head; a shadow under a head while it is held. Where the browser
+    // has scroll-driven animations a head moves on the page's own scroll, in the frame the page moves in; elsewhere by
+    // the shift stick.ts paints a frame later.
     .dim-cal__guiderow[data-stick] {
         z-index: 4;
         transform: translateY(var(--dim-cal-guide-stick, 0));
+    }
+
+    // On the page's scroll timeline (stick.ts writeRange() puts the element on it, over its range).
+    .dim-cal__guiderow[data-stick][data-stick-range],
+    .dim-cal__trailedge[data-stick-range] {
+        animation: dim-cal-guide-stick linear both;
+    }
+
+    // A held head on the page's scroll timeline (stick.ts ranges()): still before its range, down by the scroll through
+    // it, and as far as its rows go after it, where it leaves with them.
+    @keyframes dim-cal-guide-stick {
+        from {
+            transform: translateY(0);
+        }
+
+        to {
+            transform: translateY(var(--dim-cal-stick-by));
+        }
     }
 
     .dim-cal__guiderow[data-stick="axis"] {

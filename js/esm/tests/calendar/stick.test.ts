@@ -21,7 +21,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {pushed, stuck} from '../../src/calendar/stick';
+import {pushed, ranges, stuck} from '../../src/calendar/stick';
 
 describe('stuck', () => {
     it('leaves the axis where it is while the grid is below the line', () => {
@@ -66,5 +66,43 @@ describe('pushed', () => {
 
     it('never moves a folded section head, which has no rows to stand over', () => {
         expect(pushed(830, spans)).toEqual([0, 0, 0]);
+    });
+});
+
+describe('ranges', () => {
+    // A grid 1000 high whose top is 300 down the page, under a navbar 60 high, with an axis of 40; two sections as above.
+    const spans = [
+        {top: 40, height: 50, end: 400},
+        {top: 400, height: 50, end: 450},
+    ];
+
+    it('starts the axis when the top of the grid reaches the line and lets it go with the last row', () => {
+        expect(ranges(300, 60, 1000, 40, spans).axis).toEqual({start: 240, by: 960});
+    });
+
+    it('agrees with stuck() at every scroll', () => {
+        const axis = ranges(300.5, 61, 1000, 40, spans).axis;
+        [0, 200, 240, 500, 1200, 2000].forEach((scroll) => {
+            const shift = Math.max(0, Math.min(scroll - axis!.start, axis!.by));
+            expect(Math.floor(shift)).toBe(stuck(61, 300.5 - scroll, 1000, 40));
+        });
+    });
+
+    it('starts the head of a section when it reaches the axis and stops it where its rows end', () => {
+        // The head at 40 reaches the axis's bottom (the line plus 40) when the page has scrolled 300 + 40 - 60 - 40.
+        expect(ranges(300, 60, 1000, 40, spans).heads[0]).toEqual({start: 240, by: 310});
+    });
+
+    it('agrees with pushed() while a head is held', () => {
+        const head = ranges(300, 60, 1000, 40, spans).heads[0]!;
+        [250, 400, 549].forEach((scroll) => {
+            const at = 60 - (300 - scroll) + 40;
+            expect(Math.max(0, Math.min(scroll - head.start, head.by))).toBe(pushed(at, spans)[0]);
+        });
+    });
+
+    it('gives a head with no rows, and an axis as tall as its grid, nothing to follow', () => {
+        expect(ranges(300, 60, 1000, 40, spans).heads[1]).toBeNull();
+        expect(ranges(300, 60, 40, 40, []).axis).toBeNull();
     });
 });
