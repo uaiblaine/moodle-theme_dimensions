@@ -188,15 +188,15 @@ final class calendar_component_source_test extends \basic_testcase {
      * arithmetic, then measured once) or the map, never on another render, with every position written through one
      * place. Each grid is measured by one ResizeObserver: the month's watches the rows (the density) and the frame the
      * drawer shares (the phone), the week's the frame and its own root (the height it reports to the drawer); the
-     * phone's Day view, the Trilhas view and the Guide each have one of their own on the same frame. The Guide's held
-     * heads (stick.ts) read the grid's box and the navbar's in the frame a scroll books, and the heads' offsets when
-     * the view asks again after a paint, the window resizes or the grid has moved on the page.
+     * phone's Day view, the Trilhas view and the Guide each have one of their own on the same frame. The Guide's axis,
+     * section heads and names column hold still by CSS alone (position: sticky in the card's own scroller): nothing
+     * reads a box for them.
      *
      * @return void
      */
     public function test_no_layout_read_and_one_observer(): void {
         $observers = 0;
-        $measured = ['EventPopover.tsx', 'GuideView.tsx', 'HourScroll.tsx', 'TrailPopover.tsx', 'TrailScroll.tsx', 'stick.ts'];
+        $measured = ['EventPopover.tsx', 'GuideView.tsx', 'HourScroll.tsx', 'TrailPopover.tsx', 'TrailScroll.tsx'];
         $reads = '~getBoundingClientRect|getClientRects|offset(?:Height|Width|Top|Left)|client(?:Height|Width)'
             . '|scroll(?:Height|Width|Top|Left)|getComputedStyle~';
         foreach ($this->sources() as $path => $source) {
@@ -217,29 +217,6 @@ final class calendar_component_source_test extends \basic_testcase {
             '~at\.frame = requestAnimationFrame\(\(\) => \{.*?rulerMinutes\(element, at\.x, at\.unit\).*?\}\);~s',
             $guide,
             'The ruler measures inside the frame it books, once per frame, never on a render or a mount.'
-        );
-        $stick = $this->sources()['stick.ts'];
-        $this->assertSame(
-            11,
-            preg_match_all($reads, $stick),
-            'The held heads: the navbar\'s box; the heads\' offsets, the grid\'s box and the axis\'s height in a measure; '
-                . 'the grid\'s box and the axis\'s height in a frame.'
-        );
-        $this->assertMatchesRegularExpression(
-            '~const paint = \(\): void => \{\s*frame = 0;.*?grid\.getBoundingClientRect\(\);.*?axis\.offsetHeight;~s',
-            $stick,
-            'The grid is read in the frame a scroll books, once per frame.'
-        );
-        $this->assertMatchesRegularExpression(
-            '~const measure = \(\): void => \{.*?group\.offsetTop.*?element\.offsetHeight.*?'
-                . 'rows\.offsetTop \+ rows\.offsetHeight.*?grid\.getBoundingClientRect\(\);.*?mark\(scroll\);\s*\};~s',
-            $stick,
-            'The heads\' offsets are read when the view asks again or the grid has moved, never on every scroll.'
-        );
-        $this->assertSame(
-            1,
-            substr_count($stick, "document.addEventListener('scroll', book, {capture: true, passive: true});"),
-            'A scroll only books a frame, from a passive listener.'
         );
         $popover = $this->sources()['EventPopover.tsx'];
         $this->assertSame(3, preg_match_all($reads, $popover), 'The opener\'s box, the popover\'s own and the navbar\'s.');

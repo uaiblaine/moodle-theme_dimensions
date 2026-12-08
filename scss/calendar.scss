@@ -1384,7 +1384,6 @@ body.dim-calendar {
         flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
-        overscroll-behavior: contain;
         scrollbar-width: none;
     }
 
@@ -2231,6 +2230,20 @@ body.dim-calendar {
     // page, snapped by the day. Its scroll padding is the still column's width and a day, so a bar the keyboard
     // focuses is scrolled out from under it. A month added before the days moves the position itself (TrailScroll.tsx,
     // through trails.ts keptLeft()), so the browser's own scroll anchoring is off.
+    // A card with a footer (the Guide's legend) gives it its bottom corners: the two read as one card.
+    .dim-cal__trailcard--footed {
+        border-bottom-right-radius: 0;
+        border-bottom-left-radius: 0;
+    }
+
+    .dim-cal__trailfoot {
+        padding: .625rem 1rem;
+        border: 1px solid var(--dim-ds-border-default, var(--bs-border-color));
+        border-top: 0;
+        border-radius: 0 0 var(--dim-ds-radius-lg, 12px) var(--dim-ds-radius-lg, 12px);
+        background: var(--dim-cal-surface);
+    }
+
     .dim-cal__trailscroll {
         overflow-anchor: none;
         overflow-x: auto;
@@ -3336,12 +3349,47 @@ body.dim-calendar {
         min-width: 0;
     }
 
-    .dim-cal__guide > .dim-cal__empty {
-        margin: 0;
-        padding: 1rem;
+    // A day with nothing to draw: the full empty state (empty-state.md), centred in the card it replaces.
+    .dim-cal__guideempty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .5rem;
+        padding: 3rem 1.5rem;
         border: 1px solid var(--dim-cal-guide-line);
         border-radius: var(--dimensions-radius-lg, 12px);
         background: var(--dim-cal-guide-surface);
+        text-align: center;
+    }
+
+    .dim-cal__guideemptyicon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 50%;
+        background: var(--dimensions-neutral-tint, var(--bs-secondary-bg-subtle));
+        color: var(--dimensions-neutral-ink, var(--bs-secondary-text-emphasis));
+        font-size: 1.25rem;
+    }
+
+    .dim-cal__guideemptytitle {
+        margin: 0;
+        color: var(--dim-cal-guide-ink);
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .dim-cal__guideemptytext {
+        max-width: 32rem;
+        margin: 0;
+        color: var(--dim-cal-guide-muted);
+        font-size: .875rem;
+    }
+
+    .dim-cal__guideemptyclear {
+        margin-top: .5rem;
     }
 
     // The added courses' line (a holder's day cut at the cap) and its "Load all", a link button (action-button.md):
@@ -3485,7 +3533,7 @@ body.dim-calendar {
     // The grid: one row per course (or the site, a category, mine), its name held still, its items over the day.
     .dim-cal__guidegrid {
         position: relative;
-        // The held heads' z-indexes stay inside the grid, under the scroller's fades and arrows (stick.ts).
+        // The held heads' z-indexes stay inside the grid, under the scroller's fades and arrows.
         isolation: isolate;
         width: max-content;
         min-width: 100%;
@@ -3516,44 +3564,76 @@ body.dim-calendar {
         background: var(--dim-cal-guide-inset);
     }
 
-    // The heads held under the navbar while the page scrolls (stick.ts follow()), over the rows they pass (whose still
-    // labels are at 3), the axis over the section's head; a shadow under a head while it is held. Where the browser
-    // has scroll-driven animations a head moves on the page's own scroll, in the frame the page moves in; elsewhere by
-    // the shift stick.ts paints a frame later.
-    .dim-cal__guiderow[data-stick] {
-        z-index: 4;
-        transform: translateY(var(--dim-cal-guide-stick, 0));
+    // The card has a height of its own, the window's less the header and the Guide's bar, never under 20rem, and the
+    // rows scroll inside it, both ways: the page scrolls only to reach its footer. The axis holds still at the top
+    // (z 5, over the section heads), a section's head under it until its section's end pushes it up (z 4, over the
+    // rows' still names at 3); the names column holds still at the start (.dim-cal__guidelabel).
+    .dim-cal__guide {
+        --dim-cal-guide-height: max(20rem, calc(100vh - #{$navbar-height} - 12rem));
     }
 
-    // On the page's scroll timeline (stick.ts writeRange() puts the element on it, over its range).
-    .dim-cal__guiderow[data-stick][data-stick-range],
-    .dim-cal__trailedge[data-stick-range] {
-        animation: dim-cal-guide-stick linear both;
+    .dim-cal__guide .dim-cal__trailscroll {
+        overflow-y: auto;
+        max-height: var(--dim-cal-guide-height);
     }
 
-    // A held head on the page's scroll timeline (stick.ts ranges()): still before its range, down by the scroll through
-    // it, and as far as its rows go after it, where it leaves with them.
-    @keyframes dim-cal-guide-stick {
-        from {
-            transform: translateY(0);
-        }
-
-        to {
-            transform: translateY(var(--dim-cal-stick-by));
-        }
-    }
-
-    .dim-cal__guiderow[data-stick="axis"] {
+    .dim-cal__guidehead {
+        position: sticky;
+        top: 0;
         z-index: 5;
     }
 
-    .dim-cal__guiderow[data-stuck] {
-        box-shadow: var(--dimensions-elevation-sm, var(--bs-box-shadow-sm));
+    .dim-cal__guidesectionhead {
+        position: sticky;
+        top: var(--dim-cal-guide-head);
+        z-index: 4;
     }
 
-    // The scroller's arrows stand on the axis: they follow it down.
-    .dim-cal__guide .dim-cal__trailedge {
-        transform: translateY(var(--dim-cal-trail-stick, 0));
+    // A row's hints at the edges of the hours in view: how many of its items are before and after them, each a button
+    // to the nearest (GuideView.tsx hints()). The layer is the track's whole width; each hint holds still at its edge.
+    .dim-cal__guidehints {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        pointer-events: none;
+    }
+
+    .dim-cal__guidehint {
+        position: sticky;
+        display: inline-flex;
+        align-items: center;
+        gap: .25rem;
+        height: 1.5rem;
+        padding: 0 .5rem;
+        border: 1px solid var(--dim-cal-guide-line);
+        border-radius: var(--dimensions-radius-sm, 6px);
+        background: var(--dim-cal-guide-surface);
+        box-shadow: var(--dimensions-elevation-sm, var(--bs-box-shadow-sm));
+        color: var(--dim-cal-guide-muted);
+        font-size: .75rem;
+        font-weight: 500;
+        white-space: nowrap;
+        pointer-events: auto;
+    }
+
+    .dim-cal__guidehint:hover {
+        background: var(--dimensions-hover, var(--dim-cal-guide-inset));
+        color: var(--dim-cal-guide-ink);
+    }
+
+    .dim-cal__guidehint .fa {
+        font-size: .625rem;
+    }
+
+    .dim-cal__guidehint--before {
+        inset-inline-start: calc(var(--dim-cal-trail-label) + .25rem);
+    }
+
+    .dim-cal__guidehint--after {
+        inset-inline-end: .25rem;
+        margin-inline-start: auto;
     }
 
     .dim-cal__guidelabel {

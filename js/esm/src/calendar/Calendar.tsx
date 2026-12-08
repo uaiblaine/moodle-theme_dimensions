@@ -1204,6 +1204,7 @@ const Calendar = (props: Props) => {
                     })}
                     onLive={setLive}
                     filters={anyactive ? active : null}
+                    onClear={anyactive ? clear : undefined}
                 />
             );
         }

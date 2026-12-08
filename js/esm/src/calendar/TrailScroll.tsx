@@ -101,6 +101,7 @@ type TrailScrollProps = {
     onLeft?: (left: number) => void,
     strings: Strings,
     children: ReactNode,
+    footer?: ReactNode,
 };
 
 /** Which ways the scroller can still go, and whether it scrolls at all. */
@@ -146,10 +147,11 @@ const place = (element: HTMLDivElement, left: number, smooth: boolean): void => 
  * The scroller.
  *
  * @param {object} props See TrailScrollProps.
- * @returns {object} The card's scroller with its arrows and fades, and the map under it.
+ * @returns {object} The card's scroller with its arrows and fades, its footer (the Guide's legend: under what scrolls,
+ *   always in view, joined to the card), and the map under it.
  */
 const TrailScroll = ({
-    days, todayat, openat, opening, shift, zoom, start = -1, control, onView, onSettle, onLeft, strings, children,
+    days, todayat, openat, opening, shift, zoom, start = -1, control, onView, onSettle, onLeft, strings, children, footer,
 }: TrailScrollProps) => {
     const box = useRef<HTMLDivElement | null>(null);
     const thumb = useRef<HTMLSpanElement | null>(null);
@@ -471,7 +473,7 @@ const TrailScroll = ({
 
     return (
         <div className="dim-cal__trailframe">
-            <div className="dim-cal__trailcard">
+            <div className={'dim-cal__trailcard' + (footer ? ' dim-cal__trailcard--footed' : '')}>
                 <div
                     ref={box}
                     className={`dim-cal__trailscroll${dragging ? ' dim-cal__trailscroll--free' : ''}`}
@@ -507,6 +509,7 @@ const TrailScroll = ({
                     </button>
                 ) : null}
             </div>
+            {footer ? <div className="dim-cal__trailfoot">{footer}</div> : null}
             <div
                 className={'dim-cal__trailmap' + (dragging ? ' dim-cal__trailmap--drag' : '')
                     + (ways.scrolls ? '' : ' dim-cal__trailmap--whole')}

@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Live scrolls inside its own card, and says what lies outside the hours in view** (2026100682; tier 2). The card
+  takes the window's height less the header (never under 20rem) and its rows scroll inside it both ways, so the page
+  scrolls only to reach its footer; the hour axis, each section's head and the names column hold still by CSS
+  (`position: sticky` in the card's scroller), and the script that moved the held heads on the page's scroll
+  (`stick.ts`) is gone. The legend is the card's footer, under what scrolls, always in view. A row with items before or
+  after the hours in view says so at its edges ("‹ 2 before", "1 after ›"), each a button named for its row that
+  scrolls to the nearest of them; the hints go once the items are in view. A day with nothing to draw is the Design
+  System's empty state: "Nothing live on <day>", one line on what Live shows, and with a filter on a "Clear the filters"
+  button. The next day with events is not offered: the range service answers the day asked for alone. String
+  `calendar_guideempty` is gone; `calendar_guidebefore`, `calendar_guideafter`, `calendar_guidehintback`,
+  `calendar_guidehintahead` and `calendar_guideempty{title,text,filtered,clear}` are new.
 - **The calendar speaks one language in every view, and its filters stand on one line** (2026100682; tier 2). The view
   switch is the Design System's segmented control, each view with its icon (Month and Week a calendar, Trails a route,
   and the Guide renamed **Live**, a video camera), in the server's no-JavaScript switch too. What core calls an event's

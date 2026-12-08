@@ -44,8 +44,8 @@
  *   its paints (`onLeft`, from the measure it took) and this view takes once per animation frame, only on a day with
  *   rooms: a mark whose opening scrolled out stands dashed after the names. A pointer (not a finger) or the focus
  *   resting on a mark for INTENT_DELAY tells the page (`onRoomIntent`), which asks for the room's access data.
- * - A legend under the grid names its marks: a bar, an open room, one opened before the hours in view, a deadline, now,
- *   live and, for a holder of the Guide's capability, should be live.
+ * - A legend under the grid names its marks: a bar, an open room, a deadline, now, on air and, for a holder of the
+ *   Guide's capability, should be on air.
  * - On today the live status (live.ts) is asked every minute while the page is seen, for the items drawn that the clock
  *   has on now (`liveAsk`, the page's; none, no request): an item is drawn live only from its provider's fact, should be
  *   live only from the server's alert (live.ts merge()), with a count of those in its row's meta. The occupied rooms
@@ -58,25 +58,30 @@
  *   are unnamed ticks. A pointer (not a finger) over the hours draws a ruler: a hairline down the rows and a pill on the
  *   axis with the time under it, to the minute.
  *
- * - While the page scrolls the axis stays under the navbar, and by category so does the head of the section in view
- *   until the next one pushes it up (stick.ts follow(), the rows marked `data-stick`, read again after every paint).
+ * - The card has a height of its own, the window's less the header (scss/calendar.scss --dim-cal-guide-height), and the
+ *   rows scroll inside it: the axis and the names column stay put by CSS sticky alone, and by category the head of the
+ *   section in view until the next one pushes it up. The page scrolls only to reach its footer. The legend is the
+ *   card's footer, under what scrolls, so it is always in view.
+ * - A row with items out of the hours in view says so at its edges, "‹ 2 before" and "1 after ›" (guide.ts outside()),
+ *   each a button that scrolls to the nearest of them; they go as the items come into view.
+ * - A day with nothing to draw is an empty state (empty-state.md): "Nothing live on <day>", what the view shows, and
+ *   with filters on a button that clears them. The next day with events is not offered: the answer holds this day only.
  *
  * Its one ResizeObserver watches the frame it is drawn in and reports the frame's width alone, the grids' rule
  * (MonthGrid.tsx PHONE): the phone decision, and the unit's width. The ruler reads the grid's box once per frame of a
  * moving pointer, and writes its place and time straight to the page. Nothing else is measured here; the scroller's
- * reads are TrailScroll's, the held heads' stick.ts'.
+ * reads are TrailScroll's.
  *
  * @module     theme_dimensions/calendar/GuideView
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {Fragment, useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent, MutableRefObject, PointerEvent, ReactNode} from 'react';
 import {keyLabel} from './EventTypes';
 import {NO_LIVE, Poller, announcement, asked, factsOf, merge, watched} from './live';
 import type {LiveAnswer, LiveFact, LiveState, OffRoom, Shown} from './live';
-import {follow} from './stick';
 import {
     DEFAULT_FRAME,
     GUIDE_ZOOMS,
@@ -105,6 +110,7 @@ import {
     boxOf,
     cmidOf,
     openingUnit,
+    outside,
     roomMarks,
     rowsOf,
     scaleOf,
@@ -112,8 +118,9 @@ import {
     slotMomentOf,
     unitPx,
 } from './guide';
-import type {GuideCursor, GuideNav, GuideZoom, Grouping, Moment, RoomMark, Row, Section, Slot} from './guide';
+import type {GuideCursor, GuideNav, GuideZoom, Grouping, Moment, Outside, RoomMark, Row, Section, Slot} from './guide';
 import type {Placed} from './layout';
+import {say} from '../daterange/calendar';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
 import {itemHref, safeHref} from './model';
@@ -148,6 +155,7 @@ type GuideViewProps = {
     liveAsk?: (cmids: number[]) => Promise<LiveAnswer>,
     onLive?: (state: LiveState) => void,
     filters?: ReactNode,
+    onClear?: () => void,
 };
 
 /** The scroller's position as this view last took it, and who draws by it: the rows' room lanes. */
@@ -578,7 +586,7 @@ const GroupMenu = ({strings, group, groupings, onGroup}: GroupMenuProps) => {
  */
 const GuideView = ({
     look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, added, all, onLoadAll, onWidth, onRoomIntent,
-    holder, lenses, liveAsk, onLive, filters,
+    holder, lenses, liveAsk, onLive, filters, onClear,
 }: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -586,6 +594,8 @@ const GuideView = ({
     const scroller = useRef<ScrollControl | null>(null);
     // The first unit in view, as the scroller last told it: the half-hour moves start from it.
     const first = useRef<number>(0);
+    // The units in view, for the rows' hints: a new state only when a unit enters or leaves.
+    const [inview, setInview] = useState<{first: number, last: number} | null>(null);
     // The server's now less the browser's: the clock is the server's, moved on by the browser's.
     const skew = useRef<number>(now - Math.floor(Date.now() / 1000));
     const [clock, setClock] = useState<number>(now);
@@ -617,8 +627,6 @@ const GuideView = ({
     const gridbox = useRef<HTMLDivElement | null>(null);
     const rulerpill = useRef<HTMLSpanElement | null>(null);
     const hover = useRef<Hover>({x: null, frame: 0, unit: 0, language: undefined});
-    // The held heads, bound to the grid they were started on.
-    const held = useRef<{grid: HTMLElement; bound: ReturnType<typeof follow>} | null>(null);
     // The live status: the poller, what it holds, the page's asker and listener as last handed, and what the live region
     // last said (null before the first answer).
     const poller = useRef<Poller | null>(null);
@@ -680,25 +688,6 @@ const GuideView = ({
             clearInterval(timer);
             document.removeEventListener('visibilitychange', tick);
         };
-    }, []);
-
-    // After every paint: the heads bound to the grid drawn now (none while no grid is), and read again, since a fold, a
-    // grouping or a new day moves them.
-    useEffect(() => {
-        const element = gridbox.current;
-        if (held.current && held.current.grid !== element) {
-            held.current.bound.stop();
-            held.current = null;
-        }
-        if (!held.current && element) {
-            held.current = {grid: element, bound: follow(element, element.closest<HTMLElement>('.dim-cal__trailcard'))};
-        } else if (held.current) {
-            held.current.bound.measure();
-        }
-    });
-    useEffect(() => () => {
-        held.current?.bound.stop();
-        held.current = null;
     }, []);
 
     // Another day: the keyboard starts again from its first item.
@@ -959,6 +948,18 @@ const GuideView = ({
     };
 
     /**
+     * Scroll to a unit a row's hint names (the nearest of its items out of view), if it names one.
+     *
+     * @param {number|null} index The unit, or null.
+     * @returns {void}
+     */
+    const go = (index: number | null): void => {
+        if (index !== null) {
+            scroller.current?.go({kind: 'day', index: Math.min(UNITS - 1, index)});
+        }
+    };
+
+    /**
      * The arrows over the grid's items: the next item is focused and becomes the Tab stop.
      *
      * @param {object} event The key press.
@@ -1133,6 +1134,62 @@ const GuideView = ({
     };
 
     /**
+     * A row's hints at its edges: how many of its items are before and after the hours in view, each a button that
+     * scrolls to the nearest of them. They stand still at the edges of the hours in view (scss), and go once the items
+     * are in view, because the scroller's report is what drew them.
+     *
+     * @param {Array} stops The row's items.
+     * @param {string} name The row's name, for the buttons' accessible names.
+     * @returns {object|null} The hints, or null while the scroller has not told the units in view or none is out of them.
+     */
+    const hints = (stops: Slot[], name: string) => {
+        const away = inview ? outside(stops, inview.first, inview.last) : null;
+        return away && (away.before > 0 || away.after > 0) ? hintsOf(away, name) : null;
+    };
+
+    /**
+     * The hints' markup.
+     *
+     * @param {object} away The row's items out of view (guide.ts outside()).
+     * @param {string} name The row's name.
+     * @returns {object}
+     */
+    const hintsOf = (away: Outside, name: string) => (
+        <span className="dim-cal__guidehints" data-region="dim-cal-guidehints">
+            {away.before > 0 && away.back !== null ? (
+                <button
+                    type="button"
+                    className="dim-cal__guidehint dim-cal__guidehint--before"
+                    data-action="dim-cal-guidehint"
+                    data-hint="before"
+                    aria-label={fill(strings.calendar_guidehintback, {count: away.before, row: name})}
+                    onClick={() => {
+                        go(away.back);
+                    }}
+                >
+                    <i className="fa fa-chevron-left" aria-hidden="true"></i>
+                    {fill(strings.calendar_guidebefore, away.before)}
+                </button>
+            ) : null}
+            {away.after > 0 && away.ahead !== null ? (
+                <button
+                    type="button"
+                    className="dim-cal__guidehint dim-cal__guidehint--after"
+                    data-action="dim-cal-guidehint"
+                    data-hint="after"
+                    aria-label={fill(strings.calendar_guidehintahead, {count: away.after, row: name})}
+                    onClick={() => {
+                        go(away.ahead);
+                    }}
+                >
+                    {fill(strings.calendar_guideafter, away.after)}
+                    <i className="fa fa-chevron-right" aria-hidden="true"></i>
+                </button>
+            ) : null}
+        </span>
+    );
+
+    /**
      * A row: its name held still, then its items over the day. A section's head row is named by its section (its
      * category, or "Site and mine") and carries the fold.
      *
@@ -1158,6 +1215,7 @@ const GuideView = ({
         const open = section ? !isFolded(section) : true;
         const roomstops: RoomStop[] = entry.stops.map((slot, index) => ({slot: slot, index: index}))
             .filter((one) => one.slot.kind === 'room');
+        const rowname = section ? section.name : entry.row.name;
         return (
             <div
                 key={entry.row.id}
@@ -1165,7 +1223,6 @@ const GuideView = ({
                 className={'dim-cal__guiderow' + (section ? ' dim-cal__guiderow--section' : '')}
                 data-region="dim-cal-guiderow"
                 data-row={entry.row.id}
-                data-stick={section ? 'section' : undefined}
                 style={{
                     '--dim-cal-guide-lanes': String(entry.row.lanes),
                     '--dim-cal-guide-bands': String(bands + (own ? 1 : 0)),
@@ -1187,7 +1244,7 @@ const GuideView = ({
                         </button>
                     ) : null}
                     <span className="dim-cal__guidelabeltext">
-                        <span className="dim-cal__guiderowname">{section ? section.name : entry.row.name}</span>
+                        <span className="dim-cal__guiderowname">{rowname}</span>
                         {meta !== '' ? <span className="dim-cal__guiderowmeta">{meta}</span> : null}
                     </span>
                 </div>
@@ -1202,6 +1259,7 @@ const GuideView = ({
                             draw={(one, mark) => item(entry, one.slot, one.index, mark)}
                         />
                     ) : null}
+                    {hints(entry.stops, rowname)}
                 </div>
             </div>
         );
@@ -1222,8 +1280,9 @@ const GuideView = ({
             zoom={scaleOf(unit)}
             start={opening}
             control={scroller}
-            onView={(one) => {
+            onView={(one, last) => {
                 first.current = one;
+                setInview((was) => (was && was.first === one && was.last === last ? was : {first: one, last: last}));
                 if (hover.current.x !== null) {
                     ruler();
                 }
@@ -1232,6 +1291,7 @@ const GuideView = ({
                 first.current = one;
             }}
             onLeft={rooms ? onLeft : undefined}
+            footer={legend()}
             strings={{...strings, 'calendar_trailearlier': strings.calendar_guideearlier,
                 'calendar_traillater': strings.calendar_guidelater}}
         >
@@ -1245,8 +1305,8 @@ const GuideView = ({
                 onPointerMove={onRulerMove}
                 onPointerLeave={onRulerLeave}
             >
-                <div role="rowgroup">
-                    <div role="row" className="dim-cal__guiderow dim-cal__guiderow--head" data-stick="axis">
+                <div role="rowgroup" className="dim-cal__guidehead">
+                    <div role="row" className="dim-cal__guiderow dim-cal__guiderow--head">
                         <div role="columnheader" className="dim-cal__guidelabel dim-cal__guideheading">
                             {groupName(strings, group)}
                         </div>
@@ -1294,15 +1354,15 @@ const GuideView = ({
                         ? placedrows.get(`${section.id}|${section.head ? section.head.id : `head:${section.id}`}`) : undefined;
                     const listed = isFolded(section) ? [] : section.rows;
                     return (
-                        <Fragment key={section.id || 'rows'}>
-                            {head ? <div role="rowgroup">{row(head, section)}</div> : null}
+                        <div key={section.id || 'rows'} className="dim-cal__guidesection" role="presentation">
+                            {head ? <div role="rowgroup" className="dim-cal__guidesectionhead">{row(head, section)}</div> : null}
                             <div role="rowgroup" id={`dim-cal-guidesection-${section.id.replace(/[^a-z0-9]/gi, '-')}`}>
                                 {listed.map((one) => {
                                     const entry = placedrows.get(`${section.id}|${one.id}`);
                                     return entry ? row(entry, null) : null;
                                 })}
                             </div>
-                        </Fragment>
+                        </div>
                     );
                 })}
                 <span className="dim-cal__guideruler" aria-hidden="true"></span>
@@ -1315,6 +1375,36 @@ const GuideView = ({
                 ) : null}
             </div>
         </TrailScroll>
+    );
+
+    /**
+     * The day with nothing to draw (empty-state.md): what is empty, what the view shows, and with filters on the one way
+     * to more. The next day with events is not offered: the answer holds this day alone.
+     *
+     * @returns {object}
+     */
+    const empty = () => (
+        <div className="dim-cal__guideempty" data-region="dim-cal-guideempty">
+            <span className="dim-cal__guideemptyicon" aria-hidden="true"><i className="fa fa-video"></i></span>
+            <p className="dim-cal__guideemptytitle">
+                {fill(strings.calendar_guideemptytitle, say(iso, {weekday: 'long', day: 'numeric', month: 'long'},
+                    look.language))}
+            </p>
+            <p className="dim-cal__guideemptytext">
+                {strings.calendar_guideemptytext}
+                {onClear ? ` ${strings.calendar_guideemptyfiltered}` : ''}
+            </p>
+            {onClear ? (
+                <button
+                    type="button"
+                    className="btn btn-outline-secondary dim-cal__guideemptyclear"
+                    data-action="dim-cal-guideclear"
+                    onClick={onClear}
+                >
+                    {strings.calendar_guideemptyclear}
+                </button>
+            ) : null}
+        </div>
     );
 
     /**
@@ -1444,13 +1534,8 @@ const GuideView = ({
                 </p>
             ) : null}
             {drawn.some((entry) => entry.stops.length > 0) || homeless.length > 0 ? (
-                <>
-                    {grid()}
-                    {legend()}
-                </>
-            ) : (
-                <p className="dim-cal__empty" data-region="dim-cal-guideempty">{strings.calendar_guideempty}</p>
-            )}
+                grid()
+            ) : empty()}
         </section>
     );
 };

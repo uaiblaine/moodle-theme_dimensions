@@ -209,10 +209,32 @@ describe('the rows', () => {
         expect(page.querySelector('[data-region="dim-cal-guidegrid"]')?.getAttribute('role')).toBe('grid');
     });
 
-    it('says when the day holds nothing', async() => {
+    it('says when the day holds nothing, and what the view shows, with no action while no filter is on', async() => {
         const page = await mount(guided([]));
-        expect(page.querySelector('[data-region="dim-cal-guideempty"]')?.textContent).toBe(STRINGS.calendar_guideempty);
+        const empty = page.querySelector('[data-region="dim-cal-guideempty"]') as HTMLElement;
+        expect(empty.querySelector('.dim-cal__guideemptytitle')?.textContent).toBe('Nothing live on Tuesday, November 17');
+        expect(empty.querySelector('.dim-cal__guideemptytext')?.textContent).toBe(STRINGS.calendar_guideemptytext);
+        expect(empty.querySelector('.dim-cal__guideemptyicon')?.getAttribute('aria-hidden')).toBe('true');
+        expect(empty.querySelector('button')).toBeNull();
         expect(page.querySelector('[data-region="dim-cal-guidegrid"]')).toBeNull();
+    });
+
+    it('offers to clear the filters on an empty day while one is on, and clearing takes them off', async() => {
+        const page = await mount(guided([], {state: {
+            off: [], categoryid: 0, recursive: true, model: [], modality: [], city: 'Recife', actiononly: false,
+            colour: 'key',
+        }}));
+        const empty = page.querySelector('[data-region="dim-cal-guideempty"]') as HTMLElement;
+        expect(empty.querySelector('.dim-cal__guideemptytext')?.textContent)
+            .toBe(`${STRINGS.calendar_guideemptytext} ${STRINGS.calendar_guideemptyfiltered}`);
+        const clear = empty.querySelector('[data-action="dim-cal-guideclear"]') as HTMLElement;
+        expect(clear.textContent).toBe(STRINGS.calendar_guideemptyclear);
+        expect(page.querySelector('[data-chip="city"]')).not.toBeNull();
+        await act(async() => {
+            fireEvent.click(clear);
+        });
+        expect(page.querySelector('[data-chip="city"]')).toBeNull();
+        expect(page.querySelector('[data-action="dim-cal-guideclear"]')).toBeNull();
     });
 
     it('opens the popover on a press, and a modified press is left to the link', async() => {
@@ -339,10 +361,115 @@ describe('the controls', () => {
     });
 });
 
+describe('the hints at a row\'s edges', () => {
+    /** The scroll positions jsdom does not keep, per element. */
+    const lefts = new WeakMap<Element, number>();
+
+    /**
+     * A unit's width as the Guide drew it.
+     *
+     * @param {object} element An element inside the Guide.
+     * @returns {number}
+     */
+    const unitOf = (element: HTMLElement): number => {
+        const guide = element.closest('[data-region="dim-cal-guide"]') as HTMLElement | null;
+        return guide ? parseFloat(guide.style.getPropertyValue('--dim-cal-trail-day')) : 0;
+    };
+
+    beforeEach(() => {
+        // The scroller shows sixteen quarter-hours (four hours) beside its 300px column, and holds the day's 96.
+        Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+            configurable: true,
+            get() {
+                return lefts.get(this) || 0;
+            },
+            set(value: number) {
+                lefts.set(this, value);
+            },
+        });
+        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+            configurable: true,
+            get() {
+                return this.dataset.region === 'dim-cal-trailscroll' ? 300 + 96 * unitOf(this) : 0;
+            },
+        });
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+            configurable: true,
+            get() {
+                return this.dataset.region === 'dim-cal-trailscroll' ? 300 + 16 * unitOf(this) : 0;
+            },
+        });
+        HTMLElement.prototype.scrollTo = jest.fn(function(this: HTMLElement, options?: ScrollToOptions | number) {
+            const left = typeof options === 'object' ? Number(options.left) : 0;
+            this.scrollLeft = Math.max(0, Math.min(left, this.scrollWidth - this.clientWidth));
+        }) as unknown as typeof HTMLElement.prototype.scrollTo;
+    });
+
+    afterEach(() => {
+        ['scrollLeft', 'scrollWidth', 'clientWidth', 'scrollTo'].forEach((name) => {
+            delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+        });
+    });
+
+    /**
+     * The hints of a row.
+     *
+     * @param {object} page The page.
+     * @param {string} id The row.
+     * @returns {Array} Each hint's text and accessible name.
+     */
+    const hintsOf = (page: HTMLElement, id: string): string[][] =>
+        Array.from(page.querySelectorAll(`[data-row="${id}"] [data-action="dim-cal-guidehint"]`))
+            .map((one) => [one.textContent || '', one.getAttribute('aria-label') || '']);
+
+    it('counts a row\'s items before and after the hours in view, and a press goes to the nearest', async() => {
+        const page = await mount(guided());
+        const scroller = page.querySelector('[data-region="dim-cal-trailscroll"]') as HTMLElement;
+        const unit = unitOf(scroller);
+        expect(unit).toBeGreaterThan(0);
+        // Opened at 09:30 (now, 10:00, less half an hour): 08:00 is before, 15:00 after, 13:00 in view.
+        expect(Math.abs(scroller.scrollLeft - 38 * unit)).toBeLessThan(1);
+        expect(hintsOf(page, 'course:11')).toEqual([
+            ['1 before', '1 earlier in Fundamentos: show the nearest'],
+            ['1 after', '1 later in Fundamentos: show the nearest'],
+        ]);
+        // The control: a row whose items are all in view has no hint.
+        expect(page.querySelector('[data-row="site"] [data-region="dim-cal-guidehints"]')).toBeNull();
+        const after = page.querySelector('[data-row="course:11"] [data-hint="after"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(after);
+        });
+        // 15:00 less the half hour of inset: unit 58, put at the start of the view as far as the day's end allows.
+        expect(Math.abs(scroller.scrollLeft - Math.min(58, 80) * unit)).toBeLessThan(1);
+        await act(async() => {
+            fireEvent.scroll(scroller);
+        });
+        expect(hintsOf(page, 'course:11')).toEqual([['2 before', '2 earlier in Fundamentos: show the nearest']]);
+        const before = page.querySelector('[data-row="course:11"] [data-hint="before"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(before);
+        });
+        // The nearest before is 09:00 (the live lesson ends at 11:00, before 14:30): unit 34.
+        expect(Math.abs(scroller.scrollLeft - 34 * unit)).toBeLessThan(1);
+    });
+
+    it('draws no hint while the whole day is in view', async() => {
+        ['scrollWidth', 'clientWidth'].forEach((name) => {
+            delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+        });
+        const page = await mount(guided());
+        expect(page.querySelector('[data-region="dim-cal-guidehints"]')).toBeNull();
+    });
+});
+
 describe('the legend and the rooms', () => {
     it('draws the legend under the grid, and none on an empty day', async() => {
         const page = await mount(guided());
         const legend = page.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        // The card's footer: under what scrolls, so it is always in view, and joined to the card.
+        expect(legend.parentElement?.classList.contains('dim-cal__trailfoot')).toBe(true);
+        expect(legend.closest('[data-region="dim-cal-trailscroll"]')).toBeNull();
+        expect(page.querySelector('.dim-cal__trailcard')?.classList.contains('dim-cal__trailcard--footed')).toBe(true);
         expect(legend.getAttribute('aria-label')).toBe(STRINGS.calendar_guidelegend);
         expect([...legend.querySelectorAll('li')].map((one) => one.textContent)).toEqual([
             STRINGS.calendar_guidelegendbar,

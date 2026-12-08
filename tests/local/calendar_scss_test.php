@@ -869,6 +869,53 @@ final class calendar_scss_test extends \advanced_testcase {
     }
 
     /**
+     * The Ao vivo card scrolls inside itself, both ways, at the window's height less the header and never under 20rem, so
+     * the page scrolls only to reach its footer; the axis and each section's head hold still by CSS alone (the axis
+     * over the heads, the heads over the rows' still names), and nothing moves a head by script any more. The legend is
+     * the card's footer, under what scrolls; a row's hints hold still at the edges of the hours in view.
+     *
+     * @return void
+     */
+    public function test_the_guide_scrolls_inside_its_card_with_its_heads_held_by_css(): void {
+        $scss = $this->scss();
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guide \{\s*--dim-cal-guide-height: max\(20rem, calc\(100vh - #\{\$navbar-height\} - 12rem\)\);~',
+            $scss
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guide \.dim-cal__trailscroll \{\s*overflow-y: auto;\s*max-height: var\(--dim-cal-guide-height\);\s*\}~',
+            $scss,
+            'The card has a height of its own and its rows scroll inside it.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guidehead \{\s*position: sticky;\s*top: 0;\s*z-index: 5;\s*\}~',
+            $scss,
+            'The axis holds still at the top of the card, over the section heads.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guidesectionhead \{\s*position: sticky;\s*top: var\(--dim-cal-guide-head\);\s*z-index: 4;\s*\}~',
+            $scss,
+            'A section\'s head holds still under the axis until its section\'s end pushes it up.'
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '~data-stick|dim-cal-guide-stick|dim-cal-trail-stick|data-stuck~',
+            $scss,
+            'No head is moved by script: the held heads of the page\'s scroll are gone.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guidehint--before \{\s*inset-inline-start: calc\(var\(--dim-cal-trail-label\) \+ \.25rem\);~',
+            $scss,
+            'The hint before stands just after the still names column.'
+        );
+        $this->assertMatchesRegularExpression('~\.dim-cal__guidehint \{\s*position: sticky;~', $scss);
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__trailcard--footed \{\s*border-bottom-right-radius: 0;\s*border-bottom-left-radius: 0;\s*\}~',
+            $scss,
+            'The card and its footer read as one card.'
+        );
+    }
+
+    /**
      * The Trilhas view's days scroll in a scroller drawn as block_compass's
      * strip (no native scrollbar in either engine, its overscroll kept from the page, snapped by the day, snap off while
      * the map drags), the trail column of every row held still over the days and the connectors, the fades taking no
