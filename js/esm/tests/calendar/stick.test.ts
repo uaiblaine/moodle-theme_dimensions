@@ -77,27 +77,27 @@ describe('ranges', () => {
     ];
 
     it('starts the axis when the top of the grid reaches the line and lets it go with the last row', () => {
-        expect(ranges(300, 60, 1000, 40, spans).axis).toEqual({from: 240, by: 960});
+        expect(ranges(300, 60, 1000, 40, spans).axis).toEqual({start: 240, by: 960});
     });
 
     it('agrees with stuck() at every scroll', () => {
         const axis = ranges(300.5, 61, 1000, 40, spans).axis;
         [0, 200, 240, 500, 1200, 2000].forEach((scroll) => {
-            const shift = Math.max(0, Math.min(scroll - axis!.from, axis!.by));
+            const shift = Math.max(0, Math.min(scroll - axis!.start, axis!.by));
             expect(Math.floor(shift)).toBe(stuck(61, 300.5 - scroll, 1000, 40));
         });
     });
 
     it('starts the head of a section when it reaches the axis and stops it where its rows end', () => {
         // The head at 40 reaches the axis's bottom (the line plus 40) when the page has scrolled 300 + 40 - 60 - 40.
-        expect(ranges(300, 60, 1000, 40, spans).heads[0]).toEqual({from: 240, by: 310});
+        expect(ranges(300, 60, 1000, 40, spans).heads[0]).toEqual({start: 240, by: 310});
     });
 
     it('agrees with pushed() while a head is held', () => {
         const head = ranges(300, 60, 1000, 40, spans).heads[0]!;
         [250, 400, 549].forEach((scroll) => {
             const at = 60 - (300 - scroll) + 40;
-            expect(Math.max(0, Math.min(scroll - head.from, head.by))).toBe(pushed(at, spans)[0]);
+            expect(Math.max(0, Math.min(scroll - head.start, head.by))).toBe(pushed(at, spans)[0]);
         });
     });
 

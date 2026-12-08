@@ -80,7 +80,7 @@ export const pushed = (at: number, spans: Span[]): number[] => spans.map((span) 
  */
 export interface Range {
     /** The page's scroll position at which the head reaches the line, in pixels. */
-    from: number;
+    start: number;
     /** How far it then follows the scroll before it leaves with its rows, in pixels. */
     by: number;
 }
@@ -108,11 +108,11 @@ export const ranges = (
     /**
      * A range, or null for nothing to follow.
      *
-     * @param {number} from Where it starts.
+     * @param {number} start Where it starts.
      * @param {number} by How far it goes.
      * @returns {Range|null}
      */
-    const range = (from: number, by: number): Range | null => (by > 0 ? {from: from, by: by} : null);
+    const range = (start: number, by: number): Range | null => (by > 0 ? {start: start, by: by} : null);
     return {
         axis: range(top - line, height - head),
         heads: spans.map((span) => range(top - line + span.top - head, span.end - span.top - span.height)),
@@ -130,8 +130,9 @@ const lineOf = (): number => {
 };
 
 /**
- * Write a range on an element as the stylesheet reads it (`--dim-cal-stick-from`, `-to` and `-by`) and mark it
- * `data-stick-range`, which the stylesheet's animation asks for; no range takes the mark away.
+ * Put an element on the page's scroll timeline over a range, or take it off for no range. The timeline and the range
+ * are written on the element itself: they are not inherited, and Moodle's stylesheet validator knows neither property
+ * yet. The stylesheet names the animation for `data-stick-range` and reads `--dim-cal-stick-by` in its keyframes.
  *
  * @param {HTMLElement} element The element.
  * @param {Range|null} range The range.
@@ -140,26 +141,29 @@ const lineOf = (): number => {
 const writeRange = (element: HTMLElement, range: Range | null): void => {
     if (!range) {
         element.removeAttribute('data-stick-range');
+        element.style.removeProperty('animation-timeline');
+        element.style.removeProperty('animation-range');
         return;
     }
-    element.style.setProperty('--dim-cal-stick-from', `${range.from}px`);
-    element.style.setProperty('--dim-cal-stick-to', `${range.from + range.by}px`);
     element.style.setProperty('--dim-cal-stick-by', `${range.by}px`);
+    element.style.setProperty('animation-timeline', 'scroll(root block)');
+    element.style.setProperty('animation-range', `${range.start}px ${range.start + range.by}px`);
     element.setAttribute('data-stick-range', '');
 };
 
 /**
- * Whether the stylesheet can move the heads on the page's scroll timeline.
+ * Whether the browser can move the heads on the page's scroll timeline.
  *
  * @returns {boolean}
  */
-const timeline = (): boolean => typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
+const timeline = (): boolean => typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    && CSS.supports('animation-timeline: scroll()');
 
 /**
  * Hold a grid's heads at the line while the page scrolls. The axis is the grid's `[data-stick="axis"]` row, the
  * sections' heads its `[data-stick="section"]` rows, each followed in its row group by the group of its rows; each
- * carries `data-stuck` while it is moved. On the timed path the ranges are written on the heads, the axis's also on
- * `holder` (the scroller's card), whose arrows follow it; on the fallback each head moves by `--dim-cal-guide-stick`,
+ * carries `data-stuck` while it is moved. On the timed path the ranges are written on the heads, the axis's also on the
+ * arrows of `holder` (the scroller's card), which follow it; on the fallback each head moves by `--dim-cal-guide-stick`,
  * painted once a frame, and the axis's shift is written on `holder` as `--dim-cal-trail-stick`. Read again on every
  * `measure()`: the view calls it after each paint, since a fold or a grouping moves the heads.
  *
@@ -204,12 +208,24 @@ export const follow = (
      * @returns {void}
      */
     const mark = (scroll: number): void => {
-        axis?.toggleAttribute('data-stuck', !!placed.axis && scroll > placed.axis.from);
+        axis?.toggleAttribute('data-stuck', !!placed.axis && scroll > placed.axis.start);
         heads.forEach((element, index) => {
             const range = placed.heads[index];
             const reach = spans[index].end - spans[index].top;
-            element.toggleAttribute('data-stuck', !!range && scroll > range.from && scroll < range.from + reach);
+            element.toggleAttribute('data-stuck', !!range && scroll > range.start && scroll < range.start + reach);
         });
+    };
+
+    /**
+     * Put the scroller's arrows on the axis's range. The scroller draws them as it finds itself scrolling, after a
+     * render of its own the view does not see, so a frame of the page's scroll also puts any new one on it.
+     *
+     * @param {boolean} all Whether to write every arrow, or only one not yet on the range.
+     * @returns {void}
+     */
+    const arrows = (all: boolean): void => {
+        holder?.querySelectorAll<HTMLElement>(all ? '.dim-cal__trailedge' : '.dim-cal__trailedge:not([data-stick-range])')
+            .forEach((element) => writeRange(element, placed.axis));
     };
 
     /**
@@ -244,10 +260,8 @@ export const follow = (
         const found = ranges(box.top + scroll, line, box.height, axis.offsetHeight, spans);
         placed = {top: box.top + scroll, line: line, axis: found.axis, heads: found.heads};
         writeRange(axis, found.axis);
-        if (holder) {
-            writeRange(holder, found.axis);
-        }
         heads.forEach((element, index) => writeRange(element, found.heads[index]));
+        arrows(true);
         mark(scroll);
     };
 
@@ -269,6 +283,7 @@ export const follow = (
             if (Math.abs(box.top + scroll - placed.top) > 0.5 || Math.abs(line - placed.line) > 0.5) {
                 measure();
             } else {
+                arrows(false);
                 mark(scroll);
             }
             return;
