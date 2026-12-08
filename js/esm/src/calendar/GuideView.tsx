@@ -898,6 +898,9 @@ const GuideView = ({
     const homeless = [...offs.entries()].filter(([courseid]) => !rowed.has(`course:${courseid}`)).flatMap(([, rooms]) => rooms);
     const livecount = [...facts.values()].filter((fact) => fact.state === 'live').length
         + (live.answer && !live.stale ? live.answer.unscheduled.length : 0);
+    // Whether the day holds anything, read from every section's rows whether folded or not: a folded section draws its
+    // head alone, and the head's fold is the only way back to its rows.
+    const holds = sections.some((section) => section.rows.some((row) => stopsOf(row).length > 0)) || homeless.length > 0;
     const stops = drawn.map((entry) => entry.stops.map((slot) => slot.from));
     const firststop = drawn.find((entry) => entry.stops.length > 0);
     // The Tab stop: the keyboard's place while it is still drawn, else the first item.
@@ -1543,9 +1546,7 @@ const GuideView = ({
                     {fill(strings.calendar_guidelivestale, look.zone.time(live.answer.now))}
                 </p>
             ) : null}
-            {drawn.some((entry) => entry.stops.length > 0) || homeless.length > 0 ? (
-                grid()
-            ) : empty()}
+            {holds ? grid() : empty()}
         </section>
     );
 };

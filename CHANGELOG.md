@@ -58,6 +58,10 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   hash so a Zoom account's id never leaves the server, and its label read from mod_zoom's own cache, never from Zoom.
   `group=host` and `group=room` in the address are a holder's; anybody else reads their default. The range service's
   `eventtype` is returned as text, since mod_scheduler writes `SSsup:<slot>`.
+- **Folding every section of the Guide no longer empties the day** (2026100680; tier 2: client code only). With the Guide
+  grouped by category, folding the last open section replaced the grid with "Nothing scheduled on this day" and took
+  the section's fold with it, so the rows came back only with a reload. The empty day is now decided from every
+  section's rows, folded or not.
 - **The Guide says what is live, from the services' own reports** (2026100679; tier 3: a new web service, a new
   application cache and statements over other plugins' tables). On today the Guide asks the new read-only service
   `theme_dimensions_get_guide_live` every minute while its tab is seen, for at most 50 of the items on screen whose time

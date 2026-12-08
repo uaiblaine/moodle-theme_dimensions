@@ -314,6 +314,21 @@ describe('the controls', () => {
         });
         expect(fold.getAttribute('aria-expanded')).toBe('false');
         expect(bar(page, 2)).toBeNull();
+        // Every section folded keeps the grid and its folds, never the empty day's sentence.
+        const folds = [...page.querySelectorAll<HTMLElement>('[data-action="dim-cal-guidefold"]')];
+        for (const one of folds.filter((each) => each.getAttribute('aria-expanded') === 'true')) {
+            await act(async() => {
+                fireEvent.click(one);
+            });
+        }
+        expect(folds.map((one) => one.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+        expect(page.querySelector('[data-region="dim-cal-guideempty"]')).toBeNull();
+        const again = page.querySelector('[data-action="dim-cal-guidefold"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(again);
+        });
+        expect(again.getAttribute('aria-expanded')).toBe('true');
+        expect(bar(page, 2)).not.toBeNull();
     });
 
     it('closes the menu on Escape, the focus back on its button, the grouping kept', async() => {
