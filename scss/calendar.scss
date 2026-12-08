@@ -3232,6 +3232,21 @@ body.dim-calendar {
         background: var(--dim-cal-guide-surface);
     }
 
+    // The added courses' line (a holder's day cut at the cap) and its "Load all", a link button (action-button.md):
+    // one line of muted text, the button inline at the text's size.
+    .dim-cal__guidenote {
+        margin: 0;
+        color: var(--dim-cal-guide-muted);
+        font-size: .875rem;
+    }
+
+    .dim-cal__guidenote > .dim-cal__guideloadall {
+        padding: 0;
+        border: 0;
+        font-size: inherit;
+        vertical-align: baseline;
+    }
+
     // The controls: "Group by" (menu.md), the zoom (segmented-control.md) and the half-hour steps.
     .dim-cal__guidebar {
         display: flex;

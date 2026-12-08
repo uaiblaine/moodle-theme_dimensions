@@ -133,6 +133,7 @@ export const STRINGS: Record<string, string> = {
     'calendar_guidelegendnow': 'Now',
     'calendar_guidelegendroom': 'An open room',
     'calendar_guidelegendstuck': 'An open room that opened before the hours in view',
+    'calendar_guideloadall': 'Load all',
     'calendar_guidemine': 'Mine',
     'calendar_guidenow': 'Now',
     'calendar_guidenowat': 'Now {$a}',
@@ -145,6 +146,8 @@ export const STRINGS: Record<string, string> = {
     'calendar_guideroomopens': 'Opens',
     'calendar_guideroomprovider': 'Service',
     'calendar_guidescheduled': 'Scheduled',
+    'calendar_guideshowing': 'Showing {$a->shown} of {$a->total} courses with events this day. Narrow it with the filters: '
+        + 'a category or the event types.',
     'calendar_guidesite': 'Site',
     'calendar_guidesiteandmine': 'Site and mine',
     'calendar_guidestep': '30 min',

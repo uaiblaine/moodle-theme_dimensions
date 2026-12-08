@@ -14,6 +14,9 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * - The axis scrolls in the shared scroller (TrailScroll.tsx), the rows' names held still: a unit is a quarter of an
  *   hour, its width the frame's over the zoom's hours (guide.ts unitPx()), handed to the scroller as its scale. The
  *   scroller opens on now on today, else on the day's first timed item, or the morning without one (guide.ts openingUnit()).
+ * - For a holder of the Guide's capability the day also holds the courses the service added (`added`); when the answer
+ *   was cut, a line above the grid says how many of how many and, while the total is within guide.ts GUIDE_ALL and
+ *   "Load all" was not pressed (`all`), offers it (`onLoadAll`, a link button: design system action-button.md).
  * - An item is a link to its own page; a press, Enter or Space opens the page's popover (the delegated listener on
  *   data-cal-pop, Calendar.tsx). One item of the grid is a Tab stop; the arrows move between the items, Left and Right
  *   along a row, Up and Down to the nearest row's item nearest in time (guide.ts moveInGuide()). A fold is a Tab stop.
@@ -54,6 +57,7 @@ import {
   UNIT,
   UNITS,
   TITLED_PX,
+  addedNote,
   axisLabel,
   clockLabel,
   labelStep,
@@ -99,7 +103,7 @@ const RoomLane = /* @__PURE__ */ __name(({ rooms, position, unit, draw }) => {
   );
   return /* @__PURE__ */ jsxDEV(Fragment, { children: rooms.map((room, index) => draw(room, marks[index])) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-    lineNumber: 167,
+    lineNumber: 174,
     columnNumber: 12
   });
 }, "RoomLane");
@@ -201,17 +205,17 @@ const GroupMenu = /* @__PURE__ */ __name(({ strings, group, onGroup }) => {
         children: [
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidetriggerlabel", children: strings.calendar_guidegroup }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 361,
+            lineNumber: 368,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidetriggervalue", children: groupName(strings, group) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 362,
+            lineNumber: 369,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 363,
+            lineNumber: 370,
             columnNumber: 17
           })
         ]
@@ -220,7 +224,7 @@ const GroupMenu = /* @__PURE__ */ __name(({ strings, group, onGroup }) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 345,
+        lineNumber: 352,
         columnNumber: 13
       }
     ),
@@ -250,12 +254,12 @@ const GroupMenu = /* @__PURE__ */ __name(({ strings, group, onGroup }) => {
             children: [
               /* @__PURE__ */ jsxDEV("span", { children: groupName(strings, one) }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 389,
+                lineNumber: 396,
                 columnNumber: 33
               }),
               one === group ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 390,
+                lineNumber: 397,
                 columnNumber: 50
               }) : null
             ]
@@ -264,12 +268,12 @@ const GroupMenu = /* @__PURE__ */ __name(({ strings, group, onGroup }) => {
           true,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 375,
+            lineNumber: 382,
             columnNumber: 29
           }
         ) }, one, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-          lineNumber: 374,
+          lineNumber: 381,
           columnNumber: 25
         }))
       },
@@ -277,13 +281,13 @@ const GroupMenu = /* @__PURE__ */ __name(({ strings, group, onGroup }) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 366,
+        lineNumber: 373,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-    lineNumber: 344,
+    lineNumber: 351,
     columnNumber: 9
   });
 }, "GroupMenu");
@@ -298,6 +302,9 @@ const GuideView = /* @__PURE__ */ __name(({
   control,
   onGroup,
   onZoom,
+  added,
+  all,
+  onLoadAll,
   onWidth,
   onRoomIntent
 }) => {
@@ -312,6 +319,7 @@ const GuideView = /* @__PURE__ */ __name(({
   const [cursor, setCursor] = useState(null);
   const [folded, setFolded] = useState([]);
   const strings = look.strings;
+  const note = addedNote(added, all === true, strings, look.language);
   const position = useRef({ left: 0, frame: 0, listeners: /* @__PURE__ */ new Set() });
   const intent = useRef(null);
   const roomintent = useRef(onRoomIntent);
@@ -558,28 +566,28 @@ const GuideView = /* @__PURE__ */ __name(({
         children: [
           room ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-video dim-cal__guideroomicon", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 763,
+            lineNumber: 772,
             columnNumber: 25
           }) : null,
           slot.kind === "point" ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidediamond", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 764,
+            lineNumber: 773,
             columnNumber: 42
           }) : null,
           titled ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidetitle", "aria-hidden": "true", children: [
             /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidename", children: it.name }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 767,
+              lineNumber: 776,
               columnNumber: 25
             }),
             slot.kind === "bar" ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidetime", children: whenOf(it, look) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 768,
+              lineNumber: 777,
               columnNumber: 48
             }) : null
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 766,
+            lineNumber: 775,
             columnNumber: 21
           }) : null
         ]
@@ -588,7 +596,7 @@ const GuideView = /* @__PURE__ */ __name(({
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 741,
+        lineNumber: 750,
         columnNumber: 13
       }
     );
@@ -623,7 +631,7 @@ const GuideView = /* @__PURE__ */ __name(({
                 onClick: () => setFolded((was) => was.includes(section.id) ? was.filter((id) => id !== section.id) : [...was, section.id]),
                 children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 814,
+                  lineNumber: 823,
                   columnNumber: 29
                 })
               },
@@ -631,29 +639,29 @@ const GuideView = /* @__PURE__ */ __name(({
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 804,
+                lineNumber: 813,
                 columnNumber: 25
               }
             ) : null,
             /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidelabeltext", children: [
               /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guiderowname", children: section ? section.name : entry.row.name }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 818,
+                lineNumber: 827,
                 columnNumber: 25
               }),
               meta !== "" ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guiderowmeta", children: meta }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 819,
+                lineNumber: 828,
                 columnNumber: 40
               }) : null
             ] }, void 0, true, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 817,
+              lineNumber: 826,
               columnNumber: 21
             })
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 802,
+            lineNumber: 811,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { role: "gridcell", className: "dim-cal__guidetrack", children: [
@@ -670,13 +678,13 @@ const GuideView = /* @__PURE__ */ __name(({
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 825,
+                lineNumber: 834,
                 columnNumber: 25
               }
             ) : null
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 822,
+            lineNumber: 831,
             columnNumber: 17
           })
         ]
@@ -685,7 +693,7 @@ const GuideView = /* @__PURE__ */ __name(({
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 794,
+        lineNumber: 803,
         columnNumber: 13
       }
     );
@@ -731,13 +739,13 @@ const GuideView = /* @__PURE__ */ __name(({
             /* @__PURE__ */ jsxDEV("div", { role: "rowgroup", children: /* @__PURE__ */ jsxDEV("div", { role: "row", className: "dim-cal__guiderow dim-cal__guiderow--head", children: [
               /* @__PURE__ */ jsxDEV("div", { role: "columnheader", className: "dim-cal__guidelabel dim-cal__guideheading", children: groupName(strings, nav.group) }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 877,
+                lineNumber: 886,
                 columnNumber: 25
               }),
               /* @__PURE__ */ jsxDEV("div", { role: "columnheader", className: "dim-cal__guideaxis", children: [
                 /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: strings.calendar_guidetime }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 881,
+                  lineNumber: 890,
                   columnNumber: 29
                 }),
                 Array.from({ length: UNITS / 2 }, (unused, half) => half * 2).map((index) => /* @__PURE__ */ jsxDEV(
@@ -752,13 +760,13 @@ const GuideView = /* @__PURE__ */ __name(({
                   false,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                    lineNumber: 883,
+                    lineNumber: 892,
                     columnNumber: 33
                   }
                 )),
                 /* @__PURE__ */ jsxDEV("span", { ref: rulerpill, className: "dim-cal__guiderulerpill", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 890,
+                  lineNumber: 899,
                   columnNumber: 29
                 }),
                 minutes !== null ? /* @__PURE__ */ jsxDEV(
@@ -773,22 +781,22 @@ const GuideView = /* @__PURE__ */ __name(({
                   false,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                    lineNumber: 892,
+                    lineNumber: 901,
                     columnNumber: 33
                   }
                 ) : null
               ] }, void 0, true, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 880,
+                lineNumber: 889,
                 columnNumber: 25
               })
             ] }, void 0, true, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 876,
+              lineNumber: 885,
               columnNumber: 21
             }) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 875,
+              lineNumber: 884,
               columnNumber: 17
             }),
             sections.map((section) => {
@@ -797,7 +805,7 @@ const GuideView = /* @__PURE__ */ __name(({
               return /* @__PURE__ */ jsxDEV(Fragment2, { children: [
                 head ? /* @__PURE__ */ jsxDEV("div", { role: "rowgroup", children: row(head, section) }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 907,
+                  lineNumber: 916,
                   columnNumber: 37
                 }) : null,
                 /* @__PURE__ */ jsxDEV("div", { role: "rowgroup", id: `dim-cal-guidesection-${section.id.replace(/[^a-z0-9]/gi, "-")}`, children: listed.map((one) => {
@@ -805,18 +813,18 @@ const GuideView = /* @__PURE__ */ __name(({
                   return entry ? row(entry, null) : null;
                 }) }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 908,
+                  lineNumber: 917,
                   columnNumber: 29
                 })
               ] }, section.id || "rows", true, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 906,
+                lineNumber: 915,
                 columnNumber: 25
               });
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guideruler", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 917,
+              lineNumber: 926,
               columnNumber: 17
             }),
             minutes !== null ? /* @__PURE__ */ jsxDEV(
@@ -830,7 +838,7 @@ const GuideView = /* @__PURE__ */ __name(({
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                lineNumber: 919,
+                lineNumber: 928,
                 columnNumber: 21
               }
             ) : null
@@ -840,7 +848,7 @@ const GuideView = /* @__PURE__ */ __name(({
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-          lineNumber: 865,
+          lineNumber: 874,
           columnNumber: 13
         }
       )
@@ -849,7 +857,7 @@ const GuideView = /* @__PURE__ */ __name(({
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 843,
+      lineNumber: 852,
       columnNumber: 9
     }
   ), "grid");
@@ -857,29 +865,29 @@ const GuideView = /* @__PURE__ */ __name(({
     /* @__PURE__ */ jsxDEV("li", { className: "dim-cal__guidelegenditem", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidelegendmark dim-cal__guidelegendmark--bar", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 937,
+        lineNumber: 946,
         columnNumber: 17
       }),
       strings.calendar_guidelegendbar
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 936,
+      lineNumber: 945,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("li", { className: "dim-cal__guidelegenditem", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidelegendmark dim-cal__guidelegendmark--room", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-video", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 942,
+        lineNumber: 951,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 941,
+        lineNumber: 950,
         columnNumber: 17
       }),
       strings.calendar_guidelegendroom
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 940,
+      lineNumber: 949,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("li", { className: "dim-cal__guidelegenditem", children: [
@@ -890,7 +898,7 @@ const GuideView = /* @__PURE__ */ __name(({
           "aria-hidden": "true",
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-video", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 951,
+            lineNumber: 960,
             columnNumber: 21
           })
         },
@@ -898,43 +906,43 @@ const GuideView = /* @__PURE__ */ __name(({
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-          lineNumber: 947,
+          lineNumber: 956,
           columnNumber: 17
         }
       ),
       strings.calendar_guidelegendstuck
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 946,
+      lineNumber: 955,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("li", { className: "dim-cal__guidelegenditem", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidelegendmark dim-cal__guidelegendmark--point", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 956,
+        lineNumber: 965,
         columnNumber: 17
       }),
       strings.calendar_guidelegenddeadline
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 955,
+      lineNumber: 964,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("li", { className: "dim-cal__guidelegenditem", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__guidelegendmark dim-cal__guidelegendmark--now", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-        lineNumber: 960,
+        lineNumber: 969,
         columnNumber: 17
       }),
       strings.calendar_guidelegendnow
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 959,
+      lineNumber: 968,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-    lineNumber: 935,
+    lineNumber: 944,
     columnNumber: 9
   }), "legend");
   return /* @__PURE__ */ jsxDEV(
@@ -950,7 +958,7 @@ const GuideView = /* @__PURE__ */ __name(({
         /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__guidebar", "data-region": "dim-cal-guidebar", children: [
           /* @__PURE__ */ jsxDEV(GroupMenu, { strings, group: nav.group, onGroup }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 976,
+            lineNumber: 985,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__guidezoom", role: "group", "aria-label": strings.calendar_guidezoom, children: GUIDE_ZOOMS.map((one) => /* @__PURE__ */ jsxDEV(
@@ -967,17 +975,17 @@ const GuideView = /* @__PURE__ */ __name(({
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 979,
+              lineNumber: 988,
               columnNumber: 25
             }
           )) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 977,
+            lineNumber: 986,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__spacer" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-            lineNumber: 989,
+            lineNumber: 998,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -991,12 +999,12 @@ const GuideView = /* @__PURE__ */ __name(({
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-left", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 997,
+                  lineNumber: 1006,
                   columnNumber: 21
                 }),
                 /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: strings.calendar_guidestep }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 998,
+                  lineNumber: 1007,
                   columnNumber: 21
                 })
               ]
@@ -1005,7 +1013,7 @@ const GuideView = /* @__PURE__ */ __name(({
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 990,
+              lineNumber: 999,
               columnNumber: 17
             }
           ),
@@ -1022,7 +1030,7 @@ const GuideView = /* @__PURE__ */ __name(({
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 1001,
+              lineNumber: 1010,
               columnNumber: 21
             }
           ) : null,
@@ -1037,12 +1045,12 @@ const GuideView = /* @__PURE__ */ __name(({
               children: [
                 /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: strings.calendar_guidestep }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 1015,
+                  lineNumber: 1024,
                   columnNumber: 21
                 }),
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-right", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-                  lineNumber: 1016,
+                  lineNumber: 1025,
                   columnNumber: 21
                 })
               ]
@@ -1051,25 +1059,60 @@ const GuideView = /* @__PURE__ */ __name(({
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-              lineNumber: 1008,
+              lineNumber: 1017,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-          lineNumber: 975,
+          lineNumber: 984,
           columnNumber: 13
         }),
+        note ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__guidenote", "data-region": "dim-cal-guidenote", children: [
+          /* @__PURE__ */ jsxDEV("span", { children: note.text }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
+            lineNumber: 1030,
+            columnNumber: 21
+          }),
+          note.more && onLoadAll ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
+            " ",
+            /* @__PURE__ */ jsxDEV(
+              "button",
+              {
+                type: "button",
+                className: "btn btn-link dim-cal__guideloadall",
+                "data-action": "dim-cal-guideloadall",
+                onClick: onLoadAll,
+                children: strings.calendar_guideloadall
+              },
+              void 0,
+              false,
+              {
+                fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
+                lineNumber: 1034,
+                columnNumber: 29
+              }
+            )
+          ] }, void 0, true, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
+            lineNumber: 1032,
+            columnNumber: 25
+          }) : null
+        ] }, void 0, true, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
+          lineNumber: 1029,
+          columnNumber: 17
+        }) : null,
         drawn.some((entry) => entry.stops.length > 0) ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
           grid(),
           legend()
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-          lineNumber: 1020,
+          lineNumber: 1045,
           columnNumber: 17
         }) : /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__empty", "data-region": "dim-cal-guideempty", children: strings.calendar_guideempty }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-          lineNumber: 1025,
+          lineNumber: 1050,
           columnNumber: 17
         })
       ]
@@ -1078,7 +1121,7 @@ const GuideView = /* @__PURE__ */ __name(({
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/GuideView.tsx",
-      lineNumber: 967,
+      lineNumber: 976,
       columnNumber: 9
     }
   );

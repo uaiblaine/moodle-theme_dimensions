@@ -34,6 +34,7 @@ const GROUP_PARAM = "group";
 const GUIDE_ZOOM_PARAM = "zoom";
 const GUIDE_ZOOMS = ["3h", "5h", "24h"];
 const HOURS = { "3h": 3, "5h": 5, "24h": 24 };
+const GUIDE_ALL = 1e3;
 const UNIT = 15;
 const DAY_MINUTES = 1440;
 const UNITS = DAY_MINUTES / UNIT;
@@ -57,19 +58,30 @@ const NOW_INSET = 2;
 const STEP_UNITS = 2;
 const guideOf = /* @__PURE__ */ __name((props) => ({
   offered: props?.offered === true,
-  nav: { group: groupingOf(props?.group), zoom: guideZoomOf(props?.zoom) }
+  nav: { group: groupingOf(props?.group, defaultGrouping(props?.holder === true)), zoom: guideZoomOf(props?.zoom) }
 }), "guideOf");
-const groupingOf = /* @__PURE__ */ __name((value) => value === "category" ? "category" : "course", "groupingOf");
+const addedNote = /* @__PURE__ */ __name((added, all, strings, language) => {
+  if (!added || !added.cut) {
+    return null;
+  }
+  const number = new Intl.NumberFormat(language);
+  return {
+    text: fill(strings.calendar_guideshowing, { shown: number.format(added.shown), total: number.format(added.total) }),
+    more: !all && added.total <= GUIDE_ALL
+  };
+}, "addedNote");
+const defaultGrouping = /* @__PURE__ */ __name((holder) => holder ? "category" : "course", "defaultGrouping");
+const groupingOf = /* @__PURE__ */ __name((value, fallback = "course") => value === "category" || value === "course" ? value : fallback, "groupingOf");
 const guideZoomOf = /* @__PURE__ */ __name((value) => value === "3h" || value === "24h" ? value : "5h", "guideZoomOf");
-const readGuide = /* @__PURE__ */ __name((href) => {
+const readGuide = /* @__PURE__ */ __name((href, fallback = "course") => {
   const params = new URL(href, window.location.href).searchParams;
-  return { group: groupingOf(params.get(GROUP_PARAM)), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM)) };
+  return { group: groupingOf(params.get(GROUP_PARAM), fallback), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM)) };
 }, "readGuide");
-const withGuide = /* @__PURE__ */ __name((href, nav) => {
+const withGuide = /* @__PURE__ */ __name((href, nav, fallback = "course") => {
   const url = new URL(href, window.location.href);
   url.searchParams.delete(GROUP_PARAM);
   url.searchParams.delete(GUIDE_ZOOM_PARAM);
-  if (nav.group === "category") {
+  if (nav.group !== fallback) {
     url.searchParams.set(GROUP_PARAM, nav.group);
   }
   if (nav.zoom !== "5h") {
@@ -404,6 +416,7 @@ export {
   DAY_MINUTES,
   DEFAULT_FRAME,
   GROUP_PARAM,
+  GUIDE_ALL,
   GUIDE_ZOOMS,
   GUIDE_ZOOM_PARAM,
   HOURS,
@@ -425,10 +438,12 @@ export {
   TITLED_PX,
   UNIT,
   UNITS,
+  addedNote,
   axisLabel,
   boxOf,
   clockLabel,
   cmidOf,
+  defaultGrouping,
   groupingOf,
   guideOf,
   guideZoomOf,

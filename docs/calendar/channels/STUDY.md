@@ -480,6 +480,33 @@ enrolled in reaches any view today.
 
 ### 13.3 G2b: the manager scope
 
+**Implemented (2026-12-07, 2026100676).** As planned below, with these decisions taken in the code:
+
+- `scope::for_guide()` is `for_viewer()` for anybody but a holder (`scope::guide_holder()`: a logged-in real account
+  holding the capability somewhere). For a holder it adds, under the scope's new `added` set, the courses of one
+  statement (`scope::candidates()`: courses with a course or activity event of a kind that is on in the window, outside
+  the viewer's own courses and inside a category narrowing, at most `GUIDE_CANDIDATES`, 5,000, in category and course
+  order), each judged by `scope::eligible()` (the capability in the course's context, then visible or
+  `viewhiddencourses`, then `accepts_category()`), the first `GUIDE_CAP` (100) kept, `GUIDE_ALL` (1,000) after "Load
+  all". The count is taken before the "More" filters, and over the first 5,000 candidates.
+- The events of the added courses come from a second `api::get_events()` call (`core_events::added_raw()`: users,
+  groups and categories empty, the courses the added ones, the same `visible()` closure), judged again event by event by
+  `scope::admits_added()` (course or activity, no group, not a user event) and merged with the own events, the own
+  call's row kept for a duplicate.
+- The range service takes `guide` and `all` (booleans); a Guide request is one day or the one refusal. The answer
+  carries `added` (`total`, `shown`, `cut`). An added course is never counted for participants and reads `enrolled`
+  false: the plan's "participant counts where the viewer holds `viewparticipants`" was left out, since the count is
+  the `event_courses` source's and an added course is none of its courses.
+- The Guide draws `calendar_guideshowing` between its bar and its grid while the day was cut, with **Load all** (a
+  link button) while the total is at most `GUIDE_ALL`. The profile behind the button (1,000 added courses: +18 MB of
+  heap, +14,000 DOM nodes, first paint 0.95 s, the range 1.0 s and 920 KB of JSON, 40 KB on the wire) is in
+  `G2b-security.md`.
+- A holder's default grouping is Category, on the server (`page::guide_default_group()`) and the client
+  (`guide.ts defaultGrouping()`, from the props' `guide.holder`); an address names the grouping only when it differs
+  from the reader's default.
+- The security design is `G2b-security.md`; the gates are the block "The Guide's manager scope (G2b, ...)" of
+  `mutations/gates.conf`.
+
 - **A capability**, `theme/dimensions:viewguide` (read, category context, the manager archetype), meaning "see in the
   Guide every course of this category, enrolled or not". A theme with a `db/access.php` for the first time: the string
   in `en` and `pt_br`, a version bump, the marketplace test's capability list.

@@ -482,3 +482,99 @@ describe('the legend and the rooms', () => {
         expect(fetched.mock.calls.some(([call]) => call.methodname === 'theme_dimensions_get_guide_room')).toBe(false);
     });
 });
+
+describe('the added courses', () => {
+    /**
+     * The Guide's props with the answer's added courses.
+     *
+     * @param {object} added The added courses.
+     * @param {object} more What differs.
+     * @returns {object}
+     */
+    const holding = (added: {total: number, shown: number, cut: boolean}, more: Partial<Props> = {}): Props => {
+        const given = guided(ITEMS, {guide: {offered: true, group: '', zoom: '', holder: true}, ...more});
+        return {...given, answer: {...given.answer, added: added}};
+    };
+
+    /**
+     * The range service's calls so far.
+     *
+     * @returns {Array}
+     */
+    const ranges = () => fetched.mock.calls.map(([call]) => call).filter((call) => call.methodname.endsWith('_range'));
+
+    it('says nothing when the day was not cut', async() => {
+        const page = await mount(holding({total: 3, shown: 3, cut: false}));
+        expect(page.querySelector('[data-region="dim-cal-guidenote"]')).toBeNull();
+        expect(page.querySelector('[data-action="dim-cal-guideloadall"]')).toBeNull();
+    });
+
+    it('says how many of how many and asks for everything on "Load all", once, the address unchanged', async() => {
+        const page = await mount(holding({total: 240, shown: 100, cut: true}));
+        const note = page.querySelector('[data-region="dim-cal-guidenote"]') as HTMLElement;
+        expect(note.textContent).toContain('Showing 100 of 240 courses with events this day.');
+        const button = page.querySelector('[data-action="dim-cal-guideloadall"]') as HTMLButtonElement;
+        expect(button.textContent).toBe(STRINGS.calendar_guideloadall);
+        expect(button.className).toBe('btn btn-link dim-cal__guideloadall');
+        const before = window.location.href;
+        fetched.mockImplementation(({args}: {args: {from: string, to: string}}) => Promise.resolve(
+            {...answer(ITEMS, args.from, args.to), added: {total: 240, shown: 240, cut: false}}
+        ));
+        await act(async() => {
+            fireEvent.click(button);
+        });
+        await waitFor(() => expect(ranges()).toHaveLength(1));
+        expect(ranges()[0].args).toMatchObject({from: DAY, to: DAY, guide: true, all: true});
+        await waitFor(() => expect(page.querySelector('[data-region="dim-cal-guidenote"]')).toBeNull());
+        expect(window.location.href).toBe(before);
+    });
+
+    it('offers no "Load all" past the cap, and after it the line stands alone', async() => {
+        const page = await mount(holding({total: 1500, shown: 100, cut: true}));
+        expect(page.querySelector('[data-region="dim-cal-guidenote"]')?.textContent).toContain('Showing 100 of 1,500');
+        expect(page.querySelector('[data-action="dim-cal-guideloadall"]')).toBeNull();
+
+        document.body.replaceChildren();
+        fetched.mockImplementation(({args}: {args: {from: string, to: string}}) => Promise.resolve(
+            {...answer(ITEMS, args.from, args.to), added: {total: 1000, shown: 1000, cut: true}}
+        ));
+        const again = await mount(holding({total: 1000, shown: 100, cut: true}));
+        await act(async() => {
+            fireEvent.click(again.querySelector('[data-action="dim-cal-guideloadall"]') as HTMLElement);
+        });
+        await waitFor(() => expect(again.querySelector('[data-region="dim-cal-guidenote"]')?.textContent)
+            .toContain('Showing 1,000 of 1,000'));
+        expect(again.querySelector('[data-action="dim-cal-guideloadall"]')).toBeNull();
+    });
+
+    it('asks the Guide\'s day as the Guide, and any other view as the viewer\'s own', async() => {
+        const page = await mount(props([], {guide: {offered: true, group: '', zoom: '', holder: true}}));
+        await act(async() => {
+            fireEvent.click(page.querySelector('[data-action="dim-cal-view-guide"]') as HTMLElement);
+        });
+        await waitFor(() => expect(page.querySelector('[data-region="dim-cal-guide"]')).not.toBeNull());
+        expect(ranges().at(-1)?.args).toMatchObject({from: DAY, to: DAY, guide: true, all: false});
+        // A holder's default rows are by category, and the address leaves them out.
+        expect(new URL(window.location.href).searchParams.has('group')).toBe(false);
+        await act(async() => {
+            fireEvent.click(page.querySelector('[data-action="dim-cal-view-month"]') as HTMLElement);
+        });
+        await waitFor(() => expect(page.querySelector('[data-region="dim-cal-guide"]')).toBeNull());
+        expect(ranges().at(-1)?.args).not.toHaveProperty('guide');
+        expect(ranges().at(-1)?.args).not.toHaveProperty('all');
+    });
+
+    it('groups a holder\'s rows by category until the course rows are chosen, which the address then names', async() => {
+        const page = await mount(holding({total: 1, shown: 1, cut: false}));
+        const trigger = page.querySelector('[data-action="dim-cal-guidegroup"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(trigger);
+        });
+        const items = [...page.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+        expect(items.map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+        await act(async() => {
+            fireEvent.click(items[0]);
+        });
+        expect(new URL(window.location.href).searchParams.get('group')).toBe('course');
+    });
+});

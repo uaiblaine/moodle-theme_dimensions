@@ -102,7 +102,7 @@ const readAddress = /* @__PURE__ */ __name((href) => {
     })
   };
 }, "readAddress");
-const rangeArgs = /* @__PURE__ */ __name((from, to, state) => ({
+const rangeArgs = /* @__PURE__ */ __name((from, to, state, guide = null) => ({
   from,
   to,
   keys: keysOn(state),
@@ -111,7 +111,8 @@ const rangeArgs = /* @__PURE__ */ __name((from, to, state) => ({
   model: state.model,
   modality: state.modality,
   city: state.city,
-  actiononly: state.actiononly
+  actiononly: state.actiononly,
+  ...guide ? { guide: true, all: guide.all } : {}
 }), "rangeArgs");
 const emptyAnswer = /* @__PURE__ */ __name((days) => ({
   from: days[0],

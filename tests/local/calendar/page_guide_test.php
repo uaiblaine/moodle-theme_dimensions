@@ -124,13 +124,14 @@ final class page_guide_test extends \advanced_testcase {
 
     /**
      * The grouping and the zoom are read as written, exactly, and anything else (another spelling, the Trilhas view's
-     * zooms, a list) reads as the default: by course, five hours. The defaults are never written.
+     * zooms, a list) reads as the default: the viewer's rows, five hours. The defaults are never written: by course for
+     * everybody, by category for a holder of the Guide's capability.
      *
      * @return void
      */
     public function test_unknown_group_and_zoom_read_as_the_defaults(): void {
         $this->setUser(self::getDataGenerator()->create_user());
-        $groups = ['category' => 'category', 'course' => '', 'Category' => '', ' category' => '', 'host' => '', '' => ''];
+        $groups = ['category' => 'category', 'course' => 'course', 'Category' => '', ' category' => '', 'host' => '', '' => ''];
         foreach ($groups as $raw => $read) {
             $_GET = [page::PARAM_GROUP => (string) $raw];
             $this->assertSame($read, page::group_from_request(), "group={$raw}");
@@ -170,6 +171,17 @@ final class page_guide_test extends \advanced_testcase {
                 "A default, or a value the page does not know, is never written: {$unknown}."
             );
         }
+        // A holder's default is by category: their address writes the course rows and leaves the category rows out.
+        $this->assertSame(
+            [page::PARAM_VIEW => page::VIEW_GUIDE, page::PARAM_DAY => '2027-03-02', page::PARAM_GROUP => 'course'],
+            page::guide_params('2027-03-02', 'course', '', page::GROUP_CATEGORY)
+        );
+        $this->assertSame(
+            [page::PARAM_VIEW => page::VIEW_GUIDE, page::PARAM_DAY => '2027-03-02'],
+            page::guide_params('2027-03-02', 'category', '', page::GROUP_CATEGORY)
+        );
+        $this->assertSame(page::GROUP_CATEGORY, page::guide_default_group(true));
+        $this->assertSame(page::GROUP_COURSE, page::guide_default_group(false));
     }
 
     /**
@@ -251,7 +263,7 @@ final class page_guide_test extends \advanced_testcase {
         ]);
         $this->assertSame([page::VIEW_GUIDE, '2027-03-02', '2027-03'], [$props['view'], $props['day'], $props['month']]);
         $this->assertSame(['2027-03-02', '2027-03-02'], [$props['answer']['from'], $props['answer']['to']], 'One day.');
-        $this->assertSame(['offered' => true, 'group' => 'category', 'zoom' => '24h'], $props['guide']);
+        $this->assertSame(['offered' => true, 'group' => 'category', 'zoom' => '24h', 'holder' => false], $props['guide']);
         $this->assertSame('', $props['trails']['zoom'], 'The guide\'s zoom is not the Trilhas view\'s.');
         $url = $PAGE->url;
         $this->assertSame(
@@ -273,7 +285,7 @@ final class page_guide_test extends \advanced_testcase {
         // The control: the month view embeds the month, and its switch links the Guide.
         [, $props, $context] = $this->draw([state::PARAM_MONTH => '2027-03']);
         $this->assertSame(page::VIEW_MONTH, $props['view']);
-        $this->assertSame(['offered' => true, 'group' => '', 'zoom' => ''], $props['guide']);
+        $this->assertSame(['offered' => true, 'group' => '', 'zoom' => '', 'holder' => false], $props['guide']);
         $this->assertFalse($context['guideview']);
         $this->assertTrue($context['guideoffered']);
         $this->assertStringContainsString('view=guide', $context['guideurl']);
@@ -362,8 +374,50 @@ final class page_guide_test extends \advanced_testcase {
         );
         $props = $build(false, '2027-03-02')->props();
         $this->assertSame(page::VIEW_GUIDE, $props['view'], 'The control.');
-        $this->assertSame(['offered' => true, 'group' => 'category', 'zoom' => '3h'], $props['guide']);
+        $this->assertSame(['offered' => true, 'group' => 'category', 'zoom' => '3h', 'holder' => false], $props['guide']);
         $this->assertSame(page::VIEW_MONTH, $build(true, '2027-03-02')->props()['view'], 'A visitor.');
         $this->assertSame(page::VIEW_MONTH, $build(false, '')->props()['view'], 'No day.');
+    }
+
+    /**
+     * A holder's Guide first paint is the Guide's scope over its day: the course event of a course of their category
+     * they are not in is embedded, the props say they hold the capability, and their default rows (by category) are
+     * not written. The same holder's month, drawn by the same page, embeds no such event: only the Guide adds.
+     *
+     * @return void
+     */
+    public function test_a_holders_first_paint_adds_their_courses_in_the_guide_alone(): void {
+        global $CFG, $DB, $PAGE;
+        require_once($CFG->dirroot . '/calendar/lib.php');
+        $CFG->routerconfigured = false;
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $course = $generator->create_course(['category' => $category->id]);
+        $day = self::month_start()->modify('+2 days')->format('Y-m-d');
+        $eventid = (int) $generator->create_event([
+            'eventtype' => 'course',
+            'courseid' => $course->id,
+            'timestart' => self::at(3, 10),
+        ])->id;
+        $manager = $generator->create_user();
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+        role_assign($roleid, $manager->id, \core\context\coursecat::instance($category->id)->id);
+        $this->as_viewer($manager);
+
+        [, $props] = $this->draw([page::PARAM_VIEW => 'guide', page::PARAM_DAY => $day]);
+        $this->assertSame(page::VIEW_GUIDE, $props['view']);
+        $this->assertTrue($props['guide']['holder']);
+        $this->assertContains($eventid, self::item_ids($props['answer']['events']));
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $props['answer']['added']);
+        $this->assertNull($PAGE->url->param('group'), 'A holder\'s default rows are not written.');
+
+        [, $props] = $this->draw([page::PARAM_VIEW => 'guide', page::PARAM_DAY => $day, page::PARAM_GROUP => 'course']);
+        $this->assertSame('course', $PAGE->url->param('group'), 'The course rows are, for a holder.');
+
+        // The control: the month of the same holder adds nothing.
+        [, $props] = $this->draw([state::PARAM_MONTH => substr($day, 0, 7)]);
+        $this->assertNotContains($eventid, self::item_ids($props['answer']['events']));
+        $this->assertSame(['total' => 0, 'shown' => 0, 'cut' => false], $props['answer']['added']);
     }
 }

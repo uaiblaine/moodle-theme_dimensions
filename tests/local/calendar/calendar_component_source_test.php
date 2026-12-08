@@ -799,7 +799,15 @@ final class calendar_component_source_test extends \basic_testcase {
                 $source
             );
         }
-        $this->assertStringContainsString('rangeArgs(days[0], days[days.length - 1], next)', $this->sources()['Calendar.tsx']);
+        $this->assertStringContainsString(
+            'rangeArgs(days[0], days[days.length - 1], next, asked)',
+            $this->sources()['Calendar.tsx']
+        );
+        // Only the Guide's own requests ask for the Guide's scope (external\get_calendar_range's `guide`).
+        $this->assertStringContainsString(
+            "const asked = span.view === 'guide' ? {all: loadall.current} : null;",
+            $this->sources()['Calendar.tsx']
+        );
         $this->assertStringContainsString(
             'const target = inSpan(publicAddress(props.urls.page, monthOfSpan(span, select), keys, kept), span);',
             $this->sources()['PublicCalendar.tsx']

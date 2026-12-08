@@ -31,6 +31,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use theme_dimensions\local\calendar\filters;
 use theme_dimensions\local\calendar\keys;
+use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\range;
 use theme_dimensions\local\calendar\refusal;
 use theme_dimensions\local\calendar\scope;
@@ -52,6 +53,13 @@ use theme_dimensions\local\calendar\window;
  * 5. the viewer's calendar type (Gregorian only), the window in the viewer's timezone, the narrowing
  *    ({@see scope::for_viewer()}, which refuses a course or category the viewer may not narrow to), then
  *    {@see range::answer()}.
+ *
+ * With `guide` on (the Guide's own requests, always one day: two days with `guide` are refused at the shape check)
+ * the narrowing is {@see scope::for_guide()}: a holder of theme/dimensions:viewguide also gets the course and activity
+ * events of the courses of their contexts, at most scope::GUIDE_CAP of them, scope::GUIDE_ALL with `all`; anybody
+ * else, and everybody while the site does not offer the Guide ({@see page::guide_offered()}), gets exactly what
+ * for_viewer() gives. The answer's `added` says how many there were. Every other request is
+ * for_viewer() alone, whoever asks.
  *
  * The answer also carries core's own editing answers for the events it lists (`editing`,
  * {@see \theme_dimensions\local\calendar\editing::entries()}): what core's month view would draw Edit, Delete and drag for.
@@ -114,6 +122,13 @@ class get_calendar_range extends external_api {
                 ''
             ),
             'actiononly' => new external_value(PARAM_BOOL, 'Only actionable action events.', VALUE_DEFAULT, false),
+            'guide' => new external_value(
+                PARAM_BOOL,
+                'The Guide\'s request, one day: a holder of the Guide\'s capability also gets the courses it adds.',
+                VALUE_DEFAULT,
+                false
+            ),
+            'all' => new external_value(PARAM_BOOL, 'With guide: every added course up to the larger cap.', VALUE_DEFAULT, false),
         ]);
     }
 
@@ -130,6 +145,8 @@ class get_calendar_range extends external_api {
      * @param array $modality The modalities to keep.
      * @param string $city The city to keep.
      * @param bool $actiononly Whether only things to do stay.
+     * @param bool $guide Whether this is the Guide's request ({@see scope::for_guide()}).
+     * @param bool $all With $guide, whether "Load all" was pressed.
      * @return array The answer of range::answer().
      * @throws refusal On every miss, the same for each.
      */
@@ -143,7 +160,9 @@ class get_calendar_range extends external_api {
         array $model = [],
         array $modality = [],
         string $city = '',
-        bool $actiononly = false
+        bool $actiononly = false,
+        bool $guide = false,
+        bool $all = false
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'from' => $from,
@@ -156,11 +175,17 @@ class get_calendar_range extends external_api {
             'modality' => $modality,
             'city' => $city,
             'actiononly' => $actiononly,
+            'guide' => $guide,
+            'all' => $all,
         ]);
 
         // The shape, before login: it says nothing about the site.
         window::from_iso($params['from'], $params['to'], new \DateTimeZone('UTC'));
         $on = keys::parse($params['keys']);
+        // The Guide shows one day: the added courses are counted and cut per day, never over a span.
+        if ($params['guide'] && $params['from'] !== $params['to']) {
+            throw new refusal();
+        }
 
         require_login(null, false);
         if (isguestuser()) {
@@ -170,7 +195,19 @@ class get_calendar_range extends external_api {
 
         window::require_gregorian();
         $window = window::from_iso($params['from'], $params['to']);
-        $scope = scope::for_viewer($params['categoryid'], $params['recursive'], $params['courseid']);
+        // The Guide only while the site offers it: otherwise the post is answered as a non-holder's is.
+        if ($params['guide'] && page::guide_offered()) {
+            $scope = scope::for_guide(
+                $window,
+                $params['categoryid'],
+                $params['recursive'],
+                $params['courseid'],
+                $params['all'] ? scope::GUIDE_ALL : scope::GUIDE_CAP,
+                $on
+            );
+        } else {
+            $scope = scope::for_viewer($params['categoryid'], $params['recursive'], $params['courseid']);
+        }
         $filters = new filters($params['model'], $params['modality'], $params['city'], $params['actiononly']);
 
         return range::answer($window, $scope, $on, $filters);
@@ -259,6 +296,11 @@ class get_calendar_range extends external_api {
                 'minerror' => new external_value(PARAM_TEXT, 'Core\'s message for a day before minday, plain.'),
                 'maxerror' => new external_value(PARAM_TEXT, 'Core\'s message for a day after maxday, plain.'),
             ]), 'Core\'s editing answers, one per event the viewer may edit; empty for everything else.'),
+            'added' => new external_single_structure([
+                'total' => new external_value(PARAM_INT, 'The courses the Guide could add this day, 0 outside the Guide.'),
+                'shown' => new external_value(PARAM_INT, 'The added courses this answer covers.'),
+                'cut' => new external_value(PARAM_BOOL, 'Whether shown is short of total.'),
+            ], 'The Guide\'s added courses; absent from the visitor\'s answer, which has no Guide.', VALUE_OPTIONAL),
         ]);
     }
 }
