@@ -226,7 +226,7 @@ describe('the first paint', () => {
         const boxes = Array.from(page.querySelectorAll<HTMLInputElement>('[data-region="dim-cal-types"] input[data-key]'));
         expect(boxes.map((box) => box.dataset.key)).toEqual(['category', 'open']);
         expect(boxes.every((box) => box.checked)).toBe(true);
-        expect(page.querySelector('[data-action="dim-cal-types"]')?.textContent).toBe('Event typesAll');
+        expect(page.querySelector('[data-action="dim-cal-types"]')?.textContent).toBe('OriginAll');
         expect(page.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
         expect(page.querySelector('a[href*="calendar/view.php"]')).toBeNull();
         expect(page.querySelector('[role="tree"]')).toBeNull();
@@ -242,7 +242,7 @@ describe('the halves', () => {
         await act(async() => {
             fireEvent.click(document.querySelector('[data-region="dim-cal-types"] [data-key="category"]') as HTMLElement);
         });
-        expect(document.querySelector('[data-action="dim-cal-types"]')?.textContent).toBe('Event types1 of 2');
+        expect(document.querySelector('[data-action="dim-cal-types"]')?.textContent).toBe('Origin1 of 2');
         expect(calls()).toHaveLength(1);
         const [url, options] = calls()[0];
         expect(url).toBe(`${COURSES}/2026-11-01/2026-12-05`);
@@ -299,7 +299,7 @@ describe('the halves', () => {
         expect(String(redirected.mock.calls[0][0])).toBe(`${PAGE}?month=2026-12`);
     });
 
-    it('"Clear filters" turns both keys back on, asking both halves, and is gone', async() => {
+    it('"Clear all" turns both keys back on, asking both halves, and is gone', async() => {
         await mount(props(publicAnswer(), {keys: ['open']}));
         const clear = document.querySelector<HTMLElement>('[data-action="dim-cal-clear"]') as HTMLElement;
         await act(async() => {

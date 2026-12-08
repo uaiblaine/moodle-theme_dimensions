@@ -167,9 +167,9 @@ describe('the keyboard', () => {
     it('has one Tab stop, today, whose label says the date, the count and today', async() => {
         await mount(props([item({id: 1, timestart: at('2026-11-17', 9)}), item({id: 2, timestart: at('2026-11-17', 10)})]));
         expect(tabbable()).toEqual(['2026-11-17']);
-        expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 2 items, today');
+        expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 2 events, today');
         expect(day('2026-11-17').getAttribute('aria-current')).toBe('date');
-        expect(day('2026-11-18').getAttribute('aria-label')).toBe('Wednesday, November 18, 2026, no items');
+        expect(day('2026-11-18').getAttribute('aria-label')).toBe('Wednesday, November 18, 2026, no events');
     });
 
     it('moves by day and by week with the arrows, and to the week\'s ends with Home and End', async() => {
@@ -332,7 +332,7 @@ describe('the keys and the filters', () => {
         await mount(props([item({id: 1, key: 'group'})]));
         const button = document.querySelector<HTMLElement>('[data-action="dim-cal-types"]') as HTMLElement;
         const panel = document.getElementById(button.getAttribute('aria-controls') || '') as HTMLElement;
-        expect(button.textContent).toBe('Event typesAll');
+        expect(button.textContent).toBe('OriginAll');
         expect(button.getAttribute('aria-expanded')).toBe('false');
         expect(panel.hidden).toBe(true);
         fireEvent.click(button);
@@ -343,13 +343,13 @@ describe('the keys and the filters', () => {
             'open']);
         expect(boxes.every((box) => box.checked && box.closest('label') !== null)).toBe(true);
         const group = boxes[3];
-        expect(group.closest('label')?.textContent).toBe('Group1');
+        expect(group.closest('label')?.textContent).toBe('From a group1');
         await act(async() => {
             fireEvent.click(group);
         });
         expect(group.checked).toBe(false);
-        expect(group.closest('label')?.textContent).toBe('Group');
-        expect(button.textContent).toBe('Event types7 of 8');
+        expect(group.closest('label')?.textContent).toBe('From a group');
+        expect(button.textContent).toBe('Origin7 of 8');
         expect(ranges()[0].keys).toEqual(['site', 'category', 'course', 'user', 'activity', 'other', 'open']);
         expect(replace.mock.calls.some(([, , url]) => String(url).includes('keys%5B%5D=site'))).toBe(true);
         replace.mockRestore();
@@ -412,7 +412,7 @@ describe('the keys and the filters', () => {
         }}));
         const all = document.querySelector<HTMLButtonElement>('[data-action="dim-cal-types-all"]') as HTMLButtonElement;
         expect(all.disabled).toBe(false);
-        expect(document.querySelector('[data-action="dim-cal-types"]')?.textContent).toBe('Event types6 of 8');
+        expect(document.querySelector('[data-action="dim-cal-types"]')?.textContent).toBe('Origin6 of 8');
         await act(async() => {
             fireEvent.click(all);
         });
@@ -421,7 +421,7 @@ describe('the keys and the filters', () => {
         expect(all.disabled).toBe(true);
     });
 
-    it('"Clear filters" is drawn only while a filter is applied, and puts keys, filters and scope back at once', async() => {
+    it('"Clear all" is drawn only while a filter is applied, and puts keys, filters and scope back at once', async() => {
         await mount(props());
         expect(document.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
         document.body.replaceChildren();
@@ -443,6 +443,60 @@ describe('the keys and the filters', () => {
         expect(document.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
         expect(document.activeElement).toBe(document.querySelector('[data-action="dim-cal-types"]'));
         expect(window.location.search).toContain('colour=category');
+    });
+
+    it('draws a chip per filter its own button does not show, each taking its filter off', async() => {
+        await mount(props([], {state: {
+            off: [], categoryid: 3, recursive: true, model: [2], modality: [], city: 'Recife', actiononly: true,
+            colour: 'key',
+        }}));
+        const chips = (): string[] => Array.from(document.querySelectorAll('[data-region="dim-cal-active"] [data-chip]'))
+            .map((chip) => chip.textContent || '');
+        expect(chips()).toEqual(['Course category: School of Government', 'Model: Event', 'City: Recife',
+            'Only what I have to do']);
+        expect(document.querySelector('[data-region="dim-cal-filterrow2"] [data-action="dim-cal-clear"]')?.textContent)
+            .toBe('Clear all');
+        const city = document.querySelector('[data-chip="city"] button') as HTMLElement;
+        expect(city.getAttribute('aria-label')).toBe('Remove filter City: Recife');
+        expect(city.querySelector('i')?.getAttribute('aria-hidden')).toBe('true');
+        await act(async() => {
+            fireEvent.click(city);
+        });
+        expect(ranges()).toHaveLength(1);
+        expect(ranges()[0]).toEqual(expect.objectContaining({city: '', categoryid: 3, model: [2], actiononly: true}));
+        expect(chips()).toEqual(['Course category: School of Government', 'Model: Event', 'Only what I have to do']);
+    });
+
+    it('one chip alone gets no "Clear all", and with nothing on the second row is not drawn', async() => {
+        await mount(props([], {state: {
+            off: [], categoryid: 0, recursive: true, model: [], modality: [], city: 'Recife', actiononly: false,
+            colour: 'key',
+        }}));
+        expect(document.querySelectorAll('[data-region="dim-cal-active"] [data-chip]')).toHaveLength(1);
+        expect(document.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-chip="city"] button') as HTMLElement);
+        });
+        expect(document.querySelector('[data-region="dim-cal-filterrow2"]')).toBeNull();
+        document.body.replaceChildren();
+        // An origin off has no chip (its button says "7 of 8"), so "Clear all" is its only way back at once.
+        await mount(props([], {state: {
+            off: ['site'], categoryid: 0, recursive: true, model: [], modality: [], city: '', actiononly: false,
+            colour: 'key',
+        }}));
+        expect(document.querySelectorAll('[data-region="dim-cal-active"] [data-chip]')).toHaveLength(0);
+        expect(document.querySelector('[data-action="dim-cal-clear"]')?.textContent).toBe('Clear all');
+    });
+
+    it('the day\'s row holds the navigation, then the course category, the origin and "More filters"', async() => {
+        await mount(props());
+        const row = document.querySelector('[data-region="dim-cal-filterline"] .dim-cal__filterrow') as HTMLElement;
+        const order = Array.from(row.querySelectorAll('[data-action], [data-region]'))
+            .map((one) => (one as HTMLElement).dataset.action || (one as HTMLElement).dataset.region);
+        expect(order.indexOf('dim-cal-prev')).toBeLessThan(order.indexOf('dim-cal-category'));
+        expect(order.indexOf('dim-cal-category')).toBeLessThan(order.indexOf('dim-cal-types'));
+        expect(order.indexOf('dim-cal-types')).toBeLessThan(order.indexOf('dim-cal-more'));
+        expect(document.querySelector('.dim-cal__toolbar--head [data-region="dim-cal-views"]')).not.toBeNull();
     });
 
     it('every key off asks the range nothing', async() => {
@@ -471,10 +525,10 @@ describe('the keys and the filters', () => {
         });
         expect(ranges()).toHaveLength(before + 1);
         expect(ranges()[before]).toEqual(expect.objectContaining({city: 'Olinda'}));
-        // The toolbar reflects the adopted state: the site key is on again and a filter is applied.
+        // The toolbar reflects the adopted state: the site key is on again and the city's chip names the adopted city.
         const site = document.querySelector('[data-key="site"]') as HTMLInputElement;
         expect(site.checked).toBe(true);
-        expect(document.querySelector('[data-action="dim-cal-clear"]')).not.toBeNull();
+        expect(document.querySelector('[data-chip="city"]')?.textContent).toBe('City: Olinda');
         // The next change merges into the adopted state, never the one left behind.
         await act(async() => {
             fireEvent.click(document.querySelector('[data-key="user"]') as HTMLElement);
@@ -489,14 +543,14 @@ describe('the keys and the filters', () => {
             off: [], categoryid: 0, recursive: true, model: [], modality: [], city: 'Recife', actiononly: false, colour: 'key',
         }}));
         await act(async() => {
-            fireEvent.click(document.querySelector('[data-action="dim-cal-clear"]') as HTMLElement);
+            fireEvent.click(document.querySelector('[data-chip="city"] button') as HTMLElement);
         });
-        expect(document.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
+        expect(document.querySelector('[data-chip="city"]')).toBeNull();
         window.history.replaceState({}, '', '/r.php/theme_dimensions/calendar?month=2026-11');
         await act(async() => {
             window.dispatchEvent(new PopStateEvent('popstate'));
         });
-        expect(document.querySelector('[data-action="dim-cal-clear"]')).not.toBeNull();
+        expect(document.querySelector('[data-chip="city"]')?.textContent).toBe('City: Recife');
     });
 
     it('a change alone adopts its state: the toolbar and the request agree (control)', async() => {
@@ -614,13 +668,13 @@ describe('the keys and the filters', () => {
         expect(box('model', 2).dataset.on).toBe('0');
         expect(box('model', 1).disabled).toBe(true);
         expect(button.textContent).toContain('1 filters on');
-        expect(document.querySelector('[data-action="dim-cal-clear"]')).not.toBeNull();
+        expect(document.querySelector('[data-chip="model"]')?.textContent).toBe('Model: Course');
         await act(async() => {
             fireEvent.click(box('model', 2));
         });
         expect(ranges()[1]).toEqual(expect.objectContaining({model: []}));
         expect(button.textContent).not.toContain('filters on');
-        expect(document.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
+        expect(document.querySelector('[data-chip="model"]')).toBeNull();
     });
 
     it('"More filters" reads a saved list as its boxes, and a list of every option narrows nothing', async() => {
@@ -629,7 +683,7 @@ describe('the keys and the filters', () => {
         }}));
         const button = document.querySelector<HTMLElement>('[data-region="dim-cal-more"] button') as HTMLElement;
         expect(button.textContent).not.toContain('filters on');
-        expect(document.querySelector('[data-action="dim-cal-clear"]')).toBeNull();
+        expect(document.querySelector('[data-region="dim-cal-active"]')).toBeNull();
     });
 
     it('colours by category with the branding pair, whole', async() => {
@@ -1204,7 +1258,7 @@ describe('the phone', () => {
         expect(dots('2026-11-18')).toEqual(['site', 'category', 'course', 'group']);
         expect(document.querySelector('[data-day="2026-11-18"] .dim-cal__daydotmore')?.textContent).toBe('+');
         expect(document.querySelectorAll('.dim-cal__bar, .dim-cal__line, .dim-cal__card')).toHaveLength(0);
-        expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 1 item, today');
+        expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 1 event, today');
     });
 
     it('opens the day as a sheet with no hour column, and the popover as a bottom sheet', async() => {

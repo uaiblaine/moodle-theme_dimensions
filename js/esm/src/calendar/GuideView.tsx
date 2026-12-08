@@ -147,6 +147,7 @@ type GuideViewProps = {
     lenses?: Lenses,
     liveAsk?: (cmids: number[]) => Promise<LiveAnswer>,
     onLive?: (state: LiveState) => void,
+    filters?: ReactNode,
 };
 
 /** The scroller's position as this view last took it, and who draws by it: the rows' room lanes. */
@@ -154,6 +155,21 @@ type Position = {left: number, frame: number, listeners: Set<(left: number) => v
 
 /** The ruler's state: the pointer's last x (null away from the hours), the frame booked, the unit and language. */
 type Hover = {x: number | null, frame: number, unit: number, language: string | undefined};
+
+/**
+ * What a room's mark says beside it when it opened before the hours in view: "Open since 10:00" (its time is off the
+ * screen). Nothing for any other mark.
+ *
+ * @param {object|null} mark The room's place, or null for an item that is no room.
+ * @param {object} it The item.
+ * @param {object} look The page's look.
+ * @returns {object|null}
+ */
+const roomSince = (mark: RoomMark | null, it: Item, look: Look): ReactNode => (mark !== null && mark.stuck ? (
+    <span className="dim-cal__guideroomsince" aria-hidden="true">
+        {fill(look.strings.calendar_guideroomsince, look.zone.time(it.timestart))}
+    </span>
+) : null);
 
 /**
  * The minute of the day under a pointer's x, from the grid's box: past the names column, along the hours, from the
@@ -562,7 +578,7 @@ const GroupMenu = ({strings, group, groupings, onGroup}: GroupMenuProps) => {
  */
 const GuideView = ({
     look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, added, all, onLoadAll, onWidth, onRoomIntent,
-    holder, lenses, liveAsk, onLive,
+    holder, lenses, liveAsk, onLive, filters,
 }: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -590,7 +606,7 @@ const GuideView = ({
      */
     const isFolded = (section: Section): boolean => folded.includes(section.id) !== (section.folded === true);
     // The added courses' line: only when the answer was cut ({@see addedNote()}).
-    const note = addedNote(added, all === true, strings, look.language);
+    const note = addedNote(added, all === true, strings, look.language, iso === today);
     // The scroller's position for the room lanes, and the intent waiting on a room's mark.
     const position = useRef<Position>({left: 0, frame: 0, listeners: new Set()});
     const intent = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1099,6 +1115,7 @@ const GuideView = ({
                 {...intents}
             >
                 {room ? <i className="fa fa-video dim-cal__guideroomicon" aria-hidden="true"></i> : null}
+                {roomSince(room ? mark : null, it, look)}
                 {shown === 'live' ? <span className="dim-cal__guidelivemark" aria-hidden="true"></span> : null}
                 {shown === 'shouldbelive' ? (
                     <i className="fa fa-triangle-exclamation dim-cal__guidealertmark" aria-hidden="true"></i>
@@ -1318,15 +1335,6 @@ const GuideView = ({
                 {strings.calendar_guidelegendroom}
             </li>
             <li className="dim-cal__guidelegenditem">
-                <span
-                    className="dim-cal__guidelegendmark dim-cal__guidelegendmark--room dim-cal__guidelegendmark--stuck"
-                    aria-hidden="true"
-                >
-                    <i className="fa fa-video" aria-hidden="true"></i>
-                </span>
-                {strings.calendar_guidelegendstuck}
-            </li>
-            <li className="dim-cal__guidelegenditem">
                 <span className="dim-cal__guidelegendmark dim-cal__guidelegendmark--point" aria-hidden="true"></span>
                 {strings.calendar_guidelegenddeadline}
             </li>
@@ -1382,6 +1390,7 @@ const GuideView = ({
                         >{zoomName(strings, one)}</button>
                     ))}
                 </div>
+                {filters}
                 <span className="dim-cal__spacer"></span>
                 <span className="visually-hidden" aria-live="polite" data-region="dim-cal-guidelive">{voice}</span>
                 <button

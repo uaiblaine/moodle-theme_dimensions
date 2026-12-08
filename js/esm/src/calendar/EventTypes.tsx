@@ -14,15 +14,18 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The event types' filter: one toolbar button and its dropdown of checkboxes, one per key it is handed, each with its
- * key's swatch and the count of the range on screen.
+ * The filter line's checkbox filters: one toolbar button and its dropdown of checkboxes, one per value it is handed,
+ * each with the count of the range on screen and, for a filter that colours the events, its swatch. Origin (the
+ * `eventtype` core files an event under: the page state's `off` keys) and the event type (what the reader will do,
+ * kinds.ts: the state's `kinds`) are both drawn by it.
  *
- * The button names the filter and says how much of it is on: "All" while every key is, else a badge "N of M". The
+ * The button names the filter and says how much of it is on: "All" while every value is, else a badge "N of M". The
  * dropdown is popover.ts's disclosure (a press outside closes it; Escape closes it from anywhere while it is open,
  * through a document listener, because the list re-renders under a press of "Select all" and the focus can fall
- * outside the dropdown, where no handler on it would see the key; the focus goes back to the button) holding real
- * checkboxes with their labels and a "Select all" button. A key unchecked is a key the range is not asked for, so it
- * carries no count: the server never counted it. What it writes is the page state's `off` list of keys.
+ * outside the dropdown, where no handler on it would see the key; the focus goes back to the button) holding a line
+ * saying what the filter is about, real checkboxes with their labels and a "Select all" button. A value unchecked is a
+ * value the range is not asked for, so it carries no count: the server never counted it. What it writes is the list of
+ * values off.
  *
  * @module     theme_dimensions/calendar/EventTypes
  * @copyright  2026 Anderson Blaine
@@ -35,13 +38,20 @@ import {usePopover} from './popover';
 import {fill} from './strings';
 import type {Strings} from './strings';
 
-/** What the filter is handed. */
-type EventTypesProps = {
+/** What the filter is handed: its words, its values and their names, the values off. */
+type ChoiceFilterProps<T extends string> = {
     strings: Strings,
-    keys: readonly Key[],
-    off: Key[],
+    name: string,
+    all: string,
+    hint: string,
+    icon: string,
+    region: string,
+    values: readonly T[],
+    label: (value: T) => string,
+    swatch?: (value: T) => string,
+    off: T[],
     counts: Record<string, number>,
-    onChange: (off: Key[]) => void,
+    onChange: (off: T[]) => void,
 };
 
 /**
@@ -81,11 +91,11 @@ export const keyLabel = (strings: Strings, key: Key): string => {
  * @param {boolean} on Whether it is now checked.
  * @returns {Array} The keys off.
  */
-export const toggledOff = (keys: readonly Key[], off: Key[], key: Key, on: boolean): Key[] =>
+export const toggledOff = <T extends string>(keys: readonly T[], off: T[], key: T, on: boolean): T[] =>
     keys.filter((other) => (other === key ? !on : off.includes(other)));
 
 /**
- * "Clear filters": a toolbar button drawn only while a filter is applied (the page decides which), beside the filters.
+ * "Clear all" for the Trilhas view: a toolbar button drawn only while a filter is applied (the page decides which).
  *
  * @param {object} props shown, the button's label, and what it does.
  * @returns {object|null} The button, or nothing.
@@ -99,14 +109,15 @@ export const ClearFilters = ({shown, label, onClear}: {shown: boolean, label: st
 /**
  * The filter.
  *
- * @param {object} props See EventTypesProps.
+ * @param {object} props See ChoiceFilterProps.
  * @returns {object} The button and its dropdown.
  */
-const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => {
+export const ChoiceFilter = <T extends string>({strings, name, all: allname, hint, icon, region, values, label, swatch,
+    off, counts, onChange}: ChoiceFilterProps<T>) => {
     const popover = usePopover();
-    const panelid = 'dim-cal-typespanel';
-    const on = keys.filter((key) => !off.includes(key)).length;
-    const all = on === keys.length;
+    const panelid = `${region}panel`;
+    const on = values.filter((value) => !off.includes(value)).length;
+    const all = on === values.length;
     const {open, shut} = popover;
     useEffect(() => {
         if (!open) {
@@ -126,22 +137,22 @@ const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => 
         document.addEventListener('keydown', escape);
         return () => document.removeEventListener('keydown', escape);
     }, [open, shut]);
-    const some = fill(strings.calendar_eventtypes_some, {on: on, total: keys.length});
+    const some = fill(strings.calendar_filtersome, {on: on, total: values.length});
     return (
-        <div className="dim-cal__picker" data-region="dim-cal-types">
+        <div className="dim-cal__picker" data-region={region}>
             <button
                 ref={popover.button}
                 type="button"
                 className="btn btn-secondary dim-cal__pickerbtn"
                 aria-expanded={popover.open}
                 aria-controls={panelid}
-                data-action="dim-cal-types"
+                data-action={region}
                 onClick={popover.toggle}
             >
-                <i className="fa fa-tags" aria-hidden="true"></i>
-                {strings.calendar_eventtypes}
-                {all ? <span className="dim-cal__typesall">{strings.calendar_eventtypes_all}</span> : (
-                    <span className="dim-cal__badge" data-region="dim-cal-types-count">{some}</span>
+                <i className={`fa ${icon}`} aria-hidden="true"></i>
+                {name}
+                {all ? <span className="dim-cal__typesall">{allname}</span> : (
+                    <span className="dim-cal__badge" data-region={`${region}-count`}>{some}</span>
                 )}
             </button>
             <div
@@ -149,32 +160,38 @@ const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => 
                 className="dim-cal__popover dim-cal__typespanel"
                 id={panelid}
                 role="group"
-                aria-label={strings.calendar_eventtypes}
+                aria-label={name}
                 hidden={!popover.open}
                 onKeyDown={popover.onKeyDown}
             >
+                <p className="dim-cal__pickerhint">{hint}</p>
                 <button
                     type="button"
                     className="btn btn-link dim-cal__selectall"
-                    data-action="dim-cal-types-all"
+                    data-action={`${region}-all`}
                     disabled={all}
                     onClick={() => onChange([])}
                 >{strings.calendar_selectall}</button>
-                {keys.map((key) => {
-                    const checked = !off.includes(key);
+                {values.map((value) => {
+                    const checked = !off.includes(value);
+                    const tone = swatch ? swatch(value) : '';
                     return (
-                        <label key={key} className={`dim-cal__check dim-cal__typecheck dim-cal-key--${key}`}>
+                        <label
+                            key={value}
+                            className={`dim-cal__check dim-cal__typecheck${tone ? ` ${tone}` : ''}`}
+                            data-value={value}
+                        >
                             <input
                                 type="checkbox"
-                                name="dim-cal-type"
-                                value={key}
+                                name={region}
+                                value={value}
                                 checked={checked}
-                                data-key={key}
-                                onChange={(event) => onChange(toggledOff(keys, off, key, event.target.checked))}
+                                data-key={value}
+                                onChange={(event) => onChange(toggledOff(values, off, value, event.target.checked))}
                             />
-                            <span className="dim-cal__swatch" aria-hidden="true"></span>
-                            <span className="dim-cal__chiplabel">{keyLabel(strings, key)}</span>
-                            {checked ? <span className="dim-cal__chipcount">{counts[key] || 0}</span> : null}
+                            {tone ? <span className="dim-cal__swatch" aria-hidden="true"></span> : null}
+                            <span className="dim-cal__chiplabel">{label(value)}</span>
+                            {checked ? <span className="dim-cal__chipcount">{counts[value] || 0}</span> : null}
                         </label>
                     );
                 })}
@@ -182,5 +199,37 @@ const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => 
         </div>
     );
 };
+
+/** What the origin filter is handed. */
+type EventTypesProps = {
+    strings: Strings,
+    keys: readonly Key[],
+    off: Key[],
+    counts: Record<string, number>,
+    onChange: (off: Key[]) => void,
+};
+
+/**
+ * The origin filter: core's event types, by the key the range files an event under.
+ *
+ * @param {object} props See EventTypesProps.
+ * @returns {object} The button and its dropdown.
+ */
+const EventTypes = ({strings, keys, off, counts, onChange}: EventTypesProps) => (
+    <ChoiceFilter<Key>
+        strings={strings}
+        name={strings.calendar_origin}
+        all={strings.calendar_origin_all}
+        hint={strings.calendar_originhint}
+        icon="fa-sitemap"
+        region="dim-cal-types"
+        values={keys}
+        label={(key) => keyLabel(strings, key)}
+        swatch={(key) => `dim-cal-key--${key}`}
+        off={off}
+        counts={counts}
+        onChange={onChange}
+    />
+);
 
 export default EventTypes;

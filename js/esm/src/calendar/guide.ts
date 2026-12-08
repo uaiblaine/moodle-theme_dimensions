@@ -232,12 +232,14 @@ export const guideOf = (props: GuideProps | undefined): {offered: boolean, nav: 
 
 /**
  * What the Guide says above its grid about the added courses: nothing unless the answer was cut; then how many of how
- * many, in the reader's numbers, and whether "Load all" is offered (not yet pressed, and the total within GUIDE_ALL).
+ * many, in the reader's numbers ("today" when the day is today), and whether "Load all" is offered (not yet pressed, and
+ * the total within GUIDE_ALL).
  *
  * @param {object|undefined} added The answer's added courses.
  * @param {boolean} all Whether "Load all" was pressed.
  * @param {object} strings The page's strings.
  * @param {string|undefined} language The page's language.
+ * @param {boolean} today Whether the day shown is today.
  * @returns {object|null} The line and whether the button shows, or null.
  */
 export const addedNote = (
@@ -245,13 +247,15 @@ export const addedNote = (
     all: boolean,
     strings: Strings,
     language: string | undefined,
+    today: boolean = false,
 ): {text: string, more: boolean} | null => {
     if (!added || !added.cut) {
         return null;
     }
     const number = new Intl.NumberFormat(language);
     return {
-        text: fill(strings.calendar_guideshowing, {shown: number.format(added.shown), total: number.format(added.total)}),
+        text: fill(today ? strings.calendar_guideshowingtoday : strings.calendar_guideshowing,
+            {shown: number.format(added.shown), total: number.format(added.total)}),
         more: !all && added.total <= GUIDE_ALL,
     };
 };

@@ -354,7 +354,7 @@ describe('rows', () => {
             ['category:3', 'Gestão'],
             ['rest', STRINGS.calendar_guidesiteandmine],
         ]);
-        expect(sections[1].head?.name).toBe('Category: Gestão');
+        expect(sections[1].head?.name).toBe('Course category: Gestão');
         expect(sections[1].rows.map((row) => row.id)).toEqual(['course:11']);
         expect(sections[2].rows.map((row) => row.id)).toEqual(['site']);
     });
@@ -611,8 +611,11 @@ describe('the added courses\' line', () => {
 
     test('says how many of how many in the reader\'s numbers, and offers "Load all" within the cap', () => {
         const note = addedNote({total: 1234, shown: 100, cut: true}, false, strings, 'en');
-        expect(note?.text).toBe('Showing 100 of 1,234 courses with events this day. Narrow it with the filters: '
-            + 'a category or the event types.');
+        expect(note?.text).toBe('Showing 100 of 1,234 courses with events on this day. To see fewer, choose a course '
+            + 'category or an event type.');
+        // On today the line says "today".
+        expect(addedNote({total: 1234, shown: 100, cut: true}, false, strings, 'en', true)?.text)
+            .toBe('Showing 100 of 1,234 courses with events today. To see fewer, choose a course category or an event type.');
         expect(note?.more).toBe(false);
         expect(addedNote({total: 12345, shown: 100, cut: true}, false, strings, 'pt-BR')?.text).toContain('100 of 12.345 ');
         expect(addedNote({total: GUIDE_ALL, shown: 100, cut: true}, false, strings, 'en')?.more).toBe(true);

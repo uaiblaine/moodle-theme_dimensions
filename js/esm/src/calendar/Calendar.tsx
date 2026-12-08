@@ -84,6 +84,9 @@ import {frameStyle, gridWeeks, zone as zoneOf} from './days';
 import type {Zone} from './days';
 import {description} from './description';
 import EditActions from './EditActions';
+import ActiveFilters from './ActiveFilters';
+import {chipsOf, clearsAll} from './chips';
+import type {Chip} from './chips';
 import EventTypes, {ClearFilters} from './EventTypes';
 import {moveStart, onChange, openForm, refuse} from './editing';
 import type {Change} from './editing';
@@ -105,7 +108,6 @@ import {
     address,
     cleared,
     emptyAnswer,
-    filtered,
     keysOn,
     normalise,
     rangeArgs,
@@ -1137,6 +1139,36 @@ const Calendar = (props: Props) => {
         root.current?.querySelector<HTMLElement>('[data-action="dim-cal-types"]')?.focus();
         change(cleared());
     };
+    const offeredfilters = {model: props.options.model, modality: props.options.modality, tree: props.tree};
+    const chips = chipsOf(state, offeredfilters, strings);
+    const allclear = clearsAll(state, offeredfilters, chips);
+    /**
+     * Take one chip's filter off, the focus on the chip after it, else on "Clear all", else on the category picker.
+     *
+     * @param {object} chip The chip pressed.
+     * @returns {void}
+     */
+    const unchip = (chip: Chip): void => {
+        const at = chips.findIndex((one) => one.id === chip.id);
+        const next = chips[at + 1] ?? null;
+        const box = root.current;
+        window.requestAnimationFrame(() => {
+            const target = next ? box?.querySelector<HTMLElement>(`[data-chip="${next.id}"] button`) : null;
+            (target ?? box?.querySelector<HTMLElement>('[data-action="dim-cal-clear"]')
+                ?? box?.querySelector<HTMLElement>('[data-action="dim-cal-category"]'))?.focus();
+        });
+        change(chip.off);
+    };
+    const active = (
+        <ActiveFilters
+            strings={strings}
+            chips={chips}
+            all={allclear}
+            onRemove={unchip}
+            onClear={clear}
+        />
+    );
+    const anyactive = Boolean(chips.length) || allclear;
 
     /**
      * What the frame draws: the Guide, the Trilhas view, the phone's day, the week or the month (weeks.ts gridOf()).
@@ -1171,6 +1203,7 @@ const Calendar = (props: Props) => {
                         recursive: latest.current.recursive,
                     })}
                     onLive={setLive}
+                    filters={anyactive ? active : null}
                 />
             );
         }
@@ -1258,20 +1291,16 @@ const Calendar = (props: Props) => {
         );
     };
 
-    return (
-        <div
-            ref={root}
-            className={`dim-cal__app${phone ? ' dim-cal__app--phone' : ''}${dragging ? ' dim-cal__app--moving' : ''}`}
-            data-region="dim-cal-app"
-            onClick={onPress}
-            onKeyDown={onItemKey}
-            onDragStart={onDragStart}
-            onDragOver={onDragOver}
-            onDrop={onDrop}
-            onDragEnd={endDrag}
-        >
-            <div className="dim-cal__toolbar">
-                <h1 className="dim-cal__title">{strings.calendar_title}</h1>
+    /**
+     * The filter line: the day's row (the navigation, then the course category, the origin and "More filters"; the
+     * category alone in the Trilhas view, whose answer holds no event), then the Trilhas view's own row, or the filters
+     * on as chips (the Guide draws those in its own bar, after its grouping and hours).
+     *
+     * @returns {object}
+     */
+    const filterLine = (): ReactNode => (
+        <div className="dim-cal__filterline" data-region="dim-cal-filterline">
+            <div className="dim-cal__toolbar dim-cal__filterrow">
                 <button type="button" className="btn btn-secondary dim-cal__today" onClick={toToday}>
                     {strings.calendar_today}
                 </button>
@@ -1295,16 +1324,30 @@ const Calendar = (props: Props) => {
                 </button>
                 <Caption caption={caption} brief={brief} />
                 <span className="dim-cal__spacer"></span>
-                <ViewSwitch
+                <CategoryPicker
                     strings={strings}
-                    view={shown.span.view}
-                    phone={phone}
-                    onView={toView}
-                    trails={offered}
-                    guide={guideoffered}
+                    tree={props.tree}
+                    categoryid={state.categoryid}
+                    recursive={state.recursive}
+                    onChange={change}
                 />
-                {trailview ? null : newEventButton(props.edits, strings.calendar_newevent, strings.calendar_newevent,
-                    () => form(null, toolbarStart(own, props.today, props.now, zone, props.timezone)))}
+                {trailview ? null : (
+                    <>
+                        <EventTypes
+                            strings={strings}
+                            keys={KEYS}
+                            off={state.off}
+                            counts={counts}
+                            onChange={(off: Key[]) => change({off: off})}
+                        />
+                        <MoreFilters
+                            strings={strings}
+                            state={state}
+                            options={{model: props.options.model, modality: props.options.modality, city: cities}}
+                            onChange={change}
+                        />
+                    </>
+                )}
             </div>
             {trailview ? (
                 <TrailFilters
@@ -1316,44 +1359,46 @@ const Calendar = (props: Props) => {
                     onZoom={changeZoom}
                     phone={phone}
                 >
-                    <CategoryPicker
-                        strings={strings}
-                        tree={props.tree}
-                        categoryid={state.categoryid}
-                        recursive={state.recursive}
-                        onChange={change}
-                    />
                     <ClearFilters
                         shown={trailFiltered(filter, state.categoryid)}
-                        label={strings.calendar_clearfilters}
+                        label={strings.calendar_clearall}
                         onClear={clearTrails}
                     />
                 </TrailFilters>
             ) : null}
-            <div className="dim-cal__toolbar" hidden={trailview}>
-                <EventTypes
-                    strings={strings}
-                    keys={KEYS}
-                    off={state.off}
-                    counts={counts}
-                    onChange={(off: Key[]) => change({off: off})}
-                />
+            {!trailview && grid !== 'guide' && anyactive ? (
+                <div className="dim-cal__toolbar dim-cal__filterrow" data-region="dim-cal-filterrow2">{active}</div>
+            ) : null}
+        </div>
+    );
+
+    return (
+        <div
+            ref={root}
+            className={`dim-cal__app${phone ? ' dim-cal__app--phone' : ''}${dragging ? ' dim-cal__app--moving' : ''}`}
+            data-region="dim-cal-app"
+            onClick={onPress}
+            onKeyDown={onItemKey}
+            onDragStart={onDragStart}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            onDragEnd={endDrag}
+        >
+            <div className="dim-cal__toolbar dim-cal__toolbar--head">
+                <h1 className="dim-cal__title">{strings.calendar_title}</h1>
                 <span className="dim-cal__spacer"></span>
-                <CategoryPicker
+                <ViewSwitch
                     strings={strings}
-                    tree={props.tree}
-                    categoryid={state.categoryid}
-                    recursive={state.recursive}
-                    onChange={change}
+                    view={shown.span.view}
+                    phone={phone}
+                    onView={toView}
+                    trails={offered}
+                    guide={guideoffered}
                 />
-                <MoreFilters
-                    strings={strings}
-                    state={state}
-                    options={{model: props.options.model, modality: props.options.modality, city: cities}}
-                    onChange={change}
-                />
-                <ClearFilters shown={filtered(state, props.options)} label={strings.calendar_clearfilters} onClear={clear} />
+                {trailview ? null : newEventButton(props.edits, strings.calendar_newevent, strings.calendar_newevent,
+                    () => form(null, toolbarStart(own, props.today, props.now, zone, props.timezone)))}
             </div>
+            {filterLine()}
             <div
                 className={`dim-cal__body${drawn !== null && !phone ? ' dim-cal__body--drawer' : ''}`}
                 data-region="dim-cal-body"

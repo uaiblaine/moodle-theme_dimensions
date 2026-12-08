@@ -314,6 +314,7 @@ const CategoryPicker = ({strings, tree, categoryid, recursive, onChange}: Catego
                 className="btn btn-secondary dim-cal__pickerbtn"
                 aria-expanded={popover.open}
                 aria-controls={panelid}
+                data-action="dim-cal-category"
                 onClick={popover.toggle}
             >
                 <i className="fa fa-folder-open" aria-hidden="true"></i>

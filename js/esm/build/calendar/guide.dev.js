@@ -64,13 +64,16 @@ const guideOf = /* @__PURE__ */ __name((props) => ({
     zoom: guideZoomOf(props?.zoom)
   }
 }), "guideOf");
-const addedNote = /* @__PURE__ */ __name((added, all, strings, language) => {
+const addedNote = /* @__PURE__ */ __name((added, all, strings, language, today = false) => {
   if (!added || !added.cut) {
     return null;
   }
   const number = new Intl.NumberFormat(language);
   return {
-    text: fill(strings.calendar_guideshowing, { shown: number.format(added.shown), total: number.format(added.total) }),
+    text: fill(
+      today ? strings.calendar_guideshowingtoday : strings.calendar_guideshowing,
+      { shown: number.format(added.shown), total: number.format(added.total) }
+    ),
     more: !all && added.total <= GUIDE_ALL
   };
 }, "addedNote");

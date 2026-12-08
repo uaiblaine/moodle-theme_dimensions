@@ -147,6 +147,22 @@ const bar = (page: HTMLElement, id: number): HTMLElement =>
     page.querySelector(`.dim-cal__guideitem[data-id="${id}"]`) as HTMLElement;
 
 describe('the switch', () => {
+    it('names the Guide\'s view "Live", after a video camera hidden from assistive technology', async() => {
+        const page = await mount(props([], {guide: {offered: true, group: '', zoom: ''}}));
+        const buttons = Array.from(page.querySelectorAll<HTMLElement>('[data-region="dim-cal-views"] button'));
+        expect(buttons.map((button) => button.textContent)).toEqual(['Month', 'Week', STRINGS.calendar_viewguide]);
+        expect(STRINGS.calendar_viewguide).toBe('Live');
+        const live = page.querySelector('[data-action="dim-cal-view-guide"]') as HTMLElement;
+        expect(live.getAttribute('aria-label')).toBeNull();
+        const icon = live.querySelector('i');
+        expect(icon?.classList.contains('fa-video')).toBe(true);
+        expect(icon?.getAttribute('aria-hidden')).toBe('true');
+        expect(page.querySelector('[data-action="dim-cal-view-month"] i')?.classList.contains('fa-calendar')).toBe(true);
+        // The view's name is never the state's: an item on air reads "On air".
+        expect(STRINGS.calendar_guidelive).toBe('On air');
+        expect(STRINGS.calendar_guidelegendlive).toBe('On air, confirmed by the service');
+    });
+
     it('offers the Guide only where the page does, and a view=guide without it is the month', async() => {
         const page = await mount(props([], {view: 'guide', day: DAY}));
         expect(page.querySelector('[data-action="dim-cal-view-guide"]')).toBeNull();
@@ -331,12 +347,12 @@ describe('the legend and the rooms', () => {
         expect([...legend.querySelectorAll('li')].map((one) => one.textContent)).toEqual([
             STRINGS.calendar_guidelegendbar,
             STRINGS.calendar_guidelegendroom,
-            STRINGS.calendar_guidelegendstuck,
             STRINGS.calendar_guidelegenddeadline,
             STRINGS.calendar_guidelegendnow,
             STRINGS.calendar_guidelegendlive,
         ]);
-        expect(legend.querySelector('.dim-cal__guidelegendmark--stuck')).not.toBeNull();
+        // The open room that opened before the hours in view says so on its own mark ("Open since"), not in the legend.
+        expect(legend.querySelector('.dim-cal__guidelegendmark--stuck')).toBeNull();
         expect(legend.querySelector('.dim-cal__guidelegendmark--alert')).toBeNull();
         document.body.replaceChildren();
         // A holder of the Guide's capability is also told what the alert's mark means.
@@ -355,6 +371,7 @@ describe('the legend and the rooms', () => {
         expect(mark.classList.contains('dim-cal__guideitem--room')).toBe(true);
         expect(mark.dataset.state).toBe('now');
         expect(mark.dataset.stuck).toBe('false');
+        expect(mark.querySelector('.dim-cal__guideroomsince')).toBeNull();
         expect(mark.style.getPropertyValue('--dim-cal-guide-lane-at')).toBe('0');
         expect(mark.style.getPropertyValue('--dim-cal-guide-x')).toMatch(/^-?\d+(\.\d)?px$/);
         const opened = new Intl.DateTimeFormat('en', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})
@@ -520,7 +537,7 @@ describe('the added courses', () => {
     it('says how many of how many and asks for everything on "Load all", once, the address unchanged', async() => {
         const page = await mount(holding({total: 240, shown: 100, cut: true}));
         const note = page.querySelector('[data-region="dim-cal-guidenote"]') as HTMLElement;
-        expect(note.textContent).toContain('Showing 100 of 240 courses with events this day.');
+        expect(note.textContent).toContain('Showing 100 of 240 courses with events today.');
         const button = page.querySelector('[data-action="dim-cal-guideloadall"]') as HTMLButtonElement;
         expect(button.textContent).toBe(STRINGS.calendar_guideloadall);
         expect(button.className).toBe('btn btn-link dim-cal__guideloadall');

@@ -625,7 +625,7 @@ final class calendar_component_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString('const at = pressed.current || {iso: iso, hour: hour};', $sources['Calendar.tsx']);
         $this->assertStringContainsString("if (event.pointerType !== 'mouse') {", $sources['DayCell.tsx']);
-        $this->assertStringContainsString('<ClearFilters shown={filtered(state, props.options)}', $sources['Calendar.tsx']);
+        $this->assertStringContainsString('const allclear = clearsAll(state, offeredfilters, chips);', $sources['Calendar.tsx']);
         $this->assertStringNotContainsString('dim-cal__clear', $sources['MoreFilters.tsx'], 'Clear filters left the panel.');
         $this->assertStringContainsString(
             '<ClearFilters shown={on.length !== VISITOR_KEYS.length}',

@@ -204,6 +204,20 @@ const point = (element: Element, type: 'pointerover' | 'pointerout', kind: strin
 const trailRequests = () => fetched.mock.calls.filter(([call]) => call.methodname === TRAILS).map(([call]) => call.args);
 
 describe('the switch', () => {
+    it('names each view by its text, after its icon hidden from assistive technology: a route for Trilhas', async() => {
+        const page = await mount(offered(null));
+        const buttons = Array.from(page.querySelectorAll<HTMLElement>('[data-region="dim-cal-views"] button'));
+        expect(buttons.map((button) => button.textContent)).toEqual(['Month', 'Week', 'Trails']);
+        expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([null, null, null]);
+        const icons = buttons.map((button) => button.querySelector('i'));
+        expect(icons.map((icon) => icon?.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true']);
+        expect(icons.map((icon) => icon?.textContent)).toEqual(['', '', '']);
+        expect(icons[0]?.classList.contains('fa-calendar')).toBe(true);
+        expect(icons[1]?.classList.contains('fa-calendar')).toBe(true);
+        expect(icons[2]?.classList.contains('fa-route')).toBe(true);
+        expect(buttons[2].getAttribute('aria-pressed')).toBe('false');
+    });
+
     it('offers Trilhas only where the page does', async() => {
         await mount(props());
         expect(document.querySelector('[data-action="dim-cal-view-trail"]')).toBeNull();
@@ -220,7 +234,9 @@ describe('the switch', () => {
         await waitFor(() => expect(page.querySelector('[data-region="dim-cal-trails"]')).not.toBeNull());
         expect(trailRequests()).toEqual([{month: '2026-11', trail: 0, mine: false, categoryid: 0, recursive: true, months: 2}]);
         expect(page.querySelector('[data-action="dim-cal-view-trail"]')?.getAttribute('aria-pressed')).toBe('true');
-        expect(page.querySelector('[data-action="dim-cal-types"]')?.closest('[hidden]')).not.toBeNull();
+        // The trails answer has no events: the origin and "More filters" are not drawn, the category picker stays.
+        expect(page.querySelector('[data-action="dim-cal-types"]')).toBeNull();
+        expect(page.querySelector('[data-region="dim-cal-filterline"] [data-action="dim-cal-category"]')).not.toBeNull();
         expect(page.querySelector('[data-region="dim-cal-trailfilters"]')).not.toBeNull();
         // The picker's icon is Font Awesome's route, the course card's trail glyph, decorative.
         const icon = page.querySelector('[data-region="dim-cal-trailfilters"] .dim-cal__trailpick > .dim-cal__trailicon');

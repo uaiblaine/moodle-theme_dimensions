@@ -5,6 +5,21 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The calendar speaks one language in every view, and its filters stand on one line** (2026100682; tier 2). The view
+  switch is the Design System's segmented control, each view with its icon (Month and Week a calendar, Trails a route,
+  and the Guide renamed **Live**, a video camera), in the server's no-JavaScript switch too. What core calls an event's
+  type is **Origin** ("From the site", "From a course category", "From the course", "From a group", "Personal", "From
+  activities"); "Category" is **Course category** in the filter, the grouping and the colouring; a count reads "1 event",
+  "N events"; a session in progress is **On air** (the view's name is never the state's), "Should be on air: on schedule
+  and nobody in yet", and an occupied room with no schedule **On air without a schedule**; the cap line names the
+  filters as their buttons do and says "today" on today; an open room that opened before the hours in view says "Open
+  since 10:00" on its mark, and the legend loses its second room entry. Month, Week, Trails and Live share the filter
+  line: the day's navigation, then Course category, Origin and More filters; below, from the start, Live's Group by and
+  Hours in view, then the filters on as removable chips (the Design System's chip, "Remove filter ...") and **Clear
+  all**, drawn beside another filter only. The public calendar takes the same rows. Strings `calendar_eventtypes*`,
+  `calendar_keys`, `calendar_clearfilters` and `calendar_guidelegendstuck` are gone; `calendar_origin*`,
+  `calendar_filtersome`, `calendar_clearall`, `calendar_removefilter`, `calendar_chip`, `calendar_guideroomsince` and
+  `calendar_guideshowingtoday` are new.
 - **The Guide groups by Host and by Room, and marks schedule conflicts** (2026100681; tier 3: statements over other
   plugins' tables and new disclosure of people's names across courses). A holder of `theme/dimensions:viewguide` gets
   two more choices in "Group by": **Host**, a row per person hosting a session and a **No host** row, a session of

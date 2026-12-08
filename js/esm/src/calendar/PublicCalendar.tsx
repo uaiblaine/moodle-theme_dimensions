@@ -669,43 +669,45 @@ const PublicCalendar = (props: PublicProps) => {
             onClick={onPress}
             onKeyDown={onItemKey}
         >
-            <div className="dim-cal__toolbar">
+            <div className="dim-cal__toolbar dim-cal__toolbar--head">
                 <h1 className="dim-cal__title">{strings.calendar_title}</h1>
-                <button type="button" className="btn btn-secondary dim-cal__today" onClick={() => toDay(props.today, false)}>
-                    {strings.calendar_today}
-                </button>
-                <button
-                    type="button"
-                    className="btn btn-secondary dim-cal__step"
-                    data-action="dim-cal-prev"
-                    aria-label={labels.previous}
-                    onClick={() => step(-1)}
-                >
-                    <i className="fa fa-chevron-left" aria-hidden="true"></i>
-                </button>
-                <button
-                    type="button"
-                    className="btn btn-secondary dim-cal__step"
-                    data-action="dim-cal-next"
-                    aria-label={labels.next}
-                    onClick={() => step(1)}
-                >
-                    <i className="fa fa-chevron-right" aria-hidden="true"></i>
-                </button>
-                <Caption caption={labels.caption} brief={labels.brief} />
                 <span className="dim-cal__spacer"></span>
                 <ViewSwitch strings={strings} view={shown.span.view} phone={phone} onView={toView} />
             </div>
-            <div className="dim-cal__toolbar">
-                <EventTypes
-                    strings={strings}
-                    keys={VISITOR_KEYS}
-                    off={VISITOR_KEYS.filter((key) => !on.includes(key))}
-                    counts={counts}
-                    onChange={(off: Key[]) => keep(VISITOR_KEYS.filter((key) => !off.includes(key)))}
-                />
-                <span className="dim-cal__spacer"></span>
-                <ClearFilters shown={on.length !== VISITOR_KEYS.length} label={strings.calendar_clearfilters} onClear={clear} />
+            <div className="dim-cal__filterline" data-region="dim-cal-filterline">
+                <div className="dim-cal__toolbar dim-cal__filterrow">
+                    <button type="button" className="btn btn-secondary dim-cal__today" onClick={() => toDay(props.today, false)}>
+                        {strings.calendar_today}
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-secondary dim-cal__step"
+                        data-action="dim-cal-prev"
+                        aria-label={labels.previous}
+                        onClick={() => step(-1)}
+                    >
+                        <i className="fa fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-secondary dim-cal__step"
+                        data-action="dim-cal-next"
+                        aria-label={labels.next}
+                        onClick={() => step(1)}
+                    >
+                        <i className="fa fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                    <Caption caption={labels.caption} brief={labels.brief} />
+                    <span className="dim-cal__spacer"></span>
+                    <EventTypes
+                        strings={strings}
+                        keys={VISITOR_KEYS}
+                        off={VISITOR_KEYS.filter((key) => !on.includes(key))}
+                        counts={counts}
+                        onChange={(off: Key[]) => keep(VISITOR_KEYS.filter((key) => !off.includes(key)))}
+                    />
+                    <ClearFilters shown={on.length !== VISITOR_KEYS.length} label={strings.calendar_clearall} onClear={clear} />
+                </div>
             </div>
             <div
                 className={`dim-cal__body${drawn !== null && !phone ? ' dim-cal__body--drawer' : ''}`}

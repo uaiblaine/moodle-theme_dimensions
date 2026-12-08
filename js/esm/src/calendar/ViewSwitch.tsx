@@ -17,9 +17,12 @@
  * The toolbar's view switch: Month and Week on both shells, Day on a phone, and Trilhas and the Guide on the logged-in
  * shell where the page offers them (the Guide off a phone: a phone shows the Guide's day as its Day view).
  *
- * A group of toggle buttons, the view shown pressed. Pressing another one is the shell's: it keeps the selected day and
- * shows the week holding it, its month, or the day itself. The choices are weeks.ts viewsOf(): the day only while the
- * frame is a phone's.
+ * The Design System's segmented control (components/segmented-control.md): a group of toggle buttons, the view shown
+ * pressed, each with its icon before its name (the icon hidden from assistive technology, the name always shown, so it
+ * is the button's accessible name): Month and Week a calendar, Day a calendar's day, Trilhas a route, Ao vivo ("Live",
+ * the Guide's view) a video camera. Pressing another one is the shell's: it keeps the selected day and shows the week
+ * holding it, its month, or the day itself. The choices are weeks.ts viewsOf(): the day only while the frame is a
+ * phone's.
  *
  * @module     theme_dimensions/calendar/ViewSwitch
  * @copyright  2026 Anderson Blaine
@@ -60,6 +63,22 @@ const nameOf = (strings: Strings, view: View): string => {
     return view === 'week' ? strings.calendar_viewweek : strings.calendar_viewmonth;
 };
 
+/**
+ * A view's icon, a Font Awesome class.
+ *
+ * @param {string} view The view.
+ * @returns {string}
+ */
+export const iconOf = (view: View): string => {
+    if (view === 'day') {
+        return 'fa-calendar-day';
+    }
+    if (view === 'trail') {
+        return 'fa-route';
+    }
+    return view === 'guide' ? 'fa-video' : 'fa-calendar';
+};
+
 /** What one of the switch's buttons is handed. */
 type ViewButtonProps = {strings: Strings, one: View, view: View, onView: (view: View) => void};
 
@@ -76,7 +95,10 @@ const ViewButton = ({strings, one, view, onView}: ViewButtonProps) => (
         aria-pressed={view === one}
         data-action={`dim-cal-view-${one}`}
         onClick={() => onView(one)}
-    >{nameOf(strings, one)}</button>
+    >
+        <i className={`fa ${iconOf(one)} dim-cal__viewicon`} aria-hidden="true"></i>
+        <span className="dim-cal__viewname">{nameOf(strings, one)}</span>
+    </button>
 );
 
 /**

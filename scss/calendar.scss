@@ -394,29 +394,101 @@ body.dim-calendar {
         padding: 0;
     }
 
+    // The view switch is the Design System's segmented control (segmented-control.md): cells on an inset platter, the
+    // view shown on the surface; each cell carries its icon before its name.
     .dim-cal__views {
         display: inline-flex;
-        overflow: hidden;
-        border: 1px solid var(--dim-ds-border-default, var(--bs-border-color));
-        border-radius: var(--dim-ds-radius-md, 8px);
-        background: var(--dim-cal-surface);
+        gap: .125rem;
+        padding: .1875rem;
+        border: 1px solid transparent;
+        border-radius: var(--dimensions-radius-lg, 12px);
+        background: var(--dimensions-surface-inset, var(--bs-secondary-bg));
     }
 
     .dim-cal__view {
         display: inline-flex;
+        gap: .375rem;
         align-items: center;
-        min-height: 2.125rem;
-        padding: 0 .875rem;
+        min-height: 2rem;
+        padding: 0 .75rem;
         border: 0;
+        border-radius: var(--dimensions-radius-md, 8px);
         background: transparent;
-        color: var(--dim-ds-text-muted, var(--bs-secondary-color));
+        color: var(--dimensions-ink-muted, var(--bs-secondary-color));
+        font-size: .875rem;
+        font-weight: 500;
+    }
+
+    .dim-cal__viewicon {
+        flex: none;
         font-size: .875rem;
     }
 
     .dim-cal__view--active,
     .dim-cal__view[aria-pressed="true"] {
-        background: var(--dim-ds-interactive-primary-tint, var(--bs-primary-bg-subtle));
-        color: var(--dim-ds-text-on-tint, var(--bs-primary-text-emphasis));
+        background: var(--dimensions-surface, var(--bs-body-bg));
+        box-shadow: var(--dimensions-elevation-sm, var(--bs-box-shadow-sm));
+        color: var(--dimensions-ink, var(--bs-body-color));
+        font-weight: 600;
+    }
+
+    // The filter line (filter-bar.md): the day's row (the day's navigation, then the course category, the event type,
+    // the origin and "More filters"), then a row from the start with what changes the drawing (the Live view's grouping
+    // and hours) and the filters on, as chips.
+    .dim-cal__filterline {
+        display: flex;
+        flex-direction: column;
+        gap: .5rem;
+        margin-bottom: .75rem;
+    }
+
+    .dim-cal__filterline > .dim-cal__toolbar {
+        gap: .5rem;
+        margin-bottom: 0;
+    }
+
+    .dim-cal__active {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+        align-items: center;
+    }
+
+    // A chip (chip.md): the filter on and the button that takes it off.
+    .dim-cal__activechip {
+        display: inline-flex;
+        gap: .375rem;
+        align-items: center;
+        height: 1.75rem;
+        padding: 0 .375rem 0 .625rem;
+        border-radius: var(--dimensions-radius-sm, 6px);
+        background: var(--dimensions-brand-tint, var(--bs-primary-bg-subtle));
+        color: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis));
+        font-size: .8125rem;
+    }
+
+    .dim-cal__activeremove {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        padding: 0;
+        border: 0;
+        border-radius: var(--dimensions-radius-xs, 4px);
+        background: transparent;
+        color: inherit;
+        font-size: .75rem;
+    }
+
+    .dim-cal__activeremove:hover {
+        background: var(--dimensions-hover, var(--bs-tertiary-bg));
+    }
+
+    .dim-cal__pickerhint {
+        margin: 0;
+        color: var(--dimensions-ink-muted, var(--bs-secondary-color));
+        font-size: .75rem;
         font-weight: 600;
     }
 
@@ -3791,7 +3863,7 @@ body.dim-calendar {
 
     // A room with no known end (guide.ts isRoom()): a round mark in its key's colours, in its row's first lane, placed in
     // px from the track's start by its lane (guide.ts roomMarks(), --dim-cal-guide-x); dashed while its opening is out of
-    // view and it stands after the names.
+    // view and it stands after the names, saying since when.
     .dim-cal__guideitem--room {
         top: calc(var(--dim-cal-guide-ground) + (var(--dim-cal-guide-lane) - var(--dim-cal-guide-room)) / 2);
         inset-inline-start: var(--dim-cal-guide-x, 0);
@@ -3818,6 +3890,20 @@ body.dim-calendar {
 
     .dim-cal__guideitem--room.dim-cal__guideitem--stuck {
         border-style: dashed;
+        overflow: visible;
+    }
+
+    // A room opened before the hours in view says since when, beside its mark (its time is off the screen).
+    .dim-cal__guideroomsince {
+        position: absolute;
+        inset-inline-start: calc(100% + .25rem);
+        padding: 0 .25rem;
+        border-radius: var(--dimensions-radius-xs, 4px);
+        background: var(--dim-cal-guide-surface);
+        color: var(--dim-cal-ink);
+        font-size: .75rem;
+        font-weight: 600;
+        white-space: nowrap;
     }
 
     // A session in progress by its room's own evidence (live.ts merge()): its key's colours filled, and a dot. The
@@ -3991,10 +4077,6 @@ body.dim-calendar {
         border-radius: 50%;
         color: var(--dim-cal-guide-ink);
         font-size: .75rem;
-    }
-
-    .dim-cal__guidelegendmark--stuck {
-        border-style: dashed;
     }
 
     .dim-cal__guidelegendmark--point {
