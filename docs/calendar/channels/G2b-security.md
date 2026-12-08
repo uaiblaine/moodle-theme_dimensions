@@ -125,6 +125,11 @@ Measured before the button was built (owner's condition in `STUDY.md` 13.3), a G
 2,060 reads, the extra reads being the existing `course_get_url()`, two per course; the range service 1.0 s, 920 KB
 of JSON, 40 KB on the wire. Verdict: "Load all" is offered, up to `GUIDE_ALL`.
 
+The two reads per course were taken out afterwards (`range::view_url()`): the course dictionary builds
+`/course/view.php?id=` itself for a format that keeps core's `get_view_url()` and asks core for any other. What a course
+still costs is core's `get_fast_modinfo()` of an event course, one statement (its child contexts);
+`course_view_url_test` holds both.
+
 ## Mutation gates
 
 `mutations/gates.conf`, block "The Guide's manager scope (G2b, ...)": `guide_ws_switch`, `guide_ws_one_day`,
