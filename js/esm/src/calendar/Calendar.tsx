@@ -85,7 +85,7 @@ import EventTypes, {ClearFilters} from './EventTypes';
 import {moveStart, onChange, openForm, refuse} from './editing';
 import type {Change} from './editing';
 import EventPopover from './EventPopover';
-import {guideOf, readGuide, withGuide} from './guide';
+import {defaultGrouping, guideOf, readGuide, withGuide} from './guide';
 import type {GuideNav, GuideZoom, Grouping} from './guide';
 import GuideView from './GuideView';
 import type {GuideControl} from './GuideView';
@@ -348,6 +348,8 @@ const Calendar = (props: Props) => {
     const [filter, setFilter] = useState<TrailFilter>(() => filterOf(props.trails));
     const [zoom, setZoom] = useState<Zoom>(() => zoomOf(props.trails?.zoom));
     const guideoffered = guideOf(props.guide).offered;
+    // The Guide's rows when the address names none: by category for a holder of the Guide's capability.
+    const grouping = defaultGrouping(props.guide?.holder === true);
     const [guide, setGuide] = useState<GuideNav>(() => guideOf(props.guide).nav);
     const [state, setState] = useState<State>(() => normalise(props.state));
     const [openday, setOpenday] = useState<string | null>(
@@ -392,6 +394,9 @@ const Calendar = (props: Props) => {
     const guiding = useRef<GuideNav>(guide);
     // What the toolbar asks of the Guide: now.
     const guidenav = useRef<GuideControl | null>(null);
+    // Whether "Load all" was pressed: every later Guide request asks for every added course, until the page reloads.
+    const loadall = useRef<boolean>(false);
+    const [allloaded, setAllLoaded] = useState<boolean>(false);
     // The days in view of the Trilhas view's timeline, for the toolbar's title, and the trails it draws, for the count.
     const [trailrange, setTrailRange] = useState<{first: string, last: string} | null>(null);
     const [trailsdrawn, setTrailsDrawn] = useState<TrailAnswer | null>(() => props.trails?.answer ?? null);
@@ -426,7 +431,7 @@ const Calendar = (props: Props) => {
                 guideoffered);
             filtering.current = readTrail(window.location.href);
             setFilter(filtering.current);
-            guiding.current = readGuide(window.location.href);
+            guiding.current = readGuide(window.location.href, grouping);
             setGuide(guiding.current);
             zooming.current = readZoom(window.location.href);
             setZoom(zooming.current);
@@ -514,7 +519,7 @@ const Calendar = (props: Props) => {
         } else if (write !== 'none' && span.view === 'guide') {
             // The Guide's day is its span; its grouping and zoom are navigation, like the view.
             writeAddress(
-                withGuide(inSpan(address(props.urls.page, span.day.slice(0, 7), next), span), guiding.current),
+                withGuide(inSpan(address(props.urls.page, span.day.slice(0, 7), next), span), guiding.current, grouping),
                 write === 'push'
             );
         } else if (write !== 'none') {
@@ -532,8 +537,14 @@ const Calendar = (props: Props) => {
                 });
                 answer = emptyAnswer(days);
             } else {
+                // The Guide's own requests say so, and whether "Load all" was pressed: the service answers them with the
+                // Guide's scope. Every other view's request is the viewer's own calendar.
+                const asked = span.view === 'guide' ? {all: loadall.current} : null;
                 answer = keysOn(next).length
-                    ? await fetchOne<Answer>({methodname: RANGE_METHOD, args: rangeArgs(days[0], days[days.length - 1], next)})
+                    ? await fetchOne<Answer>({
+                        methodname: RANGE_METHOD,
+                        args: rangeArgs(days[0], days[days.length - 1], next, asked),
+                    })
                     : emptyAnswer(days);
             }
             if (seq !== ticket.current) {
@@ -656,6 +667,18 @@ const Calendar = (props: Props) => {
     };
 
     /**
+     * "Load all": ask the Guide's day again for every added course, and every later Guide request with it, until the
+     * page reloads. The address does not change: it is not navigation.
+     *
+     * @returns {void}
+     */
+    const loadAll = (): void => {
+        loadall.current = true;
+        setAllLoaded(true);
+        request(showing.current, latest.current, 'none', selected, false);
+    };
+
+    /**
      * Take a new grouping or zoom of the Guide: shown at once, the address replaced (navigation, never an entry, never
      * remembered); nothing is asked, the day's answer stays.
      *
@@ -669,7 +692,7 @@ const Calendar = (props: Props) => {
         }
         guiding.current = next;
         setGuide(next);
-        writeAddress(withGuide(window.location.href, next), false);
+        writeAddress(withGuide(window.location.href, next, grouping), false);
     };
 
     /**
@@ -1094,6 +1117,9 @@ const Calendar = (props: Props) => {
                     control={guidenav}
                     onGroup={(group) => changeGuide({group: group})}
                     onZoom={(next) => changeGuide({zoom: next})}
+                    added={shown.answer.added}
+                    all={allloaded}
+                    onLoadAll={loadAll}
                     onWidth={onWidth}
                     onRoomIntent={(one) => {
                         roomOf(one);

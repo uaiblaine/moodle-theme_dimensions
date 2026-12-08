@@ -123,7 +123,7 @@ final class core_events implements source {
      */
     public function items(window $window, scope $scope, array $on): array {
         self::prime($scope);
-        $events = self::unwithheld(self::events($window, $scope, $on));
+        $events = self::unwithheld(self::merged(self::events($window, $scope, $on), self::added_events($window, $scope, $on)));
         $types = self::action_rows($events);
         $spans = self::room_spans($events);
         $items = [];
@@ -171,6 +171,99 @@ final class core_events implements source {
             true,
             [self::class, 'visible']
         );
+    }
+
+    /**
+     * The Guide's second call: the course and activity events of the added courses ({@see scope::$added}).
+     *
+     * The users, groups and categories arguments are [] and never null: core reads null as "every", and
+     * calendar_adminseesall makes the viewer's own groups argument null, which here would bring every group's events
+     * and every group override of the added courses. With these arguments core's retrieval reads only the rows of
+     * the added courses with no group, so no user override (stored with no course) and no group override comes back.
+     * The closure is core's month view's ({@see visible()}), so an activity the viewer cannot see is dropped by core's
+     * own cm_info::$uservisible.
+     *
+     * Public for the tests, which hold the arguments by what comes back.
+     *
+     * @param window $window The days asked for.
+     * @param scope $scope The Guide's scope.
+     * @param string[] $on The keys that are on.
+     * @return event_interface[] Core's answer, not yet judged by {@see scope::admits_added()}.
+     */
+    public static function added_raw(window $window, scope $scope, array $on): array {
+        if (!$scope->added || !array_intersect([keys::COURSE, keys::ACTIVITY], $on)) {
+            return [];
+        }
+        return api::get_events(
+            $window->tstart,
+            $window->tend,
+            null,
+            null,
+            null,
+            null,
+            0,
+            null,
+            [],
+            [],
+            $scope->added_ids(),
+            [],
+            true,
+            true,
+            [self::class, 'visible']
+        );
+    }
+
+    /**
+     * The second call's events that {@see scope::admits_added()} admits.
+     *
+     * @param window $window The days asked for.
+     * @param scope $scope The Guide's scope.
+     * @param string[] $on The keys that are on.
+     * @return event_interface[]
+     */
+    private static function added_events(window $window, scope $scope, array $on): array {
+        return array_values(array_filter(
+            self::added_raw($window, $scope, $on),
+            static fn(event_interface $event): bool => $scope->admits_added($event)
+        ));
+    }
+
+    /**
+     * The viewer's own events and the added ones, in core's order, each event once.
+     *
+     * An added course is never one of the viewer's own, so the two answers share no event in practice; an activity
+     * date the own call already answered (an override of the viewer's own, in a course the candidates could still
+     * name) keeps the own call's row, which carries core's override rule.
+     *
+     * @param event_interface[] $own The own call's events.
+     * @param event_interface[] $added The added events.
+     * @return event_interface[]
+     */
+    private static function merged(array $own, array $added): array {
+        if (!$added) {
+            return $own;
+        }
+        $seen = [];
+        $dates = [];
+        foreach ($own as $event) {
+            $seen[(int) $event->get_id()] = true;
+            if ($proxy = $event->get_course_module()) {
+                $dates[$proxy->get('id') . '/' . $event->get_type()] = true;
+            }
+        }
+        $events = $own;
+        foreach ($added as $event) {
+            $proxy = $event->get_course_module();
+            if (isset($seen[(int) $event->get_id()]) || ($proxy && isset($dates[$proxy->get('id') . '/' . $event->get_type()]))) {
+                continue;
+            }
+            $events[] = $event;
+        }
+        usort($events, static function (event_interface $a, event_interface $b): int {
+            return [$a->get_times()->get_start_time()->getTimestamp(), (int) $a->get_id()]
+                <=> [$b->get_times()->get_start_time()->getTimestamp(), (int) $b->get_id()];
+        });
+        return $events;
     }
 
     /**
@@ -247,10 +340,13 @@ final class core_events implements source {
     private static function prime(scope $scope): void {
         global $DB;
         $ids = $scope->course_ids();
-        if (!$ids || count($ids) > \course_modinfo::MAX_CACHE_SIZE) {
+        $added = $scope->added_ids();
+        if ((!$ids && !$added) || count($ids) + count($added) > \course_modinfo::MAX_CACHE_SIZE) {
             return;
         }
-        foreach ($DB->get_records_list('course', 'id', $ids) as $course) {
+        $rows = $ids ? $DB->get_records_list('course', 'id', $ids) : [];
+        // The added courses' rows are the scope's own, read with COURSE_FIELDS: no statement for them.
+        foreach ($rows + $scope->added as $course) {
             get_fast_modinfo($course, $scope->viewerid);
         }
     }

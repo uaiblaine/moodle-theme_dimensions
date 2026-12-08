@@ -864,10 +864,20 @@ after the class report's own access rule; Moodle's preference services refuse it
 Capabilities
 ------------
 
-The theme declares no capabilities of its own. Its settings page is guarded by Boost Union's
-`theme/boost_union:configure`; the category appearance editor asks for core's
-`moodle/category:manage` in the category, and every page and web service of the theme asks core's
-own capabilities and the visibility rules of `local_unlistedcourses`.
+The theme declares one capability of its own:
+
+- `theme/dimensions:viewguide` (category level, read, granted to the manager archetype): in the calendar's Guide view,
+  and there alone, its holder also sees the course and activity events of the courses where they hold it but are not
+  enrolled, for the day shown. Each course is judged in its own context, so an override at a course (prevent or
+  prohibit) takes it out; a hidden course needs `moodle/course:viewhiddencourses` there too, and a course in a
+  category `local_unlistedcourses` withholds from the holder stays out. The Guide shows the first 100 such courses of
+  the day, in category and course order, and offers "Load all" up to 1,000. Group events, overrides and personal
+  events of those courses are never shown, the month, week and day views, the calendar blocks and the iCal feed are
+  unchanged, and nobody gets the capability through the guest account.
+
+Its settings page is guarded by Boost Union's `theme/boost_union:configure`; the category appearance editor asks for
+core's `moodle/category:manage` in the category, and every other page and web service of the theme asks core's own
+capabilities and the visibility rules of `local_unlistedcourses`.
 
 
 Translations

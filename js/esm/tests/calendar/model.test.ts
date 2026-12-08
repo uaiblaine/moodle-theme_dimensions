@@ -211,6 +211,14 @@ describe('the range\'s arguments', () => {
         expect([args.from, args.to]).toEqual(['2026-11-01', '2026-12-05']);
     });
 
+    it('a Guide request says so and whether everything was asked for; no other request names either', () => {
+        const plain = rangeArgs('2026-11-17', '2026-11-17', DEFAULT_STATE);
+        expect(plain).not.toHaveProperty('guide');
+        expect(plain).not.toHaveProperty('all');
+        expect(rangeArgs('2026-11-17', '2026-11-17', DEFAULT_STATE, {all: false})).toMatchObject({guide: true, all: false});
+        expect(rangeArgs('2026-11-17', '2026-11-17', DEFAULT_STATE, {all: true})).toMatchObject({guide: true, all: true});
+    });
+
     it('every key off answers the window\'s days at zero', () => {
         const empty = emptyAnswer(['2026-11-01', '2026-11-02']);
         expect(empty.events).toEqual([]);

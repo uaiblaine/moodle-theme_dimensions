@@ -43,7 +43,7 @@
 import type {Zone} from './days';
 import type {Placed} from './layout';
 import {KEYS} from './model';
-import type {Category, Course, GuideProps, Item, Key} from './model';
+import type {Added, Category, Course, GuideProps, Item, Key} from './model';
 import {itemKey} from './overlap';
 import {fill} from './strings';
 import type {Strings} from './strings';
@@ -69,6 +69,9 @@ export const HOURS: Record<GuideZoom, number> = {'3h': 3, '5h': 5, '24h': 24};
 
 /** The Guide's navigation: its rows and its zoom. */
 export type GuideNav = {group: Grouping, zoom: GuideZoom};
+
+/** The added courses "Load all" can show (local\calendar\scope::GUIDE_ALL): past it, only the filters narrow the day. */
+export const GUIDE_ALL = 1000;
 
 /** A unit of the axis, in minutes. */
 export const UNIT = 15;
@@ -200,16 +203,53 @@ export type RowsInput = {
  */
 export const guideOf = (props: GuideProps | undefined): {offered: boolean, nav: GuideNav} => ({
     offered: props?.offered === true,
-    nav: {group: groupingOf(props?.group), zoom: guideZoomOf(props?.zoom)},
+    nav: {group: groupingOf(props?.group, defaultGrouping(props?.holder === true)), zoom: guideZoomOf(props?.zoom)},
 });
 
 /**
- * The grouping a value names: exactly `category`, else by course.
+ * What the Guide says above its grid about the added courses: nothing unless the answer was cut; then how many of how
+ * many, in the reader's numbers, and whether "Load all" is offered (not yet pressed, and the total within GUIDE_ALL).
  *
- * @param {*} value The value.
+ * @param {object|undefined} added The answer's added courses.
+ * @param {boolean} all Whether "Load all" was pressed.
+ * @param {object} strings The page's strings.
+ * @param {string|undefined} language The page's language.
+ * @returns {object|null} The line and whether the button shows, or null.
+ */
+export const addedNote = (
+    added: Added | undefined,
+    all: boolean,
+    strings: Strings,
+    language: string | undefined,
+): {text: string, more: boolean} | null => {
+    if (!added || !added.cut) {
+        return null;
+    }
+    const number = new Intl.NumberFormat(language);
+    return {
+        text: fill(strings.calendar_guideshowing, {shown: number.format(added.shown), total: number.format(added.total)}),
+        more: !all && added.total <= GUIDE_ALL,
+    };
+};
+
+/**
+ * The rows the address leaves unnamed (local\calendar\page::guide_default_group()): by category for a holder of the
+ * Guide's capability, whose day can hold many courses, by course for anybody else.
+ *
+ * @param {boolean} holder Whether the account holds the Guide's capability.
  * @returns {string}
  */
-export const groupingOf = (value: unknown): Grouping => (value === 'category' ? 'category' : 'course');
+export const defaultGrouping = (holder: boolean): Grouping => (holder ? 'category' : 'course');
+
+/**
+ * The grouping a value names: exactly `category` or `course`, else the reader's default.
+ *
+ * @param {*} value The value.
+ * @param {string} fallback The reader's default ({@see defaultGrouping()}).
+ * @returns {string}
+ */
+export const groupingOf = (value: unknown, fallback: Grouping = 'course'): Grouping =>
+    (value === 'category' || value === 'course' ? value : fallback);
 
 /**
  * The zoom a value names: exactly `3h` or `24h`, else five hours.
@@ -223,26 +263,28 @@ export const guideZoomOf = (value: unknown): GuideZoom => (value === '3h' || val
  * The Guide's navigation an address names.
  *
  * @param {string} href The address.
+ * @param {string} fallback The reader's default rows ({@see defaultGrouping()}).
  * @returns {object}
  */
-export const readGuide = (href: string): GuideNav => {
+export const readGuide = (href: string, fallback: Grouping = 'course'): GuideNav => {
     const params = new URL(href, window.location.href).searchParams;
-    return {group: groupingOf(params.get(GROUP_PARAM)), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM))};
+    return {group: groupingOf(params.get(GROUP_PARAM), fallback), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM))};
 };
 
 /**
- * An address with the Guide's navigation written: the grouping and the zoom when they are not the defaults, taken out
- * when they are (local\calendar\page::guide_params()).
+ * An address with the Guide's navigation written: the grouping and the zoom when they are not the reader's defaults,
+ * taken out when they are (local\calendar\page::guide_params()).
  *
  * @param {string} href The address.
  * @param {object} nav The navigation.
+ * @param {string} fallback The reader's default rows ({@see defaultGrouping()}).
  * @returns {string}
  */
-export const withGuide = (href: string, nav: GuideNav): string => {
+export const withGuide = (href: string, nav: GuideNav, fallback: Grouping = 'course'): string => {
     const url = new URL(href, window.location.href);
     url.searchParams.delete(GROUP_PARAM);
     url.searchParams.delete(GUIDE_ZOOM_PARAM);
-    if (nav.group === 'category') {
+    if (nav.group !== fallback) {
         url.searchParams.set(GROUP_PARAM, nav.group);
     }
     if (nav.zoom !== '5h') {

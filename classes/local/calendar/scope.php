@@ -24,6 +24,7 @@
 
 namespace theme_dimensions\local\calendar;
 
+use core_calendar\local\event\entities\event_interface;
 use local_unlistedcourses\category_access;
 
 /**
@@ -59,6 +60,10 @@ use local_unlistedcourses\category_access;
  * courses (whether it exists or not), a category that does not exist, that core does not let the viewer
  * see or that local_unlistedcourses withholds from them. A course wins over a category, as in core's create().
  *
+ * The Guide's scope ({@see for_guide()}) is the viewer's own plus, for a holder of GUIDE_CAPABILITY, the courses
+ * with course or activity events in the window that they are not in: {@see added}. Only the Guide reads it; every
+ * other door of the calendar (the month, the week, the day, the blocks, the iCal feed, Trails) asks for_viewer().
+ *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -70,6 +75,24 @@ final class scope {
      */
     public const COURSE_FIELDS = 'id, category, groupmode, groupmodeforce, shortname, fullname, format, enablecompletion, '
         . 'cacherev, visible, startdate, enddate';
+
+    /** @var string The capability that adds, in the Guide alone, the courses of its contexts the viewer is not in. */
+    public const GUIDE_CAPABILITY = 'theme/dimensions:viewguide';
+
+    /** @var int The added courses the Guide shows at first. */
+    public const GUIDE_CAP = 100;
+
+    /** @var int The added courses "Load all" shows: past it, only the filters narrow the day. */
+    public const GUIDE_ALL = 1000;
+
+    /** @var int The candidate courses read for one window, at most: the count is within them. */
+    public const GUIDE_CANDIDATES = 5000;
+
+    /** @var int The own courses left out of the candidates in SQL; above it they are left out in PHP. */
+    private const OWN_INLINE = 1000;
+
+    /** @var string[] The event types no added course contributes: they are a person's, a group's or not a course's. */
+    private const GUIDE_EXCLUDED_TYPES = ['user', 'group', 'category', 'site'];
 
     /** @var int The viewer. */
     public readonly int $viewerid;
@@ -96,20 +119,47 @@ final class scope {
     public readonly int $courseid;
 
     /**
-     * Hold the sets; use {@see for_viewer()}.
+     * @var \stdClass[] The Guide's added courses, keyed by id: rows of COURSE_FIELDS whose contexts are preloaded. Empty
+     *   outside the Guide and for anybody who is not a holder.
+     */
+    public readonly array $added;
+
+    /** @var int How many courses were eligible to be added, of which {@see $added} holds the first. */
+    public readonly int $addedtotal;
+
+    /** @var bool Whether {@see $added} was cut short of {@see $addedtotal}. */
+    public readonly bool $addedcut;
+
+    /**
+     * Hold the sets; use {@see for_viewer()} or {@see for_guide()}.
      *
      * @param int $viewerid The viewer.
      * @param array $courses The calendar courses.
      * @param array $sets [users, groups, courses, categories] as calendar_get_view() maps them.
      * @param array|null $tree The narrowing's categories, or null.
      * @param int $courseid The course narrowed to, or 0.
+     * @param array $added The Guide's added courses, keyed by id.
+     * @param int $addedtotal How many were eligible.
+     * @param bool $addedcut Whether the added courses were cut.
      */
-    private function __construct(int $viewerid, array $courses, array $sets, ?array $tree, int $courseid) {
+    private function __construct(
+        int $viewerid,
+        array $courses,
+        array $sets,
+        ?array $tree,
+        int $courseid,
+        array $added = [],
+        int $addedtotal = 0,
+        bool $addedcut = false
+    ) {
         $this->viewerid = $viewerid;
         $this->courses = $courses;
         [$this->users, $this->groups, $this->courseids, $this->categories] = $sets;
         $this->tree = $tree;
         $this->courseid = $courseid;
+        $this->added = $added;
+        $this->addedtotal = $addedtotal;
+        $this->addedcut = $addedcut;
     }
 
     /**
@@ -195,6 +245,274 @@ final class scope {
         }, [$users, $groups, $courseids, $categories]);
 
         return new self((int) $USER->id, $courses, $sets, $tree, $courseid);
+    }
+
+    /**
+     * Whether the current viewer holds the Guide's capability anywhere: a logged-in real account with it in a category
+     * or a course context (or the site administrator).
+     *
+     * The guest and a visitor never hold it, whatever a role grants them. One statement, limited to one course.
+     *
+     * @return bool
+     */
+    public static function guide_holder(): bool {
+        if (!isloggedin() || isguestuser() || !get_capability_info(self::GUIDE_CAPABILITY)) {
+            return false;
+        }
+        [$categories, $courses] = get_user_capability_contexts(self::GUIDE_CAPABILITY, true, null, true, '', '', '', '', 1);
+        return !empty($categories) || !empty($courses);
+    }
+
+    /**
+     * The Guide's scope over a window: the viewer's own ({@see for_viewer()}, unchanged) plus, for a holder, the courses
+     * with course or activity events in the window they may be shown.
+     *
+     * A course is added when its own context grants GUIDE_CAPABILITY (an override at the course wins), when the viewer
+     * may enter it as staff without an enrolment (moodle/course:view), when it is visible or the viewer holds
+     * moodle/course:viewhiddencourses there, and when {@see accepts_category()} accepts its category; each is read
+     * live, per course, in that order. The candidates are one statement: the courses holding an event in the window
+     * that is visible, of no group and no override, not a person's, a group's, a category's or the site's, of a kind
+     * that is on, outside the viewer's own courses and inside the narrowing's category, in category then course order,
+     * at most GUIDE_CANDIDATES. The events themselves are read by a second call ({@see source\core_events}) and each
+     * one is judged by {@see admits_added()}.
+     *
+     * A course narrowing that is not one of the viewer's own courses reaches an added course alone (own sets emptied);
+     * anything else keeps the one refusal.
+     *
+     * @param window $window The days the Guide shows.
+     * @param int $categoryid The category to narrow to, 0 for none.
+     * @param bool $recursive Whether the category's whole subtree counts.
+     * @param int $courseid The course to narrow to, 0 for none.
+     * @param int $cap How many added courses to keep: GUIDE_CAP, or GUIDE_ALL once "Load all" was pressed.
+     * @param string[] $on The keys that are on: only COURSE and ACTIVITY add courses.
+     * @return self
+     * @throws refusal On a course or category the viewer may not narrow to.
+     */
+    public static function for_guide(
+        window $window,
+        int $categoryid = 0,
+        bool $recursive = true,
+        int $courseid = 0,
+        int $cap = self::GUIDE_CAP,
+        array $on = keys::ALL
+    ): self {
+        global $USER;
+
+        if (!self::guide_holder()) {
+            return self::for_viewer($categoryid, $recursive, $courseid);
+        }
+        try {
+            $own = self::for_viewer($categoryid, $recursive, $courseid);
+        } catch (refusal $refusal) {
+            if ($courseid === 0 || !($row = self::added_course($courseid))) {
+                throw $refusal;
+            }
+            return new self((int) $USER->id, [], [[], [], [], []], null, $courseid, [$courseid => $row], 1, false);
+        }
+        if ($courseid !== 0) {
+            return $own;
+        }
+
+        $memo = [];
+        $added = [];
+        $total = 0;
+        foreach (self::candidates($window, $own, $on) as $id => $row) {
+            if (!self::eligible($row, $memo)) {
+                continue;
+            }
+            $total++;
+            if (count($added) < $cap) {
+                $added[$id] = $row;
+            }
+        }
+        return new self(
+            $own->viewerid,
+            $own->courses,
+            [$own->users, $own->groups, $own->courseids, $own->categories],
+            $own->tree,
+            $own->courseid,
+            $added,
+            $total,
+            $total > count($added)
+        );
+    }
+
+    /**
+     * Whether an event of the second call is one the Guide shows for an added course: of an added course, a course or
+     * an activity event, of no group and not a person's.
+     *
+     * The second call asks for no user, no group and no category ({@see source\core_events::added_raw()}), so a user
+     * override (stored with no course) and a group's rows never come back from it; this predicate holds the same
+     * rule on what the entity can tell, whatever the call returned.
+     *
+     * @param event_interface $event The event.
+     * @return bool
+     */
+    public function admits_added(event_interface $event): bool {
+        $course = $event->get_course();
+        if (!$course || !isset($this->added[(int) $course->get('id')])) {
+            return false;
+        }
+        $key = keys::classify($event);
+        if ($key !== keys::COURSE && $key !== keys::ACTIVITY) {
+            return false;
+        }
+        return !$event->get_group() && (string) $event->get_type() !== 'user';
+    }
+
+    /**
+     * The ids of the Guide's added courses.
+     *
+     * @return int[]
+     */
+    public function added_ids(): array {
+        return array_map('intval', array_keys($this->added));
+    }
+
+    /**
+     * The course a Guide narrowing names when it is not one of the viewer's own, if it may be added.
+     *
+     * @param int $courseid The course.
+     * @return \stdClass|null Its row of COURSE_FIELDS, or null when it does not exist, is the site or is not eligible.
+     */
+    private static function added_course(int $courseid): ?\stdClass {
+        global $DB;
+
+        if ($courseid === (int) SITEID) {
+            return null;
+        }
+        [$fields, $ctxselect, $ctxjoin, $params] = self::course_columns();
+        $params['courseid'] = $courseid;
+        $row = $DB->get_record_sql("SELECT {$fields}, {$ctxselect} FROM {course} c {$ctxjoin} WHERE c.id = :courseid", $params);
+        if (!$row) {
+            return null;
+        }
+        $memo = [];
+        \context_helper::preload_from_record($row);
+        return self::eligible($row, $memo) ? $row : null;
+    }
+
+    /**
+     * The candidate courses of the window, in category then course order, their contexts preloaded.
+     *
+     * @param window $window The days.
+     * @param self $own The viewer's own scope.
+     * @param string[] $on The keys that are on.
+     * @return \stdClass[] Rows of COURSE_FIELDS keyed by id.
+     */
+    private static function candidates(window $window, self $own, array $on): array {
+        global $DB;
+
+        $activity = "(e.modulename <> '' AND e.modulename <> '0' AND e.instance <> 0)";
+        $kinds = [];
+        if (in_array(keys::ACTIVITY, $on, true)) {
+            $kinds[] = $activity;
+        }
+        if (in_array(keys::COURSE, $on, true)) {
+            $kinds[] = "(e.eventtype = :coursetype AND NOT {$activity} AND (e.component IS NULL OR e.component = ''))";
+        }
+        if (!$kinds) {
+            return [];
+        }
+
+        [$typesql, $params] = $DB->get_in_or_equal(self::GUIDE_EXCLUDED_TYPES, SQL_PARAMS_NAMED, 'gtype', false);
+        [$fields, $ctxselect, $ctxjoin, $ctxparams] = self::course_columns();
+        $params += $ctxparams;
+        $params += [
+            'tstart' => $window->tstart,
+            'tstart2' => $window->tstart,
+            'tend' => $window->tend,
+            'siteid' => SITEID,
+        ];
+        if (in_array(keys::COURSE, $on, true)) {
+            $params['coursetype'] = 'course';
+        }
+        $where = [];
+        $owned = $own->course_ids();
+        $inline = count($owned) <= self::OWN_INLINE;
+        if ($owned && $inline) {
+            [$ownsql, $ownparams] = $DB->get_in_or_equal($owned, SQL_PARAMS_NAMED, 'gown', false);
+            $where[] = "c.id {$ownsql}";
+            $params += $ownparams;
+        }
+        if ($own->tree !== null) {
+            [$treesql, $treeparams] = $DB->get_in_or_equal($own->tree, SQL_PARAMS_NAMED, 'gtree');
+            $where[] = "c.category {$treesql}";
+            $params += $treeparams;
+        }
+        $wheresql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+        $kindsql = implode(' OR ', $kinds);
+
+        // The window as core's vault reads it with a duration: begun inside, or still running at its start.
+        $sql = "SELECT {$fields}, {$ctxselect}
+                  FROM {course} c
+                  JOIN (SELECT e.courseid
+                          FROM {event} e
+                         WHERE (e.timestart >= :tstart OR e.timestart + e.timeduration > :tstart2)
+                               AND e.timestart <= :tend
+                               AND e.visible = 1
+                               AND e.groupid = 0
+                               AND e.priority IS NULL
+                               AND e.eventtype {$typesql}
+                               AND e.courseid <> :siteid
+                               AND ({$kindsql})
+                      GROUP BY e.courseid) ev ON ev.courseid = c.id
+                  JOIN {course_categories} cc ON cc.id = c.category
+                  {$ctxjoin}
+                  {$wheresql}
+              ORDER BY cc.sortorder, c.sortorder, c.id";
+        $rows = $DB->get_records_sql($sql, $params, 0, self::GUIDE_CANDIDATES);
+        if (!$inline) {
+            $rows = array_diff_key($rows, array_flip($owned));
+        }
+        foreach ($rows as $row) {
+            \context_helper::preload_from_record($row);
+        }
+        return $rows;
+    }
+
+    /**
+     * The course columns of COURSE_FIELDS with the context's preload columns and join.
+     *
+     * @return array [fields, context columns, context join, params]
+     */
+    private static function course_columns(): array {
+        $fields = implode(
+            ', ',
+            array_map(static fn(string $field): string => 'c.' . trim($field), explode(',', self::COURSE_FIELDS))
+        );
+        $ctxselect = \context_helper::get_preload_record_columns_sql('ctx');
+        $ctxjoin = 'JOIN {context} ctx ON ctx.instanceid = c.id AND ctx.contextlevel = :ctxlevel';
+        return [$fields, $ctxselect, $ctxjoin, ['ctxlevel' => CONTEXT_COURSE]];
+    }
+
+    /**
+     * Whether a candidate may be added for the current viewer: the capability in its own context, then a way in as staff
+     * ({@see is_viewing()}), then its visibility,
+     * then its category, each read live; the category's answer is kept for the call.
+     *
+     * @param \stdClass $row The course row (its context preloaded).
+     * @param array $memo The category answers of this call, by id.
+     * @return bool
+     */
+    private static function eligible(\stdClass $row, array &$memo): bool {
+        $context = \core\context\course::instance((int) $row->id);
+        if (!has_capability(self::GUIDE_CAPABILITY, $context)) {
+            return false;
+        }
+        // The capability names a role, not a way in: core's "enter as staff without an enrolment" is moodle/course:view,
+        // and local_unlistedcourses counts a viewer as staff by the same answer.
+        if (!is_viewing($context)) {
+            return false;
+        }
+        if (!$row->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
+            return false;
+        }
+        $categoryid = (int) $row->category;
+        if (!isset($memo[$categoryid])) {
+            $memo[$categoryid] = self::accepts_category(\core_course_category::get($categoryid, IGNORE_MISSING));
+        }
+        return $memo[$categoryid];
     }
 
     /**

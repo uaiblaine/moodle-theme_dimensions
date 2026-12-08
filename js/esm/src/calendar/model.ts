@@ -108,7 +108,13 @@ export type Edit = {
     maxerror: string,
 };
 
-/** The range's whole answer for one window; `editing` is the logged-in range's (the visitor's is empty). */
+/**
+ * The Guide's added courses (local\calendar\range::answer()): how many a holder of the Guide's capability could be shown
+ * this day, how many the answer covers, and whether it was cut. All zero outside the Guide.
+ */
+export type Added = {total: number, shown: number, cut: boolean};
+
+/** The range's whole answer for one window; `editing` and `added` are the logged-in range's (the visitor's has none). */
 export type Answer = {
     from: string,
     to: string,
@@ -118,6 +124,7 @@ export type Answer = {
     categories: Category[],
     days: Array<{date: string, counts: Record<string, number>}>,
     editing?: Edit[],
+    added?: Added,
 };
 
 /** The colourings (state::COLOURS). */
@@ -165,10 +172,14 @@ export type Props = {
 };
 
 /**
- * The Guide's first paint (output\calendar_page::props()): whether the account is offered the view, and the grouping
- * and the zoom the address named ('' for the defaults). A visitor's props carry none.
+ * The Guide's first paint (output\calendar_page::props()): whether the account is offered the view, the grouping and the
+ * zoom the address named ('' for the defaults), and whether the account holds the Guide's capability, whose default rows
+ * are by category. A visitor's props carry none.
  */
-export type GuideProps = {offered: boolean, group: string, zoom: string};
+export type GuideProps = {offered: boolean, group: string, zoom: string, holder?: boolean};
+
+/** What a Guide request adds to the range's arguments: that it is the Guide's, and whether "Load all" was pressed. */
+export type GuideRequest = {all: boolean};
 
 /** The address parameter of the open day (local\calendar\page::PARAM_DAY): navigation, never state. */
 export const DAY_PARAM = 'day';
@@ -334,12 +345,21 @@ export const readAddress = (href: string): {month: string | null, state: State |
 /**
  * The range service's arguments for a window and a state; called only with a key on (the service reads none as all).
  *
+ * A Guide request (`guide`) also says so, and whether "Load all" was pressed: the service answers it with the Guide's
+ * scope (external\get_calendar_range). Every other request names neither, and is the viewer's own calendar.
+ *
  * @param {string} from The first day.
  * @param {string} to The last day.
  * @param {object} state The state.
+ * @param {object|null} guide The Guide's request, or null for any other view.
  * @returns {object} The arguments.
  */
-export const rangeArgs = (from: string, to: string, state: State): Record<string, unknown> => ({
+export const rangeArgs = (
+    from: string,
+    to: string,
+    state: State,
+    guide: GuideRequest | null = null,
+): Record<string, unknown> => ({
     from: from,
     to: to,
     keys: keysOn(state),
@@ -349,6 +369,7 @@ export const rangeArgs = (from: string, to: string, state: State): Record<string
     modality: state.modality,
     city: state.city,
     actiononly: state.actiononly,
+    ...(guide ? {guide: true, all: guide.all} : {}),
 });
 
 /**

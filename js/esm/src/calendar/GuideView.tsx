@@ -26,6 +26,9 @@
  * - The axis scrolls in the shared scroller (TrailScroll.tsx), the rows' names held still: a unit is a quarter of an
  *   hour, its width the frame's over the zoom's hours (guide.ts unitPx()), handed to the scroller as its scale. The
  *   scroller opens on now on today, else on the day's first timed item, or the morning without one (guide.ts openingUnit()).
+ * - For a holder of the Guide's capability the day also holds the courses the service added (`added`); when the answer
+ *   was cut, a line above the grid says how many of how many and, while the total is within guide.ts GUIDE_ALL and
+ *   "Load all" was not pressed (`all`), offers it (`onLoadAll`, a link button: design system action-button.md).
  * - An item is a link to its own page; a press, Enter or Space opens the page's popover (the delegated listener on
  *   data-cal-pop, Calendar.tsx). One item of the grid is a Tab stop; the arrows move between the items, Left and Right
  *   along a row, Up and Down to the nearest row's item nearest in time (guide.ts moveInGuide()). A fold is a Tab stop.
@@ -68,6 +71,7 @@ import {
     UNIT,
     UNITS,
     TITLED_PX,
+    addedNote,
     axisLabel,
     clockLabel,
     labelStep,
@@ -88,7 +92,7 @@ import type {Placed} from './layout';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
 import {itemHref} from './model';
-import type {Item} from './model';
+import type {Added, Item} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
 import TrailScroll from './TrailScroll';
@@ -109,6 +113,9 @@ type GuideViewProps = {
     control?: MutableRefObject<GuideControl | null>,
     onGroup: (group: Grouping) => void,
     onZoom: (zoom: GuideZoom) => void,
+    added?: Added,
+    all?: boolean,
+    onLoadAll?: () => void,
     onWidth: (width: number) => void,
     onRoomIntent?: (item: Item) => void,
 };
@@ -404,7 +411,7 @@ const GroupMenu = ({strings, group, onGroup}: GroupMenuProps) => {
  * @returns {object} The region.
  */
 const GuideView = ({
-    look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, onWidth, onRoomIntent,
+    look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, added, all, onLoadAll, onWidth, onRoomIntent,
 }: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -419,6 +426,8 @@ const GuideView = ({
     const [cursor, setCursor] = useState<GuideCursor | null>(null);
     const [folded, setFolded] = useState<string[]>([]);
     const strings = look.strings;
+    // The added courses' line: only when the answer was cut ({@see addedNote()}).
+    const note = addedNote(added, all === true, strings, look.language);
     // The scroller's position for the room lanes, and the intent waiting on a room's mark.
     const position = useRef<Position>({left: 0, frame: 0, listeners: new Set()});
     const intent = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1016,6 +1025,22 @@ const GuideView = ({
                     <i className="fa fa-chevron-right" aria-hidden="true"></i>
                 </button>
             </div>
+            {note ? (
+                <p className="dim-cal__guidenote" data-region="dim-cal-guidenote">
+                    <span>{note.text}</span>
+                    {note.more && onLoadAll ? (
+                        <>
+                            {' '}
+                            <button
+                                type="button"
+                                className="btn btn-link dim-cal__guideloadall"
+                                data-action="dim-cal-guideloadall"
+                                onClick={onLoadAll}
+                            >{strings.calendar_guideloadall}</button>
+                        </>
+                    ) : null}
+                </p>
+            ) : null}
             {drawn.some((entry) => entry.stops.length > 0) ? (
                 <>
                     {grid()}

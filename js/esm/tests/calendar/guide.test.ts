@@ -24,6 +24,7 @@
 import {zone} from '../../src/calendar/days';
 import {
     DAY_MINUTES,
+    GUIDE_ALL,
     LABEL_PX,
     MORNING,
     POINT_PX,
@@ -31,9 +32,12 @@ import {
     ROOM_INSET,
     ROOM_PX,
     UNITS,
+    addedNote,
     boxOf,
     cmidOf,
+    defaultGrouping,
     groupingOf,
+    guideOf,
     guideZoomOf,
     isRoom,
     LABEL_CHAR_PX,
@@ -134,8 +138,10 @@ const slot = (id: number, from: number, to: number): Slot => ({
 describe('the address', () => {
     test('an unknown grouping or zoom reads as the default', () => {
         expect(groupingOf('category')).toBe('category');
-        ['Category', 'categories', '', null, undefined, 1, 'course'].forEach((value) => {
+        expect(groupingOf('course', 'category')).toBe('course');
+        ['Category', 'categories', '', null, undefined, 1].forEach((value) => {
             expect(groupingOf(value)).toBe('course');
+            expect(groupingOf(value, 'category')).toBe('category');
         });
         expect(guideZoomOf('3h')).toBe('3h');
         expect(guideZoomOf('24h')).toBe('24h');
@@ -144,6 +150,18 @@ describe('the address', () => {
         });
         expect(readGuide('https://x.test/c?view=guide&group=evil&zoom=99h')).toEqual({group: 'course', zoom: '5h'});
         expect(readGuide('https://x.test/c?view=guide&group=category&zoom=24h')).toEqual({group: 'category', zoom: '24h'});
+    });
+
+    test('a holder\'s rows are by category unless the address names the course rows', () => {
+        expect(defaultGrouping(true)).toBe('category');
+        expect(defaultGrouping(false)).toBe('course');
+        expect(guideOf({offered: true, group: '', zoom: '', holder: true}).nav.group).toBe('category');
+        expect(guideOf({offered: true, group: 'course', zoom: '', holder: true}).nav.group).toBe('course');
+        expect(guideOf({offered: true, group: '', zoom: ''}).nav.group).toBe('course');
+        expect(readGuide('https://x.test/c?view=guide', 'category')).toEqual({group: 'category', zoom: '5h'});
+        const base = 'https://x.test/c?view=guide&day=2026-11-17';
+        expect(new URL(withGuide(base, {group: 'category', zoom: '5h'}, 'category')).searchParams.has('group')).toBe(false);
+        expect(new URL(withGuide(base, {group: 'course', zoom: '5h'}, 'category')).searchParams.get('group')).toBe('course');
     });
 
     test('only what differs from the defaults is written', () => {
@@ -575,5 +593,31 @@ describe('a quiz\'s window', () => {
             quiz(2, 7, 'close', at(DAY, 12)),
         ];
         expect(new Map(quizWindows(place(items, UTC), DAY, UTC))).toEqual(new Map([['core-1', 10800], ['core-3', 1800]]));
+    });
+});
+
+describe('the added courses\' line', () => {
+    const strings = STRINGS as unknown as Strings;
+
+    test('says nothing unless the answer was cut', () => {
+        expect(addedNote(undefined, false, strings, 'en')).toBeNull();
+        expect(addedNote({total: 0, shown: 0, cut: false}, false, strings, 'en')).toBeNull();
+        expect(addedNote({total: 100, shown: 100, cut: false}, false, strings, 'en')).toBeNull();
+    });
+
+    test('says how many of how many in the reader\'s numbers, and offers "Load all" within the cap', () => {
+        const note = addedNote({total: 1234, shown: 100, cut: true}, false, strings, 'en');
+        expect(note?.text).toBe('Showing 100 of 1,234 courses with events this day. Narrow it with the filters: '
+            + 'a category or the event types.');
+        expect(note?.more).toBe(false);
+        expect(addedNote({total: 12345, shown: 100, cut: true}, false, strings, 'pt-BR')?.text).toContain('100 of 12.345 ');
+        expect(addedNote({total: GUIDE_ALL, shown: 100, cut: true}, false, strings, 'en')?.more).toBe(true);
+        expect(addedNote({total: 101, shown: 100, cut: true}, false, strings, 'en')?.more).toBe(true);
+    });
+
+    test('once everything was loaded and it is still cut, the line stands alone', () => {
+        const note = addedNote({total: 1500, shown: GUIDE_ALL, cut: true}, true, strings, 'en');
+        expect(note?.text).toContain('Showing 1,000 of 1,500');
+        expect(note?.more).toBe(false);
     });
 });

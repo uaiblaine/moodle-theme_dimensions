@@ -138,13 +138,16 @@ final class page {
     public const GUIDE_SETTING = 'calendarguide';
 
     /**
-     * @var string The address parameter of the Guide's rows: {@see GROUP_CATEGORY}, or absent for one row per course.
-     *   Navigation, like the view: never state, never saved.
+     * @var string The address parameter of the Guide's rows: {@see GROUP_CATEGORY} or {@see GROUP_COURSE}, absent for the
+     *   viewer's default ({@see guide_default_group()}). Navigation, like the view: never state, never saved.
      */
     public const PARAM_GROUP = 'group';
 
-    /** @var string The Guide's rows folded under their category. */
+    /** @var string The Guide's rows folded under their category: the default of a holder of the Guide's capability. */
     public const GROUP_CATEGORY = 'category';
+
+    /** @var string The Guide's rows one per course: everybody else's default. */
+    public const GROUP_COURSE = 'course';
 
     /**
      * @var string The Guide's zoom of three hours across the scroller ({@see PARAM_ZOOM}); five hours, the default, is
@@ -364,13 +367,25 @@ final class page {
     }
 
     /**
-     * The Guide's rows the request names: exactly {@see GROUP_CATEGORY}, '' (one row per course) for anything else,
-     * a list included.
+     * The Guide's rows the request names: exactly {@see GROUP_CATEGORY} or {@see GROUP_COURSE}, '' (the viewer's
+     * default) for anything else, a list included.
      *
      * @return string
      */
     public static function group_from_request(): string {
-        return self::scalar_param(self::PARAM_GROUP) === self::GROUP_CATEGORY ? self::GROUP_CATEGORY : '';
+        $group = self::scalar_param(self::PARAM_GROUP);
+        return in_array($group, [self::GROUP_CATEGORY, self::GROUP_COURSE], true) ? $group : '';
+    }
+
+    /**
+     * The Guide's rows when the address names none: by category for a holder of the Guide's capability, whose day can
+     * hold many courses, and by course for everybody else.
+     *
+     * @param bool $holder Whether the viewer holds the Guide's capability ({@see scope::guide_holder()}).
+     * @return string {@see GROUP_CATEGORY} or {@see GROUP_COURSE}.
+     */
+    public static function guide_default_group(bool $holder): string {
+        return $holder ? self::GROUP_CATEGORY : self::GROUP_COURSE;
     }
 
     /**
@@ -389,13 +404,20 @@ final class page {
      * defaults. The one spelling of a Guide address.
      *
      * @param string $day The day, YYYY-MM-DD.
-     * @param string $group The rows, {@see GROUP_CATEGORY}; anything else is by course, unwritten.
+     * @param string $group The rows, {@see GROUP_CATEGORY} or {@see GROUP_COURSE}; the default or anything else is
+     *     unwritten.
      * @param string $zoom The zoom, {@see GUIDE_ZOOM_SHORT} or {@see GUIDE_ZOOM_DAY}; anything else is five hours, unwritten.
+     * @param string $default The viewer's default rows ({@see guide_default_group()}).
      * @return array name => value.
      */
-    public static function guide_params(string $day, string $group = '', string $zoom = ''): array {
+    public static function guide_params(
+        string $day,
+        string $group = '',
+        string $zoom = '',
+        string $default = self::GROUP_COURSE
+    ): array {
         $params = [self::PARAM_VIEW => self::VIEW_GUIDE, self::PARAM_DAY => $day];
-        if ($group === self::GROUP_CATEGORY) {
+        if (in_array($group, [self::GROUP_CATEGORY, self::GROUP_COURSE], true) && $group !== $default) {
             $params[self::PARAM_GROUP] = $group;
         }
         if (in_array($zoom, [self::GUIDE_ZOOM_SHORT, self::GUIDE_ZOOM_DAY], true)) {
@@ -553,12 +575,19 @@ final class page {
      * @param string $month The month, YYYY-MM.
      * @param string $week The week's first day, YYYY-MM-DD, in the week view.
      * @param string $day The open day, or ''; in the day view and the Guide its day.
+     * @param string $guidedefault The Guide's default rows for this viewer ({@see guide_default_group()}).
      * @return array name => value; in the Trails view its trail, "Only mine" and the zoom too, when set; in the Guide
-     *   its grouping and zoom, when set.
+     *   its grouping and zoom, when they are not the defaults.
      */
-    public static function span_params(string $view, string $month, string $week, string $day): array {
+    public static function span_params(
+        string $view,
+        string $month,
+        string $week,
+        string $day,
+        string $guidedefault = self::GROUP_COURSE
+    ): array {
         if ($view === self::VIEW_GUIDE) {
-            return self::guide_params($day, self::group_from_request(), self::guide_zoom_from_request());
+            return self::guide_params($day, self::group_from_request(), self::guide_zoom_from_request(), $guidedefault);
         }
         if ($view === self::VIEW_TRAIL) {
             return self::trail_params($month, self::trail_from_request(), self::mine_from_request(), self::zoom_from_request());
@@ -658,18 +687,28 @@ final class page {
     /**
      * The calendar's scope for a state, the category dropped when the range refuses it.
      *
+     * The Guide's first paint passes its day: its scope is {@see scope::for_guide()} over it, as the range service's
+     * Guide requests are; every other view's is {@see scope::for_viewer()}.
+     *
      * @param state $state The state asked for.
+     * @param window|null $guide The Guide's day, or null for any other view.
      * @return array [scope, state]: the state with its category kept or dropped.
      */
-    public static function scope_for(state $state): array {
+    public static function scope_for(state $state, ?window $guide = null): array {
+        $build = static function (int $categoryid, bool $recursive) use ($guide, $state): scope {
+            if ($guide !== null) {
+                return scope::for_guide($guide, $categoryid, $recursive, 0, scope::GUIDE_CAP, $state->on());
+            }
+            return scope::for_viewer($categoryid, $recursive);
+        };
         if ($state->categoryid) {
             try {
-                return [scope::for_viewer($state->categoryid, $state->recursive), $state];
+                return [$build($state->categoryid, $state->recursive), $state];
             } catch (refusal $refusal) {
                 $state = $state->with_category(0);
             }
         }
-        return [scope::for_viewer(), $state];
+        return [$build(0, true), $state];
     }
 
     /**
@@ -769,12 +808,14 @@ final class page {
         $context = \core\context\system::instance();
         $PAGE->set_context($context);
 
-        [$scope, $state] = self::scope_for(state::for_request());
-        $root = $state->categoryid ? scope::for_viewer() : $scope;
-
         $firstday = (int) calendar_get_starting_weekday();
         [$view, $month, $week, $day, $from, $to] = self::span($firstday);
         $window = window::from_iso($from, $to);
+
+        [$scope, $state] = self::scope_for(state::for_request(), $view === self::VIEW_GUIDE ? $window : null);
+        $root = $state->categoryid ? scope::for_viewer() : $scope;
+        $holder = self::guide_offered() && scope::guide_holder();
+        $guidedefault = self::guide_default_group($holder);
         $trailsanswer = null;
         if ($view === self::VIEW_TRAIL) {
             // The Trails view draws no event: the month's answer is its days at zero, for a switch back to the month. Its
@@ -795,7 +836,7 @@ final class page {
 
         $PAGE->set_pagetype(self::PAGETYPE);
         $PAGE->set_pagelayout('standard');
-        $PAGE->set_url(self::url(self::span_params($view, $month, $week, $day) + $state->query()));
+        $PAGE->set_url(self::url(self::span_params($view, $month, $week, $day, $guidedefault) + $state->query()));
         $PAGE->set_title(get_string('calendar_title', 'theme_dimensions'));
         $PAGE->set_heading('');
         $PAGE->add_body_class(self::BODY_CLASS);
@@ -819,7 +860,8 @@ final class page {
             self::trail_from_request(),
             self::mine_from_request(),
             $view === self::VIEW_GUIDE ? self::guide_zoom_from_request() : self::zoom_from_request(),
-            self::group_from_request()
+            self::group_from_request(),
+            $holder
         ));
     }
 }

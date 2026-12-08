@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The calendar's Guide shows a manager every course of their category** (2026100676; tier 3: a new capability, a
+  new read and two new parameters of a web service). The new capability `theme/dimensions:viewguide`, given to the
+  manager archetype at the category level, adds to the Guide view, and to no other view, the course and activity events
+  of the day of every course in the holder's categories they are not enrolled in: each course judged in its own
+  context (an override at the course takes it out), only where the holder may also enter the course as staff without an
+  enrolment (`moodle/course:view`, as core and `local_unlistedcourses` count staff), a hidden course only with `moodle/course:viewhiddencourses`, and a
+  category `local_unlistedcourses` withholds left out. No group event, override or personal event of those courses is
+  shown, and none is counted as a participant or read as an enrolment. The Guide shows the first 100 such courses in
+  category and course order; above it a line says "Showing 100 of N courses with events this day" and, up to 1,000,
+  offers **Load all**. A holder's rows are grouped by category by default, everybody else's by course; the address
+  carries the grouping only when it is not the reader's default. The range service `theme_dimensions_get_calendar_range`
+  takes `guide` and `all` and answers `added` (total, shown, cut); a Guide request asks for one day, and is answered as
+  a non-holder's while the site setting does not offer the Guide.
+
 - **The calendar draws a live room for as long as it is open, and the Guide says who is in it** (2026100675; tier 3: a
   new read and a new web service). A BigBlueButton room, and a Jitsi room where mod_jitsi is installed, whose closing
   time is at most 12 hours after its opening is now a bar from its opening to its closing in every view of the

@@ -132,6 +132,7 @@ class calendar_page implements renderable, templatable {
         'calendar_guidelegendnow',
         'calendar_guidelegendroom',
         'calendar_guidelegendstuck',
+        'calendar_guideloadall',
         'calendar_guidemine',
         'calendar_guidenow',
         'calendar_guidenowat',
@@ -144,6 +145,7 @@ class calendar_page implements renderable, templatable {
         'calendar_guideroomopens',
         'calendar_guideroomprovider',
         'calendar_guidescheduled',
+        'calendar_guideshowing',
         'calendar_guidesite',
         'calendar_guidesiteandmine',
         'calendar_guidestep',
@@ -303,8 +305,11 @@ class calendar_page implements renderable, templatable {
     /** @var string The Guide's zoom, {@see page::GUIDE_ZOOM_SHORT} or {@see page::GUIDE_ZOOM_DAY}; '' for five hours. */
     private string $guidezoom;
 
-    /** @var string The Guide's rows, {@see page::GROUP_CATEGORY}; '' for one row per course. */
+    /** @var string The Guide's rows, {@see page::GROUP_CATEGORY} or {@see page::GROUP_COURSE}; '' for the default. */
     private string $group;
+
+    /** @var bool Whether the viewer holds the Guide's capability: their default rows are by category. */
+    private bool $holder;
 
     /**
      * Hold what the page draws; {@see page::handle()} computes every part.
@@ -328,7 +333,9 @@ class calendar_page implements renderable, templatable {
      * @param bool $mine Whether the Trilhas view keeps only the viewer's own trails.
      * @param string $zoom The timeline's zoom: the Trilhas view's ({@see page::zoom_from_request()}), '' for days; in the
      *   Guide the Guide's ({@see page::guide_zoom_from_request()}), '' for five hours.
-     * @param string $group The Guide's rows ({@see page::group_from_request()}); '' for one row per course.
+     * @param string $group The Guide's rows ({@see page::group_from_request()}); '' for the viewer's default.
+     * @param bool $holder Whether the viewer holds the Guide's capability
+     *   ({@see \theme_dimensions\local\calendar\scope::guide_holder()}).
      */
     public function __construct(
         string $month,
@@ -347,7 +354,8 @@ class calendar_page implements renderable, templatable {
         int $trailid = 0,
         bool $mine = false,
         string $zoom = '',
-        string $group = ''
+        string $group = '',
+        bool $holder = false
     ) {
         $this->month = $month;
         $this->today = $today;
@@ -376,7 +384,8 @@ class calendar_page implements renderable, templatable {
         $guide = $this->view === page::VIEW_GUIDE;
         $this->zoom = !$guide && in_array($zoom, [page::ZOOM_WEEK, page::ZOOM_MONTH], true) ? $zoom : '';
         $this->guidezoom = $guide && in_array($zoom, [page::GUIDE_ZOOM_SHORT, page::GUIDE_ZOOM_DAY], true) ? $zoom : '';
-        $this->group = $group === page::GROUP_CATEGORY ? $group : '';
+        $this->group = in_array($group, [page::GROUP_CATEGORY, page::GROUP_COURSE], true) ? $group : '';
+        $this->holder = !$visitor && $holder;
     }
 
     /**
@@ -532,11 +541,13 @@ class calendar_page implements renderable, templatable {
                 'covers' => boost_union::show_images(boost_union::VIEW_CARD),
             ],
             // The Guide view offered to an account while the site offers it; its rows and its zoom are navigation, like
-            // the view, and read the shown day's answer above.
+            // the view, and read the shown day's answer above. The rows the address names, '' for the default, which is
+            // by category for a holder of the Guide's capability and by course for anybody else.
             'guide' => [
                 'offered' => page::guide_offered(),
                 'group' => $this->group,
                 'zoom' => $this->guidezoom,
+                'holder' => $this->holder,
             ],
             // Core's own answers ({@see editing}): whether core's calendar shows this viewer "New event", and the
             // context and the course core's site calendar hands its event form.
@@ -642,7 +653,8 @@ class calendar_page implements renderable, templatable {
         $trailview = $this->view === page::VIEW_TRAIL;
         $trailparams = fn(string $month): array => page::trail_params($month, $this->trailid, $this->mine, $this->zoom);
         $guideview = $this->view === page::VIEW_GUIDE;
-        $guideparams = fn(string $day): array => page::guide_params($day, $this->group, $this->guidezoom);
+        $guidedefault = page::guide_default_group($this->holder);
+        $guideparams = fn(string $day): array => page::guide_params($day, $this->group, $this->guidezoom, $guidedefault);
         $parts = [
             'weekview' => $this->week !== '',
             'week' => $this->week,

@@ -26,6 +26,7 @@ namespace theme_dimensions\external;
 
 use core_external\external_api;
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\landingfields;
 
 defined('MOODLE_INTERNAL') || die();
@@ -186,5 +187,151 @@ final class get_calendar_range_test extends \advanced_testcase {
         // The control: a real account is answered.
         $this->setUser(self::getDataGenerator()->create_user());
         $this->assertFalse(self::call(self::month())['error']);
+    }
+
+    /**
+     * The Guide's one day, as the client asks for it.
+     *
+     * @param array $more Further arguments.
+     * @return array
+     */
+    private static function guide_day(array $more = []): array {
+        $day = self::month_start()->modify('+2 days')->format('Y-m-d');
+        return $more + ['from' => $day, 'to' => $day];
+    }
+
+    /**
+     * A manager of one category, enrolled in nothing, and a course with an event on the Guide's day in that category
+     * and in another.
+     *
+     * @return array [manager, event in their category, event in the other, the category]
+     */
+    private function guide_world(): array {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $alpha = $generator->create_category();
+        $beta = $generator->create_category();
+        $ids = [];
+        foreach ([$alpha, $beta] as $category) {
+            $course = $generator->create_course(['category' => $category->id]);
+            $ids[] = (int) $generator->create_event([
+                'eventtype' => 'course',
+                'courseid' => $course->id,
+                'timestart' => self::at(3, 10),
+            ])->id;
+        }
+        $manager = $generator->create_user();
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+        role_assign($roleid, $manager->id, \core\context\coursecat::instance($alpha->id)->id);
+        return [$manager, $ids[0], $ids[1], $alpha];
+    }
+
+    /**
+     * With `guide`, a holder gets the events of their category's courses they are not in, and nothing of another
+     * category; without it, the same request answers their own calendar alone.
+     *
+     * @return void
+     */
+    public function test_the_guide_adds_a_holders_courses_and_nothing_else_does(): void {
+        [$manager, $inalpha, $inbeta] = $this->guide_world();
+        $this->setUser($manager);
+
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $ids = array_column($guide['data']['events'], 'id');
+        $this->assertContains($inalpha, $ids);
+        $this->assertNotContains($inbeta, $ids);
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $guide['data']['added']);
+
+        $own = self::call(self::guide_day());
+        $this->assertFalse($own['error']);
+        $this->assertNotContains($inalpha, array_column($own['data']['events'], 'id'), 'Without guide: the own calendar.');
+        $this->assertSame(['total' => 0, 'shown' => 0, 'cut' => false], $own['data']['added']);
+    }
+
+    /**
+     * The Guide asks for one day; two days with `guide` are the one refusal, before anything about the site is read,
+     * while the same two days without it are answered (the control). The guest gets the refusal with `guide` too.
+     *
+     * @return void
+     */
+    public function test_a_guide_request_is_one_day_and_never_the_guests(): void {
+        [$manager] = $this->guide_world();
+        $this->setUser($manager);
+        $start = self::month_start();
+        $twodays = ['from' => $start->format('Y-m-d'), 'to' => $start->modify('+1 day')->format('Y-m-d')];
+
+        $refused = self::call($twodays + ['guide' => true]);
+        $this->assertTrue($refused['error']);
+        $this->assertSame('calendarrangeunavailable', $refused['exception']->errorcode);
+        $this->assertFalse(self::call($twodays)['error'], 'The control: without guide.');
+
+        $this->setGuestUser();
+        $guest = self::call(self::guide_day(['guide' => true]));
+        $this->assertTrue($guest['error']);
+        $this->assertSame('calendarrangeunavailable', $guest['exception']->errorcode);
+
+        $this->setUser(null);
+        $nobody = self::call(self::guide_day(['guide' => true]));
+        $this->assertTrue($nobody['error']);
+        $this->assertNotSame('calendarrangeunavailable', $nobody['exception']->errorcode);
+    }
+
+    /**
+     * The Guide's cap: with one course more than scope::GUIDE_CAP eligible, the first GUIDE_CAP are shown and the answer
+     * says it was cut; with `all`, every one is shown up to GUIDE_ALL and nothing is cut.
+     *
+     * @return void
+     */
+    public function test_the_cap_and_load_all(): void {
+        [$manager, , , $alpha] = $this->guide_world();
+        $generator = self::getDataGenerator();
+        for ($i = 1; $i <= scope::GUIDE_CAP; $i++) {
+            $course = $generator->create_course(['category' => $alpha->id]);
+            $generator->create_event(['eventtype' => 'course', 'courseid' => $course->id, 'timestart' => self::at(3, 11)]);
+        }
+        $this->setUser($manager);
+
+        $capped = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($capped['error'], json_encode($capped['exception'] ?? null));
+        $this->assertSame(['total' => scope::GUIDE_CAP + 1, 'shown' => scope::GUIDE_CAP, 'cut' => true], $capped['data']['added']);
+        $this->assertCount(scope::GUIDE_CAP, array_unique(array_column($capped['data']['events'], 'courseid')));
+
+        $all = self::call(self::guide_day(['guide' => true, 'all' => true]));
+        $this->assertFalse($all['error']);
+        $whole = ['total' => scope::GUIDE_CAP + 1, 'shown' => scope::GUIDE_CAP + 1, 'cut' => false];
+        $this->assertSame($whole, $all['data']['added']);
+        $this->assertCount(scope::GUIDE_CAP + 1, array_unique(array_column($all['data']['events'], 'courseid')));
+    }
+
+    /**
+     * With the site setting off the Guide is not offered: a holder posting `guide` is answered exactly as a non-holder
+     * is (their own calendar, nothing added); the control with the setting on adds the course.
+     *
+     * @return void
+     */
+    public function test_the_guide_is_answered_as_a_non_holder_while_the_site_does_not_offer_it(): void {
+        [$manager, $inalpha] = $this->guide_world();
+        $this->setUser($manager);
+
+        set_config(\theme_dimensions\local\calendar\page::GUIDE_SETTING, '0', 'theme_dimensions');
+        $off = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($off['error'], json_encode($off['exception'] ?? null));
+        $this->assertNotContains($inalpha, array_column($off['data']['events'], 'id'));
+        $this->assertSame(['total' => 0, 'shown' => 0, 'cut' => false], $off['data']['added']);
+
+        $stranger = self::getDataGenerator()->create_user();
+        $this->setUser($stranger);
+        $nonholder = self::call(self::guide_day(['guide' => true]));
+        $this->assertSame($nonholder['data']['added'], $off['data']['added'], 'The same answer as a non-holder.');
+        $this->assertSame(array_column($nonholder['data']['events'], 'id'), array_column($off['data']['events'], 'id'));
+
+        set_config(\theme_dimensions\local\calendar\page::GUIDE_SETTING, '1', 'theme_dimensions');
+        $this->setUser($manager);
+        $on = self::call(self::guide_day(['guide' => true]));
+        $this->assertContains($inalpha, array_column($on['data']['events'], 'id'), 'The control: the setting on.');
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $on['data']['added']);
     }
 }

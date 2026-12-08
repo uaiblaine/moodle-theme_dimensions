@@ -124,7 +124,8 @@ final class range {
      * @param filters $filters The "More" filters.
      * @param bool $withediting Whether `editing` carries core's editing answers ({@see editing::entries()}): on for the
      *     page and its service, off for the blocks, which draw no editing and are not charged for it.
-     * @return array ['from', 'to', 'truncated', 'events', 'courses', 'categories', 'days', 'editing'].
+     * @return array ['from', 'to', 'truncated', 'events', 'courses', 'categories', 'days', 'editing', 'added']; `added` is the
+     *     Guide's count of added courses ({@see scope::for_guide()}): total, shown and cut, all zero and false elsewhere.
      */
     public static function answer(window $window, scope $scope, array $on, filters $filters, bool $withediting = true): array {
         $enrolments = null;
@@ -200,6 +201,11 @@ final class range {
             'categories' => array_values($categories),
             'days' => self::days($window, $kept),
             'editing' => self::kept_entries($entries, $kept),
+            'added' => [
+                'total' => $scope->addedtotal,
+                'shown' => count($scope->added),
+                'cut' => $scope->addedcut,
+            ],
         ];
     }
 
