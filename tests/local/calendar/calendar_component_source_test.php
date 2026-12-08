@@ -190,7 +190,7 @@ final class calendar_component_source_test extends \basic_testcase {
      * drawer shares (the phone), the week's the frame and its own root (the height it reports to the drawer); the
      * phone's Day view, the Trilhas view and the Guide each have one of their own on the same frame. The Guide's held
      * heads (stick.ts) read the grid's box and the navbar's in the frame a scroll books, and the heads' offsets when
-     * the view asks again after a paint or the window resizes, never on a scroll.
+     * the view asks again after a paint, the window resizes or the grid has moved on the page.
      *
      * @return void
      */
@@ -220,9 +220,10 @@ final class calendar_component_source_test extends \basic_testcase {
         );
         $stick = $this->sources()['stick.ts'];
         $this->assertSame(
-            9,
+            11,
             preg_match_all($reads, $stick),
-            'The held heads: the navbar\'s box, the grid\'s and the axis\'s height in a frame; the heads\' offsets in a measure.'
+            'The held heads: the navbar\'s box; the heads\' offsets, the grid\'s box and the axis\'s height in a measure; '
+                . 'the grid\'s box and the axis\'s height in a frame.'
         );
         $this->assertMatchesRegularExpression(
             '~const paint = \(\): void => \{\s*frame = 0;.*?grid\.getBoundingClientRect\(\);.*?axis\.offsetHeight;~s',
@@ -231,9 +232,9 @@ final class calendar_component_source_test extends \basic_testcase {
         );
         $this->assertMatchesRegularExpression(
             '~const measure = \(\): void => \{.*?group\.offsetTop.*?element\.offsetHeight.*?'
-                . 'rows\.offsetTop \+ rows\.offsetHeight.*?book\(\);\s*\};~s',
+                . 'rows\.offsetTop \+ rows\.offsetHeight.*?grid\.getBoundingClientRect\(\);.*?mark\(scroll\);\s*\};~s',
             $stick,
-            'The heads\' offsets are read when the view asks again, never on a scroll.'
+            'The heads\' offsets are read when the view asks again or the grid has moved, never on every scroll.'
         );
         $this->assertSame(
             1,

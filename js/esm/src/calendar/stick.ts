@@ -17,12 +17,20 @@
  * The Guide's heads held under the navbar while the page scrolls: the time axis, and by category the section's head,
  * which the next section's head pushes up.
  *
- * CSS cannot do it: the grid lives in the shared scroller (TrailScroll.tsx), a horizontal scroll container, which is
- * also the box a `position: sticky` top would stick in, and it never scrolls vertically. So each head is moved down by a
- * transform, measured against the line it sticks to: the bottom of the fixed navbar while it is on screen (the reading
- * bar slides it away), else the top of the window. `stuck()` and `pushed()` are the arithmetic, pure; `follow()` binds
- * them to a grid, one passive scroll listener on the document (captured, so a scrolling ancestor counts as the window
- * does) and the window's resize, at most one paint a frame.
+ * CSS sticky cannot do it: the grid lives in the shared scroller (TrailScroll.tsx), a horizontal scroll container, which
+ * is also the box a `position: sticky` top would stick in, and it never scrolls vertically. So each head is moved down
+ * by a transform, measured against the line it sticks to: the bottom of the fixed navbar while it is on screen, else the
+ * top of the window.
+ *
+ * Where the browser has scroll-driven animations, the stylesheet moves the heads itself, on the page's scroll timeline,
+ * in the frame the page scrolls in; `ranges()` is the arithmetic, pure: for each head, the scroll position it starts
+ * moving at and how far it goes, written as custom properties. A transform written from a scroll listener lands a frame
+ * after the page has moved, so the head first rides up with the rows and then jumps back: that is the fallback alone,
+ * `stuck()` and `pushed()` painted once a frame.
+ *
+ * `follow()` binds either to a grid: one passive scroll listener on the document (captured, so a scrolling ancestor
+ * counts as the window does) and the window's resize. On the timed path the listener only marks the held heads, and
+ * measures again when the grid or the line has moved since the last measure.
  *
  * @module     theme_dimensions/calendar/stick
  * @copyright  2026 Anderson Blaine
@@ -68,6 +76,50 @@ export const pushed = (at: number, spans: Span[]): number[] => spans.map((span) 
 ));
 
 /**
+ * A head's move on the page's scroll timeline: from the scroll position it starts moving at, by how far.
+ */
+export interface Range {
+    /** The page's scroll position at which the head reaches the line, in pixels. */
+    from: number;
+    /** How far it then follows the scroll before it leaves with its rows, in pixels. */
+    by: number;
+}
+
+/**
+ * The scroll ranges of the axis and of each section's head: the arithmetic of `stuck()` and `pushed()` turned into
+ * positions of the page's scroll. The axis reaches the line when the grid's top does, a section's head when its top
+ * reaches the axis's bottom, and each follows the scroll for as far as its rows go. A head with no rows under it, or an
+ * axis as tall as its grid, has nothing to follow: null.
+ *
+ * @param {number} top The grid's top, from the page's top (its box on the window, plus the page's scroll).
+ * @param {number} line The line the heads stick to, from the window's top.
+ * @param {number} height The grid's height.
+ * @param {number} head The axis row's height.
+ * @param {Span[]} spans The sections' heads, in the grid's order.
+ * @returns {object} `axis`, the axis's range, and `heads`, one per head.
+ */
+export const ranges = (
+    top: number,
+    line: number,
+    height: number,
+    head: number,
+    spans: Span[],
+): {axis: Range | null; heads: Array<Range | null>} => {
+    /**
+     * A range, or null for nothing to follow.
+     *
+     * @param {number} from Where it starts.
+     * @param {number} by How far it goes.
+     * @returns {Range|null}
+     */
+    const range = (from: number, by: number): Range | null => (by > 0 ? {from: from, by: by} : null);
+    return {
+        axis: range(top - line, height - head),
+        heads: spans.map((span) => range(top - line + span.top - head, span.end - span.top - span.height)),
+    };
+};
+
+/**
  * The line the heads stick to: the fixed navbar's bottom while any of it is on screen, else the window's top.
  *
  * @returns {number}
@@ -78,25 +130,63 @@ const lineOf = (): number => {
 };
 
 /**
+ * Write a range on an element as the stylesheet reads it (`--dim-cal-stick-from`, `-to` and `-by`) and mark it
+ * `data-stick-range`, which the stylesheet's animation asks for; no range takes the mark away.
+ *
+ * @param {HTMLElement} element The element.
+ * @param {Range|null} range The range.
+ * @returns {void}
+ */
+const writeRange = (element: HTMLElement, range: Range | null): void => {
+    if (!range) {
+        element.removeAttribute('data-stick-range');
+        return;
+    }
+    element.style.setProperty('--dim-cal-stick-from', `${range.from}px`);
+    element.style.setProperty('--dim-cal-stick-to', `${range.from + range.by}px`);
+    element.style.setProperty('--dim-cal-stick-by', `${range.by}px`);
+    element.setAttribute('data-stick-range', '');
+};
+
+/**
+ * Whether the stylesheet can move the heads on the page's scroll timeline.
+ *
+ * @returns {boolean}
+ */
+const timeline = (): boolean => typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
+
+/**
  * Hold a grid's heads at the line while the page scrolls. The axis is the grid's `[data-stick="axis"]` row, the
- * sections' heads its `[data-stick="section"]` rows, each followed in its row group by the group of its rows; each moves
- * by the custom property `--dim-cal-guide-stick`, which the stylesheet turns into a transform, and carries
- * `data-stuck` while it is moved. The axis's shift is also written on `holder` (the scroller's card), whose arrows
- * follow it. Read again on every `measure()`: the view calls it after each paint, since a fold or a grouping moves the
- * heads.
+ * sections' heads its `[data-stick="section"]` rows, each followed in its row group by the group of its rows; each
+ * carries `data-stuck` while it is moved. On the timed path the ranges are written on the heads, the axis's also on
+ * `holder` (the scroller's card), whose arrows follow it; on the fallback each head moves by `--dim-cal-guide-stick`,
+ * painted once a frame, and the axis's shift is written on `holder` as `--dim-cal-trail-stick`. Read again on every
+ * `measure()`: the view calls it after each paint, since a fold or a grouping moves the heads.
  *
  * @param {HTMLElement} grid The grid.
- * @param {HTMLElement|null} holder The element whose `--dim-cal-trail-stick` follows the axis, or null.
- * @returns {object} `measure()` to read the heads again and paint, `stop()` to let go.
+ * @param {HTMLElement|null} holder The element whose arrows follow the axis, or null.
+ * @param {boolean} timed Whether the stylesheet moves the heads on the page's scroll timeline.
+ * @returns {object} `measure()` to read the heads again, `stop()` to let go.
  */
-export const follow = (grid: HTMLElement, holder: HTMLElement | null): {measure: () => void; stop: () => void} => {
+export const follow = (
+    grid: HTMLElement,
+    holder: HTMLElement | null,
+    timed: boolean = timeline(),
+): {measure: () => void; stop: () => void} => {
     let frame = 0;
     let axis: HTMLElement | null = null;
     let heads: HTMLElement[] = [];
     let spans: Span[] = [];
+    // The timed path's last measure: the grid's top on the page and the line it was taken at, and the ranges written.
+    let placed: {top: number; line: number; axis: Range | null; heads: Array<Range | null>} = {
+        top: NaN,
+        line: NaN,
+        axis: null,
+        heads: [],
+    };
 
     /**
-     * Write one head's shift.
+     * Write one head's shift, on the fallback.
      *
      * @param {HTMLElement} element The head.
      * @param {number} shift The shift.
@@ -108,37 +198,23 @@ export const follow = (grid: HTMLElement, holder: HTMLElement | null): {measure:
     };
 
     /**
-     * Paint the heads from the grid's box and the line.
+     * Mark the heads the page's scroll holds, on the timed path: the stylesheet moves them, the mark draws the shadow.
      *
+     * @param {number} scroll The page's scroll.
      * @returns {void}
      */
-    const paint = (): void => {
-        frame = 0;
-        if (!axis) {
-            return;
-        }
-        const box = grid.getBoundingClientRect();
-        const line = lineOf();
-        const head = axis.offsetHeight;
-        const shift = stuck(line, box.top, box.height, head);
-        place(axis, shift);
-        holder?.style.setProperty('--dim-cal-trail-stick', `${shift}px`);
-        pushed(line - box.top + head, spans).forEach((one, index) => place(heads[index], one));
+    const mark = (scroll: number): void => {
+        axis?.toggleAttribute('data-stuck', !!placed.axis && scroll > placed.axis.from);
+        heads.forEach((element, index) => {
+            const range = placed.heads[index];
+            const reach = spans[index].end - spans[index].top;
+            element.toggleAttribute('data-stuck', !!range && scroll > range.from && scroll < range.from + reach);
+        });
     };
 
     /**
-     * Book a paint for the next frame, once.
-     *
-     * @returns {void}
-     */
-    const book = (): void => {
-        if (!frame) {
-            frame = requestAnimationFrame(paint);
-        }
-    };
-
-    /**
-     * Read the heads and where their sections end; offsetTop ignores the transforms, so the shifts do not feed back.
+     * Read the heads and where their sections end; offsetTop ignores the transforms, so the shifts do not feed back. On
+     * the timed path the ranges are written from them at once, against the grid's top on the page and the line.
      *
      * @returns {void}
      */
@@ -155,7 +231,64 @@ export const follow = (grid: HTMLElement, holder: HTMLElement | null): {measure:
                 end: rows ? rows.offsetTop + rows.offsetHeight : top + element.offsetHeight,
             };
         });
-        book();
+        if (!timed) {
+            book();
+            return;
+        }
+        if (!axis) {
+            return;
+        }
+        const scroll = window.scrollY;
+        const box = grid.getBoundingClientRect();
+        const line = lineOf();
+        const found = ranges(box.top + scroll, line, box.height, axis.offsetHeight, spans);
+        placed = {top: box.top + scroll, line: line, axis: found.axis, heads: found.heads};
+        writeRange(axis, found.axis);
+        if (holder) {
+            writeRange(holder, found.axis);
+        }
+        heads.forEach((element, index) => writeRange(element, found.heads[index]));
+        mark(scroll);
+    };
+
+    /**
+     * Paint the heads from the grid's box and the line. On the timed path only the marks, after a new measure when the
+     * grid or the line has moved since the last one (a filter line wrapped above the grid, say).
+     *
+     * @returns {void}
+     */
+    const paint = (): void => {
+        frame = 0;
+        if (!axis) {
+            return;
+        }
+        const box = grid.getBoundingClientRect();
+        const line = lineOf();
+        if (timed) {
+            const scroll = window.scrollY;
+            if (Math.abs(box.top + scroll - placed.top) > 0.5 || Math.abs(line - placed.line) > 0.5) {
+                measure();
+            } else {
+                mark(scroll);
+            }
+            return;
+        }
+        const head = axis.offsetHeight;
+        const shift = stuck(line, box.top, box.height, head);
+        place(axis, shift);
+        holder?.style.setProperty('--dim-cal-trail-stick', `${shift}px`);
+        pushed(line - box.top + head, spans).forEach((one, index) => place(heads[index], one));
+    };
+
+    /**
+     * Book a paint for the next frame, once.
+     *
+     * @returns {void}
+     */
+    const book = (): void => {
+        if (!frame) {
+            frame = requestAnimationFrame(paint);
+        }
     };
 
     document.addEventListener('scroll', book, {capture: true, passive: true});

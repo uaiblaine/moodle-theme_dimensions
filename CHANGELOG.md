@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The Guide's held heads no longer jump while the page scrolls** (2026100678; tier 2: JavaScript and CSS that reach no
+  SQL). A transform written from a scroll listener lands a frame after the browser has scrolled the page, so the axis
+  rode up with the rows and snapped back on every frame of a scroll (measured on the 1,000-course bench: 698 px out of
+  place in the first frame after a wheel turn). Where the browser has scroll-driven animations the stylesheet now moves
+  the axis, its arrows and the category heads on the page's own scroll timeline (`animation-timeline: scroll(root)`),
+  over the ranges `stick.ts` `ranges()` writes when the grid is measured; the listener only draws the held heads'
+  shadow and measures again when the grid has moved on the page. Other browsers keep the painted fallback.
 - **The Guide's time axis and its category heads stay in view while the page scrolls** (2026100677; tier 2: JavaScript
   and CSS that reach no SQL). The axis holds under the navbar (or the window's top while the reading bar has slid the
   navbar away), with the scroller's arrows on it; grouped by category, the head of the category in view holds under the
