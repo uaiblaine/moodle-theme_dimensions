@@ -62,6 +62,26 @@ final class live {
     /** @var int The rooms with no schedule one answer carries, at most. */
     public const UNSCHEDULED_MAX = 50;
 
+    /** @var string The core lock type of a cache key's provider read. */
+    public const LOCK_TYPE = 'theme_dimensions_live';
+
+    /**
+     * @var int Seconds a miss waits for the lock of its key: the holder is reading the same fact, so what it stores is
+     * worth a short wait, and a request must not stall behind a slow provider.
+     */
+    public const LOCK_WAIT = 2;
+
+    /**
+     * @var int[] Module name => the keys one request reads from a provider that costs a network call per key. One
+     * BigBlueButton room in group mode has up to 21 keys and a request asks about up to {@see MAX} rooms, so unbounded
+     * a cold request could make 1,050 calls; 20 keeps one request to one room's worth (a server answers in tens of
+     * milliseconds) and a page of rooms warms across a few polls of a minute each.
+     */
+    public const REMOTE_BUDGET = ['bigbluebuttonbn' => 20];
+
+    /** @var int The cached rows of the unscheduled rooms one request judges at most (a course decided once each). */
+    public const UNSCHEDULED_SCAN = 200;
+
     /** @var string[] Module name => its adapter. */
     public const PROVIDERS = [
         'bigbluebuttonbn' => live\bigbluebuttonbn::class,
@@ -127,7 +147,11 @@ final class live {
             if (!isset($courseof[$cmid])) {
                 continue;
             }
-            $course = $scope->guide_course((int) $courseof[$cmid], $memo);
+            $courseid = (int) $courseof[$cmid];
+            if (!array_key_exists($courseid, $memo['course'] ?? [])) {
+                $memo['course'][$courseid] = $scope->guide_course($courseid, $memo);
+            }
+            $course = $memo['course'][$courseid];
             if (!$course) {
                 continue;
             }
@@ -198,12 +222,19 @@ final class live {
      * and stored with the instant they were read. A key the provider gave no fact for is stored as no evidence, so a
      * provider that cannot answer is not asked again within the minute either.
      *
+     * A miss is read under a core lock of its own key ({@see LOCK_TYPE}), the cache read again once it is held, so many
+     * viewers on any node with the same cold key cost one provider read, not one each; a key whose lock is not obtained
+     * in time is no evidence for this request and is not read. A provider that costs a network call per key
+     * ({@see REMOTE_BUDGET}) is read for at most that many keys per request: the rest are no evidence now and, being
+     * stored nowhere, are read by the next request, so one cold request never fans out to hundreds of calls.
+     *
      * @param array $requests Module => [key => request].
      * @param int $now The instant.
      * @return array Key => fact.
      */
     private static function facts(array $requests, int $now): array {
         $cache = \cache::make('theme_dimensions', 'livestatus');
+        $factory = \core\lock\lock_config::get_lock_factory(self::LOCK_TYPE);
         $facts = [];
         foreach ($requests as $modname => $keyed) {
             $missing = [];
@@ -218,14 +249,46 @@ final class live {
             if (!$missing) {
                 continue;
             }
-            $read = self::provider($modname)->read($missing, $now);
-            $store = [];
-            foreach (array_keys($missing) as $key) {
-                $fact = self::clean($read[$key] ?? null);
-                $facts[$key] = $fact;
-                $store[$key] = $fact + ['at' => $now];
+            $locks = [];
+            try {
+                $toread = [];
+                $budget = self::REMOTE_BUDGET[$modname] ?? null;
+                $timeout = self::LOCK_WAIT;
+                foreach ($missing as $key => $request) {
+                    if ($budget !== null && count($toread) >= $budget) {
+                        $facts[$key] = self::clean(null);
+                        continue;
+                    }
+                    $lock = $factory->get_lock((string) $key, $timeout);
+                    if (!$lock) {
+                        // Somebody else is reading it, or the lock store is down: no evidence, and no waiting again.
+                        $timeout = 0;
+                        $facts[$key] = self::clean(null);
+                        continue;
+                    }
+                    $locks[] = $lock;
+                    $fact = self::fresh($cache->get($key), $now);
+                    if ($fact !== null) {
+                        $facts[$key] = $fact;
+                        continue;
+                    }
+                    $toread[$key] = $request;
+                }
+                if ($toread) {
+                    $read = self::provider($modname)->read($toread, $now);
+                    $store = [];
+                    foreach (array_keys($toread) as $key) {
+                        $fact = self::clean($read[$key] ?? null);
+                        $facts[$key] = $fact;
+                        $store[$key] = $fact + ['at' => $now];
+                    }
+                    $cache->set_many($store);
+                }
+            } finally {
+                foreach ($locks as $lock) {
+                    $lock->release();
+                }
             }
-            $cache->set_many($store);
         }
         return $facts;
     }
@@ -372,33 +435,61 @@ final class live {
             $cache->set(self::UNSCHEDULED_KEY, ['rows' => $rows, 'at' => $now]);
         }
 
+        // Rows are grouped by course so that each course is decided once and its modinfo built once; the scan is cut at
+        // UNSCHEDULED_SCAN rows, so a site with hundreds of occupied rooms costs a bounded request (below it, nothing
+        // is dropped).
+        $bycourse = [];
+        foreach (array_slice(array_values($rows), 0, self::UNSCHEDULED_SCAN) as $row) {
+            $bycourse[(int) ($row['course'] ?? 0)][] = $row;
+        }
         $found = [];
-        foreach ($rows as $row) {
+        foreach ($bycourse as $courseid => $courserows) {
             if (count($found) >= self::UNSCHEDULED_MAX) {
                 break;
             }
-            $course = $scope->guide_course((int) ($row['course'] ?? 0), $memo);
+            if (!array_key_exists($courseid, $memo['course'] ?? [])) {
+                $memo['course'][$courseid] = $scope->guide_course($courseid, $memo);
+            }
+            $course = $memo['course'][$courseid];
             if (!$course) {
                 continue;
             }
-            $cm = get_fast_modinfo($course)->get_instances_of('jitsi')[(int) ($row['instance'] ?? 0)] ?? null;
-            if (!$cm || !$cm->uservisible || !empty($cm->deletioninprogress)) {
-                continue;
+            $instances = get_fast_modinfo($course)->get_instances_of('jitsi');
+            foreach ($courserows as $row) {
+                if (count($found) >= self::UNSCHEDULED_MAX) {
+                    break;
+                }
+                $cm = $instances[(int) ($row['instance'] ?? 0)] ?? null;
+                if (!$cm || !$cm->uservisible || !empty($cm->deletioninprogress)) {
+                    continue;
+                }
+                $found[] = self::room($course, $cm, $row);
             }
-            $context = \core\context\course::instance((int) $course->id);
-            $room = [
-                'cmid' => (int) $cm->id,
-                'courseid' => (int) $course->id,
-                'coursename' => format_string((string) $course->fullname, true, ['context' => $context, 'escape' => false]),
-                'name' => format_string((string) $cm->name, true, ['context' => $cm->context, 'escape' => false]),
-                'url' => (new \core\url('/mod/jitsi/view.php', ['id' => $cm->id]))->out(false),
-                'since' => (int) ($row['since'] ?? 0),
-            ];
-            if (self::may_count($cm)) {
-                $room['count'] = (int) ($row['count'] ?? 0);
-            }
-            $found[] = $room;
         }
         return $found;
+    }
+
+    /**
+     * One unscheduled room as the service returns it.
+     *
+     * @param \stdClass $course The course (its context preloaded).
+     * @param \cm_info $cm The Jitsi course module.
+     * @param array $row The cached row (count, since).
+     * @return array The room.
+     */
+    private static function room(\stdClass $course, \cm_info $cm, array $row): array {
+        $context = \core\context\course::instance((int) $course->id);
+        $room = [
+            'cmid' => (int) $cm->id,
+            'courseid' => (int) $course->id,
+            'coursename' => format_string((string) $course->fullname, true, ['context' => $context, 'escape' => false]),
+            'name' => format_string((string) $cm->name, true, ['context' => $cm->context, 'escape' => false]),
+            'url' => (new \core\url('/mod/jitsi/view.php', ['id' => $cm->id]))->out(false),
+            'since' => (int) ($row['since'] ?? 0),
+        ];
+        if (self::may_count($cm)) {
+            $room['count'] = (int) ($row['count'] ?? 0);
+        }
+        return $room;
     }
 }

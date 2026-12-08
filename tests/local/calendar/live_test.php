@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local\calendar;
 
+use mod_bigbluebuttonbn\local\exceptions\bigbluebutton_exception;
+use mod_bigbluebuttonbn\local\exceptions\server_not_available_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\calendar\live\bigbluebuttonbn;
 use theme_dimensions\local\calendar\live\googlemeet;
@@ -253,24 +255,128 @@ final class live_test extends \advanced_testcase {
     }
 
     /**
-     * BigBlueButton's meeting info maps to a fact of three keys: running with its users and start, or not running with
-     * none; nothing else of the info (its join addresses, its guest password) is kept.
+     * The BigBlueButton server's getMeetingInfo answer maps to a fact of three keys: running with its participants and
+     * start (milliseconds in the answer), or not running with none; nothing else of the answer is kept.
      *
      * @return void
      */
     public function test_bigbluebutton_meeting_info_maps_to_a_fact(): void {
-        $running = (object) [
-            'statusrunning' => true,
-            'totalusercount' => 12,
-            'startedat' => 1700000000.0,
-            'joinurl' => 'https://example.com/join?secret=1',
-            'guestpassword' => 'guest-secret',
+        $running = [
+            'running' => 'true',
+            'participantCount' => '12',
+            'startTime' => '1700000000000',
+            'moderatorPW' => 'moderator-secret',
+            'attendeePW' => 'attendee-secret',
         ];
-        $this->assertSame(['running' => true, 'count' => 12, 'since' => 1700000000], bigbluebuttonbn::fact_of($running));
+        $this->assertSame(['running' => true, 'count' => 12, 'since' => 1700000000], bigbluebuttonbn::fact_of_info($running));
         $this->assertSame(
             ['running' => false, 'count' => 0, 'since' => null],
-            bigbluebuttonbn::fact_of((object) ['statusrunning' => false, 'totalusercount' => 0])
+            bigbluebuttonbn::fact_of_info(['running' => 'false', 'participantCount' => '3'])
         );
+    }
+
+    /**
+     * A failed BigBlueButton read: only the server's own "that meeting does not exist" is evidence that nothing runs;
+     * a server that is unreachable, a checksum refusal and every other failure are no evidence, so they raise no alert.
+     *
+     * @return void
+     */
+    public function test_bigbluebutton_failures_are_evidence_only_when_the_server_says_not_found(): void {
+        $this->assertSame(
+            ['running' => false, 'count' => 0, 'since' => null],
+            bigbluebuttonbn::fact_of_error(new bigbluebutton_exception(bigbluebuttonbn::NOT_FOUND))
+        );
+        $this->assertNull(bigbluebuttonbn::fact_of_error(new bigbluebutton_exception('general_error_no_answer')));
+        $this->assertNull(
+            bigbluebuttonbn::fact_of_error(new server_not_available_exception('general_error_no_answer', 'mod_bigbluebuttonbn'))
+        );
+        $this->assertNull(bigbluebuttonbn::fact_of_error(new \RuntimeException('curl failed')));
+    }
+
+    /**
+     * Course modules' requests for the facts function: one BigBlueButton room asked under many keys.
+     *
+     * @param int $keys How many keys.
+     * @return array Module => [key => request].
+     */
+    private function bigbluebutton_requests(int $keys): array {
+        [$course] = $this->course();
+        $room = self::getDataGenerator()->create_module('bigbluebuttonbn', ['course' => $course->id]);
+        $cm = get_fast_modinfo($course)->get_cm((int) $room->cmid);
+        $requests = [];
+        for ($i = 0; $i < $keys; $i++) {
+            $requests['bigbluebuttonbn_' . $room->id . '_' . $i] = ['cm' => $cm, 'group' => 0, 'start' => 0];
+        }
+        return ['bigbluebuttonbn' => $requests];
+    }
+
+    /**
+     * The live service's facts function, which is private: called as the answer calls it.
+     *
+     * @param array $requests Module => [key => request].
+     * @param int $now The instant.
+     * @return array Key => fact.
+     */
+    private function facts(array $requests, int $now): array {
+        $method = new \ReflectionMethod(live::class, 'facts');
+        return $method->invoke(null, $requests, $now);
+    }
+
+    /**
+     * One request reads at most REMOTE_BUDGET keys from a provider that costs a network call per key: the rest are no
+     * evidence now and are stored nowhere, so the next request reads them.
+     *
+     * @return void
+     */
+    public function test_a_remote_provider_is_read_for_a_bounded_number_of_keys(): void {
+        $now = time();
+        $requests = $this->bigbluebutton_requests(live::REMOTE_BUDGET['bigbluebuttonbn'] + 5);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+
+        $facts = $this->facts($requests, $now);
+        $this->assertCount(count($keys), $facts, 'Every key has an answer.');
+        $stored = array_filter($keys, static fn(string $key): bool => $cache->get($key) !== false);
+        $this->assertCount(live::REMOTE_BUDGET['bigbluebuttonbn'], $stored, 'Only the budget was read.');
+        $beyond = array_slice($keys, live::REMOTE_BUDGET['bigbluebuttonbn']);
+        foreach ($beyond as $key) {
+            $this->assertSame(['running' => null, 'count' => null, 'since' => null], $facts[$key]);
+            $this->assertFalse($cache->get($key), 'Not stored: the next request reads it.');
+        }
+
+        $this->facts($requests, $now);
+        $after = array_filter($keys, static fn(string $key): bool => $cache->get($key) !== false);
+        $this->assertCount(count($keys), $after, 'The control: the keys left over are read by the next request.');
+    }
+
+    /**
+     * A miss is read under the lock of its key: when another process holds it nothing is read and the key is no
+     * evidence; once it is released the key is read and stored.
+     *
+     * @return void
+     */
+    public function test_a_miss_is_read_under_the_lock_of_its_key(): void {
+        global $CFG;
+
+        // The file factory conflicts inside one process, as two processes would on a shared store.
+        $CFG->lock_factory = '\core\lock\file_lock_factory';
+        $now = time();
+        $requests = $this->bigbluebutton_requests(1);
+        $key = array_key_first($requests['bigbluebuttonbn']);
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+
+        $held = \core\lock\lock_config::get_lock_factory(live::LOCK_TYPE)->get_lock($key, 0);
+        $this->assertNotFalse($held, 'The test holds the key.');
+        $facts = $this->facts($requests, $now);
+        $this->assertSame(['running' => null, 'count' => null, 'since' => null], $facts[$key]);
+        $this->assertFalse($cache->get($key), 'The provider was not read.');
+        $held->release();
+
+        $this->facts($requests, $now);
+        $this->assertNotFalse($cache->get($key), 'The control: unlocked, it is read and stored.');
+        $again = \core\lock\lock_config::get_lock_factory(live::LOCK_TYPE)->get_lock($key, 0);
+        $this->assertNotFalse($again, 'The read released its lock.');
+        $again->release();
     }
 
     /**

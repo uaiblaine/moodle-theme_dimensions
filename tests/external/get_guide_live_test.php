@@ -457,4 +457,95 @@ final class get_guide_live_test extends \advanced_testcase {
         \course_modinfo::clear_instance_cache();
         $this->assertSame([], $this->call($student, [])['data']['unscheduled'], 'Hidden.');
     }
+
+    /**
+     * The unscheduled rooms are judged from the cached rows with a bounded scan: of rows that are all refused, the
+     * first UNSCHEDULED_SCAN are judged and no more, so a row past the scan is not listed (the control is the same row
+     * within it).
+     *
+     * @return void
+     */
+    public function test_the_unscheduled_scan_is_bounded(): void {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('jitsi_presence')) {
+            $this->markTestSkipped('mod_jitsi with presence is not installed.');
+        }
+        [$course, , $student] = $this->world();
+        $room = self::getDataGenerator()->create_module('jitsi', ['course' => $course->id, 'timeopen' => 0, 'timeclose' => 0]);
+        $good = ['instance' => (int) $room->id, 'course' => (int) $course->id, 'count' => 1, 'since' => time() - 60];
+        $nobody = ['instance' => 999999, 'course' => 999999, 'count' => 1, 'since' => time() - 60];
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $put = static function (array $rows) use ($cache): void {
+            $cache->set('jitsi_unscheduled', ['rows' => $rows, 'at' => time()]);
+        };
+        $scan = \theme_dimensions\local\calendar\live::UNSCHEDULED_SCAN;
+
+        $put(array_merge(array_fill(0, $scan - 1, $nobody), [$good]));
+        $this->assertCount(1, $this->call($student, [])['data']['unscheduled'], 'The control: the last row of the scan.');
+
+        $put(array_merge(array_fill(0, $scan, $nobody), [$good]));
+        $this->assertSame([], $this->call($student, [])['data']['unscheduled'], 'The row past the scan is not judged.');
+    }
+
+    /**
+     * A Guide holder who is not enrolled reaches a course only through scope::guide_course() reading its row, and a
+     * request decides each course once, whatever the number of its rooms and passes: with three rooms in each of two
+     * courses, asked about and listed unscheduled, the course table is read twice.
+     *
+     * @return void
+     */
+    public function test_a_course_is_decided_once_per_request_for_a_guide_holder(): void {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('jitsi_presence')) {
+            $this->markTestSkipped('mod_jitsi with presence is not installed.');
+        }
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $categorycontext = \core\context\coursecat::instance($category->id);
+        $roleid = $generator->create_role();
+        assign_capability(\theme_dimensions\local\calendar\scope::GUIDE_CAPABILITY, CAP_ALLOW, $roleid, $categorycontext->id, true);
+        assign_capability('moodle/course:view', CAP_ALLOW, $roleid, $categorycontext->id, true);
+        $holder = $generator->create_user();
+        role_assign($roleid, $holder->id, $categorycontext->id);
+
+        $rows = [];
+        $cmids = [];
+        $courses = [];
+        for ($c = 0; $c < 2; $c++) {
+            $course = $generator->create_course(['category' => $category->id]);
+            $courses[] = (int) $course->id;
+            for ($r = 0; $r < 3; $r++) {
+                $room = $generator->create_module('jitsi', ['course' => $course->id, 'timeopen' => 0, 'timeclose' => 0]);
+                $cmids[] = (int) $room->cmid;
+                $rows[] = ['instance' => (int) $room->id, 'course' => (int) $course->id, 'count' => 1, 'since' => time() - 60];
+            }
+        }
+        \cache::make('theme_dimensions', 'livestatus')->set('jitsi_unscheduled', ['rows' => $rows, 'at' => time()]);
+
+        $this->as_viewer($holder);
+        $this->assertFalse(is_enrolled(\core\context\course::instance($courses[0]), $holder), 'Not enrolled.');
+        $reads = static function (callable $run) use ($DB): int {
+            $DB->set_debug(true);
+            ob_start();
+            try {
+                $run();
+            } finally {
+                $output = (string) ob_get_clean();
+                $DB->set_debug(false);
+            }
+            return preg_match_all('/FROM\s+' . preg_quote($DB->get_prefix(), '/') . 'course\s+c\b/', $output);
+        };
+        $answer = null;
+        $count = $reads(function () use (&$answer, $holder, $cmids): void {
+            $answer = $this->call($holder, $cmids);
+        });
+        $this->assertFalse($answer['error'], json_encode($answer['exception'] ?? null));
+        $this->assertCount(6, $answer['data']['unscheduled'], 'Control: the holder reaches every room.');
+        $this->assertCount(6, $answer['data']['items']);
+        $this->assertSame(2, $count, 'One read of the course table per course.');
+    }
 }

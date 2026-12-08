@@ -644,3 +644,23 @@ googlemeet gets the same check.
 
 Permanent BBB rooms; "running past its end"; "live and empty"; conflicts (G4); the Meet API (M2); a Zoom webhook (G5,
 on the owner's word).
+
+### 14.7 Security read 2026-12-08
+
+A read of the G3 diff found three costs and a conflation, fixed in the same stage:
+
+- **Unscheduled rooms**: the cached rows (at most 500) are grouped by course and the scan is cut at
+  `live::UNSCHEDULED_SCAN` (200) rows; each course is decided once per request (`$memo['course']`, shared with the
+  cm pass) and its modinfo built once. Below the cap the answer is the same as before.
+- **Stampede and fan-out**: a cache miss is read under a core lock per key (`theme_dimensions_live`, 2 s wait, 0 for the
+  rest of the batch after one miss), the cache read again once held; a key whose lock is not obtained is no evidence for
+  that request. A provider that costs a network call per key is read for at most `live::REMOTE_BUDGET` keys per request
+  (BigBlueButton: 20, one room's worth against a possible 21 x 50); keys beyond are no evidence now and stored nowhere,
+  so the next poll reads them.
+- **BigBlueButton unreachable read as idle**: core's `meeting::get_meeting_info_for_instance()` returns an empty info
+  for any `bigbluebutton_exception` (a FAILED reply) and caches it, which reads as "not running". The adapter now asks
+  `bigbluebutton_proxy::get_meeting_info()` itself: `running` is read from the answer, only the `notFound` reply is
+  idle, and every other failure (unreachable and checksum refusals throw `server_not_available_exception`, other
+  FAILED replies throw `bigbluebutton_exception`) is no evidence, so no alert.
+- **Decision (owner rule)**: under separate groups the course module's state and `since` are the union of its groups'
+  meetings (live when any runs), while the count stays gated by `moodle/site:accessallgroups`.
