@@ -744,6 +744,33 @@ class behat_theme_dimensions extends behat_base {
     }
 
     /**
+     * Record somebody present in a Jitsi room now, as the room's own page does while a person is in it.
+     *
+     * mod_jitsi writes its presence rows from the browser that joined the meeting, which a scenario cannot do; the row is
+     * written as that page writes it, fresh, with no guest name. A site without mod_jitsi's presence table skips.
+     *
+     * @Given /^somebody is present in the Jitsi room "(?P<name>(?:[^"]|\\")*)"$/
+     * @param string $name The room's name.
+     * @return void
+     * @throws \Moodle\BehatExtension\Exception\SkippedException Where mod_jitsi keeps no presence.
+     */
+    public function somebody_is_present_in_the_jitsi_room(string $name): void {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('jitsi_presence')) {
+            throw new \Moodle\BehatExtension\Exception\SkippedException('mod_jitsi with presence is not installed.');
+        }
+        $jitsiid = (int) $DB->get_field('jitsi', 'id', ['name' => $name], MUST_EXIST);
+        $DB->insert_record('jitsi_presence', (object) [
+            'jitsiid' => $jitsiid,
+            'userid' => 0,
+            'sessionhash' => hash('sha256', $name . microtime()),
+            'timecreated' => time() - 60,
+            'timemodified' => time(),
+        ]);
+    }
+
+    /**
      * Assert that the raw response body of the current page contains a text.
      *
      * A download is not a page: the browser kit driver has no DOM text to search, so the core "I should see" step

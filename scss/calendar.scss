@@ -1772,6 +1772,14 @@ body.dim-calendar {
         margin: 0;
     }
 
+    // The popover's live line in the Guide (EventPopover.tsx, live.ts liveLine()).
+    .dim-cal__poplive {
+        margin: 0;
+        color: var(--dim-ds-text-body, var(--bs-body-color));
+        font-size: .875rem;
+        font-weight: 600;
+    }
+
     .dim-cal__popnote,
     .dim-cal__poploading {
         margin: 0;
@@ -3217,6 +3225,14 @@ body.dim-calendar {
         --dim-cal-guide-hover: var(--dimensions-hover, var(--bs-tertiary-bg));
         --dim-cal-guide-pressed: var(--dimensions-pressed, var(--bs-secondary-bg));
         --dim-cal-guide-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis));
+        // Live status (G3): a room in session reads the danger tone, the "on air" of a programme guide; a session
+        // that should be live and is not reads the warning tone (status-label.md's tone triples).
+        --dim-cal-guide-live: var(--dimensions-danger-ink, var(--bs-danger-text-emphasis, #a52a1a));
+        --dim-cal-guide-live-tint: var(--dimensions-danger-tint, var(--bs-danger-bg-subtle, #f8d7da));
+        --dim-cal-guide-live-edge: var(--dimensions-danger-edge, var(--bs-danger-border-subtle, #f1aeb5));
+        --dim-cal-guide-alert-ink: var(--dimensions-warning-ink, var(--bs-warning-text-emphasis, #664d03));
+        --dim-cal-guide-alert-tint: var(--dimensions-warning-tint, var(--bs-warning-bg-subtle, #fff3cd));
+        --dim-cal-guide-alert-edge: var(--dimensions-warning-edge, var(--bs-warning-border-subtle, #ffe69c));
         display: flex;
         flex: 1 1 auto;
         flex-direction: column;
@@ -3780,6 +3796,109 @@ body.dim-calendar {
         border-style: dashed;
     }
 
+    // A session in progress by its room's own evidence (live.ts merge()): its key's colours filled, and a dot. The
+    // shape carries the state as well as the colour: the dot on a bar, an outer ring on a room's round mark, whose
+    // overflow would clip a dot.
+    .dim-cal__guideitem--live {
+        border-color: var(--dim-cal-edge);
+        background: var(--dim-cal-tint);
+        color: var(--dim-cal-ink);
+    }
+
+    .dim-cal__guidelivemark {
+        flex: none;
+        width: .5rem;
+        height: .5rem;
+        margin-inline-end: .375rem;
+        border-radius: 50%;
+        background: var(--dim-cal-guide-live);
+    }
+
+    .dim-cal__guideitem--room.dim-cal__guideitem--live {
+        box-shadow: 0 0 0 2px var(--dim-cal-guide-surface), 0 0 0 4px var(--dim-cal-guide-live);
+    }
+
+    .dim-cal__guideitem--room .dim-cal__guidelivemark {
+        display: none;
+    }
+
+    // A session whose room should be live and is not, shown only to a holder (live.php alerts()).
+    .dim-cal__guideitem--shouldbelive {
+        border-color: var(--dim-cal-guide-alert-edge);
+        background: var(--dim-cal-guide-alert-tint);
+        color: var(--dim-cal-guide-alert-ink);
+    }
+
+    .dim-cal__guidealertmark {
+        flex: none;
+        margin-inline-end: .375rem;
+        color: var(--dim-cal-guide-alert-ink);
+        font-size: .75rem;
+    }
+
+    .dim-cal__guideitem--room .dim-cal__guidealertmark {
+        margin: 0;
+    }
+
+    .dim-cal__guideitem--room.dim-cal__guideitem--shouldbelive .dim-cal__guideroomicon {
+        display: none;
+    }
+
+    // The "Off schedule" lane: rooms open with no session, in a band of their course's row (or of their own row at the
+    // top), held still at the start of the visible track like a band's title.
+    .dim-cal__guideoff {
+        position: absolute;
+        top: calc(var(--dim-cal-guide-band, 0) * var(--dim-cal-guide-bandh) + 2px);
+        inset-inline: 0;
+        z-index: 2;
+        height: calc(var(--dim-cal-guide-bandh) - 4px);
+        font-size: .75rem;
+    }
+
+    .dim-cal__guideoffinner {
+        position: sticky;
+        inset-inline-start: calc(var(--dim-cal-trail-label) + .5rem);
+        display: inline-flex;
+        align-items: center;
+        gap: .5rem;
+        height: 100%;
+        max-width: 100%;
+    }
+
+    .dim-cal__guideofflabel {
+        color: var(--dim-cal-guide-muted);
+        white-space: nowrap;
+    }
+
+    .dim-cal__guideoffroom {
+        display: inline-flex;
+        align-items: center;
+        height: 100%;
+        padding: 0 .375rem;
+        border: 1px solid var(--dim-cal-guide-live-edge);
+        border-radius: var(--dimensions-radius-xs, 4px);
+        background: var(--dim-cal-guide-live-tint);
+        color: var(--dim-cal-guide-live);
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    // A standalone link changes its edge on hover, never underlines (hover.md).
+    .dim-cal__guideoffroom:hover {
+        border-color: var(--dim-cal-guide-live);
+        color: var(--dim-cal-guide-live);
+    }
+
+    .dim-cal__guideoffroom .dim-cal__guidelivemark {
+        margin-inline-end: .25rem;
+    }
+
+    .dim-cal__guideoffcount {
+        margin-inline-start: .375rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+    }
+
     // The legend under the grid: one sample of each mark, then what it stands for.
     .dim-cal__guidelegend {
         display: flex;
@@ -3841,6 +3960,15 @@ body.dim-calendar {
         background: var(--dim-cal-guide-now);
     }
 
+    .dim-cal__guidelegendmark--live .dim-cal__guidelivemark {
+        margin: 0;
+    }
+
+    .dim-cal__guidelegendmark--alert {
+        color: var(--dim-cal-guide-alert-ink);
+        font-size: .75rem;
+    }
+
     @media (prefers-reduced-motion: no-preference) {
         .dim-cal__chip,
         .dim-cal__daynum,
@@ -3855,6 +3983,22 @@ body.dim-calendar {
         .dim-cal__guideruler,
         .dim-cal__guiderulerpill {
             transition: opacity var(--dim-ds-motion-fast, 150ms) var(--dim-ds-motion-ease, ease);
+        }
+
+        // One slow breath of the live dot; still under reduced motion.
+        .dim-cal__guidelivemark {
+            animation: dim-cal-guide-live 2s ease-in-out infinite;
+        }
+    }
+
+    @keyframes dim-cal-guide-live {
+        0%,
+        100% {
+            opacity: 1;
+        }
+
+        50% {
+            opacity: .35;
         }
     }
 }

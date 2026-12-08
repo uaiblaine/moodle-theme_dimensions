@@ -35,3 +35,6 @@ export const TRAILS_METHOD = 'theme_dimensions_get_calendar_trails';
 
 /** The Guide's room service: one room's access data (classes/external/get_guide_room.php). */
 export const ROOM_METHOD = 'theme_dimensions_get_guide_room';
+
+/** The Guide's live status service (classes/external/get_guide_live.php). */
+export const LIVE_METHOD = 'theme_dimensions_get_guide_live';

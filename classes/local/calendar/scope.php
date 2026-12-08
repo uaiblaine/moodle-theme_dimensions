@@ -131,6 +131,12 @@ final class scope {
     public readonly bool $addedcut;
 
     /**
+     * @var bool Whether {@see guide_course()} may reach past the viewer's own courses: a holder's scope of the Guide's live
+     *   status ({@see for_live()}).
+     */
+    public readonly bool $widens;
+
+    /**
      * Hold the sets; use {@see for_viewer()} or {@see for_guide()}.
      *
      * @param int $viewerid The viewer.
@@ -141,6 +147,7 @@ final class scope {
      * @param array $added The Guide's added courses, keyed by id.
      * @param int $addedtotal How many were eligible.
      * @param bool $addedcut Whether the added courses were cut.
+     * @param bool $widens Whether guide_course() may reach past the own courses.
      */
     private function __construct(
         int $viewerid,
@@ -150,7 +157,8 @@ final class scope {
         int $courseid,
         array $added = [],
         int $addedtotal = 0,
-        bool $addedcut = false
+        bool $addedcut = false,
+        bool $widens = false
     ) {
         $this->viewerid = $viewerid;
         $this->courses = $courses;
@@ -160,6 +168,7 @@ final class scope {
         $this->added = $added;
         $this->addedtotal = $addedtotal;
         $this->addedcut = $addedcut;
+        $this->widens = $widens;
     }
 
     /**
@@ -370,26 +379,106 @@ final class scope {
     }
 
     /**
+     * The scope the Guide's live status is judged in ({@see \theme_dimensions\external\get_guide_live}): the viewer's own
+     * ({@see for_viewer()}, unchanged) for anybody but a holder; for a holder the same, marked so that
+     * {@see guide_course()} also admits a course {@see eligible()} admits, the rule {@see for_guide()} adds courses by.
+     *
+     * No candidate is read: the live service asks about a few course modules, and each one's course is judged alone.
+     *
+     * @param int $categoryid The category to narrow to, 0 for none.
+     * @param bool $recursive Whether the category's whole subtree counts.
+     * @param int $courseid The course to narrow to, 0 for none.
+     * @return self
+     * @throws refusal On a course or category the viewer may not narrow to, as {@see for_guide()}.
+     */
+    public static function for_live(int $categoryid = 0, bool $recursive = true, int $courseid = 0): self {
+        global $USER;
+
+        if (!self::guide_holder()) {
+            return self::for_viewer($categoryid, $recursive, $courseid);
+        }
+        try {
+            $own = self::for_viewer($categoryid, $recursive, $courseid);
+        } catch (refusal $refusal) {
+            if ($courseid === 0 || !($row = self::added_course($courseid))) {
+                throw $refusal;
+            }
+            return new self((int) $USER->id, [], [[], [], [], []], null, $courseid, [$courseid => $row], 1, false, true);
+        }
+        return new self(
+            $own->viewerid,
+            $own->courses,
+            [$own->users, $own->groups, $own->courseids, $own->categories],
+            $own->tree,
+            $own->courseid,
+            [],
+            0,
+            false,
+            true
+        );
+    }
+
+    /**
+     * A course of this scope as the Guide reads it, the one predicate the live service judges a course module's course by:
+     * one of the viewer's calendar courses (after the narrowing), one the Guide added, or, in a holder's scope
+     * ({@see $widens}), a course inside the narrowing that {@see eligible()} admits, read live.
+     *
+     * @param int $courseid The course.
+     * @param array $memo The category answers of this request, by id.
+     * @return \stdClass|null Its row of COURSE_FIELDS (context preloaded for an eligible one), or null when it is not here.
+     */
+    public function guide_course(int $courseid, array &$memo): ?\stdClass {
+        if (isset($this->courses[$courseid])) {
+            return $this->courses[$courseid];
+        }
+        if (isset($this->added[$courseid])) {
+            return $this->added[$courseid];
+        }
+        if (!$this->widens || $courseid === (int) SITEID || ($this->courseid !== 0 && $this->courseid !== $courseid)) {
+            return null;
+        }
+        $row = self::course_row($courseid);
+        if (!$row || ($this->tree !== null && !in_array((int) $row->category, $this->tree, true))) {
+            return null;
+        }
+        return self::eligible($row, $memo) ? $row : null;
+    }
+
+    /**
      * The course a Guide narrowing names when it is not one of the viewer's own, if it may be added.
      *
      * @param int $courseid The course.
      * @return \stdClass|null Its row of COURSE_FIELDS, or null when it does not exist, is the site or is not eligible.
      */
     private static function added_course(int $courseid): ?\stdClass {
-        global $DB;
-
         if ($courseid === (int) SITEID) {
             return null;
         }
+        $row = self::course_row($courseid);
+        if (!$row) {
+            return null;
+        }
+        $memo = [];
+        return self::eligible($row, $memo) ? $row : null;
+    }
+
+    /**
+     * One course's row of COURSE_FIELDS, its context preloaded.
+     *
+     * @param int $courseid The course.
+     * @return \stdClass|null Null when it does not exist.
+     */
+    private static function course_row(int $courseid): ?\stdClass {
+        global $DB;
+
         [$fields, $ctxselect, $ctxjoin, $params] = self::course_columns();
         $params['courseid'] = $courseid;
         $row = $DB->get_record_sql("SELECT {$fields}, {$ctxselect} FROM {course} c {$ctxjoin} WHERE c.id = :courseid", $params);
         if (!$row) {
             return null;
         }
-        $memo = [];
         \context_helper::preload_from_record($row);
-        return self::eligible($row, $memo) ? $row : null;
+        return $row;
     }
 
     /**

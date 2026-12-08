@@ -1,0 +1,404 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Theme Dimensions - The Guide's live status: what the providers report of the sessions on now
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local\calendar;
+
+/**
+ * The Guide's live status (docs/calendar/channels/STUDY.md, section 14): for some course modules a viewer may see, what
+ * their provider reports now, and the occupied Jitsi rooms with no schedule. "Live" comes from a provider's evidence
+ * alone, never from the clock.
+ *
+ * Who may see what is decided here, per request, and never stored:
+ *
+ * - a course module is answered only when its course is in the viewer's Guide scope ({@see scope::guide_course()}),
+ *   it is cm_info::uservisible and its module is a provider ({@see PROVIDERS}); every other is left out, alike;
+ * - the count goes only to a holder of moodle/course:viewparticipants in the course and, under separate groups, of
+ *   moodle/site:accessallgroups in the activity ({@see may_count()});
+ * - the alert ("should be live and is not") goes only to a holder of the Guide's capability in the course, for a session
+ *   of a known end at most rooms::SESSION_MAX long, begun at least {@see ALERT_AFTER} seconds ago, whose provider gives
+ *   evidence that nothing runs ({@see alerts()}).
+ *
+ * What is shared is the providers' facts alone, in the `livestatus` application cache (shared by every node: Redis on a
+ * cluster), keyed by provider, instance and group, each stamped with the instant it was read; an entry is fresh for
+ * {@see FRESH} seconds by that stamp, so any number of viewers on any node cost one read per meeting per minute. The
+ * schedule a fact is judged against is read from the server's own data ({@see live\provider::spans()}): the client
+ * posts course module ids, never a span.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class live {
+    /** @var int The course modules one request asks about, at most: one more is refused before anything is read. */
+    public const MAX = 50;
+
+    /** @var int Seconds a provider's fact stays fresh in the shared cache, by its own stamp. */
+    public const FRESH = 60;
+
+    /** @var int Seconds after a session's start before nothing running is an alert. */
+    public const ALERT_AFTER = 600;
+
+    /** @var int The rooms with no schedule one answer carries, at most. */
+    public const UNSCHEDULED_MAX = 50;
+
+    /** @var string[] Module name => its adapter. */
+    public const PROVIDERS = [
+        'bigbluebuttonbn' => live\bigbluebuttonbn::class,
+        'jitsi' => live\jitsi::class,
+        'googlemeet' => live\googlemeet::class,
+        'quiz' => live\quiz::class,
+    ];
+
+    /** @var string The cache key of the site's occupied rooms with no schedule (facts only, judged per request). */
+    private const UNSCHEDULED_KEY = 'jitsi_unscheduled';
+
+    /**
+     * The adapter of a module, when it is a provider readable on this site.
+     *
+     * @param string $modname The module.
+     * @return live\provider|null
+     */
+    public static function provider(string $modname): ?live\provider {
+        if (!isset(self::PROVIDERS[$modname])) {
+            return null;
+        }
+        $class = self::PROVIDERS[$modname];
+        $provider = new $class();
+        return $provider->readable() ? $provider : null;
+    }
+
+    /**
+     * The answer of the live service for a viewer's scope.
+     *
+     * @param scope $scope The viewer's Guide scope ({@see scope::for_live()}).
+     * @param int[] $cmids The course modules asked about, at most {@see MAX}.
+     * @param int $now The instant.
+     * @return array ['items' => ..., 'unscheduled' => ..., 'now' => int], {@see \theme_dimensions\external\get_guide_live}.
+     */
+    public static function answer(scope $scope, array $cmids, int $now): array {
+        $memo = [];
+        return [
+            'items' => self::items($scope, $cmids, $now, $memo),
+            'unscheduled' => self::unscheduled($scope, $now, $memo),
+            'now' => $now,
+        ];
+    }
+
+    /**
+     * The course modules the viewer may be answered about, in the order asked: in the scope, visible to them, of a provider.
+     *
+     * @param scope $scope The scope.
+     * @param int[] $cmids The course modules.
+     * @param array $memo The scope's category answers of this request.
+     * @return \cm_info[] Keyed by id.
+     */
+    private static function visible(scope $scope, array $cmids, array &$memo): array {
+        global $DB;
+
+        $cmids = array_values(array_unique(array_filter(array_map('intval', $cmids), static fn(int $id): bool => $id > 0)));
+        if (!$cmids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($cmids, SQL_PARAMS_NAMED, 'livecm');
+        $courseof = $DB->get_records_select_menu('course_modules', "id {$insql}", $params, '', 'id, course');
+        $cms = [];
+        foreach ($cmids as $cmid) {
+            if (!isset($courseof[$cmid])) {
+                continue;
+            }
+            $course = $scope->guide_course((int) $courseof[$cmid], $memo);
+            if (!$course) {
+                continue;
+            }
+            $cm = get_fast_modinfo($course)->cms[$cmid] ?? null;
+            if (!$cm || !$cm->uservisible || !empty($cm->deletioninprogress) || !self::provider((string) $cm->modname)) {
+                continue;
+            }
+            $cms[$cmid] = $cm;
+        }
+        return $cms;
+    }
+
+    /**
+     * Each course module's state as its provider reports it, with what this viewer may be told of it.
+     *
+     * @param scope $scope The scope.
+     * @param int[] $cmids The course modules.
+     * @param int $now The instant.
+     * @param array $memo The scope's category answers of this request.
+     * @return array Items, key for key the service's.
+     */
+    private static function items(scope $scope, array $cmids, int $now, array &$memo): array {
+        $cms = self::visible($scope, $cmids, $memo);
+        $bymodule = [];
+        foreach ($cms as $cmid => $cm) {
+            $bymodule[(string) $cm->modname][$cmid] = $cm;
+        }
+        $spans = [];
+        $requests = [];
+        $keysof = [];
+        foreach ($bymodule as $modname => $modcms) {
+            $provider = self::provider($modname);
+            $spans += $provider->spans($modcms, $now);
+            foreach ($modcms as $cmid => $cm) {
+                $keys = isset($spans[$cmid]) ? $provider->keys($cm) : null;
+                if ($keys === null) {
+                    continue;
+                }
+                $keysof[$cmid] = array_keys($keys);
+                foreach ($keys as $key => $group) {
+                    $requests[$modname][$key] = ['cm' => $cm, 'group' => (int) $group, 'start' => $spans[$cmid][0]];
+                }
+            }
+        }
+        $facts = self::facts($requests, $now);
+
+        $items = [];
+        foreach ($cms as $cmid => $cm) {
+            $provider = self::provider((string) $cm->modname);
+            $fact = isset($keysof[$cmid]) ? self::combine($keysof[$cmid], $facts) : null;
+            $item = ['cmid' => $cmid, 'state' => self::state($fact), 'evidence' => $provider->evidence()];
+            if ($fact !== null && $fact['running'] === true && $fact['since'] !== null) {
+                $item['since'] = $fact['since'];
+            }
+            if ($fact !== null && $fact['count'] !== null && self::may_count($cm)) {
+                $item['count'] = $fact['count'];
+            }
+            if ($fact !== null && self::alerts($cm, $provider, $spans[$cmid], $fact, $now)) {
+                $item['alert'] = true;
+            }
+            $items[] = $item;
+        }
+        return $items;
+    }
+
+    /**
+     * The facts of some keys, from the shared cache when fresh, else read from their provider in one batch per provider
+     * and stored with the instant they were read. A key the provider gave no fact for is stored as no evidence, so a
+     * provider that cannot answer is not asked again within the minute either.
+     *
+     * @param array $requests Module => [key => request].
+     * @param int $now The instant.
+     * @return array Key => fact.
+     */
+    private static function facts(array $requests, int $now): array {
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $facts = [];
+        foreach ($requests as $modname => $keyed) {
+            $missing = [];
+            foreach ($cache->get_many(array_keys($keyed)) as $key => $stored) {
+                $fact = self::fresh($stored, $now);
+                if ($fact === null) {
+                    $missing[$key] = $keyed[$key];
+                } else {
+                    $facts[$key] = $fact;
+                }
+            }
+            if (!$missing) {
+                continue;
+            }
+            $read = self::provider($modname)->read($missing, $now);
+            $store = [];
+            foreach (array_keys($missing) as $key) {
+                $fact = self::clean($read[$key] ?? null);
+                $facts[$key] = $fact;
+                $store[$key] = $fact + ['at' => $now];
+            }
+            $cache->set_many($store);
+        }
+        return $facts;
+    }
+
+    /**
+     * A stored fact while it is fresh by its own stamp, else null.
+     *
+     * @param mixed $stored What the cache held.
+     * @param int $now The instant.
+     * @return array|null The fact.
+     */
+    private static function fresh($stored, int $now): ?array {
+        if (!is_array($stored) || !isset($stored['at']) || !is_int($stored['at'])) {
+            return null;
+        }
+        $age = $now - $stored['at'];
+        if ($age >= self::FRESH || $age <= -self::FRESH) {
+            return null;
+        }
+        return self::clean($stored);
+    }
+
+    /**
+     * A fact with its three keys and their types, whatever was given: anything else reads as no evidence.
+     *
+     * @param mixed $fact The fact.
+     * @return array
+     */
+    private static function clean($fact): array {
+        $fact = is_array($fact) ? $fact : [];
+        return [
+            'running' => isset($fact['running']) && is_bool($fact['running']) ? $fact['running'] : null,
+            'count' => isset($fact['count']) && is_int($fact['count']) ? $fact['count'] : null,
+            'since' => isset($fact['since']) && is_int($fact['since']) ? $fact['since'] : null,
+        ];
+    }
+
+    /**
+     * One course module's fact from its keys' (a room in group mode has one per group): running when one runs, not
+     * running when every one says so, else unknown; the counts summed, the earliest start.
+     *
+     * @param string[] $keys The keys.
+     * @param array $facts Key => fact.
+     * @return array The fact.
+     */
+    private static function combine(array $keys, array $facts): array {
+        $running = [];
+        $counts = [];
+        $since = [];
+        foreach ($keys as $key) {
+            $fact = $facts[$key] ?? self::clean(null);
+            $running[] = $fact['running'];
+            if ($fact['count'] !== null) {
+                $counts[] = $fact['count'];
+            }
+            if ($fact['since'] !== null) {
+                $since[] = $fact['since'];
+            }
+        }
+        $state = null;
+        if (in_array(true, $running, true)) {
+            $state = true;
+        } else if (!in_array(null, $running, true)) {
+            $state = false;
+        }
+        return [
+            'running' => $state,
+            'count' => $counts ? array_sum($counts) : null,
+            'since' => $since ? min($since) : null,
+        ];
+    }
+
+    /**
+     * The state a fact says: live, idle (evidence that nothing runs) or unknown.
+     *
+     * @param array|null $fact The fact, null when none was asked.
+     * @return string
+     */
+    private static function state(?array $fact): string {
+        if ($fact === null || $fact['running'] === null) {
+            return 'unknown';
+        }
+        return $fact['running'] ? 'live' : 'idle';
+    }
+
+    /**
+     * Whether the viewer may be told how many: moodle/course:viewparticipants in the course and, when the activity runs
+     * in separate groups, moodle/site:accessallgroups in it (the count spans every group).
+     *
+     * @param \cm_info $cm The course module.
+     * @return bool
+     */
+    public static function may_count(\cm_info $cm): bool {
+        if (!has_capability('moodle/course:viewparticipants', \core\context\course::instance((int) $cm->course))) {
+            return false;
+        }
+        return (int) $cm->effectivegroupmode !== SEPARATEGROUPS || has_capability('moodle/site:accessallgroups', $cm->context);
+    }
+
+    /**
+     * Whether a course module is "should be live and is not" for this viewer: a holder of the Guide's capability in the
+     * course; a provider whose silence is a failure; a session with a known end, at most rooms::SESSION_MAX long, begun
+     * at least ALERT_AFTER ago and not over; and evidence that nothing runs.
+     *
+     * @param \cm_info $cm The course module.
+     * @param live\provider $provider Its provider.
+     * @param array $span [start, end] of its span touching now.
+     * @param array $fact Its fact.
+     * @param int $now The instant.
+     * @return bool
+     */
+    private static function alerts(\cm_info $cm, live\provider $provider, array $span, array $fact, int $now): bool {
+        [$start, $end] = $span;
+        if ($fact['running'] !== false || !$provider->alerts()) {
+            return false;
+        }
+        if ($end <= $start || $end - $start > rooms::SESSION_MAX || $now - $start < self::ALERT_AFTER || $now >= $end) {
+            return false;
+        }
+        return has_capability(scope::GUIDE_CAPABILITY, \core\context\course::instance((int) $cm->course));
+    }
+
+    /**
+     * The occupied Jitsi rooms with no schedule the viewer may see: the site's list of facts (shared, fresh for FRESH
+     * seconds by its stamp), each row judged for this viewer by the scope and cm_info::uservisible.
+     *
+     * @param scope $scope The scope.
+     * @param int $now The instant.
+     * @param array $memo The scope's category answers of this request.
+     * @return array Rooms, key for key the service's.
+     */
+    private static function unscheduled(scope $scope, int $now, array &$memo): array {
+        $provider = self::provider('jitsi');
+        if (!$provider instanceof live\jitsi) {
+            return [];
+        }
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $stored = $cache->get(self::UNSCHEDULED_KEY);
+        $age = is_array($stored) && isset($stored['at']) && is_int($stored['at']) ? $now - $stored['at'] : null;
+        if ($age !== null && $age < self::FRESH && $age > -self::FRESH && is_array($stored['rows'] ?? null)) {
+            $rows = $stored['rows'];
+        } else {
+            $rows = $provider->unscheduled($now);
+            $cache->set(self::UNSCHEDULED_KEY, ['rows' => $rows, 'at' => $now]);
+        }
+
+        $found = [];
+        foreach ($rows as $row) {
+            if (count($found) >= self::UNSCHEDULED_MAX) {
+                break;
+            }
+            $course = $scope->guide_course((int) ($row['course'] ?? 0), $memo);
+            if (!$course) {
+                continue;
+            }
+            $cm = get_fast_modinfo($course)->get_instances_of('jitsi')[(int) ($row['instance'] ?? 0)] ?? null;
+            if (!$cm || !$cm->uservisible || !empty($cm->deletioninprogress)) {
+                continue;
+            }
+            $context = \core\context\course::instance((int) $course->id);
+            $room = [
+                'cmid' => (int) $cm->id,
+                'courseid' => (int) $course->id,
+                'coursename' => format_string((string) $course->fullname, true, ['context' => $context, 'escape' => false]),
+                'name' => format_string((string) $cm->name, true, ['context' => $cm->context, 'escape' => false]),
+                'url' => (new \core\url('/mod/jitsi/view.php', ['id' => $cm->id]))->out(false),
+                'since' => (int) ($row['since'] ?? 0),
+            ];
+            if (self::may_count($cm)) {
+                $room['count'] = (int) ($row['count'] ?? 0);
+            }
+            $found[] = $room;
+        }
+        return $found;
+    }
+}

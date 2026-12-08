@@ -129,4 +129,24 @@ final class rooms {
         $span = $end - $start;
         return $end > 0 && $span > 0 && $span <= self::SESSION_MAX ? $span : 0;
     }
+
+    /**
+     * A room module's windows that are open now: opened, and not closed (no closing reads as no known end).
+     *
+     * @param string $modname The room module ({@see MODULES}).
+     * @param \cm_info[] $cms The course modules.
+     * @param int $now The instant.
+     * @return array Cmid => [start, end].
+     */
+    public static function open_now(string $modname, array $cms, int $now): array {
+        $windows = self::windows($modname, array_map(static fn(\cm_info $cm): int => (int) $cm->instance, $cms));
+        $spans = [];
+        foreach ($cms as $cm) {
+            [$open, $close] = $windows[(int) $cm->instance] ?? [0, 0];
+            if ($open > 0 && $open <= $now && ($close === 0 || $now < $close)) {
+                $spans[(int) $cm->id] = [$open, $close];
+            }
+        }
+        return $spans;
+    }
 }

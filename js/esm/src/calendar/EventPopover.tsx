@@ -38,6 +38,7 @@
  *   the course's contacts, and "Open" becomes "Join the room" on the room's own page. The latest opening wins, as the
  *   description's, under the Pending token theme_dimensions/calendar:guideroom; a refusal draws nothing. Every value
  *   is drawn as text. The visitor's page hands no `room`.
+ * - On the Guide, `live` is the line the live status says of the item (live.ts liveLine()), drawn as text when not empty.
  * - An event course (source `course`) opens with its cover: the course's image, an <img> with an empty alt (never a
  *   url in a style), else its category's branding pair (look.ts coverStyle()), else its key's colours, and a date tile
  *   (the month's abbreviation and the day), hidden from the screen reader, which reads the date in the facts.
@@ -98,6 +99,7 @@ type EventPopoverProps = {
     models: Option[],
     describe: ((id: number) => Promise<string>) | null,
     room?: ((item: Item) => Promise<Room | null>) | null,
+    live?: string,
     plain: string,
     actions?: ReactNode,
     onClose: (refocus: boolean) => void,
@@ -389,7 +391,7 @@ const PopActions = ({item, course, look, models, room = null, actions}: PopActio
  * @returns {object} The dialogue.
  */
 const EventPopover = (props: EventPopoverProps) => {
-    const {look, entry, overlaps, opener, sheet, modalities, models, describe, room, plain, actions, onClose} = props;
+    const {look, entry, overlaps, opener, sheet, modalities, models, describe, room, live, plain, actions, onClose} = props;
     const {item} = entry;
     const dialog = useRef<HTMLDivElement | null>(null);
     const heading = useRef<HTMLHeadingElement | null>(null);
@@ -582,6 +584,7 @@ const EventPopover = (props: EventPopoverProps) => {
                     {fill(look.strings.calendar_overlaps, overlaps.map((other) => other.item.name).join(', '))}
                 </p>
             ) : null}
+            {live ? <p className="dim-cal__poplive" data-region="dim-cal-poplive">{live}</p> : null}
             {asks ? <RoomFacts room={access} look={look} /> : null}
             {text === null ? <p className="dim-cal__poploading">{look.strings.calendar_descriptionloading}</p> : null}
             {plain !== '' ? (

@@ -792,7 +792,12 @@ updated (a move included) or deleted. The public calendar keeps what it shows vi
 public categories' events and the public event courses, per window and language, the same for everybody) under a
 revision token per half kept in the cache `publiccalendarrev`; nothing of a visitor is in either. The course
 competencies page keeps its class figures in the cache `coursecompetencyclass` (counts per competency per course, no
-user id) under revisions kept in `coursecompetencyrev`.
+user id) under revisions kept in `coursecompetencyrev`. The calendar's Guide keeps what the meeting, room and quiz
+services last reported (running or not, a count, a start: a BigBlueButton meeting's, a Jitsi room's browsers present,
+the people who entered a Google Meet session, a quiz's attempts in progress) in the cache `livestatus`, stamped with the
+instant it was read and read again after a minute; no user id or name is in it, and who may see a count is decided on
+every request. To know who entered a Google Meet session it reads the standard log store's `room_entered` rows, and
+nothing when that store is off.
 
 The theme also stores seven user preferences: the focus mode reading width, the category view
 (cards or list), how a person left each of their most recent category pages (organisation, view
@@ -873,7 +878,10 @@ The theme declares one capability of its own:
   category `local_unlistedcourses` withholds from the holder stays out. The Guide shows the first 100 such courses of
   the day, in category and course order, and offers "Load all" up to 1,000. Group events, overrides and personal
   events of those courses are never shown, the month, week and day views, the calendar blocks and the iCal feed are
-  unchanged, and nobody gets the capability through the guest account.
+  unchanged, and nobody gets the capability through the guest account. In a course where they hold it, the Guide also
+  tells them when a session began at least 10 minutes ago and its service reports nothing running ("Should be live").
+  How many people are in a live session is shown only to whoever may see the course's participants
+  (`moodle/course:viewparticipants`, and `moodle/site:accessallgroups` for an activity in separate groups).
 
 Its settings page is guarded by Boost Union's `theme/boost_union:configure`; the category appearance editor asks for
 core's `moodle/category:manage` in the category, and every other page and web service of the theme asks core's own
