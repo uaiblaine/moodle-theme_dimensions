@@ -135,8 +135,8 @@ final class get_guide_live_test extends \advanced_testcase {
         $DB->insert_record('quiz_attempts', (object) [
             'quiz' => $quizid,
             'userid' => $userid,
-            'attempt' => 1,
-            'uniqueid' => ++$unique,
+            'attempt' => ++$unique - 900000,
+            'uniqueid' => $unique,
             'layout' => '',
             'state' => $state,
             'preview' => $preview,
@@ -212,8 +212,23 @@ final class get_guide_live_test extends \advanced_testcase {
         $many = array_merge([(int) $quiz->cmid], range(1000001, 1000000 + live::MAX));
 
         $this->assertCount(live::MAX + 1, $many);
+        // The external route answers servicerequireslogin to nobody before execute() runs, so the cap is read by
+        // calling execute() itself: it refuses the shape before require_login(), and says nothing about the site.
         $this->setUser(null);
-        $this->assert_refused($this->call(null, $many), 'fifty-one, nobody logged in');
+        try {
+            get_guide_live::execute($many);
+            $this->fail('Fifty-one, nobody logged in: not refused.');
+        } catch (\theme_dimensions\local\calendar\refusal $refusal) {
+            $this->assertSame(self::REFUSAL, $refusal->errorcode, 'fifty-one, nobody logged in');
+        }
+        try {
+            get_guide_live::execute(array_slice($many, 0, live::MAX));
+            $this->fail('The control: fifty, nobody logged in, is refused by the login instead.');
+        } catch (\theme_dimensions\local\calendar\refusal $refusal) {
+            $this->fail('The control: fifty is not refused by the cap.');
+        } catch (\moodle_exception $e) {
+            $this->assertNotSame(self::REFUSAL, $e->errorcode, 'The control: require_login() refuses fifty.');
+        }
         $this->assert_refused($this->call($student, $many), 'fifty-one, the student');
         $fifty = array_slice($many, 0, live::MAX);
         $this->assertArrayHasKey((int) $quiz->cmid, $this->items($this->call($student, $fifty)), 'The control: fifty.');
@@ -528,7 +543,7 @@ final class get_guide_live_test extends \advanced_testcase {
 
         $this->as_viewer($holder);
         $this->assertFalse(is_enrolled(\core\context\course::instance($courses[0]), $holder), 'Not enrolled.');
-        $reads = static function (callable $run) use ($DB): int {
+        $reads = static function (callable $run) use ($DB): array {
             $DB->set_debug(true);
             ob_start();
             try {
@@ -537,7 +552,10 @@ final class get_guide_live_test extends \advanced_testcase {
                 $output = (string) ob_get_clean();
                 $DB->set_debug(false);
             }
-            return preg_match_all('/FROM\s+' . preg_quote($DB->get_prefix(), '/') . 'course\s+c\b/', $output);
+            // The statement of scope::course_row() alone: the course table by its alias c, read for one id.
+            $pattern = '/FROM\s+' . preg_quote($DB->get_prefix(), '/') . 'course\s+c\b(?:(?!<hr).)*?WHERE\s+c\.id\s*=/s';
+            preg_match_all($pattern, $output, $found);
+            return $found[0];
         };
         $answer = null;
         $count = $reads(function () use (&$answer, $holder, $cmids): void {
@@ -546,6 +564,6 @@ final class get_guide_live_test extends \advanced_testcase {
         $this->assertFalse($answer['error'], json_encode($answer['exception'] ?? null));
         $this->assertCount(6, $answer['data']['unscheduled'], 'Control: the holder reaches every room.');
         $this->assertCount(6, $answer['data']['items']);
-        $this->assertSame(2, $count, 'One read of the course table per course.');
+        $this->assertCount(2, $count, 'One read of the course table per course: ' . implode(' | ', $count));
     }
 }

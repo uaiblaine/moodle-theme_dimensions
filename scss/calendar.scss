@@ -3227,12 +3227,12 @@ body.dim-calendar {
         --dim-cal-guide-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis));
         // Live status (G3): a room in session reads the danger tone, the "on air" of a programme guide; a session
         // that should be live and is not reads the warning tone (status-label.md's tone triples).
-        --dim-cal-guide-live: var(--dimensions-danger-ink, var(--bs-danger-text-emphasis, #a52a1a));
-        --dim-cal-guide-live-tint: var(--dimensions-danger-tint, var(--bs-danger-bg-subtle, #f8d7da));
-        --dim-cal-guide-live-edge: var(--dimensions-danger-edge, var(--bs-danger-border-subtle, #f1aeb5));
-        --dim-cal-guide-alert-ink: var(--dimensions-warning-ink, var(--bs-warning-text-emphasis, #664d03));
-        --dim-cal-guide-alert-tint: var(--dimensions-warning-tint, var(--bs-warning-bg-subtle, #fff3cd));
-        --dim-cal-guide-alert-edge: var(--dimensions-warning-edge, var(--bs-warning-border-subtle, #ffe69c));
+        --dim-cal-guide-live: var(--dimensions-danger-ink, var(--bs-danger-text-emphasis));
+        --dim-cal-guide-live-tint: var(--dimensions-danger-tint, var(--bs-danger-bg-subtle));
+        --dim-cal-guide-live-edge: var(--dimensions-danger-edge, var(--bs-danger-border-subtle));
+        --dim-cal-guide-alert-ink: var(--dimensions-warning-ink, var(--bs-warning-text-emphasis));
+        --dim-cal-guide-alert-tint: var(--dimensions-warning-tint, var(--bs-warning-bg-subtle));
+        --dim-cal-guide-alert-edge: var(--dimensions-warning-edge, var(--bs-warning-border-subtle));
         display: flex;
         flex: 1 1 auto;
         flex-direction: column;
@@ -3985,9 +3985,9 @@ body.dim-calendar {
             transition: opacity var(--dim-ds-motion-fast, 150ms) var(--dim-ds-motion-ease, ease);
         }
 
-        // One slow breath of the live dot; still under reduced motion.
+        // One pulse when a live dot appears, on the motion scale; still under reduced motion.
         .dim-cal__guidelivemark {
-            animation: dim-cal-guide-live 2s ease-in-out infinite;
+            animation: dim-cal-guide-live var(--dim-ds-motion-base, 250ms) ease-out 1;
         }
     }
 
