@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The reader of the Trails view's programs** (2026100683; tier 3: SQL over tool_muprog's tables, nothing calls it yet). `local\programs`
+  reads the current user's tool_muprog allocations as trail rows: the steps the showcase would list to them, the
+  program's and each step's state, why a step is locked, its dates and the dependency a line cannot draw; at most 20
+  programs of 60 steps, in statements that do not grow with either. tool_muprog stays optional. No page, web service
+  or client shows it yet.
 - **An Event type filter, and the events coloured by type** (2026100682; tier 3: the range service, the remembered state
   and the Guide's course statement change). Every event has a type derived from its activity, with nothing new stored:
   **Videoconference** (BigBlueButton, Google Meet, Zoom, Jitsi), **Assessment** (quiz, assignment), **Attendance** and
