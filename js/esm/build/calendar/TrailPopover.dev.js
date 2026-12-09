@@ -1,6 +1,6 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-import { jsxDEV } from "react/jsx-dev-runtime";
+import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 /**
  * A step's popover in the Trilhas view, drawn as the course card's dialog: its course's cover, its category over its
  * name, its dates as the meta line, "Course 3 of 5 · trail" in the plugin's slot, its state and core's availability
@@ -20,7 +20,12 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *   an image; the popover keeps a top edge in the category's colour.
  * - A completed step: the state pill is the green seal, the cover gets a green base, and the main action reads "Review"
  *   instead of "Open course". There is no progress bar: the service carries no percentage per step.
- * - The buttons are the calendar's own: "View trail" btn-secondary, the main action btn-primary.
+ * - The buttons are the calendar's own: "View trail" (a program's "View program") btn-secondary, the main action
+ *   btn-primary, drawn only for a step with a page: a program's attendance or credits step has none.
+ * - A program's step says its place as "Step 3 of 7 · program" with the program's icon, its set and the set's rule, why
+ *   it is locked (the server's sentence), a completion recorded that counts later, and the program's due date. A step
+ *   that is no course says so in place of the dates and of the course's name. A course held by another row of the view
+ *   says where else it is ("Also in", D9), read from the rows held ({@see alsoIn()}).
  *
  * @module     theme_dimensions/calendar/TrailPopover
  * @copyright  2026 Anderson Blaine
@@ -36,9 +41,37 @@ const TITLE = "dim-cal-trailpop-title";
 const DAY = { day: "numeric", month: "long", year: "numeric" };
 const TrailIcon = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("i", { className: "fa fa-route dim-cal__trailicon", "aria-hidden": "true" }, void 0, false, {
   fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-  lineNumber: 78,
+  lineNumber: 84,
   columnNumber: 5
 }), "TrailIcon");
+const ProgramIcon = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("i", { className: "fa fa-cubes dim-cal__trailicon", "aria-hidden": "true" }, void 0, false, {
+  fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+  lineNumber: 93,
+  columnNumber: 5
+}), "ProgramIcon");
+const KindIcon = /* @__PURE__ */ __name(({ kind }) => kind === "program" ? /* @__PURE__ */ jsxDEV(ProgramIcon, {}, void 0, false, {
+  fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+  lineNumber: 102,
+  columnNumber: 82
+}) : /* @__PURE__ */ jsxDEV(TrailIcon, {}, void 0, false, {
+  fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+  lineNumber: 102,
+  columnNumber: 100
+}), "KindIcon");
+const typeLabel = /* @__PURE__ */ __name((strings, type, long = false) => {
+  if (type === "attendance") {
+    return long ? strings.calendar_programattendancerecord : strings.calendar_programattendance;
+  }
+  if (type === "credits") {
+    return long ? strings.calendar_programcreditsrecord : strings.calendar_programcredits;
+  }
+  return "";
+}, "typeLabel");
+const positionOf = /* @__PURE__ */ __name((strings, trail, step) => fill(trail.kind === "program" ? strings.calendar_programposition : strings.calendar_trailposition, {
+  position: step.position,
+  count: trail.steps.length,
+  trail: trail.name
+}), "positionOf");
 const stateLabel = /* @__PURE__ */ __name((strings, state) => {
   switch (state) {
     case "done":
@@ -51,6 +84,10 @@ const stateLabel = /* @__PURE__ */ __name((strings, state) => {
       return strings.landing_trail_state_locked;
     case "upcoming":
       return strings.landing_trail_state_upcoming;
+    case "notrequired":
+      return strings.landing_trail_state_notrequired;
+    case "closed":
+      return strings.landing_trail_state_closed;
     default:
       return "";
   }
@@ -74,6 +111,12 @@ const stateLine = /* @__PURE__ */ __name((step, look, now) => {
   return stateLabel(look.strings, step.state);
 }, "stateLine");
 const mainLabel = /* @__PURE__ */ __name((step, strings) => step.state === "done" ? strings.category_cta_review : strings.calendar_trailcourse, "mainLabel");
+const sourceOf = /* @__PURE__ */ __name((step, undated, strings) => {
+  if (undated) {
+    return strings.calendar_programnodates;
+  }
+  return step.expected ? strings.calendar_trailexpected : strings.calendar_trailcoursedates;
+}, "sourceOf");
 const placed = /* @__PURE__ */ __name((at, covers, step, look) => {
   const style = covers ? {} : { ...categoryCover(step.categoryid, look) };
   if (at) {
@@ -93,16 +136,76 @@ const StatePill = /* @__PURE__ */ __name(({ step, state }) => {
   return /* @__PURE__ */ jsxDEV("p", { className: `dim-cal__trailstate${tone}` + (done ? " dim-cal__trailseal" : ""), "data-region": "dim-cal-trailstate", children: [
     done ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check", "aria-hidden": "true" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-      lineNumber: 212,
+      lineNumber: 289,
       columnNumber: 21
     }) : null,
     state
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-    lineNumber: 211,
+    lineNumber: 288,
     columnNumber: 9
   });
 }, "StatePill");
+const SetLine = /* @__PURE__ */ __name(({ trail, step, strings }) => {
+  const group = trail.groups.find((one) => one.key === step.group);
+  if (!group) {
+    return null;
+  }
+  return /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__popquiet", "data-region": "dim-cal-trailgroup", children: group.rule !== "" ? fill(strings.landing_trail_whenjoin, { a: group.label, b: group.rule }) : group.label }, void 0, false, {
+    fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+    lineNumber: 307,
+    columnNumber: 9
+  });
+}, "SetLine");
+const ProgramDays = /* @__PURE__ */ __name(({ trail, step, look }) => {
+  const day = /* @__PURE__ */ __name((timestamp) => say(look.zone.day(timestamp), DAY, look.language), "day");
+  return /* @__PURE__ */ jsxDEV(Fragment, { children: [
+    step.pending > 0 && step.state !== "done" ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__popquiet", "data-region": "dim-cal-trailpending", children: fill(look.strings.calendar_programpending, day(step.pending)) }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+      lineNumber: 330,
+      columnNumber: 17
+    }) : null,
+    trail.due > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__popquiet", "data-region": "dim-cal-traildue", children: fill(look.strings.calendar_programdue, day(trail.due)) }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+      lineNumber: 335,
+      columnNumber: 17
+    }) : null
+  ] }, void 0, true, {
+    fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+    lineNumber: 328,
+    columnNumber: 9
+  });
+}, "ProgramDays");
+const AlsoLines = /* @__PURE__ */ __name(({ also, strings }) => /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__trailalso", "data-region": "dim-cal-trailalso", children: also.map((other) => /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__poprow dim-cal__trailextra", "data-trail": other.key, children: [
+  /* @__PURE__ */ jsxDEV(KindIcon, { kind: other.kind }, void 0, false, {
+    fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+    lineNumber: 353,
+    columnNumber: 17
+  }),
+  /* @__PURE__ */ jsxDEV("span", { children: [
+    fill(strings.calendar_alsoin, other.name),
+    /* @__PURE__ */ jsxDEV("small", { className: "dim-cal__trailalsoplace", children: fill(
+      other.kind === "program" ? strings.calendar_programstep : strings.calendar_trailcoursestep,
+      { position: other.position, count: other.count }
+    ) }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+      lineNumber: 356,
+      columnNumber: 21
+    })
+  ] }, void 0, true, {
+    fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+    lineNumber: 354,
+    columnNumber: 17
+  })
+] }, other.key, true, {
+  fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+  lineNumber: 352,
+  columnNumber: 13
+})) }, void 0, false, {
+  fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+  lineNumber: 350,
+  columnNumber: 5
+}), "AlsoLines");
 const Cover = /* @__PURE__ */ __name(({ step, look, image, failed, setFailed, onClose }) => {
   const done = step.state === "done";
   const tone = step.state ? ` dim-cal__trailstate--${step.state}` : "";
@@ -115,7 +218,7 @@ const Cover = /* @__PURE__ */ __name(({ step, look, image, failed, setFailed, on
       children: [
         image !== "" && image !== failed ? /* @__PURE__ */ jsxDEV("img", { className: "dim-cal__popcoverimg", src: image, alt: "", onError: () => setFailed(image) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 245,
+          lineNumber: 393,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV(
@@ -128,7 +231,7 @@ const Cover = /* @__PURE__ */ __name(({ step, look, image, failed, setFailed, on
             onClick: () => onClose(true),
             children: /* @__PURE__ */ jsxDEV("span", { className: "btn-close", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-              lineNumber: 254,
+              lineNumber: 402,
               columnNumber: 17
             })
           },
@@ -136,7 +239,7 @@ const Cover = /* @__PURE__ */ __name(({ step, look, image, failed, setFailed, on
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 247,
+            lineNumber: 395,
             columnNumber: 13
           }
         )
@@ -146,12 +249,12 @@ const Cover = /* @__PURE__ */ __name(({ step, look, image, failed, setFailed, on
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-      lineNumber: 239,
+      lineNumber: 387,
       columnNumber: 9
     }
   );
 }, "Cover");
-const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet, now, covers = true, onClose }) => {
+const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet, now, covers = true, also = [], onClose }) => {
   const dialog = useRef(null);
   const heading = useRef(null);
   const focused = useRef("");
@@ -208,10 +311,12 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
   const image = covers ? safeImage(step.image) : "";
   const names = category ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailcategory", children: category.name }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-    lineNumber: 343,
+    lineNumber: 491,
     columnNumber: 30
   }) : null;
   const when = [stepWhen(step, look), stepOpenEnd(step, look)].filter((part) => part !== "").join(" \xB7 ");
+  const program = trail.kind === "program";
+  const course = step.type === "course";
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -226,7 +331,7 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
       children: [
         covers ? /* @__PURE__ */ jsxDEV(Cover, { step, look, image, failed, setFailed, onClose }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 358,
+          lineNumber: 508,
           columnNumber: 17
         }) : /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__traildialogtop", children: [
           names,
@@ -240,7 +345,7 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
               onClick: () => onClose(true),
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-                lineNumber: 369,
+                lineNumber: 519,
                 columnNumber: 25
               })
             },
@@ -248,100 +353,123 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-              lineNumber: 362,
+              lineNumber: 512,
               columnNumber: 21
             }
           )
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 360,
+          lineNumber: 510,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__trailpopnames", children: [
           covers ? names : null,
           /* @__PURE__ */ jsxDEV("h2", { ref: heading, className: "dim-cal__poptitle", id: TITLE, tabIndex: -1, children: step.name }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 375,
+            lineNumber: 525,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 373,
+          lineNumber: 523,
           columnNumber: 13
         }),
-        /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__trailmeta", "data-region": "dim-cal-trailwhen", children: [
+        course ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__trailmeta", "data-region": "dim-cal-trailwhen", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: `${look.strings.calendar_when}: ` }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 378,
-            columnNumber: 17
+            lineNumber: 529,
+            columnNumber: 21
           }),
           when !== "" ? `${when} \xB7 ` : "",
-          /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailsource", children: step.expected ? look.strings.calendar_trailexpected : look.strings.calendar_trailcoursedates }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailsource", children: sourceOf(step, program && when === "", look.strings) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 380,
-            columnNumber: 17
+            lineNumber: 531,
+            columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 377,
-          columnNumber: 13
+          lineNumber: 528,
+          columnNumber: 17
+        }) : /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__trailmeta", "data-region": "dim-cal-trailwhen", children: [
+          /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailsource", children: typeLabel(look.strings, step.type, true) }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+            lineNumber: 535,
+            columnNumber: 21
+          }),
+          " \xB7 ",
+          look.strings.calendar_programnotcourse
+        ] }, void 0, true, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+          lineNumber: 534,
+          columnNumber: 17
         }),
-        step.coursename !== step.name ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__trailmeta", "data-region": "dim-cal-trailcoursename", children: [
+        course && step.coursename !== step.name ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__trailmeta", "data-region": "dim-cal-trailcoursename", children: [
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: `${look.strings.calendar_course}: ` }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 386,
+            lineNumber: 542,
             columnNumber: 21
           }),
           step.coursename
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 385,
+          lineNumber: 541,
           columnNumber: 17
         }) : null,
         /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__poprow dim-cal__trailextra", "data-region": "dim-cal-trailposition", children: [
-          /* @__PURE__ */ jsxDEV(TrailIcon, {}, void 0, false, {
+          /* @__PURE__ */ jsxDEV(KindIcon, { kind: trail.kind }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 391,
+            lineNumber: 547,
             columnNumber: 17
           }),
-          /* @__PURE__ */ jsxDEV("span", { children: fill(look.strings.calendar_trailposition, {
-            position: step.position,
-            count: trail.steps.length,
-            trail: trail.name
-          }) }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("span", { children: positionOf(look.strings, trail, step) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 392,
+            lineNumber: 548,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 390,
+          lineNumber: 546,
           columnNumber: 13
         }),
+        program ? /* @__PURE__ */ jsxDEV(SetLine, { trail, step, strings: look.strings }, void 0, false, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+          lineNumber: 550,
+          columnNumber: 24
+        }) : null,
         state !== "" ? /* @__PURE__ */ jsxDEV(StatePill, { step, state }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 400,
+          lineNumber: 551,
           columnNumber: 29
         }) : null,
         step.state === "locked" && step.reason !== "" ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__popquiet", "data-region": "dim-cal-trailreason", children: step.reason }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 402,
+          lineNumber: 553,
           columnNumber: 17
         }) : null,
+        program ? /* @__PURE__ */ jsxDEV(ProgramDays, { trail, step, look }, void 0, false, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+          lineNumber: 555,
+          columnNumber: 24
+        }) : null,
+        also.length > 0 ? /* @__PURE__ */ jsxDEV(AlsoLines, { also, strings: look.strings }, void 0, false, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
+          lineNumber: 556,
+          columnNumber: 32
+        }) : null,
         /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__popactions dim-cal__trailpopactions", children: [
-          /* @__PURE__ */ jsxDEV("a", { className: "btn btn-secondary", href: safeHref(trail.url, look.home), children: look.strings.calendar_trailpage }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("a", { className: "btn btn-secondary", href: safeHref(trail.url, look.home), children: program ? look.strings.calendar_programpage : look.strings.calendar_trailpage }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 405,
+            lineNumber: 558,
             columnNumber: 17
           }),
-          /* @__PURE__ */ jsxDEV("a", { className: "btn btn-primary", href: safeHref(step.url, look.home), children: mainLabel(step, look.strings) }, void 0, false, {
+          step.url !== "" ? /* @__PURE__ */ jsxDEV("a", { className: "btn btn-primary", href: safeHref(step.url, look.home), children: mainLabel(step, look.strings) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-            lineNumber: 406,
-            columnNumber: 17
-          })
+            lineNumber: 562,
+            columnNumber: 21
+          }) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-          lineNumber: 404,
+          lineNumber: 557,
           columnNumber: 13
         })
       ]
@@ -350,19 +478,23 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailPopover.tsx",
-      lineNumber: 347,
+      lineNumber: 497,
       columnNumber: 9
     }
   );
 }, "TrailPopover");
 var TrailPopover_default = TrailPopover;
 export {
+  KindIcon,
+  ProgramIcon,
   TrailIcon,
   TrailPopover_default as default,
   mainLabel,
+  positionOf,
   stateLabel,
   stateLine,
   stepOpenEnd,
-  stepWhen
+  stepWhen,
+  typeLabel
 };
 //# sourceMappingURL=TrailPopover.dev.js.map

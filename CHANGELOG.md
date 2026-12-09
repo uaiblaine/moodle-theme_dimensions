@@ -5,6 +5,23 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Programs drawn in the Trails view** (2026100685; tier 2: the React client, its strings and the stylesheet; no
+  service, SQL or stored state changes). While a program is held, each row says its kind ("Program" or "Trail") as a
+  status label, and a program its state in words ("Overdue", "Not open yet", "Completed", "Not completed"). A program's
+  sets are heading rows above their first step, in reading order, their rule beside the name, their steps inset one
+  level; a step that is no course (an attendance or a credits record) draws its type's icon, no bar and no link, and its
+  line says so. A connector joins a step only to the one above it that it waits on (`after`); any other dependency is
+  said in words ("after the set Foundations"). A completed program and a completed step draw a diamond named by its day,
+  and a program's due date a mark named by its day. A step no longer required, or closed, reads in the locked colours
+  and says which in words, in the row, the popover and the legend, never by colour alone. The popover of a program's
+  step says its place ("Step 2 of 5 · program"), its set and rule, when a completion counts and the program's due date,
+  leads to the program's page ("View program") and to the course only for a course, and names the other rows held that
+  draw the same course ("Also in: ..."). The picker is "Trail or program", programs first, two groups, once a program is
+  offered; a program is written `program=<id>` and asked for by the service's `program` parameter, never beside a
+  trail. On a phone a program's agenda heads its sets and, past 20 steps, shows its progress as one bar instead of a
+  segment per step. Strings `calendar_alsoin*`, `calendar_program*`, `calendar_trailcoursestep`,
+  `calendar_traillegendlink`, `calendar_traillegendmilestone`, `calendar_trailorprogram*` and `calendar_trails`. A Behat
+  smoke test (`theme_dimensions_calendar_programs.feature`) skips where tool_muprog is absent.
 - **Programs in the Trails view's answer and no-JavaScript list** (2026100684; tier 3: web service, SQL through the reader,
   settings). `theme_dimensions_get_calendar_trails` answers the viewer's tool_muprog programs beside the trails: every
   row carries `kind` (`trail` or `program`) and a string `key` (`t<course id>`, `p<program id>`), since a trail's and a

@@ -2138,6 +2138,8 @@ body.dim-calendar {
         --dim-cal-trail-day: 3rem;
         --dim-cal-trail-row: 3.5rem;
         --dim-cal-trail-bar: 1.5rem;
+        // A program's set heading row (trails.ts SET_ROW): the connectors' arithmetic counts it.
+        --dim-cal-trail-set: 2rem;
         --dim-cal-trail-band: 1.75rem;
         --dim-cal-trail-head: 2.5rem;
         flex: 1 1 auto;
@@ -2496,6 +2498,123 @@ body.dim-calendar {
         font-size: .75rem;
     }
 
+    // A row's kind (while a program is held) and a program's state, status labels (status-label.md) beside the meta
+    // line: the kind in the schedule's quiet triple, the state in the triple of the step state it reads as.
+    .dim-cal__trailmetaline {
+        display: flex;
+        gap: .375rem;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .dim-cal__trailkind,
+    .dim-cal__trailstatus {
+        display: inline-flex;
+        flex: none;
+        gap: .25rem;
+        align-items: center;
+        padding: .125rem .5rem;
+        border: 1px solid var(--dim-cal-edge);
+        border-radius: var(--dim-ds-radius-sm, 6px);
+        background: var(--dim-cal-tint);
+        color: var(--dim-cal-ink);
+        font-size: .75rem;
+        font-weight: 600;
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .dim-cal__trailkind .dim-cal__trailicon {
+        font-size: 1em;
+    }
+
+    .dim-cal__trailkind {
+        --dim-cal-tint: var(--dim-cal-trail-tint);
+        --dim-cal-edge: var(--dim-cal-trail-edge);
+        --dim-cal-ink: var(--dim-cal-trail-ink);
+    }
+
+    .dim-cal__trailstatus--completed {
+        --dim-cal-tint: var(--dim-cal-traildone-tint);
+        --dim-cal-edge: var(--dim-cal-traildone-edge);
+        --dim-cal-ink: var(--dim-cal-traildone-ink);
+    }
+
+    .dim-cal__trailstatus--overdue,
+    .dim-cal__trailstatus--failed {
+        --dim-cal-tint: var(--dim-cal-traillate-tint);
+        --dim-cal-edge: var(--dim-cal-traillate-edge);
+        --dim-cal-ink: var(--dim-cal-traillate-ink);
+    }
+
+    .dim-cal__trailstatus--future {
+        --dim-cal-tint: var(--dim-cal-traillocked-tint);
+        --dim-cal-edge: var(--dim-cal-traillocked-edge);
+        --dim-cal-ink: var(--dim-cal-traillocked-ink);
+    }
+
+    // A program step's type, before its name; the line under it says a type that is no course in words.
+    .dim-cal__trailtype {
+        margin-inline-end: .375rem;
+        color: var(--dim-ds-text-muted, var(--bs-secondary-color));
+        font-size: .75rem;
+    }
+
+    // A program's set: a heading row, in reading order above its first step (TrailView.tsx), its rule beside its name,
+    // and its steps inset one level (D5), whatever the set's depth: the heading names the whole path.
+    .dim-cal__trailrow--set {
+        height: var(--dim-cal-trail-set);
+    }
+
+    // On the timeline the heading is also a step's label (TrailView.tsx), so it starts where a step's row does, and its
+    // name where a step's number does: after the row button's own padding.
+    .dim-cal__trailsetlabel {
+        gap: .5rem;
+        align-items: baseline;
+        margin: 0;
+        padding-block-start: .5rem;
+        color: var(--dim-ds-text-body, var(--bs-body-color));
+        font-size: .75rem;
+        font-weight: 700;
+    }
+
+    .dim-cal__trailrow--set .dim-cal__trailsetname {
+        margin-inline-start: .5rem;
+    }
+
+    .dim-cal__trailsetname,
+    .dim-cal__trailsetrule {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dim-cal__trailsetname {
+        flex: 0 1 auto;
+    }
+
+    .dim-cal__trailsetrule {
+        flex: 1 1 auto;
+        color: var(--dim-ds-text-muted, var(--bs-secondary-color));
+        font-size: .75rem;
+        font-weight: 400;
+    }
+
+    .dim-cal__trailrow--inset .dim-cal__trailfind {
+        margin-inline-start: 1rem;
+    }
+
+    // A program holding more steps than the answer carries: its page has the rest. The link starts where a step's
+    // number does, as the set heading's name.
+    .dim-cal__trailmorelabel {
+        font-size: .75rem;
+    }
+
+    .dim-cal__trailmorelabel a {
+        margin-inline-start: .5rem;
+    }
+
     // A step's number, in its state's pair.
     .dim-cal__trailnum {
         display: inline-flex;
@@ -2710,6 +2829,36 @@ body.dim-calendar {
         cursor: pointer;
     }
 
+    // A completion's diamond, on its day: named by its day for a screen reader (role="img").
+    .dim-cal__traildiamond--completion {
+        z-index: 3;
+    }
+
+    // A program's due date: a mark down its row on its day, its short tag beside it; named in full (role="img").
+    .dim-cal__traildue {
+        position: relative;
+        z-index: 2;
+        justify-self: center;
+        align-self: stretch;
+        width: 2px;
+        background: var(--dim-cal-traillate-edge);
+    }
+
+    .dim-cal__trailduetag {
+        position: absolute;
+        inset-inline-start: .25rem;
+        top: .25rem;
+        padding: 0 .375rem;
+        border: 1px solid var(--dim-cal-traillate-edge);
+        border-radius: var(--dim-ds-radius-sm, 6px);
+        background: var(--dim-cal-surface);
+        color: var(--dim-cal-traillate-ink);
+        font-size: .75rem;
+        font-weight: 600;
+        line-height: 1.125rem;
+        white-space: nowrap;
+    }
+
     .dim-cal__trailbar {
         z-index: 1;
         min-width: 0;
@@ -2848,6 +2997,31 @@ body.dim-calendar {
     // The current state's label takes the rim, the one edge that differs from the current fill in both modes.
     .dim-cal__trailstate--current {
         --dim-cal-edge: var(--dim-cal-trailcurrent-rim);
+    }
+
+    // A program's step no longer required, or closed, reads as a locked one in its colours, unhatched, and says which in
+    // words (its line, its state label, the legend: never colour alone, D13); one no longer required is dashed besides.
+    .dim-cal__trailbar--notrequired,
+    .dim-cal__trailstep--notrequired,
+    .dim-cal__trailstate--notrequired,
+    .dim-cal__trailnum--notrequired,
+    .dim-cal__trailswatch--notrequired,
+    .dim-cal__trailsegment--notrequired,
+    .dim-cal__trailbar--closed,
+    .dim-cal__trailstep--closed,
+    .dim-cal__trailstate--closed,
+    .dim-cal__trailnum--closed,
+    .dim-cal__trailswatch--closed,
+    .dim-cal__trailsegment--closed {
+        --dim-cal-tint: var(--dim-cal-traillocked-tint);
+        --dim-cal-edge: var(--dim-cal-traillocked-edge);
+        --dim-cal-ink: var(--dim-cal-traillocked-ink);
+    }
+
+    .dim-cal__trailbar--notrequired,
+    .dim-cal__trailswatch--notrequired,
+    .dim-cal__trailnum--notrequired {
+        border-style: dashed;
     }
 
     // A locked step's bar and its legend swatch are hatched over their fill.
@@ -3017,6 +3191,14 @@ body.dim-calendar {
         background: var(--dim-cal-trailcurrent-edge);
     }
 
+    // The connectors' key: a short line and its arrowhead, in the connectors' grey.
+    .dim-cal__traillegendlink {
+        display: inline-block;
+        width: 1.125rem;
+        height: 2px;
+        background: var(--dim-cal-trail-link);
+    }
+
     // The phone's agenda: a card per trail, a learner's progress in segments, the steps as
     // rows with their date, a colour bar and the state's pill.
     .dim-cal__trailagenda {
@@ -3038,8 +3220,43 @@ body.dim-calendar {
 
     .dim-cal__trailsheethead {
         display: flex;
+        flex-wrap: wrap;
         gap: .5rem;
         align-items: baseline;
+    }
+
+    .dim-cal__trailsheethead .dim-cal__trailmetaline {
+        flex: 1 0 100%;
+    }
+
+    // Past trails.ts SEGMENTS_MAX steps the progress is one bar of the share done (progress-bar.md: a 6px track).
+    .dim-cal__trailmeter {
+        display: block;
+        height: 6px;
+        overflow: hidden;
+        border-radius: var(--dim-ds-radius-xs, 4px);
+        background: var(--dim-ds-border-default, var(--bs-border-color));
+    }
+
+    .dim-cal__trailmeterfill {
+        display: block;
+        height: 100%;
+        border-radius: var(--dim-ds-radius-xs, 4px);
+        background: var(--dim-cal-traildone-edge);
+    }
+
+    // A program's set in the agenda: a heading between its steps, the steps inset one level.
+    .dim-cal__trailsethead {
+        padding: .5rem 0 .125rem;
+    }
+
+    .dim-cal__trailsethead .dim-cal__trailsetlabel {
+        display: flex;
+        padding: 0;
+    }
+
+    .dim-cal__trailstep--inset .dim-cal__trailstepname {
+        padding-inline-start: .75rem;
     }
 
     .dim-cal__trailtitle {
@@ -3083,6 +3300,13 @@ body.dim-calendar {
     .dim-cal__trailsegment--current,
     .dim-cal__trailsegment--late {
         background: var(--dim-cal-edge);
+    }
+
+    // Where else a step's course is, in the popover (D9): the place under the row's name.
+    .dim-cal__trailalsoplace {
+        display: block;
+        color: var(--dim-ds-text-muted, var(--bs-secondary-color));
+        font-size: .75rem;
     }
 
     .dim-cal__trailsteps {
