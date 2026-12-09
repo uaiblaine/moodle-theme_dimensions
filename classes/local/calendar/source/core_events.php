@@ -79,6 +79,12 @@ final class core_events implements source {
     /** @var string The source name items carry. */
     public const SOURCE = 'core';
 
+    /**
+     * @var array Component => the event types of it that are actionable but no deadline, so never overdue: tool_muprog
+     * makes all three of an allocation's events actionable (its lib.php's provide_event_action), the start included.
+     */
+    private const NOT_DEADLINES = ['tool_muprog' => ['programstart']];
+
     /** @var bool Whether core's editing answers are read for the items. */
     private bool $withediting;
 
@@ -482,7 +488,9 @@ final class core_events implements source {
                 'itemcount' => (int) $eventaction->get_item_count(),
                 'actionable' => (bool) $eventaction->is_actionable(),
             ];
-            $overdue = $action['actionable'] && $times->get_sort_time()->getTimestamp() < $now;
+            $overdue = $action['actionable']
+                && !in_array($event->get_type(), self::NOT_DEADLINES[(string) $event->get_component()] ?? [], true)
+                && $times->get_sort_time()->getTimestamp() < $now;
         }
 
         return range::item([

@@ -440,6 +440,50 @@ final class programs_test extends \advanced_testcase {
     }
 
     /**
+     * A step that is not a course waits for the item tool_muprog makes it wait for, read as muprog releases a course
+     * step ({@see \tool_muprog\local\allocation::fix_user_enrolments()}: no previous item, or that item's completion in
+     * effect): a set not yet complete keeps the step after it locked, every step of it done or not.
+     *
+     * @return void
+     */
+    public function test_a_step_without_a_course_waits_for_the_item_before_it(): void {
+        $user = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Exam', [
+            ['set' => 'Practice set', 'type' => 'allinorder', 'children' => [
+                ['attendance' => 'Session one'],
+                ['attendance' => 'Session two'],
+            ]],
+            ['attendance' => 'Exam day'],
+        ]);
+        $this->allocate($program, $user, ['timestart' => time() - 5 * DAYSECS]);
+
+        $steps = $this->program_named($this->answer($user), 'Exam')['steps'];
+        $this->assertSame(['Session one', 'Session two', 'Exam day'], array_column($steps, 'name'));
+        $this->assertSame([states::CURRENT, states::LOCKED, states::LOCKED], array_column($steps, 'state'));
+        $this->assertSame(['', 'step', 'set'], array_column($steps, 'reason'));
+        $this->assertSame('Practice set', $steps[2]['reasonname']);
+        $this->assertSame([true, false, false], array_column($steps, 'next'));
+
+        // Both sessions done and the set's own completion not written yet: the exam still waits for the set.
+        $this->complete_item($program, $user, 'Session one', time() - 2 * DAYSECS);
+        $this->complete_item($program, $user, 'Session two', time() - DAYSECS);
+        $steps = $this->program_named($this->answer($user), 'Exam')['steps'];
+        $this->assertSame([states::DONE, states::DONE, states::LOCKED], array_column($steps, 'state'));
+        $this->assertSame('set', $steps[2]['reason']);
+
+        // A completion recorded for later is not in effect.
+        $this->complete_item($program, $user, 'Practice set', time() + DAYSECS);
+        $steps = $this->program_named($this->answer($user), 'Exam')['steps'];
+        $this->assertSame(states::LOCKED, $steps[2]['state']);
+
+        // The control: the set complete, the exam is the step the learner is on.
+        $this->complete_item($program, $user, 'Practice set', time() - HOURSECS);
+        $steps = $this->program_named($this->answer($user), 'Exam')['steps'];
+        $this->assertSame([states::DONE, states::DONE, states::CURRENT], array_column($steps, 'state'));
+        $this->assertSame([false, false, true], array_column($steps, 'next'));
+    }
+
+    /**
      * Broken structure does not throw: what the tree does not reach, an unknown type and a missing course are skipped.
      *
      * @return void

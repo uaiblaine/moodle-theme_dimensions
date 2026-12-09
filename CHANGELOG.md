@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Two Trails and Month readings brought in line with tool_muprog** (2026100686; tier 3: the program reader and the
+  calendar's core events). A step that is no course (an attendance or a credits record) now waits for the item muprog
+  makes it wait for, as muprog releases a course step: it reads "Locked" (after the set, or after the previous step)
+  while that item's completion is not in effect, instead of "Up next". A program's start is no deadline: muprog makes
+  its start, due and end events actionable alike, and a start that has passed no longer reads as overdue in Month, the
+  agenda or the upcoming block; a due date or an end that has passed still does.
 - **Programs drawn in the Trails view** (2026100685; tier 2: the React client, its strings and the stylesheet; no
   service, SQL or stored state changes). While a program is held, each row says its kind ("Program" or "Trail") as a
   status label, and a program its state in words ("Overdue", "Not open yet", "Completed", "Not completed"). A program's
