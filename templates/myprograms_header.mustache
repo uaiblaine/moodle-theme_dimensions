@@ -1,0 +1,119 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/myprograms_header
+
+    The page header of the learner's own tool_muprog "My programs" (theme_dimensions\output\myprograms_hero), and the
+    program cards under it, above muprog's report (D7): core's breadcrumb, the title and the page heading button
+    (muprog's catalogue button), the header actions and extras; then the filter line, the Design System's segmented
+    control drawn as links (it works without JavaScript; a cell counting nothing is drawn only when chosen, and "All"
+    leads to the heading above the report), the cards of the chosen list, and the line that leads to the rest.
+
+    Every value but core's breadcrumb, button and actions is plain text, escaped here once. There is no percentage
+    and no progress bar of a program.
+
+    Example context (json):
+    {
+        "title": "My programs",
+        "cells": [
+            {"label": "In progress", "count": 3, "url": "https://example.com/admin/tool/muprog/my/index.php", "current": true, "shown": true},
+            {"label": "Completed", "count": 1, "url": "https://example.com/admin/tool/muprog/my/index.php?dimprograms=completed", "current": false, "shown": true},
+            {"label": "All", "count": 4, "url": "#dim-myprograms-all", "current": false, "shown": true}
+        ],
+        "hascards": true,
+        "listlabel": "In progress",
+        "cards": [
+            {
+                "id": 7,
+                "name": "Leadership & management",
+                "category": "Professional programs",
+                "coverurl": "https://example.com/pluginfile.php/1/tool_muprog/image/7/cover.jpg",
+                "kind": "Program",
+                "statuslabel": "In progress",
+                "statustone": "brand",
+                "line": "Due 30 June 2027",
+                "items": "3 of 10 items complete",
+                "url": "https://example.com/admin/tool/muprog/my/program.php?id=7",
+                "action": "Continue",
+                "primary": true,
+                "iscompleted": false
+            }
+        ],
+        "empty": null,
+        "more": "Showing 12 of 14.",
+        "allurl": "#dim-myprograms-all",
+        "hasnavbar": true,
+        "navbar": "<nav aria-label=\"Navigation bar\"><ol class=\"breadcrumb\"><li class=\"breadcrumb-item\">My programs</li></ol></nav>",
+        "pageheadingbutton": "<a class=\"btn btn-secondary\" href=\"https://example.com/admin/tool/mucatalog/index.php\">Catalogue</a>",
+        "headeractions": [],
+        "headerextras": [],
+        "hasheaderextras": false
+    }
+}}
+<header id="page-header" class="header-maxwidth d-print-none dim-myprograms-header" data-for="page-heading">
+    {{#hasnavbar}}
+        <div id="page-navbar" class="dim-myprograms-header__navbar">
+            {{{navbar}}}
+        </div>
+    {{/hasnavbar}}
+    <div class="dim-myprograms-header__row">
+        <h1 class="dim-myprograms-header__title">{{title}}</h1>
+        <div class="dim-myprograms-header__button">
+            {{{pageheadingbutton}}}
+        </div>
+    </div>
+    <div class="header-actions-container" data-region="header-actions-container">
+        {{#headeractions}}
+            <div class="header-action ms-2">{{{.}}}</div>
+        {{/headeractions}}
+    </div>
+    {{#hasheaderextras}}
+        <div class="header-extras-container" data-region="header-extras-container">
+            {{#headerextras}}
+                <div class="header-extra ms-2">{{{.}}}</div>
+            {{/headerextras}}
+        </div>
+    {{/hasheaderextras}}
+</header>
+<section class="dim-myprograms" data-region="dim-myprograms" aria-label="{{title}}">
+    <nav class="dim-myprograms__bar" aria-label="{{#str}} myprograms_scope, theme_dimensions {{/str}}">
+        <ul class="dim-myprograms__seg">
+            {{#cells}}
+                {{#shown}}
+                    <li class="dim-myprograms__segitem">
+                        <a class="dim-myprograms__cell" href="{{url}}"{{#current}} aria-current="page"{{/current}}>{{label}} <small class="dim-myprograms__count">{{count}}</small></a>
+                    </li>
+                {{/shown}}
+            {{/cells}}
+        </ul>
+    </nav>
+    {{#hascards}}
+        <ul class="dim-myprograms__cards" aria-label="{{listlabel}}">
+            {{#cards}}
+                <li class="dim-myprograms__item">
+                    {{> theme_dimensions/myprograms_card }}
+                </li>
+            {{/cards}}
+        </ul>
+    {{/hascards}}
+    {{#empty}}
+        <p class="dim-myprograms__empty">{{.}}</p>
+    {{/empty}}
+    {{#more}}
+        <p class="dim-myprograms__more">{{.}} <a href="{{allurl}}">{{#str}} myprograms_seeall, theme_dimensions {{/str}}</a></p>
+    {{/more}}
+</section>

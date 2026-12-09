@@ -389,18 +389,28 @@ final class program_page implements \core\output\renderable, \core\output\templa
     }
 
     /**
-     * The kicker: the program's category, where the session user may be told its name, else "Program".
-     *
-     * The landing page's rule for a logged-in reader ({@see landing_page}): local_unlistedcourses' category predicate,
-     * then core's own visibility.
+     * The kicker: the program's category, where the session user may be told its name ({@see self::category_name()}),
+     * else "Program".
      *
      * @return string Plain.
      */
     private function kicker(): string {
-        $categoryid = (int) $this->answer['categoryid'];
+        return self::category_name((int) $this->answer['categoryid']) ?? get_string('programpage_kind', self::COMPONENT);
+    }
+
+    /**
+     * A program's category name, where the session user may be told it: the landing page's rule for a logged-in reader
+     * ({@see landing_page}), local_unlistedcourses' category predicate, then core's own visibility.
+     *
+     * Also the category line of a card of "My programs" ({@see myprograms_page}).
+     *
+     * @param int $categoryid The program's category, 0 for a system program.
+     * @return string|null Plain, or null where there is none to tell.
+     */
+    public static function category_name(int $categoryid): ?string {
         $category = $categoryid ? \core_course_category::get($categoryid, IGNORE_MISSING, true) : null;
         if (!$category || !category_access::is_category_discoverable($categoryid) || !$category->is_uservisible()) {
-            return get_string('programpage_kind', self::COMPONENT);
+            return null;
         }
         return format_string($category->name, true, [
             'context' => \core\context\coursecat::instance($categoryid),
@@ -553,7 +563,18 @@ final class program_page implements \core\output\renderable, \core\output\templa
      * @return string Plain.
      */
     private function status_label(): string {
-        return match ($this->answer['state']) {
+        return self::state_label($this->answer['state']);
+    }
+
+    /**
+     * A program's state in words (D4: muprog's `open` reads "In progress"), for this page and the cards of "My
+     * programs" ({@see myprograms_page}).
+     *
+     * @param string $state {@see states::program()}'s answer.
+     * @return string Plain.
+     */
+    public static function state_label(string $state): string {
+        return match ($state) {
             'completed' => get_string('programpage_status_completed', self::COMPONENT),
             'future' => get_string('programpage_status_future', self::COMPONENT),
             'failed' => get_string('programpage_status_failed', self::COMPONENT),
@@ -568,7 +589,17 @@ final class program_page implements \core\output\renderable, \core\output\templa
      * @return string success, neutral, danger, warning or brand.
      */
     private function status_tone(): string {
-        return match ($this->answer['state']) {
+        return self::state_tone($this->answer['state']);
+    }
+
+    /**
+     * A program's status label tone, one of the family's, for this page and the cards of "My programs".
+     *
+     * @param string $state {@see states::program()}'s answer.
+     * @return string success, neutral, danger, warning or brand.
+     */
+    public static function state_tone(string $state): string {
+        return match ($state) {
             'completed' => 'success',
             'future' => 'neutral',
             'failed' => 'danger',

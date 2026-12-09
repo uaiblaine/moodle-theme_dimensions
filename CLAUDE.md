@@ -2197,6 +2197,26 @@ view event) and the theme only draws.
   `tool_certificate_issues` row is the session user's** (`local\programs\certificate::of()`); tool_certificate is
   optional and asked by class name.
 
+**"My programs" (stage B)** is muprog's `my/index.php` for the learner's own list, drawn with the theme's header and
+program cards above muprog's report.
+
+- **One decision, `local\programs\learnerlist::decide()`, with learnerpage's guards** (page type
+  `admin-tool-muprog-my-index`, a real account, this theme, the page's user context the session user's: muprog's report
+  sets it from its `userid`), then `programs::mine()`; no card in either list keeps muprog's page. The one value read
+  from the request is the theme's `dimprograms`, through `learnerlist::completed()` (exactly `completed`, else the
+  default), and it chooses between two lists of the session user's own programs.
+- **Armed by the same callback, `program_page_arm`**, which resets both registries and tries the program page first:
+  no `db/hooks.php` line of its own. The body class is `dim-myprograms-page`; `full_header()` draws
+  `output\myprograms_hero` after the program hero.
+- **"All my programs" is muprog's own heading, taken over once by `core_renderer::heading()`**
+  (`myprograms_hero::claims_heading()`: level 2, exactly muprog's `myprograms` string, the first time), with the id the
+  filter line's "All" leads to. If muprog changes its title, its heading stands and "All" leads nowhere: re-read
+  `admin/tool/muprog/my/index.php` on every muprog update.
+- **`programs::mine()` is additive beside `page()`**: every allocation of `get_my_allocations()` through the same
+  private steps, in a fixed number of statements (`test_the_statements_do_not_grow_with_the_programs`), at most
+  `programs::CARDS` cards; a card's done and total are counted as `page()` counts them, without calling it.
+- **No percentage and no progress bar of a program (D3)**; the cover is an `<img>`, never a style attribute.
+
 ## The enrolment matrix: the shared state area (stage 5b, 2026-10-06)
 
 The design record is the fleet's `moodle-dev/docs/enrolment-status-matrix/` (decisions D1-D8, the owner's answers

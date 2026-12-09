@@ -318,7 +318,8 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
      * Either row is armed here, where it is drawn ({@see self::arm_navpills()}).
      *
      * The learner's own tool_muprog program page has its hero as its header ({@see program_hero}), with core's
-     * breadcrumb, page heading button and header actions inside it.
+     * breadcrumb, page heading button and header actions inside it; the learner's own "My programs" has its header
+     * and program cards ({@see myprograms_hero}) the same way, above muprog's report.
      *
      * @return string HTML to display the main header.
      */
@@ -331,6 +332,10 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         if ($programhero !== null) {
             return $this->render($programhero);
         }
+        $myprograms = myprograms_hero::current();
+        if ($myprograms !== null) {
+            return $this->render($myprograms);
+        }
         $hero = category_hero::current();
         if ($hero === null) {
             return $this->focus_full_header() . $this->page_navpills();
@@ -341,6 +346,32 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         $context->headerextras = $this->page->get_header_extras();
         $context->hasheaderextras = !empty($context->headerextras);
         return $this->render_from_template('theme_dimensions/category_hero', $context);
+    }
+
+    /**
+     * A heading; on the learner's own "My programs", muprog's title above its report becomes "All my programs".
+     *
+     * tool_muprog's my/index.php prints its title as a heading right after the header, then its report. With the theme's
+     * header and cards armed above it ({@see myprograms_hero}), that one heading ({@see myprograms_hero::claims_heading()})
+     * is "All my programs" with the id the filter line's "All" leads to (D7); every other heading is core's.
+     *
+     * @param string $text The heading's text.
+     * @param int $level The heading's level, 1 to 6.
+     * @param string|null $classes The heading's classes.
+     * @param string|null $id The heading's id.
+     * @return string HTML.
+     */
+    public function heading($text, $level = 2, $classes = null, $id = null) {
+        $armed = myprograms_hero::current();
+        if ($armed !== null && $armed->claims_heading((string) $text, (int) $level)) {
+            return parent::heading(
+                get_string('myprograms_all', 'theme_dimensions'),
+                2,
+                'dim-myprograms__all',
+                myprograms_page::ALL_ANCHOR
+            );
+        }
+        return parent::heading($text, $level, $classes, $id);
     }
 
     /**

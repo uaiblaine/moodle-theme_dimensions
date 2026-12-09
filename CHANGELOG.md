@@ -27,6 +27,21 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   registry `output\program_hero`, `output\program_page`, the renderer override `output\tool_muprog\my_renderer`,
   the templates `program_header`, `program_page`, `program_steps` and `program_step`, the sheet `scss/programpage.scss`
   and the strings `programpage_*`.
+  **"My programs"** (stage B, same version): tool_muprog's `my/index.php`, opened for the learner's own list, gets the
+  theme's header (muprog's breadcrumb and catalogue button kept) and program cards above muprog's report, whose heading
+  becomes "All my programs". A filter line of links (no JavaScript) chooses "In progress" (open, overdue and not open
+  yet; the default) or "Completed" through the theme's own parameter `dimprograms`, read through an allowlist, and
+  "All" leads to the report; the counts are the server's. A card shows the program's image, "Program", its category,
+  its name linked to the program page, the status label with its date ("Due", "Was due", "Starts on", "Ends on",
+  "Completed on"), "X of Y items complete" and "Continue" (in progress) or "View program"; no percentage and no
+  progress bar. At most 12 cards are drawn, with "Showing 12 of N" and a link to the report. A program that ended
+  without completion is in the report only. Another user's list (a manager's view), a learner with no card to draw
+  and any other theme keep muprog's own page. New: `local\programs\learnerlist` (the decision),
+  `programs::mine()` and `programs::CARDS` (every live allocation of the session user in a fixed number of
+  statements), `output\myprograms_hero` (the registry, which also takes over muprog's heading once),
+  `output\myprograms_page`, the core renderer's `heading()`, the templates `myprograms_header` and
+  `myprograms_card`, and the strings `myprograms_*`; the status label's rules in `scss/programpage.scss` are shared by
+  both pages.
 - **Two Trails and Month readings brought in line with tool_muprog** (2026100686; tier 3: the program reader and the
   calendar's core events). A step that is no course (an attendance or a credits record) now waits for the item muprog
   makes it wait for, as muprog releases a course step: it reads "Locked" (after the set, or after the previous step)
