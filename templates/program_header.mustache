@@ -1,0 +1,132 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/program_header
+
+    The page header of the learner's own tool_muprog program page (theme_dimensions\output\program_hero): core's
+    breadcrumb and page heading button (muprog's management menu, for whoever holds it), then the hero in the
+    content column, as a course landing page draws its own (the landing page's classes, under the body class
+    theme_dimensions-landing the arming adds): the program's category or "Program", the name, the chips, the
+    items complete with one segment per item grouped by set, and the date block. There is no percentage of the
+    program anywhere. The header actions and extras are core's own.
+
+    The image's url is printed into a style attribute, a CSS context the double stash does not protect:
+    program_page::hero_image_url() answers null for any url styleurl::safe() refuses. Every other value but
+    core's breadcrumb, button and actions is plain text.
+
+    Example context (json):
+    {
+        "programid": 7,
+        "fullname": "Leadership & management",
+        "kicker": "Professional programs",
+        "heroimageurl": "https://example.com/pluginfile.php/1/tool_muprog/image/7/cover.jpg",
+        "chips": ["Program", "2 sets · 5 items", "Area: Management"],
+        "haschips": true,
+        "itemsdone": "3 of 5 items complete",
+        "setprogress": "Set 2 of 2 in progress",
+        "seggroups": [
+            {"segs": [{"state": "done"}, {"state": "done"}]},
+            {"segs": [{"state": "done"}, {"state": "current"}, {"state": "locked"}]}
+        ],
+        "herodate": {
+            "label": "Due date",
+            "datebig": "30 June 2027",
+            "period": "1 January 2027 – 31 December 2027",
+            "countdown": "203 days left",
+            "late": false
+        },
+        "hasnavbar": true,
+        "navbar": "<nav aria-label=\"Navigation bar\"><ol class=\"breadcrumb\"><li class=\"breadcrumb-item\">My programs</li></ol></nav>",
+        "pageheadingbutton": "",
+        "headeractions": ["<a class=\"btn btn-secondary\" href=\"https://example.com/admin/tool/muprog/management/program.php?id=7\">Management</a>"],
+        "headerextras": [],
+        "hasheaderextras": false
+    }
+}}
+<header id="page-header" class="header-maxwidth d-print-none dim-program-header" data-for="page-heading" data-programid="{{programid}}">
+    <div class="dim-program-header__top">
+        {{#hasnavbar}}
+            <div id="page-navbar">
+                {{{navbar}}}
+            </div>
+        {{/hasnavbar}}
+        <div class="dim-program-header__button">
+            {{{pageheadingbutton}}}
+        </div>
+    </div>
+    <div class="dimensions-landing__hero dim-program__hero{{#heroimageurl}} dimensions-landing__hero--image{{/heroimageurl}}">
+        {{#heroimageurl}}
+            <div class="dimensions-landing__hero-media" style="background-image: url('{{heroimageurl}}');" aria-hidden="true"></div>
+        {{/heroimageurl}}
+        <div class="dimensions-landing__hero-content">
+            <div class="dimensions-landing__hero-text">
+                <span class="dimensions-landing__kicker">{{kicker}}</span>
+                <h1 class="dimensions-landing__title">{{fullname}}</h1>
+                {{#haschips}}
+                    <ul class="dimensions-landing__chips list-unstyled m-0">
+                        {{#chips}}
+                            <li class="dimensions-landing__chip">{{.}}</li>
+                        {{/chips}}
+                    </ul>
+                {{/haschips}}
+                <div class="dim-program__emrow">
+                    <div class="dimensions-landing__em dimensions-landing__trailem dim-program__em">
+                        <span class="dimensions-landing__em-main">{{itemsdone}}</span>
+                        {{#setprogress}}
+                            <span class="dimensions-landing__em-sub">{{.}}</span>
+                        {{/setprogress}}
+                        <span class="dim-program__seggroups" role="img" aria-label="{{itemsdone}}">
+                            {{#seggroups}}
+                                <span class="dimensions-landing__trailsegs dim-program__seggroup">
+                                    {{#segs}}
+                                        <span class="dimensions-landing__trailseg dimensions-landing__trailseg--{{state}}"></span>
+                                    {{/segs}}
+                                </span>
+                            {{/seggroups}}
+                        </span>
+                    </div>
+                    {{#herodate}}
+                        <div class="dimensions-landing__em dimensions-landing__em--big dim-program__em">
+                            {{#label}}
+                                <span class="dimensions-landing__em-sub">{{.}}</span>
+                            {{/label}}
+                            <span class="dimensions-landing__em-main">{{datebig}}</span>
+                            {{#period}}
+                                <span class="dimensions-landing__em-sub">{{.}}</span>
+                            {{/period}}
+                            {{#countdown}}
+                                <span class="dimensions-landing__em-chip{{#late}} dim-program__late{{/late}}">{{.}}</span>
+                            {{/countdown}}
+                        </div>
+                    {{/herodate}}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="dimensions-landing__hero-actions header-actions-container" data-region="header-actions-container">
+        {{#headeractions}}
+            <div class="header-action ms-2">{{{.}}}</div>
+        {{/headeractions}}
+    </div>
+    {{#hasheaderextras}}
+        <div class="dimensions-landing__hero-actions header-extras-container" data-region="header-extras-container">
+            {{#headerextras}}
+                <div class="header-extra ms-2">{{{.}}}</div>
+            {{/headerextras}}
+        </div>
+    {{/hasheaderextras}}
+</header>

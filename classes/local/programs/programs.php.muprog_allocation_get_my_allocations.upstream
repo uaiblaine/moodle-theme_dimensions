@@ -1,0 +1,24 @@
+    public static function get_my_allocations(?int $userid = null): array {
+        global $USER, $DB;
+
+        $params = ['userid' => $userid ?? $USER->id];
+
+        $tenantjoin = "";
+        if (mulib::is_mutenancy_active()) {
+            // Having program allocations in different tenant is a BAD thing,
+            // so let's just do the same as the catalogue for now.
+            $tenantid = \tool_mutenancy\local\tenancy::get_current_tenantid();
+            if ($tenantid) {
+                $tenantjoin = "JOIN {context} pc ON pc.id = p.contextid AND (pc.tenantid IS NULL OR pc.tenantid = :tenantid)";
+                $params['tenantid'] = $tenantid;
+            }
+        }
+
+        $sql = "SELECT pa.*
+                  FROM {tool_muprog_allocation} pa
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid
+                  $tenantjoin
+                 WHERE pa.userid = :userid AND p.archived = 0 AND pa.archived = 0
+              ORDER BY p.fullname ASC";
+        return $DB->get_records_sql($sql, $params);
+    }

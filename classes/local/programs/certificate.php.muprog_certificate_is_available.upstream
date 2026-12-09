@@ -1,0 +1,10 @@
+    public static function is_available(): bool {
+        if (!file_exists(__DIR__ . '/../../../certificate/version.php')) {
+            return false;
+        }
+        $version = get_config('tool_certificate', 'version');
+        if (!$version || $version < 2023042500) {
+            return false;
+        }
+        return true;
+    }

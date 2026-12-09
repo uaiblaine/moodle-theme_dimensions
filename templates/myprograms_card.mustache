@@ -1,0 +1,70 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/myprograms_card
+
+    One program's card on "My programs" (theme_dimensions\output\myprograms_page), in the course card contract's slots
+    (moodle-dev/docs/course-card/CONTRACT.md): the cover (muprog's image in an img, else the fallback ground with the
+    trail glyph as a watermark) with the "Program" kind pill, the category where the person may be told it, the name
+    linked to the program page (the link stretches over the card: one target, one hover), the status label with its
+    dated line, "X of Y items complete", and the one action to the program page. A completed program has the
+    completed seal and the green base. No percentage and no progress bar of a program (D3).
+
+    Every value is plain text, escaped here once; the image's address is in an img, never in a style attribute.
+
+    Example context (json):
+    {
+        "id": 7,
+        "name": "Leadership & management",
+        "category": "Professional programs",
+        "coverurl": "https://example.com/pluginfile.php/1/tool_muprog/image/7/cover.jpg",
+        "kind": "Program",
+        "statuslabel": "Completed",
+        "statustone": "success",
+        "line": "Completed on 2 December 2026",
+        "items": "10 of 10 items complete",
+        "url": "https://example.com/admin/tool/muprog/my/program.php?id=7",
+        "action": "View program",
+        "primary": false,
+        "iscompleted": true
+    }
+}}
+<article class="dim-myprograms__card{{#iscompleted}} dim-myprograms__card--done{{/iscompleted}}" data-programid="{{id}}">
+    <div class="dim-myprograms__cover{{^coverurl}} dim-myprograms__cover--fallback{{/coverurl}}" aria-hidden="true">
+        {{#coverurl}}
+            <img class="dim-myprograms__coverimg" src="{{coverurl}}" alt="" loading="lazy">
+        {{/coverurl}}
+        {{^coverurl}}
+            <i class="fa fa-route dim-myprograms__watermark"></i>
+        {{/coverurl}}
+        <span class="dim-myprograms__kind"><i class="fa fa-route"></i>{{kind}}</span>
+    </div>
+    <div class="dim-myprograms__body">
+        {{#category}}
+            <p class="dim-myprograms__category">{{.}}</p>
+        {{/category}}
+        <h2 class="dim-myprograms__title"><a class="dim-myprograms__link" href="{{url}}">{{name}}</a></h2>
+        <p class="dim-myprograms__state">
+            <span class="dim-program__status dim-program__status--{{statustone}}">{{#iscompleted}}<i class="fa fa-check" aria-hidden="true"></i>{{/iscompleted}}{{statuslabel}}</span>
+            {{#line}}
+                <span class="dim-myprograms__line">{{.}}</span>
+            {{/line}}
+        </p>
+        <p class="dim-myprograms__items">{{items}}</p>
+        <a class="btn btn-sm {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}} dim-myprograms__action" href="{{url}}">{{action}}</a>
+    </div>
+</article>

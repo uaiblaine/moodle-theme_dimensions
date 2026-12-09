@@ -34,6 +34,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * the theme copies, the copy has to be brought back to parity in the same change that takes the new upstream
  * in. scripts/upstream-merge.sh applies the upstream change to the copy and refreshes the snapshot.
  *
+ * The tool_muprog code the theme mirrors is held the same way by its own test, which names the theme files to re-read
+ * and skips where muprog is absent; the copies' half runs everywhere.
+ *
  * @package    theme_dimensions
  * @category   test
  * @copyright  2026 Anderson Blaine
@@ -54,15 +57,19 @@ final class upstream_test extends \advanced_testcase {
     }
 
     /**
-     * Every snapshot holds, byte for byte, the upstream the page would use today.
+     * Every snapshot of a copy holds, byte for byte, the upstream the page would use today.
      *
-     * All the stale ones are named at once, so one run lists the whole re-diff.
+     * All the stale ones are named at once, so one run lists the whole re-diff. tool_muprog's entries are the next
+     * test's: this one runs wherever the theme does, GitHub's CI included.
      *
      * @return void
      */
     public function test_every_snapshot_is_todays_upstream(): void {
         $stale = [];
         foreach (upstream::entries() as $entry) {
+            if ($entry['kind'] !== 'copy') {
+                continue;
+            }
             $snapshot = upstream::root() . '/' . $entry['snapshot'];
             if (!is_readable($snapshot) || file_get_contents($snapshot) !== $entry['text']) {
                 $stale[] = "{$entry['copy']} (upstream {$entry['source']})";
@@ -75,6 +82,96 @@ final class upstream_test extends \advanced_testcase {
             'Upstream changed since these copies were last re-diffed: run scripts/upstream-merge.sh, '
                 . 'review the merged copies, and commit them with their refreshed snapshots.'
         );
+    }
+
+    /**
+     * Every snapshot of the tool_muprog code the theme mirrors holds, byte for byte, today's muprog.
+     *
+     * Nothing is merged: each stale entry names the theme files to re-read against muprog's change. Skipped where
+     * muprog is absent (GitHub's CI); the local gate installs it through .mdl-ci.yml.
+     *
+     * @return void
+     */
+    public function test_every_muprog_snapshot_is_todays_muprog(): void {
+        if (!upstream::muprog()) {
+            $this->markTestSkipped('tool_muprog is not installed (GitHub\'s CI): its snapshots are checked by the local '
+                . 'gate, which installs it through .mdl-ci.yml.');
+        }
+        $stale = [];
+        foreach (upstream::entries() as $entry) {
+            if ($entry['kind'] !== 'muprog') {
+                continue;
+            }
+            $snapshot = upstream::root() . '/' . $entry['snapshot'];
+            if (!is_readable($snapshot) || file_get_contents($snapshot) !== $entry['text']) {
+                $stale[] = "tool_muprog changed {$entry['source']}; re-read {$entry['reread']}, then refresh the snapshot "
+                    . "{$entry['snapshot']}";
+            }
+        }
+
+        $this->assertSame(
+            [],
+            $stale,
+            'tool_muprog changed code the theme mirrors: re-read each theme file named, change it where muprog\'s change '
+                . 'reaches it, then run scripts/upstream-merge.sh to refresh the snapshots and commit them together.'
+        );
+    }
+
+    /**
+     * Without tool_muprog the copies are still checked: muprog's entries and snapshots leave both sides, and only they.
+     *
+     * The site GitHub's CI is, seen on this one: the copies' entries are those of the full list, and their snapshots
+     * the files left once muprog's are taken out.
+     *
+     * @return void
+     */
+    public function test_without_muprog_only_muprogs_half_is_left_out(): void {
+        $without = upstream::entries(false);
+        $copies = array_column($without, 'snapshot');
+
+        $this->assertContains('classes/output/core/course_renderer.php.coursecat_subcategories.upstream', $copies);
+        $this->assertSame(['copy'], array_values(array_unique(array_column($without, 'kind'))));
+        $this->assertSame($copies, upstream::snapshot_files(false));
+        $this->assertSame([], array_intersect(upstream::muprog_snapshots(), $copies));
+        $this->assertSame(
+            array_values(array_filter(
+                array_column(upstream::entries(true), 'snapshot'),
+                static fn(string $path): bool => !in_array($path, upstream::muprog_snapshots(), true)
+            )),
+            $copies,
+            'Leaving muprog out takes nothing else with it.'
+        );
+    }
+
+    /**
+     * A muprog entry is read from muprog's own class, not from the theme's override of it, and named for what to
+     * re-read.
+     *
+     * The control: the theme's my_renderer overrides render_program(), so reading the method through the theme's class
+     * would be the theme's own code.
+     *
+     * @return void
+     */
+    public function test_a_muprog_upstream_is_muprogs_own_code(): void {
+        if (!upstream::muprog()) {
+            $this->markTestSkipped('tool_muprog is not installed.');
+        }
+        $entries = array_column(upstream::entries(), null, 'snapshot');
+        $entry = $entries['classes/output/tool_muprog/my_renderer.php.muprog_my_renderer_render_program.upstream'];
+
+        $this->assertSame('tool_muprog\output\my\renderer::render_program', $entry['source']);
+        $this->assertSame('muprog', $entry['kind']);
+        $this->assertStringContainsString('classes/output/program_page.php', $entry['reread']);
+        $this->assertStringStartsWith('    public function render_program(', $entry['text']);
+        $this->assertSame(
+            \theme_dimensions\output\tool_muprog\my_renderer::class,
+            (new \ReflectionMethod(\theme_dimensions\output\tool_muprog\my_renderer::class, 'render_program'))
+                ->getDeclaringClass()->getName()
+        );
+
+        $file = $entries['classes/local/programs/learnerpage.php.muprog_my_program.upstream'];
+        $this->assertSame('tool_muprog/my/program.php', $file['source']);
+        $this->assertStringContainsString("echo \$OUTPUT->header();", $file['text']);
     }
 
     /**

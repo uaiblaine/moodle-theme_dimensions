@@ -1,0 +1,172 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/program_page
+
+    The body of the learner's own tool_muprog program page, in place of muprog's three blocks
+    (theme_dimensions\output\tool_muprog\my_renderer), under the hero theme_dimensions/program_header draws.
+    Two columns, as a course landing page: "About the program" (muprog's description, formatted as muprog's own
+    page formats it) and "Program content", one section per run of items of one set: a set to take in order is
+    the landing page's numbered trail, any other set a grid of smaller cards with its rule; a completed set is
+    folded. The side card rises over the hero's lower edge: the status in words, the dates, the allocation's
+    source in muprog's words, the next step, one primary action and the way to the calendar's Trails view. On a
+    phone the card comes first, its three dates in a row, and the primary action is a fixed bar.
+
+    Example context (json):
+    {
+        "programid": 7,
+        "abouthtml": "<p>Six months on the fundamentals of public management.</p>",
+        "contentrule": "All in order",
+        "sections": [
+            {
+                "isset": true,
+                "title": "Foundations",
+                "rule": "All in any order",
+                "completed": false,
+                "completedlabel": "Completed",
+                "inorder": false,
+                "steps": [
+                    {
+                        "n": 1,
+                        "stepnumber": "Item 1",
+                        "name": "Ethics",
+                        "url": "https://example.com/course/view.php?id=11",
+                        "state": "done",
+                        "statelabel": "Completed",
+                        "isdone": true,
+                        "islocked": false,
+                        "imageurl": null,
+                        "icon": "fa-graduation-cap",
+                        "typelabel": null,
+                        "when": null,
+                        "hasprogress": false,
+                        "progress": 0,
+                        "progresslabel": "",
+                        "lock": null
+                    }
+                ]
+            }
+        ],
+        "certificate": {"message": "A certificate comes with the program's completion.", "url": null},
+        "statuslabel": "In progress",
+        "statustone": "brand",
+        "dates": [
+            {"label": "Start", "value": "1 January 2027"},
+            {"label": "Due", "value": "30 June 2027"},
+            {"label": "End", "value": "Not set"}
+        ],
+        "completedon": null,
+        "sourcehtml": "Manual allocation",
+        "nextname": "Budgeting & control",
+        "primary": {"url": "https://example.com/course/view.php?id=12", "label": "Continue: Budgeting & control", "icon": "fa-arrow-right"},
+        "calendarurl": "https://example.com/r.php/theme_dimensions/calendar?view=trail&month=2027-01&program=7",
+        "hasbar": true
+    }
+}}
+<div class="dimensions-landing dim-program{{#hasbar}} dimensions-landing--hasbar{{/hasbar}}" data-region="dim-program" data-programid="{{programid}}">
+    <div class="dimensions-landing__columns">
+        <div class="dimensions-landing__content">
+            {{#abouthtml}}
+                <section class="dimensions-landing__section dimensions-landing__section--summary dim-program__about" aria-labelledby="dim-program-about-title">
+                    <h2 class="dimensions-landing__sectiontitle" id="dim-program-about-title">{{#str}} programpage_about, theme_dimensions {{/str}}</h2>
+                    {{{abouthtml}}}
+                </section>
+            {{/abouthtml}}
+            <section class="dimensions-landing__trail dim-program__content" aria-labelledby="dim-program-content-title">
+                <h2 class="dimensions-landing__sectiontitle" id="dim-program-content-title">{{#str}} programpage_content, theme_dimensions {{/str}}</h2>
+                {{#contentrule}}
+                    <p class="dim-program__rule">{{.}}</p>
+                {{/contentrule}}
+                {{#sections}}
+                    {{#isset}}
+                        <details class="dim-program__set{{#completed}} dim-program__set--completed{{/completed}}"{{^completed}} open{{/completed}}>
+                            <summary class="dim-program__sethead">
+                                <span class="dim-program__setname">{{title}}</span>
+                                {{#rule}}
+                                    <span class="dim-program__setrule">{{.}}</span>
+                                {{/rule}}
+                                {{#completed}}
+                                    <span class="dim-program__status dim-program__status--success">{{completedlabel}}</span>
+                                {{/completed}}
+                            </summary>
+                            {{> theme_dimensions/program_steps }}
+                        </details>
+                    {{/isset}}
+                    {{^isset}}
+                        {{> theme_dimensions/program_steps }}
+                    {{/isset}}
+                {{/sections}}
+            </section>
+            {{#certificate}}
+                <section class="dimensions-landing__panel dim-program__certificate" aria-labelledby="dim-program-certificate-title">
+                    <h2 class="dimensions-landing__sectiontitle" id="dim-program-certificate-title">{{#str}} programpage_certificate, theme_dimensions {{/str}}</h2>
+                    <p class="dim-program__certificatetext">{{message}}</p>
+                    {{#url}}
+                        <a class="btn btn-outline-secondary btn-sm" href="{{.}}"><i class="fa fa-download" aria-hidden="true"></i> {{#str}} programpage_certificate_download, theme_dimensions {{/str}}</a>
+                    {{/url}}
+                </section>
+            {{/certificate}}
+        </div>
+        <aside class="dimensions-landing__aside">
+            <div class="dimensions-landing__card dim-program__card" id="dim-program-card">
+                <h2 class="dimensions-landing__cardtitle">{{#str}} programpage_participation, theme_dimensions {{/str}}</h2>
+                <p class="dim-program__statusline"><span class="dim-program__status dim-program__status--{{statustone}}">{{statuslabel}}</span></p>
+                <dl class="dim-program__dates">
+                    {{#dates}}
+                        <div class="dim-program__date">
+                            <dt>{{label}}</dt>
+                            <dd>{{value}}</dd>
+                        </div>
+                    {{/dates}}
+                </dl>
+                <dl class="dimensions-landing__facts">
+                    {{#completedon}}
+                        <div class="dimensions-landing__fact">
+                            <dt>{{#str}} programpage_completed, theme_dimensions {{/str}}</dt>
+                            <dd>{{.}}</dd>
+                        </div>
+                    {{/completedon}}
+                    {{#sourcehtml}}
+                        <div class="dimensions-landing__fact">
+                            <dt>{{#str}} programpage_allocation, theme_dimensions {{/str}}</dt>
+                            <dd>{{{.}}}</dd>
+                        </div>
+                    {{/sourcehtml}}
+                    {{#nextname}}
+                        <div class="dimensions-landing__fact">
+                            <dt>{{#str}} programpage_next, theme_dimensions {{/str}}</dt>
+                            <dd>{{.}}</dd>
+                        </div>
+                    {{/nextname}}
+                </dl>
+                {{#primary}}
+                    <a class="btn btn-primary dimensions-landing__btn" href="{{url}}" data-region="dim-program-primary">{{label}} <i class="fa {{icon}}" aria-hidden="true"></i></a>
+                {{/primary}}
+                {{#calendarurl}}
+                    <a class="btn btn-outline-secondary dimensions-landing__btn dimensions-landing__trailcalendar" href="{{.}}">
+                        <i class="fa fa-calendar" aria-hidden="true"></i> {{#str}} programpage_calendar, theme_dimensions {{/str}}
+                    </a>
+                {{/calendarurl}}
+            </div>
+        </aside>
+    </div>
+    {{#primary}}
+        <div class="dimensions-landing__bar">
+            <a class="btn btn-primary dimensions-landing__btn" href="{{url}}">{{label}} <i class="fa {{icon}}" aria-hidden="true"></i></a>
+        </div>
+    {{/primary}}
+</div>

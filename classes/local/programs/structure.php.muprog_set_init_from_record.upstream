@@ -1,0 +1,115 @@
+    protected static function init_from_record(\stdClass $record, ?item $previous, array &$unusedrecords, array &$prerequisites): item {
+        if ($record->courseid !== null || $record->creditframeworkid !== null) {
+            throw new \coding_exception('Invalid set item');
+        }
+        if ($record->topitem) {
+            if ($record->type !== 'top') {
+                throw new \coding_exception('Invalid top item');
+            }
+            $item = new top();
+        } else {
+            if ($record->type !== 'set') {
+                throw new \coding_exception('Invalid set item');
+            }
+            $item = new set();
+        }
+        $item->id = $record->id;
+        $item->programid = $record->programid;
+        $item->type = $record->type;
+        $item->fullname = $record->fullname;
+        $item->points = $record->points;
+
+        $sequence = (object)json_decode($record->sequencejson);
+        $inorder = ($sequence->type === self::SEQUENCE_TYPE_ALLINORDER);
+
+        if ($sequence->children) {
+            foreach ((array)$sequence->children as $childitemid) {
+                if (!isset($unusedrecords[$childitemid])) {
+                    $item->problemdetected = true;
+                    continue;
+                }
+                $childrecord = $unusedrecords[$childitemid];
+                if ($childrecord->id != $childitemid) {
+                    throw new \coding_exception('Invalid records parameter supplied');
+                }
+                if ($childrecord->programid != $item->programid) {
+                    throw new \coding_exception('Invalid records contains invalid programid');
+                }
+                unset($unusedrecords[$childitemid]);
+                if ($childrecord->type === 'course') {
+                    $child = course::init_from_record($childrecord, $previous, $unusedrecords, $prerequisites);
+                } else if ($childrecord->type === 'attendance') {
+                    $child = attendance::init_from_record($childrecord, $previous, $unusedrecords, $prerequisites);
+                } else if ($childrecord->type === 'credits') {
+                    $child = credits::init_from_record($childrecord, $previous, $unusedrecords, $prerequisites);
+                } else if ($childrecord->type === 'set') {
+                    $child = self::init_from_record($childrecord, $previous, $unusedrecords, $prerequisites);
+                } else {
+                    debugging("Unknown child type $childrecord->type");
+                }
+                if ($inorder) {
+                    $previous = $child;
+                }
+                $item->children[] = $child;
+            }
+        }
+
+        if ($sequence->type === self::SEQUENCE_TYPE_MINPOINTS) {
+            $item->minprerequisites = null;
+            $item->minpoints = $record->minpoints;
+            $item->sequencetype = self::SEQUENCE_TYPE_MINPOINTS;
+        } else if ($sequence->type === self::SEQUENCE_TYPE_ATLEAST) {
+            $item->sequencetype = self::SEQUENCE_TYPE_ATLEAST;
+            if ($record->minprerequisites) {
+                $item->minprerequisites = $record->minprerequisites;
+            } else {
+                $item->minprerequisites = 1;
+            }
+            $item->minpoints = null;
+        } else if ($sequence->type === self::SEQUENCE_TYPE_ALLINANYORDER) {
+            $item->sequencetype = self::SEQUENCE_TYPE_ALLINANYORDER;
+            $item->minprerequisites = count($item->children);
+            if (!$item->minprerequisites) {
+                $item->minprerequisites = 1;
+            }
+            $item->minpoints = null;
+        } else {
+            if ($sequence->type !== self::SEQUENCE_TYPE_ALLINORDER) {
+                debugging('Invalid program item sequence type in itemid: ' . $item->id, DEBUG_DEVELOPER);
+                $item->problemdetected = true;
+            }
+
+            $item->sequencetype = self::SEQUENCE_TYPE_ALLINORDER;
+            $item->minprerequisites = count($item->children);
+            if (!$item->minprerequisites) {
+                $item->minprerequisites = 1;
+            }
+            $item->minpoints = null;
+        }
+
+        $item->completiondelay = $record->completiondelay;
+
+        if ($item->minprerequisites != $record->minprerequisites) {
+            debugging('Invalid minimum prerequisites in itemid: ' . $item->id, DEBUG_DEVELOPER);
+            $item->problemdetected = true;
+        }
+        if ($item->minpoints != $record->minpoints) {
+            debugging('Invalid minimum minpoints in itemid: ' . $item->id, DEBUG_DEVELOPER);
+            $item->problemdetected = true;
+        }
+
+        foreach ($item->children as $child) {
+            foreach ($prerequisites as $k => $pre) {
+                if ($pre->itemid != $item->id) {
+                    continue;
+                }
+                if ($pre->prerequisiteitemid == $child->id) {
+                    unset($prerequisites[$k]);
+                    continue 2;
+                }
+            }
+            $item->problemdetected = true;
+        }
+
+        return $item;
+    }

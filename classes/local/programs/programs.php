@@ -65,6 +65,9 @@ final class programs {
     /** @var int The most programs one answer holds. */
     public const CAP = 20;
 
+    /** @var int The most cards "My programs" draws ({@see mine()}); the rest are in muprog's report below them. */
+    public const CARDS = 12;
+
     /** @var int The most steps one program holds. */
     public const STEPS = 60;
 
@@ -222,6 +225,252 @@ final class programs {
     }
 
     /**
+     * The current user's own live allocation to one program, for the program's page: the steps, states and dates of
+     * {@see answer()}, read by the same steps, and what the page draws beside them.
+     *
+     * The calendar's setting is not asked ({@see available()}, not {@see offered()}): the page does not depend on the
+     * Trails view. Answered for the current user only, from {@see \tool_muprog\local\allocation::get_my_allocations()},
+     * so an archived allocation or program, another user's allocation and muprog's tenant rule are left out as they are
+     * from the calendar; a draft program is left out by {@see heads()}. Nothing is written and no event is triggered.
+     *
+     * @param int $programid The program.
+     * @param int $now The instant the states are decided for.
+     * @return array|null Null for a visitor or the guest, a site without programs, no live allocation, a draft program
+     *      or a program with no step to draw. Otherwise one entry of {@see answer()}'s `programs` (its `groups` each with
+     *      `completed` too, the set's own completion in effect, and the set's own `type`, `min`, `minpoints` and `total`,
+     *      how many children it lists), and: `top` (the top set: type, min, minpoints,
+     *      total, and `printable`, false where a child of it is withheld, so its rule would tell of it), `courses` (the
+     *      rows of {@see display::rows()} of the courses the steps name, by id), `allocation` (the allocation row),
+     *      `program` (the program row) and `attendance` (item id => muprog's attendance status, 0 for none recorded, for
+     *      each attendance step).
+     */
+    public static function page(int $programid, int $now): ?array {
+        global $DB, $USER;
+
+        if (display::visitor() || $programid <= 0 || !self::available()) {
+            return null;
+        }
+        $allocation = null;
+        foreach (\tool_muprog\local\allocation::get_my_allocations() as $row) {
+            if ((int) $row->programid === $programid) {
+                $allocation = $row;
+                break;
+            }
+        }
+        if ($allocation === null) {
+            return null;
+        }
+        $heads = self::heads([$programid], null);
+        if (!isset($heads[$programid])) {
+            return null;
+        }
+        $structure = self::structures([$programid])[$programid];
+        $courses = self::admitted([$programid => $structure]);
+        $leaves = array_values(array_filter(
+            $structure->leaves,
+            static fn(array $leaf): bool => $leaf['type'] !== 'course' || isset($courses[$leaf['courseid']])
+        ));
+        if (!$leaves) {
+            return null;
+        }
+        $completions = self::completions([(int) $allocation->id])[(int) $allocation->id] ?? [];
+        $program = self::program($heads[$programid], $allocation, $structure, $leaves, $courses, $completions, $now);
+
+        // The page words a set's rule itself, so its groups carry the set's own terms beside the calendar's four keys.
+        foreach ($program['groups'] as $index => $group) {
+            $set = $structure->sets[(int) $group['id']];
+            $program['groups'][$index] += [
+                'completed' => self::in_effect($completions, (int) $group['id'], $now),
+                'type' => $set['type'],
+                'min' => $set['min'],
+                'minpoints' => $set['minpoints'],
+                'total' => $set['listed'],
+            ];
+        }
+
+        // The top set's rule counts every child it lists, so it is printable only when every one of them is drawn.
+        $stepsdrawn = array_flip(array_column($program['steps'], 'id'));
+        $setsdrawn = [];
+        $drawn = [];
+        $attendance = [];
+        foreach ($leaves as $leaf) {
+            if (!isset($stepsdrawn[$leaf['id']])) {
+                continue;
+            }
+            $setsdrawn += array_flip($leaf['ancestors']);
+            if ($leaf['courseid']) {
+                $drawn[$leaf['courseid']] = $courses[$leaf['courseid']];
+            }
+            if ($leaf['type'] === 'attendance') {
+                $attendance[$leaf['id']] = 0;
+            }
+        }
+        $topid = (int) $leaves[0]['ancestors'][0];
+        $topset = $structure->sets[$topid];
+        $topdrawn = array_filter(
+            $topset['children'],
+            static fn(int $child): bool => isset($stepsdrawn[$child]) || isset($setsdrawn[$child])
+        );
+
+        if ($attendance) {
+            [$insql, $params] = $DB->get_in_or_equal(array_keys($attendance), SQL_PARAMS_NAMED, 'itm');
+            $records = $DB->get_records_select(
+                'tool_muprog_attendance',
+                "userid = :userid AND itemid {$insql}",
+                $params + ['userid' => (int) $USER->id],
+                '',
+                'id, itemid, status'
+            );
+            foreach ($records as $record) {
+                $attendance[(int) $record->itemid] = (int) $record->status;
+            }
+        }
+
+        return ['id' => $programid, 'name' => $heads[$programid]['name'],
+            'categoryid' => $heads[$programid]['categoryid'], 'state' => states::program($allocation, $now),
+            'first' => (int) $allocation->timestart, 'last' => (int) ($allocation->timecompleted ?: $allocation->timeend),
+            'due' => (int) $allocation->timedue, 'completed' => (int) $allocation->timecompleted] + $program + [
+            'top' => [
+                'type' => $topset['type'],
+                'min' => $topset['min'],
+                'minpoints' => $topset['minpoints'],
+                'total' => $topset['listed'],
+                'printable' => count($topdrawn) === $topset['listed'],
+            ],
+            'courses' => $drawn,
+            'allocation' => $allocation,
+            'program' => $DB->get_record('tool_muprog_program', ['id' => $programid], '*', MUST_EXIST),
+            'attendance' => $attendance,
+        ];
+    }
+
+    /**
+     * The current user's own live programs as the cards of "My programs": those in progress or those completed, with
+     * how many of each there are and how many allocations muprog lists in all.
+     *
+     * Read with the same private steps as {@see page()}, for every allocation of
+     * {@see \tool_muprog\local\allocation::get_my_allocations()} at once (so archived allocations and programs, another
+     * user's allocations and muprog's tenant rule are left out as they are from the calendar), drafts left out by
+     * {@see heads()} and course steps by {@see admitted()}; a program with no step left is no card and in no count but
+     * `all`. In progress is muprog's `open`, `overdue` and `future` (overdue first, then open, then not open yet, each by
+     * due date, start and name); completed is `completed` (the latest first); a program that ended without completion
+     * (`failed`) is in neither, only in the report. A card's `done` is {@see page()}'s count of the same program: the
+     * items drawn whose completion is in effect, which is when {@see states::step()} reads done.
+     *
+     * The statements do not grow with the number of programs: the allocations, the programs with their contexts, the
+     * items, the course rows with the showcase's gate, then, for the cards drawn only, the completions and the program
+     * rows (their image). Nothing is written and no event is triggered.
+     *
+     * @param bool $completed The completed programs, else those in progress.
+     * @param int $now The instant the states are decided for.
+     * @return array|null Null for a visitor or the guest, a site without programs, or no program to draw a card for in
+     *      either list. Otherwise: `completed` (the list asked for), `counts` (`inprogress`, `completed`, and `all`: every
+     *      live allocation muprog lists, the report's rows), `truncated` (more than {@see CARDS} in the list asked for)
+     *      and `programs`, at most {@see CARDS}, each: id, name (plain), categoryid (0 for a system program), state
+     *      ({@see states::program()}), first, last (0 when open), due, completed (0 for none), done, total (the items
+     *      drawn), allocation (the allocation row) and program (id, contextid, presentationjson: muprog's image).
+     */
+    public static function mine(bool $completed, int $now): ?array {
+        global $DB;
+
+        if (display::visitor() || !self::available()) {
+            return null;
+        }
+        $allocations = [];
+        foreach (\tool_muprog\local\allocation::get_my_allocations() as $allocation) {
+            $allocations[(int) $allocation->programid] = $allocation;
+        }
+        if (!$allocations) {
+            return null;
+        }
+        $heads = self::heads(array_keys($allocations), null);
+        if (!$heads) {
+            return null;
+        }
+        $structures = self::structures(array_keys($heads));
+        $courses = self::admitted($structures);
+
+        $lists = ['inprogress' => [], 'completed' => []];
+        foreach ($heads as $programid => $head) {
+            $leaves = array_values(array_filter(
+                $structures[$programid]->leaves,
+                static fn(array $leaf): bool => $leaf['type'] !== 'course' || isset($courses[$leaf['courseid']])
+            ));
+            if (!$leaves) {
+                continue;
+            }
+            $allocation = $allocations[$programid];
+            $state = states::program($allocation, $now);
+            $list = match ($state) {
+                'completed' => 'completed',
+                'open', 'overdue', 'future' => 'inprogress',
+                default => null,
+            };
+            if ($list === null) {
+                continue;
+            }
+            $due = (int) $allocation->timedue;
+            $lists[$list][] = [
+                'sort' => $list === 'completed'
+                    ? [-(int) $allocation->timecompleted, \core_text::strtolower($head['name']), $programid]
+                    : [['overdue' => 0, 'open' => 1, 'future' => 2][$state], $due ?: PHP_INT_MAX,
+                        (int) $allocation->timestart, \core_text::strtolower($head['name']), $programid],
+                'id' => $programid,
+                'state' => $state,
+                'leaves' => array_column($leaves, 'id'),
+            ];
+        }
+        if (!$lists['inprogress'] && !$lists['completed']) {
+            return null;
+        }
+
+        $rows = $lists[$completed ? 'completed' : 'inprogress'];
+        usort($rows, static fn(array $a, array $b): int => $a['sort'] <=> $b['sort']);
+        $truncated = count($rows) > self::CARDS;
+        $rows = array_slice($rows, 0, self::CARDS);
+
+        $programs = [];
+        if ($rows) {
+            $ids = array_column($rows, 'id');
+            $completions = self::completions(array_map(static fn(int $id): int => (int) $allocations[$id]->id, $ids));
+            $records = $DB->get_records_list('tool_muprog_program', 'id', $ids, '', 'id, contextid, presentationjson');
+            foreach ($rows as $row) {
+                $programid = $row['id'];
+                $allocation = $allocations[$programid];
+                $done = $completions[(int) $allocation->id] ?? [];
+                $programs[] = [
+                    'id' => $programid,
+                    'name' => $heads[$programid]['name'],
+                    'categoryid' => $heads[$programid]['categoryid'],
+                    'state' => $row['state'],
+                    'first' => (int) $allocation->timestart,
+                    'last' => (int) ($allocation->timecompleted ?: $allocation->timeend),
+                    'due' => (int) $allocation->timedue,
+                    'completed' => (int) $allocation->timecompleted,
+                    'done' => count(array_filter(
+                        $row['leaves'],
+                        static fn(int $itemid): bool => self::in_effect($done, $itemid, $now)
+                    )),
+                    'total' => count($row['leaves']),
+                    'allocation' => $allocation,
+                    'program' => $records[$programid],
+                ];
+            }
+        }
+
+        return [
+            'completed' => $completed,
+            'counts' => [
+                'inprogress' => count($lists['inprogress']),
+                'completed' => count($lists['completed']),
+                'all' => count($allocations),
+            ],
+            'truncated' => $truncated,
+            'programs' => $programs,
+        ];
+    }
+
+    /**
      * The programs among these that are released and inside the category narrowing, one statement.
      *
      * @param int[] $programids The programs the current user is allocated to.
@@ -332,6 +581,20 @@ final class programs {
     }
 
     /**
+     * Whether an item's completion is in effect: recorded, and its time come. muprog writes a delayed completion ahead
+     * (the item's completion delay), and the item is done only from then; the calendar's steps, the program page's sets
+     * and the cards' counts all read it here.
+     *
+     * @param int[] $completions itemid => completion time, of one allocation ({@see completions()}).
+     * @param int $itemid The item.
+     * @param int $now The instant.
+     * @return bool
+     */
+    private static function in_effect(array $completions, int $itemid, int $now): bool {
+        return isset($completions[$itemid]) && $completions[$itemid] <= $now;
+    }
+
+    /**
      * One program's done count, groups and steps.
      *
      * @param array $head The program, of {@see heads()}.
@@ -362,7 +625,7 @@ final class programs {
             $setsdrawn += array_flip($leaf['ancestors']);
         }
 
-        $effective = static fn(int $itemid): bool => isset($completions[$itemid]) && $completions[$itemid] <= $now;
+        $effective = static fn(int $itemid): bool => self::in_effect($completions, $itemid, $now);
         $start = (int) $allocation->timestart;
         $end = (int) $allocation->timeend;
         $started = $start <= $now;

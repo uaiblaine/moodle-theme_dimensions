@@ -62,6 +62,12 @@ $callbacks = [
         'callback' => 'theme_dimensions\local\hook\output\before_http_headers::callback',
         'priority' => 1000,
     ],
+    // The learner's own tool_muprog program page: its hero is armed before the header is drawn, and its body
+    // classes added while the page still takes them (theme_dimensions\local\programs\learnerpage).
+    [
+        'hook' => \core\hook\output\before_http_headers::class,
+        'callback' => 'theme_dimensions\local\hook\output\program_page_arm::callback',
+    ],
     [
         'hook' => \core\hook\output\before_standard_head_html_generation::class,
         'callback' => 'theme_dimensions\local\hook\output\before_standard_head_html_generation::callback',
