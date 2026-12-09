@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The reader of the Trails view's programs** (no version bump: new classes nothing calls yet). `local\programs`
+  reads the current user's tool_muprog allocations as trail rows: the steps the showcase would list to them, the
+  program's and each step's state, why a step is locked, its dates and the dependency a line cannot draw; at most 20
+  programs of 60 steps, in statements that do not grow with either. tool_muprog stays optional. No page, web service
+  or client shows it yet.
 - **The Guide says what is live, from the services' own reports** (2026100679; tier 3: a new web service, a new
   application cache and statements over other plugins' tables). On today the Guide asks the new read-only service
   `theme_dimensions_get_guide_live` every minute while its tab is seen, for at most 50 of the items on screen whose time

@@ -40,8 +40,8 @@ use local_unlistedcourses\access;
  * viewer (two statements at most, and none for a visitor, the guest, or a site without programs), so asking it again
  * in the same request is free. Only the current user can be asked: {@see access::get_program_courses()} reads `$USER`.
  *
- * Program names never leave this class: the theme prints no program, the program page does
- * ({@see access::program_page_url()}), so the raw `name` the plugin hands out has no sink here.
+ * The program names local_unlistedcourses hands out never leave this class: they are raw and have no sink here. The
+ * programs the theme names are the calendar's own read ({@see \theme_dimensions\local\programs\programs}).
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -69,6 +69,34 @@ final class programlock {
                 continue;
             }
             $locked[(int) $courseid] = self::opens_at($entry['programs'] ?? []);
+        }
+        return $locked;
+    }
+
+    /**
+     * The courses among these that the current user has locked, and that this one of their programs is holding back.
+     *
+     * Both are asked: the course is locked (the plugin's precedence, so another way in wins) and this program's own
+     * entry for it is locked, so a course in two programs is not locked in the one that holds no row for it.
+     *
+     * @param int[] $courseids The course ids to ask about.
+     * @param int $programid The program.
+     * @return array courseid => true, for the locked courses only.
+     */
+    public static function locked_in(array $courseids, int $programid): array {
+        if (!$courseids) {
+            return [];
+        }
+        $locked = [];
+        foreach (access::get_program_courses(array_map('intval', $courseids)) as $courseid => $entry) {
+            if (empty($entry['locked'])) {
+                continue;
+            }
+            foreach ($entry['programs'] ?? [] as $program) {
+                if ((int) ($program['programid'] ?? 0) === $programid && !empty($program['locked'])) {
+                    $locked[(int) $courseid] = true;
+                }
+            }
         }
         return $locked;
     }

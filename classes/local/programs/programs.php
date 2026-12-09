@@ -1,0 +1,508 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Theme Dimensions - The current user's programs, as trails of the calendar
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local\programs;
+
+use core\context_helper;
+use theme_dimensions\local\calendar\scope;
+use theme_dimensions\local\calendar\window;
+use theme_dimensions\local\category\criteria;
+use theme_dimensions\local\category\population;
+use theme_dimensions\local\programlock;
+use theme_dimensions\local\trail\display;
+
+/**
+ * The one reader of tool_muprog in the theme: which of the current user's programs are rows of a window of the Trails
+ * view, with each one's steps, states and dates. tool_muprog is optional and asked for at run time.
+ *
+ * Who is answered what:
+ *
+ * - only the current user, never a visitor or the guest, and only when the scope was built for them: no user id is
+ *   taken from anybody;
+ * - only the programs {@see \tool_muprog\local\allocation::get_my_allocations()} gives them (which leaves out archived
+ *   programs and allocations, and keeps muprog's tenant rule), without drafts, and within the category narrowing;
+ * - a course is a step only where the showcase would list it to this user ({@see population::admitted()} over the root
+ *   scope). A withheld step leaves no gap, count or name, a set with one prints no rule, and a program with no step left
+ *   is neither a row nor a choice of the picker;
+ * - attendance and credits steps are the program's own content and are named as stored.
+ *
+ * Nothing is written and no event is triggered: muprog's own program page logs a view and may repair enrolments, this
+ * does neither, so what the sync has not done yet reads as waiting. A program's name and dates are those of the user's
+ * allocation, never the program's date rules.
+ *
+ * The statements do not grow with the number of programs or steps: the allocations, the programs with their contexts,
+ * the items, the completions, the course rows, the showcase's own gate and local_unlistedcourses' memoised answer.
+ * Nothing is cached beyond the request.
+ *
+ * Every name of a program, group and step is plain text (escape off): the caller escapes it once for its own sink.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class programs {
+    /** @var int The most programs one answer holds. */
+    public const CAP = 20;
+
+    /** @var int The most steps one program holds. */
+    public const STEPS = 60;
+
+    /**
+     * Whether the site has programs to show: tool_muprog installed, enrol_muprog enabled, a live program (muprog's own
+     * flag) and the draft column the reader asks for, which an older or not yet upgraded muprog lacks. Reads no table
+     * beyond core's cached column list.
+     *
+     * @param string $class The class whose presence says tool_muprog is installed; a test names a missing one.
+     * @param string $column The program column that must exist; a test names a missing one.
+     * @return bool
+     */
+    public static function available(string $class = 'tool_muprog\local\allocation', string $column = 'draft'): bool {
+        global $DB;
+
+        // The order matters: tool_mulib, which muprog requires, is only asked once muprog is there.
+        return class_exists($class)
+            && enrol_is_enabled('muprog')
+            && \tool_mulib\local\mulib::is_muprog_active()
+            && $DB->get_manager()->field_exists('tool_muprog_program', $column);
+    }
+
+    /**
+     * The current user's programs for a window.
+     *
+     * A program is a row when its period meets the window: from the allocation's start to its completion, else to its
+     * end, else open. `options` names every program with a step to draw, in or out of the window.
+     *
+     * @param window $window The months asked.
+     * @param scope $scope The current user's calendar scope; only its category narrowing is read.
+     * @param int $now The instant the states are decided for.
+     * @return array 'truncated' (more than {@see CAP} programs meet the window); 'options' (id, name; by name);
+     *      'programs', by start then name, each: id, name, categoryid (0 for a system program), state
+     *      ({@see states::program()}), first, last (0 when open), due, completed (0 for none), done (steps done among
+     *      those held), truncated (more than {@see STEPS} steps), groups (id, label, depth, rule; '' where withheld) and
+     *      steps; 'courses', the rows of {@see display::rows()} of the courses the steps name, by course id, as stored
+     *      (their names are not formatted: print the step's). A step is:
+     *      id, type, courseid (0 outside a course step), name, position, group (a set's id, 0 for none), start and end
+     *      (its bar, 0 for none or open), completed, pending (a completion not yet in effect), state, reason ('start',
+     *      'step', 'set', 'waiting' or '' when not locked), reasonname (the set's, for 'set'), opens (the date, for
+     *      'start'), next (the step the learner is on), after (the id of the step above that it waits on, 0 otherwise),
+     *      waits ('step', 'set' or '': a dependency a line cannot draw) and waitsname ('' when it is withheld).
+     */
+    public static function answer(window $window, scope $scope, int $now): array {
+        global $USER;
+
+        $none = ['truncated' => false, 'options' => [], 'programs' => [], 'courses' => []];
+        if (display::visitor()) {
+            return $none;
+        }
+        if ($scope->viewerid !== (int) $USER->id) {
+            return $none;
+        }
+        if (!self::available()) {
+            return $none;
+        }
+
+        $allocations = [];
+        foreach (\tool_muprog\local\allocation::get_my_allocations() as $allocation) {
+            $allocations[(int) $allocation->programid] = $allocation;
+        }
+        if (!$allocations) {
+            return $none;
+        }
+        $heads = self::heads(array_keys($allocations), $scope->tree);
+        if (!$heads) {
+            return $none;
+        }
+        $allocations = array_intersect_key($allocations, $heads);
+        $structures = self::structures(array_keys($heads));
+        $courses = self::admitted($structures);
+
+        $options = [];
+        $rows = [];
+        foreach ($heads as $programid => $head) {
+            $leaves = array_values(array_filter(
+                $structures[$programid]->leaves,
+                static fn(array $leaf): bool => $leaf['type'] !== 'course' || isset($courses[$leaf['courseid']])
+            ));
+            if (!$leaves) {
+                continue;
+            }
+            $options[] = ['id' => $programid, 'name' => $head['name']];
+            $allocation = $allocations[$programid];
+            $first = (int) $allocation->timestart;
+            $last = (int) ($allocation->timecompleted ?: $allocation->timeend);
+            if ($first <= $window->tend && (!$last || $last >= $window->tstart)) {
+                $rows[] = ['sort' => [$first, \core_text::strtolower($head['name']), $programid], 'leaves' => $leaves,
+                    'first' => $first, 'last' => $last];
+            }
+        }
+        usort($options, static fn(array $a, array $b): int => [\core_text::strtolower($a['name']), $a['id']]
+            <=> [\core_text::strtolower($b['name']), $b['id']]);
+        usort($rows, static fn(array $a, array $b): int => $a['sort'] <=> $b['sort']);
+        $truncated = count($rows) > self::CAP;
+        $rows = array_slice($rows, 0, self::CAP);
+
+        $completions = self::completions(array_map(
+            static fn(array $row): int => (int) $allocations[$row['sort'][2]]->id,
+            $rows
+        ));
+        $programs = [];
+        $drawn = [];
+        foreach ($rows as $row) {
+            $programid = $row['sort'][2];
+            $allocation = $allocations[$programid];
+            $program = self::program(
+                $heads[$programid],
+                $allocation,
+                $structures[$programid],
+                $row['leaves'],
+                $courses,
+                $completions[(int) $allocation->id] ?? [],
+                $now
+            );
+            $programs[] = ['id' => $programid, 'name' => $heads[$programid]['name'],
+                'categoryid' => $heads[$programid]['categoryid'], 'state' => states::program($allocation, $now),
+                'first' => $row['first'], 'last' => $row['last'], 'due' => (int) $allocation->timedue,
+                'completed' => (int) $allocation->timecompleted] + $program;
+            foreach ($program['steps'] as $step) {
+                if ($step['courseid']) {
+                    $drawn[$step['courseid']] = $courses[$step['courseid']];
+                }
+            }
+        }
+        return ['truncated' => $truncated, 'options' => $options, 'programs' => $programs, 'courses' => $drawn];
+    }
+
+    /**
+     * The programs among these that are released and inside the category narrowing, one statement.
+     *
+     * @param int[] $programids The programs the current user is allocated to.
+     * @param int[]|null $tree The categories a program must sit in, null without a narrowing.
+     * @return array[] By program id: name (formatted, plain), context and categoryid (0 for a system program).
+     */
+    private static function heads(array $programids, ?array $tree): array {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal($programids, SQL_PARAMS_NAMED, 'prg');
+        $ctxselect = context_helper::get_preload_record_columns_sql('ctx');
+        $records = $DB->get_records_sql(
+            "SELECT p.id, p.fullname, {$ctxselect}
+               FROM {tool_muprog_program} p
+               JOIN {context} ctx ON ctx.id = p.contextid
+              WHERE p.id {$insql} AND p.draft = 0",
+            $params
+        );
+        $heads = [];
+        foreach ($records as $record) {
+            $contextid = (int) $record->ctxid;
+            context_helper::preload_from_record($record);
+            $context = \core\context::instance_by_id($contextid);
+            $categoryid = $context->contextlevel == CONTEXT_COURSECAT ? (int) $context->instanceid : 0;
+            if ($tree !== null && !in_array($categoryid, array_map('intval', $tree), true)) {
+                continue;
+            }
+            $heads[(int) $record->id] = [
+                'name' => self::text($record->fullname, $context),
+                'context' => $context,
+                'categoryid' => $categoryid,
+            ];
+        }
+        return $heads;
+    }
+
+    /**
+     * The trees of these programs, one statement.
+     *
+     * @param int[] $programids The programs.
+     * @return structure[] By program id, one for every id given.
+     */
+    private static function structures(array $programids): array {
+        global $DB;
+
+        [$insql, $params] = $DB->get_in_or_equal($programids, SQL_PARAMS_NAMED, 'prg');
+        $records = $DB->get_records_select(
+            'tool_muprog_item',
+            "programid {$insql}",
+            $params,
+            'id',
+            'id, programid, type, topitem, courseid, previtemid, fullname, sequencejson, minprerequisites, minpoints'
+        );
+        $items = array_fill_keys($programids, []);
+        foreach ($records as $record) {
+            $items[(int) $record->programid][] = $record;
+        }
+        return array_map(static fn(array $rows): structure => structure::of($rows), $items);
+    }
+
+    /**
+     * The rows of the course steps the showcase would list to the current user.
+     *
+     * @param structure[] $structures The programs' trees.
+     * @return \stdClass[] By course id.
+     */
+    private static function admitted(array $structures): array {
+        $courseids = [];
+        foreach ($structures as $structure) {
+            foreach ($structure->leaves as $leaf) {
+                if ($leaf['type'] === 'course') {
+                    $courseids[$leaf['courseid']] = $leaf['courseid'];
+                }
+            }
+        }
+        if (!$courseids) {
+            return [];
+        }
+        $rows = display::rows(array_values($courseids));
+        return population::admitted(population::scope(new criteria(0)), $rows);
+    }
+
+    /**
+     * The item completions of these allocations, one statement.
+     *
+     * @param int[] $allocationids The allocations.
+     * @return array allocationid => itemid => completion time, which may be ahead (a delayed completion).
+     */
+    private static function completions(array $allocationids): array {
+        global $DB;
+
+        if (!$allocationids) {
+            return [];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($allocationids, SQL_PARAMS_NAMED, 'alc');
+        $records = $DB->get_records_select(
+            'tool_muprog_completion',
+            "allocationid {$insql}",
+            $params,
+            '',
+            'id, allocationid, itemid, timecompleted'
+        );
+        $completions = [];
+        foreach ($records as $record) {
+            $completions[(int) $record->allocationid][(int) $record->itemid] = (int) $record->timecompleted;
+        }
+        return $completions;
+    }
+
+    /**
+     * One program's done count, groups and steps.
+     *
+     * @param array $head The program, of {@see heads()}.
+     * @param \stdClass $allocation The current user's allocation.
+     * @param structure $structure The program's tree.
+     * @param array[] $leaves The leaves to draw, withheld courses already out, in tree order.
+     * @param \stdClass[] $courses The admitted course rows, by id.
+     * @param int[] $completions itemid => completion time, of this allocation.
+     * @param int $now The instant.
+     * @return array 'done', 'truncated', 'groups' and 'steps', as {@see answer()} documents them.
+     */
+    private static function program(
+        array $head,
+        \stdClass $allocation,
+        structure $structure,
+        array $leaves,
+        array $courses,
+        array $completions,
+        int $now
+    ): array {
+        $truncated = count($leaves) > self::STEPS;
+        $leaves = array_slice($leaves, 0, self::STEPS);
+
+        // What is drawn: each step by id, and each set holding a drawn step anywhere below it.
+        $stepsdrawn = array_column($leaves, null, 'id');
+        $setsdrawn = [];
+        foreach ($leaves as $leaf) {
+            $setsdrawn += array_flip($leaf['ancestors']);
+        }
+
+        $effective = static fn(int $itemid): bool => isset($completions[$itemid]) && $completions[$itemid] <= $now;
+        $start = (int) $allocation->timestart;
+        $end = (int) $allocation->timeend;
+        $started = $start <= $now;
+        $closed = $end && $end < $now;
+        $overdue = states::program($allocation, $now) === 'overdue';
+        $locks = programlock::locked_in(
+            array_filter(array_column($leaves, 'courseid')),
+            (int) $allocation->programid
+        );
+
+        $names = [];
+        foreach ($leaves as $leaf) {
+            $courseid = $leaf['courseid'];
+            if ($courseid) {
+                context_helper::preload_from_record(clone $courses[$courseid]);
+                $names[$leaf['id']] = self::text($courses[$courseid]->fullname, \core\context\course::instance($courseid));
+            } else {
+                $names[$leaf['id']] = self::text($leaf['name'], $head['context']);
+            }
+        }
+
+        $steps = [];
+        $taken = false;
+        $above = 0;
+        foreach ($leaves as $index => $leaf) {
+            $id = $leaf['id'];
+            $courseid = $leaf['courseid'];
+            $when = $completions[$id] ?? 0;
+            $done = $effective($id);
+            $notrequired = (bool) array_filter($leaf['ancestors'], $effective);
+            $locked = $courseid ? isset($locks[$courseid]) : !$started;
+            [$barstart, $barend] = $courseid
+                ? states::bar((int) $courses[$courseid]->startdate, (int) $courses[$courseid]->enddate, $start, $end)
+                : [0, 0];
+
+            $next = !$taken && $started && !$done && !$notrequired && !$closed && !$locked;
+            $taken = $taken || $next;
+            $state = states::step(
+                $done,
+                $notrequired,
+                (bool) $closed,
+                $locked,
+                $barend && $barend < $now,
+                $next,
+                $overdue
+            );
+
+            // The step it waits on: a line to the step above, else words naming it only while it is drawn.
+            $previous = $leaf['previtemid'];
+            $kind = '';
+            $name = '';
+            if ($previous) {
+                $isset = isset($structure->sets[$previous]);
+                $kind = $isset && isset($setsdrawn[$previous]) ? 'set' : 'step';
+                if ($kind === 'set') {
+                    $name = self::text($structure->sets[$previous]['name'], $head['context']);
+                } else if (isset($stepsdrawn[$previous])) {
+                    $name = $names[$previous];
+                }
+            }
+            $connected = $previous && $previous === $above;
+
+            $reason = '';
+            $reasonname = '';
+            $opens = 0;
+            if ($state === states::LOCKED) {
+                [$reason, $opens] = states::reason($start, $now, $previous && !$effective($previous));
+                if ($reason === 'after') {
+                    $reason = $kind;
+                    // The wording for a step names none: it is "the previous step".
+                    $reasonname = $kind === 'set' ? $name : '';
+                }
+            }
+
+            $steps[] = [
+                'id' => $id,
+                'type' => $leaf['type'],
+                'courseid' => $courseid,
+                'name' => $names[$id],
+                'position' => $index + 1,
+                'group' => count($leaf['ancestors']) > 1 ? (int) end($leaf['ancestors']) : 0,
+                'start' => $barstart,
+                'end' => $barend,
+                'completed' => $done ? $when : 0,
+                'pending' => $done ? 0 : $when,
+                'state' => $state,
+                'reason' => $reason,
+                'reasonname' => $reasonname,
+                'opens' => $opens,
+                'next' => $next,
+                'after' => $connected ? $previous : 0,
+                'waits' => $connected ? '' : $kind,
+                'waitsname' => $connected ? '' : $name,
+            ];
+            $above = $id;
+        }
+
+        return [
+            'done' => count(array_keys(array_column($steps, 'state'), states::DONE, true)),
+            'truncated' => $truncated,
+            'groups' => self::groups($head, $structure, $leaves, $stepsdrawn, $setsdrawn),
+            'steps' => $steps,
+        ];
+    }
+
+    /**
+     * The headings of the drawn steps: each set that directly holds one, in the order its first step comes.
+     *
+     * @param array $head The program, of {@see heads()}.
+     * @param structure $structure The program's tree.
+     * @param array[] $leaves The drawn leaves.
+     * @param array $stepsdrawn The drawn leaves by id.
+     * @param array $setsdrawn The ids of the sets holding a drawn step, as keys.
+     * @return array[] id, label (the path of set names below the top), depth and rule ('' where a child is not drawn).
+     */
+    private static function groups(
+        array $head,
+        structure $structure,
+        array $leaves,
+        array $stepsdrawn,
+        array $setsdrawn
+    ): array {
+        $groups = [];
+        foreach ($leaves as $leaf) {
+            $path = array_slice($leaf['ancestors'], 1);
+            if (!$path) {
+                continue;
+            }
+            $setid = end($path);
+            if (isset($groups[$setid])) {
+                continue;
+            }
+            $set = $structure->sets[$setid];
+            $drawn = array_filter(
+                $set['children'],
+                static fn(int $child): bool => isset($stepsdrawn[$child]) || isset($setsdrawn[$child])
+            );
+            // The rule counts all the set's children, so it says something false, or tells of a withheld one, unless
+            // every one of them is drawn.
+            $rule = '';
+            if (count($drawn) === $set['listed']) {
+                $rule = get_string('sequencetype_' . $set['type'], 'tool_muprog', (object) [
+                    'min' => $set['min'],
+                    'minpoints' => $set['minpoints'],
+                    'total' => $set['listed'],
+                ]);
+            }
+            $groups[$setid] = [
+                'id' => $setid,
+                'label' => implode(' › ', array_map(
+                    static fn(int $id): string => self::text($structure->sets[$id]['name'], $head['context']),
+                    $path
+                )),
+                'depth' => count($path),
+                'rule' => $rule,
+            ];
+        }
+        return array_values($groups);
+    }
+
+    /**
+     * A stored name as plain text in its context.
+     *
+     * @param string $name The stored name.
+     * @param \core\context $context The context it belongs to.
+     * @return string
+     */
+    private static function text(string $name, \core\context $context): string {
+        return format_string($name, true, ['context' => $context, 'escape' => false]);
+    }
+}

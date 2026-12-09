@@ -2138,6 +2138,28 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   of `mutations/gates.conf`, and R1's, R1b's, R1c's and R1d's in their own. `tests/local/calendar/ical_test.php` holds the
   feed against core's own read of the same request.
 
+### Programs in the Trails view: the reader
+
+`local\programs\programs::answer()` is the theme's one reader of tool_muprog: the current user's own allocations as
+trail rows, with steps, states, locks and dates. Nothing calls it yet (the wire and the client are later stages of the
+trails-programs study). What holds now:
+
+- tool_muprog is optional: `programs::available()` before any class of it or of tool_mulib is touched, and no
+  `$plugin->dependencies` entry. No user id is a parameter; the allocations come from muprog's
+  `allocation::get_my_allocations()` (called, so its archive and tenant rules apply).
+- Course steps pass `population::admitted()` over the root scope; a withheld one leaves no gap, count or name, and the
+  rule of its set is not printed. One thing still shows, by decision: a step that waits on a withheld one says it
+  waits for "the previous step", with no name. Nothing is written and no event is triggered (muprog's program page logs a view and
+  may repair enrolments).
+- The lock of a course step is `programlock::locked_in()`: the course locked AND this program's entry locked. It is
+  never derived from enrolment rows here.
+- `structure` walks the items itself (muprog's loader throws on data it does not expect) and `structure_test` holds
+  the walk to that loader; `states` is pure and holds the order of every state.
+- Names of programs, groups and steps are plain (escape off); the caller escapes once. The `courses` rows are raw. A
+  later program filter must apply BEFORE the cap of 20.
+- The tests under `tests/local/programs/` that drive muprog skip without it (GitHub); `states_test` and
+  `structure_skips_test` run everywhere.
+
 ## The enrolment matrix: the shared state area (stage 5b, 2026-10-06)
 
 The design record is the fleet's `moodle-dev/docs/enrolment-status-matrix/` (decisions D1-D8, the owner's answers
