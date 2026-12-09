@@ -25,8 +25,11 @@
 namespace theme_dimensions\external;
 
 use core_external\external_api;
+use local_unlistedcourses\category_discoverability;
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\rooms;
+use theme_dimensions\local\calendar\scope;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -47,6 +50,7 @@ require_once($CFG->dirroot . '/course/lib.php');
  */
 #[CoversClass(get_guide_room::class)]
 #[CoversClass(rooms::class)]
+#[CoversClass(scope::class)]
 final class get_guide_room_test extends \advanced_testcase {
     use \theme_dimensions\local\calendar\fixture;
 
@@ -258,6 +262,155 @@ final class get_guide_room_test extends \advanced_testcase {
         $this->assert_refused($missingresult, 'a missing cmid');
         $this->assertSame($missingresult['exception']->message, $quizresult['exception']->message);
         $this->assertFalse($this->call($student, (int) $room->cmid)['error'], 'The control: the room is answered.');
+    }
+
+    /**
+     * A site that switched the Guide off refuses: the popover is the Guide's alone. Switched on again, the same call is
+     * answered.
+     *
+     * @return void
+     */
+    public function test_a_guide_switched_off_is_refused(): void {
+        [, $room, $student] = $this->seed();
+
+        set_config(page::GUIDE_SETTING, '0', 'theme_dimensions');
+        $this->assert_refused($this->call($student, (int) $room->cmid), 'the Guide off');
+        set_config(page::GUIDE_SETTING, '1', 'theme_dimensions');
+        $this->assertFalse($this->call($student, (int) $room->cmid)['error'], 'The control: the Guide on.');
+    }
+
+    /**
+     * A logged-in user outside a course that takes guests without a password is refused, and the call enrols them
+     * nowhere, assigns them no role and gives them no temporary guest access: the service never asks core to let them
+     * into the course. The course's student, the control, is answered.
+     *
+     * The force: core would take them in (enrol_guest answers a passwordless instance) and would then show them the
+     * room (the guest role may view it), so asking core's course gate is what the refusal must not do.
+     *
+     * @return void
+     */
+    public function test_a_guest_open_course_lets_no_outsider_in(): void {
+        global $DB, $USER;
+
+        [$course, $room, $student, , $outsider] = $this->seed();
+        $guestenrol = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'guest'], '*', MUST_EXIST);
+        enrol_get_plugin('guest')->update_status($guestenrol, ENROL_INSTANCE_ENABLED);
+        $this->assertSame('', (string) $guestenrol->password, 'The precondition: no password.');
+        $guestrole = (int) $DB->get_field('role', 'id', ['shortname' => 'guest'], MUST_EXIST);
+        $modulecontext = \core\context\module::instance((int) $room->cmid);
+        assign_capability('mod/bigbluebuttonbn:view', CAP_ALLOW, $guestrole, $modulecontext);
+        \course_modinfo::clear_instance_cache();
+        $enrolments = $DB->count_records('user_enrolments', ['userid' => $outsider->id]);
+        $roles = $DB->count_records('role_assignments', ['userid' => $outsider->id]);
+
+        $this->assert_refused($this->call($outsider, (int) $room->cmid), 'an outsider of a guest-open course');
+        $this->assertSame($enrolments, $DB->count_records('user_enrolments', ['userid' => $outsider->id]), 'No enrolment.');
+        $this->assertSame($roles, $DB->count_records('role_assignments', ['userid' => $outsider->id]), 'No role.');
+        $this->assertArrayNotHasKey((int) $course->id, $USER->enrol['tempguest'] ?? [], 'No temporary guest access.');
+        $this->assertFalse(has_capability('mod/bigbluebuttonbn:view', $modulecontext), 'No guest role loaded.');
+
+        // The force: core takes the outsider in as a guest, who then sees the room.
+        $this->assertNotFalse(enrol_get_plugin('guest')->try_guestaccess($guestenrol), 'The precondition: core takes them.');
+        \course_modinfo::clear_instance_cache();
+        $this->assertTrue(has_capability('mod/bigbluebuttonbn:view', $modulecontext), 'The precondition: as a guest.');
+        $this->assertTrue(get_fast_modinfo($course)->get_cm((int) $room->cmid)->uservisible, 'The precondition: sees it.');
+
+        $this->assertFalse($this->call($student, (int) $room->cmid)['error'], 'The control: the student is answered.');
+    }
+
+    /**
+     * A course in a category local_unlistedcourses holds unlisted: a holder of the Guide's capability who may enter it
+     * as staff but has no relationship with the category is refused, and answered once the category is listed again;
+     * its enrolled student is answered either way (their own course, whatever the category says).
+     *
+     * @return void
+     */
+    public function test_an_unlisted_category_is_refused_to_a_holder_without_a_relationship(): void {
+        [$course, $room, $student] = $this->seed();
+        $generator = self::getDataGenerator();
+        $system = \core\context\system::instance();
+        $roleid = $generator->create_role();
+        foreach ([scope::GUIDE_CAPABILITY, 'moodle/course:view', 'mod/bigbluebuttonbn:view'] as $capability) {
+            assign_capability($capability, CAP_ALLOW, $roleid, $system->id, true);
+        }
+        $holder = $generator->create_user();
+        role_assign($roleid, $holder->id, $system->id);
+        accesslib_clear_all_caches_for_unit_testing();
+
+        $this->set_category_state((int) $course->category, category_discoverability::STATE_UNLISTED);
+        $this->as_viewer($holder);
+        $this->assertTrue(scope::guide_holder(), 'The precondition: a holder.');
+        $this->assertTrue(is_viewing(\core\context\course::instance($course->id)), 'The precondition: a way in as staff.');
+        $this->assert_refused($this->call($holder, (int) $room->cmid), 'an unlisted category, a holder');
+        $this->assertFalse($this->call($student, (int) $room->cmid)['error'], 'Its student is answered.');
+
+        $this->set_category_state((int) $course->category, category_discoverability::STATE_DEFAULT);
+        $this->assertFalse($this->call($holder, (int) $room->cmid)['error'], 'The control: listed, the holder is answered.');
+    }
+
+    /**
+     * With calendar_adminseesall on, a holder of moodle/calendar:manageentries who may view the room but is enrolled
+     * nowhere and has no way in as staff is refused (core's course gate refused them too); given moodle/course:view, the
+     * control, they are answered.
+     *
+     * @return void
+     */
+    public function test_calendar_adminseesall_needs_a_way_in(): void {
+        [$course, $room] = $this->seed();
+        set_config('calendar_adminseesall', 1);
+        $system = \core\context\system::instance();
+        $roleid = self::getDataGenerator()->create_role();
+        foreach (['moodle/calendar:manageentries', 'mod/bigbluebuttonbn:view'] as $capability) {
+            assign_capability($capability, CAP_ALLOW, $roleid, $system->id, true);
+        }
+        $seer = self::getDataGenerator()->create_user();
+        role_assign($roleid, $seer->id, $system->id);
+
+        $this->as_viewer($seer);
+        $this->assertArrayHasKey((int) $course->id, scope::for_live()->courses, 'The precondition: core\'s calendar holds it.');
+        $this->assertTrue(get_fast_modinfo($course)->get_cm((int) $room->cmid)->uservisible, 'The precondition: sees the room.');
+        $this->assert_refused($this->call($seer, (int) $room->cmid), 'no way in');
+
+        $this->setAdminUser();
+        assign_capability('moodle/course:view', CAP_ALLOW, $roleid, $system->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->assertFalse($this->call($seer, (int) $room->cmid)['error'], 'The control: staff.');
+    }
+
+    /**
+     * A room whose deletion is in progress (the recycle bin's first step) is refused; the same room, its deletion undone,
+     * is answered. Core's modinfo already reads such a module as not visible to the reader, which this test pins: the
+     * service's own deletioninprogress filter refuses the same state first.
+     *
+     * @return void
+     */
+    public function test_a_room_being_deleted_is_refused(): void {
+        global $DB;
+
+        [$course, $room, $student] = $this->seed();
+        $DB->set_field('course_modules', 'deletioninprogress', 1, ['id' => $room->cmid]);
+        rebuild_course_cache((int) $course->id, true);
+        $this->as_viewer($student);
+        $this->assertFalse(get_fast_modinfo($course)->get_cm((int) $room->cmid)->uservisible, 'Core\'s fact: modinfo hides it.');
+
+        $this->assert_refused($this->call($student, (int) $room->cmid), 'a room being deleted');
+        $DB->set_field('course_modules', 'deletioninprogress', 0, ['id' => $room->cmid]);
+        rebuild_course_cache((int) $course->id, true);
+        $this->assertFalse($this->call($student, (int) $room->cmid)['error'], 'The control: not being deleted.');
+    }
+
+    /**
+     * A room of a hidden course is refused to its student and answered to its teacher, who sees hidden courses.
+     *
+     * @return void
+     */
+    public function test_a_hidden_course_is_refused_to_a_student(): void {
+        [$course, $room, $student, $teacher] = $this->seed();
+        course_change_visibility((int) $course->id, false);
+        \course_modinfo::clear_instance_cache();
+
+        $this->assert_refused($this->call($student, (int) $room->cmid), 'a hidden course, a student');
+        $this->assertFalse($this->call($teacher, (int) $room->cmid)['error'], 'The control: the teacher is answered.');
     }
 
     /**

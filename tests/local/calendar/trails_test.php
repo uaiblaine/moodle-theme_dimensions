@@ -1013,6 +1013,24 @@ final class trails_test extends \advanced_testcase {
     }
 
     /**
+     * Without mod_subcourse no course is a trail, so a page of trail-model courses is not "more trails".
+     */
+    public function test_trail_model_courses_without_the_module_are_not_more_trails(): void {
+        for ($i = 0; $i < trails::CAP; $i++) {
+            $this->course(['fullname' => "Modelo {$i}"], [landingfields::SHORTNAME_MODEL => landingfields::MODEL_TRAIL]);
+        }
+        $this->become(self::getDataGenerator()->create_user());
+
+        // The control: with the module the full page of candidates, read to the page ceiling, is more.
+        $this->assertTrue($this->answer('2027-03', 0, false, 0, null, 1, 1)['truncated'], 'Precondition.');
+
+        \core\plugininfo\mod::enable_plugin(trail::MODNAME, 0);
+        $answer = $this->answer('2027-03', 0, false, 0, null, 1, 1);
+        $this->assertFalse($answer['truncated']);
+        $this->assertSame([], $answer['options']);
+    }
+
+    /**
      * Six trails cost the statements two do, for a learner of every one of them (progress included), for an account
      * enrolled in none (shown each trail by its open self enrolment: the public batch and the next-action batch, once
      * each) and for a manager enrolled in none (shown each by the capability, which reads no statement per trail), over

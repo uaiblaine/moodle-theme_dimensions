@@ -126,7 +126,7 @@ $definitions = [
     // The Guide's live status (local\calendar\live): what a provider reported of one meeting, room, session or quiz
     // (running, a count, a start) and the instant it was read, keyed by provider, instance and group; and the site's
     // occupied Jitsi rooms with no schedule. Facts only, the same for everybody: who may see them is decided per request.
-    // Fresh for live::FRESH seconds by the stored stamp, so every node reads one provider at most once a minute.
+    // Fresh for live::FRESH seconds by the stored stamp, so every node reads one provider at most once in that span.
     'livestatus' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,

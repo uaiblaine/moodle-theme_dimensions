@@ -222,6 +222,73 @@ final class programs_test extends \advanced_testcase {
     }
 
     /**
+     * A completion set before the allocation's start (muprog checks neither) makes a period starting at the completion:
+     * the program is a row where the completion is, not where the start would be.
+     *
+     * @return void
+     */
+    public function test_a_completion_before_the_start_is_where_the_period_begins(): void {
+        global $DB;
+
+        $user = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Backwards', [['attendance' => 'Aula']]);
+        $this->allocate($program, $user, ['timestart' => time() + 400 * DAYSECS]);
+        $control = $this->shaped('Far ahead', [['attendance' => 'Aula']]);
+        $this->allocate($control, $user, ['timestart' => time() + 400 * DAYSECS]);
+        $completed = time() - 5 * DAYSECS;
+        $DB->set_field('tool_muprog_allocation', 'timecompleted', $completed, ['programid' => $program->id]);
+
+        $answer = $this->answer($user);
+        $this->assertSame(['Backwards'], $this->names($answer), 'Far ahead is no row: the control.');
+        $row = $this->program_named($answer, 'Backwards');
+        $this->assertSame($completed, $row['first']);
+        $this->assertSame($completed, $row['last']);
+    }
+
+    /**
+     * A program completed by hand (the allocation's flag, no completion row) leaves no step required and none next.
+     *
+     * @return void
+     */
+    public function test_a_program_completed_by_hand_leaves_no_step_required(): void {
+        global $DB;
+
+        $user = self::getDataGenerator()->create_user();
+        $past = time() - 20 * DAYSECS;
+        $running = $this->shaped('Running', [['attendance' => 'One'], ['attendance' => 'Two']]);
+        $this->allocate($running, $user, ['timestart' => $past]);
+        $hand = $this->shaped('By hand', [['attendance' => 'One'], ['attendance' => 'Two']]);
+        $this->allocate($hand, $user, ['timestart' => $past]);
+        $DB->set_field('tool_muprog_allocation', 'timecompleted', time() - DAYSECS, ['programid' => $hand->id]);
+
+        $answer = $this->answer($user);
+        $control = $this->program_named($answer, 'Running')['steps'];
+        $this->assertSame([true, false], array_column($control, 'next'), 'Precondition: a running program has a next step.');
+        $steps = $this->program_named($answer, 'By hand')['steps'];
+        $this->assertSame([states::NOTREQUIRED, states::NOTREQUIRED], array_column($steps, 'state'));
+        $this->assertSame([false, false], array_column($steps, 'next'));
+    }
+
+    /**
+     * A course-scoped "log in as" session is the learner's only inside that course: no programs, the learner's own
+     * session has them.
+     *
+     * @return void
+     */
+    public function test_a_course_scoped_login_as_session_gets_no_programs(): void {
+        $user = self::getDataGenerator()->create_user();
+        $this->allocate($this->shaped('Alpha', [['attendance' => 'Aula']]), $user);
+        $course = self::getDataGenerator()->create_course();
+
+        $this->assertSame(['Alpha'], $this->names($this->answer($user)), 'The own session: the control.');
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $user->id, \context_course::instance($course->id));
+        $answer = programs::answer($this->window(), scope::for_viewer(), time());
+        $this->assertSame(['truncated' => false, 'options' => [], 'programs' => [], 'courses' => []], $answer);
+    }
+
+    /**
      * The showcase's gate decides each course step: hidden and unlisted without a tie are not drawn, an unlisted course
      * locked in the program is, and the counts and positions are over the steps drawn.
      *

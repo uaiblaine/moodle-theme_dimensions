@@ -459,6 +459,9 @@ export const emptyAnswer = (days: string[]): Answer => ({
  * @returns {string} The address as given, or the fallback.
  */
 export const safeHref = (url: string, fallback: string): string => {
+    if (typeof url !== 'string') {
+        return fallback;
+    }
     try {
         const resolved = new URL(url, window.location.href);
         const web = resolved.protocol === 'http:' || resolved.protocol === 'https:';

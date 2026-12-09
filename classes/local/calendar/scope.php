@@ -32,7 +32,7 @@ use local_unlistedcourses\category_access;
  *
  * The sets are core's own: this class mirrors {@see \calendar_information::create()} and its
  * {@see \calendar_information::set_sources()} line for line, and must be re-read against them on every core
- * upgrade (scope_test compares the two set for set, for the site, a category and a course). Four differences,
+ * upgrade (scope_test compares the two set for set, for the site, a category and a course). Five differences,
  * all deliberate:
  *
  * - The filters are built with calendar_set_filters($courses, true). Core calls it without the flag, which
@@ -55,6 +55,8 @@ use local_unlistedcourses\category_access;
  *   sees no category event, including those they created through core's form. An event the viewer may create
  *   is an event the viewer sees. A viewer who manages a category by role is in both sets,
  *   and one with no right in either.
+ * - Under "log in as" inside a course ({@see loginas_course()}) the courses are that course alone. Core's calendar
+ *   reads the person's whole course list there, while every capability the session holds stops at that course.
  *
  * The narrowing refuses with the one {@see refusal}: a course that is not one of the viewer's calendar
  * courses (whether it exists or not), a category that does not exist, that core does not let the viewer
@@ -201,6 +203,10 @@ final class scope {
 
         require_once($CFG->dirroot . '/calendar/lib.php');
         $courses = calendar_get_default_courses(null, self::COURSE_FIELDS);
+        $confined = self::loginas_course();
+        if ($confined !== 0) {
+            $courses = isset($courses[$confined]) ? [$confined => $courses[$confined]] : [];
+        }
         $tree = null;
         if ($courseid !== 0) {
             // One refusal for a course that does not exist, one that is hidden and one the viewer is not in.
@@ -257,15 +263,38 @@ final class scope {
     }
 
     /**
+     * The course a "log in as" session is confined to: the course whose context it was started in, 0 for a session that
+     * is not one, or that was started at the site level.
+     *
+     * Every capability of such a session stops at that course, so every course list the calendar builds stops there too.
+     *
+     * @return int The course id, or 0.
+     */
+    public static function loginas_course(): int {
+        global $USER;
+
+        $context = $USER->loginascontext ?? null;
+        if (!\core\session\manager::is_loggedinas() || !($context instanceof \core\context)) {
+            return 0;
+        }
+        return (int) $context->contextlevel === CONTEXT_COURSE ? (int) $context->instanceid : 0;
+    }
+
+    /**
      * Whether the current viewer holds the Guide's capability anywhere: a logged-in real account with it in a category
      * or a course context (or the site administrator).
      *
-     * The guest and a visitor never hold it, whatever a role grants them. One statement, limited to one course.
+     * The guest and a visitor never hold it, whatever a role grants them, nor a "log in as" session inside a course
+     * ({@see loginas_course()}): the role assignments read here know nothing of the session's reach. One statement,
+     * limited to one course.
      *
      * @return bool
      */
     public static function guide_holder(): bool {
         if (!isloggedin() || isguestuser() || !get_capability_info(self::GUIDE_CAPABILITY)) {
+            return false;
+        }
+        if (self::loginas_course() !== 0) {
             return false;
         }
         [$categories, $courses] = get_user_capability_contexts(self::GUIDE_CAPABILITY, true, null, true, '', '', '', '', 1);
@@ -421,9 +450,10 @@ final class scope {
     }
 
     /**
-     * A course of this scope as the Guide reads it, the one predicate the live service judges a course module's course by:
-     * one of the viewer's calendar courses (after the narrowing), one the Guide added, or, in a holder's scope
-     * ({@see $widens}), a course inside the narrowing that {@see eligible()} admits, read live.
+     * A course of this scope as the Guide reads it, the one predicate the live and the room services judge a course
+     * module's course by: one of the viewer's calendar courses (after the narrowing) that {@see own_shown()} keeps, one the
+     * Guide added, or, in a holder's scope ({@see $widens}), a course inside the narrowing that {@see eligible()} admits,
+     * read live.
      *
      * @param int $courseid The course.
      * @param array $memo The category answers of this request, by id.
@@ -431,7 +461,7 @@ final class scope {
      */
     public function guide_course(int $courseid, array &$memo): ?\stdClass {
         if (isset($this->courses[$courseid])) {
-            return $this->courses[$courseid];
+            return $this->own_shown($this->courses[$courseid], $memo) ? $this->courses[$courseid] : null;
         }
         if (isset($this->added[$courseid])) {
             return $this->added[$courseid];
@@ -444,6 +474,43 @@ final class scope {
             return null;
         }
         return self::eligible($row, $memo) ? $row : null;
+    }
+
+    /**
+     * Whether one of the viewer's calendar courses is one the Guide answers about: an active way in, as
+     * {@see \theme_dimensions\local\coursestaff::enters()} reads it (the course visible or
+     * moodle/course:viewhiddencourses, then an active enrolment or {@see is_viewing()}), and {@see eligible()}'s category,
+     * waived for a course the viewer is actively enrolled in (local_unlistedcourses withholds the category, never the
+     * participant's own course). {@see eligible()}'s capability is not asked: the course is the viewer's own.
+     *
+     * Core's calendar courses are not what the viewer may enter: under calendar_adminseesall they are every course core
+     * lists to a holder of moodle/calendar:manageentries, and an enrolment in a hidden course stays in the list. The
+     * month view keeps core's sets ({@see for_viewer()}); what the Guide tells of a room and of a live session does not.
+     *
+     * @param \stdClass $row The course row.
+     * @param array $memo The category answers of this request, by id.
+     * @return bool
+     */
+    private function own_shown(\stdClass $row, array &$memo): bool {
+        if ((int) $row->id === (int) SITEID) {
+            return true;
+        }
+        $context = \core\context\course::instance((int) $row->id);
+        if (!$row->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
+            return false;
+        }
+        $enrolled = is_enrolled($context, $this->viewerid, '', true);
+        if (!$enrolled && !is_viewing($context, $this->viewerid)) {
+            return false;
+        }
+        if ($enrolled) {
+            return true;
+        }
+        $categoryid = (int) $row->category;
+        if (!isset($memo[$categoryid])) {
+            $memo[$categoryid] = self::accepts_category(\core_course_category::get($categoryid, IGNORE_MISSING));
+        }
+        return $memo[$categoryid];
     }
 
     /**

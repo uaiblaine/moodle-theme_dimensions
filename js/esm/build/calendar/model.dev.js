@@ -137,6 +137,9 @@ const emptyAnswer = /* @__PURE__ */ __name((days) => ({
   days: days.map((date) => ({ date, counts: Object.fromEntries(KEYS.map((key) => [key, 0])) }))
 }), "emptyAnswer");
 const safeHref = /* @__PURE__ */ __name((url, fallback) => {
+  if (typeof url !== "string") {
+    return fallback;
+  }
   try {
     const resolved = new URL(url, window.location.href);
     const web = resolved.protocol === "http:" || resolved.protocol === "https:";

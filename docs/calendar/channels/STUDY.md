@@ -195,7 +195,7 @@ the fleet's rule applies literally: **decide on the recorded fact, not the conve
   touches now and are on screen (capped), every 60 s while the tab is visible.
 - The service reads each provider through the provider's own shared cache (BBB's application cache is shared across
   nodes), and keeps its own answer in a MUC application cache keyed by item with a fetched-at stamp, so many managers
-  watching one category pay one fetch per meeting per minute, on any node.
+  watching one category pay one fetch per meeting per `live::FRESH` (90 s, longer than the client's 60 s poll), on any node.
 - "Should be live" is computed from that stamped answer, never from a node-local memory.
 
 ## 7. Audience and what each sees
@@ -576,8 +576,8 @@ googlemeet gets the same check.
 - **`classes/local/calendar/live.php`** holds one adapter per provider behind one interface: `facts(array $cms): array`
   maps a cm to `{running: ?bool, count: ?int, since: ?int}`. `null` means "no evidence".
 - **Cache `livestatus`**: application mode, simple keys and data, no store TTL. The key is `<provider>_<instance>[_<group>]`
-  and the value `{running, count, since, at}`. An entry is fresh while `now - at < 60`, so many managers watching one
-  category pay one read per meeting per minute, on any node. The cache holds provider facts only. Who may see them is
+  and the value `{running, count, since, at}`. An entry is fresh while `now - at < live::FRESH` (90), so many managers
+  watching one category pay one read per meeting per that span, on any node. The cache holds provider facts only. Who may see them is
   decided on every request, never cached. There is a `cachedef_livestatus` string in en and pt_br.
 - **The schedule comes from the server.** BBB and Jitsi use `rooms::windows()`, Meet uses the current
   `{googlemeet_events}` session (`room_entry::current_session()` logic, early window 30 min), quiz uses `timeopen` and

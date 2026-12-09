@@ -26,10 +26,11 @@ defined('MOODLE_INTERNAL') || die();
 
 $capabilities = [
     // The calendar's Guide also shows the course and activity events of the courses of a context the holder is not in;
-    // read in each course's own context, so an override at a course takes that course out.
+    // read in each course's own context, so an override at a course takes that course out. CONTEXT_COURSE lists it on a
+    // course's permissions page as well as a category's, where such an override is made.
     'theme/dimensions:viewguide' => [
         'captype' => 'read',
-        'contextlevel' => CONTEXT_COURSECAT,
+        'contextlevel' => CONTEXT_COURSE,
         'archetypes' => [
             'manager' => CAP_ALLOW,
         ],

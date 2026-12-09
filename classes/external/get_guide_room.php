@@ -29,24 +29,29 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\refusal;
 use theme_dimensions\local\calendar\rooms;
+use theme_dimensions\local\calendar\scope;
 
 /**
  * What the Guide's popover says of a room (docs/calendar/channels/STUDY.md, section 13.2): its provider, when it opens
  * and closes, the course's contacts and the way in, the activity's own page. One course module per call, asked when a
  * reader rests on a room's mark; the answer is kept by the client for the page's life.
  *
- * The order is a security property:
+ * The order is a security property, the live service's ({@see get_guide_live}):
  *
  * 1. validate_parameters().
  * 2. require_login(null, false), and the guest refused, before any lookup.
- * 3. get_course_and_cm_from_cmid() and validate_context() on the module's own context, which runs core's
- *    require_login() for the course and the module: a missing module, a course the reader cannot enter and an
- *    activity core hides from them all end here.
- * 4. cm_info::uservisible, refused otherwise (core's own reading of "this reader sees this activity").
- * 5. The module in the room allowlist ({@see rooms::MODULES}) with its table present.
- * 6. Then, and only then, the answer.
+ * 3. validate_context() with the system context, never the module's: that one runs core's require_login() for the
+ *    course, which lets an outsider in as a guest where the course takes guests without a password (and lets an enrol
+ *    plugin's automatic enrolment write rows), so the answer would reach a reader the Guide never shows the room to.
+ * 4. The Guide offered ({@see page::guide_offered()}): the popover is the Guide's alone.
+ * 5. The course module, not being deleted, and its module in the room allowlist ({@see rooms::readable()}).
+ * 6. Its course in the viewer's Guide scope ({@see scope::for_live()}, {@see scope::guide_course()}), the predicate the
+ *    live service judges a course by.
+ * 7. cm_info::uservisible in that course, refused otherwise (core's own reading of "this reader sees this activity").
+ * 8. Then, and only then, the answer.
  *
  * Every miss is the calendar's one {@see refusal}, the same class and message, so a guessed cmid cannot tell a missing
  * module from a hidden one or from a module of another kind. The answer is an allowlist: the instance's two time columns
@@ -77,26 +82,39 @@ class get_guide_room extends external_api {
      * @throws refusal On every miss, the same for each.
      */
     public static function execute(int $cmid): array {
+        global $DB;
+
         $params = self::validate_parameters(self::execute_parameters(), ['cmid' => $cmid]);
 
         require_login(null, false);
         if (isguestuser()) {
             throw new refusal();
         }
-        try {
-            [$course, $cm] = get_course_and_cm_from_cmid((int) $params['cmid']);
-            self::validate_context($cm->context);
-        } catch (\moodle_exception $e) {
-            // A missing module, a course or activity core keeps the reader out of: one refusal for all.
+        self::validate_context(\core\context\system::instance());
+        if (!page::guide_offered()) {
             throw new refusal();
         }
-        if (!$cm->uservisible) {
+        $cmid = (int) $params['cmid'];
+        $module = $DB->get_record_sql(
+            "SELECT cm.course, m.name
+               FROM {course_modules} cm
+               JOIN {modules} m ON m.id = cm.module
+              WHERE cm.id = :cmid AND cm.deletioninprogress = 0",
+            ['cmid' => $cmid]
+        );
+        if (!$module || !rooms::readable((string) $module->name)) {
+            throw new refusal();
+        }
+        $memo = [];
+        $course = scope::for_live()->guide_course((int) $module->course, $memo);
+        if (!$course) {
+            throw new refusal();
+        }
+        $cm = get_fast_modinfo($course)->cms[$cmid] ?? null;
+        if (!$cm || !$cm->uservisible) {
             throw new refusal();
         }
         $modname = (string) $cm->modname;
-        if (!rooms::readable($modname)) {
-            throw new refusal();
-        }
         $windows = rooms::windows($modname, [(int) $cm->instance]);
         if (!isset($windows[(int) $cm->instance])) {
             throw new refusal();

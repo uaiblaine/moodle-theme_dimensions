@@ -13,6 +13,8 @@
 #                         mod_subcourse above
 #   mod_jitsi             a Jitsi room's closing (local\calendar\rooms, the Guide); GitHub's ci.yml installs it too,
 #                         and this entry stands in until extra_deps_for() lists it, as mod_subcourse above
+#   mod_googlemeet        the Guide's Meet live status (local\calendar\live\googlemeet) and the Meet lenses against
+#                         the real table; GitHub's ci.yml does not install it
 #   enrol_conditional     the resolver's conditional tests and the superset test's conditional shapes (the
 #                         enrolconditional block of mutations/gates.conf); its engine, local_enrolconditions,
 #                         arrives through the method's own $plugin->dependencies
@@ -35,10 +37,11 @@ extra-plugins:
   - repo: moodle-filter_shortcodes
     path: filter/shortcodes
     branches: [MOODLE_503_STABLE]
+  # The ref is the commit of the upstream's release tag v5.5.2, the tag GitHub's ci.yml installs.
   - repo: moodle-mod_jitsi
     path: mod/jitsi
     branches: [MOODLE_503_STABLE]
-    ref: master
+    ref: 20b84e50849bf98bd71af05bef1b9625da0ec4cf
   # The ref is the commit of the fork's audited line the method's public helpers (is_self_enrol_available(),
   # evaluate_conditions()) are relied on at; the fork's main contains it.
   - repo: moodle-enrol_conditional
@@ -56,3 +59,9 @@ extra-plugins:
     path: admin/tool/muprog
     branches: [MOODLE_503_STABLE]
     ref: 6c094cb061a76f723e947b3ea731547e3822d41f
+  # The ref is a commit of the fleet fork's main that its development branches also contain (the main commits after it
+  # change packaging and CI only); the Meet live status and lenses tests were written against it.
+  - repo: moodle-mod_googlemeet
+    path: mod/googlemeet
+    branches: [MOODLE_503_STABLE]
+    ref: bb729e5bab1382c6c7cefc07007c51c8adaa38b6

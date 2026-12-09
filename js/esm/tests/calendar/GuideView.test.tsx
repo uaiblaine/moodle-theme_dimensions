@@ -671,8 +671,12 @@ describe('the added courses', () => {
      * @param {object} more What differs.
      * @returns {object}
      */
-    const holding = (added: {total: number, shown: number, cut: boolean}, more: Partial<Props> = {}): Props => {
-        const given = guided(ITEMS, {guide: {offered: true, group: '', zoom: '', holder: true}, ...more});
+    const holding = (
+        added: {total: number, shown: number, cut: boolean},
+        more: Partial<Props> = {},
+        events: Item[] = ITEMS
+    ): Props => {
+        const given = guided(events, {guide: {offered: true, group: '', zoom: '', holder: true}, ...more});
         return {...given, answer: {...given.answer, added: added}};
     };
 
@@ -742,6 +746,19 @@ describe('the added courses', () => {
         await waitFor(() => expect(page.querySelector('[data-region="dim-cal-guide"]')).toBeNull());
         expect(ranges().at(-1)?.args).not.toHaveProperty('guide');
         expect(ranges().at(-1)?.args).not.toHaveProperty('all');
+    });
+
+    it('holds a day that has only a category\'s own event, and draws it with no empty state', async() => {
+        const only = item({
+            id: 6, key: 'category', categoryid: 3, name: 'Reunião da categoria', timestart: at(DAY, 9), timeduration: 3600,
+        });
+        const page = await mount(holding({total: 0, shown: 0, cut: false}, {}, [only]));
+        expect(page.querySelector('[data-region="dim-cal-guideempty"]')).toBeNull();
+        expect(bar(page, 6)).not.toBeNull();
+        // The control: a day with nothing says it is empty.
+        document.body.replaceChildren();
+        const none = await mount(holding({total: 0, shown: 0, cut: false}, {}, []));
+        expect(none.querySelector('[data-region="dim-cal-guideempty"]')).not.toBeNull();
     });
 
     it('groups a holder\'s rows by category until the course rows are chosen, which the address then names', async() => {

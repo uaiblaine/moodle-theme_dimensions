@@ -155,6 +155,7 @@ type GuideViewProps = {
     lenses?: Lenses,
     liveAsk?: (cmids: number[]) => Promise<LiveAnswer>,
     onLive?: (state: LiveState) => void,
+    scope?: string,
     filters?: ReactNode,
     onClear?: () => void,
 };
@@ -587,7 +588,7 @@ const GroupMenu = ({strings, group, groupings, onGroup}: GroupMenuProps) => {
  */
 const GuideView = ({
     look, iso, placed, today, now, captionid, nav, control, onGroup, onZoom, added, all, onLoadAll, onWidth, onRoomIntent,
-    holder, lenses, liveAsk, onLive, filters, onClear,
+    holder, lenses, liveAsk, onLive, scope = '', filters, onClear,
 }: GuideViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -730,6 +731,7 @@ const GuideView = ({
             document.removeEventListener('visibilitychange', seen);
             one.stop();
             poller.current = null;
+            listener.current?.(NO_LIVE);
         };
     }, [asks]);
 
@@ -900,7 +902,8 @@ const GuideView = ({
         + (live.answer && !live.stale ? live.answer.unscheduled.length : 0);
     // Whether the day holds anything, read from every section's rows whether folded or not: a folded section draws its
     // head alone, and the head's fold is the only way back to its rows.
-    const holds = sections.some((section) => section.rows.some((row) => stopsOf(row).length > 0)) || homeless.length > 0;
+    const holds = sections.some((section) => (section.head !== null && stopsOf(section.head).length > 0)
+        || section.rows.some((row) => stopsOf(row).length > 0)) || homeless.length > 0;
     const stops = drawn.map((entry) => entry.stops.map((slot) => slot.from));
     const firststop = drawn.find((entry) => entry.stops.length > 0);
     // The Tab stop: the keyboard's place while it is still drawn, else the first item.
@@ -911,8 +914,8 @@ const GuideView = ({
 
     // The set asked follows the items on now; only today asks.
     useEffect(() => {
-        poller.current?.set(cmids, iso === today);
-    }, [askkey, iso, today, asks]);
+        poller.current?.set(cmids, iso === today, scope);
+    }, [askkey, iso, today, asks, scope]);
 
     // The live region speaks when the number of live items changes, never for the first answer's nothing.
     useEffect(() => {

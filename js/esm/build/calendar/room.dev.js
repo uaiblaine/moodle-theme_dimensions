@@ -23,7 +23,7 @@ const roomOf = /* @__PURE__ */ __name((item) => {
   }
   let known = cache.get(cmid);
   if (known === void 0) {
-    known = fetchOne({ methodname: ROOM_METHOD, args: { cmid } }).then((answer) => answer || null).catch(() => null);
+    known = fetchOne({ methodname: ROOM_METHOD, args: { cmid } }).then((answer) => answer ? { ...answer, contacts: Array.isArray(answer.contacts) ? answer.contacts : [] } : null).catch(() => null);
     cache.set(cmid, known);
   }
   return known;

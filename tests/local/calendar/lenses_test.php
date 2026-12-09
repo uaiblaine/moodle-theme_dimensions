@@ -572,6 +572,80 @@ final class lenses_test extends \advanced_testcase {
     }
 
     /**
+     * A googlemeet table without the organiser's column (the upstream plugin's) is read without it: nothing throws,
+     * the room is still a room and no host is named from it; the same room with the column names its organiser.
+     *
+     * @return void
+     */
+    public function test_a_meet_table_without_the_organiser_column_names_no_host(): void {
+        global $DB;
+
+        $this->site();
+        $dbman = $DB->get_manager();
+        $table = new \xmldb_table('googlemeet');
+        // The column and its index as mod_googlemeet's db/install.xml declares them.
+        $column = new \xmldb_field('creatoruserid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'creatoremail');
+        $index = new \xmldb_index('creatoruserid', XMLDB_INDEX_NOTUNIQUE, ['creatoruserid']);
+        $dropped = false;
+        if ($dbman->table_exists($table) && $dbman->field_exists($table, $column)) {
+            // The installed table has the fork's column: give it the upstream's shape for this test, restored below.
+            if ($dbman->index_exists($table, $index)) {
+                $dbman->drop_index($table, $index);
+            }
+            $dbman->drop_field($table, $column);
+            $dropped = true;
+            $this->assertFalse($dbman->field_exists($table, $column), 'The precondition: the table has no organiser column.');
+        }
+        try {
+            $generator = self::getDataGenerator();
+            $tia = $generator->create_user(['firstname' => 'Tia', 'lastname' => 'Teacher']);
+            $course = self::course_with([$tia]);
+            $id = (int) $course->id;
+            $meet = ['modulename' => 'googlemeet', 'eventtype' => 'googlemeet_start'];
+            $this->table('googlemeet', ['course' => 'int', 'name' => 'char', 'originalname' => 'char', 'url' => 'char']);
+            $instance = (int) $DB->insert_record('googlemeet', (object) [
+                'course' => $id,
+                'name' => 'Room',
+                'originalname' => 'Room',
+                'url' => 'https://meet.google.com/abc-defg-hij',
+            ]);
+            $this->activity('googlemeet', $id, $instance);
+
+            // A column read without a default is an undefined property, a warning the runner does not count: collect it.
+            $raised = [];
+            set_error_handler(static function (int $level, string $message) use (&$raised): bool {
+                $raised[] = $message;
+                return true;
+            }, E_WARNING);
+            try {
+                $lenses = lenses::of([self::item(1, $id, self::at(3, 10), 3600, $meet + ['instance' => $instance])]);
+            } finally {
+                restore_error_handler();
+            }
+            $this->assertSame([], $raised, 'The read raised no warning.');
+            $this->assertSame(['Tia Teacher'], self::host_names($lenses, 1), 'The course\'s contacts.');
+            $this->assertFalse(self::entry($lenses, 1)['named']);
+            $this->assertCount(1, self::entry($lenses, 1)['rooms'], 'The room is still read.');
+        } finally {
+            if ($dropped) {
+                $dbman->add_field($table, $column);
+                $dbman->add_index($table, $index);
+                $this->assertTrue($dbman->field_exists($table, $column), 'The column is restored.');
+            }
+        }
+    }
+
+    /**
+     * The room's label is plain text: markup in a link's last segment is stripped.
+     *
+     * @return void
+     */
+    public function test_a_rooms_label_is_plain_text(): void {
+        $this->assertSame('abc', lenses::meet('https://meet.google.com/<i>abc')[1]);
+        $this->assertSame('abc-defg-hij', lenses::meet('https://meet.google.com/abc-defg-hij')[1], 'The control.');
+    }
+
+    /**
      * A Meet room's code leaves only for a viewer who may open the activity: with `mod/googlemeet:view` prohibited on one
      * activity that item has no room (no key, no label); the same viewer's other activity, the control, has it.
      *

@@ -1762,6 +1762,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             })}
                             {at === trail.steps.length ? todayLine() : null}
                         </ol>
+                        {trail.stepstruncated ? (
+                            <p className="dim-cal__trailmore" data-region="dim-cal-trailmore">
+                                <a href={safeHref(trail.url, look.home)}>{look.strings.calendar_programtruncated}</a>
+                            </p>
+                        ) : null}
                     </section>
                 );
             })}

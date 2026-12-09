@@ -378,14 +378,15 @@ const guideClashes = (grid: string, item: Item, answer: Answer, strings: Strings
  * What the popover says of an item's live status: the Guide's line (live.ts liveLine()), nothing on any other view.
  *
  * @param {string} grid The view drawn.
+ * @param {boolean} today Whether the day shown is today: only today is asked.
  * @param {object} item The item.
  * @param {object} live The Guide's live status.
  * @param {object} strings The page's strings.
  * @param {object} zone The viewer's timezone.
  * @returns {string}
  */
-const liveLineOf = (grid: string, item: Item, live: LiveState, strings: Strings, zone: Zone): string =>
-    (grid === 'guide' ? liveLine(item, live, strings, zone) : '');
+const liveLineOf = (grid: string, today: boolean, item: Item, live: LiveState, strings: Strings, zone: Zone): string =>
+    (grid === 'guide' && today ? liveLine(item, live, strings, zone) : '');
 
 /**
  * The page.
@@ -686,8 +687,9 @@ const Calendar = (props: Props) => {
         if (now.trail === was.trail && now.program === was.program && now.mine === was.mine) {
             return;
         }
-        filtering.current = next;
-        setFilter(next);
+        const stored = oneOf(next);
+        filtering.current = stored;
+        setFilter(stored);
         request(shown.span, state, 'replace', selected, false);
     };
 
@@ -1222,6 +1224,7 @@ const Calendar = (props: Props) => {
                         recursive: latest.current.recursive,
                     })}
                     onLive={setLive}
+                    scope={`${state.categoryid}|${state.recursive}`}
                     filters={anyactive ? active : null}
                     onClear={anyactive ? clear : undefined}
                 />
@@ -1469,7 +1472,7 @@ const Calendar = (props: Props) => {
                     models={props.options.model}
                     describe={description}
                     room={roomReader(grid)}
-                    live={liveLineOf(grid, poppedentry.item, live, strings, zone)}
+                    live={liveLineOf(grid, days[0] === props.today, poppedentry.item, live, strings, zone)}
                     plain=""
                     actions={poppededit ? (
                         <EditActions

@@ -716,4 +716,217 @@ final class scope_guide_test extends \advanced_testcase {
         $this->assertSame(1, $courses[(int) $inalpha->id]['participants'], 'The control: the participant\'s answer.');
         $this->assertSame(['total' => 0, 'shown' => 0, 'cut' => false], $answer['added']);
     }
+
+    /**
+     * A user holding moodle/calendar:manageentries at the system, and moodle/course:view there too when $staff.
+     *
+     * @param bool $staff Whether they may enter every course as staff.
+     * @return array [the user, their role]
+     */
+    private function calendar_manager(bool $staff): array {
+        $generator = self::getDataGenerator();
+        $system = \core\context\system::instance();
+        $roleid = $generator->create_role();
+        assign_capability('moodle/calendar:manageentries', CAP_ALLOW, $roleid, $system->id, true);
+        if ($staff) {
+            assign_capability('moodle/course:view', CAP_ALLOW, $roleid, $system->id, true);
+        }
+        $user = $generator->create_user();
+        role_assign($roleid, $user->id, $system->id);
+        return [$user, $roleid];
+    }
+
+    /**
+     * With calendar_adminseesall on, core's calendar courses of a reader holding moodle/calendar:manageentries (and a way
+     * in as staff) are every course core lists to them; the Guide's predicate still leaves out a course of a category
+     * local_unlistedcourses holds unlisted, the listed course being the control. A hidden course is left out of core's
+     * own list for its student (a fact pinned here) and kept, and answered, for its teacher.
+     *
+     * @return void
+     */
+    public function test_the_guide_course_keeps_core_visibility_and_the_unlisted_category(): void {
+        [, $inalpha, $inbeta, , $alpha] = $this->world();
+        set_config('calendar_adminseesall', 1);
+        [$seer] = $this->calendar_manager(true);
+        $this->set_category_state((int) $alpha->id, category_discoverability::STATE_UNLISTED);
+
+        $this->as_viewer($seer);
+        $this->assertFalse(scope::guide_holder());
+        $this->assertTrue(is_viewing(\core\context\course::instance($inalpha->id)), 'The precondition: a way in as staff.');
+        $scope = scope::for_live();
+        $this->assertArrayHasKey((int) $inalpha->id, $scope->courses, 'The precondition: core\'s calendar holds it.');
+        $memo = [];
+        $this->assertNull($scope->guide_course((int) $inalpha->id, $memo), 'A course of an unlisted category.');
+        $this->assertNotNull($scope->guide_course((int) $inbeta->id, $memo), 'The control: a listed category.');
+
+        $this->setAdminUser();
+        $hidden = self::getDataGenerator()->create_course(['category' => $inbeta->category, 'visible' => 0]);
+        $student = self::getDataGenerator()->create_user();
+        $teacher = self::getDataGenerator()->create_user();
+        self::getDataGenerator()->enrol_user($student->id, $hidden->id, 'student');
+        self::getDataGenerator()->enrol_user($teacher->id, $hidden->id, 'editingteacher');
+        $this->as_viewer($student);
+        $scope = scope::for_live();
+        $this->assertArrayNotHasKey((int) $hidden->id, $scope->courses, 'Core\'s fact: not for its student.');
+        $memo = [];
+        $this->assertNull($scope->guide_course((int) $hidden->id, $memo), 'A hidden course, its student.');
+        $this->as_viewer($teacher);
+        $scope = scope::for_live();
+        $this->assertArrayHasKey((int) $hidden->id, $scope->courses, 'Core\'s fact: held for its teacher.');
+        $memo = [];
+        $this->assertNotNull($scope->guide_course((int) $hidden->id, $memo), 'Its teacher is answered.');
+    }
+
+    /**
+     * With calendar_adminseesall on, a holder of moodle/calendar:manageentries enrolled nowhere and with no way in as
+     * staff has every course in core's calendar list, and the Guide answers about none of them, a visible course of a
+     * listed category included; the same reader given moodle/course:view, the control, is answered.
+     *
+     * @return void
+     */
+    public function test_a_calendar_course_needs_a_way_in(): void {
+        [, , $inbeta] = $this->world();
+        set_config('calendar_adminseesall', 1);
+        [$seer, $roleid] = $this->calendar_manager(false);
+        $context = \core\context\course::instance($inbeta->id);
+
+        $this->as_viewer($seer);
+        $scope = scope::for_live();
+        $this->assertArrayHasKey((int) $inbeta->id, $scope->courses, 'The precondition: core\'s calendar holds it.');
+        $this->assertFalse(is_enrolled($context, (int) $seer->id, '', true));
+        $this->assertFalse(is_viewing($context));
+        $memo = [];
+        $this->assertNull($scope->guide_course((int) $inbeta->id, $memo), 'No way in.');
+
+        $this->set_permission($seer, 'moodle/course:view', CAP_ALLOW, $roleid, \core\context\system::instance());
+        $this->assertTrue(is_viewing($context), 'The precondition: a way in as staff.');
+        $memo = [];
+        $this->assertNotNull(scope::for_live()->guide_course((int) $inbeta->id, $memo), 'The control: staff.');
+    }
+
+    /**
+     * A suspended enrolment is no participant's course: in a category local_unlistedcourses holds unlisted, a reader who
+     * enters as staff (core's calendar list under calendar_adminseesall) gets no waiver from it and is refused; the same
+     * enrolment active again, the control, waives the category.
+     *
+     * @return void
+     */
+    public function test_a_suspended_enrolment_waives_no_unlisted_category(): void {
+        global $DB;
+
+        [, $inalpha, , , $alpha] = $this->world();
+        set_config('calendar_adminseesall', 1);
+        [$seer] = $this->calendar_manager(true);
+        self::getDataGenerator()->enrol_user($seer->id, $inalpha->id, 'student', 'manual', 0, 0, ENROL_USER_SUSPENDED);
+        $this->set_category_state((int) $alpha->id, category_discoverability::STATE_UNLISTED);
+        $context = \core\context\course::instance($inalpha->id);
+
+        $this->as_viewer($DB->get_record('user', ['id' => $seer->id], '*', MUST_EXIST));
+        $scope = scope::for_live();
+        $this->assertArrayHasKey((int) $inalpha->id, $scope->courses, 'The precondition: core\'s calendar holds it.');
+        $this->assertTrue(is_enrolled($context, (int) $seer->id), 'The precondition: an enrolment row.');
+        $this->assertFalse(is_enrolled($context, (int) $seer->id, '', true), 'The precondition: not an active one.');
+        $this->assertTrue(is_viewing($context), 'The precondition: a way in as staff.');
+        $memo = [];
+        $this->assertNull($scope->guide_course((int) $inalpha->id, $memo), 'A suspended enrolment.');
+
+        $DB->set_field('user_enrolments', 'status', ENROL_USER_ACTIVE, ['userid' => $seer->id]);
+        $this->as_viewer($DB->get_record('user', ['id' => $seer->id], '*', MUST_EXIST));
+        $memo = [];
+        $this->assertNotNull(scope::for_live()->guide_course((int) $inalpha->id, $memo), 'The control: an active enrolment.');
+    }
+
+    /**
+     * The enrolled student of a course in an unlisted category, with no relationship with the category, keeps the
+     * course: it is theirs, whatever the category says.
+     *
+     * @return void
+     */
+    public function test_an_own_course_in_an_unlisted_category_stays(): void {
+        [, $inalpha, , , $alpha] = $this->world();
+        $student = self::getDataGenerator()->create_user();
+        self::getDataGenerator()->enrol_user($student->id, $inalpha->id, 'student');
+        $this->set_category_state((int) $alpha->id, category_discoverability::STATE_UNLISTED);
+
+        $this->as_viewer($student);
+        $this->assertFalse(
+            \local_unlistedcourses\category_access::is_category_discoverable((int) $alpha->id),
+            'The precondition: the category is withheld from them.'
+        );
+        $memo = [];
+        $this->assertNotNull(scope::for_live()->guide_course((int) $inalpha->id, $memo));
+    }
+
+    /**
+     * Logged in as somebody inside one course, the calendar's courses are that course alone, in every scope, and the
+     * Guide adds nothing: the person's other courses and the category they hold the Guide's capability in are outside
+     * the session's reach. The same person's own session, the control, reaches both courses and holds the capability.
+     *
+     * @return void
+     */
+    public function test_a_course_log_in_as_is_confined_to_its_course(): void {
+        [$manager, $inalpha, $inbeta, $ids] = $this->world();
+        $other = self::getDataGenerator()->create_course(['category' => $inbeta->category]);
+        self::getDataGenerator()->enrol_user($manager->id, $inbeta->id, 'student');
+        self::getDataGenerator()->enrol_user($manager->id, $other->id, 'student');
+
+        $this->as_viewer($manager);
+        $this->assertSame(0, scope::loginas_course());
+        $this->assertTrue(scope::guide_holder(), 'The control: the own session holds the capability.');
+        $this->assertEqualsCanonicalizing([(int) $inbeta->id, (int) $other->id], scope::for_viewer()->course_ids());
+        $this->assertArrayHasKey((int) $inalpha->id, scope::for_guide(self::day())->added, 'The control: the Guide adds.');
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $manager->id, \core\context\course::instance($inbeta->id));
+        self::forget_calendar();
+        $this->assertSame((int) $inbeta->id, scope::loginas_course());
+        $this->assertFalse(scope::guide_holder(), 'Logged in as, in a course.');
+        $this->assertSame([(int) $inbeta->id], scope::for_viewer()->course_ids());
+        $guide = scope::for_guide(self::day());
+        $this->assertSame([(int) $inbeta->id], $guide->course_ids());
+        $this->assertSame([], $guide->added);
+        $this->assertNotContains($ids['alpha'], self::core_ids($guide));
+        $live = scope::for_live();
+        $memo = [];
+        $this->assertNull($live->guide_course((int) $other->id, $memo), 'Another own course.');
+        $this->assertNull($live->guide_course((int) $inalpha->id, $memo), 'A course of the holder\'s category.');
+        $this->assertNotNull($live->guide_course((int) $inbeta->id, $memo), 'The course logged in to.');
+        try {
+            scope::for_viewer(0, true, (int) $other->id);
+            $this->fail('A narrowing to another own course is not refused.');
+        } catch (refusal $refusal) {
+            $this->assertSame('calendarrangeunavailable', $refusal->errorcode);
+        }
+    }
+
+    /**
+     * Logged in as somebody at the site level is no course's session: nothing is confined.
+     *
+     * @return void
+     */
+    public function test_a_site_log_in_as_names_no_course(): void {
+        [$manager, , $inbeta] = $this->world();
+        self::getDataGenerator()->enrol_user($manager->id, $inbeta->id, 'student');
+
+        \core\session\manager::loginas((int) $manager->id, \core\context\system::instance());
+        self::forget_calendar();
+        $this->assertTrue(\core\session\manager::is_loggedinas());
+        $this->assertSame(0, scope::loginas_course());
+        $this->assertSame([(int) $inbeta->id], scope::for_viewer()->course_ids());
+    }
+
+    /**
+     * The Guide's capability is offered where it is read: in a course's permissions, as well as a category's.
+     *
+     * @return void
+     */
+    public function test_the_capability_is_listed_at_a_course_and_a_category(): void {
+        [, $inalpha, , , $alpha] = $this->world();
+        update_capabilities('theme_dimensions');
+
+        $names = static fn(\core\context $context): array => array_column($context->get_capabilities(), 'name');
+        $this->assertContains(scope::GUIDE_CAPABILITY, $names(\core\context\course::instance($inalpha->id)));
+        $this->assertContains(scope::GUIDE_CAPABILITY, $names(\core\context\coursecat::instance($alpha->id)));
+        $this->assertNotContains(scope::GUIDE_CAPABILITY, $names(\core\context\user::instance(get_admin()->id)), 'Not at a user.');
+    }
 }

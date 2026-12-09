@@ -90,7 +90,8 @@
                 "name": "Safety program",
                 "url": "https://example.com/admin/tool/muprog/my/program.php?id=4",
                 "kind": "Program",
-                "progress": "0 of 2 done",
+                "progress": "0 of 2 steps completed",
+                "truncated": true,
                 "steps": [
                     {"heading": "Electives: At least 1", "name": "", "url": "", "when": "", "state": null},
                     {"heading": "", "name": "Classroom day", "url": "", "when": "", "state": "Locked"}
@@ -362,6 +363,9 @@
                 </li>
                 {{/heading}}
                 {{/steps}}
+                {{#truncated}}
+                <li class="dim-cal__agendaitem"><a href="{{url}}">{{#str}} calendar_programtruncated, theme_dimensions {{/str}}</a></li>
+                {{/truncated}}
             </ol>
             {{/trails}}
         </section>

@@ -5,6 +5,24 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Security and robustness round R6 on the calendar's Guide, live status and Trails** (2026100687; tier 3: a web
+  service door, the calendar scope, capabilities, SQL, locks). The room popover's service no longer validates the
+  activity's context: core's `require_login()` there could enrol an outsider through an auto-enrolment method or admit
+  them as a temporary guest, so it now validates the system context, refuses while the Guide is switched off, and
+  reads the room's course through the Guide's own scope. The Guide's course list keeps core's course visibility and
+  local_unlistedcourses' categories under `calendar_adminseesall`, and a course-scoped "log in as" session sees that
+  course alone (no programs or trails). `theme/dimensions:viewguide` is a course-level capability, so a course's
+  Permissions page lists it. BigBlueButton is read only when its server is configured, stops at a server that does
+  not answer and after a four-second budget, never reads a recordings-only instance, and under separate groups shows
+  a learner their own groups' meetings alone. Live facts stay fresh for 90 s (longer than the 60 s poll), keys never
+  read go first, locks are taken in one order and released at once on a warm key, and the unscheduled Jitsi rooms are
+  read under a lock. Google Meet's log read names the activities' contexts and starts no earlier than the longest
+  session. A day holding only category events is no longer an empty Guide; the live line of today no longer reaches
+  another day's popover; the live poller follows a change of category and drops an answer sent before the last
+  change. The program reader reads a program completed by hand as done, draws a completion dated before the start
+  from that completion, and a trail model with mod_subcourse off reports no hidden trails. The no-JavaScript and phone
+  views link a program whose steps were cut, a Google Meet without the organiser column no longer breaks the host
+  lens, and mod_jitsi is pinned to its release tag in CI.
 - **Two Trails and Month readings brought in line with tool_muprog** (2026100686; tier 3: the program reader and the
   calendar's core events). A step that is no course (an attendance or a credits record) now waits for the item muprog
   makes it wait for, as muprog releases a course step: it reads "Locked" (after the set, or after the previous step)

@@ -163,6 +163,12 @@ describe('an address from the answer', () => {
         expect(safeHref('', '#')).toBe('#');
     });
 
+    it('answers the fallback for what is no string', () => {
+        expect(safeHref(null as unknown as string, '#')).toBe('#');
+        expect(safeHref(undefined as unknown as string, '#')).toBe('#');
+        expect(safeHref(42 as unknown as string, '#')).toBe('#');
+    });
+
     it('refuses a protocol-relative address, which leaves the site', () => {
         expect(safeHref('//evil.example/x', '#')).toBe('#');
         expect(safeHref('///evil.example/x', '#')).toBe('#');

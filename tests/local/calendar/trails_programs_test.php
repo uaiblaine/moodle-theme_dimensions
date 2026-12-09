@@ -550,4 +550,40 @@ final class trails_programs_test extends \advanced_testcase {
         \core\plugininfo\enrol::enable_plugin('muprog', false);
         $this->assertSame([], $this->view($user)['trails']);
     }
+
+    /**
+     * A course-scoped "log in as" session is the learner's only inside that course: the Trails answer holds no row
+     * and no option, the learner's own session holds the program and the trail.
+     *
+     * The trail is the case the confined scope cannot drop: its candidates are read by category, not from the scope's
+     * calendar courses, so the answer's own refusal is the only thing that empties it.
+     *
+     * @return void
+     */
+    public function test_a_course_scoped_login_as_session_gets_no_rows(): void {
+        global $DB;
+
+        $user = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [['attendance' => 'Aula']]);
+        $this->allocate($program, $user, ['timestart' => time() - DAYSECS]);
+        $beta = $this->trail('Beta', $user);
+
+        $own = $this->view($user);
+        $this->assertEqualsCanonicalizing(['Alpha', 'Beta'], array_column($own['trails'], 'name'), 'The own session: the control.');
+        $this->assertContains('Beta', array_column($own['options'], 'name'), 'The own session offers the trail too.');
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $user->id, \context_course::instance($beta->id));
+        $this->assertSame((int) $beta->id, scope::loginas_course(), 'The precondition: the session is confined to a course.');
+        // Core already refuses every context outside the session's course, the showcase's category admission included,
+        // so the rows would be empty anyway: the guard's own promise is that the session is answered before any read.
+        $scope = scope::for_viewer();
+        $window = $this->window();
+        $reads = $DB->perf_get_reads();
+        $answer = trails::answer($window, $scope, 0, false, time());
+        $this->assertSame($reads, $DB->perf_get_reads(), 'The confined session is answered without a statement.');
+        $this->assertSame([], $answer['trails']);
+        $this->assertSame([], $answer['options']);
+        $this->assertFalse($answer['truncated']);
+    }
 }

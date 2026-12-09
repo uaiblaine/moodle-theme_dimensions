@@ -304,4 +304,37 @@ describe('Poller', () => {
         expect(ask).toHaveBeenCalledTimes(2);
         expect(states[states.length - 1]).toBe(NO_LIVE);
     });
+
+    it('drops what came for a set that changed while it was on its way, and asks the new one when that ends', async() => {
+        poller.set([7], true, '0|true');
+        poller.set([7], true, '3|true');
+        expect(ask).toHaveBeenCalledTimes(1);
+        pending[0].resolve({...EMPTY, now: 1});
+        await settle();
+        expect(states).toEqual([]);
+        expect(ask).toHaveBeenCalledTimes(2);
+        pending[1].resolve({...EMPTY, now: 2});
+        await settle();
+        expect(states).toEqual([{answer: {...EMPTY, now: 2}, at: now, stale: false}]);
+    });
+
+    it('asks again for the same course modules under another scope, and not under the same one', async() => {
+        poller.set([7], true, '0|true');
+        pending[0].resolve(EMPTY);
+        await settle();
+        poller.set([7], true, '0|true');
+        expect(ask).toHaveBeenCalledTimes(1);
+        poller.set([7], true, '0|false');
+        expect(ask).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks the changed set when the request on its way fails', async() => {
+        poller.set([7], true);
+        poller.set([8], true);
+        expect(ask).toHaveBeenCalledTimes(1);
+        pending[0].reject(new Error('down'));
+        await settle();
+        expect(ask).toHaveBeenCalledTimes(2);
+        expect(ask).toHaveBeenLastCalledWith([8]);
+    });
 });

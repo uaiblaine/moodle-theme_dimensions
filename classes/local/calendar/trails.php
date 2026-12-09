@@ -161,6 +161,12 @@ final class trails {
         if ($scope->viewerid !== (int) $USER->id) {
             return $answer;
         }
+        // A course-scoped "log in as" session is the learner's only inside that course: no trail or program of theirs.
+        // Core's accesslib already refuses every context outside it (the showcase's category admission included); this
+        // answers before any statement.
+        if (scope::loginas_course() > 0) {
+            return $answer;
+        }
         // The trails' side: nothing without mod_subcourse. A program asked for narrows the rows to that program, the
         // trail choice stays whole in `options` either way.
         $part = self::trail_part($window, $scope, $trailid, $mine, $now, $maxpages, $programid === 0);
@@ -250,7 +256,7 @@ final class trails {
     ): array {
         $part = ['truncated' => false, 'options' => [], 'rows' => [], 'refrows' => [], 'categoryids' => []];
         $field = landingfields::get_field(landingfields::SHORTNAME_MODEL);
-        if (!$field) {
+        if (!trail::available() || !$field) {
             return $part;
         }
 
@@ -484,7 +490,7 @@ final class trails {
             return false;
         }
         $field = landingfields::get_field(landingfields::SHORTNAME_MODEL);
-        if (!$field) {
+        if (!trail::available() || !$field) {
             return false;
         }
         $rows = self::candidates(null, (int) $field->get('id'), 0, $courseid);
