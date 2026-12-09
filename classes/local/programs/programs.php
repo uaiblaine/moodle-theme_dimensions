@@ -222,6 +222,118 @@ final class programs {
     }
 
     /**
+     * The current user's own live allocation to one program, for the program's page: the steps, states and dates of
+     * {@see answer()}, read by the same steps, and what the page draws beside them.
+     *
+     * The calendar's setting is not asked ({@see available()}, not {@see offered()}): the page does not depend on the
+     * Trails view. Answered for the current user only, from {@see \tool_muprog\local\allocation::get_my_allocations()},
+     * so an archived allocation or program, another user's allocation and muprog's tenant rule are left out as they are
+     * from the calendar; a draft program is left out by {@see heads()}. Nothing is written and no event is triggered.
+     *
+     * @param int $programid The program.
+     * @param int $now The instant the states are decided for.
+     * @return array|null Null for a visitor or the guest, a site without programs, no live allocation, a draft program
+     *      or a program with no step to draw. Otherwise one entry of {@see answer()}'s `programs` (its `groups` each with
+     *      `completed` too: the set's own completion is in effect), and: `top` (the top set: type, min, minpoints,
+     *      total, and `printable`, false where a child of it is withheld, so its rule would tell of it), `courses` (the
+     *      rows of {@see display::rows()} of the courses the steps name, by id), `allocation` (the allocation row),
+     *      `program` (the program row) and `attendance` (item id => muprog's attendance status, 0 for none recorded, for
+     *      each attendance step).
+     */
+    public static function page(int $programid, int $now): ?array {
+        global $DB, $USER;
+
+        if (display::visitor() || $programid <= 0 || !self::available()) {
+            return null;
+        }
+        $allocation = null;
+        foreach (\tool_muprog\local\allocation::get_my_allocations() as $row) {
+            if ((int) $row->programid === $programid) {
+                $allocation = $row;
+                break;
+            }
+        }
+        if ($allocation === null) {
+            return null;
+        }
+        $heads = self::heads([$programid], null);
+        if (!isset($heads[$programid])) {
+            return null;
+        }
+        $structure = self::structures([$programid])[$programid];
+        $courses = self::admitted([$programid => $structure]);
+        $leaves = array_values(array_filter(
+            $structure->leaves,
+            static fn(array $leaf): bool => $leaf['type'] !== 'course' || isset($courses[$leaf['courseid']])
+        ));
+        if (!$leaves) {
+            return null;
+        }
+        $completions = self::completions([(int) $allocation->id])[(int) $allocation->id] ?? [];
+        $program = self::program($heads[$programid], $allocation, $structure, $leaves, $courses, $completions, $now);
+
+        $effective = static fn(int $itemid): bool => isset($completions[$itemid]) && $completions[$itemid] <= $now;
+        foreach ($program['groups'] as $index => $group) {
+            $program['groups'][$index]['completed'] = $effective((int) $group['id']);
+        }
+
+        // The top set's rule counts every child it lists, so it is printable only when every one of them is drawn.
+        $stepsdrawn = array_flip(array_column($program['steps'], 'id'));
+        $setsdrawn = [];
+        $drawn = [];
+        $attendance = [];
+        foreach ($leaves as $leaf) {
+            if (!isset($stepsdrawn[$leaf['id']])) {
+                continue;
+            }
+            $setsdrawn += array_flip($leaf['ancestors']);
+            if ($leaf['courseid']) {
+                $drawn[$leaf['courseid']] = $courses[$leaf['courseid']];
+            }
+            if ($leaf['type'] === 'attendance') {
+                $attendance[$leaf['id']] = 0;
+            }
+        }
+        $topid = (int) $leaves[0]['ancestors'][0];
+        $topset = $structure->sets[$topid];
+        $topdrawn = array_filter(
+            $topset['children'],
+            static fn(int $child): bool => isset($stepsdrawn[$child]) || isset($setsdrawn[$child])
+        );
+
+        if ($attendance) {
+            [$insql, $params] = $DB->get_in_or_equal(array_keys($attendance), SQL_PARAMS_NAMED, 'itm');
+            $records = $DB->get_records_select(
+                'tool_muprog_attendance',
+                "userid = :userid AND itemid {$insql}",
+                $params + ['userid' => (int) $USER->id],
+                '',
+                'id, itemid, status'
+            );
+            foreach ($records as $record) {
+                $attendance[(int) $record->itemid] = (int) $record->status;
+            }
+        }
+
+        return ['id' => $programid, 'name' => $heads[$programid]['name'],
+            'categoryid' => $heads[$programid]['categoryid'], 'state' => states::program($allocation, $now),
+            'first' => (int) $allocation->timestart, 'last' => (int) ($allocation->timecompleted ?: $allocation->timeend),
+            'due' => (int) $allocation->timedue, 'completed' => (int) $allocation->timecompleted] + $program + [
+            'top' => [
+                'type' => $topset['type'],
+                'min' => $topset['min'],
+                'minpoints' => $topset['minpoints'],
+                'total' => $topset['listed'],
+                'printable' => count($topdrawn) === $topset['listed'],
+            ],
+            'courses' => $drawn,
+            'allocation' => $allocation,
+            'program' => $DB->get_record('tool_muprog_program', ['id' => $programid], '*', MUST_EXIST),
+            'attendance' => $attendance,
+        ];
+    }
+
+    /**
      * The programs among these that are released and inside the category narrowing, one statement.
      *
      * @param int[] $programids The programs the current user is allocated to.
@@ -479,7 +591,9 @@ final class programs {
      * @param array[] $leaves The drawn leaves.
      * @param array $stepsdrawn The drawn leaves by id.
      * @param array $setsdrawn The ids of the sets holding a drawn step, as keys.
-     * @return array[] id, label (the path of set names below the top), depth and rule ('' where a child is not drawn).
+     * @return array[] id, label (the path of set names below the top), depth, rule ('' where a child is not drawn), and
+     *      the set's own type, min, minpoints and total (how many children it lists), for a reader that words the rule
+     *      itself; the calendar's service keeps only the first four ({@see \theme_dimensions\local\calendar\trails}).
      */
     private static function groups(
         array $head,
@@ -521,6 +635,10 @@ final class programs {
                 )),
                 'depth' => count($path),
                 'rule' => $rule,
+                'type' => $set['type'],
+                'min' => $set['min'],
+                'minpoints' => $set['minpoints'],
+                'total' => $set['listed'],
             ];
         }
         return array_values($groups);
