@@ -27,7 +27,7 @@ namespace theme_dimensions\local\programs;
 /**
  * One program's items walked into steps and sets, from the rows of tool_muprog_item already read. Pure: no database.
  *
- * The walk mirrors tool_muprog's content\set::init_from_record() (the order is each set's `sequencejson`, a child is
+ * The walk mirrors {@see \tool_muprog\local\content\set::init_from_record()} (the order is each set's `sequencejson`, a child is
  * taken once), but never throws and never repairs: muprog's loader raises a coding exception on data it does not
  * expect, and a calendar view must not fail for one broken program. What the walk does not understand is left out: an
  * item no set lists, a child id with no row, a type that is neither a set nor a step, a course item without a course.

@@ -89,8 +89,8 @@ final class scale_ratchet_test extends \basic_testcase {
     private const SHEETS = [
         'calendar.scss', 'category.scss', 'categoryhero.scss', 'compactnav.scss', 'competency.scss',
         'competencyreport.scss', 'coursenotice.scss', 'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss',
-        'loginshell.scss', 'look.scss', 'phonenav.scss', 'post.scss', 'pre.scss', 'profilelayer.scss', 'readingbar.scss',
-        'settingstransfer.scss', 'sheets.scss',
+        'loginshell.scss', 'look.scss', 'phonenav.scss', 'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss',
+        'readingbar.scss', 'settingstransfer.scss', 'sheets.scss',
     ];
 
     /**
@@ -386,6 +386,11 @@ final class scale_ratchet_test extends \basic_testcase {
         ],
         'post.scss' => [
             'var(--dim-ds-radius-pill)' => 3,
+        ],
+        // The kind on a "My programs" card's cover: the course card contract's slot 2, the one label that stays a pill
+        // (Design System D57), as the category card's kind in category.scss.
+        'programpage.scss' => [
+            '50rem' => 1,
         ],
         'sheets.scss' => [
             'var(--dim-ds-radius-pill)' => 2,

@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Theme Dimensions - Write today's upstream of every copy into a directory, for scripts/upstream-merge.sh.
+ * Theme Dimensions - Write today's upstream of every copy and muprog entry into a directory, for scripts/upstream-merge.sh.
  *
  * A development tool, never shipped (/scripts is export-ignored). It runs on a Moodle site where this checkout
  * is installed as theme/dimensions, because today's upstream is what that site's template finder and class loader
@@ -40,7 +40,8 @@ Options:
 --export=DIR   The directory to write into (created if missing).
 -h, --help     Print this help.
 
-Prints one line per copy: snapshot path, copy path and upstream source, separated by tabs.');
+Prints one line per entry: snapshot path, copy path, upstream source, kind (copy or muprog) and what to re-read (muprog
+entries only), separated by tabs. tool_muprog\'s entries are listed only where it is installed.');
     exit($options['help'] ? 0 : 1);
 }
 
@@ -49,5 +50,5 @@ foreach (\theme_dimensions\local\upstream::entries() as $entry) {
     $target = $export . '/' . $entry['snapshot'];
     check_dir_exists(dirname($target));
     file_put_contents($target, $entry['text']);
-    cli_writeln($entry['snapshot'] . "\t" . $entry['copy'] . "\t" . $entry['source']);
+    cli_writeln(implode("\t", [$entry['snapshot'], $entry['copy'], $entry['source'], $entry['kind'], $entry['reread']]));
 }

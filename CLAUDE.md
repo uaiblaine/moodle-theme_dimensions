@@ -404,6 +404,8 @@ reflection on the class the copy would otherwise inherit from).
   otherwise. A new method copy is added to `upstream::METHODS` first.
 - **The four `core_user/myprofile_*` templates copy nothing** (core draws the profile in PHP) and are
   `upstream::OWN_TEMPLATES`; a test reddens if core or Boost Union ever ships one of those names.
+- **tool_muprog's code the theme mirrors is snapshotted the same way and never merged** (`upstream::MUPROG`; section
+  "When tool_muprog is updated").
 - The snapshots ship in the release (as Boost Union's does); `/scripts` is `export-ignore`d. The baseline of
   2026-10-26 (core 5.3+ 2026100500.02, Boost Union 143e7497) was taken after reading all 26 copies against
   upstream: every body difference is a documented modification or a cosmetic local edit.
@@ -453,6 +455,8 @@ Two of the three carry a url, and both ask `classes/local/styleurl.php`:
 | the poster's watermark (`population::mark()`) | `--dim-mark: url('…')`, double stash | `styleurl::safe()` |
 | the category hero / directory band (`category_hero::style()`, `branding::hex()`) | colour channels | its own vocabulary: every value is parsed into integers and printed back |
 | the landing page's workload bar (`landing_page::hero_comp()`) | `width: N%` on two spans | an integer from `(int) round()`, clamped to 0..100 in PHP |
+| the program page's hero (`program_page::hero_image_url()`) | `background-image: url('…')`, double stash | `styleurl::safe()` |
+| a program step's course progress (`program_page::course_progress()`) | `width: N%` on one span | an integer from `(int) round()`, clamped to 0..100 in PHP |
 
 - **A fifth place prints a url in a CSS context, in the STYLESHEET rather than an attribute**: the dark logos'
   addresses, which `darklogo::url()` hands the extra SCSS callback as `url("…")` custom properties. No HTML
@@ -651,7 +655,10 @@ already shaped decisions here:
   `behat_repository_upload` (this theme does, through Boost Union's override) core's upload steps are defined twice
   and every scenario fails before its first step. Core reads only the file's basename and unsets a missing key, so
   the entry is inert where tool_mulib is absent (`mdl ci`, GitHub). No theme feature uses a muform filemanager; one
-  that ever does needs the entry gone and another way out of the clash.
+  that ever does needs the entry gone and another way out of the clash. It drops mod_customcert's
+  `behat_mod_customcert` too, which defines `the response should contain` as this theme's context does: on a stack
+  that mounts mod_customcert (the 5.3 stacks) every step of every theme scenario failed as defined twice. No theme
+  feature uses a customcert step.
 - **Behat serves theme CSS built at init time.** `behat/cli/init.php` pre-builds every
   theme's stylesheet, and nothing in a scenario rebuilds it — so a SCSS change tests as a
   no-op until `init.php` runs again (the fast path, no `--drop`, is enough: its log says
@@ -2169,6 +2176,77 @@ client stage (P3), a picker of trails only. What holds now:
   program filter (`$only`) applies BEFORE the cap of 20.
 - The tests under `tests/local/programs/` that drive muprog skip without it (GitHub); `states_test` and
   `structure_skips_test` run everywhere.
+
+### The learner's program page (`docs/programs/learner-pages/PLAN.md`, stage A)
+
+tool_muprog's `my/program.php`, for the learner's own live allocation, is drawn by the theme; muprog keeps every
+decision of its script (login, the guest, the program and the allocation, the enrolment repair, the notifications, the
+view event) and the theme only draws.
+
+- **One decision, `local\programs\learnerpage::decide()`, from what muprog recorded on the page**: the page type
+  `admin-tool-muprog-my-program`, a logged-in real account, this theme, the page's context being the session user's
+  own user context (muprog sets it from its `userid`), then `programs::page()`; a truncated answer (over
+  `programs::STEPS` items) keeps muprog's page. Never read `userid` from the request.
+- **Armed by its own `before_http_headers` callback** (`local\hook\output\program_page_arm`, default priority, after
+  the flavour prime), which resets `output\program_hero` first and adds the body classes `theme_dimensions-landing`
+  (the landing page's hero and cards) and `dim-program-page` (`scss/programpage.scss`). The hero is drawn in the
+  content column by `core_renderer::full_header()`, with core's breadcrumb and page heading button (muprog's
+  management menu) kept; the report layout's block drawer rules out the landing page's full-width geometry.
+- **The body is the override `output\tool_muprog\my_renderer`** (derived class name: the factory test holds it):
+  with a hero armed for the same program, `render_program()` answers the whole body and the two other blocks ''; the
+  dashboard block's methods are muprog's.
+- **`programs::page()` is additive beside `answer()`**: the same private steps for one program, `available()` and not
+  `offered()` (the page does not depend on the Trails view). `groups()` also carries each set's `type`, `min`,
+  `minpoints` and `total`; the calendar's service maps only its four keys.
+- **The certificate is linked only from a `tool_muprog_cert_issue` row of THIS allocation whose
+  `tool_certificate_issues` row is the session user's** (`local\programs\certificate::of()`); tool_certificate is
+  optional and asked by class name.
+
+**"My programs" (stage B)** is muprog's `my/index.php` for the learner's own list, drawn with the theme's header and
+program cards above muprog's report.
+
+- **One decision, `local\programs\learnerlist::decide()`, with learnerpage's guards** (page type
+  `admin-tool-muprog-my-index`, a real account, this theme, the page's user context the session user's: muprog's report
+  sets it from its `userid`), then `programs::mine()`; no card in either list keeps muprog's page. The one value read
+  from the request is the theme's `dimprograms`, through `learnerlist::completed()` (exactly `completed`, else the
+  default), and it chooses between two lists of the session user's own programs.
+- **Armed by the same callback, `program_page_arm`**, which resets both registries and tries the program page first:
+  no `db/hooks.php` line of its own. The body class is `dim-myprograms-page`; `full_header()` draws
+  `output\myprograms_hero` after the program hero.
+- **"All my programs" is muprog's own heading, taken over once by `core_renderer::heading()`**
+  (`myprograms_hero::claims_heading()`: level 2, exactly muprog's `myprograms` string, the first time), with the id the
+  filter line's "All" leads to. If muprog changes its title, its heading stands and "All" leads nowhere: re-read
+  `admin/tool/muprog/my/index.php` on every muprog update.
+- **`programs::mine()` is additive beside `page()`**: every allocation of `get_my_allocations()` through the same
+  private steps, in a fixed number of statements (`test_the_statements_do_not_grow_with_the_programs`), at most
+  `programs::CARDS` cards; a card's done and total are counted as `page()` counts them, without calling it.
+- **No percentage and no progress bar of a program (D3)**; the cover is an `<img>`, never a style attribute.
+
+### When tool_muprog is updated
+
+The theme mirrors muprog's code in places and keys on its tables, strings and pages everywhere above; two tests make
+a muprog release that changes one of them red, and say what to re-read.
+
+- **`upstream_test::test_every_muprog_snapshot_is_todays_muprog`** compares each entry of `upstream::MUPROG` (a muprog
+  method read by reflection on muprog's own class, or `my/program.php` and `my/index.php` read whole) with its snapshot,
+  `<theme file>.muprog_<name>.upstream` beside the theme file that depends on it. A failure names muprog's method or
+  file and the theme files to re-read with what they take from it. Nothing is merged: re-read them, change the theme
+  where muprog's change reaches it, then `scripts/upstream-merge.sh [--check] m503b` (a stack that mounts this
+  checkout and has muprog) prints muprog's diff and refreshes the snapshot; commit both together.
+- **`tests/local/programs/muprog_contract_test.php`** asks muprog's API for the rest: every table and column the theme
+  reads (`SCHEMA`, held to the theme's code by a scan of `classes/` and `lib.php`), the sequence and item types, the
+  attendance statuses and their labels, the calendar event types, the strings and their placeholders, each set's
+  minimum, the certificate muprog's task issues, the category navigation key and the program page's address. A new
+  read of a muprog table, class or string in the theme needs its entry there (or in `upstream::MUPROG_CLASSES`).
+- **Both run only in the local gate.** GitHub's CI installs no muprog: the muprog half of `upstream_test` and the
+  contract tests skip there, and the core and Boost Union half keeps running. `.mdl-ci.yml` pins muprog's `ref`; a
+  change that takes a new muprog in bumps that ref and refreshes the snapshots in the same commit. A directory
+  `admin/tool/muprog` that core does not know, or a muprog missing a class the theme names, FAILS
+  (`upstream::muprog()`), so a renamed or broken muprog never turns into silent skips.
+- **The local gate's Skipped count is the canary** (4 today, on `mdl ci moodle-theme_dimensions --branch
+  MOODLE_503_STABLE`): a jump means muprog, or another optional plugin of `.mdl-ci.yml`, was not installed.
+- `tests/behat/theme_dimensions_muprog_pages.feature` is the real-request proof of the page type, the user context and
+  the heading the decisions read.
 
 ## The enrolment matrix: the shared state area (stage 5b, 2026-10-06)
 

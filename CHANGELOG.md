@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Security and robustness round R6 on the calendar's Guide, live status and Trails** (2026100687; tier 3: a web
+- **Security and robustness round R6 on the calendar's Guide, live status and Trails** (2026100688; tier 3: a web
   service door, the calendar scope, capabilities, SQL, locks). The room popover's service no longer validates the
   activity's context: core's `require_login()` there could enrol an outsider through an auto-enrolment method or admit
   them as a temporary guest, so it now validates the system context, refuses while the Guide is switched off, and
@@ -23,6 +23,45 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   from that completion, and a trail model with mod_subcourse off reports no hidden trails. The no-JavaScript and phone
   views link a program whose steps were cut, a Google Meet without the organiser column no longer breaks the host
   lens, and mod_jitsi is pinned to its release tag in CI.
+- **The learner's own program page** (2026100687; tier 3: a new `before_http_headers` callback, SQL through the program
+  reader and the certificate read). tool_muprog's `my/program.php`, opened by the learner for their own live allocation,
+  is drawn by the theme: muprog keeps every decision of its page (access, the enrolment repair, the notifications, the
+  view event) and the theme draws a hero in the page header (the program's category or "Program", the name, the
+  number of sets and items, the short custom fields, "3 of 10 items complete" with one segment per item grouped by
+  set, and the due or end date with the days left or "Overdue"), a side card rising over it (the status in words:
+  "In progress", "Not open yet", "Overdue", "Not completed" or "Completed"; the start, due and end dates; how the
+  person was allocated, in muprog's words; the next step; "Continue: <next step>" for a course the person enters now,
+  or "Download certificate" once the certificate is issued; "See in calendar", the Trails view of this program), "About
+  the program" and "Program content": a set taken in order is the landing page's numbered trail, any other set a grid
+  of smaller cards with its rule ("1 of 2 required"), and a completed set is folded. A course card shows the course's
+  own progress only where the person can enter the course and has not completed it; a locked item says why ("Released
+  after you complete X", "Opens on <date>", "Waiting for release"), with an explaining popover drawn without
+  JavaScript; an attendance item says its record. There is no percentage of the program anywhere. The certificate
+  block says whether the certificate comes with completion, is being issued, or was issued, linking tool_certificate's
+  view of an issue recorded for this allocation and this person only. Another user's page (a manager's view), an
+  archived allocation, a draft or archived program, a program over 60 items and any other theme keep muprog's own page.
+  New: `local\programs\learnerpage` (the decision), `local\programs\certificate`, `programs::page()` (the reader's
+  answer for one allocation; the sets of its `groups` also carry their type, minimum, points and size), the hero's
+  registry `output\program_hero`, `output\program_page`, the renderer override `output\tool_muprog\my_renderer`,
+  the templates `program_header`, `program_page`, `program_steps` and `program_step`, the sheet `scss/programpage.scss`
+  and the strings `programpage_*`.
+  **"My programs"** (stage B, same version): tool_muprog's `my/index.php`, opened for the learner's own list, gets the
+  theme's header (muprog's breadcrumb and catalogue button kept) and program cards above muprog's report, whose heading
+  becomes "All my programs". A filter line of links (no JavaScript) chooses "In progress" (open, overdue and not open
+  yet; the default) or "Completed" through the theme's own parameter `dimprograms`, read through an allowlist, and
+  "All" leads to the report; the counts are the server's. A card shows the program's image, "Program", its category,
+  its name linked to the program page, the status label with its date ("Due", "Was due", "Starts on", "Ends on",
+  "Completed on"), "X of Y items complete" and "Continue" (in progress) or "View program"; no percentage and no
+  progress bar. At most 12 cards are drawn, with "Showing 12 of N" and a link to the report. A program that ended
+  without completion is in the report only. Another user's list (a manager's view), a learner with no card to draw
+  and any other theme keep muprog's own page. New: `local\programs\learnerlist` (the decision),
+  `programs::mine()` and `programs::CARDS` (every live allocation of the session user in a fixed number of
+  statements), `output\myprograms_hero` (the registry, which also takes over muprog's heading once),
+  `output\myprograms_page`, the core renderer's `heading()`, the templates `myprograms_header` and
+  `myprograms_card`, and the strings `myprograms_*`; the status label's rules in `scss/programpage.scss` are shared by
+  both pages.
+  **Drift tests against tool_muprog** (tests and snapshots only): `upstream::MUPROG` snapshots the muprog code the
+  theme mirrors and names the theme files to re-read, and `muprog_contract_test` asks muprog's own API for what it reads.
 - **Two Trails and Month readings brought in line with tool_muprog** (2026100686; tier 3: the program reader and the
   calendar's core events). A step that is no course (an attendance or a credits record) now waits for the item muprog
   makes it wait for, as muprog releases a course step: it reads "Locked" (after the set, or after the previous step)

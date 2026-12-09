@@ -1,0 +1,35 @@
+    public static function cron(): void {
+        global $DB;
+
+        if (!self::is_available()) {
+            return;
+        }
+
+        $params = ['now' => time()];
+        $sql = "SELECT a.id, a.programid, a.userid
+                  FROM {tool_muprog_program} p
+                  JOIN {tool_muprog_allocation} a ON a.programid = p.id AND a.archived = 0 AND a.timecompleted <= :now
+                  JOIN {user} u ON u.id = a.userid AND u.deleted = 0 and u.confirmed = 1
+                  JOIN {tool_muprog_cert} c ON c.programid = p.id
+                  JOIN {tool_certificate_templates} t ON t.id = c.templateid
+             LEFT JOIN {tool_muprog_cert_issue} ci ON ci.allocationid = a.id AND ci.programid = p.id
+                 WHERE p.archived = 0 AND ci.id IS NULL
+              ORDER BY p.id ASC, u.id ASC";
+        $issues = $DB->get_records_sql($sql, $params);
+        foreach ($issues as $issue) {
+            self::issue($issue->programid, $issue->userid);
+        }
+
+        $sql = "SELECT i.id
+                  FROM {tool_certificate_issues} i
+             LEFT JOIN {tool_muprog_cert_issue} ci ON ci.issueid = i.id
+             LEFT JOIN {tool_muprog_program} p ON p.id = ci.programid
+             LEFT JOIN {tool_muprog_allocation} a ON a.id = ci.allocationid
+                 WHERE i.component = 'tool_muprog' AND i.archived = 0
+                       AND (ci.id IS NULL OR p.id IS NULL OR a.id IS NULL)
+              ORDER BY i.id ASC";
+        $issues = $DB->get_records_sql($sql, []);
+        foreach ($issues as $issue) {
+            $DB->set_field('tool_certificate_issues', 'archived', 1, ['id' => $issue->id]);
+        }
+    }

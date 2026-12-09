@@ -1,5 +1,6 @@
 {
     "contexts": [
-        "admin/tool/mulib/tests/behat/behat_tool_mulib_files.php"
+        "admin/tool/mulib/tests/behat/behat_tool_mulib_files.php",
+        "mod/customcert/tests/behat/behat_mod_customcert.php"
     ]
 }

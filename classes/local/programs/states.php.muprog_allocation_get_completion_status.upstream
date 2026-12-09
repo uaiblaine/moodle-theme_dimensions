@@ -1,0 +1,22 @@
+    public static function get_completion_status(stdClass $program, stdClass $allocation): array {
+        $now = time();
+
+        if ($program->archived || $allocation->archived) {
+            if ($allocation->timecompleted) {
+                return [get_string('programstatus_archivedcompleted', 'tool_muprog'), 'bg-success'];
+            } else {
+                return [get_string('programstatus_archived', 'tool_muprog'), 'bg-dark'];
+            }
+        } else if ($allocation->timecompleted) {
+            return [get_string('programstatus_completed', 'tool_muprog'), 'bg-success'];
+        } else if ($allocation->timestart > $now) {
+            return [get_string('programstatus_future', 'tool_muprog'), 'bg-light text-dark'];
+        } else if ($allocation->timeend && $allocation->timeend < $now) {
+            return [get_string('programstatus_failed', 'tool_muprog'), 'bg-danger'];
+        } else if ($allocation->timedue && $allocation->timedue < $now) {
+            return [get_string('programstatus_overdue', 'tool_muprog'), 'bg-warning text-dark'];
+        } else {
+            // We need something different from tags that use 'bg-info'.
+            return [get_string('programstatus_open', 'tool_muprog'), 'bg-primary'];
+        }
+    }

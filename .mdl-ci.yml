@@ -15,6 +15,7 @@
 #                         and this entry stands in until extra_deps_for() lists it, as mod_subcourse above
 #   mod_googlemeet        the Guide's Meet live status (local\calendar\live\googlemeet) and the Meet lenses against
 #                         the real table; GitHub's ci.yml does not install it
+#   tool_certificate      the learner's program page links a program certificate (tests/local/programs/certificate_test)
 #   enrol_conditional     the resolver's conditional tests and the superset test's conditional shapes (the
 #                         enrolconditional block of mutations/gates.conf); its engine, local_enrolconditions,
 #                         arrives through the method's own $plugin->dependencies
@@ -54,7 +55,8 @@ extra-plugins:
   # program gates of mutations/gates.conf. Its own dependencies (tool_mulib,
   # enrol_muprog, tool_mucatalog, tool_mureport) arrive through its $plugin->dependencies. The calendar's program
   # reader (tests/local/programs/) reads its tables and content API too. `ref` is the commit that reader's tests were
-  # written against.
+  # written against, and the muprog snapshots of upstream_test (upstream::MUPROG) are of that commit: bump the ref and
+  # refresh the snapshots in the same change.
   - repo: moodle-tool_muprog
     path: admin/tool/muprog
     branches: [MOODLE_503_STABLE]
@@ -65,3 +67,8 @@ extra-plugins:
     path: mod/googlemeet
     branches: [MOODLE_503_STABLE]
     ref: bb729e5bab1382c6c7cefc07007c51c8adaa38b6
+  # tool_certificate issues the program certificates tool_muprog records in tool_muprog_cert_issue: the learner's program
+  # page links the session user's issue (local\programs\certificate), and certificate_test skips without it.
+  - repo: moodle-tool_certificate
+    path: admin/tool/certificate
+    branches: [MOODLE_503_STABLE]

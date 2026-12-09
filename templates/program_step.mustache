@@ -1,0 +1,84 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/program_step
+
+    One item of a learner's program (theme_dimensions\output\program_page::step()): the landing page's step card,
+    its cover (the course's, else the item type's glyph), the name (a link only to a course the person enters
+    now), the status label, the course's own dates, the course's own progress (only for a course the person
+    enters and has still to take; a whole number from 0 to 100, printed into a style attribute), and for a locked
+    item why it has not opened, with the explaining popover drawn without JavaScript (a details element).
+
+    Example context (json):
+    {
+        "n": 3,
+        "stepnumber": "Item 3",
+        "name": "Budgeting & control",
+        "url": "https://example.com/course/view.php?id=12",
+        "state": "current",
+        "statelabel": "In progress",
+        "isdone": false,
+        "islocked": false,
+        "imageurl": "https://example.com/pluginfile.php/40/course/overviewfiles/cover.jpg",
+        "icon": "fa-graduation-cap",
+        "typelabel": null,
+        "when": "1 Mar – 30 Apr",
+        "hasprogress": true,
+        "progress": 40,
+        "progresslabel": "40% complete",
+        "lock": {
+            "reason": "Released after you complete Foundations",
+            "explain": "Items in this set open in order: each one opens once the one before it is complete."
+        }
+    }
+}}
+<article class="dimensions-landing__stepcard dim-program__stepcard">
+    <div class="dimensions-landing__stepcover" aria-hidden="true">
+        {{#imageurl}}<img src="{{.}}" alt="" loading="lazy">{{/imageurl}}
+        {{^imageurl}}<i class="fa {{icon}} dim-program__stepglyph"></i>{{/imageurl}}
+    </div>
+    <div class="dimensions-landing__stepbody">
+        {{#typelabel}}
+            <span class="dimensions-landing__stepcat">{{.}}</span>
+        {{/typelabel}}
+        <h3 class="dimensions-landing__stepname"><span class="visually-hidden">{{stepnumber}}: </span>{{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}</h3>
+        <div class="dimensions-landing__stepmeta">
+            <span class="dimensions-landing__stepstate">{{statelabel}}</span>
+            {{#when}}
+                <span class="dimensions-landing__stepwhen">{{#pix}} i/calendar, core {{/pix}}{{.}}</span>
+            {{/when}}
+        </div>
+        {{#hasprogress}}
+            <div class="dim-program__progress">
+                <div class="dim-program__track" role="progressbar" aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100" aria-label="{{progresslabel}}">
+                    <span class="dim-program__fill" style="width: {{progress}}%"></span>
+                </div>
+                <span class="dim-program__pct" aria-hidden="true">{{progresslabel}}</span>
+            </div>
+        {{/hasprogress}}
+        {{#lock}}
+            <p class="dim-program__lock">{{reason}}</p>
+            <details class="dim-program__why">
+                <summary class="dim-program__whybtn">{{#str}} programpage_why, theme_dimensions {{/str}}</summary>
+                <div class="dim-program__whypop" role="note">
+                    <p class="dim-program__whylead">{{reason}}</p>
+                    <p class="dim-program__whytext">{{explain}}</p>
+                </div>
+            </details>
+        {{/lock}}
+    </div>
+</article>
