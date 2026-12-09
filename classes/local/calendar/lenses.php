@@ -502,6 +502,8 @@ final class lenses {
     private static function conflicts(array $items, array $entries): array {
         $lists = [];
         foreach ($items as $item) {
+            // A point shares no minute with anything, so the minute rule below already refuses it; it is left out here
+            // only to keep the lists short (no test can tell the two apart, hence no mutation gate).
             if ($item['timeduration'] <= 0) {
                 continue;
             }
