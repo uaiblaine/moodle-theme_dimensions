@@ -1,2 +1,2 @@
-# Draw "Clear filters" whatever is applied.
-s/<ClearFilters shown=\{filtered\(state, props\.options\)\}/<ClearFilters shown={true}/;
+# Draw "Clear all" whatever is on.
+s/const allclear = clearsAll\(state, offeredfilters, chips\);/const allclear = true;/;

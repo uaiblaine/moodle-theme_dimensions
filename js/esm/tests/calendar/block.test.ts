@@ -165,7 +165,7 @@ describe('theme_dimensions/calendar/block', () => {
         expect(third.dots).toEqual([{key: 'site'}, {key: 'course'}]);
         expect(third.more).toBe(false);
         expect(third.today).toBe(true);
-        expect(third.label).toBe('Tuesday, November 3, 2026, 3 items, today');
+        expect(third.label).toBe('Tuesday, November 3, 2026, 3 events, today');
         expect(third.url).toBe(`${PAGE}?month=2026-11&day=2026-11-03`);
         const fourth = days.find((one) => one.date === '2026-11-04') as Record<string, unknown>;
         expect(fourth.dots).toEqual([{key: 'site'}, {key: 'category'}, {key: 'course'}, {key: 'group'}]);

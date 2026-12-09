@@ -98,6 +98,31 @@ final class state_test extends \advanced_testcase {
     }
 
     /**
+     * The event types that are off travel in every spelling, through their vocabulary; the address names the ones on.
+     *
+     * @return void
+     */
+    public function test_the_event_types_travel_through_their_vocabulary(): void {
+        $state = new state([], 0, true, [], [], '', false, state::COLOUR_ORIGIN, ['other', 'holidays', 'presence', 3]);
+        $this->assertSame(['presence', 'other'], $state->kindsoff, 'Dropped outside the vocabulary, kept in its order.');
+        $this->assertSame(state::COLOUR_ORIGIN, $state->colour);
+        $this->assertSame([kinds::VIDEOCONFERENCE, kinds::ASSESSMENT], $state->filters()->kinds);
+        $this->assertSame([kinds::VIDEOCONFERENCE, kinds::ASSESSMENT], $state->query()[state::PARAM_KINDS]);
+        $this->assertSame($state->to_array(), state::decode(json_encode($state->to_array()))->to_array());
+        $_GET = $state->query();
+        $this->assertSame($state->to_array(), state::from_request()->to_array());
+        // Every type off is spelled with an empty member, and read back as every type off.
+        $none = new state([], 0, true, [], [], '', false, state::COLOUR_KEY, kinds::ALL);
+        $this->assertSame([''], $none->query()[state::PARAM_KINDS]);
+        $_GET = $none->query();
+        $this->assertSame(kinds::ALL, state::from_request()->kindsoff);
+        // The control: every type on names no type, and filters nothing.
+        $this->assertArrayNotHasKey(state::PARAM_KINDS, (new state())->query());
+        $this->assertSame([], (new state())->filters()->kinds);
+        $this->assertSame(['presence'], state::decode(json_encode(['kindsoff' => ['presence', 'evil']]))->kindsoff);
+    }
+
+    /**
      * A stored value is read back through the same vocabularies; anything malformed is the default.
      *
      * @return void

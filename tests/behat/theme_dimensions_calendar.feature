@@ -58,15 +58,15 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
     And "[data-region='dim-cal-server']" "css_element" should not be visible
 
   @javascript
-  Scenario: An event type unchecked in the dropdown hides its key, and "Clear filters" brings it back
+  Scenario: An origin unchecked in the dropdown hides its events, and "Clear all" brings them back
     Given I log in as "student1"
     And I visit "/theme/dimensions/calendar.php?month=2027-03"
     And I should see "All" in the "[data-action='dim-cal-types']" "css_element"
     And "[data-action='dim-cal-clear']" "css_element" should not exist
     When I click on "[data-action='dim-cal-types']" "css_element"
-    And "[data-region='dim-cal-types'] .dim-cal-key--site .dim-cal__chipcount" "css_element" should exist
+    And "[data-region='dim-cal-types'] label[data-value='site'] .dim-cal__chipcount" "css_element" should exist
     And I click on "[data-region='dim-cal-types'] input[data-key='site']" "css_element"
-    Then "[data-region='dim-cal-types'] .dim-cal-key--site .dim-cal__chipcount" "css_element" should not exist
+    Then "[data-region='dim-cal-types'] label[data-value='site'] .dim-cal__chipcount" "css_element" should not exist
     And I should see "7 of 8" in the "[data-action='dim-cal-types']" "css_element"
     And I should not see "Platform maintenance" in the "[data-region='dim-cal-grid']" "css_element"
     And I should see "Read chapter four" in the "[data-region='dim-cal-grid']" "css_element"
@@ -77,7 +77,7 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
   # The boxes' state is read through data-on, which the component draws: Mink turns CSS into XPath, so :checked would
   # read the attribute, never a React checkbox's live state.
   @javascript
-  Scenario: "More filters" starts with every model checked, and unchecking one narrows the month until "Clear filters"
+  Scenario: "More filters" starts with every model checked, and unchecking one narrows the month until its chip is removed
     Given the following "courses" exist:
       | fullname     | shortname | category | customfield_dimensions_model |
       | Model course | MODELC    | AREAA    | 1                            |
@@ -99,7 +99,9 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
     And I should see "Model class" in the "[data-region='dim-cal-grid']" "css_element"
     And I should not see "Mentoring session" in the "[data-region='dim-cal-grid']" "css_element"
     And I should see "Platform maintenance" in the "[data-region='dim-cal-grid']" "css_element"
-    And I click on "[data-action='dim-cal-clear']" "css_element"
+    And I should see "Model: Course" in the "[data-region='dim-cal-active']" "css_element"
+    And "[data-action='dim-cal-clear']" "css_element" should not exist
+    And I click on "[data-chip='model'] button" "css_element"
     And I should see "Mentoring session" in the "[data-region='dim-cal-grid']" "css_element"
     And "[data-region='dim-cal-more'] input[name='model'][value='2'][data-on='1']" "css_element" should exist
     And "[data-action='dim-cal-clear']" "css_element" should not exist
@@ -120,7 +122,7 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
     And I visit "/theme/dimensions/calendar.php?month=2027-03"
     And I click on "[data-action='dim-cal-types']" "css_element"
     And I click on "[data-region='dim-cal-types'] input[data-key='site']" "css_element"
-    And "[data-region='dim-cal-types'] .dim-cal-key--site .dim-cal__chipcount" "css_element" should not exist
+    And "[data-region='dim-cal-types'] label[data-value='site'] .dim-cal__chipcount" "css_element" should not exist
     When I visit "/theme/dimensions/calendar.php?month=2027-03"
     Then I should see "7 of 8" in the "[data-action='dim-cal-types']" "css_element"
     And I should not see "Platform maintenance" in the "[data-region='dim-cal-grid']" "css_element"
@@ -351,6 +353,8 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
     When I visit "/theme/dimensions/calendar.php?view=guide"
     Then "[data-region='dim-cal-guide']" "css_element" should exist
     And "[data-region='dim-cal-app'] [data-action='dim-cal-view-guide'][aria-pressed='true']" "css_element" should exist
+    And I should see "Live" in the "[data-region='dim-cal-app'] [data-action='dim-cal-view-guide']" "css_element"
+    And "[data-region='dim-cal-app'] [data-action='dim-cal-view-guide'] i.fa-video" "css_element" should exist
     And "//div[@data-region='dim-cal-guiderow'][.//span[contains(@class, 'dim-cal__guiderowname')][normalize-space(.)='Project course']]//a[contains(@class, 'dim-cal__guideitem')][starts-with(@aria-label, 'Guide lecture, Project course')]" "xpath_element" should exist
     And the url should match "view=guide"
 

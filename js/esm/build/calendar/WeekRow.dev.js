@@ -31,7 +31,7 @@ const WeekRow = /* @__PURE__ */ __name((props) => {
       plan: cellPlan(layout.timed[column], layout.hidden[column], layout.used, height),
       contentRow: used + 2,
       look,
-      dots: dots ? dots.get(iso) || { keys: [], more: false } : null,
+      dots: dots ? dots.get(iso) || { marks: [], more: false } : null,
       bars: dots ? null : layout.bars.filter((segment) => segment.start === column).map((segment) => /* @__PURE__ */ jsxDEV(
         Bar,
         {

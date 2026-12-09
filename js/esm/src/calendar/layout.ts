@@ -35,8 +35,10 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {KINDS, kindOf} from './kinds';
+import type {Kind} from './kinds';
 import {KEYS} from './model';
-import type {Item, Key} from './model';
+import type {Answer, Colour, Item, Key} from './model';
 import type {Zone} from './days';
 
 /** The height of a day's number row, in px. */
@@ -80,8 +82,8 @@ export type WeekLayout = {
 /** The densities of a day, 'none' for a day with nothing to draw. */
 export type Density = 'card' | 'lines' | 'summary' | 'none';
 
-/** What a day draws in its content. */
-export type CellPlan = {density: Density, shown: Placed[], more: number, dots: Key[]};
+/** What a day draws in its content; `dots` are the first items the summary leaves out, each drawn as a dot. */
+export type CellPlan = {density: Density, shown: Placed[], more: number, dots: Item[]};
 
 /**
  * Every item with the first and last day it touches in the viewer's timezone, and whether it is a bar.
@@ -218,7 +220,7 @@ export const cellPlan = (timed: Placed[], hidden: number, used: number, height: 
         density: 'summary',
         shown: shown,
         more: rest.length + hidden,
-        dots: rest.slice(0, DOTS).map((entry) => entry.item.key),
+        dots: rest.slice(0, DOTS).map((entry) => entry.item),
     };
 };
 
@@ -254,4 +256,49 @@ export type Dots = {keys: Key[], more: boolean};
 export const dayDots = (counts: Record<string, number> | undefined): Dots => {
     const keys = KEYS.filter((key) => (counts?.[key] || 0) > 0);
     return {keys: keys.slice(0, DOTS), more: keys.length > DOTS};
+};
+
+/** What a phone's day draws as dots: each dot's colour class, and whether some were left out. */
+export type Marks = {marks: string[], more: boolean};
+
+/** A phone day's dots under the default colouring: one per event type with items, and whether types were left out. */
+export type KindDots = {kinds: Kind[], more: boolean};
+
+/**
+ * The dots of each day on a phone by event type, from the placed items (the answer counts by key only): the types
+ * touching the day in the filter's order, at most DOTS of them, "+" when more have items. The four types fit, so the
+ * "+" is there for the shape {@see dayDots()} has.
+ *
+ * @param {Array} days The days.
+ * @param {Array} placed Every placed item.
+ * @returns {Map} day => dots.
+ */
+export const kindDots = (days: string[], placed: Placed[]): Map<string, KindDots> => new Map(days.map((day) => {
+    const touching = new Set(placed.filter((entry) => day >= entry.first && day <= entry.last)
+        .map((entry) => kindOf(entry.item)));
+    const kinds = KINDS.filter((kind) => touching.has(kind));
+    return [day, {kinds: kinds.slice(0, DOTS), more: kinds.length > DOTS}];
+}));
+
+/**
+ * A phone month's dots, per day, in the page's colouring: by event type under the default one, over the grid's days
+ * ({@see kindDots()}), by key otherwise, from the answer's own counts ({@see dayDots()}).
+ *
+ * @param {object} answer The answer on screen.
+ * @param {Array} placed Its placed items.
+ * @param {Array} days The grid's days.
+ * @param {string} colour The colouring.
+ * @returns {Map} day => marks.
+ */
+export const phoneMarks = (answer: Answer, placed: Placed[], days: string[], colour: Colour): Map<string, Marks> => {
+    if (colour === 'key') {
+        return new Map([...kindDots(days, placed)].map(([day, dots]) => [day, {
+            marks: dots.kinds.map((kind) => `dim-cal-kind--${kind}`),
+            more: dots.more,
+        }]));
+    }
+    return new Map(answer.days.map((entry) => {
+        const dots = dayDots(entry.counts);
+        return [entry.date, {marks: dots.keys.map((key) => `dim-cal-key--${key}`), more: dots.more}];
+    }));
 };

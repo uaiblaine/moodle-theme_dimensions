@@ -217,11 +217,12 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
         className: "btn btn-secondary dim-cal__pickerbtn",
         "aria-expanded": popover.open,
         "aria-controls": panelid,
+        "data-action": "dim-cal-category",
         onClick: popover.toggle,
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-folder-open", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 319,
+            lineNumber: 320,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: [
@@ -229,12 +230,12 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
             ": "
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 320,
+            lineNumber: 321,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { children: label }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 321,
+            lineNumber: 322,
             columnNumber: 17
           }),
           selected && recursive ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__pickernote", children: [
@@ -242,12 +243,12 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
             strings.calendar_withsub
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 322,
+            lineNumber: 323,
             columnNumber: 42
           }) : null,
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 323,
+            lineNumber: 324,
             columnNumber: 17
           })
         ]
@@ -274,7 +275,7 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
           /* @__PURE__ */ jsxDEV("label", { className: "dim-cal__field", children: [
             /* @__PURE__ */ jsxDEV("span", { children: strings.calendar_categorysearch }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-              lineNumber: 335,
+              lineNumber: 336,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV(
@@ -290,13 +291,13 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-                lineNumber: 336,
+                lineNumber: 337,
                 columnNumber: 21
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 334,
+            lineNumber: 335,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -321,7 +322,7 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
                     children: [
                       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__treetoggle", "aria-hidden": "true" }, void 0, false, {
                         fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-                        lineNumber: 360,
+                        lineNumber: 361,
                         columnNumber: 25
                       }),
                       strings.calendar_categoryall
@@ -331,7 +332,7 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
                   true,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-                    lineNumber: 351,
+                    lineNumber: 352,
                     columnNumber: 21
                   }
                 ),
@@ -352,7 +353,7 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
                   false,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-                    lineNumber: 364,
+                    lineNumber: 365,
                     columnNumber: 25
                   }
                 ))
@@ -362,13 +363,13 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-              lineNumber: 344,
+              lineNumber: 345,
               columnNumber: 17
             }
           ),
           !shown.length && search.trim() !== "" ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__status", children: strings.calendar_categorynone }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 378,
+            lineNumber: 379,
             columnNumber: 58
           }) : null,
           /* @__PURE__ */ jsxDEV("label", { className: "dim-cal__check", children: [
@@ -383,14 +384,14 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-                lineNumber: 380,
+                lineNumber: 381,
                 columnNumber: 21
               }
             ),
             strings.calendar_recursive
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-            lineNumber: 379,
+            lineNumber: 380,
             columnNumber: 17
           })
         ]
@@ -399,7 +400,7 @@ const CategoryPicker = /* @__PURE__ */ __name(({ strings, tree, categoryid, recu
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/CategoryPicker.tsx",
-        lineNumber: 325,
+        lineNumber: 326,
         columnNumber: 13
       }
     )

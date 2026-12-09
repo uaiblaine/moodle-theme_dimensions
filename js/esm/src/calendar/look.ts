@@ -28,6 +28,7 @@ import {say} from '../daterange/calendar';
 import {hex} from './model';
 import type {Category, Colour, Course, Item} from './model';
 import type {Zone} from './days';
+import {kindOf} from './kinds';
 import {fill} from './strings';
 import type {Strings} from './strings';
 
@@ -61,7 +62,20 @@ const SPAN_DAY: Intl.DateTimeFormatOptions = {day: 'numeric', month: 'long'};
 export const keyClass = (item: Item): string => `dim-cal-key--${item.overdue ? 'overdue' : item.key}`;
 
 /**
- * The colours an item is painted in when the reader colours by category: its category's branding pair, whole.
+ * The colour class of an item drawn as a dot: its event type's under the default colouring, its key's otherwise (a
+ * category's pair is too faint for a dot, so the category colouring dots by key as it always did).
+ *
+ * @param {object} item The item.
+ * @param {object} look The page's look.
+ * @returns {string} The class.
+ */
+export const markClass = (item: Item, look: Look): string =>
+    (look.colour === 'key' ? `dim-cal-kind--${kindOf(item)}` : `dim-cal-key--${item.key}`);
+
+/**
+ * The colours an item is painted in, by the colouring the reader chose: by event type (the default) its type's tokens
+ * (kinds.ts, scss/calendar.scss `--dim-cal-kind-*`); by category its category's branding pair, whole; by origin
+ * nothing, so its key class paints it.
  *
  * An overdue item keeps its warning colours, and an item with no nameable category keeps its key's.
  *
@@ -70,8 +84,16 @@ export const keyClass = (item: Item): string => `dim-cal-key--${item.overdue ? '
  * @returns {object} The local colour properties, or nothing.
  */
 export const colourStyle = (item: Item, look: Look): CSSProperties => {
-    if (look.colour !== 'category' || item.overdue) {
+    if (item.overdue || look.colour === 'origin') {
         return {};
+    }
+    if (look.colour !== 'category') {
+        const kind = kindOf(item);
+        return {
+            '--dim-cal-tint': `var(--dim-cal-kind-${kind}-tint)`,
+            '--dim-cal-edge': `var(--dim-cal-kind-${kind}-edge)`,
+            '--dim-cal-ink': `var(--dim-cal-kind-${kind}-ink)`,
+        } as CSSProperties;
     }
     const categoryid = item.categoryid || look.courses.get(item.courseid)?.categoryid || 0;
     const category = look.categories.get(categoryid);

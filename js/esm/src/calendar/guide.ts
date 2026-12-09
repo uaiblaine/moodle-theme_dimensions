@@ -167,6 +167,53 @@ export type Slot = {
     shared?: number,
 };
 
+/**
+ * A row's items out of the hours in view: how many end before the first unit in view, how many start after the last,
+ * and the unit the scroller goes to for the nearest of each (NOW_INSET units before its start, so it is not on the edge).
+ */
+export type Outside = {before: number, after: number, back: number | null, ahead: number | null};
+
+/**
+ * What a row holds out of the hours in view (the row's hints, "‹ 2 before" and "1 after ›"). A band is the whole day and
+ * is always in view; a room opened before the hours in view stands after the names ("Open since"), so only a room that
+ * opens after them counts.
+ *
+ * @param {Array} stops The row's items.
+ * @param {number} first The first unit in view.
+ * @param {number} last The last unit in view.
+ * @returns {object}
+ */
+export const outside = (stops: Slot[], first: number, last: number): Outside => {
+    const start = first * UNIT;
+    const end = (last + 1) * UNIT;
+    let before = 0;
+    let after = 0;
+    let back: number | null = null;
+    let ahead: number | null = null;
+    stops.forEach((slot) => {
+        if (slot.kind === 'band') {
+            return;
+        }
+        const ends = slot.kind === 'bar' ? slot.to : slot.from + 1;
+        if (slot.kind !== 'room' && ends <= start) {
+            before++;
+            back = back === null ? slot.from : Math.max(back, slot.from);
+        } else if (slot.from >= end) {
+            after++;
+            ahead = ahead === null ? slot.from : Math.min(ahead, slot.from);
+        }
+    });
+    /**
+     * The unit the scroller goes to, to show an item starting at a minute.
+     *
+     * @param {number|null} minute The minute, or null.
+     * @returns {number|null}
+     */
+    const unitOf = (minute: number | null): number | null =>
+        (minute === null ? null : Math.max(0, Math.floor(minute / UNIT) - NOW_INSET));
+    return {before: before, after: after, back: unitOf(back), ahead: unitOf(ahead)};
+};
+
 /** Where a room's mark is drawn: its left edge in px from the grid's start, and whether it stands after the names. */
 export type RoomMark = {x: number, stuck: boolean};
 
@@ -232,12 +279,14 @@ export const guideOf = (props: GuideProps | undefined): {offered: boolean, nav: 
 
 /**
  * What the Guide says above its grid about the added courses: nothing unless the answer was cut; then how many of how
- * many, in the reader's numbers, and whether "Load all" is offered (not yet pressed, and the total within GUIDE_ALL).
+ * many, in the reader's numbers ("today" when the day is today), and whether "Load all" is offered (not yet pressed, and
+ * the total within GUIDE_ALL).
  *
  * @param {object|undefined} added The answer's added courses.
  * @param {boolean} all Whether "Load all" was pressed.
  * @param {object} strings The page's strings.
  * @param {string|undefined} language The page's language.
+ * @param {boolean} today Whether the day shown is today.
  * @returns {object|null} The line and whether the button shows, or null.
  */
 export const addedNote = (
@@ -245,13 +294,15 @@ export const addedNote = (
     all: boolean,
     strings: Strings,
     language: string | undefined,
+    today: boolean = false,
 ): {text: string, more: boolean} | null => {
     if (!added || !added.cut) {
         return null;
     }
     const number = new Intl.NumberFormat(language);
     return {
-        text: fill(strings.calendar_guideshowing, {shown: number.format(added.shown), total: number.format(added.total)}),
+        text: fill(today ? strings.calendar_guideshowingtoday : strings.calendar_guideshowing,
+            {shown: number.format(added.shown), total: number.format(added.total)}),
         more: !all && added.total <= GUIDE_ALL,
     };
 };

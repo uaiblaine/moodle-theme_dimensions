@@ -31,6 +31,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use theme_dimensions\local\calendar\filters;
 use theme_dimensions\local\calendar\keys;
+use theme_dimensions\local\calendar\kinds;
 use theme_dimensions\local\calendar\lenses;
 use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\range;
@@ -45,7 +46,8 @@ use theme_dimensions\local\calendar\window;
  *
  * 1. validate_parameters();
  * 2. the shape of the request, which says nothing about the site: the window parsed in UTC (a real
- *    YYYY-MM-DD pair, in order, at most window::MAX_DAYS days) and the keys against their vocabulary;
+ *    YYYY-MM-DD pair, in order, at most window::MAX_DAYS days), the keys and the event types against their
+ *    vocabularies;
  * 3. require_login(), then the guest account refused with the same refusal as every other miss;
  * 4. validate_context() with the SYSTEM context. The answer spans the viewer's courses and categories, so
  *    there is no one course context to validate, and a course's would run require_login() against it, which
@@ -130,6 +132,12 @@ class get_calendar_range extends external_api {
                 false
             ),
             'all' => new external_value(PARAM_BOOL, 'With guide: every added course up to the larger cap.', VALUE_DEFAULT, false),
+            'kinds' => new external_multiple_structure(
+                new external_value(PARAM_RAW, 'An event type: videoconference, assessment, presence or other.'),
+                'The event types that are on; empty for every type. With guide, they also narrow the courses added.',
+                VALUE_DEFAULT,
+                []
+            ),
         ]);
     }
 
@@ -148,6 +156,7 @@ class get_calendar_range extends external_api {
      * @param bool $actiononly Whether only things to do stay.
      * @param bool $guide Whether this is the Guide's request ({@see scope::for_guide()}).
      * @param bool $all With $guide, whether "Load all" was pressed.
+     * @param array $kinds The event types that are on.
      * @return array The answer of range::answer().
      * @throws refusal On every miss, the same for each.
      */
@@ -163,7 +172,8 @@ class get_calendar_range extends external_api {
         string $city = '',
         bool $actiononly = false,
         bool $guide = false,
-        bool $all = false
+        bool $all = false,
+        array $kinds = []
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'from' => $from,
@@ -178,11 +188,13 @@ class get_calendar_range extends external_api {
             'actiononly' => $actiononly,
             'guide' => $guide,
             'all' => $all,
+            'kinds' => $kinds,
         ]);
 
         // The shape, before login: it says nothing about the site.
         window::from_iso($params['from'], $params['to'], new \DateTimeZone('UTC'));
         $on = keys::parse($params['keys']);
+        $types = kinds::parse($params['kinds']);
         // The Guide shows one day: the added courses are counted and cut per day, never over a span.
         if ($params['guide'] && $params['from'] !== $params['to']) {
             throw new refusal();
@@ -205,12 +217,13 @@ class get_calendar_range extends external_api {
                 $params['recursive'],
                 $params['courseid'],
                 $params['all'] ? scope::GUIDE_ALL : scope::GUIDE_CAP,
-                $on
+                $on,
+                $types
             );
         } else {
             $scope = scope::for_viewer($params['categoryid'], $params['recursive'], $params['courseid']);
         }
-        $filters = new filters($params['model'], $params['modality'], $params['city'], $params['actiononly']);
+        $filters = new filters($params['model'], $params['modality'], $params['city'], $params['actiononly'], $types);
 
         $answer = range::answer($window, $scope, $on, $filters);
         return $guided ? lenses::answer($answer) : $answer;

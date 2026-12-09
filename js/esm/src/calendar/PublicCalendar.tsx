@@ -59,7 +59,7 @@ import {frameStyle, gridWeeks, zone as zoneOf} from './days';
 import EventPopover from './EventPopover';
 import EventTypes, {ClearFilters} from './EventTypes';
 import {writeAddress} from './history';
-import {dayDots, place} from './layout';
+import {phoneMarks, place} from './layout';
 import type {Look} from './look';
 import {DAY_PARAM, emptyAnswer, isMonth, withDay} from './model';
 import type {Key, Option} from './model';
@@ -586,7 +586,7 @@ const PublicCalendar = (props: PublicProps) => {
         strings: strings,
         zone: zone,
         language: language,
-        colour: 'key',
+        colour: 'origin',
         courses: new Map(shown.answer.courses.map((course) => [course.id, course])),
         categories: new Map(shown.answer.categories.map((category) => [category.id, category])),
         home: props.urls.home,
@@ -596,7 +596,7 @@ const PublicCalendar = (props: PublicProps) => {
         counts[item.key] = (counts[item.key] || 0) + 1;
     });
     const labels = spanLabels(shown.span, days, strings, language);
-    const dots = phone ? new Map(shown.answer.days.map((entry) => [entry.date, dayDots(entry.counts)])) : null;
+    const dots = phone ? phoneMarks(shown.answer, placed, days, look.colour) : null;
     const poppedentry = popped ? placed.find((entry) => itemKey(entry.item) === popped.key) || null : null;
     const grid = gridOf(shown.span, phone);
     const drawn = drawerOf(shown.span, openday, days, phone);
@@ -669,43 +669,45 @@ const PublicCalendar = (props: PublicProps) => {
             onClick={onPress}
             onKeyDown={onItemKey}
         >
-            <div className="dim-cal__toolbar">
+            <div className="dim-cal__toolbar dim-cal__toolbar--head">
                 <h1 className="dim-cal__title">{strings.calendar_title}</h1>
-                <button type="button" className="btn btn-secondary dim-cal__today" onClick={() => toDay(props.today, false)}>
-                    {strings.calendar_today}
-                </button>
-                <button
-                    type="button"
-                    className="btn btn-secondary dim-cal__step"
-                    data-action="dim-cal-prev"
-                    aria-label={labels.previous}
-                    onClick={() => step(-1)}
-                >
-                    <i className="fa fa-chevron-left" aria-hidden="true"></i>
-                </button>
-                <button
-                    type="button"
-                    className="btn btn-secondary dim-cal__step"
-                    data-action="dim-cal-next"
-                    aria-label={labels.next}
-                    onClick={() => step(1)}
-                >
-                    <i className="fa fa-chevron-right" aria-hidden="true"></i>
-                </button>
-                <Caption caption={labels.caption} brief={labels.brief} />
                 <span className="dim-cal__spacer"></span>
                 <ViewSwitch strings={strings} view={shown.span.view} phone={phone} onView={toView} />
             </div>
-            <div className="dim-cal__toolbar">
-                <EventTypes
-                    strings={strings}
-                    keys={VISITOR_KEYS}
-                    off={VISITOR_KEYS.filter((key) => !on.includes(key))}
-                    counts={counts}
-                    onChange={(off: Key[]) => keep(VISITOR_KEYS.filter((key) => !off.includes(key)))}
-                />
-                <span className="dim-cal__spacer"></span>
-                <ClearFilters shown={on.length !== VISITOR_KEYS.length} label={strings.calendar_clearfilters} onClear={clear} />
+            <div className="dim-cal__filterline" data-region="dim-cal-filterline">
+                <div className="dim-cal__toolbar dim-cal__filterrow">
+                    <button type="button" className="btn btn-secondary dim-cal__today" onClick={() => toDay(props.today, false)}>
+                        {strings.calendar_today}
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-secondary dim-cal__step"
+                        data-action="dim-cal-prev"
+                        aria-label={labels.previous}
+                        onClick={() => step(-1)}
+                    >
+                        <i className="fa fa-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-secondary dim-cal__step"
+                        data-action="dim-cal-next"
+                        aria-label={labels.next}
+                        onClick={() => step(1)}
+                    >
+                        <i className="fa fa-chevron-right" aria-hidden="true"></i>
+                    </button>
+                    <Caption caption={labels.caption} brief={labels.brief} />
+                    <span className="dim-cal__spacer"></span>
+                    <EventTypes
+                        strings={strings}
+                        keys={VISITOR_KEYS}
+                        off={VISITOR_KEYS.filter((key) => !on.includes(key))}
+                        counts={counts}
+                        onChange={(off: Key[]) => keep(VISITOR_KEYS.filter((key) => !off.includes(key)))}
+                    />
+                    <ClearFilters shown={on.length !== VISITOR_KEYS.length} label={strings.calendar_clearall} onClear={clear} />
+                </div>
             </div>
             <div
                 className={`dim-cal__body${drawn !== null && !phone ? ' dim-cal__body--drawer' : ''}`}

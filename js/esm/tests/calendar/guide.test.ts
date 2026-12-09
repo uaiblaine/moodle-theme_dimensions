@@ -58,6 +58,7 @@ import {
     moveInGuide,
     openingUnit,
     ordered,
+    outside,
     quizWindows,
     readGuide,
     roomMarks,
@@ -354,7 +355,7 @@ describe('rows', () => {
             ['category:3', 'Gestão'],
             ['rest', STRINGS.calendar_guidesiteandmine],
         ]);
-        expect(sections[1].head?.name).toBe('Category: Gestão');
+        expect(sections[1].head?.name).toBe('Course category: Gestão');
         expect(sections[1].rows.map((row) => row.id)).toEqual(['course:11']);
         expect(sections[2].rows.map((row) => row.id)).toEqual(['site']);
     });
@@ -457,6 +458,36 @@ const apart = (marks: RoomMark[]): boolean => {
     const xs = marks.map((mark) => mark.x).sort((a, b) => a - b);
     return xs.every((x, index) => index === 0 || x >= xs[index - 1] + ROOM_PX + ROOM_GAP - 1e-9);
 };
+
+describe('a row\'s items out of view', () => {
+    it('counts the items wholly before and after the units in view, each way\'s nearest as the unit to go to', () => {
+        // In view: 10:00 to 13:59 (units 40 to 55).
+        const stops: Slot[] = [
+            slot(1, 480, 540),
+            slot(2, 540, 600),
+            slot(3, 570, 660),
+            slot(4, 840, 840),
+            slot(5, 900, 960),
+            slot(6, 1200, 1200),
+        ];
+        expect(outside(stops, 40, 55)).toEqual({before: 2, after: 3, back: 34, ahead: 54});
+        // The control: with the whole day in view nothing is out of it.
+        expect(outside(stops, 0, UNITS - 1)).toEqual({before: 0, after: 0, back: null, ahead: null});
+    });
+
+    it('takes a point at its minute, never a band, and a room only after the view', () => {
+        const point = slot(1, 599, 599);
+        expect(outside([point], 40, 55)).toEqual({before: 1, after: 0, back: 37, ahead: null});
+        expect(outside([{...point, from: 600, to: 600}], 40, 55)).toEqual({before: 0, after: 0, back: null, ahead: null});
+        expect(outside([{...slot(2, 0, 1440), kind: 'band'}], 50, 55))
+            .toEqual({before: 0, after: 0, back: null, ahead: null});
+        const room = {...slot(3, 480, 480), kind: 'room' as const};
+        expect(outside([room], 40, 55)).toEqual({before: 0, after: 0, back: null, ahead: null});
+        expect(outside([{...room, from: 900, to: 900}], 40, 55)).toEqual({before: 0, after: 1, back: null, ahead: 58});
+        // Near the day's start the unit to go to is never under the first.
+        expect(outside([slot(4, 0, 15)], 40, 55)).toEqual({before: 1, after: 0, back: 0, ahead: null});
+    });
+});
 
 describe('rooms', () => {
     test('a room is a room module\'s opening of core\'s with no duration', () => {
@@ -611,8 +642,11 @@ describe('the added courses\' line', () => {
 
     test('says how many of how many in the reader\'s numbers, and offers "Load all" within the cap', () => {
         const note = addedNote({total: 1234, shown: 100, cut: true}, false, strings, 'en');
-        expect(note?.text).toBe('Showing 100 of 1,234 courses with events this day. Narrow it with the filters: '
-            + 'a category or the event types.');
+        expect(note?.text).toBe('Showing 100 of 1,234 courses with events on this day. To see fewer, choose a course '
+            + 'category or an event type.');
+        // On today the line says "today".
+        expect(addedNote({total: 1234, shown: 100, cut: true}, false, strings, 'en', true)?.text)
+            .toBe('Showing 100 of 1,234 courses with events today. To see fewer, choose a course category or an event type.');
         expect(note?.more).toBe(false);
         expect(addedNote({total: 12345, shown: 100, cut: true}, false, strings, 'pt-BR')?.text).toContain('100 of 12.345 ');
         expect(addedNote({total: GUIDE_ALL, shown: 100, cut: true}, false, strings, 'en')?.more).toBe(true);

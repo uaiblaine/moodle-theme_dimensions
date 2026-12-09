@@ -717,7 +717,7 @@ final class page {
     public static function scope_for(state $state, ?window $guide = null): array {
         $build = static function (int $categoryid, bool $recursive) use ($guide, $state): scope {
             if ($guide !== null) {
-                return scope::for_guide($guide, $categoryid, $recursive, 0, scope::GUIDE_CAP, $state->on());
+                return scope::for_guide($guide, $categoryid, $recursive, 0, scope::GUIDE_CAP, $state->asked(), $state->kinds_on());
             }
             return scope::for_viewer($categoryid, $recursive);
         };
@@ -851,7 +851,7 @@ final class page {
         } else {
             // A state with every key off ([]) asks no source and answers the window's days at zero; the range service, by
             // contrast, reads an empty key list as every key.
-            $answer = range::answer($window, $scope, $state->on(), $state->filters());
+            $answer = range::answer($window, $scope, $state->asked(), $state->filters());
             if ($view === self::VIEW_GUIDE) {
                 $answer = lenses::answer($answer);
             }

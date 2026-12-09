@@ -57,6 +57,29 @@ const SOON = 3600;
 const MORNING = 32;
 const NOW_INSET = 2;
 const STEP_UNITS = 2;
+const outside = /* @__PURE__ */ __name((stops, first, last) => {
+  const start = first * UNIT;
+  const end = (last + 1) * UNIT;
+  let before = 0;
+  let after = 0;
+  let back = null;
+  let ahead = null;
+  stops.forEach((slot) => {
+    if (slot.kind === "band") {
+      return;
+    }
+    const ends = slot.kind === "bar" ? slot.to : slot.from + 1;
+    if (slot.kind !== "room" && ends <= start) {
+      before++;
+      back = back === null ? slot.from : Math.max(back, slot.from);
+    } else if (slot.from >= end) {
+      after++;
+      ahead = ahead === null ? slot.from : Math.min(ahead, slot.from);
+    }
+  });
+  const unitOf = /* @__PURE__ */ __name((minute) => minute === null ? null : Math.max(0, Math.floor(minute / UNIT) - NOW_INSET), "unitOf");
+  return { before, after, back: unitOf(back), ahead: unitOf(ahead) };
+}, "outside");
 const guideOf = /* @__PURE__ */ __name((props) => ({
   offered: props?.offered === true,
   nav: {
@@ -64,13 +87,16 @@ const guideOf = /* @__PURE__ */ __name((props) => ({
     zoom: guideZoomOf(props?.zoom)
   }
 }), "guideOf");
-const addedNote = /* @__PURE__ */ __name((added, all, strings, language) => {
+const addedNote = /* @__PURE__ */ __name((added, all, strings, language, today = false) => {
   if (!added || !added.cut) {
     return null;
   }
   const number = new Intl.NumberFormat(language);
   return {
-    text: fill(strings.calendar_guideshowing, { shown: number.format(added.shown), total: number.format(added.total) }),
+    text: fill(
+      today ? strings.calendar_guideshowingtoday : strings.calendar_guideshowing,
+      { shown: number.format(added.shown), total: number.format(added.total) }
+    ),
     more: !all && added.total <= GUIDE_ALL
   };
 }, "addedNote");
@@ -560,6 +586,7 @@ export {
   nowMinutes,
   openingUnit,
   ordered,
+  outside,
   quizWindows,
   rankOf,
   readGuide,

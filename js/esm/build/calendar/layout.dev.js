@@ -21,6 +21,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { KINDS, kindOf } from "./kinds";
 import { KEYS } from "./model";
 const HEADER = 30;
 const SLOT = 24;
@@ -115,7 +116,7 @@ const cellPlan = /* @__PURE__ */ __name((timed, hidden, used, height) => {
     density: "summary",
     shown,
     more: rest.length + hidden,
-    dots: rest.slice(0, DOTS).map((entry) => entry.item.key)
+    dots: rest.slice(0, DOTS).map((entry) => entry.item)
   };
 }, "cellPlan");
 const dayCounts = /* @__PURE__ */ __name((days, placed) => {
@@ -133,6 +134,23 @@ const dayDots = /* @__PURE__ */ __name((counts) => {
   const keys = KEYS.filter((key) => (counts?.[key] || 0) > 0);
   return { keys: keys.slice(0, DOTS), more: keys.length > DOTS };
 }, "dayDots");
+const kindDots = /* @__PURE__ */ __name((days, placed) => new Map(days.map((day) => {
+  const touching = new Set(placed.filter((entry) => day >= entry.first && day <= entry.last).map((entry) => kindOf(entry.item)));
+  const kinds = KINDS.filter((kind) => touching.has(kind));
+  return [day, { kinds: kinds.slice(0, DOTS), more: kinds.length > DOTS }];
+})), "kindDots");
+const phoneMarks = /* @__PURE__ */ __name((answer, placed, days, colour) => {
+  if (colour === "key") {
+    return new Map([...kindDots(days, placed)].map(([day, dots]) => [day, {
+      marks: dots.kinds.map((kind) => `dim-cal-kind--${kind}`),
+      more: dots.more
+    }]));
+  }
+  return new Map(answer.days.map((entry) => {
+    const dots = dayDots(entry.counts);
+    return [entry.date, { marks: dots.keys.map((key) => `dim-cal-key--${key}`), more: dots.more }];
+  }));
+}, "phoneMarks");
 export {
   CARD_MIN,
   DOTS,
@@ -146,6 +164,8 @@ export {
   cellPlan,
   dayCounts,
   dayDots,
+  kindDots,
+  phoneMarks,
   place,
   weekLayout
 };

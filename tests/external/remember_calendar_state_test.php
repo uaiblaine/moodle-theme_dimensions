@@ -88,9 +88,12 @@ final class remember_calendar_state_test extends \advanced_testcase {
             'city' => 'Recife',
             'actiononly' => true,
             'colour' => 'rainbow',
+            'kindsoff' => ['presence', 'holidays', 'other'],
         ]);
         $this->assertFalse($response['error'], json_encode($response));
         $this->assertSame(['group'], $response['data']['off']);
+        // An event type outside the vocabulary is dropped beside the two kept, in vocabulary order.
+        $this->assertSame(['presence', 'other'], $response['data']['kindsoff']);
         $this->assertSame([landingfields::MODEL_EVENT], $response['data']['model']);
         $this->assertSame(state::COLOUR_KEY, $response['data']['colour']);
         $this->assertTrue($response['data']['remembered']);
@@ -98,6 +101,24 @@ final class remember_calendar_state_test extends \advanced_testcase {
         $this->assertSame(['group'], $stored->off);
         $this->assertSame('Recife', $stored->city);
         $this->assertTrue($stored->actiononly);
+        $this->assertSame(['presence', 'other'], $stored->kindsoff);
+    }
+
+    /**
+     * The colouring by origin is a value of its own, kept; the colouring by event type is the default, never stored.
+     *
+     * @return void
+     */
+    public function test_the_colourings_are_kept(): void {
+        $this->setUser(self::getDataGenerator()->create_user());
+        $origin = $this->call(['colour' => 'origin']);
+        $this->assertFalse($origin['error'], json_encode($origin));
+        $this->assertSame(state::COLOUR_ORIGIN, $origin['data']['colour']);
+        $this->assertTrue($origin['data']['remembered']);
+        // The control: the default colouring stores no row.
+        $default = $this->call(['colour' => state::COLOUR_KEY]);
+        $this->assertSame(state::COLOUR_KEY, $default['data']['colour']);
+        $this->assertFalse($default['data']['remembered']);
     }
 
     /**
