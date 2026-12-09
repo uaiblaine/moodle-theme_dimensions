@@ -393,7 +393,11 @@ final class programs {
             $when = $completions[$id] ?? 0;
             $done = $effective($id);
             $notrequired = (bool) array_filter($leaf['ancestors'], $effective);
-            $locked = $courseid ? isset($locks[$courseid]) : !$started;
+            $previous = $leaf['previtemid'];
+            // A course step is locked while muprog keeps its enrolment suspended. A step without a course has no
+            // enrolment, so it is read by the rule that releases one ({@see \tool_muprog\local\allocation::fix_user_enrolments()}):
+            // the allocation started and the item before it, a set included, completed with the completion in effect.
+            $locked = $courseid ? isset($locks[$courseid]) : (!$started || ($previous && !$effective($previous)));
             [$barstart, $barend] = $courseid
                 ? states::bar((int) $courses[$courseid]->startdate, (int) $courses[$courseid]->enddate, $start, $end)
                 : [0, 0];
@@ -411,7 +415,6 @@ final class programs {
             );
 
             // The step it waits on: a line to the step above, else words naming it only while it is drawn.
-            $previous = $leaf['previtemid'];
             $kind = '';
             $name = '';
             if ($previous) {

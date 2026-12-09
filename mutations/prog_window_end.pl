@@ -1,2 +1,2 @@
 # A program that ended before the window is no row.
-s/\(\!\$last\ \|\|\ \$last\ \>\=\ \$window\-\>tstart\)\)\ \{/true) {/;
+s/&& \(!\$last \|\| \$last >= \$window->tstart\)\n            \) \{/&& true\n            ) {/;

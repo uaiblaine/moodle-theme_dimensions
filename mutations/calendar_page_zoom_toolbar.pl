@@ -1,2 +1,2 @@
 # The server's arrows and Today drop the zoom.
-s/page::trail_params\(\$month, \$this->trailid, \$this->mine, \$this->zoom\)/page::trail_params(\$month, \$this->trailid, \$this->mine)/;
+s/(\$this->mine,\n\s+)\$this->zoom,\n/$1'',\n/;

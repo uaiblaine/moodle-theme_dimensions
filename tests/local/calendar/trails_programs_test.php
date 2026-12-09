@@ -214,7 +214,9 @@ final class trails_programs_test extends \advanced_testcase {
             [$steps['Course step']['courseid'], $steps['Course step']['coursename']]
         );
         $this->assertSame(links::page((int) $course->id)->out(false), $steps['Course step']['url']);
-        $this->assertSame(['current', 'upcoming'], [$steps['Intro']['state'], $steps['Lab']['state']]);
+        // Lab, in a set of any order after Intro, waits for Intro as muprog makes it wait: locked, after the step.
+        $this->assertSame(['current', 'locked'], [$steps['Intro']['state'], $steps['Lab']['state']]);
+        $this->assertSame(get_string('calendar_programreason_step', 'theme_dimensions'), $steps['Lab']['reason']);
         $this->assertTrue($steps['Intro']['next']);
         $this->assertFalse($steps['Lab']['next']);
         // What waits on the set is told in words, never drawn as a line to a step.

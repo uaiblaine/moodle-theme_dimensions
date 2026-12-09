@@ -1,2 +1,2 @@
 # The page's own address drops the zoom.
-s/self::mine_from_request\(\), self::zoom_from_request\(\)\);/self::mine_from_request());/;
+s/(self::mine_from_request\(\),\n\s+)self::zoom_from_request\(\),\n/$1'',\n/;
