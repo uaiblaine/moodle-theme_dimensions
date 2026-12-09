@@ -1,0 +1,291 @@
+// The learner's own tool_muprog program page (theme_dimensions\output\program_page): the course landing page's hero,
+// cards and trail (scss/landing.scss, under the body class theme_dimensions-landing the page's arming adds), and what
+// a program has beyond a course: the header around the hero, the hero's grouped segments, the sets, the grid of an
+// unordered set, the status label, the course's progress, the explaining popover and the card's dates. Every rule is
+// scoped by body.dim-program-page, the class only that arming writes; colours read the family's tokens.
+
+body.dim-program-page {
+    // The header keeps core's breadcrumb and muprog's management button above the hero, in the content column.
+    .dim-program-header {
+        display: block;
+    }
+
+    .dim-program-header__top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .dim-program-header__button {
+        margin-inline-start: auto;
+    }
+
+    // The two glass blocks of the hero side by side where there is room: the items, then the date.
+    .dim-program__emrow {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1rem;
+    }
+
+    .dim-program__em {
+        flex: 1 1 45%;
+        min-width: 14rem;
+        margin-top: 0;
+    }
+
+    // One run of segments per set, apart from the next by more than the segments are from one another.
+    .dim-program__seggroups {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .dim-program__seggroup {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .dim-program__late {
+        background: var(--dimensions-danger-tint);
+        color: var(--dimensions-danger-ink);
+    }
+
+    // The status label (status-label.md): a 6px rectangle with its edge, the tone's triple.
+    .dim-program__status {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.125rem 0.5rem;
+        border: 1px solid var(--dimensions-neutral-edge);
+        border-radius: var(--dimensions-radius-sm);
+        background: var(--dimensions-neutral-tint);
+        color: var(--dimensions-neutral-ink);
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .dim-program__status--brand {
+        border-color: var(--dimensions-brand-edge);
+        background: var(--dimensions-brand-tint);
+        color: var(--dimensions-brand-ink);
+    }
+
+    .dim-program__status--success {
+        border-color: var(--dimensions-success-edge);
+        background: var(--dimensions-success-tint);
+        color: var(--dimensions-success-ink);
+    }
+
+    .dim-program__status--warning {
+        border-color: var(--dimensions-warning-edge);
+        background: var(--dimensions-warning-tint);
+        color: var(--dimensions-warning-ink);
+    }
+
+    .dim-program__status--danger {
+        border-color: var(--dimensions-danger-edge);
+        background: var(--dimensions-danger-tint);
+        color: var(--dimensions-danger-ink);
+    }
+
+    .dim-program__statusline {
+        margin: 0 0 0.75rem;
+    }
+
+    // The side card's three dates: a column of facts beside the hero, a row of three on a phone.
+    .dim-program__dates {
+        display: flex;
+        flex-direction: column;
+        margin: 0 0 0.5rem;
+    }
+
+    .dim-program__date {
+        display: flex;
+        gap: 0.75rem;
+        align-items: baseline;
+        padding: 0.375rem 0;
+        border-bottom: 1px solid var(--dim-ds-border-subtle);
+
+        dt {
+            flex: 0 0 42%;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--dim-ds-text-muted);
+        }
+
+        dd {
+            min-width: 0;
+            margin: 0;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+    }
+
+    .dim-program__rule {
+        margin: 0 0 0.75rem;
+        font-size: 0.875rem;
+        color: var(--dim-ds-text-muted);
+    }
+
+    // A set: its name and rule as the summary of a native details element, open unless the set is complete.
+    .dim-program__set {
+        margin: 1rem 0 0;
+        padding: 0.75rem 1rem 1rem;
+        border: 1px solid var(--dim-landing-soft);
+        border-radius: var(--dimensions-radius-lg);
+        background: var(--dim-ds-surface-card);
+    }
+
+    .dim-program__sethead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+    }
+
+    .dim-program__setname {
+        font-size: 1rem;
+        font-weight: 600;
+        color: var(--dim-ds-text-heading);
+    }
+
+    .dim-program__setrule {
+        font-size: 0.8125rem;
+        color: var(--dim-ds-text-muted);
+    }
+
+    // A set taken in any order: smaller cards side by side, two to a row where they fit.
+    .dim-program__grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 0.75rem 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .dim-program__cell {
+        flex: 1 1 45%;
+        min-width: 14rem;
+
+        .dimensions-landing__stepcard {
+            height: 100%;
+        }
+    }
+
+    .dim-program__stepglyph {
+        font-size: 1.25rem;
+        color: var(--dim-landing-ink);
+    }
+
+    // A course's own progress (progress-bar.md): the family's track and fill, the words beside it.
+    .dim-program__progress {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
+    }
+
+    .dim-program__track {
+        flex: 1 1 auto;
+        height: var(--dimensions-card-track-height);
+        overflow: hidden;
+        border-radius: var(--dimensions-radius-xs);
+        background: var(--dimensions-card-track);
+    }
+
+    .dim-program__fill {
+        display: block;
+        height: 100%;
+        background: var(--dimensions-card-fill);
+    }
+
+    .dim-program__pct {
+        flex: none;
+        font-size: 0.75rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--dim-ds-text-muted);
+    }
+
+    .dim-program__lock {
+        margin: 0.5rem 0 0;
+        font-size: 0.8125rem;
+        color: var(--dim-ds-text-muted);
+    }
+
+    // The explaining popover (popover.md), drawn without JavaScript: the summary is the control, the panel opens
+    // under it, its lead in the warning tone.
+    .dim-program__why {
+        position: relative;
+        margin-top: 0.25rem;
+    }
+
+    .dim-program__whybtn {
+        display: inline-flex;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--bs-link-color);
+        cursor: pointer;
+    }
+
+    .dim-program__whypop {
+        position: absolute;
+        z-index: 1040;
+        inset-inline-start: 0;
+        width: 18rem;
+        max-width: 80vw;
+        margin-top: 0.25rem;
+        padding: 0.75rem;
+        border: 1px solid var(--dim-ds-border-default);
+        border-radius: var(--dimensions-radius-lg);
+        background: var(--dim-ds-surface-card);
+        box-shadow: var(--dimensions-elevation-md);
+    }
+
+    .dim-program__whylead {
+        margin: 0 0 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--dimensions-warning-edge);
+        border-radius: var(--dimensions-radius-md);
+        background: var(--dimensions-warning-tint);
+        color: var(--dimensions-warning-ink);
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    .dim-program__whytext {
+        margin: 0;
+        font-size: 0.875rem;
+    }
+
+    .dim-program__certificate {
+        margin-top: 1.25rem;
+    }
+
+    .dim-program__certificatetext {
+        margin: 0 0 0.75rem;
+    }
+
+    // On a phone the card comes first (landing.scss), its three dates in one row.
+    @include media-breakpoint-down(lg) {
+        .dim-program__dates {
+            flex-direction: row;
+            gap: 0.5rem;
+        }
+
+        .dim-program__date {
+            flex: 1 1 0;
+            flex-direction: column;
+            gap: 0.125rem;
+            border-bottom: 0;
+
+            dt {
+                flex: none;
+            }
+        }
+    }
+}

@@ -453,6 +453,8 @@ Two of the three carry a url, and both ask `classes/local/styleurl.php`:
 | the poster's watermark (`population::mark()`) | `--dim-mark: url('…')`, double stash | `styleurl::safe()` |
 | the category hero / directory band (`category_hero::style()`, `branding::hex()`) | colour channels | its own vocabulary: every value is parsed into integers and printed back |
 | the landing page's workload bar (`landing_page::hero_comp()`) | `width: N%` on two spans | an integer from `(int) round()`, clamped to 0..100 in PHP |
+| the program page's hero (`program_page::hero_image_url()`) | `background-image: url('…')`, double stash | `styleurl::safe()` |
+| a program step's course progress (`program_page::course_progress()`) | `width: N%` on one span | an integer from `(int) round()`, clamped to 0..100 in PHP |
 
 - **A fifth place prints a url in a CSS context, in the STYLESHEET rather than an attribute**: the dark logos'
   addresses, which `darklogo::url()` hands the extra SCSS callback as `url("…")` custom properties. No HTML
@@ -2169,6 +2171,31 @@ client stage (P3), a picker of trails only. What holds now:
   program filter (`$only`) applies BEFORE the cap of 20.
 - The tests under `tests/local/programs/` that drive muprog skip without it (GitHub); `states_test` and
   `structure_skips_test` run everywhere.
+
+### The learner's program page (`docs/programs/learner-pages/PLAN.md`, stage A)
+
+tool_muprog's `my/program.php`, for the learner's own live allocation, is drawn by the theme; muprog keeps every
+decision of its script (login, the guest, the program and the allocation, the enrolment repair, the notifications, the
+view event) and the theme only draws.
+
+- **One decision, `local\programs\learnerpage::decide()`, from what muprog recorded on the page**: the page type
+  `admin-tool-muprog-my-program`, a logged-in real account, this theme, the page's context being the session user's
+  own user context (muprog sets it from its `userid`), then `programs::page()`; a truncated answer (over
+  `programs::STEPS` items) keeps muprog's page. Never read `userid` from the request.
+- **Armed by its own `before_http_headers` callback** (`local\hook\output\program_page_arm`, default priority, after
+  the flavour prime), which resets `output\program_hero` first and adds the body classes `theme_dimensions-landing`
+  (the landing page's hero and cards) and `dim-program-page` (`scss/programpage.scss`). The hero is drawn in the
+  content column by `core_renderer::full_header()`, with core's breadcrumb and page heading button (muprog's
+  management menu) kept; the report layout's block drawer rules out the landing page's full-width geometry.
+- **The body is the override `output\tool_muprog\my_renderer`** (derived class name: the factory test holds it):
+  with a hero armed for the same program, `render_program()` answers the whole body and the two other blocks ''; the
+  dashboard block's methods are muprog's.
+- **`programs::page()` is additive beside `answer()`**: the same private steps for one program, `available()` and not
+  `offered()` (the page does not depend on the Trails view). `groups()` also carries each set's `type`, `min`,
+  `minpoints` and `total`; the calendar's service maps only its four keys.
+- **The certificate is linked only from a `tool_muprog_cert_issue` row of THIS allocation whose
+  `tool_certificate_issues` row is the session user's** (`local\programs\certificate::of()`); tool_certificate is
+  optional and asked by class name.
 
 ## The enrolment matrix: the shared state area (stage 5b, 2026-10-06)
 

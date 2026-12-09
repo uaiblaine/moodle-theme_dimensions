@@ -5,6 +5,28 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The learner's own program page** (2026100687; tier 3: a new `before_http_headers` callback, SQL through the program
+  reader and the certificate read). tool_muprog's `my/program.php`, opened by the learner for their own live allocation,
+  is drawn by the theme: muprog keeps every decision of its page (access, the enrolment repair, the notifications, the
+  view event) and the theme draws a hero in the page header (the program's category or "Program", the name, the
+  number of sets and items, the short custom fields, "3 of 10 items complete" with one segment per item grouped by
+  set, and the due or end date with the days left or "Overdue"), a side card rising over it (the status in words:
+  "In progress", "Not open yet", "Overdue", "Not completed" or "Completed"; the start, due and end dates; how the
+  person was allocated, in muprog's words; the next step; "Continue: <next step>" for a course the person enters now,
+  or "Download certificate" once the certificate is issued; "See in calendar", the Trails view of this program), "About
+  the program" and "Program content": a set taken in order is the landing page's numbered trail, any other set a grid
+  of smaller cards with its rule ("1 of 2 required"), and a completed set is folded. A course card shows the course's
+  own progress only where the person can enter the course and has not completed it; a locked item says why ("Released
+  after you complete X", "Opens on <date>", "Waiting for release"), with an explaining popover drawn without
+  JavaScript; an attendance item says its record. There is no percentage of the program anywhere. The certificate
+  block says whether the certificate comes with completion, is being issued, or was issued, linking tool_certificate's
+  view of an issue recorded for this allocation and this person only. Another user's page (a manager's view), an
+  archived allocation, a draft or archived program, a program over 60 items and any other theme keep muprog's own page.
+  New: `local\programs\learnerpage` (the decision), `local\programs\certificate`, `programs::page()` (the reader's
+  answer for one allocation; the sets of its `groups` also carry their type, minimum, points and size), the hero's
+  registry `output\program_hero`, `output\program_page`, the renderer override `output\tool_muprog\my_renderer`,
+  the templates `program_header`, `program_page`, `program_steps` and `program_step`, the sheet `scss/programpage.scss`
+  and the strings `programpage_*`.
 - **Two Trails and Month readings brought in line with tool_muprog** (2026100686; tier 3: the program reader and the
   calendar's core events). A step that is no course (an attendance or a credits record) now waits for the item muprog
   makes it wait for, as muprog releases a course step: it reads "Locked" (after the set, or after the previous step)

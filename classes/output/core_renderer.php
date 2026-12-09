@@ -317,12 +317,19 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
      *
      * Either row is armed here, where it is drawn ({@see self::arm_navpills()}).
      *
+     * The learner's own tool_muprog program page has its hero as its header ({@see program_hero}), with core's
+     * breadcrumb, page heading button and header actions inside it.
+     *
      * @return string HTML to display the main header.
      */
     public function full_header() {
         $landinghero = landing_hero::current();
         if ($landinghero !== null) {
             return $this->render($landinghero);
+        }
+        $programhero = program_hero::current();
+        if ($programhero !== null) {
+            return $this->render($programhero);
         }
         $hero = category_hero::current();
         if ($hero === null) {
