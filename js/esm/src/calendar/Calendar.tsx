@@ -126,7 +126,19 @@ import {fill, load as loadStrings} from './strings';
 import type {Strings} from './strings';
 import TrailView, {TrailFilters} from './TrailView';
 import type {TrailNav} from './TrailView';
-import {OPENING_MONTHS, filterOf, rangeLabel, readTrail, readZoom, trailArgs, trailFiltered, withTrail, zoomOf} from './trails';
+import {
+    OPENING_MONTHS,
+    chosenKey,
+    filterOf,
+    oneOf,
+    rangeLabel,
+    readTrail,
+    readZoom,
+    trailArgs,
+    trailFiltered,
+    withTrail,
+    zoomOf,
+} from './trails';
 import type {FoldIcons, TrailAnswer, TrailFilter, Zoom} from './trails';
 import ViewSwitch from './ViewSwitch';
 import WeekGrid from './WeekGrid';
@@ -669,7 +681,9 @@ const Calendar = (props: Props) => {
      */
     const changeTrail = (fields: Partial<TrailFilter>): void => {
         const next = {...filtering.current, ...fields};
-        if (next.trail === filtering.current.trail && next.mine === filtering.current.mine) {
+        const was = oneOf(filtering.current);
+        const now = oneOf(next);
+        if (now.trail === was.trail && now.program === was.program && now.mine === was.mine) {
             return;
         }
         filtering.current = next;
@@ -678,13 +692,14 @@ const Calendar = (props: Props) => {
     };
 
     /**
-     * Put the Trilhas view's filters back: every trail, not only mine, and no category; the focus on the trail choice.
+     * Put the Trilhas view's filters back: every trail and program, not only mine, and no category; the focus on the
+     * trail choice.
      *
      * @returns {void}
      */
     const clearTrails = (): void => {
         root.current?.querySelector<HTMLElement>('[data-action="dim-cal-trail"]')?.focus();
-        filtering.current = {trail: 0, mine: false};
+        filtering.current = {trail: 0, program: 0, mine: false};
         setFilter(filtering.current);
         const next = normalise({...state, categoryid: 0, recursive: true});
         if (sameState(next, state)) {
@@ -1222,14 +1237,14 @@ const Calendar = (props: Props) => {
                     now={props.now}
                     phone={phone}
                     captionid={CAPTION}
-                    chosen={filter.trail}
+                    chosen={chosenKey(filter)}
                     zoom={zoom}
                     firstday={firstday}
                     icons={iconsOf(props)}
                     covers={props.trails?.covers !== false}
                     fetch={fetchTrails}
                     nav={trailnav}
-                    scope={`${filter.trail}:${filter.mine}:${state.categoryid}:${state.recursive}`}
+                    scope={`${chosenKey(filter)}:${filter.mine}:${state.categoryid}:${state.recursive}`}
                     onRange={setTrailRange}
                     onMonth={settleTrail}
                     onDrawn={setTrailsDrawn}

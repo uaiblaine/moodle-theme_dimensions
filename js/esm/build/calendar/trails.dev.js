@@ -4,8 +4,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * The Trails view's model: the answer's shape, its address, the months it holds and where each step's bar and each
  * connector goes on them. Pure: no layout is read, the bars are grid columns and the connectors rem.
  *
- * - The view's trail and "Only mine" are navigation, like the view: in the address (`trail=`, `mine=1`), never in
- *   the remembered state (local\calendar\page::trail_from_request(), mine_from_request()).
+ * - The view's trail or program and "Only mine" are navigation, like the view: in the address (`trail=` or `program=`,
+ *   `mine=1`), never in the remembered state (local\calendar\page::trail_from_request(), program_from_request(),
+ *   mine_from_request()). A trail and a program are never asked together: the trail wins, as the server reads it.
  * - A step's days are read in the viewer's timezone (days.ts zone()), as every item of the calendar.
  * - The view holds contiguous whole months ({@see Loaded}), at most {@see capOf()}: the first paint's answer is the
  *   month and the next (local\calendar\trails::OPENING), each further load is one call of one month or, at the month
@@ -20,8 +21,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *   scroller's geometry is read from the scroller alone ({@see trackOf()}: its content width is the trail column and the
  *   days, TRACK, in rem, which scss/calendar.scss declares with the same numbers), so the position of today, a month, a
  *   course, a page of days and the map's thumb are pure arithmetic over three numbers the scroll handlers read.
- * - Consecutive steps are joined in the trail's order ({@see linksOf()}), never by what their enrolment needs: the
- *   path is chosen from the dates alone, and a step with no date breaks the chain.
+ * - A step is joined to the one above it only when it waits on it (its `after`, the server's: always the step above in a
+ *   trail, the step above it waits on in a program; {@see linksOf()}); a dependency a line cannot draw is said in words
+ *   (`waits`). The path is chosen from the dates alone, and a step with no date breaks the chain. A program's set opens
+ *   with a heading row above its first step ({@see placesOf()}), which the connectors' arithmetic counts.
  * - The desktop timeline has a zoom ({@see Zoom}): a day's width is TRACK's for it ({@see dayWidth()}), and every
  *   position (the bars' columns, the connectors, today, the scroll arithmetic) follows it from there. The zoom is
  *   navigation, like the trail (`zoom=week|month`, absent for days: local\calendar\page::zoom_from_request()), and a
@@ -34,6 +37,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import { monthLength, say } from "../daterange/calendar";
 import { monthAfter } from "./days";
 const TRAIL_PARAM = "trail";
+const PROGRAM_PARAM = "program";
 const MINE_PARAM = "mine";
 const ZOOM_PARAM = "zoom";
 const ZOOMS = ["day", "week", "month"];
@@ -107,21 +111,35 @@ const todayIndex = /* @__PURE__ */ __name((steps, now) => {
   const index = steps.findIndex((step) => step.state !== "done" && (step.end === 0 || step.end >= now));
   return index < 0 ? steps.length : index;
 }, "todayIndex");
-const trailArgs = /* @__PURE__ */ __name((month, filter, categoryid, recursive, months = 1) => ({
-  month,
+const oneOf = /* @__PURE__ */ __name((filter) => ({
   trail: filter.trail,
-  mine: filter.mine,
-  categoryid,
-  recursive,
-  months
-}), "trailArgs");
+  program: filter.trail > 0 ? 0 : filter.program ?? 0,
+  mine: filter.mine
+}), "oneOf");
+const trailArgs = /* @__PURE__ */ __name((month, filter, categoryid, recursive, months = 1) => {
+  const kept = oneOf(filter);
+  return {
+    month,
+    trail: kept.trail,
+    ...kept.program > 0 ? { program: kept.program } : {},
+    mine: kept.mine,
+    categoryid,
+    recursive,
+    months
+  };
+}, "trailArgs");
 const withTrail = /* @__PURE__ */ __name((href, filter, zoom = "day") => {
   const url = new URL(href, window.location.href);
   url.searchParams.delete(TRAIL_PARAM);
+  url.searchParams.delete(PROGRAM_PARAM);
   url.searchParams.delete(MINE_PARAM);
   url.searchParams.delete(ZOOM_PARAM);
-  if (filter && filter.trail > 0) {
-    url.searchParams.set(TRAIL_PARAM, String(filter.trail));
+  const kept = filter ? oneOf(filter) : null;
+  if (kept && kept.trail > 0) {
+    url.searchParams.set(TRAIL_PARAM, String(kept.trail));
+  }
+  if (kept && kept.program > 0) {
+    url.searchParams.set(PROGRAM_PARAM, String(kept.program));
   }
   if (filter && filter.mine) {
     url.searchParams.set(MINE_PARAM, "1");
@@ -133,17 +151,25 @@ const withTrail = /* @__PURE__ */ __name((href, filter, zoom = "day") => {
 }, "withTrail");
 const zoomOf = /* @__PURE__ */ __name((value) => value === "week" || value === "month" ? value : "day", "zoomOf");
 const readZoom = /* @__PURE__ */ __name((href) => zoomOf(new URL(href, window.location.href).searchParams.get(ZOOM_PARAM)), "readZoom");
+const idParam = /* @__PURE__ */ __name((params, name) => {
+  const value = String(params.get(name) || "");
+  return /^\d{1,10}$/.test(value) ? Number(value) : 0;
+}, "idParam");
 const readTrail = /* @__PURE__ */ __name((href) => {
   const params = new URL(href, window.location.href).searchParams;
-  const trail = String(params.get(TRAIL_PARAM) || "");
-  return { trail: /^\d{1,10}$/.test(trail) ? Number(trail) : 0, mine: params.get(MINE_PARAM) === "1" };
+  const trail = idParam(params, TRAIL_PARAM);
+  return { trail, program: trail > 0 ? 0 : idParam(params, PROGRAM_PARAM), mine: params.get(MINE_PARAM) === "1" };
 }, "readTrail");
 const emptyTrails = /* @__PURE__ */ __name((month) => {
   const days = monthDays(month);
   return { from: days[0], to: days[days.length - 1], truncated: false, options: [], trails: [], categories: [] };
 }, "emptyTrails");
-const filterOf = /* @__PURE__ */ __name((props) => ({ trail: props?.trail || 0, mine: props?.mine === true }), "filterOf");
-const trailFiltered = /* @__PURE__ */ __name((filter, categoryid) => filter.trail > 0 || filter.mine || categoryid !== 0, "trailFiltered");
+const filterOf = /* @__PURE__ */ __name((props) => ({
+  trail: props?.trail || 0,
+  program: props?.trail ? 0 : props?.program || 0,
+  mine: props?.mine === true
+}), "filterOf");
+const trailFiltered = /* @__PURE__ */ __name((filter, categoryid) => filter.trail > 0 || (filter.program ?? 0) > 0 || filter.mine || categoryid !== 0, "trailFiltered");
 const OPENING_MONTHS = 2;
 const BATCH_MONTHS = 3;
 const LOADED_CAP = 6;
@@ -392,9 +418,9 @@ const clipped = /* @__PURE__ */ __name((piece, width) => {
   const right = Math.min(width, piece.left + piece.width);
   return right > left ? { ...piece, left, width: right - left } : null;
 }, "clipped");
-const pathOf = /* @__PURE__ */ __name((a, b, row, day) => {
-  const amid = row * TRACK.row + TRACK.row / 2;
-  const bmid = amid + TRACK.row;
+const pathOf = /* @__PURE__ */ __name((a, b, atop, btop, day) => {
+  const amid = atop + TRACK.row / 2;
+  const bmid = btop + TRACK.row / 2;
   const across = /* @__PURE__ */ __name((y, x1, x2) => ({
     kind: "horizontal",
     left: Math.min(x1, x2),
@@ -448,6 +474,19 @@ const pathOf = /* @__PURE__ */ __name((a, b, row, day) => {
   ];
 }, "pathOf");
 const tidy = /* @__PURE__ */ __name((value) => Math.round(value * 1e4) / 1e4, "tidy");
+const SET_ROW = 2;
+const placesOf = /* @__PURE__ */ __name((steps) => {
+  let top = 0;
+  let group = "";
+  return steps.map((step) => {
+    const heading = step.group !== "" && step.group !== group;
+    group = step.group;
+    top += heading ? SET_ROW : 0;
+    const place = { heading, top };
+    top += TRACK.row;
+    return place;
+  });
+}, "placesOf");
 const linksOf = /* @__PURE__ */ __name((steps, days, zone, shown, zoom = "day") => {
   if (!shown || days.length === 0) {
     return [];
@@ -455,13 +494,15 @@ const linksOf = /* @__PURE__ */ __name((steps, days, zone, shown, zoom = "day") 
   const day = dayWidth(zoom);
   const width = days.length * day;
   const reaches = steps.map((step) => reachOf(step, days[0], zone));
+  const places = placesOf(steps);
   const pieces = [];
   reaches.forEach((reach, index) => {
-    const next = index + 1 < reaches.length ? reaches[index + 1] : null;
+    const waits = index + 1 < steps.length && steps[index + 1].after === steps[index].key;
+    const next = waits ? reaches[index + 1] : null;
     if (reach === null || next === null) {
       return;
     }
-    pathOf(reach, next, index, day).forEach((piece) => {
+    pathOf(reach, next, places[index].top, places[index + 1].top, day).forEach((piece) => {
       const kept = clipped(piece, width);
       if (kept) {
         pieces.push({
@@ -505,6 +546,26 @@ const freshFolds = /* @__PURE__ */ __name((chosen, answer) => {
   delete next[trails[0].key];
   return next;
 }, "freshFolds");
+const SEGMENTS_MAX = 20;
+const alsoIn = /* @__PURE__ */ __name((rows, trail, step) => step.courseid > 0 ? rows.filter((row) => row.key !== trail.key).flatMap((row) => {
+  const found = row.steps.find((one) => one.type === "course" && one.courseid === step.courseid);
+  return found ? [{ key: row.key, kind: row.kind, name: row.name, position: found.position, count: row.steps.length }] : [];
+}) : [], "alsoIn");
+const dayAt = /* @__PURE__ */ __name((timestamp, days, zone) => timestamp > 0 ? days.indexOf(zone.day(timestamp)) : -1, "dayAt");
+const chosenKey = /* @__PURE__ */ __name((filter) => {
+  const kept = oneOf(filter);
+  if (kept.trail > 0) {
+    return `t${kept.trail}`;
+  }
+  return kept.program > 0 ? `p${kept.program}` : "";
+}, "chosenKey");
+const pickedOf = /* @__PURE__ */ __name((value) => {
+  const program = /^p(\d{1,10})$/.exec(value);
+  if (program) {
+    return { trail: 0, program: Number(program[1]) };
+  }
+  return { trail: /^\d{1,10}$/.test(value) ? Number(value) : 0, program: 0 };
+}, "pickedOf");
 export {
   BATCH_MONTHS,
   CHIP_GAP,
@@ -515,6 +576,9 @@ export {
   NAMED_BAR,
   OPENING_MONTHS,
   OPEN_DAYS,
+  PROGRAM_PARAM,
+  SEGMENTS_MAX,
+  SET_ROW,
   SKELETON_DAYS,
   STEP_INSET,
   TRACK,
@@ -522,12 +586,15 @@ export {
   WEEK_LABEL_LEAST,
   ZOOMS,
   ZOOM_PARAM,
+  alsoIn,
   arrivedOf,
   barOf,
   batchOf,
   capOf,
   chipLeft,
+  chosenKey,
   datesOf,
+  dayAt,
   dayLeft,
   dayWidth,
   emptyTrails,
@@ -545,9 +612,12 @@ export {
   monthsOf,
   namedBar,
   nearEnd,
+  oneOf,
   openOf,
   openingLeft,
   pageLeft,
+  pickedOf,
+  placesOf,
   rangeLabel,
   reachOf,
   readTrail,

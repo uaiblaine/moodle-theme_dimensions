@@ -17,8 +17,9 @@
  * The Trails view's model: the answer's shape, its address, the months it holds and where each step's bar and each
  * connector goes on them. Pure: no layout is read, the bars are grid columns and the connectors rem.
  *
- * - The view's trail and "Only mine" are navigation, like the view: in the address (`trail=`, `mine=1`), never in
- *   the remembered state (local\calendar\page::trail_from_request(), mine_from_request()).
+ * - The view's trail or program and "Only mine" are navigation, like the view: in the address (`trail=` or `program=`,
+ *   `mine=1`), never in the remembered state (local\calendar\page::trail_from_request(), program_from_request(),
+ *   mine_from_request()). A trail and a program are never asked together: the trail wins, as the server reads it.
  * - A step's days are read in the viewer's timezone (days.ts zone()), as every item of the calendar.
  * - The view holds contiguous whole months ({@see Loaded}), at most {@see capOf()}: the first paint's answer is the
  *   month and the next (local\calendar\trails::OPENING), each further load is one call of one month or, at the month
@@ -33,8 +34,10 @@
  *   scroller's geometry is read from the scroller alone ({@see trackOf()}: its content width is the trail column and the
  *   days, TRACK, in rem, which scss/calendar.scss declares with the same numbers), so the position of today, a month, a
  *   course, a page of days and the map's thumb are pure arithmetic over three numbers the scroll handlers read.
- * - Consecutive steps are joined in the trail's order ({@see linksOf()}), never by what their enrolment needs: the
- *   path is chosen from the dates alone, and a step with no date breaks the chain.
+ * - A step is joined to the one above it only when it waits on it (its `after`, the server's: always the step above in a
+ *   trail, the step above it waits on in a program; {@see linksOf()}); a dependency a line cannot draw is said in words
+ *   (`waits`). The path is chosen from the dates alone, and a step with no date breaks the chain. A program's set opens
+ *   with a heading row above its first step ({@see placesOf()}), which the connectors' arithmetic counts.
  * - The desktop timeline has a zoom ({@see Zoom}): a day's width is TRACK's for it ({@see dayWidth()}), and every
  *   position (the bars' columns, the connectors, today, the scroll arithmetic) follows it from there. The zoom is
  *   navigation, like the trail (`zoom=week|month`, absent for days: local\calendar\page::zoom_from_request()), and a
@@ -52,6 +55,9 @@ import type {Category} from './model';
 
 /** The address parameter of the one trail kept (local\calendar\page::PARAM_TRAIL). */
 export const TRAIL_PARAM = 'trail';
+
+/** The address parameter of the one program kept (local\calendar\page::PARAM_PROGRAM); never beside a trail. */
+export const PROGRAM_PARAM = 'program';
 
 /** The address parameter of "Only mine", exactly 1 when on (local\calendar\page::PARAM_MINE). */
 export const MINE_PARAM = 'mine';
@@ -142,14 +148,18 @@ export type TrailProps = {
     offered: boolean,
     answer: TrailAnswer | null,
     trail: number,
+    program?: number,
     mine: boolean,
     zoom?: string,
     icons?: FoldIcons,
     covers?: boolean,
 };
 
-/** The view's two filters: one trail (0 for every trail) and "Only mine". */
-export type TrailFilter = {trail: number, mine: boolean};
+/**
+ * The view's filters: one trail or one program (0 for none; never both, {@see oneOf()}) and "Only mine". A filter with
+ * no `program` keeps none.
+ */
+export type TrailFilter = {trail: number, mine: boolean, program?: number};
 
 /** Where a step's bar goes on the days held: day indexes, 0 for the first day held. */
 export type TrailBar = {
@@ -332,6 +342,19 @@ export const todayIndex = (steps: TrailStep[], now: number): number => {
 };
 
 /**
+ * The filters as the server reads them: a trail wins over a program (local\calendar\page::program_from_request()), so
+ * the two are never written or asked together.
+ *
+ * @param {object} filter The view's filters.
+ * @returns {object} The trail, the program (0 beside a trail) and "Only mine".
+ */
+export const oneOf = (filter: TrailFilter): {trail: number, program: number, mine: boolean} => ({
+    trail: filter.trail,
+    program: filter.trail > 0 ? 0 : filter.program ?? 0,
+    mine: filter.mine,
+});
+
+/**
  * The service's arguments for a month, the filters, the category scope and how many months from it.
  *
  * @param {string} month The month, YYYY-MM.
@@ -342,14 +365,19 @@ export const todayIndex = (steps: TrailStep[], now: number): number => {
  * @returns {object}
  */
 export const trailArgs = (month: string, filter: TrailFilter, categoryid: number, recursive: boolean,
-    months: number = 1): Record<string, unknown> => ({
-    month: month,
-    trail: filter.trail,
-    mine: filter.mine,
-    categoryid: categoryid,
-    recursive: recursive,
-    months: months,
-});
+    months: number = 1): Record<string, unknown> => {
+    const kept = oneOf(filter);
+    // The service reads an absent program as none: asked only when one is kept, never beside a trail, which it refuses.
+    return {
+        month: month,
+        trail: kept.trail,
+        ...(kept.program > 0 ? {program: kept.program} : {}),
+        mine: kept.mine,
+        categoryid: categoryid,
+        recursive: recursive,
+        months: months,
+    };
+};
 
 /**
  * An address with the view's filters and its zoom written, or taken out (any other view). Days, the zoom a bare address
@@ -363,10 +391,15 @@ export const trailArgs = (month: string, filter: TrailFilter, categoryid: number
 export const withTrail = (href: string, filter: TrailFilter | null, zoom: Zoom = 'day'): string => {
     const url = new URL(href, window.location.href);
     url.searchParams.delete(TRAIL_PARAM);
+    url.searchParams.delete(PROGRAM_PARAM);
     url.searchParams.delete(MINE_PARAM);
     url.searchParams.delete(ZOOM_PARAM);
-    if (filter && filter.trail > 0) {
-        url.searchParams.set(TRAIL_PARAM, String(filter.trail));
+    const kept = filter ? oneOf(filter) : null;
+    if (kept && kept.trail > 0) {
+        url.searchParams.set(TRAIL_PARAM, String(kept.trail));
+    }
+    if (kept && kept.program > 0) {
+        url.searchParams.set(PROGRAM_PARAM, String(kept.program));
     }
     if (filter && filter.mine) {
         url.searchParams.set(MINE_PARAM, '1');
@@ -394,15 +427,28 @@ export const zoomOf = (value: unknown): Zoom => (value === 'week' || value === '
 export const readZoom = (href: string): Zoom => zoomOf(new URL(href, window.location.href).searchParams.get(ZOOM_PARAM));
 
 /**
- * The filters an address names, as the server reads them: a positive integer trail, mine exactly 1.
+ * A positive integer of an address's parameter, as the server reads it (digits alone, ten at most), else 0.
+ *
+ * @param {object} params The address's parameters.
+ * @param {string} name The parameter.
+ * @returns {number}
+ */
+const idParam = (params: URLSearchParams, name: string): number => {
+    const value = String(params.get(name) || '');
+    return /^\d{1,10}$/.test(value) ? Number(value) : 0;
+};
+
+/**
+ * The filters an address names, as the server reads them: a positive integer trail, else a positive integer program,
+ * mine exactly 1.
  *
  * @param {string} href The address.
  * @returns {object}
  */
 export const readTrail = (href: string): TrailFilter => {
     const params = new URL(href, window.location.href).searchParams;
-    const trail = String(params.get(TRAIL_PARAM) || '');
-    return {trail: /^\d{1,10}$/.test(trail) ? Number(trail) : 0, mine: params.get(MINE_PARAM) === '1'};
+    const trail = idParam(params, TRAIL_PARAM);
+    return {trail: trail, program: trail > 0 ? 0 : idParam(params, PROGRAM_PARAM), mine: params.get(MINE_PARAM) === '1'};
 };
 
 /**
@@ -422,17 +468,22 @@ export const emptyTrails = (month: string): TrailAnswer => {
  * @param {object|undefined} props The page's `trails` props.
  * @returns {object}
  */
-export const filterOf = (props: TrailProps | undefined): TrailFilter => ({trail: props?.trail || 0, mine: props?.mine === true});
+export const filterOf = (props: TrailProps | undefined): TrailFilter => ({
+    trail: props?.trail || 0,
+    program: props?.trail ? 0 : props?.program || 0,
+    mine: props?.mine === true,
+});
 
 /**
- * Whether any of the Trails view's filters is applied: a trail, "Only mine" or a category ("Clear filters" shows).
+ * Whether any of the Trails view's filters is applied: a trail or a program, "Only mine" or a category ("Clear filters"
+ * shows).
  *
  * @param {object} filter The view's filters.
  * @param {number} categoryid The category narrowing, 0 for none.
  * @returns {boolean}
  */
 export const trailFiltered = (filter: TrailFilter, categoryid: number): boolean =>
-    filter.trail > 0 || filter.mine || categoryid !== 0;
+    filter.trail > 0 || (filter.program ?? 0) > 0 || filter.mine || categoryid !== 0;
 
 
 /** The months of the first paint and of a far target's new set (local\calendar\trails::OPENING): the month and the next. */
@@ -1161,13 +1212,15 @@ const clipped = (piece: LinkPiece, width: number): LinkPiece | null => {
  *
  * @param {object} a The previous step's days ({@see reachOf()}).
  * @param {object} b The next step's days.
- * @param {number} row The previous step's row, from 0.
+ * @param {number} atop The previous step's row's top, in rem ({@see placesOf()}).
+ * @param {number} btop The next step's row's top, below it: a set's heading row may stand between them.
  * @param {number} day A day's width, in rem.
  * @returns {Array} The pieces, unclipped.
  */
-const pathOf = (a: {from: number, to: number}, b: {from: number, to: number}, row: number, day: number): LinkPiece[] => {
-    const amid = row * TRACK.row + TRACK.row / 2;
-    const bmid = amid + TRACK.row;
+const pathOf = (a: {from: number, to: number}, b: {from: number, to: number}, atop: number, btop: number,
+    day: number): LinkPiece[] => {
+    const amid = atop + TRACK.row / 2;
+    const bmid = btop + TRACK.row / 2;
     /**
      * A horizontal line between two points of a row's middle.
      *
@@ -1240,11 +1293,39 @@ const pathOf = (a: {from: number, to: number}, b: {from: number, to: number}, ro
  */
 const tidy = (value: number): number => Math.round(value * 10000) / 10000;
 
+/** A set's heading row, in rem: --dim-cal-trail-set in scss/calendar.scss. */
+export const SET_ROW = 2;
+
+/** Where a step's row is in its trail's list: whether a set's heading row is drawn above it, and its top in rem. */
+export type StepPlace = {heading: boolean, top: number};
+
 /**
- * The connectors of a trail's steps over the days held, in the trail's order: each step joined to the next by
- * {@see pathOf()}'s rule at the zoom's day width, cut at the edges of what is held (a line whose other end is in a month
- * not held runs to that edge, and goes on once the month is held). A step with no date breaks the chain: nothing goes
- * into it or out of it, and the steps around it are not joined. A folded trail draws none.
+ * The rows of a trail's steps, a program's sets among them: a step whose set (`group`) is not the step above's opens
+ * the set with a heading row above it, {@see SET_ROW} high; a step outside any set opens none. A trail has no set, so
+ * its steps are one {@see TRACK} row each.
+ *
+ * @param {Array} steps The steps, in order.
+ * @returns {Array} One place per step.
+ */
+export const placesOf = (steps: TrailStep[]): StepPlace[] => {
+    let top = 0;
+    let group = '';
+    return steps.map((step) => {
+        const heading = step.group !== '' && step.group !== group;
+        group = step.group;
+        top += heading ? SET_ROW : 0;
+        const place = {heading: heading, top: top};
+        top += TRACK.row;
+        return place;
+    });
+};
+
+/**
+ * The connectors of a trail's steps over the days held: a step joined to the one above it when it waits on it (its
+ * `after` names that step's key), by {@see pathOf()}'s rule at the zoom's day width, cut at the edges of what is held (a
+ * line whose other end is in a month not held runs to that edge, and goes on once the month is held). A step with no
+ * date breaks the chain: nothing goes into it or out of it, and the steps around it are not joined. A folded trail
+ * draws none.
  *
  * @param {Array} steps The trail's steps, in order.
  * @param {Array} days The days held, in order.
@@ -1260,13 +1341,16 @@ export const linksOf = (steps: TrailStep[], days: string[], zone: Zone, shown: b
     const day = dayWidth(zoom);
     const width = days.length * day;
     const reaches = steps.map((step) => reachOf(step, days[0], zone));
+    const places = placesOf(steps);
     const pieces: LinkPiece[] = [];
     reaches.forEach((reach, index) => {
-        const next = index + 1 < reaches.length ? reaches[index + 1] : null;
+        // Only a step that waits on this one is joined to it: a dependency the server could not draw has no line.
+        const waits = index + 1 < steps.length && steps[index + 1].after === steps[index].key;
+        const next = waits ? reaches[index + 1] : null;
         if (reach === null || next === null) {
             return;
         }
-        pathOf(reach, next, index, day).forEach((piece) => {
+        pathOf(reach, next, places[index].top, places[index + 1].top, day).forEach((piece) => {
             const kept = clipped(piece, width);
             if (kept) {
                 pieces.push({
@@ -1351,4 +1435,68 @@ export const freshFolds = (chosen: Folds, answer: TrailAnswer | null): Folds => 
     const next = {...chosen};
     delete next[trails[0].key];
     return next;
+};
+
+/** The most steps the phone's card draws one segment each for; past it, one bar of the share done. */
+export const SEGMENTS_MAX = 20;
+
+/** Another row of the view that holds a step's course: its key, kind and name, and the course's place in it. */
+export type AlsoIn = {key: string, kind: 'trail' | 'program', name: string, position: number, count: number};
+
+/**
+ * The other rows held that hold a step's course, a trail's in a program or a program's in a trail (D9): read from the
+ * rows the view holds, so a row outside the months held is not named. A step that is no course (attendance, credits)
+ * is in none.
+ *
+ * @param {Array} rows The rows held.
+ * @param {object} trail The step's own row.
+ * @param {object} step The step.
+ * @returns {Array} One entry per other row, in the rows' order.
+ */
+export const alsoIn = (rows: Trail[], trail: Trail, step: TrailStep): AlsoIn[] => (step.courseid > 0 ? rows
+    .filter((row) => row.key !== trail.key)
+    .flatMap((row) => {
+        const found = row.steps.find((one) => one.type === 'course' && one.courseid === step.courseid);
+        return found ? [{key: row.key, kind: row.kind, name: row.name, position: found.position, count: row.steps.length}] : [];
+    }) : []);
+
+/**
+ * The day held an instant falls on, as a day index, for a marker drawn on its day: a step's completion, a program's due
+ * date. -1 for none (0) or a day not held.
+ *
+ * @param {number} timestamp The instant, in seconds; 0 for none.
+ * @param {Array} days The days held.
+ * @param {object} zone The viewer's timezone reader.
+ * @returns {number}
+ */
+export const dayAt = (timestamp: number, days: string[], zone: Zone): number =>
+    (timestamp > 0 ? days.indexOf(zone.day(timestamp)) : -1);
+
+/**
+ * The key of the row the filters keep, as the rows carry it (t<course id> or p<program id>); '' for none.
+ *
+ * @param {object} filter The view's filters.
+ * @returns {string}
+ */
+export const chosenKey = (filter: TrailFilter): string => {
+    const kept = oneOf(filter);
+    if (kept.trail > 0) {
+        return `t${kept.trail}`;
+    }
+    return kept.program > 0 ? `p${kept.program}` : '';
+};
+
+/**
+ * The filters a choice of the "Trail or program" picker names: a trail's option value is its course id, a program's
+ * `p` and its id, "every one" 0. Anything else keeps none, as the server reads an id it cannot parse.
+ *
+ * @param {string} value The option's value.
+ * @returns {object} The trail and the program.
+ */
+export const pickedOf = (value: string): {trail: number, program: number} => {
+    const program = /^p(\d{1,10})$/.exec(value);
+    if (program) {
+        return {trail: 0, program: Number(program[1])};
+    }
+    return {trail: /^\d{1,10}$/.test(value) ? Number(value) : 0, program: 0};
 };

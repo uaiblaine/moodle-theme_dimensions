@@ -26,7 +26,7 @@ import {
     BATCH_MONTHS, CHIP_GAP, LOADED_CAP, OPENING_MONTHS, batchOf, MONTH_CAP, NAMED_BAR, OPEN_DAYS, WEEK_LABEL_LEAST, STEP_INSET, TRACK, barOf, datesOf, dayLeft, dayWidth, shiftedTarget, chipLeft, extendLoaded, keptLeft, linksOf,
     arrivedOf, foldedAll, freshFolds, openOf, loadedOf, mergedOf, monthDays, monthStep, monthsOf, namedBar, nearEnd, openingLeft, pageLeft, rangeLabel, reachOf, readTrail,
     readZoom, scrubLeft, shownDays, targetLeft, todayIndex, todayLeft, trackOf, trailArgs, trailBarOf, weekCells, weekLabel, weekLabelled, capOf,
-    windowDays, withTrail, zoomOf, zoomedLeft,
+    windowDays, withTrail, zoomOf, zoomedLeft, SET_ROW, alsoIn, chosenKey, dayAt, oneOf, pickedOf, placesOf,
 } from '../../src/calendar/trails';
 import type {LinkPiece, Trail, TrailAnswer, TrailBar, TrailStep} from '../../src/calendar/trails';
 import {at} from './fixture';
@@ -179,11 +179,39 @@ describe('the address', () => {
         expect(new URL(withTrail(written, null)).searchParams.has('trail')).toBe(false);
     });
 
+    it('writes a program as program=, and never beside a trail, which wins as the server reads it', () => {
+        const base = 'https://example.com/r.php/theme_dimensions/calendar?view=trail&month=2027-03';
+        const program = new URL(withTrail(base, {trail: 0, program: 9, mine: false}));
+        expect([program.searchParams.get('program'), program.searchParams.has('trail')]).toEqual(['9', false]);
+        // Both asked: the trail alone is written.
+        const both = new URL(withTrail(base, {trail: 12, program: 9, mine: false}));
+        expect([both.searchParams.get('trail'), both.searchParams.has('program')]).toEqual(['12', false]);
+        // A program written before is taken out with the filters, and by a trail chosen after it.
+        expect(new URL(withTrail(program.toString(), null)).searchParams.has('program')).toBe(false);
+        expect(new URL(withTrail(program.toString(), {trail: 3, mine: false})).searchParams.has('program')).toBe(false);
+        expect(readTrail('https://example.com/?program=9&mine=1')).toEqual({trail: 0, program: 9, mine: true});
+        expect(readTrail('https://example.com/?trail=12&program=9')).toEqual({trail: 12, program: 0, mine: false});
+        expect(readTrail('https://example.com/?program=p9')).toEqual({trail: 0, program: 0, mine: false});
+        expect(readTrail('https://example.com/?program=12345678901')).toEqual({trail: 0, program: 0, mine: false});
+    });
+
+    it('reads the picker\'s values: a trail by its id, a program by p and its id, anything else as none', () => {
+        expect(pickedOf('12')).toEqual({trail: 12, program: 0});
+        expect(pickedOf('p9')).toEqual({trail: 0, program: 9});
+        expect(pickedOf('0')).toEqual({trail: 0, program: 0});
+        ['p', 'x9', 'p-9', 'p12345678901', '9p', 'javascript:alert(1)', ''].forEach((value) => {
+            expect(pickedOf(value)).toEqual({trail: 0, program: 0});
+        });
+        expect([chosenKey({trail: 7, mine: false}), chosenKey({trail: 0, program: 7, mine: false}),
+            chosenKey({trail: 7, program: 7, mine: false}), chosenKey({trail: 0, mine: false})]).toEqual(['t7', 'p7', 't7', '']);
+        expect(oneOf({trail: 7, program: 9, mine: true})).toEqual({trail: 7, program: 0, mine: true});
+    });
+
     it('reads them as the server does, anything else dropped', () => {
-        expect(readTrail('https://example.com/?trail=12&mine=1')).toEqual({trail: 12, mine: true});
-        expect(readTrail('https://example.com/?trail=-3&mine=yes')).toEqual({trail: 0, mine: false});
-        expect(readTrail('https://example.com/?trail=12345678901')).toEqual({trail: 0, mine: false});
-        expect(readTrail('https://example.com/')).toEqual({trail: 0, mine: false});
+        expect(readTrail('https://example.com/?trail=12&mine=1')).toEqual({trail: 12, program: 0, mine: true});
+        expect(readTrail('https://example.com/?trail=-3&mine=yes')).toEqual({trail: 0, program: 0, mine: false});
+        expect(readTrail('https://example.com/?trail=12345678901')).toEqual({trail: 0, program: 0, mine: false});
+        expect(readTrail('https://example.com/')).toEqual({trail: 0, program: 0, mine: false});
     });
 });
 
@@ -240,6 +268,13 @@ describe('the service\'s arguments', () => {
         expect(trailArgs('2027-03', filter, 4, false)).toEqual({month: '2027-03', trail: 7, mine: true, categoryid: 4,
             recursive: false, months: 1});
         expect(trailArgs('2027-03', filter, 0, true, 2).months).toBe(2);
+    });
+
+    it('ask for a program only when one is kept, and never beside a trail, which the service refuses', () => {
+        expect(trailArgs('2027-03', {trail: 0, program: 9, mine: false}, 0, true)).toEqual({month: '2027-03', trail: 0,
+            program: 9, mine: false, categoryid: 0, recursive: true, months: 1});
+        expect(trailArgs('2027-03', {trail: 7, program: 9, mine: false}, 0, true)).not.toHaveProperty('program');
+        expect(trailArgs('2027-03', {trail: 0, program: 0, mine: false}, 0, true)).not.toHaveProperty('program');
     });
 });
 
@@ -425,6 +460,68 @@ describe('rows of two kinds with the same numeric id', () => {
     });
 });
 
+describe('a program\'s steps', () => {
+    /**
+     * A program's step.
+     *
+     * @param {number} id Its item.
+     * @param {object} fields The fields that differ.
+     * @returns {object}
+     */
+    const item = (id: number, fields: Partial<TrailStep> = {}): TrailStep => step({cmid: 0, key: `i${id}`, ...fields});
+
+    it('open a set with a heading row above its first step, and none for a step outside any set', () => {
+        const steps = [item(1), item(2, {group: 'g5'}), item(3, {group: 'g5'}), item(4, {group: 'g6'}), item(5)];
+        expect(placesOf(steps)).toEqual([
+            {heading: false, top: 0},
+            {heading: true, top: TRACK.row + SET_ROW},
+            {heading: false, top: 2 * TRACK.row + SET_ROW},
+            {heading: true, top: 3 * TRACK.row + 2 * SET_ROW},
+            {heading: false, top: 4 * TRACK.row + 2 * SET_ROW},
+        ]);
+        expect(placesOf([item(1), item(2)]).map((place) => place.top)).toEqual([0, TRACK.row]);
+    });
+
+    it('are joined only where a step waits on the one above it, its line ending below a set\'s heading', () => {
+        const november = monthDays('2026-11');
+        const first = item(1, {start: at('2026-11-02', 12), end: at('2026-11-09', 12)});
+        const second = item(2, {start: at('2026-11-13', 12), end: at('2026-11-23', 12)});
+        // The control: the same two steps, the second waiting on the first, are joined.
+        expect(linksOf([first, {...second, after: 'i1'}], november, utc, true)).toHaveLength(4);
+        // No `after` (a dependency said in words instead), or one naming another step: no line.
+        expect(linksOf([first, second], november, utc, true)).toEqual([]);
+        expect(linksOf([first, {...second, after: 'i9', waits: 'set', waitsname: 'Foundations'}], november, utc, true)).toEqual([]);
+        // A heading row between them moves the line's end down by its height, not its start.
+        const plain = linksOf([first, {...second, after: 'i1'}], november, utc, true);
+        const headed = linksOf([first, {...second, after: 'i1', group: 'g5'}], november, utc, true);
+        expect(headed[0].top).toBe(plain[0].top);
+        expect(headed[2].top).toBe(plain[2].top + SET_ROW);
+        expect(headed[1].height).toBe(plain[1].height + SET_ROW);
+    });
+
+    it('name the other rows holding their course, never their own row, and none for a step that is no course', () => {
+        const course = item(1, {courseid: 40});
+        const program = {...trailOf(7, 'Programa', '2026-11-02', '2026-11-20', 'program'),
+            steps: [item(0, {courseid: 41}), course, item(2, {type: 'attendance', courseid: 0})]};
+        const trail = {...trailOf(7, 'Trilha', '2026-11-02', '2026-11-20'),
+            steps: [step({cmid: 70, courseid: 40, position: 3})]};
+        const other = {...trailOf(8, 'Outra', '2026-11-02', '2026-11-20'), steps: [step({cmid: 80, courseid: 99})]};
+        expect(alsoIn([trail, program, other], program, course)).toEqual([
+            {key: 't7', kind: 'trail', name: 'Trilha', position: 3, count: 1},
+        ]);
+        expect(alsoIn([trail, program, other], trail, trail.steps[0]).map((one) => one.key)).toEqual(['p7']);
+        expect(alsoIn([trail, program], program, program.steps[2])).toEqual([]);
+        expect(alsoIn([trail, program, other], program, program.steps[0])).toEqual([]);
+    });
+
+    it('place a day\'s marker on the day held, none for no day or a day not held', () => {
+        const november = monthDays('2026-11');
+        expect(dayAt(at('2026-11-09', 12), november, utc)).toBe(8);
+        expect(dayAt(0, november, utc)).toBe(-1);
+        expect(dayAt(at('2026-12-09', 12), november, utc)).toBe(-1);
+    });
+});
+
 describe('the toolbar over the timeline', () => {
     it('goes back to the first day\'s month, or the month before from a 1st, and ahead a month', () => {
         expect(monthStep('2026-11-17', -1)).toBe('2026-11');
@@ -548,6 +645,27 @@ describe('linksOf', () => {
         end: to === '' ? 0 : at(to, 12),
     });
 
+    /**
+     * A trail's steps as the server sends them: each waits on the one above it.
+     *
+     * @param {Array} steps The steps, in order.
+     * @returns {Array}
+     */
+    const chained = (steps: TrailStep[]): TrailStep[] =>
+        steps.map((one, index) => (index > 0 ? {...one, after: steps[index - 1].key} : one));
+
+    /**
+     * The connectors of a trail's chained steps.
+     *
+     * @param {Array} steps The steps, in order.
+     * @param {Array} days The days held.
+     * @param {object} zone The timezone reader.
+     * @param {boolean} shown Whether the trail is open.
+     * @returns {Array}
+     */
+    const joined = (steps: TrailStep[], days: string[], zone: typeof utc, shown: boolean) =>
+        linksOf(chained(steps), days, zone, shown);
+
     it('reads a step\'s days unclipped, an open one running its 30 days and one with no date being none', () => {
         expect(reachOf(leg(1, '2026-10-30', '2026-11-03'), '2026-11-01', utc)).toEqual({from: -2, to: 2});
         expect(reachOf(leg(1, '2026-11-03', ''), '2026-11-01', utc)).toEqual({from: 2, to: 31});
@@ -556,7 +674,7 @@ describe('linksOf', () => {
     });
 
     it('joins a course to one that starts after it ends by an elbow into its start', () => {
-        expect(linksOf([leg(1, '2026-11-02', '2026-11-09'), leg(2, '2026-11-13', '2026-11-23')], november, utc, true)).toEqual([
+        expect(joined([leg(1, '2026-11-02', '2026-11-09'), leg(2, '2026-11-13', '2026-11-23')], november, utc, true)).toEqual([
             {kind: 'horizontal', left: 27, top: 1.6875, width: 0.625, height: 0.125},
             {kind: 'vertical', left: 27.5625, top: 1.6875, width: 0.125, height: 3.625},
             {kind: 'horizontal', left: 27.625, top: 5.1875, width: 8, height: 0.125},
@@ -565,35 +683,35 @@ describe('linksOf', () => {
     });
 
     it('drops from a course still running into the next, on the day the next starts', () => {
-        expect(linksOf([leg(1, '2026-11-02', '2026-11-16'), leg(2, '2026-11-10', '2026-11-24')], november, utc, true)).toEqual([
+        expect(joined([leg(1, '2026-11-02', '2026-11-16'), leg(2, '2026-11-10', '2026-11-24')], november, utc, true)).toEqual([
             {kind: 'dot', left: 27.4375, top: 2.3125, width: 0.375, height: 0.375},
             {kind: 'vertical', left: 27.5625, top: 2.5, width: 0.125, height: 1.625},
             {kind: 'down', left: 27.375, top: 4.125, width: 0.5, height: 0.375},
         ]);
         // An open course is still running whenever the next starts after its start.
-        expect(linksOf([leg(1, '2026-11-02', ''), leg(2, '2026-11-20', '2026-11-24')], november, utc, true)
+        expect(joined([leg(1, '2026-11-02', ''), leg(2, '2026-11-20', '2026-11-24')], november, utc, true)
             .map((piece) => piece.kind)).toEqual(['dot', 'vertical', 'down']);
     });
 
     it('leaves an open course by the end of its 30 days, with the elbow, drop and detour rules of a closed one', () => {
         const held = [...november, ...monthDays('2026-12')];
         // Opened on the 2nd, it runs to December 1st (day 30): the elbow leaves the end of that day, 93rem in.
-        expect(linksOf([leg(1, '2026-11-02', ''), leg(2, '2026-12-20', '2026-12-24')], held, utc, true)[0])
+        expect(joined([leg(1, '2026-11-02', ''), leg(2, '2026-12-20', '2026-12-24')], held, utc, true)[0])
             .toEqual({kind: 'horizontal', left: 93, top: 1.6875, width: 0.625, height: 0.125});
         // The next starting on the 25th, after the 2nd and before the 30 days end: the drop.
-        expect(linksOf([leg(1, '2026-11-02', ''), leg(2, '2026-11-25', '2026-11-28')], held, utc, true)
+        expect(joined([leg(1, '2026-11-02', ''), leg(2, '2026-11-25', '2026-11-28')], held, utc, true)
             .map((piece) => piece.kind)).toEqual(['dot', 'vertical', 'down']);
         // The next starting on December 2nd, the day after the 30 days: the elbow, though the course never ends (the line
         // into the next bar is the arrowhead's length, no more, and draws nothing of its own).
-        expect(linksOf([leg(1, '2026-11-02', ''), leg(2, '2026-12-02', '2026-12-04')], held, utc, true)
+        expect(joined([leg(1, '2026-11-02', ''), leg(2, '2026-12-02', '2026-12-04')], held, utc, true)
             .map((piece) => piece.kind)).toEqual(['horizontal', 'vertical', 'right']);
         // The next starting before it: the detour on the left.
-        expect(linksOf([leg(1, '2026-11-12', ''), leg(2, '2026-11-04', '2026-11-08')], held, utc, true)
+        expect(joined([leg(1, '2026-11-12', ''), leg(2, '2026-11-04', '2026-11-08')], held, utc, true)
             .map((piece) => piece.kind)).toEqual(['horizontal', 'vertical', 'horizontal', 'right']);
     });
 
     it('detours on the left into a course that starts before the previous one', () => {
-        expect(linksOf([leg(1, '2026-11-11', '2026-11-23'), leg(2, '2026-11-04', '2026-11-15')], november, utc, true)).toEqual([
+        expect(joined([leg(1, '2026-11-11', '2026-11-23'), leg(2, '2026-11-04', '2026-11-15')], november, utc, true)).toEqual([
             {kind: 'horizontal', left: 8.4375, top: 1.6875, width: 21.5625, height: 0.125},
             {kind: 'vertical', left: 8.375, top: 1.6875, width: 0.125, height: 3.625},
             {kind: 'horizontal', left: 8.4375, top: 5.1875, width: 0.1875, height: 0.125},
@@ -602,10 +720,10 @@ describe('linksOf', () => {
     });
 
     it('runs to the edge of what is held when the other end is in a month not held', () => {
-        const ahead = linksOf([leg(1, '2026-11-02', '2026-11-09'), leg(2, '2026-12-10', '2026-12-20')], november, utc, true);
+        const ahead = joined([leg(1, '2026-11-02', '2026-11-09'), leg(2, '2026-12-10', '2026-12-20')], november, utc, true);
         expect(ahead.map((piece) => piece.kind)).toEqual(['horizontal', 'vertical', 'horizontal']);
         expect(ahead[2].left + ahead[2].width).toBe(30 * TRACK.day);
-        const behind = linksOf([leg(1, '2026-10-02', '2026-10-09'), leg(2, '2026-11-13', '2026-11-23')], november, utc, true);
+        const behind = joined([leg(1, '2026-10-02', '2026-10-09'), leg(2, '2026-11-13', '2026-11-23')], november, utc, true);
         expect(behind).toEqual([
             {kind: 'horizontal', left: 0, top: 5.1875, width: 35.625, height: 0.125},
             {kind: 'right', left: 35.625, top: 5, width: 0.375, height: 0.5},
@@ -616,14 +734,14 @@ describe('linksOf', () => {
         const a = leg(1, '2026-11-02', '2026-11-09');
         const none = leg(2, '', '');
         const c = leg(3, '2026-11-13', '2026-11-23');
-        expect(linksOf([a, none, c], november, utc, true)).toEqual([]);
+        expect(joined([a, none, c], november, utc, true)).toEqual([]);
         // Dates out of order are read as the bar reads them: the start day alone, joined from there.
         const misordered = leg(4, '2026-11-02', '2026-10-20');
         expect(barOf(misordered, november, utc)).toMatchObject({from: 1, to: 1});
-        expect(linksOf([misordered, c], november, utc, true)[0]).toEqual({kind: 'horizontal', left: 6, top: 1.6875,
+        expect(joined([misordered, c], november, utc, true)[0]).toEqual({kind: 'horizontal', left: 6, top: 1.6875,
             width: 0.625, height: 0.125});
-        expect(linksOf([a, c, none], november, utc, true)).toHaveLength(4);
-        expect(linksOf([a, c], november, utc, false)).toEqual([]);
+        expect(joined([a, c, none], november, utc, true)).toHaveLength(4);
+        expect(joined([a, c], november, utc, false)).toEqual([]);
     });
 });
 
@@ -807,7 +925,13 @@ describe('linksOf at week and month zoom', () => {
      * @param {string} to Its last day.
      * @returns {object}
      */
-    const leg = (cmid: number, from: string, to: string): TrailStep => step({cmid: cmid, start: at(from, 12), end: at(to, 12)});
+    const leg = (cmid: number, from: string, to: string): TrailStep => step({
+        cmid: cmid,
+        start: at(from, 12),
+        end: at(to, 12),
+        // Each waits on the one above it, as a trail's steps do.
+        after: cmid > 1 ? `m${cmid - 1}` : '',
+    });
 
     /**
      * Whether no piece has a negative or empty measure.
@@ -922,7 +1046,13 @@ describe('week labels, compacted ranges and detours', () => {
 
     it('scales the detour with the day, its turn kept inside the days held, no piece of a negative length', () => {
         const november = monthDays('2026-11');
-        const leg = (cmid: number, from: string, to: string): TrailStep => step({cmid: cmid, start: at(from, 12), end: at(to, 12)});
+        const leg = (cmid: number, from: string, to: string): TrailStep => step({
+            cmid: cmid,
+            start: at(from, 12),
+            end: at(to, 12),
+            // Each waits on the one above it, as a trail's steps do.
+            after: cmid > 1 ? `m${cmid - 1}` : '',
+        });
         const pair = [leg(1, '2026-11-11', '2026-11-23'), leg(2, '2026-11-04', '2026-11-15')];
         // By weeks the gap is 7rem: the day zoom's room before the next bar.
         expect(linksOf(pair, november, utc, true, 'week')).toEqual([

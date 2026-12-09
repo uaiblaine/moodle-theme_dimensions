@@ -71,7 +71,7 @@ const trail = (fields: Partial<Trail> = {}): Trail => ({
             url: 'https://example.com/course/view.php?id=71', image: '', next: false,
         },
         {
-            cmid: 72, key: 'm72', type: 'course', pending: 0, group: '', after: '', waits: '', waitsname: '',
+            cmid: 72, key: 'm72', type: 'course', pending: 0, group: '', after: 'm70', waits: '', waitsname: '',
             position: 2, name: 'Prática', courseid: 73, coursename: 'Prática supervisionada', categoryid: 3,
             start: at('2026-11-11', 12), end: at('2026-12-10', 12), expected: false, state: '', reason: '', completed: 0,
             url: 'https://example.com/course/view.php?id=73', image: '', next: false,
@@ -1999,10 +1999,301 @@ describe('the rows of two kinds (P2)', () => {
         expect([hidden('t7'), hidden('p7')]).toEqual([true, false]);
     });
 
-    it('lists only the trails in the picker', async() => {
+    it('offers "Trail or program" in two groups, programs first, a program by its p-prefixed id', async() => {
         const page = await mount(offered(mixed()));
         const select = page.querySelector<HTMLSelectElement>('[data-action="dim-cal-trail"]') as HTMLSelectElement;
         expect(Array.from(select.options).map((option) => [option.value, option.textContent]))
-            .toEqual([['0', 'All trails'], ['7', 'Trilha de Gestão']]);
+            .toEqual([['0', 'All trails and programs'], ['p7', 'Programa'], ['7', 'Trilha de Gestão']]);
+        expect(Array.from(select.querySelectorAll('optgroup')).map((group) => group.label)).toEqual(['Programs', 'Trails']);
+        expect(select.closest('label')?.querySelector('.visually-hidden')?.textContent).toBe('Trail or program');
+    });
+});
+
+describe('a program\'s row (P3)', () => {
+    /**
+     * A step of a program: an item, dated in November unless said, a course unless said.
+     *
+     * @param {number} id Its item.
+     * @param {object} fields The fields that differ.
+     * @returns {object}
+     */
+    const item = (id: number, fields: Partial<Trail['steps'][number]> = {}): Trail['steps'][number] => ({
+        cmid: 0, key: `i${id}`, type: 'course', pending: 0, group: '', after: '', waits: '', waitsname: '',
+        position: id, name: `Etapa ${id}`, courseid: 900 + id, coursename: `Etapa ${id}`, categoryid: 3,
+        start: at(`2026-11-0${id}`, 12), end: at(`2026-11-1${id}`, 12), expected: false, state: '', reason: '', completed: 0,
+        url: `https://example.com/course/view.php?id=${900 + id}`, image: '', next: false,
+        ...fields,
+    });
+
+    /**
+     * A program of three steps: one at the top level, then a set "Fundamentos" of a course and an attendance record,
+     * the course waiting on the step above it, the record on the set (said in words, no line).
+     *
+     * @param {object} fields The fields that differ.
+     * @returns {object}
+     */
+    const program = (fields: Partial<Trail> = {}): Trail => trail({
+        id: 7,
+        kind: 'program',
+        key: 'p7',
+        name: 'Programa',
+        url: 'https://example.com/admin/tool/muprog/my/program.php?id=7',
+        groups: [{key: 'g5', label: 'Fundamentos', rule: 'All in order', depth: 1}],
+        steps: [
+            item(1),
+            item(2, {group: 'g5', after: 'i1'}),
+            item(3, {group: 'g5', type: 'attendance', courseid: 0, coursename: '', url: '', start: 0, end: 0,
+                waits: 'set', waitsname: 'Fundamentos'}),
+        ],
+        ...fields,
+    });
+
+    /**
+     * An answer holding the rows given, and an option of each.
+     *
+     * @param {Array} rows The rows.
+     * @returns {object}
+     */
+    const held = (rows: Trail[]): TrailAnswer => ({
+        ...trails(rows),
+        options: rows.map((row) => ({id: row.id, kind: row.kind, key: row.key, name: row.name})),
+    });
+
+    /**
+     * Open a row's steps.
+     *
+     * @param {object} page The page.
+     * @param {string} key The row's key.
+     * @returns {Promise}
+     */
+    const unfold = async(page: HTMLElement, key: string): Promise<void> => {
+        const steps = page.querySelector<HTMLElement>(`#dim-cal-trailsteps-${key}`) as HTMLElement;
+        if (steps.hidden) {
+            await act(async() => {
+                fireEvent.click(page.querySelector(`[data-trail="${key}"] [data-action="dim-cal-trailfold"]`) as HTMLElement);
+            });
+        }
+    };
+
+    it('heads a set above its first step in reading order, insets its steps, and names a step with no bar in words', async() => {
+        const page = await mount(offered(held([program()])));
+        const rows = page.querySelector('#dim-cal-trailsteps-p7') as HTMLElement;
+        const heading = rows.querySelector('[data-region="dim-cal-trailset"] h4') as HTMLElement;
+        expect(heading.textContent).toBe('FundamentosAll in order');
+        expect(rows.querySelectorAll('[data-region="dim-cal-trailset"]')).toHaveLength(1);
+        // In the DOM's order the heading comes after the first step's row and before the set's first.
+        const order = Array.from(rows.querySelectorAll('[data-region="dim-cal-trailset"], .dim-cal__trailrow--step'))
+            .map((row) => (row as HTMLElement).dataset.step ?? 'set');
+        expect(order).toEqual(['i1', 'set', 'i2', 'i3']);
+        expect(Array.from(rows.querySelectorAll('.dim-cal__trailrow--step'))
+            .map((row) => row.classList.contains('dim-cal__trailrow--inset'))).toEqual([false, true, true]);
+        // The attendance record: no bar, its type and its dependency in words, a decorative icon only.
+        expect(rows.querySelector('.dim-cal__trailbar[data-step="i3"]')).toBeNull();
+        const record = rows.querySelector('[data-region="dim-cal-trailrow"][data-step="i3"]') as HTMLElement;
+        expect(record.querySelector('[data-region="dim-cal-traildates"]')?.textContent)
+            .toBe('Attendance · no dates of its own · after the set Fundamentos');
+        expect(record.querySelector('.dim-cal__trailtype')?.getAttribute('aria-hidden')).toBe('true');
+        expect(record.querySelector('.dim-cal__trailtype')?.classList.contains('fa-user-check')).toBe(true);
+    });
+
+    it('joins only a step that waits on the one above it, never one that waits on a set', async() => {
+        const page = await mount(offered(held([program()])));
+        await unfold(page, 'p7');
+        const pieces = (): number => page.querySelectorAll('[data-trail="p7"] .dim-cal__traillink').length;
+        // The control: i2 waits on i1, joined.
+        expect(pieces()).toBeGreaterThan(0);
+        document.body.replaceChildren();
+        const loose = program();
+        loose.steps[1] = {...loose.steps[1], after: '', waits: 'step', waitsname: 'Etapa 1'};
+        const again = await mount(offered(held([loose])));
+        await unfold(again, 'p7');
+        expect(again.querySelectorAll('[data-trail="p7"] .dim-cal__traillink')).toHaveLength(0);
+        expect(again.querySelector('[data-region="dim-cal-trailrow"][data-step="i2"] [data-region="dim-cal-traildates"]')
+            ?.textContent).toContain('after the step Etapa 1');
+    });
+
+    it('marks a completed step and a completed program by a diamond named by its day, and the due date by a named mark', async() => {
+        const done = program({enrolled: true, status: 'completed', completed: at('2026-11-20', 12),
+            due: at('2026-11-25', 12), done: 1});
+        done.steps[0] = {...done.steps[0], state: 'done', completed: at('2026-11-09', 12)};
+        const page = await mount(offered(held([done])));
+        const diamonds = Array.from(page.querySelectorAll<HTMLElement>('[data-region="dim-cal-trailcompletion"]'));
+        expect(diamonds.map((one) => [one.getAttribute('role'), one.getAttribute('aria-label')])).toEqual([
+            ['img', 'Completed on November 20, 2026'],
+            ['img', 'Completed on November 9, 2026'],
+        ]);
+        const due = page.querySelector('[data-region="dim-cal-traildue"]') as HTMLElement;
+        expect([due.getAttribute('role'), due.getAttribute('aria-label')])
+            .toEqual(['img', 'Program due date: November 25, 2026']);
+        expect(page.querySelector('[data-region="dim-cal-trailstatus"]')?.textContent).toBe('Completed');
+        // A trail's completed step draws no completion diamond.
+        document.body.replaceChildren();
+        const learner = trail({enrolled: true});
+        learner.steps[0] = {...learner.steps[0], state: 'done', completed: at('2026-11-09', 12)};
+        const control = await mount(offered(trails([learner])));
+        expect(control.querySelector('[data-region="dim-cal-trailcompletion"]')).toBeNull();
+    });
+
+    it('says a program\'s state and a step no longer required in words, and keys them in the legend', async() => {
+        const late = program({enrolled: true, status: 'overdue'});
+        late.steps[0] = {...late.steps[0], state: 'notrequired'};
+        const page = await mount(offered(held([late, trail()])));
+        expect(page.querySelector('[data-trail="p7"] [data-region="dim-cal-trailstatus"]')?.textContent).toBe('Overdue');
+        expect(Array.from(page.querySelectorAll('[data-region="dim-cal-trailkind"]')).map((chip) => chip.textContent))
+            .toEqual(['Program', 'Trail']);
+        expect(page.querySelector('[data-region="dim-cal-trailrow"][data-step="i1"] [data-region="dim-cal-traildates"]')
+            ?.textContent).toMatch(/^No longer required · /);
+        const legend = page.querySelector('[data-region="dim-cal-traillegend"]')?.textContent ?? '';
+        expect(legend).toContain('No longer required');
+        expect(legend).toContain('Waits on the step above');
+        expect(legend).not.toContain('Closed');
+    });
+
+    it('draws no kind chip while only trails are held', async() => {
+        const page = await mount(offered(trails([trail()])));
+        expect(page.querySelector('[data-region="dim-cal-trailkind"]')).toBeNull();
+        expect(page.querySelector('[data-region="dim-cal-traillegend"]')?.textContent).not.toContain('Waits on the step above');
+    });
+
+    it('keeps a trail and a program of one id apart in the popover and the mouse\'s pairing, and says where else a course is',
+        async() => {
+            const both = program();
+            // The program's first step is the trail's first course, under the same step key.
+            both.steps[0] = {...both.steps[0], key: 'm70', courseid: 71, url: 'https://example.com/course/view.php?id=71'};
+            const page = await mount(offered(held([trail(), both])));
+            await unfold(page, 'p7');
+            await unfold(page, 't7');
+            const bar = page.querySelector<HTMLElement>('[data-trail="p7"] .dim-cal__trailbar[data-step="m70"]') as HTMLElement;
+            const twin = page.querySelector<HTMLElement>('[data-trail="t7"] .dim-cal__trailbar[data-step="m70"]') as HTMLElement;
+            const row = page.querySelector<HTMLElement>('[data-trail="p7"] [data-region="dim-cal-trailrow"][data-step="m70"]');
+            point(row as HTMLElement, 'pointerover', 'mouse');
+            expect([bar.hasAttribute('data-lit'), twin.hasAttribute('data-lit')]).toEqual([true, false]);
+            point(row as HTMLElement, 'pointerout', 'mouse');
+
+            await act(async() => {
+                fireEvent.click(bar);
+            });
+            const pop = page.querySelector<HTMLElement>('[data-region="dim-cal-trailpopover"]') as HTMLElement;
+            expect(pop.querySelector('[data-region="dim-cal-trailposition"]')?.textContent).toBe('Step 1 of 3 · Programa');
+            expect(bar.getAttribute('aria-expanded')).toBe('true');
+            expect(twin.getAttribute('aria-expanded')).toBe('false');
+            const also = pop.querySelector('[data-region="dim-cal-trailalso"]') as HTMLElement;
+            expect(also.textContent).toBe('Also in: Trilha de GestãoCourse 1 of 2');
+            expect(also.querySelector('[data-trail="t7"]')).not.toBeNull();
+            expect(Array.from(pop.querySelectorAll<HTMLAnchorElement>('a')).map((link) => [link.textContent, link.href])).toEqual([
+                ['View program', 'https://example.com/admin/tool/muprog/my/program.php?id=7'],
+                ['Open course', 'https://example.com/course/view.php?id=71'],
+            ]);
+            // The row names its twin too.
+            expect(row?.querySelector('[data-region="dim-cal-traildates"]')?.textContent).toMatch(/ · also in a trail$/);
+        });
+
+    it('leads a step that is no course to its program alone, and says its set and why it has no date', async() => {
+        const page = await mount(offered(held([program()])));
+        await unfold(page, 'p7');
+        await act(async() => {
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="i3"]') as HTMLElement);
+        });
+        const pop = page.querySelector<HTMLElement>('[data-region="dim-cal-trailpopover"]') as HTMLElement;
+        expect(pop.querySelector('h2')?.textContent).toBe('Etapa 3');
+        expect(pop.querySelector('[data-region="dim-cal-trailgroup"]')?.textContent).toBe('Fundamentos · All in order');
+        expect(pop.textContent).toContain('Not a course: no date of its own and no page');
+        expect(Array.from(pop.querySelectorAll('a')).map((link) => link.textContent)).toEqual(['View program']);
+    });
+
+    it('writes a program chosen in the picker as program= and asks for it, and a trail chosen after it as trail= alone',
+        async() => {
+            const page = await mount(offered(held([trail(), program()])));
+            const select = page.querySelector<HTMLSelectElement>('[data-action="dim-cal-trail"]') as HTMLSelectElement;
+            await act(async() => {
+                fireEvent.change(select, {target: {value: 'p7'}});
+            });
+            await waitFor(() => expect(trailRequests()).toHaveLength(1));
+            expect([trailRequests()[0].trail, trailRequests()[0].program]).toEqual([0, 7]);
+            let url = new URL(window.location.href);
+            expect([url.searchParams.get('program'), url.searchParams.has('trail')]).toEqual(['7', false]);
+
+            await act(async() => {
+                fireEvent.change(select, {target: {value: '7'}});
+            });
+            await waitFor(() => expect(trailRequests()).toHaveLength(2));
+            expect(trailRequests()[1].trail).toBe(7);
+            expect(trailRequests()[1]).not.toHaveProperty('program');
+            url = new URL(window.location.href);
+            expect([url.searchParams.get('trail'), url.searchParams.has('program')]).toEqual(['7', false]);
+        });
+
+    it('reads a picker value that is neither a trail nor a program as every row', async() => {
+        const page = await mount(offered(held([trail(), program()]), {trail: 7}));
+        const select = page.querySelector<HTMLSelectElement>('[data-action="dim-cal-trail"]') as HTMLSelectElement;
+        const forged = document.createElement('option');
+        forged.value = 'javascript:alert(1)';
+        select.append(forged);
+        await act(async() => {
+            fireEvent.change(select, {target: {value: 'javascript:alert(1)'}});
+        });
+        await waitFor(() => expect(trailRequests()).toHaveLength(1));
+        expect([trailRequests()[0].trail, trailRequests()[0].program]).toEqual([0, undefined]);
+        const url = new URL(window.location.href);
+        expect([url.searchParams.has('trail'), url.searchParams.has('program')]).toEqual([false, false]);
+    });
+
+    describe('on a phone', () => {
+        beforeEach(() => {
+            (window as unknown as {matchMedia: unknown}).matchMedia = (query: string) => ({
+                matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+            });
+        });
+
+        afterEach(() => {
+            delete (window as unknown as {matchMedia?: unknown}).matchMedia;
+        });
+
+        /**
+         * A learner's program of a number of steps, the first half completed.
+         *
+         * @param {number} count How many steps.
+         * @returns {object}
+         */
+        const long = (count: number): Trail => program({
+            enrolled: true,
+            done: Math.floor(count / 2),
+            steps: Array.from({length: count}, (_, index) => ({
+                ...item(1),
+                key: `i${100 + index}`,
+                position: index + 1,
+                name: `Etapa ${index + 1}`,
+                state: index < Math.floor(count / 2) ? 'done' as const : '' as const,
+            })),
+        });
+
+        it('draws a segment per step up to twenty, and one bar of the share done past them', async() => {
+            const page = await mount(offered(held([long(20)])));
+            expect(page.querySelector('[data-region="dim-cal-trailagenda"]')).not.toBeNull();
+            expect(page.querySelectorAll('.dim-cal__trailsegment')).toHaveLength(20);
+            expect(page.querySelector('[data-region="dim-cal-trailmeter"]')).toBeNull();
+            document.body.replaceChildren();
+            const again = await mount(offered(held([long(25)])));
+            expect(again.querySelectorAll('.dim-cal__trailsegment')).toHaveLength(0);
+            const meter = again.querySelector('[data-region="dim-cal-trailmeter"]') as HTMLElement;
+            expect(meter.getAttribute('aria-hidden')).toBe('true');
+            expect((meter.querySelector('.dim-cal__trailmeterfill') as HTMLElement).style.width).toBe('48%');
+            // The progress is said in words beside it.
+            expect(again.querySelector('.dim-cal__trailprogress')?.textContent).toBe('12 of 25 steps completed');
+        });
+
+        it('heads a set in the agenda in reading order and dashes a step with no date', async() => {
+            const page = await mount(offered(held([program()])));
+            const items = Array.from(page.querySelectorAll('[data-trail="p7"] .dim-cal__trailsteps > li'));
+            const heading = items.findIndex((one) => one.matches('[data-region="dim-cal-trailset"]'));
+            expect(heading).toBeGreaterThan(-1);
+            expect(items[heading].querySelector('h4')?.textContent).toContain('Fundamentos');
+            expect(items[heading + 1].textContent).toContain('Etapa 2');
+            expect(items[heading + 1].classList.contains('dim-cal__trailstep--inset')).toBe(true);
+            const record = items.find((one) => one.textContent?.includes('Etapa 3')) as Element;
+            expect(record.querySelector('.dim-cal__trailstepdate [aria-hidden="true"]')?.textContent).toBe('—');
+            expect(record.querySelector('.dim-cal__trailwhen')?.textContent)
+                .toBe('Attendance · no dates of its own · after the set Fundamentos');
+        });
     });
 });

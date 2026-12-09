@@ -32,7 +32,12 @@
  *   an image; the popover keeps a top edge in the category's colour.
  * - A completed step: the state pill is the green seal, the cover gets a green base, and the main action reads "Review"
  *   instead of "Open course". There is no progress bar: the service carries no percentage per step.
- * - The buttons are the calendar's own: "View trail" btn-secondary, the main action btn-primary.
+ * - The buttons are the calendar's own: "View trail" (a program's "View program") btn-secondary, the main action
+ *   btn-primary, drawn only for a step with a page: a program's attendance or credits step has none.
+ * - A program's step says its place as "Step 3 of 7 · program" with the program's icon, its set and the set's rule, why
+ *   it is locked (the server's sentence), a completion recorded that counts later, and the program's due date. A step
+ *   that is no course says so in place of the dates and of the course's name. A course held by another row of the view
+ *   says where else it is ("Also in", D9), read from the rows held ({@see alsoIn()}).
  *
  * @module     theme_dimensions/calendar/TrailPopover
  * @copyright  2026 Anderson Blaine
@@ -48,7 +53,7 @@ import type {Look} from './look';
 import {safeHref, safeImage} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
-import type {StepState, Trail, TrailStep} from './trails';
+import type {AlsoIn, StepState, Trail, TrailStep} from './trails';
 
 /** The popover's heading id. */
 const TITLE = 'dim-cal-trailpop-title';
@@ -65,6 +70,7 @@ type TrailPopoverProps = {
     sheet: boolean,
     now: number,
     covers?: boolean,
+    also?: AlsoIn[],
     onClose: (refocus: boolean) => void,
 };
 
@@ -77,6 +83,57 @@ type TrailPopoverProps = {
 export const TrailIcon = () => (
     <i className="fa fa-route dim-cal__trailicon" aria-hidden="true"></i>
 );
+
+/**
+ * A program's icon, Font Awesome's cubes, beside the trail's route: decorative, as TrailIcon.
+ *
+ * @returns {object} The icon.
+ */
+export const ProgramIcon = () => (
+    <i className="fa fa-cubes dim-cal__trailicon" aria-hidden="true"></i>
+);
+
+/**
+ * A row's icon by its kind.
+ *
+ * @param {object} props The row's kind.
+ * @returns {object} The icon.
+ */
+export const KindIcon = ({kind}: {kind: Trail['kind']}) => (kind === 'program' ? <ProgramIcon /> : <TrailIcon />);
+
+/**
+ * The name of a step that is no course, in short (its row's line) or as the popover's kind: attendance or credits;
+ * '' for a course.
+ *
+ * @param {object} strings The page's strings.
+ * @param {string} type The step's type.
+ * @param {boolean} long The popover's longer name.
+ * @returns {string}
+ */
+export const typeLabel = (strings: Strings, type: TrailStep['type'], long = false): string => {
+    if (type === 'attendance') {
+        return long ? strings.calendar_programattendancerecord : strings.calendar_programattendance;
+    }
+    if (type === 'credits') {
+        return long ? strings.calendar_programcreditsrecord : strings.calendar_programcredits;
+    }
+    return '';
+};
+
+/**
+ * A step's place in its row: "Course 2 of 5 · trail" or "Step 3 of 7 · program".
+ *
+ * @param {object} strings The page's strings.
+ * @param {object} trail The row.
+ * @param {object} step The step.
+ * @returns {string}
+ */
+export const positionOf = (strings: Strings, trail: Trail, step: TrailStep): string =>
+    fill(trail.kind === 'program' ? strings.calendar_programposition : strings.calendar_trailposition, {
+        position: step.position,
+        count: trail.steps.length,
+        trail: trail.name,
+    });
 
 /**
  * A state's tag, or '' for a reader who is not a learner of the trail.
@@ -97,6 +154,10 @@ export const stateLabel = (strings: Strings, state: StepState): string => {
             return strings.landing_trail_state_locked;
         case 'upcoming':
             return strings.landing_trail_state_upcoming;
+        case 'notrequired':
+            return strings.landing_trail_state_notrequired;
+        case 'closed':
+            return strings.landing_trail_state_closed;
         default:
             return '';
     }
@@ -160,6 +221,22 @@ export const stateLine = (step: TrailStep, look: Look, now: number): string => {
 export const mainLabel = (step: TrailStep, strings: Strings): string =>
     step.state === 'done' ? strings.category_cta_review : strings.calendar_trailcourse;
 
+/**
+ * Where a course step's dates come from: its expected completion date, the course's own dates, or none of its own (a
+ * program's step on no date: muprog's dates are the program's, never drawn as the step's).
+ *
+ * @param {object} step The step.
+ * @param {boolean} undated Whether a program's step has no date.
+ * @param {object} strings The page's strings.
+ * @returns {string}
+ */
+const sourceOf = (step: TrailStep, undated: boolean, strings: Strings): string => {
+    if (undated) {
+        return strings.calendar_programnodates;
+    }
+    return step.expected ? strings.calendar_trailexpected : strings.calendar_trailcoursedates;
+};
+
 /** Where the popover sits once measured: a desktop's anchored box, nothing for a sheet. */
 type At = {top: number, left: number, maxHeight?: number} | null;
 
@@ -215,6 +292,77 @@ const StatePill = ({step, state}: {step: TrailStep, state: string}) => {
     );
 };
 
+/**
+ * A program step's set and the set's rule ("Foundations · All in order"); nothing for a step outside any set.
+ *
+ * @param {object} props The row, the step and the page's strings.
+ * @returns {object|null}
+ */
+const SetLine = ({trail, step, strings}: {trail: Trail, step: TrailStep, strings: Strings}) => {
+    const group = trail.groups.find((one) => one.key === step.group);
+    if (!group) {
+        return null;
+    }
+    return (
+        <p className="dim-cal__popquiet" data-region="dim-cal-trailgroup">
+            {group.rule !== '' ? fill(strings.landing_trail_whenjoin, {a: group.label, b: group.rule}) : group.label}
+        </p>
+    );
+};
+
+/**
+ * A program step's days beyond its dates: a completion recorded that counts from a later day, and the program's due date.
+ *
+ * @param {object} props The row, the step and the page's look.
+ * @returns {object}
+ */
+const ProgramDays = ({trail, step, look}: {trail: Trail, step: TrailStep, look: Look}) => {
+    /**
+     * A day of an instant, in full, in the viewer's timezone.
+     *
+     * @param {number} timestamp The instant, in seconds.
+     * @returns {string}
+     */
+    const day = (timestamp: number): string => say(look.zone.day(timestamp), DAY, look.language);
+    return (
+        <>
+            {step.pending > 0 && step.state !== 'done' ? (
+                <p className="dim-cal__popquiet" data-region="dim-cal-trailpending">
+                    {fill(look.strings.calendar_programpending, day(step.pending))}
+                </p>
+            ) : null}
+            {trail.due > 0 ? (
+                <p className="dim-cal__popquiet" data-region="dim-cal-traildue">
+                    {fill(look.strings.calendar_programdue, day(trail.due))}
+                </p>
+            ) : null}
+        </>
+    );
+};
+
+/**
+ * Where else the step's course is ("Also in: program", its place there), D9.
+ *
+ * @param {object} props The other rows and the page's strings.
+ * @returns {object}
+ */
+const AlsoLines = ({also, strings}: {also: AlsoIn[], strings: Strings}) => (
+    <div className="dim-cal__trailalso" data-region="dim-cal-trailalso">
+        {also.map((other) => (
+            <p className="dim-cal__poprow dim-cal__trailextra" key={other.key} data-trail={other.key}>
+                <KindIcon kind={other.kind} />
+                <span>
+                    {fill(strings.calendar_alsoin, other.name)}
+                    <small className="dim-cal__trailalsoplace">
+                        {fill(other.kind === 'program' ? strings.calendar_programstep : strings.calendar_trailcoursestep,
+                            {position: other.position, count: other.count})}
+                    </small>
+                </span>
+            </p>
+        ))}
+    </div>
+);
+
 /** What the cover is handed. */
 type CoverProps = {
     step: TrailStep,
@@ -263,7 +411,7 @@ const Cover = ({step, look, image, failed, setFailed, onClose}: CoverProps) => {
  * @param {object} props See TrailPopoverProps.
  * @returns {object} The dialog.
  */
-const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, onClose}: TrailPopoverProps) => {
+const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, also = [], onClose}: TrailPopoverProps) => {
     const dialog = useRef<HTMLDivElement | null>(null);
     const heading = useRef<HTMLHeadingElement | null>(null);
     const focused = useRef<string>('');
@@ -342,6 +490,8 @@ const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, onC
     const image = covers ? safeImage(step.image) : '';
     const names = category ? <span className="dim-cal__trailcategory">{category.name}</span> : null;
     const when = [stepWhen(step, look), stepOpenEnd(step, look)].filter((part) => part !== '').join(' · ');
+    const program = trail.kind === 'program';
+    const course = step.type === 'course';
 
     return (
         <div
@@ -374,36 +524,43 @@ const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, onC
                 {covers ? names : null}
                 <h2 ref={heading} className="dim-cal__poptitle" id={TITLE} tabIndex={-1}>{step.name}</h2>
             </div>
-            <p className="dim-cal__trailmeta" data-region="dim-cal-trailwhen">
-                <span className="visually-hidden">{`${look.strings.calendar_when}: `}</span>
-                {when !== '' ? `${when} · ` : ''}
-                <span className="dim-cal__trailsource">
-                    {step.expected ? look.strings.calendar_trailexpected : look.strings.calendar_trailcoursedates}
-                </span>
-            </p>
-            {step.coursename !== step.name ? (
+            {course ? (
+                <p className="dim-cal__trailmeta" data-region="dim-cal-trailwhen">
+                    <span className="visually-hidden">{`${look.strings.calendar_when}: `}</span>
+                    {when !== '' ? `${when} · ` : ''}
+                    <span className="dim-cal__trailsource">{sourceOf(step, program && when === '', look.strings)}</span>
+                </p>
+            ) : (
+                <p className="dim-cal__trailmeta" data-region="dim-cal-trailwhen">
+                    <span className="dim-cal__trailsource">{typeLabel(look.strings, step.type, true)}</span>
+                    {' · '}
+                    {look.strings.calendar_programnotcourse}
+                </p>
+            )}
+            {course && step.coursename !== step.name ? (
                 <p className="dim-cal__trailmeta" data-region="dim-cal-trailcoursename">
                     <span className="visually-hidden">{`${look.strings.calendar_course}: `}</span>
                     {step.coursename}
                 </p>
             ) : null}
             <p className="dim-cal__poprow dim-cal__trailextra" data-region="dim-cal-trailposition">
-                <TrailIcon />
-                <span>
-                    {fill(look.strings.calendar_trailposition, {
-                        position: step.position,
-                        count: trail.steps.length,
-                        trail: trail.name,
-                    })}
-                </span>
+                <KindIcon kind={trail.kind} />
+                <span>{positionOf(look.strings, trail, step)}</span>
             </p>
+            {program ? <SetLine trail={trail} step={step} strings={look.strings} /> : null}
             {state !== '' ? <StatePill step={step} state={state} /> : null}
             {step.state === 'locked' && step.reason !== '' ? (
                 <p className="dim-cal__popquiet" data-region="dim-cal-trailreason">{step.reason}</p>
             ) : null}
+            {program ? <ProgramDays trail={trail} step={step} look={look} /> : null}
+            {also.length > 0 ? <AlsoLines also={also} strings={look.strings} /> : null}
             <div className="dim-cal__popactions dim-cal__trailpopactions">
-                <a className="btn btn-secondary" href={safeHref(trail.url, look.home)}>{look.strings.calendar_trailpage}</a>
-                <a className="btn btn-primary" href={safeHref(step.url, look.home)}>{mainLabel(step, look.strings)}</a>
+                <a className="btn btn-secondary" href={safeHref(trail.url, look.home)}>
+                    {program ? look.strings.calendar_programpage : look.strings.calendar_trailpage}
+                </a>
+                {step.url !== '' ? (
+                    <a className="btn btn-primary" href={safeHref(step.url, look.home)}>{mainLabel(step, look.strings)}</a>
+                ) : null}
             </div>
         </div>
     );

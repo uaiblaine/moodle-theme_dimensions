@@ -1109,6 +1109,10 @@ final class calendar_component_source_test extends \basic_testcase {
         $this->assertStringContainsString("--dim-cal-trail-row: {$row}rem;", $scss);
         $this->assertStringContainsString("--dim-cal-trail-bar: {$bar}rem;", $scss);
         $this->assertStringNotContainsString('--dim-cal-trail-spill', $scss, 'The last column is gone.');
+        // A program's set heading row is counted by the connectors (trails.ts placesOf()) and drawn at the sheet's height.
+        $this->assertSame(1, preg_match('~export const SET_ROW = ([\d.]+);~', $trails, $set));
+        $this->assertStringContainsString('--dim-cal-trail-set: ' . preg_replace('~^0\.~', '.', $set[1]) . 'rem;', $scss);
+        $this->assertStringContainsString('height: var(--dim-cal-trail-set);', $scss);
 
         $view = $this->sources()['TrailView.tsx'];
         $this->assertStringContainsString('aria-label={stepLabel(step, look, now)}', $view);

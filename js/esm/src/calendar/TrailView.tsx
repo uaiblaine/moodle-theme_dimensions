@@ -43,8 +43,16 @@
  *   today tinted; by months the band alone names the months and the header draws the weeks' lines. Off the days no
  *   weekend is shaded; at every zoom a small "Today" tag tops today's line. A bar too narrow for its name
  *   (trails.ts namedBar()) draws none, and is still named by its step for a screen reader.
- * - On a phone, an agenda: each trail in a card, a learner's progress as one segment per step, the steps in order with
- *   their dates, a "Today" line between the steps behind and the steps ahead (trails.ts todayIndex()).
+ * - On a phone, an agenda: each trail in a card, a learner's progress as one segment per step (one bar of the share
+ *   done past trails.ts SEGMENTS_MAX steps), the steps in order with their dates, a "Today" line between the steps
+ *   behind and the steps ahead (trails.ts todayIndex()).
+ * - A program (the row's `kind`) is drawn as a trail is, with what it adds: its kind as a chip (both kinds carry one
+ *   while any program is held), its state as a status label ("Overdue" among them), its due date as a marker on its
+ *   row and the day of a completion as a diamond, each named in words; its sets as heading rows in reading order, the
+ *   rule beside the name, their steps inset one level; each step's type as an icon, a step that is no course with no
+ *   date and no page; a dependency drawn only from `after` (trails.ts linksOf()), one a line cannot draw said in words on
+ *   the step's line; "No longer required" and "Closed" said in words, never by colour alone. Rows of the two kinds are
+ *   keyed apart (`t<id>`, `p<id>`): folds, ids, the popover and the paired hover all read the row's key.
  * - For a learner of the trail each step carries its state (done, current, late, locked, upcoming) as a class and
  *   data-state from that fixed vocabulary, and the trail's row counts the steps done; for anyone else the bars are the
  *   trail colour, the schedule alone. The event types' colours never reach this view.
@@ -74,11 +82,13 @@ import type {Look} from './look';
 import {safeHref} from './model';
 import {fill} from './strings';
 import type {Strings} from './strings';
-import TrailPopover, {TrailIcon, stateLabel, stateLine, stepOpenEnd, stepWhen} from './TrailPopover';
+import TrailPopover, {KindIcon, TrailIcon, stateLabel, stateLine, stepOpenEnd, stepWhen, typeLabel} from './TrailPopover';
 import TrailScroll from './TrailScroll';
 import type {Near, ScrollControl, Shift} from './TrailScroll';
 import {
     OPENING_MONTHS,
+    SEGMENTS_MAX,
+    alsoIn,
     batchOf,
     capOf,
     SKELETON_DAYS,
@@ -87,6 +97,7 @@ import {
     barOf,
     chipLeft,
     datesOf,
+    dayAt,
     emptyTrails,
     extendLoaded,
     foldedAll,
@@ -97,7 +108,10 @@ import {
     monthDays,
     monthStep,
     namedBar,
+    oneOf,
     openOf,
+    pickedOf,
+    placesOf,
     todayIndex,
     trailBarOf,
     weekCells,
@@ -119,7 +133,7 @@ type TrailViewProps = {
     now: number,
     phone: boolean,
     captionid: string,
-    chosen?: number,
+    chosen?: string,
     zoom?: Zoom,
     firstday?: number,
     icons?: FoldIcons,
@@ -164,8 +178,31 @@ const WEEKDAY: Intl.DateTimeFormatOptions = {weekday: 'narrow'};
 /** A short day: "Dec 10". */
 const SHORT_DAY: Intl.DateTimeFormatOptions = {day: 'numeric', month: 'short'};
 
+/** A day in full, in a marker's name: "9 October 2026". */
+const LONG_DAY: Intl.DateTimeFormatOptions = {day: 'numeric', month: 'long', year: 'numeric'};
+
 /** The states a learner's legend names, in the order the legend lists them. */
 const LEGEND: StepState[] = ['done', 'current', 'upcoming', 'locked', 'late'];
+
+/** The states only a program's step takes, named by the legend while a step held carries one. */
+const PROGRAM_LEGEND: StepState[] = ['notrequired', 'closed'];
+
+/** A step's type icon, Font Awesome's, by type: a course, an attendance record, a credits record. */
+const TYPE_ICONS: Record<TrailStep['type'], string> = {
+    course: 'fa-graduation-cap',
+    attendance: 'fa-user-check',
+    credits: 'fa-coins',
+};
+
+/**
+ * A program step's type as its icon, decorative: the step's line says a type that is no course in words.
+ *
+ * @param {object} props The step's type.
+ * @returns {object} The icon.
+ */
+const TypeIcon = ({type}: {type: TrailStep['type']}) => (
+    <i className={`fa ${TYPE_ICONS[type]} dim-cal__trailtype`} aria-hidden="true"></i>
+);
 
 /**
  * A new set of months from one answer, or an empty month.
@@ -243,9 +280,13 @@ const zoomLabel = (strings: Strings, zoom: Zoom): string => {
  * @param {object} look The page's look.
  * @returns {string}
  */
-const progressOf = (trail: Trail, look: Look): string => (trail.enrolled
-    ? fill(look.strings.calendar_trailprogress, {done: trail.done, count: trail.steps.length})
-    : '');
+const progressOf = (trail: Trail, look: Look): string => {
+    if (!trail.enrolled) {
+        return '';
+    }
+    return fill(trail.kind === 'program' ? look.strings.calendar_programprogress : look.strings.calendar_trailprogress,
+        {done: trail.done, count: trail.steps.length});
+};
 
 /**
  * A count of courses: "1 course", "5 courses".
@@ -265,21 +306,92 @@ const coursesOf = (strings: Strings, count: number): string => (count === 1
  * @param {object} look The page's look.
  * @returns {string}
  */
-const metaOf = (trail: Trail, look: Look): string => fill(look.strings.landing_trail_whenjoin, trail.enrolled
-    ? {a: look.strings.calendar_trailenrolled, b: progressOf(trail, look)}
-    : {a: look.strings.calendar_trailnotenrolled, b: coursesOf(look.strings, trail.steps.length)});
+const metaOf = (trail: Trail, look: Look): string => {
+    // A program's learner is its only reader (it is the viewer's own allocation): the progress alone.
+    if (trail.kind === 'program') {
+        return progressOf(trail, look);
+    }
+    return fill(look.strings.landing_trail_whenjoin, trail.enrolled
+        ? {a: look.strings.calendar_trailenrolled, b: progressOf(trail, look)}
+        : {a: look.strings.calendar_trailnotenrolled, b: coursesOf(look.strings, trail.steps.length)});
+};
 
 /**
- * The toolbar's count: "1 trail · 5 courses".
+ * A count of trails: "1 trail", "3 trails".
+ *
+ * @param {object} strings The page's strings.
+ * @param {number} count The count.
+ * @returns {string}
+ */
+const trailsOf = (strings: Strings, count: number): string =>
+    (count === 1 ? strings.calendar_trailcountone : fill(strings.calendar_trailcountmany, count));
+
+/**
+ * The toolbar's count: "1 trail · 5 courses"; with programs held, "2 programs · 1 trail" (or the programs alone).
  *
  * @param {object} strings The page's strings.
  * @param {object} answer The trails answer.
  * @returns {string}
  */
-export const countOf = (strings: Strings, answer: TrailAnswer): string => fill(strings.landing_trail_whenjoin, {
-    a: answer.trails.length === 1 ? strings.calendar_trailcountone : fill(strings.calendar_trailcountmany, answer.trails.length),
-    b: coursesOf(strings, answer.trails.reduce((sum, trail) => sum + trail.steps.length, 0)),
-});
+export const countOf = (strings: Strings, answer: TrailAnswer): string => {
+    const programs = answer.trails.filter((trail) => trail.kind === 'program').length;
+    const trails = answer.trails.length - programs;
+    if (programs === 0) {
+        return fill(strings.landing_trail_whenjoin, {
+            a: trailsOf(strings, trails),
+            b: coursesOf(strings, answer.trails.reduce((sum, trail) => sum + trail.steps.length, 0)),
+        });
+    }
+    const counted = programs === 1 ? strings.calendar_programcountone : fill(strings.calendar_programcountmany, programs);
+    return trails === 0 ? counted : fill(strings.landing_trail_whenjoin, {a: counted, b: trailsOf(strings, trails)});
+};
+
+/**
+ * A program's state as its status label's words ("Overdue", "Not open yet"); '' for an open program or a trail, which
+ * carry none.
+ *
+ * @param {object} strings The page's strings.
+ * @param {object} trail The row.
+ * @returns {string}
+ */
+const statusOf = (strings: Strings, trail: Trail): string => {
+    if (trail.kind !== 'program') {
+        return '';
+    }
+    switch (trail.status) {
+        case 'completed':
+            return strings.calendar_programstatus_completed;
+        case 'future':
+            return strings.calendar_programstatus_future;
+        case 'failed':
+            return strings.calendar_programstatus_failed;
+        case 'overdue':
+            return strings.calendar_programstatus_overdue;
+        default:
+            return '';
+    }
+};
+
+/**
+ * The words a dependency the timeline draws no line for adds to a step's line: "after the set X", "after an earlier
+ * step" when its name is withheld. The line as it was for a step with none.
+ *
+ * @param {object} step The step.
+ * @param {string} line The step's line so far.
+ * @param {object} strings The page's strings.
+ * @returns {string}
+ */
+const waitsLine = (step: TrailStep, line: string, strings: Strings): string => {
+    if (step.waits === 'set') {
+        return step.waitsname !== '' ? fill(strings.calendar_programwaitsset, {a: line, b: step.waitsname})
+            : fill(strings.calendar_programwaitssetany, line);
+    }
+    if (step.waits === 'step') {
+        return step.waitsname !== '' ? fill(strings.calendar_programwaitsstep, {a: line, b: step.waitsname})
+            : fill(strings.calendar_programwaitsstepany, line);
+    }
+    return line;
+};
 
 /**
  * A date's parts as one compact line: a literal holding a word ("4 de dez." in Portuguese) gives way to a space, so the
@@ -325,7 +437,9 @@ type TrailFiltersProps = {
 
 /**
  * The Trilhas view's toolbar row: "Trail" (every trail the answer offers, "All trails" first) drawn as a button with the
- * trail's icon over a real select, "Only mine" as a toggle button, the page's category picker and "Clear filters", then
+ * trail's icon over a real select, "Trail or program" with two groups, programs first, once the answer offers a program
+ * (D10; a program's value is `p` and its id, trails.ts pickedOf()), "Only mine" as a toggle button, the page's category
+ * picker and "Clear filters", then
  * on a desktop the timeline's zoom ("Days", "Weeks", "Months": a group of real buttons, the zoom shown pressed), and the
  * count of what is drawn at the end. The event types are not part of it.
  *
@@ -333,64 +447,83 @@ type TrailFiltersProps = {
  * @returns {object} The row.
  */
 export const TrailFilters = ({strings, filter, answer, onChange, zoom = 'day', onZoom, phone = false, children}:
-    TrailFiltersProps) => (
-    <div className="dim-cal__toolbar dim-cal__trailtools" data-region="dim-cal-trailfilters">
-        <label className={`dim-cal__trailpick${filter.trail > 0 ? ' dim-cal__trailpick--chosen' : ''}`}>
-            <TrailIcon />
-            <span className="visually-hidden">{strings.calendar_trail}</span>
-            <select
-                className="dim-cal__trailselect"
-                data-action="dim-cal-trail"
-                value={String(filter.trail)}
-                onChange={(event) => onChange({trail: Number(event.currentTarget.value)})}
+    TrailFiltersProps) => {
+    const options = answer ? answer.options : [];
+    const trails = options.filter((option) => option.kind === 'trail');
+    const programs = options.filter((option) => option.kind === 'program');
+    const kept = oneOf(filter);
+    const both = programs.length > 0;
+    // A program kept by the address stays chosen while the answer offers it; the select would otherwise show "every one".
+    const value = kept.program > 0 ? `p${kept.program}` : String(kept.trail);
+    const trailOptions = trails.map((option) => (
+        <option key={option.key} value={String(option.id)}>{option.name}</option>
+    ));
+    return (
+        <div className="dim-cal__toolbar dim-cal__trailtools" data-region="dim-cal-trailfilters">
+            <label className={`dim-cal__trailpick${value !== '0' ? ' dim-cal__trailpick--chosen' : ''}`}>
+                <TrailIcon />
+                <span className="visually-hidden">{both ? strings.calendar_trailorprogram : strings.calendar_trail}</span>
+                <select
+                    className="dim-cal__trailselect"
+                    data-action="dim-cal-trail"
+                    value={value}
+                    onChange={(event) => onChange(pickedOf(event.currentTarget.value))}
+                >
+                    <option value="0">{both ? strings.calendar_trailorprogramall : strings.calendar_trailall}</option>
+                    {programs.length > 0 ? (
+                        <optgroup label={strings.calendar_programs}>
+                            {programs.map((option) => (
+                                <option key={option.key} value={`p${option.id}`}>{option.name}</option>
+                            ))}
+                        </optgroup>
+                    ) : null}
+                    {programs.length > 0 && trails.length > 0 ? (
+                        <optgroup label={strings.calendar_trails}>{trailOptions}</optgroup>
+                    ) : null}
+                    {programs.length > 0 ? null : trailOptions}
+                </select>
+                <i className="fa fa-chevron-down dim-cal__trailcaret" aria-hidden="true"></i>
+            </label>
+            <button
+                type="button"
+                className="btn btn-secondary dim-cal__trailmine"
+                data-action="dim-cal-trailmine"
+                aria-pressed={filter.mine}
+                onClick={() => onChange({mine: !filter.mine})}
             >
-                <option value="0">{strings.calendar_trailall}</option>
-                {/* Trails only in this stage: the programs' group of the picker comes with the client stage. */}
-                {(answer ? answer.options : []).filter((option) => option.kind === 'trail').map((option) => (
-                    <option key={option.id} value={String(option.id)}>{option.name}</option>
-                ))}
-            </select>
-            <i className="fa fa-chevron-down dim-cal__trailcaret" aria-hidden="true"></i>
-        </label>
-        <button
-            type="button"
-            className="btn btn-secondary dim-cal__trailmine"
-            data-action="dim-cal-trailmine"
-            aria-pressed={filter.mine}
-            onClick={() => onChange({mine: !filter.mine})}
-        >
-            <i className="fa fa-user" aria-hidden="true"></i>
-            {strings.calendar_trailmine}
-        </button>
-        {children}
-        <span className="dim-cal__spacer"></span>
-        {onZoom && !phone ? (
-            <span
-                className="dim-cal__trailzoom"
-                role="group"
-                aria-label={strings.calendar_trailzoom}
-                data-region="dim-cal-trailzoom"
-            >
-                {ZOOMS.map((one) => (
-                    <button
-                        key={one}
-                        type="button"
-                        className="dim-cal__trailzoombtn"
-                        data-action="dim-cal-trailzoom"
-                        data-zoom={one}
-                        aria-pressed={one === zoom}
-                        onClick={() => onZoom(one)}
-                    >
-                        {zoomLabel(strings, one)}
-                    </button>
-                ))}
-            </span>
-        ) : null}
-        {answer && answer.trails.length > 0 ? (
-            <span className="dim-cal__trailcount" data-region="dim-cal-trailcount">{countOf(strings, answer)}</span>
-        ) : null}
-    </div>
-);
+                <i className="fa fa-user" aria-hidden="true"></i>
+                {strings.calendar_trailmine}
+            </button>
+            {children}
+            <span className="dim-cal__spacer"></span>
+            {onZoom && !phone ? (
+                <span
+                    className="dim-cal__trailzoom"
+                    role="group"
+                    aria-label={strings.calendar_trailzoom}
+                    data-region="dim-cal-trailzoom"
+                >
+                    {ZOOMS.map((one) => (
+                        <button
+                            key={one}
+                            type="button"
+                            className="dim-cal__trailzoombtn"
+                            data-action="dim-cal-trailzoom"
+                            data-zoom={one}
+                            aria-pressed={one === zoom}
+                            onClick={() => onZoom(one)}
+                        >
+                            {zoomLabel(strings, one)}
+                        </button>
+                    ))}
+                </span>
+            ) : null}
+            {answer && answer.trails.length > 0 ? (
+                <span className="dim-cal__trailcount" data-region="dim-cal-trailcount">{countOf(strings, answer)}</span>
+            ) : null}
+        </div>
+    );
+};
 
 /**
  * The fold each trail drawn arrived with (trails.ts arrivedOf()), taken in the render it is first drawn in, so it is
@@ -415,7 +548,7 @@ const useArrivals = (ids: string[], fresh: boolean): Folds => {
  * @param {object} props See TrailViewProps.
  * @returns {object} The region.
  */
-const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 0, zoom = 'day', firstday = 0, icons = NO_ICONS,
+const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = '', zoom = 'day', firstday = 0, icons = NO_ICONS,
     covers = true, fetch, scope = '', nav, onRange, onMonth, onDrawn, onWidth}: TrailViewProps) => {
     const root = useRef<HTMLElement | null>(null);
     const width = useRef<(width: number) => void>(onWidth);
@@ -910,6 +1043,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     const poppedtrail = popped ? merged.trails.find((trail) => trail.key === popped.trail) : undefined;
     const poppedstep = poppedtrail?.steps.find((step) => step.key === popped?.step);
     const learner = merged.trails.some((trail) => trail.enrolled);
+    // Kind chips, the programs' legend and their states' swatches only while a program is held: a site without programs
+    // keeps the trails' view as it was.
+    const mixed = merged.trails.some((trail) => trail.kind === 'program');
+    const programstates = PROGRAM_LEGEND.filter((state) => merged.trails.some((trail) =>
+        trail.steps.some((step) => step.state === state)));
     const starts = win.loaded.months.map((one) => ({month: one, at: days.indexOf(`${one}-01`), length: monthDays(one).length}));
     // By days the header draws the days; off them the weeks (their lines only by months), and no weekend is shaded.
     const bydays = zoom === 'day';
@@ -935,6 +1073,134 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     };
 
     /**
+     * A day of an instant in full, for a marker's name ("Completed on 9 October 2026").
+     *
+     * @param {number} timestamp The instant, in seconds.
+     * @returns {string}
+     */
+    const longDay = (timestamp: number): string => say(look.zone.day(timestamp), LONG_DAY, look.language);
+
+    /**
+     * The other rows held that hold a step's course (D9).
+     *
+     * @param {object} trail The step's row.
+     * @param {object} step The step.
+     * @returns {Array}
+     */
+    const elsewhere = (trail: Trail, step: TrailStep) => alsoIn(merged.trails, trail, step);
+
+    /**
+     * A step's line under its name in the trail column: its dates (a program's step with none says so, and its
+     * completion), its state in words where colour alone would say it, a dependency the timeline draws no line for, and
+     * another row holding its course.
+     *
+     * @param {object} trail The step's row.
+     * @param {object} step The step.
+     * @returns {string}
+     */
+    const stepLine = (trail: Trail, step: TrailStep): string => {
+        let line = datesLine(step, look);
+        if (trail.kind === 'program' && !dated(step)) {
+            if (step.type !== 'course') {
+                line = fill(look.strings.calendar_programnodatestype, typeLabel(look.strings, step.type));
+            } else if (step.state === 'done' && step.completed > 0) {
+                line = fill(look.strings.calendar_programnodatesdone, shortDay(step.completed));
+            } else {
+                line = look.strings.calendar_programnodates;
+            }
+        }
+        if (PROGRAM_LEGEND.includes(step.state)) {
+            line = fill(look.strings.landing_trail_whenjoin, {a: stateLabel(look.strings, step.state), b: line});
+        }
+        line = waitsLine(step, line, look.strings);
+        const others = elsewhere(trail, step);
+        if (others.length > 0) {
+            line = fill(others[0].kind === 'program' ? look.strings.calendar_alsoinprogram : look.strings.calendar_alsointrail,
+                line);
+        }
+        return line;
+    };
+
+    /**
+     * The pair a mouse lights together, a step's bar and its row: the row's key with the step's, so two rows of the
+     * two kinds never light each other's.
+     *
+     * @param {object} trail The step's row.
+     * @param {object} step The step.
+     * @returns {string}
+     */
+    const pairOf = (trail: Trail, step: TrailStep): string => `${trail.key}-${step.key}`;
+
+    /**
+     * Whether a step's popover is the open one.
+     *
+     * @param {object} trail The step's row.
+     * @param {object} step The step.
+     * @returns {boolean}
+     */
+    const popping = (trail: Trail, step: TrailStep): boolean => popped?.trail === trail.key && popped.step === step.key;
+
+    /**
+     * A diamond named by its day, on a day held: a step's or a program's completion.
+     *
+     * @param {number} timestamp The completion.
+     * @param {string} key Its key.
+     * @returns {object|null}
+     */
+    const completion = (timestamp: number, key: string) => {
+        const at = dayAt(timestamp, days, look.zone);
+        return at < 0 ? null : (
+            <span
+                key={key}
+                className="dim-cal__traildiamond dim-cal__traildiamond--done dim-cal__traildiamond--completion"
+                style={{gridColumn: String(at + 2), gridRow: '1'}}
+                role="img"
+                aria-label={fill(look.strings.calendar_programcompletedon, longDay(timestamp))}
+                data-region="dim-cal-trailcompletion"
+            ></span>
+        );
+    };
+
+    /**
+     * A program step's completion diamond, on its day; none for a trail's step or a step not completed.
+     *
+     * @param {object} trail The step's row.
+     * @param {object} step The step.
+     * @returns {object|null}
+     */
+    const stepCompletion = (trail: Trail, step: TrailStep) =>
+        (trail.kind === 'program' && step.state === 'done' ? completion(step.completed, 'completion') : null);
+
+    /**
+     * A row's kind as a status label with its icon ("Program", "Trail"), drawn while a program is held.
+     *
+     * @param {object} trail The row.
+     * @returns {object|null}
+     */
+    const kindChip = (trail: Trail) => (mixed ? (
+        <span className={`dim-cal__trailkind dim-cal__trailkind--${trail.kind}`} data-region="dim-cal-trailkind">
+            <KindIcon kind={trail.kind} />
+            {trail.kind === 'program' ? look.strings.calendar_kindprogram : look.strings.calendar_trail}
+        </span>
+    ) : null);
+
+    /**
+     * A program's state as a status label ("Overdue", "Not open yet"), none for an open program or a trail.
+     *
+     * @param {object} trail The row.
+     * @returns {object|null}
+     */
+    const statusChip = (trail: Trail) => {
+        const words = statusOf(look.strings, trail);
+        return words === '' ? null : (
+            <span
+                className={`dim-cal__trailstatus dim-cal__trailstatus--${trail.status}`}
+                data-region="dim-cal-trailstatus"
+            >{words}</span>
+        );
+    };
+
+    /**
      * The button that opens a step's popover: a bar of the timeline or a row of the phone's agenda, named by the step.
      *
      * @param {object} trail The trail.
@@ -950,25 +1216,27 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
             className={className}
             style={style}
             aria-label={stepLabel(step, look, now)}
-            aria-expanded={popped?.step === step.key}
+            aria-expanded={popping(trail, step)}
             data-region="dim-cal-trailstep"
             data-step={step.key}
-            data-pair={step.key}
+            data-pair={pairOf(trail, step)}
             data-state={step.state || undefined}
             onClick={(event) => setPopped({trail: trail.key, step: step.key, opener: event.currentTarget})}
-            onPointerEnter={lit(step.key, true)}
-            onPointerLeave={lit(step.key, false)}
+            onPointerEnter={lit(pairOf(trail, step), true)}
+            onPointerLeave={lit(pairOf(trail, step), false)}
         >{content}</button>
     );
 
     /**
-     * One step's row of the desktop grid: its button (number and name) in the trail column, its bar and its diamond.
+     * One step's row of the desktop grid: its button (number and name) in the trail column, its bar and its diamond; a
+     * program's step its type's icon and the diamond of its completion, inset one level inside a set.
      *
      * @param {object} trail The trail.
      * @param {object} step The step.
      * @returns {object}
      */
     const stepRow = (trail: Trail, step: TrailStep) => {
+        const program = trail.kind === 'program';
         const bar = barOf(step, days, look.zone);
         const chip = bar ? chipLeft(bar, days.length, zoom) : null;
         const tone = step.state ? `--${step.state}` : '';
@@ -993,28 +1261,35 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 );
             }
         }
-        const dates = datesLine(step, look);
+        const dates = stepLine(trail, step);
         return (
-            <div className="dim-cal__trailrow dim-cal__trailrow--step" key={step.key} data-step={step.key}>
+            <div
+                className={'dim-cal__trailrow dim-cal__trailrow--step' + (step.group !== '' ? ' dim-cal__trailrow--inset' : '')}
+                key={step.key}
+                data-step={step.key}
+            >
                 <span className="dim-cal__traillabel dim-cal__trailsteplabel">
                     <button
                         type="button"
                         className="dim-cal__trailfind"
                         data-region="dim-cal-trailrow"
                         data-step={step.key}
-                        data-pair={step.key}
+                        data-pair={pairOf(trail, step)}
                         aria-label={dated(step) ? fill(look.strings.calendar_trailshow, `${step.name}, ${dates}`) : undefined}
                         aria-haspopup="dialog"
-                        aria-expanded={popped?.step === step.key}
+                        aria-expanded={popping(trail, step)}
                         onClick={(event) => find(trail, step, event.currentTarget)}
-                        onPointerEnter={lit(step.key, true)}
-                        onPointerLeave={lit(step.key, false)}
+                        onPointerEnter={lit(pairOf(trail, step), true)}
+                        onPointerLeave={lit(pairOf(trail, step), false)}
                     >
                         <span className={'dim-cal__trailnum' + (tone ? ` dim-cal__trailnum${tone}` : '')} aria-hidden="true">
                             {step.position}
                         </span>
                         <span className="dim-cal__trailnames">
-                            <span className="dim-cal__trailname">{step.name}</span>
+                            <span className="dim-cal__trailname">
+                                {program ? <TypeIcon type={step.type} /> : null}
+                                {step.name}
+                            </span>
                             <small
                                 className={`dim-cal__traildates${dated(step) ? '' : ' dim-cal__traildates--none'}`}
                                 data-region="dim-cal-traildates"
@@ -1027,6 +1302,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 </span>
                 {drawn}
                 {diamond}
+                {stepCompletion(trail, step)}
                 {chip !== null ? (
                     <span
                         className="dim-cal__trailnoend"
@@ -1050,11 +1326,14 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         const span = trailBarOf(trail, days, look.zone);
         const steps = `dim-cal-trailsteps-${trail.key}`;
         const links = linksOf(trail.steps, days, look.zone, open, zoom);
+        const program = trail.kind === 'program';
+        const places = placesOf(trail.steps);
+        const due = program ? dayAt(trail.due, days, look.zone) : -1;
         return (
             <div className="dim-cal__trail" key={trail.key} role="group" aria-label={trail.name} data-trail={trail.key}>
                 <div
                     className={'dim-cal__trailrow dim-cal__trailrow--trail'
-                        + (trail.kind === 'trail' && chosen === trail.id ? ' dim-cal__trailrow--chosen' : '')}
+                        + (chosen === trail.key ? ' dim-cal__trailrow--chosen' : '')}
                 >
                     <span className="dim-cal__traillabel dim-cal__trailcaption">
                         <button
@@ -1063,7 +1342,8 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             data-action="dim-cal-trailfold"
                             aria-expanded={open}
                             aria-controls={steps}
-                            aria-label={fill(look.strings.calendar_trailtoggle, trail.name)}
+                            aria-label={fill(program ? look.strings.calendar_programtoggle : look.strings.calendar_trailtoggle,
+                                trail.name)}
                             onClick={() => fold(trail.key)}
                         >
                             {chevrons()}
@@ -1072,7 +1352,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             <a className="dim-cal__trailname dim-cal__trailname--trail" href={safeHref(trail.url, look.home)}>
                                 {trail.name}
                             </a>
-                            <small className="dim-cal__trailmeta" data-region="dim-cal-trailmeta">{metaOf(trail, look)}</small>
+                            <span className="dim-cal__trailmetaline">
+                                {kindChip(trail)}
+                                <small className="dim-cal__trailmeta" data-region="dim-cal-trailmeta">{metaOf(trail, look)}</small>
+                                {statusChip(trail)}
+                            </span>
                         </span>
                     </span>
                     {span ? (
@@ -1094,9 +1378,47 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             onClick={() => fold(trail.key)}
                         ></span>
                     ) : null}
+                    {program && trail.status === 'completed' ? completion(trail.completed, 'completion') : null}
+                    {due >= 0 ? (
+                        <span
+                            className="dim-cal__traildue"
+                            style={{gridColumn: String(due + 2), gridRow: '1'}}
+                            role="img"
+                            aria-label={fill(look.strings.calendar_programdue, longDay(trail.due))}
+                            data-region="dim-cal-traildue"
+                        >
+                            <span className="dim-cal__trailduetag" aria-hidden="true">
+                                {fill(look.strings.calendar_programduetag, shortDay(trail.due))}
+                            </span>
+                        </span>
+                    ) : null}
                 </div>
                 <div className="dim-cal__trailsteprows" id={steps} hidden={!open}>
-                    {trail.steps.map((step) => stepRow(trail, step))}
+                    {trail.steps.map((step, index) => {
+                        const group = places[index].heading ? trail.groups.find((one) => one.key === step.group) : undefined;
+                        return (
+                            <Fragment key={step.key}>
+                                {places[index].heading ? (
+                                    <div className="dim-cal__trailrow dim-cal__trailrow--set" data-region="dim-cal-trailset">
+                                        <h4 className="dim-cal__traillabel dim-cal__trailsteplabel dim-cal__trailsetlabel">
+                                            <span className="dim-cal__trailsetname">{group ? group.label : ''}</span>
+                                            {group && group.rule !== '' ? (
+                                                <small className="dim-cal__trailsetrule">{group.rule}</small>
+                                            ) : null}
+                                        </h4>
+                                    </div>
+                                ) : null}
+                                {stepRow(trail, step)}
+                            </Fragment>
+                        );
+                    })}
+                    {trail.stepstruncated ? (
+                        <div className="dim-cal__trailrow dim-cal__trailrow--more" data-region="dim-cal-trailmore">
+                            <span className="dim-cal__traillabel dim-cal__trailsteplabel dim-cal__trailmorelabel">
+                                <a href={safeHref(trail.url, look.home)}>{look.strings.calendar_programtruncated}</a>
+                            </span>
+                        </div>
+                    ) : null}
                     {links.length > 0 ? (
                         <span className="dim-cal__traillinks" data-region="dim-cal-traillinks" aria-hidden="true">
                             {links.map((piece, index) => (
@@ -1276,7 +1598,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 </div>
             </TrailScroll>
             <ul className="dim-cal__traillegend" data-region="dim-cal-traillegend">
-                {learner ? LEGEND.map((state) => (
+                {learner ? [...LEGEND, ...programstates].map((state) => (
                     <li key={state}>
                         <span className={`dim-cal__trailswatch dim-cal__trailswatch--${state}`} aria-hidden="true"></span>
                         {stateLabel(look.strings, state)}
@@ -1288,8 +1610,14 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 </li>
                 <li>
                     <span className="dim-cal__traildiamond dim-cal__traildiamond--legend" aria-hidden="true"></span>
-                    {look.strings.calendar_trailexpected}
+                    {mixed ? look.strings.calendar_traillegendmilestone : look.strings.calendar_trailexpected}
                 </li>
+                {mixed ? (
+                    <li>
+                        <span className="dim-cal__traillegendlink" aria-hidden="true"></span>
+                        {look.strings.calendar_traillegendlink}
+                    </li>
+                ) : null}
                 <li>
                     <span className="dim-cal__traillegendnow" aria-hidden="true"></span>
                     {look.strings.calendar_today}
@@ -1312,6 +1640,38 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     );
 
     /**
+     * A step of the phone's agenda: its date (a dash for a program's step with none), its number and name (a program's
+     * step after its type's icon), its dates or a program step's line, and its state.
+     *
+     * @param {object} trail The step's row.
+     * @param {object} step The step.
+     * @returns {object}
+     */
+    const agendaStep = (trail: Trail, step: TrailStep) => {
+        const program = trail.kind === 'program';
+        return opener(trail, step, 'dim-cal__trailstepname', undefined, (
+            <>
+                <span className="dim-cal__trailstepdate">
+                    {program && !dated(step) ? <span aria-hidden="true">—</span> : stepDay(step)}
+                </span>
+                <span className="dim-cal__trailstepbar" aria-hidden="true"></span>
+                <span className="dim-cal__trailsteptext">
+                    <span className="dim-cal__trailstepline">
+                        {program ? <TypeIcon type={step.type} /> : null}
+                        {`${step.position}. ${step.name}`}
+                    </span>
+                    <span className="dim-cal__trailwhen">{program ? stepLine(trail, step) : stepWhen(step, look)}</span>
+                    {step.state ? (
+                        <span className={`dim-cal__trailstate dim-cal__trailstate--${step.state}`}>
+                            {stateLine(step, look, now)}
+                        </span>
+                    ) : null}
+                </span>
+            </>
+        ));
+    };
+
+    /**
      * The phone's agenda.
      *
      * @returns {object}
@@ -1320,6 +1680,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         <div className="dim-cal__trailagenda" data-region="dim-cal-trailagenda">
             {merged.trails.map((trail) => {
                 const at = todayIndex(trail.steps, now);
+                const program = trail.kind === 'program';
+                const places = placesOf(trail.steps);
+                const progress = trail.enrolled ? progressOf(trail, look) : coursesOf(look.strings, trail.steps.length);
+                // Past SEGMENTS_MAX a segment per step is too thin to read: one bar of the share done instead.
+                const segmented = trail.steps.length <= SEGMENTS_MAX;
                 return (
                     <section
                         className="dim-cal__trail dim-cal__trailsheet"
@@ -1328,14 +1693,33 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                         data-trail={trail.key}
                     >
                         <div className="dim-cal__trailsheethead">
+                            {mixed || statusOf(look.strings, trail) !== '' ? (
+                                <span className="dim-cal__trailmetaline">
+                                    {kindChip(trail)}
+                                    {statusChip(trail)}
+                                </span>
+                            ) : null}
                             <h3 className="dim-cal__trailtitle">
                                 <a href={safeHref(trail.url, look.home)}>{trail.name}</a>
                             </h3>
                             <small className="dim-cal__trailprogress">
-                                {trail.enrolled ? progressOf(trail, look) : coursesOf(look.strings, trail.steps.length)}
+                                {program && trail.due > 0
+                                    ? fill(look.strings.landing_trail_whenjoin, {
+                                        a: progress,
+                                        b: fill(look.strings.calendar_programduetag, shortDay(trail.due)),
+                                    })
+                                    : progress}
                             </small>
                         </div>
-                        {trail.enrolled ? (
+                        {trail.enrolled && !segmented ? (
+                            <span className="dim-cal__trailmeter" data-region="dim-cal-trailmeter" aria-hidden="true">
+                                <span
+                                    className="dim-cal__trailmeterfill"
+                                    style={{width: `${Math.round(100 * trail.done / Math.max(1, trail.steps.length))}%`}}
+                                ></span>
+                            </span>
+                        ) : null}
+                        {trail.enrolled && segmented ? (
                             <span className="dim-cal__trailsegments" aria-hidden="true">
                                 {trail.steps.map((step) => (
                                     <span
@@ -1347,30 +1731,35 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             </span>
                         ) : null}
                         <ol className="dim-cal__trailsteps">
-                            {trail.steps.map((step, index) => (
-                                <Fragment key={step.key}>
-                                    {index === at ? todayLine() : null}
-                                    <li className={`dim-cal__trailstep${step.state ? ` dim-cal__trailstep--${step.state}` : ''}`}>
-                                        {opener(trail, step, 'dim-cal__trailstepname', undefined, (
-                                            <>
-                                                <span className="dim-cal__trailstepdate">{stepDay(step)}</span>
-                                                <span className="dim-cal__trailstepbar" aria-hidden="true"></span>
-                                                <span className="dim-cal__trailsteptext">
-                                                    <span className="dim-cal__trailstepline">
-                                                        {`${step.position}. ${step.name}`}
-                                                    </span>
-                                                    <span className="dim-cal__trailwhen">{stepWhen(step, look)}</span>
-                                                    {step.state ? (
-                                                        <span className={`dim-cal__trailstate dim-cal__trailstate--${step.state}`}>
-                                                            {stateLine(step, look, now)}
-                                                        </span>
+                            {trail.steps.map((step, index) => {
+                                const group = places[index].heading
+                                    ? trail.groups.find((one) => one.key === step.group) : undefined;
+                                return (
+                                    <Fragment key={step.key}>
+                                        {index === at ? todayLine() : null}
+                                        {places[index].heading ? (
+                                            <li
+                                                className="dim-cal__trailsethead"
+                                                role="presentation"
+                                                data-region="dim-cal-trailset"
+                                            >
+                                                <h4 className="dim-cal__trailsetlabel">
+                                                    <span className="dim-cal__trailsetname">{group ? group.label : ''}</span>
+                                                    {group && group.rule !== '' ? (
+                                                        <small className="dim-cal__trailsetrule">{group.rule}</small>
                                                     ) : null}
-                                                </span>
-                                            </>
-                                        ))}
-                                    </li>
-                                </Fragment>
-                            ))}
+                                                </h4>
+                                            </li>
+                                        ) : null}
+                                        <li
+                                            className={`dim-cal__trailstep${step.state ? ` dim-cal__trailstep--${step.state}` : ''}`
+                                                + (step.group !== '' ? ' dim-cal__trailstep--inset' : '')}
+                                        >
+                                            {agendaStep(trail, step)}
+                                        </li>
+                                    </Fragment>
+                                );
+                            })}
                             {at === trail.steps.length ? todayLine() : null}
                         </ol>
                     </section>
@@ -1403,6 +1792,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                     sheet={phone}
                     now={now}
                     covers={covers}
+                    also={alsoIn(merged.trails, poppedtrail, poppedstep)}
                     onClose={close}
                 />
             ) : null}
