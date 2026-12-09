@@ -75,7 +75,8 @@ const TrailScroll = /* @__PURE__ */ __name(({
   onSettle,
   onLeft,
   strings,
-  children
+  children,
+  footer
 }) => {
   const box = useRef(null);
   const thumb = useRef(null);
@@ -280,7 +281,7 @@ const TrailScroll = /* @__PURE__ */ __name(({
     }
   }, "mapUp");
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__trailframe", children: [
-    /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__trailcard", children: [
+    /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__trailcard" + (footer ? " dim-cal__trailcard--footed" : ""), children: [
       /* @__PURE__ */ jsxDEV(
         "div",
         {
@@ -294,18 +295,18 @@ const TrailScroll = /* @__PURE__ */ __name(({
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 475,
+          lineNumber: 477,
           columnNumber: 17
         }
       ),
       ways.back ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailfade dim-cal__trailfade--back", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-        lineNumber: 483,
+        lineNumber: 485,
         columnNumber: 30
       }) : null,
       ways.ahead ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailfade dim-cal__trailfade--ahead", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-        lineNumber: 484,
+        lineNumber: 486,
         columnNumber: 31
       }) : null,
       ways.scrolls ? /* @__PURE__ */ jsxDEV(
@@ -319,7 +320,7 @@ const TrailScroll = /* @__PURE__ */ __name(({
           onClick: () => page(-1),
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-left", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-            lineNumber: 494,
+            lineNumber: 496,
             columnNumber: 25
           })
         },
@@ -327,7 +328,7 @@ const TrailScroll = /* @__PURE__ */ __name(({
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 486,
+          lineNumber: 488,
           columnNumber: 21
         }
       ) : null,
@@ -342,7 +343,7 @@ const TrailScroll = /* @__PURE__ */ __name(({
           onClick: () => page(1),
           children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-right", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-            lineNumber: 506,
+            lineNumber: 508,
             columnNumber: 25
           })
         },
@@ -350,15 +351,20 @@ const TrailScroll = /* @__PURE__ */ __name(({
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 498,
+          lineNumber: 500,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-      lineNumber: 474,
+      lineNumber: 476,
       columnNumber: 13
     }),
+    footer ? /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__trailfoot", children: footer }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
+      lineNumber: 512,
+      columnNumber: 23
+    }) : null,
     /* @__PURE__ */ jsxDEV(
       "div",
       {
@@ -376,7 +382,7 @@ const TrailScroll = /* @__PURE__ */ __name(({
         children: /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailmapline", children: [
           /* @__PURE__ */ jsxDEV("span", { ref: thumb, className: "dim-cal__trailthumb", "data-region": "dim-cal-trailthumb" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-            lineNumber: 525,
+            lineNumber: 528,
             columnNumber: 21
           }),
           todayat >= 0 ? /* @__PURE__ */ jsxDEV(
@@ -389,13 +395,13 @@ const TrailScroll = /* @__PURE__ */ __name(({
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-              lineNumber: 527,
+              lineNumber: 530,
               columnNumber: 25
             }
           ) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-          lineNumber: 524,
+          lineNumber: 527,
           columnNumber: 17
         })
       },
@@ -403,13 +409,13 @@ const TrailScroll = /* @__PURE__ */ __name(({
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-        lineNumber: 510,
+        lineNumber: 513,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailScroll.tsx",
-    lineNumber: 473,
+    lineNumber: 475,
     columnNumber: 9
   });
 }, "TrailScroll");

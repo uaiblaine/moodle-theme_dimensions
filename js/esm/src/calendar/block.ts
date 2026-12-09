@@ -38,7 +38,7 @@ import {say, shift} from '../daterange/calendar';
 import {gridWeeks, monthAfter} from './days';
 import {dayDots} from './layout';
 import {RANGE_METHOD} from './account';
-import {DAY_PARAM, emptyAnswer, keysOn, normalise, rangeArgs} from './model';
+import {DAY_PARAM, asksRange, emptyAnswer, normalise, rangeArgs} from './model';
 import type {Answer, State} from './model';
 import {fill} from './strings';
 
@@ -278,7 +278,7 @@ export const go = async(
     const pending = new Pending('theme_dimensions/calendar:block');
     try {
         const days = gridWeeks(month, config.firstday).flat();
-        const answer = keysOn(config.state).length
+        const answer = asksRange(config.state)
             ? await fetchOne<Answer>({methodname: RANGE_METHOD, args: rangeArgs(days[0], days[days.length - 1], config.state)})
             : emptyAnswer(days);
         if (seq !== tickets.get(root)) {

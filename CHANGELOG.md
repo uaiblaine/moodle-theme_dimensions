@@ -5,11 +5,68 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **The reader of the Trails view's programs** (no version bump: new classes nothing calls yet). `local\programs`
+- **The reader of the Trails view's programs** (2026100683; tier 3: SQL over tool_muprog's tables, nothing calls it yet). `local\programs`
   reads the current user's tool_muprog allocations as trail rows: the steps the showcase would list to them, the
   program's and each step's state, why a step is locked, its dates and the dependency a line cannot draw; at most 20
   programs of 60 steps, in statements that do not grow with either. tool_muprog stays optional. No page, web service
   or client shows it yet.
+- **An Event type filter, and the events coloured by type** (2026100682; tier 3: the range service, the remembered state
+  and the Guide's course statement change). Every event has a type derived from its activity, with nothing new stored:
+  **Videoconference** (BigBlueButton, Google Meet, Zoom, Jitsi), **Assessment** (quiz, assignment), **Attendance** and
+  **Other with a time**; `local\calendar\kinds` and `js/esm/src/calendar/kinds.ts` hold the one map, and a test pins
+  the two equal. The filter line reads Course category, **Event type**, Origin, More filters in Month, Week and Live; the
+  filter narrows on the server where Origin does (`theme_dimensions_get_calendar_range` takes `kinds`, refused outside
+  the vocabulary), Live's added courses included, cap and "Load all" alike, and lives in the address (`kinds[]`, the
+  types on) and in the remembered state (`kindsoff`, a new member of the preference's JSON). The colouring defaults to
+  the event type (its stored value `key` keeps its spelling) with **Origin** as a new choice beside Course category; the
+  bars, lines, cards, the day's dots and Live's legend follow the type, from fixed tokens taken from the key colours'
+  measured defaults (`--dim-cal-kind-*`), so an administrator's key colour recolours origins only. The public calendar
+  and the blocks keep the origin colours. The no-JavaScript form has the type checkboxes and the third colouring. Strings
+  `calendar_kinds`, `calendar_kinds_all`, `calendar_kindshint`, `calendar_kind_{videoconference,assessment,presence,
+  other}` and `calendar_colourbyorigin` are new; `calendar_colourbykey` now reads "Event type".
+- **Live scrolls inside its own card, and says what lies outside the hours in view** (2026100682; tier 2). The card
+  takes the window's height less the header (never under 20rem) and its rows scroll inside it both ways, so the page
+  scrolls only to reach its footer; the hour axis, each section's head and the names column hold still by CSS
+  (`position: sticky` in the card's scroller), and the script that moved the held heads on the page's scroll
+  (`stick.ts`) is gone. The legend is the card's footer, under what scrolls, always in view. A row with items before or
+  after the hours in view says so at its edges ("‹ 2 before", "1 after ›"), each a button named for its row that
+  scrolls to the nearest of them; the hints go once the items are in view. A day with nothing to draw is the Design
+  System's empty state: "Nothing live on <day>", one line on what Live shows, and with a filter on a "Clear the filters"
+  button. The next day with events is not offered: the range service answers the day asked for alone. String
+  `calendar_guideempty` is gone; `calendar_guidebefore`, `calendar_guideafter`, `calendar_guidehintback`,
+  `calendar_guidehintahead` and `calendar_guideempty{title,text,filtered,clear}` are new.
+- **The calendar speaks one language in every view, and its filters stand on one line** (2026100682; tier 2). The view
+  switch is the Design System's segmented control, each view with its icon (Month and Week a calendar, Trails a route,
+  and the Guide renamed **Live**, a video camera), in the server's no-JavaScript switch too. What core calls an event's
+  type is **Origin** ("From the site", "From a course category", "From the course", "From a group", "Personal", "From
+  activities"); "Category" is **Course category** in the filter, the grouping and the colouring; a count reads "1 event",
+  "N events"; a session in progress is **On air** (the view's name is never the state's), "Should be on air: on schedule
+  and nobody in yet", and an occupied room with no schedule **On air without a schedule**; the cap line names the
+  filters as their buttons do and says "today" on today; an open room that opened before the hours in view says "Open
+  since 10:00" on its mark, and the legend loses its second room entry. Month, Week, Trails and Live share the filter
+  line: the day's navigation, then Course category, Origin and More filters; below, from the start, Live's Group by and
+  Hours in view, then the filters on as removable chips (the Design System's chip, "Remove filter ...") and **Clear
+  all**, drawn beside another filter only. The public calendar takes the same rows. Strings `calendar_eventtypes*`,
+  `calendar_keys`, `calendar_clearfilters` and `calendar_guidelegendstuck` are gone; `calendar_origin*`,
+  `calendar_filtersome`, `calendar_clearall`, `calendar_removefilter`, `calendar_chip`, `calendar_guideroomsince` and
+  `calendar_guideshowingtoday` are new.
+- **The Guide groups by Host and by Room, and marks schedule conflicts** (2026100681; tier 3: statements over other
+  plugins' tables and new disclosure of people's names across courses). A holder of `theme/dimensions:viewguide` gets
+  two more choices in "Group by": **Host**, a row per person hosting a session and a **No host** row, a session of
+  several course contacts in each of their rows marked as shared; and **Room**, a row per Zoom account, Google Meet link
+  or place, with the sessions that take no room under **No room**, folded at first. In every grouping two sessions that
+  overlap by at least a minute on the same room, or on a host their activity named (a Scheduler slot's teacher, a
+  Google Meet organiser) or who is their course's only contact, carry a conflict mark; the row says how many, and the
+  popover lists the clashing sessions with what they share. The range service answers a new optional `lenses` block for
+  a holder's Guide request only (none for anybody else, not even an empty one), filled only for the courses where the
+  holder has the capability: the hosts named in the form `moodle/site:viewfullnames` allows there, the rooms keyed by a
+  hash so a Zoom account's id never leaves the server, and its label read from mod_zoom's own cache, never from Zoom.
+  `group=host` and `group=room` in the address are a holder's; anybody else reads their default. The range service's
+  `eventtype` is returned as text, since mod_scheduler writes `SSsup:<slot>`.
+- **Folding every section of the Guide no longer empties the day** (2026100680; tier 2: client code only). With the Guide
+  grouped by category, folding the last open section replaced the grid with "Nothing scheduled on this day" and took
+  the section's fold with it, so the rows came back only with a reload. The empty day is now decided from every
+  section's rows, folded or not.
 - **The Guide says what is live, from the services' own reports** (2026100679; tier 3: a new web service, a new
   application cache and statements over other plugins' tables). On today the Guide asks the new read-only service
   `theme_dimensions_get_guide_live` every minute while its tab is seen, for at most 50 of the items on screen whose time

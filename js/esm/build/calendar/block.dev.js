@@ -24,7 +24,7 @@ import { say, shift } from "../daterange/calendar";
 import { gridWeeks, monthAfter } from "./days";
 import { dayDots } from "./layout";
 import { RANGE_METHOD } from "./account";
-import { DAY_PARAM, emptyAnswer, keysOn, normalise, rangeArgs } from "./model";
+import { DAY_PARAM, asksRange, emptyAnswer, normalise, rangeArgs } from "./model";
 import { fill } from "./strings";
 const TEMPLATE = "theme_dimensions/calendar_block_month_body";
 const SELECTORS = {
@@ -150,7 +150,7 @@ const go = /* @__PURE__ */ __name(async (root, month, href, refocus) => {
   const pending = new Pending("theme_dimensions/calendar:block");
   try {
     const days = gridWeeks(month, config.firstday).flat();
-    const answer = keysOn(config.state).length ? await fetchOne({ methodname: RANGE_METHOD, args: rangeArgs(days[0], days[days.length - 1], config.state) }) : emptyAnswer(days);
+    const answer = asksRange(config.state) ? await fetchOne({ methodname: RANGE_METHOD, args: rangeArgs(days[0], days[days.length - 1], config.state) }) : emptyAnswer(days);
     if (seq !== tickets.get(root)) {
       return;
     }

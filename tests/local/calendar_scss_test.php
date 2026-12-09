@@ -71,6 +71,9 @@ final class calendar_scss_test extends \advanced_testcase {
     /** @var string[] The Trilhas view's own colour triples: the schedule's and each step state's, never a key's setting. */
     private const TRAIL_KEYS = ['trail', 'trailcurrent', 'traildone', 'traillate', 'traillocked', 'trailupcoming'];
 
+    /** @var string[] The event types' triples (kinds::ALL), fixed like the Trilhas view's. */
+    private const KIND_KEYS = ['kind-videoconference', 'kind-assessment', 'kind-presence', 'kind-other'];
+
     /**
      * The stylesheet, comments out.
      *
@@ -254,7 +257,8 @@ final class calendar_scss_test extends \advanced_testcase {
     }
 
     /**
-     * Every key's pairs read, and the Trilhas view's own, in both colour modes: ink on tint at 4.5:1, edge on both surfaces at 3:1.
+     * Every key's pairs read, and the Trilhas view's and the event types' own, in both colour modes: ink on tint at
+     * 4.5:1, edge on both surfaces at 3:1.
      *
      * @return void
      */
@@ -263,7 +267,7 @@ final class calendar_scss_test extends \advanced_testcase {
         $modes = $this->compiled();
         $measured = 0;
         foreach ($modes as $mode => $tokens) {
-            foreach (array_merge(self::KEYS, self::TRAIL_KEYS) as $key) {
+            foreach (array_merge(self::KEYS, self::TRAIL_KEYS, self::KIND_KEYS) as $key) {
                 foreach (['tint', 'edge', 'ink'] as $part) {
                     $this->assertMatchesRegularExpression(
                         '/^#[0-9a-f]{6}$/',
@@ -285,7 +289,7 @@ final class calendar_scss_test extends \advanced_testcase {
                 $measured++;
             }
         }
-        $this->assertSame(2 * (count(self::KEYS) + count(self::TRAIL_KEYS)), $measured);
+        $this->assertSame(2 * (count(self::KEYS) + count(self::TRAIL_KEYS) + count(self::KIND_KEYS)), $measured);
     }
 
     /**
@@ -298,7 +302,7 @@ final class calendar_scss_test extends \advanced_testcase {
         $modes = $this->compiled();
         $this->assertSame(array_keys($modes['light']), array_keys($modes['dark']));
         // The triples, the Trilhas connectors' grey, the current state label's rim and the four surfaces.
-        $this->assertCount((count(self::KEYS) + count(self::TRAIL_KEYS)) * 3 + 1 + 1 + 4, $modes['light']);
+        $this->assertCount((count(self::KEYS) + count(self::TRAIL_KEYS) + count(self::KIND_KEYS)) * 3 + 1 + 1 + 4, $modes['light']);
     }
 
     /**
@@ -866,6 +870,53 @@ final class calendar_scss_test extends \advanced_testcase {
         );
         $ours = self::specificity(self::DARK . ' ' . $inner);
         $this->assertGreaterThan(0, $ours <=> $cores, 'The calendar\'s rule must outweigh core\'s: ' . implode(',', $ours));
+    }
+
+    /**
+     * The Ao vivo card scrolls inside itself, both ways, at the window's height less the header and never under 20rem, so
+     * the page scrolls only to reach its footer; the axis and each section's head hold still by CSS alone (the axis
+     * over the heads, the heads over the rows' still names), and nothing moves a head by script any more. The legend is
+     * the card's footer, under what scrolls; a row's hints hold still at the edges of the hours in view.
+     *
+     * @return void
+     */
+    public function test_the_guide_scrolls_inside_its_card_with_its_heads_held_by_css(): void {
+        $scss = $this->scss();
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guide \{\s*--dim-cal-guide-height: max\(20rem, calc\(100vh - #\{\$navbar-height\} - 12rem\)\);~',
+            $scss
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guide \.dim-cal__trailscroll \{\s*overflow-y: auto;\s*max-height: var\(--dim-cal-guide-height\);\s*\}~',
+            $scss,
+            'The card has a height of its own and its rows scroll inside it.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guidehead \{\s*position: sticky;\s*top: 0;\s*z-index: 5;\s*\}~',
+            $scss,
+            'The axis holds still at the top of the card, over the section heads.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guidesectionhead \{\s*position: sticky;\s*top: var\(--dim-cal-guide-head\);\s*z-index: 4;\s*\}~',
+            $scss,
+            'A section\'s head holds still under the axis until its section\'s end pushes it up.'
+        );
+        $this->assertDoesNotMatchRegularExpression(
+            '~data-stick|dim-cal-guide-stick|dim-cal-trail-stick|data-stuck~',
+            $scss,
+            'No head is moved by script: the held heads of the page\'s scroll are gone.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__guidehint--before \{\s*inset-inline-start: calc\(var\(--dim-cal-trail-label\) \+ \.25rem\);~',
+            $scss,
+            'The hint before stands just after the still names column.'
+        );
+        $this->assertMatchesRegularExpression('~\.dim-cal__guidehint \{\s*position: sticky;~', $scss);
+        $this->assertMatchesRegularExpression(
+            '~\.dim-cal__trailcard--footed \{\s*border-bottom-right-radius: 0;\s*border-bottom-left-radius: 0;\s*\}~',
+            $scss,
+            'The card and its footer read as one card.'
+        );
     }
 
     /**

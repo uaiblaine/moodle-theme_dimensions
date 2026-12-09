@@ -193,7 +193,7 @@ describe('the week\'s first paint', () => {
         const rowheaders = Array.from(document.querySelectorAll('[role="rowheader"]')).map((cell) => cell.textContent);
         expect(rowheaders[0]).toBe('All day');
         expect(rowheaders[1]).toContain('At set times');
-        expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 3 items, today');
+        expect(day('2026-11-17').getAttribute('aria-label')).toBe('Tuesday, November 17, 2026, 3 events, today');
         expect(day('2026-11-17').getAttribute('aria-current')).toBe('date');
         expect(document.querySelectorAll('[data-region="dim-cal-weekcol"][role="gridcell"]')).toHaveLength(7);
     });

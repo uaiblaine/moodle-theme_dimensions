@@ -664,3 +664,95 @@ A read of the G3 diff found three costs and a conflation, fixed in the same stag
   FAILED replies throw `bigbluebutton_exception`) is no evidence, so no alert.
 - **Decision (owner rule)**: under separate groups the course module's state and `since` are the union of its groups'
   meetings (live when any runs), while the count stays gated by `moodle/site:accessallgroups`.
+
+## 15. G4 plan (2026-12-08)
+
+The owner said "Sim, G4". Code read on 2026-12-08 (branch `calendar-g4` from main 0c2c92a6, 2026100679).
+
+### 15.1 Owner decisions (2026-12-08)
+
+1. **Two pull requests.** G4a is the Host and Room groupings and the schedule conflicts. G4b is the `collect_sessions`
+   hook and the phone's "On now / Next" list.
+2. **A session's host** is the person its provider names (scheduler `teacherid`, Meet `creatoruserid` > 0). Failing
+   that, the hosts are the course's contacts (`$CFG->coursecontact`, the people core shows in course listings). A host
+   conflict counts only when the host is named by the provider or is the course's only contact, so that co-teachers
+   never read as double-booked.
+3. **Host and Room are offered only to holders** of `theme/dimensions:viewguide`. Teachers and students keep Course
+   and Category.
+4. **Rooms** for the "booked twice" conflict are three:
+   - a Zoom account (`zoom.host_id`);
+   - a Meet room link (`googlemeet.url`);
+   - an event's location, compared after trimming, collapsing spaces and lowering case.
+
+   BigBlueButton and Jitsi are never exclusive.
+
+### 15.2 G4a: server
+
+- **The range answer gains an optional `lenses` block.** It is answered only when `guide = true`, the Guide is offered
+  and the viewer is a holder; otherwise it is absent. `range::ITEM_KEYS` does not change, since the public range
+  shares it. The block holds:
+  - `hosts[]` `{id, name}` and `rooms[]` `{key, label, kind: zoom|meet|place}`;
+  - per item, `{id, hosts[], named: bool, rooms[], conflicts[]}`, where `conflicts[]` holds the ids of the items it
+    overlaps on a shared host or room.
+- **Per course.** The block is filled only for items whose course gives the viewer `theme/dimensions:viewguide` in
+  its own context. An item of any other course carries no lens data: it goes to the "No host" / "No room" row, never
+  revealing who teaches it.
+- **Hosts.**
+  - Contacts come in bulk through `core_course_category::preload_course_contacts()`, which the theme already uses in
+    `classes/local/category/dialogue.php`.
+  - Names come from `fullname($user, has_capability('moodle/site:viewfullnames', ...))`, as core lists them.
+  - Provider-named hosts come from one query per provider over the instances in the answer.
+- **Rooms.**
+  - A Zoom account's label is the name in mod_zoom's `zoomuser` cache when it is already there (a cache get, never an
+    API call); otherwise "Zoom account 1, 2..." numbered within the answer. The raw `host_id` never leaves the server:
+    the key is a hash.
+  - A Meet link's label is the room code. Its key is the normalised URL, hashed.
+  - A place's label is the first spelling met.
+- **Conflict.**
+  - Two items with spans (duration > 0, so open rooms and points never count) overlap by at least one minute and
+    share a host or a room key.
+  - For a host, only a named host or a sole contact counts.
+  - Computed by a sweep over the day's items sorted by start, per key.
+- **Cost.** One contacts preload, one query per provider, and an O(n log n) sweep. Measure on the G2BBENCH bench
+  (m503b) with 1000 added courses, as G2b did.
+
+### 15.3 G4a: client
+
+- **Grouping** becomes `course | category | host | room`. The menu offers Host and Room only when the answer carries
+  `lenses`.
+- **Rows.**
+  - Host: one row per host, plus a "No host" row. An item with several contacts appears in each of their rows,
+    marked "shared with N".
+  - Room: one row per room, plus a "No room" row, folded by default.
+  - Sub-lanes, order (now, soonest, first start, name) and folding as today.
+- **Conflict marks.** A conflict mark sits on both bars in every grouping (holders only). The row's meta line gets
+  "N conflicts" beside "should be live". The popover lists the clashing sessions with their shared host or room.
+- **Address.** The grouping stays address-only (`group=host|room`). A non-holder's address with `group=host` falls
+  back to the default.
+- UI through the fleet Design System (Group by menu, warning mark, meta line).
+
+### 15.4 G4a: tests and gate
+
+- **Refusal tests first:**
+  - a non-holder gets no `lenses`, not even an empty block;
+  - a holder in category A gets no hosts for a course in category B where they lack the capability;
+  - `viewfullnames` changes the name form;
+  - the Zoom `host_id` never appears in the JSON;
+  - a co-teacher pair is not a conflict, while a sole contact in two overlapping sessions is;
+  - a point and an open room never conflict;
+  - the same place spelled "Sala  101" and "sala 101" is one room.
+- **Jest**: rows per grouping, shared items, conflict marks, the fallback of `group=host` for a non-holder.
+- **Gate**: tier 3 (new SQL, disclosure), four legs split per host, with Behat. One smoke test: a holder groups by
+  Host and sees a conflict mark.
+
+### 15.5 G4b (sketch, planned after G4a merges)
+
+- **A hook** `\theme_dimensions\hook\collect_sessions`, shaped as `block_compass`'s `course_badges`:
+  - it is asked for one window and the viewer's course ids;
+  - a listener adds sessions only for courses asked;
+  - items are validated to the item shape plus optional host and room;
+  - it writes nothing to `$SESSION`.
+
+  It feeds a source behind `source`.
+- **Phone.** The Guide on a phone becomes the "On now / Next" list, one card per row (grouped as on the desktop), with
+  the popover as a sheet. Today the phone falls back to the Day view.

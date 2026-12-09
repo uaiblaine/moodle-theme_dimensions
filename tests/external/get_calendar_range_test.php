@@ -149,6 +149,7 @@ final class get_calendar_range_test extends \advanced_testcase {
             'reversed' => ['from' => $start->modify('+2 days')->format('Y-m-d'), 'to' => $start->format('Y-m-d')],
             'malformed' => ['from' => 'yesterday', 'to' => $start->format('Y-m-d')],
             'unknown key' => self::month(['keys' => ['site', 'holidays']]),
+            'unknown event type' => self::month(['kinds' => ['assessment', 'holidays']]),
             'not my course' => self::month(['courseid' => (int) $foreign->id]),
             'no such course' => self::month(['courseid' => 987654]),
             'hidden category' => self::month(['categoryid' => (int) $hidden->id]),
@@ -159,8 +160,9 @@ final class get_calendar_range_test extends \advanced_testcase {
             $this->assertTrue($result['error'], $name);
             $this->assertSame('calendarrangeunavailable', $result['exception']->errorcode, $name);
         }
-        // The controls: the viewer's own course and the forty-two days answer.
+        // The controls: the viewer's own course, a known event type and the forty-two days answer.
         $this->assertFalse(self::call(self::month(['courseid' => (int) $course->id]))['error']);
+        $this->assertFalse(self::call(self::month(['kinds' => ['assessment', 'other']]))['error']);
         $this->assertFalse(self::call([
             'from' => $start->format('Y-m-d'),
             'to' => $start->modify('+41 days')->format('Y-m-d'),
@@ -280,6 +282,50 @@ final class get_calendar_range_test extends \advanced_testcase {
     }
 
     /**
+     * The event types narrow the answer on the server, by the module of each event: a quiz is an assessment, a course
+     * event of no module is "other". For the viewer's own calendar the items go; for the Guide the courses go too, so a
+     * course whose events are all of a type that is off is neither added nor counted against the cap.
+     *
+     * @return void
+     */
+    public function test_the_event_types_narrow_the_answer_and_the_guides_added_courses(): void {
+        [$manager, $inalpha, , $alpha] = $this->guide_world();
+        $generator = self::getDataGenerator();
+        $quizcourse = $generator->create_course(['category' => $alpha->id]);
+        $generator->create_module('quiz', ['course' => $quizcourse->id, 'timeopen' => self::at(3, 9)]);
+        $student = $generator->create_user();
+        $generator->enrol_user($student->id, $quizcourse->id, 'student');
+        $generator->enrol_user($student->id, $generator->create_course(['category' => $alpha->id])->id, 'student');
+
+        $this->setUser($student);
+        $all = self::call(self::guide_day());
+        $this->assertFalse($all['error'], json_encode($all['exception'] ?? null));
+        $this->assertSame(['quiz'], array_values(array_unique(array_column($all['data']['events'], 'modulename'))));
+        $assessment = self::call(self::guide_day(['kinds' => ['assessment']]));
+        $this->assertSame(array_column($all['data']['events'], 'id'), array_column($assessment['data']['events'], 'id'));
+        // The refusal of the type: a videoconference narrowing leaves the quiz out, its day count with it.
+        $video = self::call(self::guide_day(['kinds' => ['videoconference']]));
+        $this->assertFalse($video['error']);
+        $this->assertSame([], $video['data']['events']);
+        $this->assertSame(0, array_sum($video['data']['days'][0]['counts']));
+
+        $this->setUser($manager);
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $this->assertSame(['total' => 2, 'shown' => 2, 'cut' => false], $guide['data']['added']);
+        $this->assertContains($inalpha, array_column($guide['data']['events'], 'id'));
+        // Only the quiz's course has an assessment: the course event's course is not added.
+        $quizonly = self::call(self::guide_day(['guide' => true, 'kinds' => ['assessment']]));
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $quizonly['data']['added']);
+        $quizcourses = array_values(array_unique(array_column($quizonly['data']['events'], 'courseid')));
+        $this->assertSame([(int) $quizcourse->id], $quizcourses);
+        // And the other way: "other" keeps the course event's course alone.
+        $other = self::call(self::guide_day(['guide' => true, 'kinds' => ['other']]));
+        $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $other['data']['added']);
+        $this->assertSame([$inalpha], array_column($other['data']['events'], 'id'));
+    }
+
+    /**
      * The Guide's cap: with one course more than scope::GUIDE_CAP eligible, the first GUIDE_CAP are shown and the answer
      * says it was cut; with `all`, every one is shown up to GUIDE_ALL and nothing is cut.
      *
@@ -333,5 +379,135 @@ final class get_calendar_range_test extends \advanced_testcase {
         $on = self::call(self::guide_day(['guide' => true]));
         $this->assertContains($inalpha, array_column($on['data']['events'], 'id'), 'The control: the setting on.');
         $this->assertSame(['total' => 1, 'shown' => 1, 'cut' => false], $on['data']['added']);
+    }
+
+    /**
+     * A teacher who is the sole contact of the course of the Guide world's event in the holder's category.
+     *
+     * @param int $eventid The event.
+     * @return \stdClass The teacher.
+     */
+    private static function teach(int $eventid): \stdClass {
+        global $DB;
+        set_config('coursecontact', (string) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST));
+        $generator = self::getDataGenerator();
+        $teacher = $generator->create_user(['firstname' => 'Tia', 'lastname' => 'Teacher']);
+        $generator->enrol_user($teacher->id, (int) $DB->get_field('event', 'courseid', ['id' => $eventid]), 'editingteacher');
+        return $teacher;
+    }
+
+    /**
+     * The lenses are a holder's alone: a non-holder posting `guide` and a holder not posting it get no `lenses` key at
+     * all, not even an empty block; the holder's Guide answer carries it, with an entry for the event of their category.
+     *
+     * @return void
+     */
+    public function test_only_a_holders_guide_answer_carries_the_lenses(): void {
+        [$manager, $inalpha] = $this->guide_world();
+        $teacher = self::teach($inalpha);
+
+        $this->setUser(self::getDataGenerator()->create_user());
+        $stranger = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($stranger['error'], json_encode($stranger['exception'] ?? null));
+        $this->assertArrayNotHasKey('lenses', $stranger['data']);
+
+        $this->setUser($manager);
+        $own = self::call(self::guide_day());
+        $this->assertFalse($own['error']);
+        $this->assertArrayNotHasKey('lenses', $own['data'], 'Without guide: no block.');
+
+        set_config(\theme_dimensions\local\calendar\page::GUIDE_SETTING, '0', 'theme_dimensions');
+        $off = self::call(self::guide_day(['guide' => true]));
+        $this->assertArrayNotHasKey('lenses', $off['data'], 'The Guide not offered: no block.');
+        set_config(\theme_dimensions\local\calendar\page::GUIDE_SETTING, '1', 'theme_dimensions');
+
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $this->assertArrayHasKey('lenses', $guide['data'], 'The control: the holder\'s Guide.');
+        $entries = array_column($guide['data']['lenses']['items'], null, 'id');
+        $this->assertSame([(int) $teacher->id], $entries[$inalpha]['hosts']);
+        $this->assertSame([['id' => (int) $teacher->id, 'name' => 'Tia Teacher']], $guide['data']['lenses']['hosts']);
+    }
+
+    /**
+     * Lens data is per course: a holder of category A sees the events of their own courses in category B and of an
+     * A course whose own context prohibits the Guide's capability, with no lens entry and no name of their teachers;
+     * the event of their category's course carries its entry (the control).
+     *
+     * @return void
+     */
+    public function test_a_course_without_the_capability_carries_no_lens(): void {
+        global $DB;
+        [$manager, $inalpha, $inbeta, $alpha] = $this->guide_world();
+        self::teach($inalpha);
+        $generator = self::getDataGenerator();
+        $hidden = $generator->create_user(['firstname' => 'Hidden', 'lastname' => 'Hostname']);
+        $betacourse = (int) $DB->get_field('event', 'courseid', ['id' => $inbeta]);
+        $generator->enrol_user($hidden->id, $betacourse, 'editingteacher');
+        $generator->enrol_user($manager->id, $betacourse, 'student');
+        $override = $generator->create_course(['category' => $alpha->id]);
+        $generator->enrol_user($hidden->id, $override->id, 'editingteacher');
+        $generator->enrol_user($manager->id, $override->id, 'student');
+        $inoverride = (int) $generator->create_event([
+            'eventtype' => 'course',
+            'courseid' => $override->id,
+            'timestart' => self::at(3, 10),
+        ])->id;
+        assign_capability(
+            scope::GUIDE_CAPABILITY,
+            CAP_PROHIBIT,
+            (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST),
+            \core\context\course::instance($override->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($manager);
+
+        $guide = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($guide['error'], json_encode($guide['exception'] ?? null));
+        $ids = array_column($guide['data']['events'], 'id');
+        // The force: both events are in the answer, as the holder's own courses.
+        $this->assertContains($inbeta, $ids);
+        $this->assertContains($inoverride, $ids);
+        $entries = array_column($guide['data']['lenses']['items'], null, 'id');
+        $this->assertArrayNotHasKey($inbeta, $entries);
+        $this->assertArrayNotHasKey($inoverride, $entries);
+        $this->assertArrayHasKey($inalpha, $entries, 'The control: the category\'s course.');
+        $json = json_encode($guide['data']['lenses']);
+        $this->assertStringNotContainsString('Hostname', $json);
+        $this->assertNotContains((int) $hidden->id, array_column($guide['data']['lenses']['hosts'], 'id'));
+    }
+
+    /**
+     * A host's name takes the form moodle/site:viewfullnames allows in the host's course: the full form for a holder
+     * with it, the site's short form once the category prohibits it.
+     *
+     * @return void
+     */
+    public function test_viewfullnames_decides_the_hosts_name_form(): void {
+        global $DB;
+        [$manager, $inalpha, , $alpha] = $this->guide_world();
+        $teacher = self::teach($inalpha);
+        set_config('fullnamedisplay', 'firstname');
+        set_config('alternativefullnameformat', 'firstname lastname');
+        $this->setUser($manager);
+
+        $full = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($full['error'], json_encode($full['exception'] ?? null));
+        $this->assertSame([['id' => (int) $teacher->id, 'name' => 'Tia Teacher']], $full['data']['lenses']['hosts']);
+
+        $this->setAdminUser();
+        assign_capability(
+            'moodle/site:viewfullnames',
+            CAP_PROHIBIT,
+            (int) $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST),
+            \core\context\coursecat::instance($alpha->id)->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->setUser($manager);
+        $short = self::call(self::guide_day(['guide' => true]));
+        $this->assertFalse($short['error'], json_encode($short['exception'] ?? null));
+        $this->assertSame([['id' => (int) $teacher->id, 'name' => 'Tia']], $short['data']['lenses']['hosts']);
     }
 }

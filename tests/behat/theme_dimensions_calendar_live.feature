@@ -1,11 +1,11 @@
 @theme @theme_dimensions @theme_dimensions_calendar @mod_jitsi
-Feature: The calendar's Guide shows which rooms are live today
+Feature: The calendar's Live view shows which rooms are on air today
   In order to join a session that has really started
   As somebody studying on a Dimensions site
-  I need the Guide to mark a room live by who is in it, and to list an occupied room that has no schedule
+  I need the Live view to mark a room on air by who is in it, and to list an occupied room that has no schedule
 
   # A thin smoke test of the live status (stage G3): that the page's client asks the service, and paints its answer on
-  # a scheduled room's mark and in the "Off schedule" lane. Who is told what, the counts, the alerts and the cache are
+  # a scheduled room's mark and in the "On air without a schedule" lane. Who is told what, the counts, the alerts and the cache are
   # PHPUnit's (tests/external/get_guide_live_test.php, tests/local/calendar/live_test.php); the poller and the merge of
   # a fact with the clock are Jest's (js/esm/tests/calendar/live.test.ts). The rooms open around the moment the
   # scenario runs, because the Guide asks only about today. Presence rows are written by a step: mod_jitsi writes them
@@ -27,7 +27,7 @@ Feature: The calendar's Guide shows which rooms are live today
       | jitsi    | Open lounge    | LIVE1  | 0                 | 0                 |
 
   @javascript
-  Scenario: A scheduled room with somebody in it is live, and an occupied room with no schedule is off schedule
+  Scenario: A scheduled room with somebody in it is on air, and an occupied room with no schedule is on air without a schedule
     Given somebody is present in the Jitsi room "Morning studio"
     And somebody is present in the Jitsi room "Open lounge"
     And I log in as "student1"

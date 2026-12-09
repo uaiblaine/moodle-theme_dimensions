@@ -43,7 +43,7 @@
 import type {Zone} from './days';
 import type {Placed} from './layout';
 import {KEYS} from './model';
-import type {Added, Category, Course, GuideProps, Item, Key} from './model';
+import type {Added, Category, Course, GuideProps, Item, Key, Lenses, LensHost, LensItem, LensRoom, RoomKind} from './model';
 import {itemKey} from './overlap';
 import {fill} from './strings';
 import type {Strings} from './strings';
@@ -55,8 +55,11 @@ export const GROUP_PARAM = 'group';
 /** The address parameter of the Guide's zoom (local\calendar\page::PARAM_ZOOM), shared with the Trilhas view. */
 export const GUIDE_ZOOM_PARAM = 'zoom';
 
-/** The Guide's rows: one per course, or folded under their category. */
-export type Grouping = 'course' | 'category';
+/** The Guide's rows: one per course, folded under their category, one per host or one per room (the last two a holder's). */
+export type Grouping = 'course' | 'category' | 'host' | 'room';
+
+/** The groupings that read the answer's lenses (local\calendar\page::HOLDER_GROUPS). */
+export const LENS_GROUPINGS: Grouping[] = ['host', 'room'];
 
 /** The Guide's zooms: the hours the scroller's width shows. */
 export type GuideZoom = '3h' | '5h' | '24h';
@@ -151,22 +154,76 @@ export type State = 'ended' | 'now' | 'later';
 /** An item's state with its progress (0 to 1, now only) and the minutes to its start (later, within the hour). */
 export type Moment = {state: State, progress: number, soon: number | null};
 
-/** An item of the day in its row: its minutes in the day, its kind and its lane. */
+/**
+ * An item of the day in its row: its minutes in the day, its kind and its lane; in a host's row, how many other hosts'
+ * rows the same item stands in.
+ */
 export type Slot = {
     entry: Placed,
     from: number,
     to: number,
     kind: 'bar' | 'point' | 'band' | 'room',
     lane: number,
+    shared?: number,
+};
+
+/**
+ * A row's items out of the hours in view: how many end before the first unit in view, how many start after the last,
+ * and the unit the scroller goes to for the nearest of each (NOW_INSET units before its start, so it is not on the edge).
+ */
+export type Outside = {before: number, after: number, back: number | null, ahead: number | null};
+
+/**
+ * What a row holds out of the hours in view (the row's hints, "‹ 2 before" and "1 after ›"). A band is the whole day and
+ * is always in view; a room opened before the hours in view stands after the names ("Open since"), so only a room that
+ * opens after them counts.
+ *
+ * @param {Array} stops The row's items.
+ * @param {number} first The first unit in view.
+ * @param {number} last The last unit in view.
+ * @returns {object}
+ */
+export const outside = (stops: Slot[], first: number, last: number): Outside => {
+    const start = first * UNIT;
+    const end = (last + 1) * UNIT;
+    let before = 0;
+    let after = 0;
+    let back: number | null = null;
+    let ahead: number | null = null;
+    stops.forEach((slot) => {
+        if (slot.kind === 'band') {
+            return;
+        }
+        const ends = slot.kind === 'bar' ? slot.to : slot.from + 1;
+        if (slot.kind !== 'room' && ends <= start) {
+            before++;
+            back = back === null ? slot.from : Math.max(back, slot.from);
+        } else if (slot.from >= end) {
+            after++;
+            ahead = ahead === null ? slot.from : Math.min(ahead, slot.from);
+        }
+    });
+    /**
+     * The unit the scroller goes to, to show an item starting at a minute.
+     *
+     * @param {number|null} minute The minute, or null.
+     * @returns {number|null}
+     */
+    const unitOf = (minute: number | null): number | null =>
+        (minute === null ? null : Math.max(0, Math.floor(minute / UNIT) - NOW_INSET));
+    return {before: before, after: after, back: unitOf(back), ahead: unitOf(ahead)};
 };
 
 /** Where a room's mark is drawn: its left edge in px from the grid's start, and whether it stands after the names. */
 export type RoomMark = {x: number, stuck: boolean};
 
-/** What a row is: a course, the site, a category's own events, or the viewer's own. */
-export type RowKind = 'course' | 'site' | 'category' | 'mine';
+/** What a row is: a course, the site, a category's own events, the viewer's own, a host, a room, or neither. */
+export type RowKind = 'course' | 'site' | 'category' | 'mine' | 'host' | 'nohost' | 'room';
 
-/** One row: its id, kind and name, its items, its lanes and bands, the event course behind it, and its meta. */
+/**
+ * One row: its id, kind and name, its items, its lanes and bands, the event course behind it, and its meta: the keys,
+ * the count, the items of it that clash with another ({@see conflictsOf()}) and a room's kind.
+ */
 export type Row = {
     id: string,
     kind: RowKind,
@@ -177,10 +234,19 @@ export type Row = {
     lanes: number,
     keys: Key[],
     count: number,
+    conflicts?: number,
+    room?: RoomKind,
 };
 
-/** A section of rows: by course one section with no head; by category one per category with its own row as head. */
-export type Section = {id: string, name: string, head: Row | null, rows: Row[]};
+/**
+ * A section of rows: by course, host or room one section with no head; by category one per category with its own row
+ * as head. A foldable section draws a head row (its own, or one named by the section) with the fold; a section folded
+ * at first (by room: "No room") opens on a press.
+ */
+export type Section = {id: string, name: string, head: Row | null, rows: Row[], foldable?: boolean, folded?: boolean};
+
+/** The answer's lenses by id: the items by event id, the hosts by user id, the rooms by key. */
+export type LensIndex = {items: Map<number, LensItem>, hosts: Map<number, LensHost>, rooms: Map<string, LensRoom>};
 
 /** What the rows are built from. */
 export type RowsInput = {
@@ -193,6 +259,8 @@ export type RowsInput = {
     strings: Strings,
     language: string | undefined,
     unit?: number,
+    grouping?: Grouping,
+    lenses?: Lenses,
 };
 
 /**
@@ -203,17 +271,22 @@ export type RowsInput = {
  */
 export const guideOf = (props: GuideProps | undefined): {offered: boolean, nav: GuideNav} => ({
     offered: props?.offered === true,
-    nav: {group: groupingOf(props?.group, defaultGrouping(props?.holder === true)), zoom: guideZoomOf(props?.zoom)},
+    nav: {
+        group: groupingOf(props?.group, defaultGrouping(props?.holder === true), props?.holder === true),
+        zoom: guideZoomOf(props?.zoom),
+    },
 });
 
 /**
  * What the Guide says above its grid about the added courses: nothing unless the answer was cut; then how many of how
- * many, in the reader's numbers, and whether "Load all" is offered (not yet pressed, and the total within GUIDE_ALL).
+ * many, in the reader's numbers ("today" when the day is today), and whether "Load all" is offered (not yet pressed, and
+ * the total within GUIDE_ALL).
  *
  * @param {object|undefined} added The answer's added courses.
  * @param {boolean} all Whether "Load all" was pressed.
  * @param {object} strings The page's strings.
  * @param {string|undefined} language The page's language.
+ * @param {boolean} today Whether the day shown is today.
  * @returns {object|null} The line and whether the button shows, or null.
  */
 export const addedNote = (
@@ -221,13 +294,15 @@ export const addedNote = (
     all: boolean,
     strings: Strings,
     language: string | undefined,
+    today: boolean = false,
 ): {text: string, more: boolean} | null => {
     if (!added || !added.cut) {
         return null;
     }
     const number = new Intl.NumberFormat(language);
     return {
-        text: fill(strings.calendar_guideshowing, {shown: number.format(added.shown), total: number.format(added.total)}),
+        text: fill(today ? strings.calendar_guideshowingtoday : strings.calendar_guideshowing,
+            {shown: number.format(added.shown), total: number.format(added.total)}),
         more: !all && added.total <= GUIDE_ALL,
     };
 };
@@ -242,14 +317,32 @@ export const addedNote = (
 export const defaultGrouping = (holder: boolean): Grouping => (holder ? 'category' : 'course');
 
 /**
- * The grouping a value names: exactly `category` or `course`, else the reader's default.
+ * The grouping a value names: exactly `category` or `course`, `host` or `room` for a holder of the Guide's capability,
+ * else the reader's default (local\calendar\page::group_from_request()).
  *
  * @param {*} value The value.
  * @param {string} fallback The reader's default ({@see defaultGrouping()}).
+ * @param {boolean} holder Whether the reader holds the Guide's capability.
  * @returns {string}
  */
-export const groupingOf = (value: unknown, fallback: Grouping = 'course'): Grouping =>
-    (value === 'category' || value === 'course' ? value : fallback);
+export const groupingOf = (value: unknown, fallback: Grouping = 'course', holder: boolean = false): Grouping => {
+    if (value === 'category' || value === 'course') {
+        return value;
+    }
+    return holder && (value === 'host' || value === 'room') ? value : fallback;
+};
+
+/**
+ * The grouping the Guide draws: the one asked, except Host or Room over an answer without lenses (not a holder's, or
+ * not the Guide's), which draws the reader's default.
+ *
+ * @param {string} group The grouping asked.
+ * @param {object|undefined} lenses The answer's lenses.
+ * @param {string} fallback The reader's default ({@see defaultGrouping()}).
+ * @returns {string}
+ */
+export const drawnGrouping = (group: Grouping, lenses: Lenses | undefined, fallback: Grouping): Grouping =>
+    (LENS_GROUPINGS.includes(group) && !lenses ? fallback : group);
 
 /**
  * The zoom a value names: exactly `3h` or `24h`, else five hours.
@@ -264,11 +357,12 @@ export const guideZoomOf = (value: unknown): GuideZoom => (value === '3h' || val
  *
  * @param {string} href The address.
  * @param {string} fallback The reader's default rows ({@see defaultGrouping()}).
+ * @param {boolean} holder Whether the reader holds the Guide's capability.
  * @returns {object}
  */
-export const readGuide = (href: string, fallback: Grouping = 'course'): GuideNav => {
+export const readGuide = (href: string, fallback: Grouping = 'course', holder: boolean = false): GuideNav => {
     const params = new URL(href, window.location.href).searchParams;
-    return {group: groupingOf(params.get(GROUP_PARAM), fallback), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM))};
+    return {group: groupingOf(params.get(GROUP_PARAM), fallback, holder), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM))};
 };
 
 /**
@@ -712,6 +806,110 @@ export const ordered = (rows: Row[], now: number, language: string | undefined):
 });
 
 /**
+ * The answer's lenses by id, or null without lenses.
+ *
+ * @param {object|undefined} lenses The answer's lenses.
+ * @returns {object|null}
+ */
+export const lensIndex = (lenses: Lenses | undefined): LensIndex | null => (lenses ? {
+    items: new Map(lenses.items.map((one) => [one.id, one])),
+    hosts: new Map(lenses.hosts.map((one) => [one.id, one])),
+    rooms: new Map(lenses.rooms.map((one) => [one.key, one])),
+} : null);
+
+/**
+ * The events an item clashes with: a core event's lens conflicts, none for anything else.
+ *
+ * @param {object} item The item.
+ * @param {object|null} index The lenses by id ({@see lensIndex()}).
+ * @returns {Array} Event ids.
+ */
+export const conflictsOf = (item: Item, index: LensIndex | null): number[] =>
+    (index && item.source === 'core' ? index.items.get(item.id)?.conflicts ?? [] : []);
+
+/**
+ * The hosts a lens counts for its conflicts (local\calendar\lenses): the one its provider named, or the course's only
+ * contact; co-teachers count for none.
+ *
+ * @param {object} lens The lens.
+ * @returns {Array} User ids.
+ */
+const countedHosts = (lens: LensItem): number[] => (lens.named || lens.hosts.length === 1 ? lens.hosts : []);
+
+/**
+ * The popover's lines about the sessions an item clashes with: each by name with the room it shares, or else the host,
+ * in the answer's order. None outside a holder's Guide answer.
+ *
+ * @param {object} item The item.
+ * @param {object|undefined} lenses The answer's lenses.
+ * @param {Array} events The answer's items.
+ * @param {object} strings The page's strings.
+ * @returns {Array} Plain lines.
+ */
+export const clashesOf = (item: Item, lenses: Lenses | undefined, events: Item[], strings: Strings): string[] => {
+    const index = lensIndex(lenses);
+    const lens = index && item.source === 'core' ? index.items.get(item.id) : undefined;
+    if (!index || !lens || !lens.conflicts.length) {
+        return [];
+    }
+    const others = new Set(lens.conflicts);
+    return events.filter((one) => one.source === 'core' && others.has(one.id)).map((one) => {
+        const other = index.items.get(one.id);
+        const room = other ? lens.rooms.find((key) => other.rooms.includes(key)) : undefined;
+        if (room !== undefined) {
+            return fill(strings.calendar_guideclashroom, {name: one.name, room: index.rooms.get(room)?.label ?? ''});
+        }
+        const theirs = other ? countedHosts(other) : [];
+        const host = countedHosts(lens).find((id) => theirs.includes(id));
+        return fill(strings.calendar_guideclashhost, {
+            name: one.name,
+            host: host === undefined ? '' : index.hosts.get(host)?.name ?? '',
+        });
+    });
+};
+
+/** A row an item stands in: its id, kind, the course or category it names, and a host's or a room's own name. */
+type Place = {id: string, kind: RowKind, ref: number, name?: string, shared?: number, room?: RoomKind};
+
+/**
+ * The rows an item stands in. By host: one per host of its lens, each telling how many other hosts share it, or "No
+ * host"; by room: one per room of its lens, or the course's row as by course under "No room" ({@see sectionsOf()});
+ * otherwise its one row ({@see rowOf()}). An item without a lens (not a core event of a course the viewer holds the
+ * Guide in) is in "No host" and in no room.
+ *
+ * @param {object} item The item.
+ * @param {object} input What the rows are built from.
+ * @param {object|null} index The lenses by id.
+ * @returns {Array}
+ */
+const placesOf = (item: Item, input: RowsInput, index: LensIndex | null): Place[] => {
+    const lens = index && item.source === 'core' ? index.items.get(item.id) : undefined;
+    if (index && input.grouping === 'host') {
+        const hosts = (lens?.hosts ?? []).filter((id) => index.hosts.has(id));
+        if (!hosts.length) {
+            return [{id: 'nohost', kind: 'nohost', ref: 0, name: input.strings.calendar_guidenohost}];
+        }
+        return hosts.map((id) => ({
+            id: `host:${id}`,
+            kind: 'host',
+            ref: id,
+            name: index.hosts.get(id)?.name ?? '',
+            shared: hosts.length - 1,
+        }));
+    }
+    if (index && input.grouping === 'room') {
+        const rooms = (lens?.rooms ?? []).filter((key) => index.rooms.has(key));
+        if (rooms.length) {
+            return rooms.map((key) => {
+                const room = index.rooms.get(key) as LensRoom;
+                return {id: `room:${key}`, kind: 'room', ref: 0, name: room.label, room: room.kind};
+            });
+        }
+    }
+    return [rowOf(item, input.courses)];
+};
+
+/**
  * A row's name.
  *
  * @param {string} kind The row's kind.
@@ -742,9 +940,11 @@ const nameOf = (kind: RowKind, ref: number, input: RowsInput): string => {
  */
 export const rowsOf = (input: RowsInput): Row[] => {
     const rows = new Map<string, {
-        kind: RowKind, ref: number, timed: Slot[], rooms: Slot[], bands: Slot[], ground: Slot | null,
+        kind: RowKind, ref: number, name?: string, room?: RoomKind, timed: Slot[], rooms: Slot[], bands: Slot[],
+        ground: Slot | null,
     }>();
     const windows = quizWindows(input.placed, input.iso, input.zone);
+    const index = lensIndex(input.lenses);
     input.placed.forEach((given) => {
         const toclose = windows.get(itemKey(given.item));
         const entry = toclose === undefined ? given : {...given, item: {...given.item, timeduration: toclose}};
@@ -752,26 +952,29 @@ export const rowsOf = (input: RowsInput): Row[] => {
         if (span === null) {
             return;
         }
-        const at = rowOf(entry.item, input.courses);
-        const row = rows.get(at.id) || {kind: at.kind, ref: at.ref, timed: [], rooms: [], bands: [], ground: null};
-        rows.set(at.id, row);
         const whole = entry.item.timeduration > 0 && span.from === 0 && span.to === DAY_MINUTES;
-        const slot: Slot = {
-            entry: entry,
-            from: span.from,
-            to: span.to,
-            kind: entry.item.timeduration <= 0 ? 'point' : 'bar',
-            lane: 0,
-        };
-        if (isRoom(entry.item)) {
-            row.rooms.push({...slot, kind: 'room'});
-        } else if (whole && entry.item.source === 'course' && row.ground === null) {
-            row.ground = {...slot, kind: 'band'};
-        } else if (whole) {
-            row.bands.push({...slot, kind: 'band', lane: row.bands.length});
-        } else {
-            row.timed.push(slot);
-        }
+        placesOf(entry.item, input, index).forEach((at) => {
+            const row = rows.get(at.id)
+                || {kind: at.kind, ref: at.ref, name: at.name, room: at.room, timed: [], rooms: [], bands: [], ground: null};
+            rows.set(at.id, row);
+            const slot: Slot = {
+                entry: entry,
+                from: span.from,
+                to: span.to,
+                kind: entry.item.timeduration <= 0 ? 'point' : 'bar',
+                lane: 0,
+                ...(at.shared ? {shared: at.shared} : {}),
+            };
+            if (isRoom(entry.item)) {
+                row.rooms.push({...slot, kind: 'room'});
+            } else if (whole && entry.item.source === 'course' && row.ground === null) {
+                row.ground = {...slot, kind: 'band'};
+            } else if (whole) {
+                row.bands.push({...slot, kind: 'band', lane: row.bands.length});
+            } else {
+                row.timed.push(slot);
+            }
+        });
     });
     return [...rows.entries()].map(([id, row]) => {
         const laid = lanesOf(row.timed, input.unit ?? 0);
@@ -779,25 +982,30 @@ export const rowsOf = (input: RowsInput): Row[] => {
         const timed = row.timed.length ? laid.slots.map((slot) => ({...slot, lane: slot.lane + shift})) : [];
         const items = [...row.rooms, ...row.timed, ...row.bands, ...(row.ground ? [row.ground] : [])]
             .map((slot) => slot.entry.item);
+        const clashing = index ? items.filter((item) => conflictsOf(item, index).length > 0).length : 0;
         return {
             id: id,
             kind: row.kind,
-            name: nameOf(row.kind, row.ref, input),
+            name: row.name ?? nameOf(row.kind, row.ref, input),
             slots: [...row.rooms, ...timed],
             bands: row.bands,
             ground: row.ground,
             lanes: row.timed.length ? laid.lanes + shift : Math.max(1, shift),
             keys: KEYS.filter((key) => items.some((item) => item.key === key)),
             count: items.length,
+            ...(clashing > 0 ? {conflicts: clashing} : {}),
+            ...(row.room ? {room: row.room} : {}),
         };
     });
 };
 
 /**
- * The day's sections. By course, one section with no head holding every row in order. By category, one section per
- * category of the rows' courses (and of the category events), its own events as its head row and its courses' rows under
- * it, in order; the sections ordered by their first row; the site's and the viewer's rows in a last section "Site and
- * mine". A category the answer does not name keeps its id and an empty name.
+ * The day's sections. By course, one section with no head holding every row in order. By host, one section: the hosts'
+ * rows in order, then "No host" (and any row of another kind) last. By room, the rooms' rows in order, then a section
+ * "No room", folded at first, holding the rest by course. By category, one foldable section per category of the rows'
+ * courses (and of the category events), its own events as its head row and its courses' rows under it, in order; the
+ * sections ordered by their first row; the site's and the viewer's rows in a last section "Site and mine". A category
+ * the answer does not name keeps its id and an empty name.
  *
  * @param {Array} rows The rows (rowsOf()).
  * @param {string} grouping The grouping.
@@ -807,6 +1015,30 @@ export const rowsOf = (input: RowsInput): Row[] => {
 export const sectionsOf = (rows: Row[], grouping: Grouping, input: RowsInput): Section[] => {
     if (grouping === 'course') {
         return rows.length ? [{id: '', name: '', head: null, rows: ordered(rows, input.now, input.language)}] : [];
+    }
+    if (grouping === 'host') {
+        const hosts = ordered(rows.filter((row) => row.kind === 'host'), input.now, input.language);
+        const nohost = rows.filter((row) => row.kind !== 'host');
+        return rows.length ? [{id: '', name: '', head: null, rows: [...hosts, ...nohost]}] : [];
+    }
+    if (grouping === 'room') {
+        const sections: Section[] = [];
+        const taken = rows.filter((row) => row.kind === 'room');
+        const free = rows.filter((row) => row.kind !== 'room');
+        if (taken.length) {
+            sections.push({id: '', name: '', head: null, rows: ordered(taken, input.now, input.language)});
+        }
+        if (free.length) {
+            sections.push({
+                id: 'noroom',
+                name: input.strings.calendar_guidenoroom,
+                head: null,
+                rows: ordered(free, input.now, input.language),
+                foldable: true,
+                folded: true,
+            });
+        }
+        return sections;
     }
     const byCategory = new Map<number, {head: Row | null, rows: Row[]}>();
     const rest: Row[] = [];
@@ -836,6 +1068,7 @@ export const sectionsOf = (rows: Row[], grouping: Grouping, input: RowsInput): S
         name: input.categories.get(id)?.name ?? '',
         head: section.head,
         rows: ordered(section.rows, input.now, input.language),
+        foldable: true,
     }));
     /**
      * A section's first row, its head counted, for the sections' order.
@@ -856,6 +1089,7 @@ export const sectionsOf = (rows: Row[], grouping: Grouping, input: RowsInput): S
             name: input.strings.calendar_guidesiteandmine,
             head: null,
             rows: ordered(rest, input.now, input.language),
+            foldable: true,
         });
     }
     return sections;

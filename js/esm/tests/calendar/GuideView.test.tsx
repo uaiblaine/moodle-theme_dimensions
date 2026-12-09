@@ -26,7 +26,7 @@ import {fetchOne} from '@moodle/lms/core/ajax';
 import Calendar from '../../src/calendar/Calendar';
 import {forget} from '../../src/calendar/description';
 import {forgetRooms} from '../../src/calendar/room';
-import type {Course, Item, Props} from '../../src/calendar/model';
+import type {Course, Item, Lenses, Props} from '../../src/calendar/model';
 import {STRINGS, answer, at, item, props} from './fixture';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
@@ -147,6 +147,22 @@ const bar = (page: HTMLElement, id: number): HTMLElement =>
     page.querySelector(`.dim-cal__guideitem[data-id="${id}"]`) as HTMLElement;
 
 describe('the switch', () => {
+    it('names the Guide\'s view "Live", after a video camera hidden from assistive technology', async() => {
+        const page = await mount(props([], {guide: {offered: true, group: '', zoom: ''}}));
+        const buttons = Array.from(page.querySelectorAll<HTMLElement>('[data-region="dim-cal-views"] button'));
+        expect(buttons.map((button) => button.textContent)).toEqual(['Month', 'Week', STRINGS.calendar_viewguide]);
+        expect(STRINGS.calendar_viewguide).toBe('Live');
+        const live = page.querySelector('[data-action="dim-cal-view-guide"]') as HTMLElement;
+        expect(live.getAttribute('aria-label')).toBeNull();
+        const icon = live.querySelector('i');
+        expect(icon?.classList.contains('fa-video')).toBe(true);
+        expect(icon?.getAttribute('aria-hidden')).toBe('true');
+        expect(page.querySelector('[data-action="dim-cal-view-month"] i')?.classList.contains('fa-calendar')).toBe(true);
+        // The view's name is never the state's: an item on air reads "On air".
+        expect(STRINGS.calendar_guidelive).toBe('On air');
+        expect(STRINGS.calendar_guidelegendlive).toBe('On air, confirmed by the service');
+    });
+
     it('offers the Guide only where the page does, and a view=guide without it is the month', async() => {
         const page = await mount(props([], {view: 'guide', day: DAY}));
         expect(page.querySelector('[data-action="dim-cal-view-guide"]')).toBeNull();
@@ -193,10 +209,32 @@ describe('the rows', () => {
         expect(page.querySelector('[data-region="dim-cal-guidegrid"]')?.getAttribute('role')).toBe('grid');
     });
 
-    it('says when the day holds nothing', async() => {
+    it('says when the day holds nothing, and what the view shows, with no action while no filter is on', async() => {
         const page = await mount(guided([]));
-        expect(page.querySelector('[data-region="dim-cal-guideempty"]')?.textContent).toBe(STRINGS.calendar_guideempty);
+        const empty = page.querySelector('[data-region="dim-cal-guideempty"]') as HTMLElement;
+        expect(empty.querySelector('.dim-cal__guideemptytitle')?.textContent).toBe('Nothing live on Tuesday, November 17');
+        expect(empty.querySelector('.dim-cal__guideemptytext')?.textContent).toBe(STRINGS.calendar_guideemptytext);
+        expect(empty.querySelector('.dim-cal__guideemptyicon')?.getAttribute('aria-hidden')).toBe('true');
+        expect(empty.querySelector('button')).toBeNull();
         expect(page.querySelector('[data-region="dim-cal-guidegrid"]')).toBeNull();
+    });
+
+    it('offers to clear the filters on an empty day while one is on, and clearing takes them off', async() => {
+        const page = await mount(guided([], {state: {
+            off: [], categoryid: 0, recursive: true, model: [], modality: [], city: 'Recife', actiononly: false,
+            colour: 'key',
+        }}));
+        const empty = page.querySelector('[data-region="dim-cal-guideempty"]') as HTMLElement;
+        expect(empty.querySelector('.dim-cal__guideemptytext')?.textContent)
+            .toBe(`${STRINGS.calendar_guideemptytext} ${STRINGS.calendar_guideemptyfiltered}`);
+        const clear = empty.querySelector('[data-action="dim-cal-guideclear"]') as HTMLElement;
+        expect(clear.textContent).toBe(STRINGS.calendar_guideemptyclear);
+        expect(page.querySelector('[data-chip="city"]')).not.toBeNull();
+        await act(async() => {
+            fireEvent.click(clear);
+        });
+        expect(page.querySelector('[data-chip="city"]')).toBeNull();
+        expect(page.querySelector('[data-action="dim-cal-guideclear"]')).toBeNull();
     });
 
     it('opens the popover on a press, and a modified press is left to the link', async() => {
@@ -276,6 +314,21 @@ describe('the controls', () => {
         });
         expect(fold.getAttribute('aria-expanded')).toBe('false');
         expect(bar(page, 2)).toBeNull();
+        // Every section folded keeps the grid and its folds, never the empty day's sentence.
+        const folds = [...page.querySelectorAll<HTMLElement>('[data-action="dim-cal-guidefold"]')];
+        for (const one of folds.filter((each) => each.getAttribute('aria-expanded') === 'true')) {
+            await act(async() => {
+                fireEvent.click(one);
+            });
+        }
+        expect(folds.map((one) => one.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
+        expect(page.querySelector('[data-region="dim-cal-guideempty"]')).toBeNull();
+        const again = page.querySelector('[data-action="dim-cal-guidefold"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(again);
+        });
+        expect(again.getAttribute('aria-expanded')).toBe('true');
+        expect(bar(page, 2)).not.toBeNull();
     });
 
     it('closes the menu on Escape, the focus back on its button, the grouping kept', async() => {
@@ -323,27 +376,145 @@ describe('the controls', () => {
     });
 });
 
+describe('the hints at a row\'s edges', () => {
+    /** The scroll positions jsdom does not keep, per element. */
+    const lefts = new WeakMap<Element, number>();
+
+    /**
+     * A unit's width as the Guide drew it.
+     *
+     * @param {object} element An element inside the Guide.
+     * @returns {number}
+     */
+    const unitOf = (element: HTMLElement): number => {
+        const guide = element.closest('[data-region="dim-cal-guide"]') as HTMLElement | null;
+        return guide ? parseFloat(guide.style.getPropertyValue('--dim-cal-trail-day')) : 0;
+    };
+
+    beforeEach(() => {
+        // The scroller shows sixteen quarter-hours (four hours) beside its 300px column, and holds the day's 96.
+        Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+            configurable: true,
+            get() {
+                return lefts.get(this) || 0;
+            },
+            set(value: number) {
+                lefts.set(this, value);
+            },
+        });
+        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+            configurable: true,
+            get() {
+                return this.dataset.region === 'dim-cal-trailscroll' ? 300 + 96 * unitOf(this) : 0;
+            },
+        });
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+            configurable: true,
+            get() {
+                return this.dataset.region === 'dim-cal-trailscroll' ? 300 + 16 * unitOf(this) : 0;
+            },
+        });
+        HTMLElement.prototype.scrollTo = jest.fn(function(this: HTMLElement, options?: ScrollToOptions | number) {
+            const left = typeof options === 'object' ? Number(options.left) : 0;
+            this.scrollLeft = Math.max(0, Math.min(left, this.scrollWidth - this.clientWidth));
+        }) as unknown as typeof HTMLElement.prototype.scrollTo;
+    });
+
+    afterEach(() => {
+        ['scrollLeft', 'scrollWidth', 'clientWidth', 'scrollTo'].forEach((name) => {
+            delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+        });
+    });
+
+    /**
+     * The hints of a row.
+     *
+     * @param {object} page The page.
+     * @param {string} id The row.
+     * @returns {Array} Each hint's text and accessible name.
+     */
+    const hintsOf = (page: HTMLElement, id: string): string[][] =>
+        Array.from(page.querySelectorAll(`[data-row="${id}"] [data-action="dim-cal-guidehint"]`))
+            .map((one) => [one.textContent || '', one.getAttribute('aria-label') || '']);
+
+    it('counts a row\'s items before and after the hours in view, and a press goes to the nearest', async() => {
+        const page = await mount(guided());
+        const scroller = page.querySelector('[data-region="dim-cal-trailscroll"]') as HTMLElement;
+        const unit = unitOf(scroller);
+        expect(unit).toBeGreaterThan(0);
+        // Opened at 09:30 (now, 10:00, less half an hour): 08:00 is before, 15:00 after, 13:00 in view.
+        expect(Math.abs(scroller.scrollLeft - 38 * unit)).toBeLessThan(1);
+        expect(hintsOf(page, 'course:11')).toEqual([
+            ['1 before', '1 earlier in Fundamentos: show the nearest'],
+            ['1 after', '1 later in Fundamentos: show the nearest'],
+        ]);
+        // The control: a row whose items are all in view has no hint.
+        expect(page.querySelector('[data-row="site"] [data-region="dim-cal-guidehints"]')).toBeNull();
+        const after = page.querySelector('[data-row="course:11"] [data-hint="after"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(after);
+        });
+        // 15:00 less the half hour of inset: unit 58, put at the start of the view as far as the day's end allows.
+        expect(Math.abs(scroller.scrollLeft - Math.min(58, 80) * unit)).toBeLessThan(1);
+        await act(async() => {
+            fireEvent.scroll(scroller);
+        });
+        expect(hintsOf(page, 'course:11')).toEqual([['2 before', '2 earlier in Fundamentos: show the nearest']]);
+        const before = page.querySelector('[data-row="course:11"] [data-hint="before"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.click(before);
+        });
+        // The nearest before is 09:00 (the live lesson ends at 11:00, before 14:30): unit 34.
+        expect(Math.abs(scroller.scrollLeft - 34 * unit)).toBeLessThan(1);
+    });
+
+    it('draws no hint while the whole day is in view', async() => {
+        ['scrollWidth', 'clientWidth'].forEach((name) => {
+            delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
+        });
+        const page = await mount(guided());
+        expect(page.querySelector('[data-region="dim-cal-guidehints"]')).toBeNull();
+    });
+});
+
 describe('the legend and the rooms', () => {
     it('draws the legend under the grid, and none on an empty day', async() => {
         const page = await mount(guided());
         const legend = page.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        // The card's footer: under what scrolls, so it is always in view, and joined to the card.
+        expect(legend.parentElement?.classList.contains('dim-cal__trailfoot')).toBe(true);
+        expect(legend.closest('[data-region="dim-cal-trailscroll"]')).toBeNull();
+        expect(page.querySelector('.dim-cal__trailcard')?.classList.contains('dim-cal__trailcard--footed')).toBe(true);
         expect(legend.getAttribute('aria-label')).toBe(STRINGS.calendar_guidelegend);
+        // Under the default colouring the legend opens with the four event types, each with its type's swatch.
         expect([...legend.querySelectorAll('li')].map((one) => one.textContent)).toEqual([
+            STRINGS.calendar_kind_videoconference,
+            STRINGS.calendar_kind_assessment,
+            STRINGS.calendar_kind_presence,
+            STRINGS.calendar_kind_other,
             STRINGS.calendar_guidelegendbar,
             STRINGS.calendar_guidelegendroom,
-            STRINGS.calendar_guidelegendstuck,
             STRINGS.calendar_guidelegenddeadline,
             STRINGS.calendar_guidelegendnow,
             STRINGS.calendar_guidelegendlive,
         ]);
-        expect(legend.querySelector('.dim-cal__guidelegendmark--stuck')).not.toBeNull();
+        // The open room that opened before the hours in view says so on its own mark ("Open since"), not in the legend.
+        expect(legend.querySelector('.dim-cal__guidelegendmark--stuck')).toBeNull();
         expect(legend.querySelector('.dim-cal__guidelegendmark--alert')).toBeNull();
         document.body.replaceChildren();
         // A holder of the Guide's capability is also told what the alert's mark means.
         const held = await mount(guided(ITEMS, {guide: {offered: true, group: '', zoom: '', holder: true}}));
         const heldlegend = held.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        expect(heldlegend.querySelector('.dim-cal__guidelegendmark--kind.dim-cal-kind--presence')).not.toBeNull();
         expect(heldlegend.querySelector('.dim-cal__guidelegendmark--alert')).not.toBeNull();
         expect(heldlegend.textContent).toContain(STRINGS.calendar_guidelegendalert);
+        document.body.replaceChildren();
+        // Coloured by origin, the items wear their keys' colours and the legend names no type.
+        const given = guided();
+        const byorigin = await mount({...given, state: {...given.state, colour: 'origin'}});
+        const originlegend = byorigin.querySelector('[data-region="dim-cal-guidelegend"]') as HTMLElement;
+        expect(originlegend.querySelector('.dim-cal__guidelegendmark--kind')).toBeNull();
+        expect(originlegend.querySelectorAll('li')).toHaveLength(5);
         document.body.replaceChildren();
         const empty = await mount(guided([]));
         expect(empty.querySelector('[data-region="dim-cal-guidelegend"]')).toBeNull();
@@ -355,6 +526,7 @@ describe('the legend and the rooms', () => {
         expect(mark.classList.contains('dim-cal__guideitem--room')).toBe(true);
         expect(mark.dataset.state).toBe('now');
         expect(mark.dataset.stuck).toBe('false');
+        expect(mark.querySelector('.dim-cal__guideroomsince')).toBeNull();
         expect(mark.style.getPropertyValue('--dim-cal-guide-lane-at')).toBe('0');
         expect(mark.style.getPropertyValue('--dim-cal-guide-x')).toMatch(/^-?\d+(\.\d)?px$/);
         const opened = new Intl.DateTimeFormat('en', {hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})
@@ -520,7 +692,7 @@ describe('the added courses', () => {
     it('says how many of how many and asks for everything on "Load all", once, the address unchanged', async() => {
         const page = await mount(holding({total: 240, shown: 100, cut: true}));
         const note = page.querySelector('[data-region="dim-cal-guidenote"]') as HTMLElement;
-        expect(note.textContent).toContain('Showing 100 of 240 courses with events this day.');
+        expect(note.textContent).toContain('Showing 100 of 240 courses with events today.');
         const button = page.querySelector('[data-action="dim-cal-guideloadall"]') as HTMLButtonElement;
         expect(button.textContent).toBe(STRINGS.calendar_guideloadall);
         expect(button.className).toBe('btn btn-link dim-cal__guideloadall');
@@ -584,5 +756,109 @@ describe('the added courses', () => {
             fireEvent.click(items[0]);
         });
         expect(new URL(window.location.href).searchParams.get('group')).toBe('course');
+    });
+});
+
+describe('the lenses', () => {
+    /** A holder's lenses: Ana hosts 1 and 2, named, which clash; 3 has two contacts; the site's 4 has no lens. */
+    const LENSES: Lenses = {
+        hosts: [{id: 7, name: 'Ana One'}, {id: 8, name: 'Bea Two'}],
+        rooms: [],
+        items: [
+            {id: 1, hosts: [7], named: true, rooms: [], conflicts: [2]},
+            {id: 2, hosts: [7], named: true, rooms: [], conflicts: [1]},
+            {id: 3, hosts: [7, 8], named: false, rooms: [], conflicts: []},
+        ],
+    };
+
+    /**
+     * The Guide's props with a grouping, for a holder or not, with or without the lenses.
+     *
+     * @param {string} group The grouping in the props.
+     * @param {boolean} holder Whether the reader holds the Guide's capability.
+     * @param {boolean} lensed Whether the answer carries the lenses.
+     * @returns {object}
+     */
+    const grouped = (group: string, holder: boolean, lensed: boolean): Props => {
+        const given = guided(ITEMS, {guide: {offered: true, group: group, zoom: '', holder: holder}});
+        return lensed ? {...given, answer: {...given.answer, lenses: LENSES}} : given;
+    };
+
+    /**
+     * The groupings the menu offers.
+     *
+     * @param {object} page The page.
+     * @returns {Promise} The groupings' data-group values.
+     */
+    const offered = async(page: HTMLElement): Promise<Array<string | undefined>> => {
+        await act(async() => {
+            fireEvent.click(page.querySelector('[data-action="dim-cal-guidegroup"]') as HTMLElement);
+        });
+        return [...page.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].map((one) => one.dataset.group);
+    };
+
+    it('groups a holder\'s day by host: a row per host, the shared item marked, conflicts on both bars', async() => {
+        const page = await mount(grouped('host', true, true));
+        const rows = [...page.querySelectorAll<HTMLElement>('[data-region="dim-cal-guiderow"]')].map((one) => one.dataset.row);
+        expect(rows).toEqual(['host:7', 'host:8', 'nohost']);
+        expect(page.querySelector('.dim-cal__guidetriggervalue')?.textContent).toBe(STRINGS.calendar_guidegrouphost);
+        [1, 2].forEach((id) => {
+            expect(bar(page, id).classList.contains('dim-cal__guideitem--conflict')).toBe(true);
+            expect(bar(page, id).querySelector('.dim-cal__guideconflictmark')).not.toBeNull();
+            expect(bar(page, id).getAttribute('aria-label')).toContain(STRINGS.calendar_guideconflicts_one);
+        });
+        expect(bar(page, 4).classList.contains('dim-cal__guideitem--conflict')).toBe(false);
+        const shared = page.querySelector('[data-row="host:8"] .dim-cal__guideitem[data-id="3"]') as HTMLElement;
+        expect(shared.querySelector('.dim-cal__guidesharedmark')).not.toBeNull();
+        expect(shared.getAttribute('aria-label')).toContain(STRINGS.calendar_guideshared_one);
+        expect(page.querySelector('[data-row="host:7"] .dim-cal__guiderowmeta')?.textContent)
+            .toContain('2 conflicts');
+        expect(page.querySelector('[data-region="dim-cal-guidelegend"]')?.textContent)
+            .toContain(STRINGS.calendar_guidelegendconflict);
+        expect(await offered(page)).toEqual(['course', 'category', 'host', 'room']);
+    });
+
+    it('lists the clashing sessions in the popover, with what they share', async() => {
+        const page = await mount(grouped('', true, true));
+        await act(async() => {
+            fireEvent.click(bar(page, 1));
+        });
+        const clashes = await waitFor(() => page.querySelector('[data-region="dim-cal-clashes"]') as HTMLElement);
+        expect(clashes.textContent).toContain(STRINGS.calendar_guideclashes);
+        expect(clashes.textContent).toContain('Aula ao vivo: same host, Ana One');
+    });
+
+    it('reads a non-holder\'s group=host as the course rows, with no lens drawn', async() => {
+        const page = await mount(grouped('host', false, false));
+        expect(page.querySelector('.dim-cal__guidetriggervalue')?.textContent).toBe(STRINGS.calendar_guidegroupcourse);
+        expect(page.querySelector('[data-row="nohost"]')).toBeNull();
+        expect(page.querySelector('.dim-cal__guideitem--conflict')).toBeNull();
+        expect(await offered(page)).toEqual(['course', 'category']);
+    });
+
+    it('draws a holder\'s default over an answer without lenses', async() => {
+        const page = await mount(grouped('host', true, false));
+        expect(page.querySelector('.dim-cal__guidetriggervalue')?.textContent).toBe(STRINGS.calendar_guidegroupcategory);
+        expect(page.querySelector('[data-row="host:7"]')).toBeNull();
+        expect(await offered(page)).toEqual(['course', 'category']);
+    });
+
+    it('folds "No room" at first by room, and opens it on a press', async() => {
+        const lenses: Lenses = {...LENSES, rooms: [{key: 'place-abc', label: 'Lab 4', kind: 'place'}], items: [
+            {id: 2, hosts: [], named: false, rooms: ['place-abc'], conflicts: []},
+        ]};
+        const given = grouped('room', true, false);
+        const page = await mount({...given, answer: {...given.answer, lenses: lenses}});
+        expect(page.querySelector('[data-row="room:place-abc"] .dim-cal__guiderowname')?.textContent).toBe('Lab 4');
+        expect(page.querySelector('[data-row="room:place-abc"] .dim-cal__guiderowmeta')?.textContent)
+            .toContain(STRINGS.calendar_guideroomkindplace);
+        expect(bar(page, 1)).toBeNull();
+        const fold = page.querySelector('[data-action="dim-cal-guidefold"]') as HTMLElement;
+        expect(fold.getAttribute('aria-expanded')).toBe('false');
+        await act(async() => {
+            fireEvent.click(fold);
+        });
+        expect(fold.getAttribute('aria-expanded')).toBe('true');
+        expect(bar(page, 1)).not.toBeNull();
     });
 });

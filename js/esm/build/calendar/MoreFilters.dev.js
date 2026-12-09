@@ -21,6 +21,16 @@ import { keptAfter, narrows, shownOn } from "./model";
 import { usePopover } from "./popover";
 import { fill } from "./strings";
 const filterCount = /* @__PURE__ */ __name((state, options) => (narrows(state.model, options.model) ? 1 : 0) + (narrows(state.modality, options.modality) ? 1 : 0) + (state.city !== "" ? 1 : 0) + (state.actiononly ? 1 : 0), "filterCount");
+const colourLabel = /* @__PURE__ */ __name((strings, colour) => {
+  switch (colour) {
+    case "origin":
+      return strings.calendar_colourbyorigin;
+    case "category":
+      return strings.calendar_colourbycategory;
+    default:
+      return strings.calendar_colourbykey;
+  }
+}, "colourLabel");
 const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange }) => {
   const popover = usePopover();
   const count = filterCount(state, options);
@@ -34,7 +44,7 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
     return /* @__PURE__ */ jsxDEV("fieldset", { children: [
       /* @__PURE__ */ jsxDEV("legend", { children: legend }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-        lineNumber: 87,
+        lineNumber: 105,
         columnNumber: 17
       }),
       choices.map((option) => {
@@ -57,20 +67,20 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-              lineNumber: 92,
+              lineNumber: 110,
               columnNumber: 29
             }
           ),
           option.label
         ] }, option.value, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-          lineNumber: 91,
+          lineNumber: 109,
           columnNumber: 25
         });
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-      lineNumber: 86,
+      lineNumber: 104,
       columnNumber: 13
     });
   }, "group");
@@ -87,24 +97,24 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-sliders", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-            lineNumber: 121,
+            lineNumber: 139,
             columnNumber: 17
           }),
           strings.calendar_morefilters,
           count ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__badge", children: [
             /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: count }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-              lineNumber: 125,
+              lineNumber: 143,
               columnNumber: 25
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: fill(strings.calendar_filtercount, count) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-              lineNumber: 126,
+              lineNumber: 144,
               columnNumber: 25
             })
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-            lineNumber: 124,
+            lineNumber: 142,
             columnNumber: 21
           }) : null
         ]
@@ -113,7 +123,7 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-        lineNumber: 113,
+        lineNumber: 131,
         columnNumber: 13
       }
     ),
@@ -133,7 +143,7 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
           /* @__PURE__ */ jsxDEV("label", { className: "dim-cal__field", children: [
             /* @__PURE__ */ jsxDEV("span", { children: strings.calendar_city }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-              lineNumber: 142,
+              lineNumber: 160,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV(
@@ -145,12 +155,12 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
                 children: [
                   /* @__PURE__ */ jsxDEV("option", { value: "", children: strings.calendar_cityany }, void 0, false, {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-                    lineNumber: 148,
+                    lineNumber: 166,
                     columnNumber: 25
                   }),
                   cities.map((city) => /* @__PURE__ */ jsxDEV("option", { value: city, children: city }, city, false, {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-                    lineNumber: 149,
+                    lineNumber: 167,
                     columnNumber: 47
                   }))
                 ]
@@ -159,13 +169,13 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
               true,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-                lineNumber: 143,
+                lineNumber: 161,
                 columnNumber: 21
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-            lineNumber: 141,
+            lineNumber: 159,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("label", { className: "dim-cal__check", children: [
@@ -180,23 +190,23 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-                lineNumber: 153,
+                lineNumber: 171,
                 columnNumber: 21
               }
             ),
             strings.calendar_actiononly
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-            lineNumber: 152,
+            lineNumber: 170,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("fieldset", { children: [
             /* @__PURE__ */ jsxDEV("legend", { children: strings.calendar_colourby }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-              lineNumber: 161,
+              lineNumber: 179,
               columnNumber: 21
             }),
-            ["key", "category"].map((colour) => /* @__PURE__ */ jsxDEV("label", { className: "dim-cal__check", children: [
+            ["key", "origin", "category"].map((colour) => /* @__PURE__ */ jsxDEV("label", { className: "dim-cal__check", children: [
               /* @__PURE__ */ jsxDEV(
                 "input",
                 {
@@ -210,19 +220,19 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
                 false,
                 {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-                  lineNumber: 164,
+                  lineNumber: 182,
                   columnNumber: 29
                 }
               ),
-              colour === "key" ? strings.calendar_colourbykey : strings.calendar_colourbycategory
+              colourLabel(strings, colour)
             ] }, colour, true, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-              lineNumber: 163,
+              lineNumber: 181,
               columnNumber: 25
             }))
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-            lineNumber: 160,
+            lineNumber: 178,
             columnNumber: 17
           })
         ]
@@ -231,13 +241,13 @@ const MoreFilters = /* @__PURE__ */ __name(({ strings, state, options, onChange 
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-        lineNumber: 130,
+        lineNumber: 148,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/MoreFilters.tsx",
-    lineNumber: 112,
+    lineNumber: 130,
     columnNumber: 9
   });
 }, "MoreFilters");

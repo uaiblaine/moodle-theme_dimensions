@@ -14,6 +14,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { parse } from "../daterange/calendar";
+import { KINDS } from "./kinds";
 const KEYS = ["site", "category", "course", "group", "user", "activity", "other", "open"];
 const DAY_PARAM = "day";
 const DEFAULT_STATE = {
@@ -24,9 +25,13 @@ const DEFAULT_STATE = {
   modality: [],
   city: "",
   actiononly: false,
-  colour: "key"
+  colour: "key",
+  kindsoff: []
 };
 const keysOn = /* @__PURE__ */ __name((state) => KEYS.filter((key) => !state.off.includes(key)), "keysOn");
+const kindsOn = /* @__PURE__ */ __name((state) => KINDS.filter((kind) => !(state.kindsoff || []).includes(kind)), "kindsOn");
+const asksRange = /* @__PURE__ */ __name((state) => keysOn(state).length > 0 && kindsOn(state).length > 0, "asksRange");
+const colourOf = /* @__PURE__ */ __name((colour) => colour === "category" || colour === "origin" ? colour : "key", "colourOf");
 const sameState = /* @__PURE__ */ __name((a, b) => JSON.stringify(normalise(a)) === JSON.stringify(normalise(b)), "sameState");
 const normalise = /* @__PURE__ */ __name((state) => ({
   off: KEYS.filter((key) => state.off.includes(key)),
@@ -36,7 +41,8 @@ const normalise = /* @__PURE__ */ __name((state) => ({
   modality: [...new Set(state.modality)].sort((a, b) => a - b),
   city: String(state.city || "").trim(),
   actiononly: state.actiononly === true,
-  colour: state.colour === "category" ? "category" : "key"
+  colour: colourOf(state.colour),
+  kindsoff: KINDS.filter((kind) => (state.kindsoff || []).includes(kind))
 }), "normalise");
 const query = /* @__PURE__ */ __name((state) => {
   const pairs = [];
@@ -57,6 +63,10 @@ const query = /* @__PURE__ */ __name((state) => {
     pairs.push(["actiononly", "1"]);
   }
   pairs.push(["colour", state.colour]);
+  if ((state.kindsoff || []).length) {
+    const kinds = kindsOn(state);
+    (kinds.length ? kinds : [""]).forEach((kind) => pairs.push(["kinds[]", kind]));
+  }
   return pairs;
 }, "query");
 const address = /* @__PURE__ */ __name((base, month, state, day = "") => {
@@ -82,11 +92,12 @@ const isMonth = /* @__PURE__ */ __name((month) => parse(`${String(month)}-01`) !
 const readAddress = /* @__PURE__ */ __name((href) => {
   const params = new URL(href, window.location.href).searchParams;
   const month = params.get("month");
-  const named = ["keys[]", "categoryid", "recursive", "model[]", "modality[]", "city", "actiononly", "colour"].some((name) => params.has(name));
+  const named = ["keys[]", "categoryid", "recursive", "model[]", "modality[]", "city", "actiononly", "colour", "kinds[]"].some((name) => params.has(name));
   if (!named) {
     return { month: isMonth(month) ? month : null, state: null };
   }
   const keys = params.getAll("keys[]");
+  const kinds = params.getAll("kinds[]");
   const ints = /* @__PURE__ */ __name((name) => params.getAll(name).map(Number).filter((value) => Number.isInteger(value)), "ints");
   return {
     month: isMonth(month) ? month : null,
@@ -98,7 +109,8 @@ const readAddress = /* @__PURE__ */ __name((href) => {
       modality: ints("modality[]"),
       city: params.get("city") || "",
       actiononly: params.get("actiononly") === "1",
-      colour: params.get("colour") === "category" ? "category" : "key"
+      colour: colourOf(params.get("colour")),
+      kindsoff: KINDS.filter((kind) => params.has("kinds[]") && !kinds.includes(kind))
     })
   };
 }, "readAddress");
@@ -112,6 +124,7 @@ const rangeArgs = /* @__PURE__ */ __name((from, to, state, guide = null) => ({
   modality: state.modality,
   city: state.city,
   actiononly: state.actiononly,
+  kinds: kindsOn(state),
   ...guide ? { guide: true, all: guide.all } : {}
 }), "rangeArgs");
 const emptyAnswer = /* @__PURE__ */ __name((days) => ({
@@ -157,7 +170,7 @@ const primaryOf = /* @__PURE__ */ __name((item, courses, home) => {
   }
   return { kind: "open", url: itemHref(item, courses, home) };
 }, "primaryOf");
-const filtered = /* @__PURE__ */ __name((state, options) => state.off.length > 0 || (options ? narrows(state.model, options.model) : state.model.length > 0) || (options ? narrows(state.modality, options.modality) : state.modality.length > 0) || state.city !== "" || state.actiononly || state.categoryid !== 0 || !state.recursive, "filtered");
+const filtered = /* @__PURE__ */ __name((state, options) => state.off.length > 0 || (state.kindsoff || []).length > 0 || (options ? narrows(state.model, options.model) : state.model.length > 0) || (options ? narrows(state.modality, options.modality) : state.modality.length > 0) || state.city !== "" || state.actiononly || state.categoryid !== 0 || !state.recursive, "filtered");
 const shownOn = /* @__PURE__ */ __name((kept, value) => kept.length === 0 || kept.includes(value), "shownOn");
 const narrows = /* @__PURE__ */ __name((kept, choices) => kept.length > 0 && choices.some((option) => !kept.includes(option.value)), "narrows");
 const keptAfter = /* @__PURE__ */ __name((kept, choices, value, on) => {
@@ -169,6 +182,7 @@ const keptAfter = /* @__PURE__ */ __name((kept, choices, value, on) => {
 }, "keptAfter");
 const cleared = /* @__PURE__ */ __name(() => ({
   off: [],
+  kindsoff: [],
   model: [],
   modality: [],
   city: "",
@@ -182,7 +196,9 @@ export {
   DEFAULT_STATE,
   KEYS,
   address,
+  asksRange,
   cleared,
+  colourOf,
   emptyAnswer,
   filtered,
   hex,
@@ -190,6 +206,7 @@ export {
   itemHref,
   keptAfter,
   keysOn,
+  kindsOn,
   narrows,
   normalise,
   opens,

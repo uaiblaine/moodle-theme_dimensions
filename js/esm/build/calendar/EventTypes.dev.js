@@ -2,15 +2,18 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { jsxDEV } from "react/jsx-dev-runtime";
 /**
- * The event types' filter: one toolbar button and its dropdown of checkboxes, one per key it is handed, each with its
- * key's swatch and the count of the range on screen.
+ * The filter line's checkbox filters: one toolbar button and its dropdown of checkboxes, one per value it is handed,
+ * each with the count of the range on screen and, for a filter that colours the events, its swatch. Origin (the
+ * `eventtype` core files an event under: the page state's `off` keys) and the event type (what the reader will do,
+ * kinds.ts: the state's `kinds`) are both drawn by it.
  *
- * The button names the filter and says how much of it is on: "All" while every key is, else a badge "N of M". The
+ * The button names the filter and says how much of it is on: "All" while every value is, else a badge "N of M". The
  * dropdown is popover.ts's disclosure (a press outside closes it; Escape closes it from anywhere while it is open,
  * through a document listener, because the list re-renders under a press of "Select all" and the focus can fall
- * outside the dropdown, where no handler on it would see the key; the focus goes back to the button) holding real
- * checkboxes with their labels and a "Select all" button. A key unchecked is a key the range is not asked for, so it
- * carries no count: the server never counted it. What it writes is the page state's `off` list of keys.
+ * outside the dropdown, where no handler on it would see the key; the focus goes back to the button) holding a line
+ * saying what the filter is about, real checkboxes with their labels and a "Select all" button. A value unchecked is a
+ * value the range is not asked for, so it carries no count: the server never counted it. What it writes is the list of
+ * values off.
  *
  * @module     theme_dimensions/calendar/EventTypes
  * @copyright  2026 Anderson Blaine
@@ -42,14 +45,27 @@ const keyLabel = /* @__PURE__ */ __name((strings, key) => {
 const toggledOff = /* @__PURE__ */ __name((keys, off, key, on) => keys.filter((other) => other === key ? !on : off.includes(other)), "toggledOff");
 const ClearFilters = /* @__PURE__ */ __name(({ shown, label, onClear }) => shown ? /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-link dim-cal__clear", "data-action": "dim-cal-clear", onClick: onClear, children: label }, void 0, false, {
   fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-  lineNumber: 94,
+  lineNumber: 104,
   columnNumber: 5
 }) : null, "ClearFilters");
-const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChange }) => {
+const ChoiceFilter = /* @__PURE__ */ __name(({
+  strings,
+  name,
+  all: allname,
+  hint,
+  icon,
+  region,
+  values,
+  label,
+  swatch,
+  off,
+  counts,
+  onChange
+}) => {
   const popover = usePopover();
-  const panelid = "dim-cal-typespanel";
-  const on = keys.filter((key) => !off.includes(key)).length;
-  const all = on === keys.length;
+  const panelid = `${region}panel`;
+  const on = values.filter((value) => !off.includes(value)).length;
+  const all = on === values.length;
   const { open, shut } = popover;
   useEffect(() => {
     if (!open) {
@@ -63,8 +79,8 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
   }, [open, shut]);
-  const some = fill(strings.calendar_eventtypes_some, { on, total: keys.length });
-  return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__picker", "data-region": "dim-cal-types", children: [
+  const some = fill(strings.calendar_filtersome, { on, total: values.length });
+  return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__picker", "data-region": region, children: [
     /* @__PURE__ */ jsxDEV(
       "button",
       {
@@ -73,22 +89,22 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
         className: "btn btn-secondary dim-cal__pickerbtn",
         "aria-expanded": popover.open,
         "aria-controls": panelid,
-        "data-action": "dim-cal-types",
+        "data-action": region,
         onClick: popover.toggle,
         children: [
-          /* @__PURE__ */ jsxDEV("i", { className: "fa fa-tags", "aria-hidden": "true" }, void 0, false, {
+          /* @__PURE__ */ jsxDEV("i", { className: `fa ${icon}`, "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-            lineNumber: 141,
+            lineNumber: 152,
             columnNumber: 17
           }),
-          strings.calendar_eventtypes,
-          all ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__typesall", children: strings.calendar_eventtypes_all }, void 0, false, {
+          name,
+          all ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__typesall", children: allname }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-            lineNumber: 143,
+            lineNumber: 154,
             columnNumber: 24
-          }) : /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__badge", "data-region": "dim-cal-types-count", children: some }, void 0, false, {
+          }) : /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__badge", "data-region": `${region}-count`, children: some }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-            lineNumber: 144,
+            lineNumber: 155,
             columnNumber: 21
           })
         ]
@@ -97,7 +113,7 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-        lineNumber: 132,
+        lineNumber: 143,
         columnNumber: 13
       }
     ),
@@ -108,16 +124,21 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
         className: "dim-cal__popover dim-cal__typespanel",
         id: panelid,
         role: "group",
-        "aria-label": strings.calendar_eventtypes,
+        "aria-label": name,
         hidden: !popover.open,
         onKeyDown: popover.onKeyDown,
         children: [
+          /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__pickerhint", children: hint }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
+            lineNumber: 167,
+            columnNumber: 17
+          }),
           /* @__PURE__ */ jsxDEV(
             "button",
             {
               type: "button",
               className: "btn btn-link dim-cal__selectall",
-              "data-action": "dim-cal-types-all",
+              "data-action": `${region}-all`,
               disabled: all,
               onClick: () => onChange([]),
               children: strings.calendar_selectall
@@ -126,51 +147,62 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-              lineNumber: 156,
+              lineNumber: 168,
               columnNumber: 17
             }
           ),
-          keys.map((key) => {
-            const checked = !off.includes(key);
-            return /* @__PURE__ */ jsxDEV("label", { className: `dim-cal__check dim-cal__typecheck dim-cal-key--${key}`, children: [
-              /* @__PURE__ */ jsxDEV(
-                "input",
-                {
-                  type: "checkbox",
-                  name: "dim-cal-type",
-                  value: key,
-                  checked,
-                  "data-key": key,
-                  onChange: (event) => onChange(toggledOff(keys, off, key, event.target.checked))
-                },
-                void 0,
-                false,
-                {
-                  fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-                  lineNumber: 167,
-                  columnNumber: 29
-                }
-              ),
-              /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__swatch", "aria-hidden": "true" }, void 0, false, {
+          values.map((value) => {
+            const checked = !off.includes(value);
+            const tone = swatch ? swatch(value) : "";
+            return /* @__PURE__ */ jsxDEV(
+              "label",
+              {
+                className: `dim-cal__check dim-cal__typecheck${tone ? ` ${tone}` : ""}`,
+                "data-value": value,
+                children: [
+                  /* @__PURE__ */ jsxDEV(
+                    "input",
+                    {
+                      type: "checkbox",
+                      name: region,
+                      value,
+                      checked,
+                      "data-key": value,
+                      onChange: (event) => onChange(toggledOff(values, off, value, event.target.checked))
+                    },
+                    void 0,
+                    false,
+                    {
+                      fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
+                      lineNumber: 184,
+                      columnNumber: 29
+                    }
+                  ),
+                  tone ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__swatch", "aria-hidden": "true" }, void 0, false, {
+                    fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
+                    lineNumber: 192,
+                    columnNumber: 37
+                  }) : null,
+                  /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__chiplabel", children: label(value) }, void 0, false, {
+                    fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
+                    lineNumber: 193,
+                    columnNumber: 29
+                  }),
+                  checked ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__chipcount", children: counts[value] || 0 }, void 0, false, {
+                    fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
+                    lineNumber: 194,
+                    columnNumber: 40
+                  }) : null
+                ]
+              },
+              value,
+              true,
+              {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-                lineNumber: 175,
-                columnNumber: 29
-              }),
-              /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__chiplabel", children: keyLabel(strings, key) }, void 0, false, {
-                fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-                lineNumber: 176,
-                columnNumber: 29
-              }),
-              checked ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__chipcount", children: counts[key] || 0 }, void 0, false, {
-                fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-                lineNumber: 177,
-                columnNumber: 40
-              }) : null
-            ] }, key, true, {
-              fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-              lineNumber: 166,
-              columnNumber: 25
-            });
+                lineNumber: 179,
+                columnNumber: 25
+              }
+            );
           })
         ]
       },
@@ -178,18 +210,43 @@ const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, counts, onChang
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-        lineNumber: 147,
+        lineNumber: 158,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
-    lineNumber: 131,
+    lineNumber: 142,
     columnNumber: 9
   });
-}, "EventTypes");
+}, "ChoiceFilter");
+const EventTypes = /* @__PURE__ */ __name(({ strings, keys, off, colour = true, counts, onChange }) => /* @__PURE__ */ jsxDEV(
+  ChoiceFilter,
+  {
+    strings,
+    name: strings.calendar_origin,
+    all: strings.calendar_origin_all,
+    hint: strings.calendar_originhint,
+    icon: "fa-sitemap",
+    region: "dim-cal-types",
+    values: keys,
+    label: (key) => keyLabel(strings, key),
+    swatch: colour ? (key) => `dim-cal-key--${key}` : void 0,
+    off,
+    counts,
+    onChange
+  },
+  void 0,
+  false,
+  {
+    fileName: "public/theme/dimensions/js/esm/src/calendar/EventTypes.tsx",
+    lineNumber: 221,
+    columnNumber: 5
+  }
+), "EventTypes");
 var EventTypes_default = EventTypes;
 export {
+  ChoiceFilter,
   ClearFilters,
   EventTypes_default as default,
   keyLabel,

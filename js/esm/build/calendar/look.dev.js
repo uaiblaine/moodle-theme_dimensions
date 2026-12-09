@@ -11,12 +11,22 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  */
 import { say } from "../daterange/calendar";
 import { hex } from "./model";
+import { kindOf } from "./kinds";
 import { fill } from "./strings";
 const SPAN_DAY = { day: "numeric", month: "long" };
 const keyClass = /* @__PURE__ */ __name((item) => `dim-cal-key--${item.overdue ? "overdue" : item.key}`, "keyClass");
+const markClass = /* @__PURE__ */ __name((item, look) => look.colour === "key" ? `dim-cal-kind--${kindOf(item)}` : `dim-cal-key--${item.key}`, "markClass");
 const colourStyle = /* @__PURE__ */ __name((item, look) => {
-  if (look.colour !== "category" || item.overdue) {
+  if (item.overdue || look.colour === "origin") {
     return {};
+  }
+  if (look.colour !== "category") {
+    const kind = kindOf(item);
+    return {
+      "--dim-cal-tint": `var(--dim-cal-kind-${kind}-tint)`,
+      "--dim-cal-edge": `var(--dim-cal-kind-${kind}-edge)`,
+      "--dim-cal-ink": `var(--dim-cal-kind-${kind}-ink)`
+    };
   }
   const categoryid = item.categoryid || look.courses.get(item.courseid)?.categoryid || 0;
   const category = look.categories.get(categoryid);
@@ -63,6 +73,7 @@ export {
   colourStyle,
   coverStyle,
   keyClass,
+  markClass,
   placeOf,
   whenOf
 };

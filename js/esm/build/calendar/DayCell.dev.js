@@ -8,8 +8,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * holds can span the following days' columns. The day button is the grid's one Tab stop when the day is the
  * selected one (roving tabindex); its label is the long date, the count of every item touching the day and "today"
  * when it is. The content draws one of three densities (calendar/layout.ts): a card, lines, or a summary ending in
- * "+N" with a dot per key of what was left out, a button that opens the day and names it. On a phone the content is
- * a dot per key with items instead (layout.ts dayDots()), hidden from the screen reader: the day button's label
+ * "+N" with a dot per item left out (its event type's colour, or its key's: look.ts markClass()), a button that opens
+ * the day and names it. On a phone the content is a dot per event type or key with items instead (layout.ts
+ * phoneMarks()), hidden from the screen reader: the day button's label
  * says the count, and the day's sheet lists the items.
  *
  * @module     theme_dimensions/calendar/DayCell
@@ -19,7 +20,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { say } from "../daterange/calendar";
 import { isWeekend } from "./days";
 import { itemHref } from "./model";
-import { colourStyle, keyClass, placeOf, whenOf } from "./look";
+import { colourStyle, keyClass, markClass, placeOf, whenOf } from "./look";
 import { fill } from "./strings";
 const LONG_DAY = { weekday: "long", day: "numeric", month: "long", year: "numeric" };
 const SHORT_DAY = { day: "numeric", month: "long" };
@@ -50,17 +51,17 @@ const line = /* @__PURE__ */ __name((entry, iso, look) => /* @__PURE__ */ jsxDEV
     children: [
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__dot", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-        lineNumber: 116,
+        lineNumber: 117,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__time", children: look.zone.time(entry.item.timestart) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-        lineNumber: 117,
+        lineNumber: 118,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__name", children: entry.item.name }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-        lineNumber: 118,
+        lineNumber: 119,
         columnNumber: 9
       })
     ]
@@ -69,7 +70,7 @@ const line = /* @__PURE__ */ __name((entry, iso, look) => /* @__PURE__ */ jsxDEV
   true,
   {
     fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-    lineNumber: 102,
+    lineNumber: 103,
     columnNumber: 5
   }
 ), "line");
@@ -146,7 +147,7 @@ const DayCell = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV("div", { className: ground.join(" "), style: { gridColumn: column + 1, gridRow: "1 / -1" }, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-          lineNumber: 232,
+          lineNumber: 233,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(
@@ -167,25 +168,25 @@ const DayCell = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-            lineNumber: 233,
+            lineNumber: 234,
             columnNumber: 13
           }
         ),
         bars,
         dots ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__daydots", style: { gridColumn: column + 1, gridRow: 2 }, "aria-hidden": "true", children: [
-          dots.keys.map((key) => /* @__PURE__ */ jsxDEV("span", { className: `dim-cal__daydot dim-cal-key--${key}` }, key, false, {
+          dots.marks.map((mark) => /* @__PURE__ */ jsxDEV("span", { className: `dim-cal__daydot ${mark}` }, mark, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-            lineNumber: 247,
-            columnNumber: 45
+            lineNumber: 248,
+            columnNumber: 47
           })),
           dots.more ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__daydotmore", children: "+" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-            lineNumber: 248,
+            lineNumber: 249,
             columnNumber: 34
           }) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-          lineNumber: 246,
+          lineNumber: 247,
           columnNumber: 17
         }) : null,
         dots || plan.density === "none" ? null : /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__content", style: { gridColumn: column + 1, gridRow: contentRow }, children: [
@@ -206,17 +207,17 @@ const DayCell = /* @__PURE__ */ __name((props) => {
               children: [
                 /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__cardmeta", children: whenOf(card, look) }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-                  lineNumber: 267,
+                  lineNumber: 268,
                   columnNumber: 29
                 }),
                 /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__cardtitle", children: card.name }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-                  lineNumber: 268,
+                  lineNumber: 269,
                   columnNumber: 29
                 }),
                 place !== "" ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__cardmeta", children: place }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-                  lineNumber: 269,
+                  lineNumber: 270,
                   columnNumber: 45
                 }) : null
               ]
@@ -225,7 +226,7 @@ const DayCell = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-              lineNumber: 254,
+              lineNumber: 255,
               columnNumber: 25
             }
           ) : plan.shown.map((entry) => line(entry, iso, look)),
@@ -245,13 +246,13 @@ const DayCell = /* @__PURE__ */ __name((props) => {
               onClick: () => onOpen(iso),
               children: [
                 fill(look.strings.calendar_morelabel, plan.more),
-                /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__moredots", "aria-hidden": "true", children: plan.dots.map((key, index) => /* @__PURE__ */ jsxDEV("span", { className: `dim-cal-key--${key}` }, index, false, {
+                /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__moredots", "aria-hidden": "true", children: plan.dots.map((item, index) => /* @__PURE__ */ jsxDEV("span", { className: markClass(item, look) }, index, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-                  lineNumber: 288,
-                  columnNumber: 64
+                  lineNumber: 289,
+                  columnNumber: 65
                 })) }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-                  lineNumber: 287,
+                  lineNumber: 288,
                   columnNumber: 29
                 })
               ]
@@ -260,13 +261,13 @@ const DayCell = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-              lineNumber: 273,
+              lineNumber: 274,
               columnNumber: 25
             }
           ) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-          lineNumber: 252,
+          lineNumber: 253,
           columnNumber: 17
         })
       ]
@@ -275,7 +276,7 @@ const DayCell = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/DayCell.tsx",
-      lineNumber: 225,
+      lineNumber: 226,
       columnNumber: 9
     }
   );

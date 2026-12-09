@@ -176,7 +176,7 @@ describe('liveLine', () => {
         expect(liveLine(session(), holding([fact({evidence: 'server', state: 'idle'})]), strings, UTC))
             .toBe('The service reports nothing running');
         expect(liveLine(session(), holding([fact({evidence: 'server', since: NINE, count: 4})]), strings, UTC))
-            .toBe(`Live since ${UTC.time(NINE)} · 4 participants`);
+            .toBe(`On air since ${UTC.time(NINE)} · 4 participants`);
     });
 
     it('says nothing for an unknown fact, an unwatched item or no answer', () => {
@@ -187,7 +187,7 @@ describe('liveLine', () => {
 
     it('says since when a stale answer is old, and that Zoom reports nothing', () => {
         expect(liveLine(session(), holding([fact()], true), strings, UTC))
-            .toBe(`Live status not updated since ${UTC.time(NINE + 900)}`);
+            .toBe(`On-air status not updated since ${UTC.time(NINE + 900)}`);
         expect(liveLine(session({modulename: 'zoom'}), NO_LIVE, strings, UTC))
             .toBe('Zoom does not report whether it started');
     });

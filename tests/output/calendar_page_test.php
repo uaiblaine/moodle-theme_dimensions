@@ -29,6 +29,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\calendar\filters;
 use theme_dimensions\local\calendar\fixture;
 use theme_dimensions\local\calendar\keys;
+use theme_dimensions\local\calendar\kinds;
 use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\range;
 use theme_dimensions\local\calendar\scope;
@@ -185,6 +186,36 @@ final class calendar_page_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression('~<input type="checkbox" name="keys\[\]" value="site" checked>~', $html);
         $this->assertMatchesRegularExpression('~<input type="checkbox" name="keys\[\]" value="group">~', $html, 'A key off.');
         $this->assertStringContainsString('&nbsp;&nbsp;Management', str_replace("\u{00A0}", '&nbsp;', $html));
+    }
+
+    /**
+     * Without JavaScript the form offers the event types, the types off unchecked, and the three colourings; a state with
+     * every type on checks every box (the control).
+     *
+     * @return void
+     */
+    public function test_the_template_offers_the_event_types_and_the_three_colourings_without_javascript(): void {
+        global $PAGE;
+        $state = new state([], 0, true, [], [], '', false, state::COLOUR_ORIGIN, [kinds::ASSESSMENT, kinds::OTHER]);
+        [$renderable] = $this->build($state);
+        $html = $PAGE->get_renderer('core')->render($renderable);
+
+        $this->assertStringContainsString('<input type="hidden" name="kinds[]" value="">', $html);
+        $this->assertMatchesRegularExpression(
+            '~<input type="checkbox" name="kinds\[\]" value="videoconference" checked>\s*'
+                . '<span class="dim-cal__swatch dim-cal-kind--videoconference" aria-hidden="true"></span>\s*Videoconference~',
+            $html
+        );
+        $this->assertMatchesRegularExpression('~<input type="checkbox" name="kinds\[\]" value="assessment">~', $html);
+        $this->assertMatchesRegularExpression('~<input type="checkbox" name="kinds\[\]" value="presence" checked>~', $html);
+        $this->assertMatchesRegularExpression('~<input type="checkbox" name="kinds\[\]" value="other">~', $html);
+        $this->assertMatchesRegularExpression('~<input type="radio" name="colour" value="origin" checked>~', $html);
+        $this->assertMatchesRegularExpression('~<input type="radio" name="colour" value="key">~', $html);
+
+        [$plain] = $this->build(new state([]));
+        $html = $PAGE->get_renderer('core')->render($plain);
+        $this->assertSame(4, preg_match_all('~<input type="checkbox" name="kinds\[\]" value="[a-z]+" checked>~', $html));
+        $this->assertMatchesRegularExpression('~<input type="radio" name="colour" value="key" checked>~', $html);
     }
 
     /**

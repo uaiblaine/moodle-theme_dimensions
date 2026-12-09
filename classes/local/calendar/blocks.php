@@ -256,14 +256,14 @@ final class blocks {
         $window = window::from_iso($from, $to);
         $answer = null;
         if ($corecontext !== null && self::reuses_core($state)) {
-            $answer = self::month_from_core($corecontext, $month, $window, $scope, $state->on());
+            $answer = self::month_from_core($corecontext, $month, $window, $scope, $state->asked());
         }
         return [
             'month' => $month,
             'today' => $today,
             'firstday' => $firstday,
             'state' => $state,
-            'answer' => $answer ?? range::answer($window, $scope, $state->on(), $state->filters(), false),
+            'answer' => $answer ?? range::answer($window, $scope, $state->asked(), $state->filters(), false),
         ];
     }
 
@@ -271,8 +271,8 @@ final class blocks {
      * Whether the block's state asks the question core's month block asked: no category, no course filter.
      *
      * Core's block lists the viewer's whole calendar (it never narrows, {@see scope()}); a state narrowed to a
-     * category, or filtering by a course fact or by action, asks for less, which core's events cannot answer. Keys
-     * switched off are fine: an event of such a key is dropped after it is classified.
+     * category, or filtering by a course fact, by action or by event type, asks for less, which core's events cannot
+     * answer. Keys switched off are fine: an event of such a key is dropped after it is classified.
      *
      * @param state $state The block's state.
      * @return bool
@@ -280,7 +280,7 @@ final class blocks {
     public static function reuses_core(state $state): bool {
         $plain = $state->to_array();
         return (int) $plain['categoryid'] === 0 && !$plain['model'] && !$plain['modality']
-            && (string) $plain['city'] === '' && !$plain['actiononly'];
+            && (string) $plain['city'] === '' && !$plain['actiononly'] && !$plain['kindsoff'];
     }
 
     /**
@@ -392,7 +392,7 @@ final class blocks {
         [$from, $to] = self::upcoming_window($now, $timezone, self::lookahead());
         $max = self::maxevents();
         [$scope, $state] = self::scope();
-        $on = $state->on();
+        $on = $state->asked();
         $filters = $state->filters();
 
         $kept = [];

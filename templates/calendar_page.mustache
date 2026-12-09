@@ -121,6 +121,18 @@
         ],
         "nocategory": false,
         "recursive": true,
+        "kinds": [
+            {
+                "kind": "videoconference",
+                "label": "Videoconference",
+                "checked": true
+            },
+            {
+                "kind": "assessment",
+                "label": "Assessment",
+                "checked": false
+            }
+        ],
         "models": [
             {
                 "value": 1,
@@ -143,6 +155,7 @@
         ],
         "actiononly": false,
         "colourkey": true,
+        "colourorigin": false,
         "colourcategory": false,
         "filtercount": 1,
         "truncated": false,
@@ -197,13 +210,13 @@
             {{/guideview}}{{/weekview}}
             <p class="dim-cal__caption">{{caption}}</p>
             <div class="dim-cal__views" role="group" aria-label="{{#str}} calendar_view, theme_dimensions {{/str}}">
-                <a class="dim-cal__view{{#monthview}} dim-cal__view--active{{/monthview}}" href="{{monthurl}}" data-region="dim-cal-view-month"{{#monthview}} aria-current="page"{{/monthview}}>{{#str}} calendar_viewmonth, theme_dimensions {{/str}}</a>
-                <a class="dim-cal__view{{#weekview}} dim-cal__view--active{{/weekview}}" href="{{weekurl}}" data-region="dim-cal-view-week"{{#weekview}} aria-current="page"{{/weekview}}>{{#str}} calendar_viewweek, theme_dimensions {{/str}}</a>
+                <a class="dim-cal__view{{#monthview}} dim-cal__view--active{{/monthview}}" href="{{monthurl}}" data-region="dim-cal-view-month"{{#monthview}} aria-current="page"{{/monthview}}><i class="fa fa-calendar dim-cal__viewicon" aria-hidden="true"></i><span class="dim-cal__viewname">{{#str}} calendar_viewmonth, theme_dimensions {{/str}}</span></a>
+                <a class="dim-cal__view{{#weekview}} dim-cal__view--active{{/weekview}}" href="{{weekurl}}" data-region="dim-cal-view-week"{{#weekview}} aria-current="page"{{/weekview}}><i class="fa fa-calendar dim-cal__viewicon" aria-hidden="true"></i><span class="dim-cal__viewname">{{#str}} calendar_viewweek, theme_dimensions {{/str}}</span></a>
                 {{#trailsoffered}}
-                <a class="dim-cal__view{{#trailview}} dim-cal__view--active{{/trailview}}" href="{{trailurl}}" data-region="dim-cal-view-trail"{{#trailview}} aria-current="page"{{/trailview}}>{{#str}} calendar_viewtrail, theme_dimensions {{/str}}</a>
+                <a class="dim-cal__view{{#trailview}} dim-cal__view--active{{/trailview}}" href="{{trailurl}}" data-region="dim-cal-view-trail"{{#trailview}} aria-current="page"{{/trailview}}><i class="fa fa-route dim-cal__viewicon" aria-hidden="true"></i><span class="dim-cal__viewname">{{#str}} calendar_viewtrail, theme_dimensions {{/str}}</span></a>
                 {{/trailsoffered}}
                 {{#guideoffered}}
-                <a class="dim-cal__view{{#guideview}} dim-cal__view--active{{/guideview}}" href="{{guideurl}}" data-region="dim-cal-view-guide"{{#guideview}} aria-current="page"{{/guideview}}>{{#str}} calendar_viewguide, theme_dimensions {{/str}}</a>
+                <a class="dim-cal__view{{#guideview}} dim-cal__view--active{{/guideview}}" href="{{guideurl}}" data-region="dim-cal-view-guide"{{#guideview}} aria-current="page"{{/guideview}}><i class="fa fa-video dim-cal__viewicon" aria-hidden="true"></i><span class="dim-cal__viewname">{{#str}} calendar_viewguide, theme_dimensions {{/str}}</span></a>
                 {{/guideoffered}}
             </div>
         </div>
@@ -222,7 +235,7 @@
             {{/guideview}}{{/weekview}}
             <input type="hidden" name="keys[]" value="">
             <fieldset class="dim-cal__chips">
-                <legend class="visually-hidden">{{#str}} calendar_keys, theme_dimensions {{/str}}</legend>
+                <legend class="visually-hidden">{{#str}} calendar_origin, theme_dimensions {{/str}}</legend>
                 {{#keys}}
                 <label class="dim-cal__chip dim-cal-key--{{key}}">
                     <input type="checkbox" name="keys[]" value="{{key}}"{{#checked}} checked{{/checked}}>
@@ -247,6 +260,17 @@
                     <input type="checkbox" name="recursive" value="1"{{#recursive}} checked{{/recursive}}>
                     {{#str}} calendar_recursive, theme_dimensions {{/str}}
                 </label>
+                <input type="hidden" name="kinds[]" value="">
+                <fieldset class="dim-cal__kinds" data-region="dim-cal-kinds">
+                    <legend class="dim-cal__kindslegend">{{#str}} calendar_kinds, theme_dimensions {{/str}}</legend>
+                    {{#kinds}}
+                    <label class="dim-cal__check">
+                        <input type="checkbox" name="kinds[]" value="{{kind}}"{{#checked}} checked{{/checked}}>
+                        <span class="dim-cal__swatch dim-cal-kind--{{kind}}" aria-hidden="true"></span>
+                        {{label}}
+                    </label>
+                    {{/kinds}}
+                </fieldset>
                 <details class="dim-cal__more">
                     <summary class="btn btn-secondary">
                         {{#str}} calendar_morefilters, theme_dimensions {{/str}}
@@ -291,11 +315,15 @@
                                 {{#str}} calendar_colourbykey, theme_dimensions {{/str}}
                             </label>
                             <label class="dim-cal__check">
+                                <input type="radio" name="colour" value="origin"{{#colourorigin}} checked{{/colourorigin}}>
+                                {{#str}} calendar_colourbyorigin, theme_dimensions {{/str}}
+                            </label>
+                            <label class="dim-cal__check">
                                 <input type="radio" name="colour" value="category"{{#colourcategory}} checked{{/colourcategory}}>
                                 {{#str}} calendar_colourbycategory, theme_dimensions {{/str}}
                             </label>
                         </fieldset>
-                        <a class="dim-cal__clear" href="{{clearurl}}">{{#str}} calendar_clearfilters, theme_dimensions {{/str}}</a>
+                        <a class="dim-cal__clear" href="{{clearurl}}">{{#str}} calendar_clearall, theme_dimensions {{/str}}</a>
                     </div>
                 </details>
                 {{/visitor}}

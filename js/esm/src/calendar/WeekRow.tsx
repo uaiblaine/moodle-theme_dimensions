@@ -28,7 +28,7 @@
 import Bar from './Bar';
 import DayCell from './DayCell';
 import {HEADER, SLOT, cellPlan} from './layout';
-import type {Dots, WeekLayout} from './layout';
+import type {Marks, WeekLayout} from './layout';
 import type {Look} from './look';
 
 /** What a row is handed. */
@@ -41,7 +41,7 @@ type WeekRowProps = {
     selected: string,
     counts: Map<string, number>,
     look: Look,
-    dots: Map<string, Dots> | null,
+    dots: Map<string, Marks> | null,
     onOpen: (iso: string) => void,
     onGround?: (iso: string, hour: number | null, clicks: number) => void,
     onCreate?: (iso: string, hour: number | null) => void,
@@ -71,7 +71,7 @@ const WeekRow = (props: WeekRowProps) => {
                     plan={cellPlan(layout.timed[column], layout.hidden[column], layout.used, height)}
                     contentRow={used + 2}
                     look={look}
-                    dots={dots ? dots.get(iso) || {keys: [], more: false} : null}
+                    dots={dots ? dots.get(iso) || {marks: [], more: false} : null}
                     bars={dots ? null : layout.bars.filter((segment) => segment.start === column).map((segment) => (
                         <Bar
                             key={`${segment.placed.item.source}-${segment.placed.item.id}`}

@@ -32,6 +32,7 @@ import { fill } from "./strings";
 import { TRACK } from "./trails";
 const GROUP_PARAM = "group";
 const GUIDE_ZOOM_PARAM = "zoom";
+const LENS_GROUPINGS = ["host", "room"];
 const GUIDE_ZOOMS = ["3h", "5h", "24h"];
 const HOURS = { "3h": 3, "5h": 5, "24h": 24 };
 const GUIDE_ALL = 1e3;
@@ -56,26 +57,61 @@ const SOON = 3600;
 const MORNING = 32;
 const NOW_INSET = 2;
 const STEP_UNITS = 2;
+const outside = /* @__PURE__ */ __name((stops, first, last) => {
+  const start = first * UNIT;
+  const end = (last + 1) * UNIT;
+  let before = 0;
+  let after = 0;
+  let back = null;
+  let ahead = null;
+  stops.forEach((slot) => {
+    if (slot.kind === "band") {
+      return;
+    }
+    const ends = slot.kind === "bar" ? slot.to : slot.from + 1;
+    if (slot.kind !== "room" && ends <= start) {
+      before++;
+      back = back === null ? slot.from : Math.max(back, slot.from);
+    } else if (slot.from >= end) {
+      after++;
+      ahead = ahead === null ? slot.from : Math.min(ahead, slot.from);
+    }
+  });
+  const unitOf = /* @__PURE__ */ __name((minute) => minute === null ? null : Math.max(0, Math.floor(minute / UNIT) - NOW_INSET), "unitOf");
+  return { before, after, back: unitOf(back), ahead: unitOf(ahead) };
+}, "outside");
 const guideOf = /* @__PURE__ */ __name((props) => ({
   offered: props?.offered === true,
-  nav: { group: groupingOf(props?.group, defaultGrouping(props?.holder === true)), zoom: guideZoomOf(props?.zoom) }
+  nav: {
+    group: groupingOf(props?.group, defaultGrouping(props?.holder === true), props?.holder === true),
+    zoom: guideZoomOf(props?.zoom)
+  }
 }), "guideOf");
-const addedNote = /* @__PURE__ */ __name((added, all, strings, language) => {
+const addedNote = /* @__PURE__ */ __name((added, all, strings, language, today = false) => {
   if (!added || !added.cut) {
     return null;
   }
   const number = new Intl.NumberFormat(language);
   return {
-    text: fill(strings.calendar_guideshowing, { shown: number.format(added.shown), total: number.format(added.total) }),
+    text: fill(
+      today ? strings.calendar_guideshowingtoday : strings.calendar_guideshowing,
+      { shown: number.format(added.shown), total: number.format(added.total) }
+    ),
     more: !all && added.total <= GUIDE_ALL
   };
 }, "addedNote");
 const defaultGrouping = /* @__PURE__ */ __name((holder) => holder ? "category" : "course", "defaultGrouping");
-const groupingOf = /* @__PURE__ */ __name((value, fallback = "course") => value === "category" || value === "course" ? value : fallback, "groupingOf");
+const groupingOf = /* @__PURE__ */ __name((value, fallback = "course", holder = false) => {
+  if (value === "category" || value === "course") {
+    return value;
+  }
+  return holder && (value === "host" || value === "room") ? value : fallback;
+}, "groupingOf");
+const drawnGrouping = /* @__PURE__ */ __name((group, lenses, fallback) => LENS_GROUPINGS.includes(group) && !lenses ? fallback : group, "drawnGrouping");
 const guideZoomOf = /* @__PURE__ */ __name((value) => value === "3h" || value === "24h" ? value : "5h", "guideZoomOf");
-const readGuide = /* @__PURE__ */ __name((href, fallback = "course") => {
+const readGuide = /* @__PURE__ */ __name((href, fallback = "course", holder = false) => {
   const params = new URL(href, window.location.href).searchParams;
-  return { group: groupingOf(params.get(GROUP_PARAM), fallback), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM)) };
+  return { group: groupingOf(params.get(GROUP_PARAM), fallback, holder), zoom: guideZoomOf(params.get(GUIDE_ZOOM_PARAM)) };
 }, "readGuide");
 const withGuide = /* @__PURE__ */ __name((href, nav, fallback = "course") => {
   const url = new URL(href, window.location.href);
@@ -258,6 +294,60 @@ const ordered = /* @__PURE__ */ __name((rows, now, language) => [...rows].sort((
   const rb = rankOf(b, now);
   return ra[0] - rb[0] || ra[1] - rb[1] || a.name.localeCompare(b.name, language);
 }), "ordered");
+const lensIndex = /* @__PURE__ */ __name((lenses) => lenses ? {
+  items: new Map(lenses.items.map((one) => [one.id, one])),
+  hosts: new Map(lenses.hosts.map((one) => [one.id, one])),
+  rooms: new Map(lenses.rooms.map((one) => [one.key, one]))
+} : null, "lensIndex");
+const conflictsOf = /* @__PURE__ */ __name((item, index) => index && item.source === "core" ? index.items.get(item.id)?.conflicts ?? [] : [], "conflictsOf");
+const countedHosts = /* @__PURE__ */ __name((lens) => lens.named || lens.hosts.length === 1 ? lens.hosts : [], "countedHosts");
+const clashesOf = /* @__PURE__ */ __name((item, lenses, events, strings) => {
+  const index = lensIndex(lenses);
+  const lens = index && item.source === "core" ? index.items.get(item.id) : void 0;
+  if (!index || !lens || !lens.conflicts.length) {
+    return [];
+  }
+  const others = new Set(lens.conflicts);
+  return events.filter((one) => one.source === "core" && others.has(one.id)).map((one) => {
+    const other = index.items.get(one.id);
+    const room = other ? lens.rooms.find((key) => other.rooms.includes(key)) : void 0;
+    if (room !== void 0) {
+      return fill(strings.calendar_guideclashroom, { name: one.name, room: index.rooms.get(room)?.label ?? "" });
+    }
+    const theirs = other ? countedHosts(other) : [];
+    const host = countedHosts(lens).find((id) => theirs.includes(id));
+    return fill(strings.calendar_guideclashhost, {
+      name: one.name,
+      host: host === void 0 ? "" : index.hosts.get(host)?.name ?? ""
+    });
+  });
+}, "clashesOf");
+const placesOf = /* @__PURE__ */ __name((item, input, index) => {
+  const lens = index && item.source === "core" ? index.items.get(item.id) : void 0;
+  if (index && input.grouping === "host") {
+    const hosts = (lens?.hosts ?? []).filter((id) => index.hosts.has(id));
+    if (!hosts.length) {
+      return [{ id: "nohost", kind: "nohost", ref: 0, name: input.strings.calendar_guidenohost }];
+    }
+    return hosts.map((id) => ({
+      id: `host:${id}`,
+      kind: "host",
+      ref: id,
+      name: index.hosts.get(id)?.name ?? "",
+      shared: hosts.length - 1
+    }));
+  }
+  if (index && input.grouping === "room") {
+    const rooms = (lens?.rooms ?? []).filter((key) => index.rooms.has(key));
+    if (rooms.length) {
+      return rooms.map((key) => {
+        const room = index.rooms.get(key);
+        return { id: `room:${key}`, kind: "room", ref: 0, name: room.label, room: room.kind };
+      });
+    }
+  }
+  return [rowOf(item, input.courses)];
+}, "placesOf");
 const nameOf = /* @__PURE__ */ __name((kind, ref, input) => {
   switch (kind) {
     case "course":
@@ -273,6 +363,7 @@ const nameOf = /* @__PURE__ */ __name((kind, ref, input) => {
 const rowsOf = /* @__PURE__ */ __name((input) => {
   const rows = /* @__PURE__ */ new Map();
   const windows = quizWindows(input.placed, input.iso, input.zone);
+  const index = lensIndex(input.lenses);
   input.placed.forEach((given) => {
     const toclose = windows.get(itemKey(given.item));
     const entry = toclose === void 0 ? given : { ...given, item: { ...given.item, timeduration: toclose } };
@@ -280,48 +371,77 @@ const rowsOf = /* @__PURE__ */ __name((input) => {
     if (span === null) {
       return;
     }
-    const at = rowOf(entry.item, input.courses);
-    const row = rows.get(at.id) || { kind: at.kind, ref: at.ref, timed: [], rooms: [], bands: [], ground: null };
-    rows.set(at.id, row);
     const whole = entry.item.timeduration > 0 && span.from === 0 && span.to === DAY_MINUTES;
-    const slot = {
-      entry,
-      from: span.from,
-      to: span.to,
-      kind: entry.item.timeduration <= 0 ? "point" : "bar",
-      lane: 0
-    };
-    if (isRoom(entry.item)) {
-      row.rooms.push({ ...slot, kind: "room" });
-    } else if (whole && entry.item.source === "course" && row.ground === null) {
-      row.ground = { ...slot, kind: "band" };
-    } else if (whole) {
-      row.bands.push({ ...slot, kind: "band", lane: row.bands.length });
-    } else {
-      row.timed.push(slot);
-    }
+    placesOf(entry.item, input, index).forEach((at) => {
+      const row = rows.get(at.id) || { kind: at.kind, ref: at.ref, name: at.name, room: at.room, timed: [], rooms: [], bands: [], ground: null };
+      rows.set(at.id, row);
+      const slot = {
+        entry,
+        from: span.from,
+        to: span.to,
+        kind: entry.item.timeduration <= 0 ? "point" : "bar",
+        lane: 0,
+        ...at.shared ? { shared: at.shared } : {}
+      };
+      if (isRoom(entry.item)) {
+        row.rooms.push({ ...slot, kind: "room" });
+      } else if (whole && entry.item.source === "course" && row.ground === null) {
+        row.ground = { ...slot, kind: "band" };
+      } else if (whole) {
+        row.bands.push({ ...slot, kind: "band", lane: row.bands.length });
+      } else {
+        row.timed.push(slot);
+      }
+    });
   });
   return [...rows.entries()].map(([id, row]) => {
     const laid = lanesOf(row.timed, input.unit ?? 0);
     const shift = row.rooms.length ? 1 : 0;
     const timed = row.timed.length ? laid.slots.map((slot) => ({ ...slot, lane: slot.lane + shift })) : [];
     const items = [...row.rooms, ...row.timed, ...row.bands, ...row.ground ? [row.ground] : []].map((slot) => slot.entry.item);
+    const clashing = index ? items.filter((item) => conflictsOf(item, index).length > 0).length : 0;
     return {
       id,
       kind: row.kind,
-      name: nameOf(row.kind, row.ref, input),
+      name: row.name ?? nameOf(row.kind, row.ref, input),
       slots: [...row.rooms, ...timed],
       bands: row.bands,
       ground: row.ground,
       lanes: row.timed.length ? laid.lanes + shift : Math.max(1, shift),
       keys: KEYS.filter((key) => items.some((item) => item.key === key)),
-      count: items.length
+      count: items.length,
+      ...clashing > 0 ? { conflicts: clashing } : {},
+      ...row.room ? { room: row.room } : {}
     };
   });
 }, "rowsOf");
 const sectionsOf = /* @__PURE__ */ __name((rows, grouping, input) => {
   if (grouping === "course") {
     return rows.length ? [{ id: "", name: "", head: null, rows: ordered(rows, input.now, input.language) }] : [];
+  }
+  if (grouping === "host") {
+    const hosts = ordered(rows.filter((row) => row.kind === "host"), input.now, input.language);
+    const nohost = rows.filter((row) => row.kind !== "host");
+    return rows.length ? [{ id: "", name: "", head: null, rows: [...hosts, ...nohost] }] : [];
+  }
+  if (grouping === "room") {
+    const sections2 = [];
+    const taken = rows.filter((row) => row.kind === "room");
+    const free = rows.filter((row) => row.kind !== "room");
+    if (taken.length) {
+      sections2.push({ id: "", name: "", head: null, rows: ordered(taken, input.now, input.language) });
+    }
+    if (free.length) {
+      sections2.push({
+        id: "noroom",
+        name: input.strings.calendar_guidenoroom,
+        head: null,
+        rows: ordered(free, input.now, input.language),
+        foldable: true,
+        folded: true
+      });
+    }
+    return sections2;
   }
   const byCategory = /* @__PURE__ */ new Map();
   const rest = [];
@@ -344,7 +464,8 @@ const sectionsOf = /* @__PURE__ */ __name((rows, grouping, input) => {
     id: `category:${id}`,
     name: input.categories.get(id)?.name ?? "",
     head: section.head,
-    rows: ordered(section.rows, input.now, input.language)
+    rows: ordered(section.rows, input.now, input.language),
+    foldable: true
   }));
   const first = /* @__PURE__ */ __name((section) => ordered(
     [...section.head ? [section.head] : [], ...section.rows],
@@ -361,7 +482,8 @@ const sectionsOf = /* @__PURE__ */ __name((rows, grouping, input) => {
       id: "rest",
       name: input.strings.calendar_guidesiteandmine,
       head: null,
-      rows: ordered(rest, input.now, input.language)
+      rows: ordered(rest, input.now, input.language),
+      foldable: true
     });
   }
   return sections;
@@ -426,6 +548,7 @@ export {
   LABEL_PX,
   LABEL_STEPS,
   LEAST_UNIT_PX,
+  LENS_GROUPINGS,
   MORNING,
   NOW_INSET,
   POINT_PX,
@@ -441,9 +564,12 @@ export {
   addedNote,
   axisLabel,
   boxOf,
+  clashesOf,
   clockLabel,
   cmidOf,
+  conflictsOf,
   defaultGrouping,
+  drawnGrouping,
   groupingOf,
   guideOf,
   guideZoomOf,
@@ -452,6 +578,7 @@ export {
   labelStep,
   labelWidth,
   lanesOf,
+  lensIndex,
   minutesIn,
   momentLabel,
   momentOf,
@@ -459,6 +586,7 @@ export {
   nowMinutes,
   openingUnit,
   ordered,
+  outside,
   quizWindows,
   rankOf,
   readGuide,
