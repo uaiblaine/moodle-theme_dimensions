@@ -158,10 +158,9 @@ final class programs_mine_test extends \advanced_testcase {
      * @return void
      */
     public function test_the_statements_do_not_grow_with_the_programs(): void {
-        $learner = self::getDataGenerator()->create_user();
         $now = time();
-        $add = function (int $count) use ($learner, $now): void {
-            static $n = 0;
+        $n = 0;
+        $add = function (\stdClass $learner, int $count) use (&$n, $now): void {
             for ($i = 0; $i < $count; $i++) {
                 $n++;
                 $course = $this->course('Course ' . $n);
@@ -169,15 +168,22 @@ final class programs_mine_test extends \advanced_testcase {
                 $this->allocate($program, $learner, ['timestart' => $now - DAYSECS]);
             }
         };
-        $add(2);
-        $this->become($learner);
-        $two = $this->reads(fn() => programs::mine(false, $now));
-        $this->assertCount(2, programs::mine(false, $now)['programs'], 'Precondition: both are drawn.');
+        $few = self::getDataGenerator()->create_user();
+        $many = self::getDataGenerator()->create_user();
+        $add($few, 2);
+        $add($many, 6);
 
-        $this->setAdminUser();
-        $add(4);
-        $this->become($learner);
-        $six = $this->reads(fn() => programs::mine(false, $now));
+        // Each is measured from a new request's memos after one warm-up answer, as the calendar's reader is
+        // (programs_test::reads()): a cold first call pays caches every later page finds warm.
+        $measure = function (\stdClass $learner) use ($now): int {
+            $this->become($learner);
+            programs::mine(false, $now);
+            $this->become($learner);
+            return $this->reads(fn() => programs::mine(false, $now));
+        };
+        $two = $measure($few);
+        $this->assertCount(2, programs::mine(false, $now)['programs'], 'Precondition: both are drawn.');
+        $six = $measure($many);
         $this->assertCount(6, programs::mine(false, $now)['programs'], 'Precondition: all six are drawn.');
         $this->assertSame($two, $six);
     }
