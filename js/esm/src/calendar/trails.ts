@@ -23,7 +23,7 @@
  * - The view holds contiguous whole months ({@see Loaded}), at most {@see capOf()}: the first paint's answer is the
  *   month and the next (local\calendar\trails::OPENING), each further load is one call of one month or, at the month
  *   zoom, of up to {@see BATCH_MONTHS} (local\calendar\trails::MONTHS, {@see batchOf()}), appended or prepended, and
- *   the answers are merged by trail id ({@see mergedOf()}), a trail kept while its period meets what is held.
+ *   the answers are merged by row key ({@see mergedOf()}), a trail kept while its period meets what is held.
  * - A bar runs from its step's start to its end, clipped at the edges of what is held: a step that began earlier is
  *   marked `before`, one that ends later `after`. A step with a start and no end is `open`: it is drawn as its first
  *   {@see OPEN_DAYS} days, followed by a decorative chip ({@see chipLeft()}) saying it has no end;
@@ -66,7 +66,7 @@ export type Zoom = 'day' | 'week' | 'month';
 export const ZOOMS: Zoom[] = ['day', 'week', 'month'];
 
 /** A step's state for a learner of the trail (local\trail\progress), or '' for anyone else. */
-export type StepState = 'done' | 'current' | 'late' | 'locked' | 'upcoming' | '';
+export type StepState = 'done' | 'current' | 'late' | 'locked' | 'upcoming' | 'notrequired' | 'closed' | '';
 
 /**
  * One step of a trail as the answer carries it. `image` is its course's card image (an address, or the data URI of the
@@ -74,6 +74,13 @@ export type StepState = 'done' | 'current' | 'late' | 'locked' | 'upcoming' | ''
  * local\trail\progress does not compute per step.
  */
 export type TrailStep = {
+    key: string,
+    type: 'course' | 'attendance' | 'credits',
+    pending: number,
+    group: string,
+    after: string,
+    waits: string,
+    waitsname: string,
     cmid: number,
     position: number,
     name: string,
@@ -94,6 +101,13 @@ export type TrailStep = {
 /** One trail of the answer. */
 export type Trail = {
     id: number,
+    kind: 'trail' | 'program',
+    key: string,
+    status: string,
+    due: number,
+    completed: number,
+    stepstruncated: boolean,
+    groups: Array<{key: string, label: string, rule: string, depth: number}>,
     name: string,
     url: string,
     categoryid: number,
@@ -104,12 +118,15 @@ export type Trail = {
     steps: TrailStep[],
 };
 
+/** One entry of the trail picker's options: its id is a course id for a trail, a program id for a program. */
+export type TrailOption = {id: number, kind: 'trail' | 'program', key: string, name: string};
+
 /** The trails service's answer (local\calendar\trails::answer()). */
 export type TrailAnswer = {
     from: string,
     to: string,
     truncated: boolean,
-    options: Array<{id: number, name: string}>,
+    options: TrailOption[],
     trails: Trail[],
     categories: Category[],
 };
@@ -526,8 +543,17 @@ const byName = (a: string, b: string): number => {
 };
 
 /**
- * The answers the view holds as one: every trail once, by id (a trail's steps are the same in every answer), kept while
- * its period meets the days held and sorted as local\calendar\trails::answer() sorts (first start, name, id); the
+ * The rank of a row's kind in the sorts: trails before programs, as local\calendar\trails::answer() ranks them.
+ *
+ * @param {string} kind The row's kind.
+ * @returns {number}
+ */
+const kindRank = (kind: string): number => (kind === 'program' ? 1 : 0);
+
+/**
+ * The answers the view holds as one: every row once, by key (the numeric id of a trail and of a program may be equal; a
+ * row's steps are the same in every answer), kept while its period meets the days held and sorted as
+ * local\calendar\trails::answer() sorts (first start, name, kind with trails first, id); the
  * options and the categories once each; truncated when any answer was.
  *
  * @param {object} loaded The months held.
@@ -538,24 +564,25 @@ export const mergedOf = (loaded: Loaded, zone: Zone): TrailAnswer => {
     const days = windowDays(loaded.months);
     const from = days[0];
     const to = days[days.length - 1];
-    const trails = new Map<number, Trail>();
-    const options = new Map<number, {id: number, name: string}>();
+    const trails = new Map<string, Trail>();
+    const options = new Map<string, TrailOption>();
     const categories = new Map<number, Category>();
     let truncated = false;
     Array.from(new Set(loaded.answers)).forEach((answer) => {
         truncated = truncated || answer.truncated;
-        answer.trails.forEach((trail) => trails.set(trail.id, trails.get(trail.id) ?? trail));
-        answer.options.forEach((option) => options.set(option.id, options.get(option.id) ?? option));
+        answer.trails.forEach((trail) => trails.set(trail.key, trails.get(trail.key) ?? trail));
+        answer.options.forEach((option) => options.set(option.key, options.get(option.key) ?? option));
         answer.categories.forEach((category) => categories.set(category.id, categories.get(category.id) ?? category));
     });
     return {
         from: from,
         to: to,
         truncated: truncated,
-        options: Array.from(options.values()).sort((a, b) => byName(a.name, b.name) || a.id - b.id),
+        options: Array.from(options.values())
+            .sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || byName(a.name, b.name) || a.id - b.id),
         trails: Array.from(trails.values())
             .filter((trail) => meets(trail, from, to, zone))
-            .sort((a, b) => a.first - b.first || byName(a.name, b.name) || a.id - b.id),
+            .sort((a, b) => a.first - b.first || byName(a.name, b.name) || kindRank(a.kind) - kindRank(b.kind) || a.id - b.id),
         categories: Array.from(categories.values()),
     };
 };
@@ -1255,8 +1282,8 @@ export const linksOf = (steps: TrailStep[], days: string[], zone: Zone, shown: b
     return pieces;
 };
 
-/** Trail id => open: a fold of the view's own, never saved. */
-export type Folds = Record<number, boolean>;
+/** Row key => open: a fold of the view's own, never saved. */
+export type Folds = Record<string, boolean>;
 
 /**
  * The fold each trail opens with, fixed when it first arrives: open when it arrives alone, folded when the answer
@@ -1265,10 +1292,10 @@ export type Folds = Record<number, boolean>;
  * from none, so a trail chosen alone opens.
  *
  * @param {object} was The folds the trails held arrived with.
- * @param {Array} ids The trails drawn now, by id.
+ * @param {Array} ids The rows drawn now, by key.
  * @returns {object} The same object when no trail arrived, else a new one with the arrivals' folds.
  */
-export const arrivedOf = (was: Folds, ids: number[]): Folds => {
+export const arrivedOf = (was: Folds, ids: string[]): Folds => {
     const fresh = ids.filter((id) => !(id in was));
     if (fresh.length === 0) {
         return was;
@@ -1284,23 +1311,23 @@ export const arrivedOf = (was: Folds, ids: number[]): Folds => {
 /**
  * Whether a trail's steps are shown: the reader's own fold where they made one, else the one it arrived with.
  *
- * @param {number} id The trail.
+ * @param {string} key The row's key.
  * @param {object} chosen The reader's folds.
  * @param {object} arrived The folds the trails arrived with (arrivedOf()).
  * @returns {boolean}
  */
-export const openOf = (id: number, chosen: Folds, arrived: Folds): boolean => chosen[id] ?? arrived[id] ?? true;
+export const openOf = (key: string, chosen: Folds, arrived: Folds): boolean => chosen[key] ?? arrived[key] ?? true;
 
 /**
  * The reader's folds after "Expand all" or "Collapse all": every trail drawn opened when any is folded, every one
  * folded when all are open.
  *
  * @param {object} chosen The reader's folds.
- * @param {Array} ids The trails drawn, by id.
+ * @param {Array} ids The rows drawn, by key.
  * @param {boolean} allopen Whether every trail drawn is open.
  * @returns {object} The new folds; the trails not drawn keep theirs.
  */
-export const foldedAll = (chosen: Folds, ids: number[], allopen: boolean): Folds => {
+export const foldedAll = (chosen: Folds, ids: string[], allopen: boolean): Folds => {
     const next = {...chosen};
     ids.forEach((id) => {
         next[id] = !allopen;
@@ -1318,10 +1345,10 @@ export const foldedAll = (chosen: Folds, ids: number[], allopen: boolean): Folds
  */
 export const freshFolds = (chosen: Folds, answer: TrailAnswer | null): Folds => {
     const trails = answer ? answer.trails : [];
-    if (trails.length !== 1 || !(trails[0].id in chosen)) {
+    if (trails.length !== 1 || !(trails[0].key in chosen)) {
         return chosen;
     }
     const next = {...chosen};
-    delete next[trails[0].id];
+    delete next[trails[0].key];
     return next;
 };

@@ -154,7 +154,7 @@ const Cover = /* @__PURE__ */ __name(({ step, look, image, failed, setFailed, on
 const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet, now, covers = true, onClose }) => {
   const dialog = useRef(null);
   const heading = useRef(null);
-  const focused = useRef(0);
+  const focused = useRef("");
   const [at, setAt] = useState(null);
   const [failed, setFailed] = useState("");
   useLayoutEffect(() => {
@@ -171,13 +171,13 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
       { width: window.innerWidth, height: window.innerHeight },
       bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0
     ));
-  }, [step.cmid, opener, sheet]);
+  }, [step.key, opener, sheet]);
   useLayoutEffect(() => {
-    if ((sheet || at !== null) && focused.current !== step.cmid) {
-      focused.current = step.cmid;
+    if ((sheet || at !== null) && focused.current !== step.key) {
+      focused.current = step.key;
       heading.current?.focus();
     }
-  }, [sheet, at, step.cmid]);
+  }, [sheet, at, step.key]);
   useEffect(() => {
     const outside = /* @__PURE__ */ __name((event) => {
       const target = event.target;
@@ -220,7 +220,7 @@ const TrailPopover = /* @__PURE__ */ __name(({ look, trail, step, opener, sheet,
       role: "dialog",
       "aria-labelledby": TITLE,
       "data-region": "dim-cal-trailpopover",
-      "data-cmid": step.cmid,
+      "data-step": step.key,
       style: placed(at, covers, step, look),
       onKeyDown,
       children: [

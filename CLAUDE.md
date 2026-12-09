@@ -2138,11 +2138,21 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   of `mutations/gates.conf`, and R1's, R1b's, R1c's and R1d's in their own. `tests/local/calendar/ical_test.php` holds the
   feed against core's own read of the same request.
 
-### Programs in the Trails view: the reader
+### Programs in the Trails view: the reader and the wire
 
 `local\programs\programs::answer()` is the theme's one reader of tool_muprog: the current user's own allocations as
-trail rows, with steps, states, locks and dates. Nothing calls it yet (the wire and the client are later stages of the
-trails-programs study). What holds now:
+trail rows, with steps, states, locks and dates. `local\calendar\trails::answer()` is its only caller (the service, the
+page's first paint and the no-JavaScript list all go through it); the client shows the rows with keys and, until the
+client stage (P3), a picker of trails only. What holds now:
+
+- **The wire (P2).** Every row has `kind` (`trail`/`program`) and a string `key` (`t<course id>`, `p<program id>`),
+  every step a `key` (`m<cmid>`, `i<item id>`), every group `g<set id>`: numeric ids of the two kinds can be equal, so
+  the client keys by `key` and never by `id` (a test builds equal ids). The `program` parameter is the LAST declared
+  parameter (core calls `execute()` by position; `test_the_parameters_are_declared_in_the_order_execute_takes_them`),
+  is refused together with `trail` before login, and narrows the rows BEFORE the reader's cap (`$only`), never the picker.
+  `options` always name every trail and program the rules offer. The two states `notrequired` and `closed` and the
+  lock's sentence (`reason`) reach the client as words; the client's strings list (`strings.ts`) gets their labels in P3.
+  The setting `calendarprograms` (on unless an explicit '0') is the programs' switch, beside `calendartrails`.
 
 - tool_muprog is optional: `programs::available()` before any class of it or of tool_mulib is touched, and no
   `$plugin->dependencies` entry. No user id is a parameter; the allocations come from muprog's
@@ -2155,8 +2165,8 @@ trails-programs study). What holds now:
   never derived from enrolment rows here.
 - `structure` walks the items itself (muprog's loader throws on data it does not expect) and `structure_test` holds
   the walk to that loader; `states` is pure and holds the order of every state.
-- Names of programs, groups and steps are plain (escape off); the caller escapes once. The `courses` rows are raw. A
-  later program filter must apply BEFORE the cap of 20.
+- Names of programs, groups and steps are plain (escape off); the caller escapes once. The `courses` rows are raw. The
+  program filter (`$only`) applies BEFORE the cap of 20.
 - The tests under `tests/local/programs/` that drive muprog skip without it (GitHub); `states_test` and
   `structure_skips_test` run everywhere.
 

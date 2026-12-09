@@ -49,6 +49,13 @@ const TRAILS = 'theme_dimensions_get_calendar_trails';
  */
 const trail = (fields: Partial<Trail> = {}): Trail => ({
     id: 7,
+    kind: 'trail',
+    key: `t${fields.id ?? 7}`,
+    status: '',
+    due: 0,
+    completed: 0,
+    stepstruncated: false,
+    groups: [],
     name: 'Trilha de Gestão',
     url: 'https://example.com/r.php/theme_dimensions/landing/7',
     categoryid: 3,
@@ -58,12 +65,14 @@ const trail = (fields: Partial<Trail> = {}): Trail => ({
     last: at('2026-12-10', 12),
     steps: [
         {
-            cmid: 70, position: 1, name: 'Fundamentos', courseid: 71, coursename: 'Fundamentos', categoryid: 3,
+            cmid: 70, key: 'm70', type: 'course', pending: 0, group: '', after: '', waits: '', waitsname: '',
+            position: 1, name: 'Fundamentos', courseid: 71, coursename: 'Fundamentos', categoryid: 3,
             start: at('2026-11-02', 12), end: at('2026-11-10', 12), expected: true, state: '', reason: '', completed: 0,
             url: 'https://example.com/course/view.php?id=71', image: '', next: false,
         },
         {
-            cmid: 72, position: 2, name: 'Prática', courseid: 73, coursename: 'Prática supervisionada', categoryid: 3,
+            cmid: 72, key: 'm72', type: 'course', pending: 0, group: '', after: '', waits: '', waitsname: '',
+            position: 2, name: 'Prática', courseid: 73, coursename: 'Prática supervisionada', categoryid: 3,
             start: at('2026-11-11', 12), end: at('2026-12-10', 12), expected: false, state: '', reason: '', completed: 0,
             url: 'https://example.com/course/view.php?id=73', image: '', next: false,
         },
@@ -83,7 +92,10 @@ const trails = (trails: Trail[], to: string = '2026-11-30', from: string = '2026
     from: from,
     to: to,
     truncated: false,
-    options: [{id: 8, name: 'Outra'}, {id: 7, name: 'Trilha de Gestão'}],
+    options: [
+        {id: 8, kind: 'trail', key: 't8', name: 'Outra'},
+        {id: 7, kind: 'trail', key: 't7', name: 'Trilha de Gestão'},
+    ],
     trails: trails,
     categories: [{id: 3, name: 'Gestão', bg: '#ffffff', ink: '#000000'}],
 });
@@ -302,7 +314,7 @@ describe('the Trilhas view', () => {
         const page = await mount(offered(trails([trail()])));
         const links = page.querySelector<HTMLElement>('[data-region="dim-cal-traillinks"]') as HTMLElement;
         expect(links.getAttribute('aria-hidden')).toBe('true');
-        expect(links.closest('#dim-cal-trailsteps-7')).not.toBeNull();
+        expect(links.closest('#dim-cal-trailsteps-t7')).not.toBeNull();
         // Prática starts the day after Fundamentos ends: an elbow at its least into its start, the arrowhead straight
         // off the elbow (no room is left for a line into the bar).
         expect(Array.from(links.children).map((piece) => piece.className)).toEqual([
@@ -354,9 +366,9 @@ describe('the Trilhas view', () => {
     it('folds a trail\'s steps away and back with core\'s section toggle, as the view\'s own state', async() => {
         const page = await mount(offered(trails([trail()])));
         const fold = page.querySelector<HTMLElement>('[data-action="dim-cal-trailfold"]') as HTMLElement;
-        const steps = page.querySelector<HTMLElement>('#dim-cal-trailsteps-7') as HTMLElement;
+        const steps = page.querySelector<HTMLElement>('#dim-cal-trailsteps-t7') as HTMLElement;
         expect([fold.getAttribute('aria-expanded'), fold.getAttribute('aria-controls'), fold.getAttribute('aria-label')])
-            .toEqual(['true', 'dim-cal-trailsteps-7', 'Courses of Trilha de Gestão']);
+            .toEqual(['true', 'dim-cal-trailsteps-t7', 'Courses of Trilha de Gestão']);
         expect(fold.className).toBe('btn btn-icon icons-collapse-expand dim-cal__trailfold');
         expect(fold.querySelector('.expanded-icon')?.innerHTML).toBe(ICONS.expanded);
         expect(fold.querySelector('.collapsed-icon .dir-rtl-hide')?.innerHTML).toBe(ICONS.collapsed);
@@ -382,7 +394,7 @@ describe('the Trilhas view', () => {
     it('folds and unfolds a trail from its span and its end\'s diamond, the chevron told, the span left aria-hidden', async() => {
         const page = await mount(offered(trails([trail()], '2026-12-31')));
         const fold = page.querySelector<HTMLElement>('[data-action="dim-cal-trailfold"]') as HTMLElement;
-        const steps = page.querySelector<HTMLElement>('#dim-cal-trailsteps-7') as HTMLElement;
+        const steps = page.querySelector<HTMLElement>('#dim-cal-trailsteps-t7') as HTMLElement;
         const span = page.querySelector<HTMLElement>('.dim-cal__trailspan') as HTMLElement;
         const diamond = page.querySelector<HTMLElement>('.dim-cal__traildiamond--trail') as HTMLElement;
         expect([span.dataset.action, span.getAttribute('aria-hidden')]).toEqual(['dim-cal-trailspan', 'true']);
@@ -407,20 +419,24 @@ describe('the Trilhas view', () => {
     });
 
     it('opens the trail a press on its span names, beside another left folded', async() => {
-        const second = trail({id: 8, name: 'Outra', steps: [{...trail().steps[0], cmid: 80, courseid: 81}]});
+        const second = trail({
+            id: 8,
+            name: 'Outra',
+            steps: [{...trail().steps[0], cmid: 80, key: 'm80', courseid: 81}],
+        });
         const page = await mount(offered(trails([trail(), second])));
-        const steps = (id: number) => page.querySelector<HTMLElement>(`#dim-cal-trailsteps-${id}`) as HTMLElement;
+        const steps = (id: number) => page.querySelector<HTMLElement>(`#dim-cal-trailsteps-t${id}`) as HTMLElement;
         expect([steps(7).hidden, steps(8).hidden]).toEqual([true, true]);
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-trail="8"] .dim-cal__trailspan') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-trail="t8"] .dim-cal__trailspan') as HTMLElement);
         });
         expect([steps(7).hidden, steps(8).hidden]).toEqual([true, false]);
     });
 
     it('lights a course\'s bar from its row and its row from the bar, for a mouse only', async() => {
         const page = await mount(offered(trails([trail()])));
-        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement;
-        const bar = page.querySelector<HTMLElement>('[data-region="dim-cal-trailstep"][data-cmid="72"]') as HTMLElement;
+        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement;
+        const bar = page.querySelector<HTMLElement>('[data-region="dim-cal-trailstep"][data-step="m72"]') as HTMLElement;
         point(row, 'pointerover', 'mouse');
         expect([row.hasAttribute('data-lit'), bar.hasAttribute('data-lit')]).toEqual([true, true]);
         point(row, 'pointerout', 'mouse');
@@ -436,8 +452,8 @@ describe('the Trilhas view', () => {
 
     it('puts a lit pair out when its trail is folded under the pointer', async() => {
         const page = await mount(offered(trails([trail()])));
-        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement;
-        const bar = page.querySelector<HTMLElement>('[data-region="dim-cal-trailstep"][data-cmid="72"]') as HTMLElement;
+        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement;
+        const bar = page.querySelector<HTMLElement>('[data-region="dim-cal-trailstep"][data-step="m72"]') as HTMLElement;
         point(row, 'pointerover', 'mouse');
         expect(bar.hasAttribute('data-lit')).toBe(true);
         const fold = page.querySelector<HTMLElement>('[data-action="dim-cal-trailfold"]') as HTMLElement;
@@ -631,9 +647,9 @@ describe('the zoom and the courses\' dates (T3c)', () => {
         const dated = trail();
         dated.steps = [
             ...dated.steps,
-            {...dated.steps[1], cmid: 74, position: 3, name: 'Início', start: at('2026-12-01', 12), end: 0},
-            {...dated.steps[1], cmid: 75, position: 4, name: 'Prazo', start: 0, end: at('2026-11-20', 12)},
-            {...dated.steps[1], cmid: 76, position: 5, name: 'Sem data', start: 0, end: 0},
+            {...dated.steps[1], cmid: 74, key: 'm74', position: 3, name: 'Início', start: at('2026-12-01', 12), end: 0},
+            {...dated.steps[1], cmid: 75, key: 'm75', position: 4, name: 'Prazo', start: 0, end: at('2026-11-20', 12)},
+            {...dated.steps[1], cmid: 76, key: 'm76', position: 5, name: 'Sem data', start: 0, end: 0},
         ];
         const page = await mount(offered(trails([dated])));
         const lines = Array.from(page.querySelectorAll<HTMLElement>('[data-region="dim-cal-traildates"]'));
@@ -736,7 +752,7 @@ describe('the step\'s popover', () => {
         undated.steps[0].start = 0;
         undated.steps[0].end = 0;
         const page = await mount(offered(trails([undated])));
-        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-cmid="70"]') as HTMLElement;
+        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-step="m70"]') as HTMLElement;
         await act(async() => {
             fireEvent.click(row);
         });
@@ -1030,7 +1046,7 @@ describe('the days\' scroller', () => {
         const page = await mount(offered(trails([trail()], '2026-12-31')));
         const scroller = scrollerOf(page);
         expect(scroller.scrollLeft).toBe(204);
-        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement;
+        const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement;
         expect([row.tagName, row.getAttribute('aria-haspopup')]).toEqual(['BUTTON', 'dialog']);
         await act(async() => {
             fireEvent.click(row);
@@ -1046,15 +1062,19 @@ describe('the days\' scroller', () => {
         expect(row.getAttribute('aria-expanded')).toBe('true');
         expect(scroller.contains(pop)).toBe(false);
         fireEvent.keyDown(pop, {key: 'Escape'});
-        expect(document.activeElement).toBe(page.querySelector('[data-region="dim-cal-trailstep"][data-cmid="72"]'));
+        expect(document.activeElement).toBe(page.querySelector('[data-region="dim-cal-trailstep"][data-step="m72"]'));
     });
 
     it('opens no popover when the course\'s trail is folded before the scroll ends', async() => {
-        const second = trail({id: 8, name: 'Outra', steps: [{...trail().steps[0], cmid: 80, courseid: 81}]});
+        const second = trail({
+            id: 8,
+            name: 'Outra',
+            steps: [{...trail().steps[0], cmid: 80, key: 'm80', courseid: 81}],
+        });
         for (const control of ['dim-cal-trailfold', 'dim-cal-trailfoldall']) {
             window.history.replaceState({}, '', '/r.php/theme_dimensions/calendar');
             const page = await mount(offered(trails([trail(), second], '2026-12-31')));
-            const fold = page.querySelector<HTMLElement>('[data-trail="7"] [data-action="dim-cal-trailfold"]') as HTMLElement;
+            const fold = page.querySelector<HTMLElement>('[data-trail="t7"] [data-action="dim-cal-trailfold"]') as HTMLElement;
             const all = page.querySelector<HTMLElement>('[data-action="dim-cal-trailfoldall"]') as HTMLElement;
             const toggle = control === 'dim-cal-trailfold' ? fold : all;
             // Two trails arrive folded: the reader opens them to press a course.
@@ -1062,7 +1082,7 @@ describe('the days\' scroller', () => {
                 fireEvent.click(toggle);
             });
             expect(fold.getAttribute('aria-expanded')).toBe('true');
-            const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement;
+            const row = page.querySelector<HTMLElement>('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement;
             await act(async() => {
                 fireEvent.click(row);
             });
@@ -1094,7 +1114,7 @@ describe('the days\' scroller', () => {
         window.matchMedia = motion as unknown as typeof window.matchMedia;
         const page = await mount(offered(trails([trail()], '2026-12-31')));
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
         });
         expect(HTMLElement.prototype.scrollTo).toHaveBeenLastCalledWith({left: 384, behavior: 'auto'});
         await waitFor(() => expect(page.querySelector('[data-region="dim-cal-trailpopover"] h2')?.textContent).toBe('Prática'));
@@ -1173,7 +1193,7 @@ describe('the days\' scroller', () => {
     it('opens no popover for a course whose scroll another action superseded', async() => {
         const page = await mount(offered(trails([trail()], '2026-12-31')));
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
         });
         await act(async() => {
             fireEvent.click(page.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
@@ -1190,7 +1210,7 @@ describe('the days\' scroller', () => {
         hold();
         const page = await mount(offered(trails([trail()])));
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
         });
         // December is asked for and not held yet, so no new scroll replaces the course's: the press alone keeps the
         // popover shut.
@@ -1236,10 +1256,10 @@ describe('the days\' scroller', () => {
         undated.steps[0].end = 0;
         const page = await mount(offered(trails([undated], '2026-12-31')));
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
         });
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-cmid="70"]') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m70"]') as HTMLElement);
         });
         expect(popped(page)).toBe('Fundamentos');
         await act(async() => {
@@ -1331,7 +1351,7 @@ describe('the days\' scroller', () => {
         const page = await mount(offered(trails([trail()], '2026-12-31')));
         const scroller = scrollerOf(page);
         await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-cmid="72"]') as HTMLElement);
+            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
         });
         for (let tick = 0; tick < 9; tick++) {
             await act(async() => {
@@ -1547,7 +1567,8 @@ describe('the days\' scroller', () => {
             const start = new Date(Date.UTC(2026, 10, 2 + j * 12)).toISOString().slice(0, 10);
             const end = new Date(Date.UTC(2026, 10, 12 + j * 12)).toISOString().slice(0, 10);
             return {
-                cmid: 1000 + i * 10 + j, position: j + 1, name: `Curso ${i}.${j}`, courseid: 5000 + i * 10 + j,
+                cmid: 1000 + i * 10 + j, key: `m${1000 + i * 10 + j}`, type: 'course' as const, pending: 0, group: '',
+                after: '', waits: '', waitsname: '', position: j + 1, name: `Curso ${i}.${j}`, courseid: 5000 + i * 10 + j,
                 coursename: `Curso ${i}.${j}`, categoryid: 3, start: at(start, 12), end: at(end, 12), expected: false,
                 state: j % 4 === 0 ? 'complete' : '', reason: '', completed: j % 4 === 0 ? at(end, 12) : 0,
                 url: `https://example.com/course/view.php?id=${5000 + i * 10 + j}`, image: '', next: j === 1,
@@ -1672,7 +1693,9 @@ describe('an open course (a start and no end)', () => {
         return trail({
             first: at(from, 12),
             last: last,
-            steps: [{...source.steps[1], cmid: 80, position: 1, name: 'Aberto', start: at(from, 12), end: 0, ...fields}],
+            steps: [{
+                ...source.steps[1], cmid: 80, key: 'm80', position: 1, name: 'Aberto', start: at(from, 12), end: 0, ...fields,
+            }],
         });
     };
 
@@ -1771,7 +1794,8 @@ describe('the folds (T3d)', () => {
         first: at(start, 12),
         last: at(end, 12),
         steps: [{
-            ...trail().steps[0], cmid: id * 10, courseid: id * 10 + 1, name: `${name} 1`, coursename: `${name} 1`,
+            ...trail().steps[0], cmid: id * 10, key: `m${id * 10}`, courseid: id * 10 + 1, name: `${name} 1`,
+            coursename: `${name} 1`,
             start: at(start, 12), end: at(end, 12), expected: false,
         }],
     });
@@ -1784,7 +1808,7 @@ describe('the folds (T3d)', () => {
      * @returns {object}
      */
     const foldOf = (page: HTMLElement, id: number): HTMLElement =>
-        page.querySelector<HTMLElement>(`[data-trail="${id}"] [data-action="dim-cal-trailfold"]`) as HTMLElement;
+        page.querySelector<HTMLElement>(`[data-trail="t${id}"] [data-action="dim-cal-trailfold"]`) as HTMLElement;
 
     /**
      * Whether each trail's steps are shown, by the fold's state and the steps' own.
@@ -1795,7 +1819,7 @@ describe('the folds (T3d)', () => {
      */
     const opened = (page: HTMLElement, ids: number[]): Array<[string | null, boolean]> => ids.map((id) => [
         foldOf(page, id).getAttribute('aria-expanded'),
-        !(page.querySelector<HTMLElement>(`#dim-cal-trailsteps-${id}`) as HTMLElement).hidden,
+        !(page.querySelector<HTMLElement>(`#dim-cal-trailsteps-t${id}`) as HTMLElement).hidden,
     ]);
 
     /**
@@ -1827,7 +1851,7 @@ describe('the folds (T3d)', () => {
         expect(opened(page, [7, 8])).toEqual([['false', false], ['false', false]]);
         const all = allOf(page) as HTMLElement;
         expect([all.getAttribute('aria-expanded'), all.getAttribute('aria-label'), all.getAttribute('aria-controls')])
-            .toEqual(['false', 'Expand all', 'dim-cal-trailsteps-7 dim-cal-trailsteps-8']);
+            .toEqual(['false', 'Expand all', 'dim-cal-trailsteps-t7 dim-cal-trailsteps-t8']);
         expect(all.className).toBe('btn btn-icon icons-collapse-expand dim-cal__trailfold dim-cal__trailfoldall collapsed');
         expect(all.querySelector('.expanded-icon')?.innerHTML).toBe(ICONS.expanded);
         expect(all.closest('.dim-cal__trailheading')).not.toBeNull();
@@ -1878,9 +1902,10 @@ describe('the folds (T3d)', () => {
         await act(async() => {
             fireEvent.click(page.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
         });
-        await waitFor(() => expect(page.querySelector('[data-trail="9"]')).not.toBeNull());
+        await waitFor(() => expect(page.querySelector('[data-trail="t9"]')).not.toBeNull());
         expect(opened(page, [7, 8, 9])).toEqual([['true', true], ['false', false], ['false', false]]);
-        expect(allOf(page)?.getAttribute('aria-controls')).toBe('dim-cal-trailsteps-7 dim-cal-trailsteps-8 dim-cal-trailsteps-9');
+        expect(allOf(page)?.getAttribute('aria-controls'))
+            .toBe('dim-cal-trailsteps-t7 dim-cal-trailsteps-t8 dim-cal-trailsteps-t9');
     });
 
     it('keeps a trail that arrived alone open when another joins it, which arrives folded', async() => {
@@ -1890,7 +1915,7 @@ describe('the folds (T3d)', () => {
         await act(async() => {
             fireEvent.click(page.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
         });
-        await waitFor(() => expect(page.querySelector('[data-trail="9"]')).not.toBeNull());
+        await waitFor(() => expect(page.querySelector('[data-trail="t9"]')).not.toBeNull());
         expect(opened(page, [7, 9])).toEqual([['true', true], ['false', false]]);
         expect(allOf(page)?.getAttribute('aria-label')).toBe('Expand all');
     });
@@ -1901,7 +1926,7 @@ describe('the folds (T3d)', () => {
         await act(async() => {
             fireEvent.change(page.querySelector('[data-action="dim-cal-trail"]') as HTMLElement, {target: {value: '7'}});
         });
-        await waitFor(() => expect(page.querySelector('[data-trail="8"]')).toBeNull());
+        await waitFor(() => expect(page.querySelector('[data-trail="t8"]')).toBeNull());
         expect(opened(page, [7])).toEqual([['true', true]]);
         expect(allOf(page)).toBeNull();
     });
@@ -1919,7 +1944,65 @@ describe('the folds (T3d)', () => {
         await act(async() => {
             fireEvent.change(page.querySelector('[data-action="dim-cal-trail"]') as HTMLElement, {target: {value: '7'}});
         });
-        await waitFor(() => expect(page.querySelector('[data-trail="8"]')).toBeNull());
+        await waitFor(() => expect(page.querySelector('[data-trail="t8"]')).toBeNull());
         expect(opened(page, [7])).toEqual([['true', true]]);
+    });
+});
+
+describe('the rows of two kinds (P2)', () => {
+    /**
+     * A program row sharing its numeric id with a trail, its steps keyed by item.
+     *
+     * @param {number} id The program's id.
+     * @returns {object}
+     */
+    const program = (id: number): Trail => {
+        const source = trail();
+        return trail({
+            id: id,
+            kind: 'program',
+            key: `p${id}`,
+            name: 'Programa',
+            steps: source.steps.map((one, index) => ({...one, cmid: 0, key: `i${id}${index}`})),
+        });
+    };
+
+    /**
+     * An answer holding a trail and a program of the same numeric id, and an option of each kind.
+     *
+     * @returns {object}
+     */
+    const mixed = (): TrailAnswer => ({
+        ...trails([trail(), program(7)]),
+        options: [
+            {id: 7, kind: 'trail', key: 't7', name: 'Trilha de Gestão'},
+            {id: 7, kind: 'program', key: 'p7', name: 'Programa'},
+        ],
+    });
+
+    it('draws a trail and a program of the same id apart, with their own steps toggle', async() => {
+        const page = await mount(offered(mixed()));
+        const rows = Array.from(page.querySelectorAll<HTMLElement>('[data-trail]')).map((row) => row.dataset.trail);
+        expect(Array.from(new Set(rows)).sort()).toEqual(['p7', 't7']);
+        expect(page.querySelectorAll('#dim-cal-trailsteps-t7')).toHaveLength(1);
+        expect(page.querySelectorAll('#dim-cal-trailsteps-p7')).toHaveLength(1);
+    });
+
+    it('folds one without folding the other', async() => {
+        const page = await mount(offered(mixed()));
+        const hidden = (key: string): boolean =>
+            (page.querySelector<HTMLElement>(`#dim-cal-trailsteps-${key}`) as HTMLElement).hidden;
+        expect([hidden('t7'), hidden('p7')]).toEqual([true, true]);
+        await act(async() => {
+            fireEvent.click(page.querySelector('[data-trail="p7"] [data-action="dim-cal-trailfold"]') as HTMLElement);
+        });
+        expect([hidden('t7'), hidden('p7')]).toEqual([true, false]);
+    });
+
+    it('lists only the trails in the picker', async() => {
+        const page = await mount(offered(mixed()));
+        const select = page.querySelector<HTMLSelectElement>('[data-action="dim-cal-trail"]') as HTMLSelectElement;
+        expect(Array.from(select.options).map((option) => [option.value, option.textContent]))
+            .toEqual([['0', 'All trails'], ['7', 'Trilha de Gestão']]);
     });
 });

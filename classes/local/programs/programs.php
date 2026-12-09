@@ -68,6 +68,28 @@ final class programs {
     /** @var int The most steps one program holds. */
     public const STEPS = 60;
 
+    /** @var string The setting that offers programs in the Trails view; on unless an explicit '0' was stored. */
+    public const SETTING = 'calendarprograms';
+
+    /**
+     * Whether the site shows programs in the Trails view: on unless an explicit '0' was stored, so no upgrade step writes
+     * it. Whether there are programs to show is {@see available()}.
+     *
+     * @return bool
+     */
+    public static function enabled(): bool {
+        return (string) get_config('theme_dimensions', self::SETTING) !== '0';
+    }
+
+    /**
+     * Whether the Trails view has programs to offer: the site's setting and a site with programs, asked in that order.
+     *
+     * @return bool
+     */
+    public static function offered(): bool {
+        return self::enabled() && self::available();
+    }
+
     /**
      * Whether the site has programs to show: tool_muprog installed, enrol_muprog enabled, a live program (muprog's own
      * flag) and the draft column the reader asks for, which an older or not yet upgraded muprog lacks. Reads no table
@@ -96,6 +118,9 @@ final class programs {
      * @param window $window The months asked.
      * @param scope $scope The current user's calendar scope; only its category narrowing is read.
      * @param int $now The instant the states are decided for.
+     * @param int|null $only The one program to keep as a row, null for every program; any id the viewer has no
+     *      allocation to (zero and negative ones included) keeps none. It narrows the rows before the cap of
+     *      {@see CAP}, so a program past the cap can be asked for; `options` still names every program.
      * @return array 'truncated' (more than {@see CAP} programs meet the window); 'options' (id, name; by name);
      *      'programs', by start then name, each: id, name, categoryid (0 for a system program), state
      *      ({@see states::program()}), first, last (0 when open), due, completed (0 for none), done (steps done among
@@ -108,7 +133,7 @@ final class programs {
      *      'start'), next (the step the learner is on), after (the id of the step above that it waits on, 0 otherwise),
      *      waits ('step', 'set' or '': a dependency a line cannot draw) and waitsname ('' when it is withheld).
      */
-    public static function answer(window $window, scope $scope, int $now): array {
+    public static function answer(window $window, scope $scope, int $now, ?int $only = null): array {
         global $USER;
 
         $none = ['truncated' => false, 'options' => [], 'programs' => [], 'courses' => []];
@@ -118,7 +143,7 @@ final class programs {
         if ($scope->viewerid !== (int) $USER->id) {
             return $none;
         }
-        if (!self::available()) {
+        if (!self::offered()) {
             return $none;
         }
 
@@ -151,7 +176,10 @@ final class programs {
             $allocation = $allocations[$programid];
             $first = (int) $allocation->timestart;
             $last = (int) ($allocation->timecompleted ?: $allocation->timeend);
-            if ($first <= $window->tend && (!$last || $last >= $window->tstart)) {
+            if (
+                ($only === null || $only === $programid)
+                && $first <= $window->tend && (!$last || $last >= $window->tstart)
+            ) {
                 $rows[] = ['sort' => [$first, \core_text::strtolower($head['name']), $programid], 'leaves' => $leaves,
                     'first' => $first, 'last' => $last];
             }

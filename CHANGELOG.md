@@ -5,6 +5,21 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Programs in the Trails view's answer and no-JavaScript list** (2026100684; tier 3: web service, SQL through the reader,
+  settings). `theme_dimensions_get_calendar_trails` answers the viewer's tool_muprog programs beside the trails: every
+  row carries `kind` (`trail` or `program`) and a string `key` (`t<course id>`, `p<program id>`), since a trail's and a
+  program's numeric ids can be equal; a step has its own `key` (`m<cmid>`, `i<item id>`), `type`, `pending`, `group`,
+  `after` (the key of the step drawn above that it waits on, the connector) and `waits`/`waitsname` (a dependency a line
+  cannot draw, said in words); a program row has `status`, `due`, `completed`, `stepstruncated` and `groups` (its sets,
+  with the rule in words). Two step states are new, `notrequired` (a set above it is complete) and `closed` (the
+  allocation has ended). The picker's `options` name every trail and program the rules offer, each with `kind` and
+  `key`, trails first. A new `program` parameter keeps one program (a program that is not the viewer's own answers like
+  one that does not exist), narrowed before the reader's cap of 20; it is refused together with `trail` before login.
+  `page::trails_offered()` is true while trails or programs are there, and the address spells `program=` after the
+  month. The site setting **Programs in Trails** (`calendarprograms`, on unless switched off) is the programs' own
+  switch, beside the view's. The server's list names a program's kind, its sets' headings and its steps' states, and the
+  client keys rows and steps by `key` (the picker still lists trails only; the programs' group comes with the client
+  stage). Nothing is stored and no cache is added: one statement per table over every program, as the reader's.
 - **The reader of the Trails view's programs** (2026100683; tier 3: SQL over tool_muprog's tables, nothing calls it yet). `local\programs`
   reads the current user's tool_muprog allocations as trail rows: the steps the showcase would list to them, the
   program's and each step's state, why a step is locked, its dates and the dependency a line cannot draw; at most 20

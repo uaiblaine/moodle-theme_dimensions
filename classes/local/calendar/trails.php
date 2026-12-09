@@ -36,6 +36,7 @@ use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicaccess;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\programlock;
+use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\trail\display;
 use theme_dimensions\local\trail\progress;
 use theme_dimensions\local\trail\trail;
@@ -92,6 +93,12 @@ final class trails {
     /** @var int The months of the view's first paint: the month and the next. */
     public const OPENING = 2;
 
+    /** @var string The kind of a row that is a trail: a course whose steps are its subcourse activities. */
+    public const TRAIL = 'trail';
+
+    /** @var string The kind of a row that is a program (tool_muprog) the viewer is allocated to. */
+    public const PROGRAM = 'program';
+
     /**
      * @var string[] The relationships that keep a trail shown: the ones local_unlistedcourses keeps an unlisted course
      *     discoverable for (its private DISCOVERABLE_RELATIONSHIPS; keep the two in step). Suspended and expired keep nothing,
@@ -121,7 +128,10 @@ final class trails {
      * @param int $now The moment a step's end is judged passed from.
      * @param int $maxpages The most pages of candidates to read, so a site of many trail courses the account is not shown
      *     costs a bounded number of statements; tests pass a small one.
-     * @return array ['from', 'to', 'truncated', 'options', 'trails', 'categories'].
+     * @param int $programid One program to keep, 0 for every program. With a trail asked for no program is a row, and
+     *     with a program asked for no trail is: the caller refuses both ({@see \theme_dimensions\external\get_calendar_trails}).
+     * @return array ['from', 'to', 'truncated', 'options', 'trails', 'categories']. A row is a trail or a program
+     *     ({@see TRAIL}, {@see PROGRAM}), told apart by `kind` and keyed by `key`, which no other row shares.
      */
     public static function answer(
         window $window,
@@ -129,7 +139,8 @@ final class trails {
         int $trailid,
         bool $mine,
         int $now,
-        int $maxpages = self::MAX_PAGES
+        int $maxpages = self::MAX_PAGES,
+        int $programid = 0
     ): array {
         global $USER;
 
@@ -150,10 +161,97 @@ final class trails {
         if ($scope->viewerid !== (int) $USER->id) {
             return $answer;
         }
-        // Without mod_subcourse trail::many() reads no trail, so nothing below is drawn or offered.
+        // The trails' side: nothing without mod_subcourse. A program asked for narrows the rows to that program, the
+        // trail choice stays whole in `options` either way.
+        $part = self::trail_part($window, $scope, $trailid, $mine, $now, $maxpages, $programid === 0);
+        // The programs' side, independent of the trails: a trail asked for keeps no program row, a program asked for
+        // keeps that one, and the picker names every program the rule offers in both.
+        $read = programs::answer($window, $scope, $now, $trailid !== 0 ? 0 : ($programid !== 0 ? $programid : null));
+
+        $answer['truncated'] = $part['truncated'] || $read['truncated'];
+        $built = $part['rows'];
+        $refrows = $part['refrows'];
+        $categoryids = $part['categoryids'];
+        foreach ($read['programs'] as $program) {
+            $built[] = self::program_row($program, $read['courses']);
+            $categoryids[$program['categoryid']] = true;
+            foreach ($program['steps'] as $step) {
+                if ($step['courseid']) {
+                    $refrows[$step['courseid']] = $read['courses'][$step['courseid']];
+                    $categoryids[(int) $read['courses'][$step['courseid']]->category] = true;
+                }
+            }
+        }
+        $options = $part['options'];
+        foreach ($read['options'] as $option) {
+            $options[] = ['id' => $option['id'], 'kind' => self::PROGRAM, 'key' => 'p' . $option['id'], 'name' => $option['name']];
+        }
+        usort($options, static fn(array $a, array $b): int => [
+            self::rank($a['kind']),
+            \core_text::strtolower($a['name']),
+            $a['id'],
+        ] <=> [self::rank($b['kind']), \core_text::strtolower($b['name']), $b['id']]);
+        usort($built, static fn(array $a, array $b): int => [
+            $a['first'],
+            \core_text::strtolower($a['name']),
+            self::rank($a['kind']),
+            $a['id'],
+        ] <=> [$b['first'], \core_text::strtolower($b['name']), self::rank($b['kind']), $b['id']]);
+        $answer['options'] = $options;
+
+        // One batch of covers for every step of both kinds, and one of category names.
+        $categories = range::categories(array_keys($categoryids));
+        $images = $refrows && boost_union::show_images(boost_union::VIEW_CARD) ? cards::images($refrows, false, true) : [];
+        foreach ($built as &$entry) {
+            $entry['categoryid'] = isset($categories[$entry['categoryid']]) ? $entry['categoryid'] : 0;
+            foreach ($entry['steps'] as &$step) {
+                $step['categoryid'] = isset($categories[$step['categoryid']]) ? $step['categoryid'] : 0;
+                $step['image'] = $step['courseid'] ? self::image($images[$step['courseid']] ?? null) : '';
+            }
+            unset($step);
+        }
+        unset($entry);
+        $answer['trails'] = $built;
+        $answer['categories'] = array_values($categories);
+        return $answer;
+    }
+
+    /**
+     * The order of the kinds where everything else ties: trails first.
+     *
+     * @param string $kind {@see TRAIL} or {@see PROGRAM}.
+     * @return int
+     */
+    private static function rank(string $kind): int {
+        return $kind === self::TRAIL ? 0 : 1;
+    }
+
+    /**
+     * The trails' side of the answer: the rows, the picker's trails, the images' courses and the categories to name.
+     *
+     * @param window $window The months.
+     * @param scope $scope The viewer's scope.
+     * @param int $trailid One trail to keep, 0 for every trail.
+     * @param bool $mine Whether only the trails the viewer is enrolled in are kept.
+     * @param int $now The moment a step's end is judged passed from.
+     * @param int $maxpages The most pages of candidates to read.
+     * @param bool $rows Whether the trails are rows: false when a program was asked for, which leaves the picker alone.
+     * @return array 'truncated', 'options' (id, kind, key, name), 'rows' (the wire's trail rows, steps without images),
+     *      'refrows' (the steps' course rows, by course id) and 'categoryids' (category id => true, to name).
+     */
+    private static function trail_part(
+        window $window,
+        scope $scope,
+        int $trailid,
+        bool $mine,
+        int $now,
+        int $maxpages,
+        bool $rows
+    ): array {
+        $part = ['truncated' => false, 'options' => [], 'rows' => [], 'refrows' => [], 'categoryids' => []];
         $field = landingfields::get_field(landingfields::SHORTNAME_MODEL);
         if (!$field) {
-            return $answer;
+            return $part;
         }
 
         // Pages of the cap's size, each judged by the showcase's gate and then by the view's rule, until the cap is
@@ -166,17 +264,17 @@ final class trails {
         $offset = 0;
         $pages = 0;
         do {
-            $rows = self::candidates($scope->tree, (int) $field->get('id'), $offset);
-            $courses += self::kept($rows, $root, $enrolments);
+            $candidates = self::candidates($scope->tree, (int) $field->get('id'), $offset);
+            $courses += self::kept($candidates, $root, $enrolments);
             $offset += self::CAP;
             $pages++;
-            $more = count($rows) === self::CAP && count($courses) <= self::CAP;
+            $more = count($candidates) === self::CAP && count($courses) <= self::CAP;
         } while ($more && $pages < $maxpages);
         // Stopping on the page ceiling with candidates left unread is as much "more" as passing the cap.
-        $answer['truncated'] = count($courses) > self::CAP || ($more && $pages >= $maxpages);
+        $part['truncated'] = count($courses) > self::CAP || ($more && $pages >= $maxpages);
         $courses = array_slice($courses, 0, self::CAP, true);
         if (!$courses) {
-            return $answer;
+            return $part;
         }
 
         $structures = trail::many($courses);
@@ -192,10 +290,6 @@ final class trails {
         }
         $progress = $learning ? progress::many($learning, $now) : [];
 
-        $categoryids = [];
-        $built = [];
-        // The steps' courses, the rows display::many() read: the shape cards::images() reads.
-        $refrows = [];
         foreach ($drawn as $courseid => $entries) {
             if (!$entries) {
                 continue;
@@ -203,24 +297,28 @@ final class trails {
             $row = $courses[$courseid];
             $context = \core\context\course::instance($courseid);
             $name = format_string($row->fullname, true, ['context' => $context, 'escape' => false]);
-            $answer['options'][] = ['id' => $courseid, 'name' => $name];
+            $part['options'][] = ['id' => $courseid, 'kind' => self::TRAIL, 'key' => 't' . $courseid, 'name' => $name];
             [$first, $last, $open] = self::period($entries);
             if (!self::meets($first, $last, $open, $window)) {
                 continue;
             }
             $enrolled = isset($progress[$courseid]);
-            if (($trailid !== 0 && $trailid !== $courseid) || ($mine && !$enrolled)) {
+            if (!$rows || ($trailid !== 0 && $trailid !== $courseid) || ($mine && !$enrolled)) {
                 continue;
             }
-            $categoryids[(int) $row->category] = true;
+            $part['categoryids'][(int) $row->category] = true;
             $steps = [];
+            $above = '';
             foreach ($entries as $index => $entry) {
                 $step = $entry['step'];
                 $ref = $entry['row'];
-                $categoryids[(int) $ref->category] = true;
-                $refrows[(int) $step->refcourseid] = $ref;
+                $part['categoryids'][(int) $ref->category] = true;
+                $part['refrows'][(int) $step->refcourseid] = $ref;
                 $state = $enrolled ? $progress[$courseid]['states'][$step->cmid] : null;
+                $key = 'm' . $step->cmid;
                 $steps[] = [
+                    'key' => $key,
+                    'type' => 'course',
                     'cmid' => $step->cmid,
                     'position' => $index + 1,
                     'name' => format_string($step->name, true, [
@@ -239,13 +337,22 @@ final class trails {
                     'state' => $state === null ? '' : $state['state'],
                     'reason' => $state === null ? '' : (string) $state['reason'],
                     'completed' => $state === null ? 0 : $state['completed'],
+                    'pending' => 0,
                     'url' => links::page($step->refcourseid)->out(false),
                     'image' => '',
                     'next' => $enrolled && $progress[$courseid]['next'] === $step->cmid,
+                    'group' => '',
+                    // A trail's steps are a line in course order: each waits on the one drawn above it.
+                    'after' => $above,
+                    'waits' => '',
+                    'waitsname' => '',
                 ];
+                $above = $key;
             }
-            $built[] = [
+            $part['rows'][] = [
                 'id' => $courseid,
+                'kind' => self::TRAIL,
+                'key' => 't' . $courseid,
                 'name' => $name,
                 'url' => links::page($courseid)->out(false),
                 'categoryid' => (int) $row->category,
@@ -253,30 +360,99 @@ final class trails {
                 'done' => $enrolled ? $progress[$courseid]['done'] : 0,
                 'first' => $first,
                 'last' => $open ? 0 : $last,
+                'status' => '',
+                'due' => 0,
+                'completed' => 0,
+                'stepstruncated' => false,
+                'groups' => [],
                 'steps' => $steps,
             ];
         }
-        usort($built, static fn(array $a, array $b): int => [$a['first'], \core_text::strtolower($a['name']), $a['id']]
-            <=> [$b['first'], \core_text::strtolower($b['name']), $b['id']]);
-        usort($answer['options'], static fn(array $a, array $b): int => strcmp(
-            \core_text::strtolower($a['name']),
-            \core_text::strtolower($b['name'])
-        ) ?: $a['id'] <=> $b['id']);
+        return $part;
+    }
 
-        $categories = range::categories(array_keys($categoryids));
-        $images = $refrows && boost_union::show_images(boost_union::VIEW_CARD) ? cards::images($refrows, false, true) : [];
-        foreach ($built as &$entry) {
-            $entry['categoryid'] = isset($categories[$entry['categoryid']]) ? $entry['categoryid'] : 0;
-            foreach ($entry['steps'] as &$step) {
-                $step['categoryid'] = isset($categories[$step['categoryid']]) ? $step['categoryid'] : 0;
-                $step['image'] = self::image($images[$step['courseid']] ?? null);
-            }
-            unset($step);
+    /**
+     * A program as the answer's row, from the reader's ({@see programs::answer()}): keys for the client, the lock's
+     * sentence for the step, nothing the viewer is not shown.
+     *
+     * @param array $program One of the reader's programs.
+     * @param \stdClass[] $courses The reader's course rows, by course id.
+     * @return array The wire's row: the trail's keys, with the program's own filled.
+     */
+    private static function program_row(array $program, array $courses): array {
+        $steps = [];
+        foreach ($program['steps'] as $step) {
+            $steps[] = [
+                'key' => 'i' . $step['id'],
+                'type' => $step['type'],
+                'cmid' => 0,
+                'position' => $step['position'],
+                'name' => $step['name'],
+                'courseid' => $step['courseid'],
+                'coursename' => $step['courseid'] ? $step['name'] : '',
+                'categoryid' => $step['courseid'] ? (int) $courses[$step['courseid']]->category : 0,
+                'start' => $step['start'],
+                'end' => $step['end'],
+                'expected' => false,
+                'state' => $step['state'],
+                'reason' => self::reason($step),
+                'completed' => $step['completed'],
+                'pending' => $step['pending'],
+                'url' => $step['courseid'] ? links::page($step['courseid'])->out(false) : '',
+                'image' => '',
+                'next' => $step['next'],
+                'group' => $step['group'] ? 'g' . $step['group'] : '',
+                'after' => $step['after'] ? 'i' . $step['after'] : '',
+                'waits' => $step['waits'],
+                'waitsname' => $step['waitsname'],
+            ];
         }
-        unset($entry);
-        $answer['trails'] = $built;
-        $answer['categories'] = array_values($categories);
-        return $answer;
+        $groups = [];
+        foreach ($program['groups'] as $group) {
+            $groups[] = [
+                'key' => 'g' . $group['id'],
+                'label' => $group['label'],
+                'rule' => $group['rule'],
+                'depth' => $group['depth'],
+            ];
+        }
+        return [
+            'id' => $program['id'],
+            'kind' => self::PROGRAM,
+            'key' => 'p' . $program['id'],
+            'name' => $program['name'],
+            'url' => (new \core\url('/admin/tool/muprog/my/program.php', ['id' => $program['id']]))->out(false),
+            'categoryid' => $program['categoryid'],
+            'enrolled' => true,
+            'done' => $program['done'],
+            'first' => $program['first'],
+            'last' => $program['last'],
+            'status' => $program['state'],
+            'due' => $program['due'],
+            'completed' => $program['completed'],
+            'stepstruncated' => $program['truncated'],
+            'groups' => $groups,
+            'steps' => $steps,
+        ];
+    }
+
+    /**
+     * The sentence that says why a program step is locked, plain, in the viewer's language; '' for a step that is not.
+     *
+     * @param array $step One of the reader's steps: reason, reasonname and opens.
+     * @return string
+     */
+    private static function reason(array $step): string {
+        return match ($step['reason']) {
+            'start' => get_string('calendar_programreason_start', 'theme_dimensions', userdate(
+                $step['opens'],
+                get_string('strftimedatefullshort', 'langconfig')
+            )),
+            'step' => get_string('calendar_programreason_step', 'theme_dimensions'),
+            'set' => get_string('calendar_programreason_set', 'theme_dimensions', $step['reasonname']),
+            'waiting' => get_string('calendar_programreason_waiting', 'theme_dimensions'),
+            default => '',
+        };
     }
 
     /**
