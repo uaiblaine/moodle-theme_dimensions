@@ -234,7 +234,8 @@ final class programs {
      * @param int $now The instant the states are decided for.
      * @return array|null Null for a visitor or the guest, a site without programs, no live allocation, a draft program
      *      or a program with no step to draw. Otherwise one entry of {@see answer()}'s `programs` (its `groups` each with
-     *      `completed` too: the set's own completion is in effect), and: `top` (the top set: type, min, minpoints,
+     *      `completed` too, the set's own completion in effect, and the set's own `type`, `min`, `minpoints` and `total`,
+     *      how many children it lists), and: `top` (the top set: type, min, minpoints,
      *      total, and `printable`, false where a child of it is withheld, so its rule would tell of it), `courses` (the
      *      rows of {@see display::rows()} of the courses the steps name, by id), `allocation` (the allocation row),
      *      `program` (the program row) and `attendance` (item id => muprog's attendance status, 0 for none recorded, for
@@ -273,8 +274,16 @@ final class programs {
         $program = self::program($heads[$programid], $allocation, $structure, $leaves, $courses, $completions, $now);
 
         $effective = static fn(int $itemid): bool => isset($completions[$itemid]) && $completions[$itemid] <= $now;
+        // The page words a set's rule itself, so its groups carry the set's own terms beside the calendar's four keys.
         foreach ($program['groups'] as $index => $group) {
-            $program['groups'][$index]['completed'] = $effective((int) $group['id']);
+            $set = $structure->sets[(int) $group['id']];
+            $program['groups'][$index] += [
+                'completed' => $effective((int) $group['id']),
+                'type' => $set['type'],
+                'min' => $set['min'],
+                'minpoints' => $set['minpoints'],
+                'total' => $set['listed'],
+            ];
         }
 
         // The top set's rule counts every child it lists, so it is printable only when every one of them is drawn.
@@ -591,9 +600,7 @@ final class programs {
      * @param array[] $leaves The drawn leaves.
      * @param array $stepsdrawn The drawn leaves by id.
      * @param array $setsdrawn The ids of the sets holding a drawn step, as keys.
-     * @return array[] id, label (the path of set names below the top), depth, rule ('' where a child is not drawn), and
-     *      the set's own type, min, minpoints and total (how many children it lists), for a reader that words the rule
-     *      itself; the calendar's service keeps only the first four ({@see \theme_dimensions\local\calendar\trails}).
+     * @return array[] id, label (the path of set names below the top), depth and rule ('' where a child is not drawn).
      */
     private static function groups(
         array $head,
@@ -635,10 +642,6 @@ final class programs {
                 )),
                 'depth' => count($path),
                 'rule' => $rule,
-                'type' => $set['type'],
-                'min' => $set['min'],
-                'minpoints' => $set['minpoints'],
-                'total' => $set['listed'],
             ];
         }
         return array_values($groups);

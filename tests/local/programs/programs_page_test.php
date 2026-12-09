@@ -103,7 +103,7 @@ final class programs_page_test extends \advanced_testcase {
         $group = $page['groups'][0];
         $this->assertSame((int) $foundations, (int) $group['id']);
         $this->assertSame(['atleast', 1, 2, true], [$group['type'], $group['min'], $group['total'], $group['completed']]);
-        $this->assertArrayNotHasKey('completed', $calendar['groups'][0], 'The calendar\'s groups carry no completion.');
+        $this->assertSame(['id', 'label', 'depth', 'rule'], array_keys($calendar['groups'][0]), 'The calendar\'s four keys.');
 
         $this->assertSame(['type' => 'allinorder', 'min' => $page['top']['min'], 'minpoints' => $page['top']['minpoints'],
             'total' => 2, 'printable' => true], $page['top']);
