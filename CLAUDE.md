@@ -655,7 +655,10 @@ already shaped decisions here:
   `behat_repository_upload` (this theme does, through Boost Union's override) core's upload steps are defined twice
   and every scenario fails before its first step. Core reads only the file's basename and unsets a missing key, so
   the entry is inert where tool_mulib is absent (`mdl ci`, GitHub). No theme feature uses a muform filemanager; one
-  that ever does needs the entry gone and another way out of the clash.
+  that ever does needs the entry gone and another way out of the clash. It drops mod_customcert's
+  `behat_mod_customcert` too, which defines `the response should contain` as this theme's context does: on a stack
+  that mounts mod_customcert (the 5.3 stacks) every step of every theme scenario failed as defined twice. No theme
+  feature uses a customcert step.
 - **Behat serves theme CSS built at init time.** `behat/cli/init.php` pre-builds every
   theme's stylesheet, and nothing in a scenario rebuilds it — so a SCSS change tests as a
   no-op until `init.php` runs again (the fast path, no `--drop`, is enough: its log says
