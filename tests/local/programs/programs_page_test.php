@@ -116,6 +116,33 @@ final class programs_page_test extends \advanced_testcase {
     }
 
     /**
+     * A set whose completion muprog wrote ahead (a delayed completion) is not completed, so not folded, until its time
+     * has come; the control is the same set once that time is past.
+     *
+     * @return void
+     */
+    public function test_a_sets_delayed_completion_is_not_completed_yet(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [
+            ['set' => 'Foundations', 'type' => 'allinanyorder', 'children' => [['attendance' => 'Opening']]],
+            ['attendance' => 'Closing'],
+        ]);
+        $this->allocate($program, $learner, ['timestart' => time() - DAYSECS]);
+        $this->complete_item($program, $learner, 'Foundations', time() + DAYSECS);
+
+        $this->become($learner);
+        $page = programs::page((int) $program->id, time());
+        $this->assertSame([false], array_column($page['groups'], 'completed'));
+
+        $set = $DB->get_field('tool_muprog_item', 'id', ['programid' => $program->id, 'fullname' => 'Foundations']);
+        $DB->set_field('tool_muprog_completion', 'timecompleted', time() - HOURSECS, ['itemid' => $set]);
+        $page = programs::page((int) $program->id, time());
+        $this->assertSame([true], array_column($page['groups'], 'completed'), 'The control: its time has come.');
+    }
+
+    /**
      * The page answers only the session user's own live allocation: a visitor, another user and a program never
      * allocated get null, beside the learner's own answer.
      *

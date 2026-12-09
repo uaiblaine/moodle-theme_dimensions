@@ -276,12 +276,11 @@ final class programs {
         $completions = self::completions([(int) $allocation->id])[(int) $allocation->id] ?? [];
         $program = self::program($heads[$programid], $allocation, $structure, $leaves, $courses, $completions, $now);
 
-        $effective = static fn(int $itemid): bool => isset($completions[$itemid]) && $completions[$itemid] <= $now;
         // The page words a set's rule itself, so its groups carry the set's own terms beside the calendar's four keys.
         foreach ($program['groups'] as $index => $group) {
             $set = $structure->sets[(int) $group['id']];
             $program['groups'][$index] += [
-                'completed' => $effective((int) $group['id']),
+                'completed' => self::in_effect($completions, (int) $group['id'], $now),
                 'type' => $set['type'],
                 'min' => $set['min'],
                 'minpoints' => $set['minpoints'],
@@ -450,7 +449,7 @@ final class programs {
                     'completed' => (int) $allocation->timecompleted,
                     'done' => count(array_filter(
                         $row['leaves'],
-                        static fn(int $itemid): bool => isset($done[$itemid]) && $done[$itemid] <= $now
+                        static fn(int $itemid): bool => self::in_effect($done, $itemid, $now)
                     )),
                     'total' => count($row['leaves']),
                     'allocation' => $allocation,
@@ -582,6 +581,20 @@ final class programs {
     }
 
     /**
+     * Whether an item's completion is in effect: recorded, and its time come. muprog writes a delayed completion ahead
+     * (the item's completion delay), and the item is done only from then; the calendar's steps, the program page's sets
+     * and the cards' counts all read it here.
+     *
+     * @param int[] $completions itemid => completion time, of one allocation ({@see completions()}).
+     * @param int $itemid The item.
+     * @param int $now The instant.
+     * @return bool
+     */
+    private static function in_effect(array $completions, int $itemid, int $now): bool {
+        return isset($completions[$itemid]) && $completions[$itemid] <= $now;
+    }
+
+    /**
      * One program's done count, groups and steps.
      *
      * @param array $head The program, of {@see heads()}.
@@ -612,7 +625,7 @@ final class programs {
             $setsdrawn += array_flip($leaf['ancestors']);
         }
 
-        $effective = static fn(int $itemid): bool => isset($completions[$itemid]) && $completions[$itemid] <= $now;
+        $effective = static fn(int $itemid): bool => self::in_effect($completions, $itemid, $now);
         $start = (int) $allocation->timestart;
         $end = (int) $allocation->timeend;
         $started = $start <= $now;
