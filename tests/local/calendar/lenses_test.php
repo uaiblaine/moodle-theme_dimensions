@@ -419,19 +419,24 @@ final class lenses_test extends \advanced_testcase {
             self::item(3, $id, $ten + 900, 0, ['location' => 'Lab 4', 'modulename' => 'jitsi', 'eventtype' => 'open']),
             self::item(4, $id, $ten + 3570, 3600, ['location' => 'Lab 4']),
         ];
-        $lenses = lenses::of($items);
+        // A span of thirty seconds inside item 1: the active list keeps item 1, so only the minute rule refuses it.
+        $short = self::item(5, $id, $ten + 1200, 30, ['location' => 'Lab 4']);
+        $lenses = lenses::of([$items[0], $items[1], $items[2], $short, $items[3]]);
         foreach ([2, 3] as $point) {
             $this->assertSame([], self::entry($lenses, $point)['conflicts'], "Item {$point} has no span.");
             $this->assertCount(1, self::entry($lenses, $point)['rooms'], "Item {$point} is in the room all the same.");
         }
         $this->assertSame([], self::entry($lenses, 1)['conflicts'], 'Thirty seconds shared is no conflict.');
         $this->assertSame([], self::entry($lenses, 4)['conflicts']);
+        $this->assertSame([], self::entry($lenses, 5)['conflicts'], 'Thirty seconds inside a session is no conflict.');
 
-        // The control: a whole minute shared.
+        // The control: a whole minute shared, at the end of item 1 and by a span of one minute inside it.
         $items[3] = self::item(4, $id, $ten + 3540, 3600, ['location' => 'Lab 4']);
-        $minute = lenses::of($items);
-        $this->assertSame([4], self::entry($minute, 1)['conflicts']);
+        $short = self::item(5, $id, $ten + 1200, 60, ['location' => 'Lab 4']);
+        $minute = lenses::of([$items[0], $items[1], $items[2], $short, $items[3]]);
+        $this->assertSame([4, 5], self::entry($minute, 1)['conflicts']);
         $this->assertSame([1], self::entry($minute, 4)['conflicts']);
+        $this->assertSame([1], self::entry($minute, 5)['conflicts']);
     }
 
     /**
