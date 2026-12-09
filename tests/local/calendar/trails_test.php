@@ -158,7 +158,8 @@ final class trails_test extends \advanced_testcase {
      */
     private function names(array $answer, int $trailid): bool {
         $row = in_array($trailid, self::ids($answer), true);
-        $option = in_array($trailid, array_column($answer['options'], 'id'), true);
+        $trails = array_filter($answer['options'], static fn(array $option): bool => $option['kind'] === trails::TRAIL);
+        $option = in_array($trailid, array_column($trails, 'id'), true);
         $this->assertSame($row, $option, 'The rows and the choice name the same trails.');
         return $row;
     }
@@ -203,7 +204,8 @@ final class trails_test extends \advanced_testcase {
      * @return int[]
      */
     private static function ids(array $answer): array {
-        return array_map(static fn(array $trail): int => $trail['id'], $answer['trails']);
+        $trails = array_filter($answer['trails'], static fn(array $row): bool => $row['kind'] === trails::TRAIL);
+        return array_values(array_map(static fn(array $trail): int => $trail['id'], $trails));
     }
 
     /**
@@ -221,12 +223,22 @@ final class trails_test extends \advanced_testcase {
         $this->assertSame('2027-03-01', $answer['from']);
         $this->assertSame('2027-03-31', $answer['to']);
         $this->assertSame(
-            [['id' => (int) $june->id, 'name' => 'Trilha de junho'], ['id' => (int) $march->id, 'name' => 'Trilha de março']],
+            [
+                ['id' => (int) $june->id, 'kind' => 'trail', 'key' => 't' . $june->id, 'name' => 'Trilha de junho'],
+                ['id' => (int) $march->id, 'kind' => 'trail', 'key' => 't' . $march->id, 'name' => 'Trilha de março'],
+            ],
             $answer['options'],
             'Every trail is offered, whatever its period, by name.'
         );
         $trail = $answer['trails'][0];
         $this->assertSame('Trilha de março', $trail['name']);
+        $this->assertSame(['trail', 't' . $march->id, '', 0, []], [
+            $trail['kind'],
+            $trail['key'],
+            $trail['status'],
+            $trail['due'],
+            $trail['groups'],
+        ]);
         $this->assertSame(links::page((int) $march->id)->out(false), $trail['url']);
         $this->assertFalse($trail['enrolled']);
         $this->assertSame(self::at(3, 2), $trail['first']);
@@ -234,6 +246,11 @@ final class trails_test extends \advanced_testcase {
         $this->assertSame([1, 2], array_column($trail['steps'], 'position'));
         $this->assertSame(['Alfa', 'Beta'], array_column($trail['steps'], 'name'));
         $this->assertSame([(int) $alfa->id, (int) $beta->id], array_column($trail['steps'], 'courseid'));
+        $keys = array_column($trail['steps'], 'key');
+        $this->assertSame(['m' . $trail['steps'][0]['cmid'], 'm' . $trail['steps'][1]['cmid']], $keys);
+        $this->assertSame(['', $keys[0]], array_column($trail['steps'], 'after'), 'Each step is drawn after the one above.');
+        $this->assertSame(['', ''], array_column($trail['steps'], 'group'));
+        $this->assertSame(['', ''], array_column($trail['steps'], 'waits'));
         $this->assertSame([self::at(3, 15), self::at(4, 10)], [$trail['steps'][1]['start'], $trail['steps'][1]['end']]);
         $this->assertSame(['', ''], array_column($trail['steps'], 'state'), 'Not a learner: the schedule alone.');
         $this->assertSame((int) $this->category->id, $trail['categoryid']);
@@ -555,7 +572,8 @@ final class trails_test extends \advanced_testcase {
         $this->assertTrue(\theme_dimensions\local\programlock::is_locked((int) $trail->id), 'Precondition: locked.');
         $answer = $this->answer('2027-03');
         $this->assertTrue($this->names($answer, (int) $trail->id));
-        $this->assertFalse($answer['trails'][0]['enrolled'], 'Waiting in the program: no progress yet.');
+        $row = array_column($answer['trails'], null, 'key')['t' . $trail->id];
+        $this->assertFalse($row['enrolled'], 'Waiting in the program: no progress yet.');
 
         $this->become($paused);
         $this->assertFalse($this->names($this->answer('2027-03'), (int) $trail->id), 'Control: no program, no way in.');

@@ -36,10 +36,12 @@ use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\range;
 use theme_dimensions\local\calendar\publiccache;
 use theme_dimensions\local\calendar\state;
+use theme_dimensions\local\calendar\trails;
 use theme_dimensions\local\calendar\visitor;
 use theme_dimensions\local\calendar\window;
 use theme_dimensions\local\card\boost_union;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\programs\states as programs_states;
 use theme_dimensions\local\trail\progress;
 use theme_dimensions\local\trail\trail;
 use theme_dimensions\route\controller\calendar_public;
@@ -595,6 +597,7 @@ class calendar_page implements renderable, templatable {
                 'offered' => page::trails_offered(),
                 'answer' => $this->trails,
                 'trail' => $this->trailid,
+                'program' => page::program_from_request(),
                 'mine' => $this->mine,
                 'zoom' => $this->zoom,
                 'icons' => self::fold_icons(),
@@ -711,7 +714,13 @@ class calendar_page implements renderable, templatable {
         $weekof = page::week_start(page::opening_day($this->month), $this->firstday);
         $weekparams = static fn(string $week): array => [page::PARAM_VIEW => page::VIEW_WEEK, page::PARAM_WEEK => $week];
         $trailview = $this->view === page::VIEW_TRAIL;
-        $trailparams = fn(string $month): array => page::trail_params($month, $this->trailid, $this->mine, $this->zoom);
+        $trailparams = fn(string $month): array => page::trail_params(
+            $month,
+            $this->trailid,
+            $this->mine,
+            $this->zoom,
+            page::program_from_request()
+        );
         $guideview = $this->view === page::VIEW_GUIDE;
         $guidedefault = page::guide_default_group($this->holder);
         $guideparams = fn(string $day): array => page::guide_params($day, $this->group, $this->guidezoom, $guidedefault);
@@ -785,24 +794,42 @@ class calendar_page implements renderable, templatable {
     /**
      * The Trilhas view's trails as a list, for the server's layer: each trail with its steps and their dates.
      *
-     * @return array[] ['name', 'url', 'progress' (or null), 'steps' => [['name', 'url', 'when', 'state' (or null)]]].
+     * @return array[] ['name', 'url', 'kind' (the kind's label), 'progress' (or null), 'steps' => [['heading', 'name',
+     *   'url', 'when', 'state' (or null)]]]: a step with a heading is a program's set heading, with no name or link.
      */
     private function trail_list(): array {
         $format = get_string('strftimedateshort', 'langconfig');
         $list = [];
         foreach ($this->trails['trails'] ?? [] as $trail) {
             $steps = [];
+            $groups = array_column($trail['groups'], null, 'key');
+            $heading = '';
             foreach ($trail['steps'] as $step) {
+                // A program's step under a set is preceded, once, by the set's heading and its rule.
+                $group = $groups[$step['group']] ?? null;
+                if ($group !== null && $step['group'] !== $heading) {
+                    $steps[] = [
+                        'heading' => $group['rule'] !== '' ? $group['label'] . ': ' . $group['rule'] : $group['label'],
+                        'name' => '',
+                        'url' => '',
+                        'when' => '',
+                        'state' => null,
+                    ];
+                }
+                $heading = $step['group'];
                 $steps[] = [
+                    'heading' => '',
                     'name' => $step['name'],
                     'url' => $step['url'],
                     'when' => self::step_when($step['start'], $step['end'], $format),
                     'state' => self::state_label($step['state']),
                 ];
             }
+            $program = $trail['kind'] === trails::PROGRAM;
             $list[] = [
                 'name' => $trail['name'],
                 'url' => $trail['url'],
+                'kind' => get_string($program ? 'calendar_kindprogram' : 'calendar_trail', 'theme_dimensions'),
                 'progress' => $trail['enrolled'] ? get_string('calendar_trailprogress', 'theme_dimensions', (object) [
                     'done' => $trail['done'],
                     'count' => count($trail['steps']),
@@ -825,6 +852,8 @@ class calendar_page implements renderable, templatable {
             progress::CURRENT => get_string('landing_trail_state_current', 'theme_dimensions'),
             progress::LATE => get_string('landing_trail_state_late', 'theme_dimensions'),
             progress::LOCKED => get_string('landing_trail_state_locked', 'theme_dimensions'),
+            programs_states::NOTREQUIRED => get_string('landing_trail_state_notrequired', 'theme_dimensions'),
+            programs_states::CLOSED => get_string('landing_trail_state_closed', 'theme_dimensions'),
             progress::UPCOMING => get_string('landing_trail_state_upcoming', 'theme_dimensions'),
             default => null,
         };

@@ -266,7 +266,7 @@ const Cover = ({step, look, image, failed, setFailed, onClose}: CoverProps) => {
 const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, onClose}: TrailPopoverProps) => {
     const dialog = useRef<HTMLDivElement | null>(null);
     const heading = useRef<HTMLHeadingElement | null>(null);
-    const focused = useRef<number>(0);
+    const focused = useRef<string>('');
     const [at, setAt] = useState<At>(null);
     // The image that failed to load, so the band under it shows instead of a broken image.
     const [failed, setFailed] = useState<string>('');
@@ -286,16 +286,16 @@ const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, onC
             {width: window.innerWidth, height: window.innerHeight},
             bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0
         ));
-    }, [step.cmid, opener, sheet]);
+    }, [step.key, opener, sheet]);
 
     // The focus moves to the heading once the popover is shown, once per opened step: while it is measuring it is
     // visibility: hidden and focus() is a no-op there.
     useLayoutEffect(() => {
-        if ((sheet || at !== null) && focused.current !== step.cmid) {
-            focused.current = step.cmid;
+        if ((sheet || at !== null) && focused.current !== step.key) {
+            focused.current = step.key;
             heading.current?.focus();
         }
-    }, [sheet, at, step.cmid]);
+    }, [sheet, at, step.key]);
 
     // A press outside the popover and its opener closes it.
     useEffect(() => {
@@ -350,7 +350,7 @@ const TrailPopover = ({look, trail, step, opener, sheet, now, covers = true, onC
             role="dialog"
             aria-labelledby={TITLE}
             data-region="dim-cal-trailpopover"
-            data-cmid={step.cmid}
+            data-step={step.key}
             style={placed(at, covers, step, look)}
             onKeyDown={onKeyDown}
         >

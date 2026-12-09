@@ -133,8 +133,8 @@ type TrailViewProps = {
     onWidth: (width: number) => void,
 };
 
-/** The open popover: the trail, the step and the element that opened it. */
-type Popped = {trail: number, cmid: number, opener: HTMLElement};
+/** The open popover: the row's key, the step's key and the element that opened it. */
+type Popped = {trail: string, step: string, opener: HTMLElement};
 
 /**
  * The months held, the set they belong to (a new answer is a new set), the filters and scope they were asked with, the
@@ -144,7 +144,7 @@ type Win = {loaded: Loaded, generation: number, scope: string, shift: Shift, loa
 
 /** What the view is on its way to, once the months it needs are held. */
 type Want = {kind: 'month', month: string, tries: number} | {kind: 'today', tries: number}
-    | {kind: 'step', trail: number, cmid: number, tries: number};
+    | {kind: 'step', trail: string, step: string, tries: number};
 
 /** The most months asked for on the way to one target before it is given up. */
 const TRIES = 3;
@@ -345,7 +345,8 @@ export const TrailFilters = ({strings, filter, answer, onChange, zoom = 'day', o
                 onChange={(event) => onChange({trail: Number(event.currentTarget.value)})}
             >
                 <option value="0">{strings.calendar_trailall}</option>
-                {(answer ? answer.options : []).map((option) => (
+                {/* Trails only in this stage: the programs' group of the picker comes with the client stage. */}
+                {(answer ? answer.options : []).filter((option) => option.kind === 'trail').map((option) => (
                     <option key={option.id} value={String(option.id)}>{option.name}</option>
                 ))}
             </select>
@@ -399,7 +400,7 @@ export const TrailFilters = ({strings, filter, answer, onChange, zoom = 'day', o
  * @param {boolean} fresh Whether this render meets a new answer of the page.
  * @returns {object} Trail id => open.
  */
-const useArrivals = (ids: number[], fresh: boolean): Folds => {
+const useArrivals = (ids: string[], fresh: boolean): Folds => {
     const [arrivals, setArrivals] = useState<Folds>({});
     const arriving = fresh ? {} : arrivedOf(arrivals, ids);
     if (arriving !== arrivals) {
@@ -454,16 +455,16 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     generation.current = win.generation;
 
     const merged = useMemo(() => mergedOf(win.loaded, look.zone), [win.loaded, look.zone]);
-    const ids = useMemo(() => merged.trails.map((one) => one.id), [merged]);
+    const ids = useMemo(() => merged.trails.map((one) => one.key), [merged]);
     const arriving = useArrivals(ids, fresh);
 
     /**
      * Whether a trail's steps are shown: the reader's own fold, else the one it arrived with.
      *
-     * @param {number} id The trail.
+     * @param {string} key The row's key.
      * @returns {boolean}
      */
-    const isOpen = (id: number): boolean => openOf(id, folds, arriving);
+    const isOpen = (key: string): boolean => openOf(key, folds, arriving);
     const allopen = ids.every(isOpen);
     const days = useMemo(() => windowDays(win.loaded.months), [win.loaded]);
     const columns = days.length + (win.loading ? SKELETON_DAYS : 0);
@@ -630,16 +631,16 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
      * Open a step's popover on its bar, the scroll ended; nothing when the reader folded the trail meanwhile, which
      * would leave the popover on a hidden opener.
      *
-     * @param {number} trailid The trail.
-     * @param {number} cmid The step.
+     * @param {string} trailkey The row's key.
+     * @param {string} stepkey The step's key.
      * @returns {void}
      */
-    const openOn = (trailid: number, cmid: number): void => {
+    const openOn = (trailkey: string, stepkey: string): void => {
         const bar = root.current?.querySelector<HTMLElement>(
-            `[data-trail="${trailid}"] [data-region="dim-cal-trailstep"][data-cmid="${cmid}"]`
+            `[data-trail="${trailkey}"] [data-region="dim-cal-trailstep"][data-step="${stepkey}"]`
         );
         if (bar && !bar.closest('[hidden]')) {
-            setPopped({trail: trailid, cmid: cmid, opener: bar});
+            setPopped({trail: trailkey, step: stepkey, opener: bar});
         }
         found();
     };
@@ -648,14 +649,14 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
      * The scroll to a course's bar ended for the action that asked for it: open the popover when the bar was reached,
      * else let the search go.
      *
-     * @param {number} trailid The trail.
-     * @param {number} cmid The step.
+     * @param {string} trailkey The row's key.
+     * @param {string} stepkey The step's key.
      * @param {boolean} reached Whether the bar was reached.
      * @returns {void}
      */
-    const arrived = (trailid: number, cmid: number, reached: boolean): void => {
+    const arrived = (trailkey: string, stepkey: string, reached: boolean): void => {
         if (reached) {
-            openOn(trailid, cmid);
+            openOn(trailkey, stepkey);
         } else {
             found();
         }
@@ -700,7 +701,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
             scroller.go({kind: 'today', index: at, month: days.indexOf(`${today.slice(0, 7)}-01`)});
             return;
         }
-        const step = merged.trails.find((trail) => trail.id === want.trail)?.steps.find((one) => one.cmid === want.cmid);
+        const step = merged.trails.find((trail) => trail.key === want.trail)?.steps.find((one) => one.key === want.step);
         if (!step) {
             wanted.current = null;
             found();
@@ -714,7 +715,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 .then((reached) => {
                     // A newer action owns the search; a target not reached for this one gives it up.
                     if (ticket === asked.current) {
-                        arrived(want.trail, want.cmid, reached);
+                        arrived(want.trail, want.step, reached);
                     }
                     return reached;
                 })
@@ -757,11 +758,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         found();
         if (!dated(step)) {
             wanted.current = null;
-            setPopped({trail: trail.id, cmid: step.cmid, opener: row});
+            setPopped({trail: trail.key, step: step.key, opener: row});
             return;
         }
         finding.current = new Pending('theme_dimensions/calendar:trailfind');
-        wanted.current = {kind: 'step', trail: trail.id, cmid: step.cmid, tries: 0};
+        wanted.current = {kind: 'step', trail: trail.key, step: step.key, tries: 0};
         pursue();
     };
 
@@ -849,15 +850,15 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     /**
      * Light a step's bar and row together, for a mouse only: a touch has no hover, and a tap must not leave one lit.
      *
-     * @param {number} cmid The step.
+     * @param {string} key The step's key.
      * @param {boolean} on Whether the pointer came in or went out.
      * @returns {Function} The handler.
      */
-    const lit = (cmid: number, on: boolean) => (event: PointerEvent<HTMLElement>): void => {
+    const lit = (key: string, on: boolean) => (event: PointerEvent<HTMLElement>): void => {
         if (event.pointerType !== 'mouse') {
             return;
         }
-        root.current?.querySelectorAll<HTMLElement>(`[data-pair="${cmid}"]`).forEach((element) => {
+        root.current?.querySelectorAll<HTMLElement>(`[data-pair="${key}"]`).forEach((element) => {
             element.toggleAttribute('data-lit', on);
         });
     };
@@ -865,12 +866,12 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     /**
      * Fold a trail's steps away, or unfold them: the view's own state, never saved.
      *
-     * @param {number} id The trail.
+     * @param {string} key The row's key.
      * @returns {void}
      */
-    const fold = (id: number): void => {
-        const open = isOpen(id);
-        setFolds((was) => ({...was, [id]: !open}));
+    const fold = (key: string): void => {
+        const open = isOpen(key);
+        setFolds((was) => ({...was, [key]: !open}));
     };
 
     /**
@@ -906,8 +907,8 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
     // The opening aims at today only when the month opened on (the one the page or the reader asked for) holds it.
     const openat = today.startsWith(win.loaded.months[0]) ? todayat : -1;
     const grid = {'--dim-cal-trail-days': String(columns)} as CSSProperties;
-    const poppedtrail = popped ? merged.trails.find((trail) => trail.id === popped.trail) : undefined;
-    const poppedstep = poppedtrail?.steps.find((step) => step.cmid === popped?.cmid);
+    const poppedtrail = popped ? merged.trails.find((trail) => trail.key === popped.trail) : undefined;
+    const poppedstep = poppedtrail?.steps.find((step) => step.key === popped?.step);
     const learner = merged.trails.some((trail) => trail.enrolled);
     const starts = win.loaded.months.map((one) => ({month: one, at: days.indexOf(`${one}-01`), length: monthDays(one).length}));
     // By days the header draws the days; off them the weeks (their lines only by months), and no weekend is shaded.
@@ -949,14 +950,14 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
             className={className}
             style={style}
             aria-label={stepLabel(step, look, now)}
-            aria-expanded={popped?.cmid === step.cmid}
+            aria-expanded={popped?.step === step.key}
             data-region="dim-cal-trailstep"
-            data-cmid={step.cmid}
-            data-pair={step.cmid}
+            data-step={step.key}
+            data-pair={step.key}
             data-state={step.state || undefined}
-            onClick={(event) => setPopped({trail: trail.id, cmid: step.cmid, opener: event.currentTarget})}
-            onPointerEnter={lit(step.cmid, true)}
-            onPointerLeave={lit(step.cmid, false)}
+            onClick={(event) => setPopped({trail: trail.key, step: step.key, opener: event.currentTarget})}
+            onPointerEnter={lit(step.key, true)}
+            onPointerLeave={lit(step.key, false)}
         >{content}</button>
     );
 
@@ -994,20 +995,20 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         }
         const dates = datesLine(step, look);
         return (
-            <div className="dim-cal__trailrow dim-cal__trailrow--step" key={step.cmid} data-cmid={step.cmid}>
+            <div className="dim-cal__trailrow dim-cal__trailrow--step" key={step.key} data-step={step.key}>
                 <span className="dim-cal__traillabel dim-cal__trailsteplabel">
                     <button
                         type="button"
                         className="dim-cal__trailfind"
                         data-region="dim-cal-trailrow"
-                        data-cmid={step.cmid}
-                        data-pair={step.cmid}
+                        data-step={step.key}
+                        data-pair={step.key}
                         aria-label={dated(step) ? fill(look.strings.calendar_trailshow, `${step.name}, ${dates}`) : undefined}
                         aria-haspopup="dialog"
-                        aria-expanded={popped?.cmid === step.cmid}
+                        aria-expanded={popped?.step === step.key}
                         onClick={(event) => find(trail, step, event.currentTarget)}
-                        onPointerEnter={lit(step.cmid, true)}
-                        onPointerLeave={lit(step.cmid, false)}
+                        onPointerEnter={lit(step.key, true)}
+                        onPointerLeave={lit(step.key, false)}
                     >
                         <span className={'dim-cal__trailnum' + (tone ? ` dim-cal__trailnum${tone}` : '')} aria-hidden="true">
                             {step.position}
@@ -1045,15 +1046,15 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
      * @returns {object}
      */
     const trailRows = (trail: Trail) => {
-        const open = isOpen(trail.id);
+        const open = isOpen(trail.key);
         const span = trailBarOf(trail, days, look.zone);
-        const steps = `dim-cal-trailsteps-${trail.id}`;
+        const steps = `dim-cal-trailsteps-${trail.key}`;
         const links = linksOf(trail.steps, days, look.zone, open, zoom);
         return (
-            <div className="dim-cal__trail" key={trail.id} role="group" aria-label={trail.name} data-trail={trail.id}>
+            <div className="dim-cal__trail" key={trail.key} role="group" aria-label={trail.name} data-trail={trail.key}>
                 <div
                     className={'dim-cal__trailrow dim-cal__trailrow--trail'
-                        + (chosen === trail.id ? ' dim-cal__trailrow--chosen' : '')}
+                        + (trail.kind === 'trail' && chosen === trail.id ? ' dim-cal__trailrow--chosen' : '')}
                 >
                     <span className="dim-cal__traillabel dim-cal__trailcaption">
                         <button
@@ -1063,7 +1064,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             aria-expanded={open}
                             aria-controls={steps}
                             aria-label={fill(look.strings.calendar_trailtoggle, trail.name)}
-                            onClick={() => fold(trail.id)}
+                            onClick={() => fold(trail.key)}
                         >
                             {chevrons()}
                         </button>
@@ -1081,7 +1082,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             style={{gridColumn: `${span.from + 2} / ${span.to + 3}`, gridRow: '1'}}
                             data-action="dim-cal-trailspan"
                             aria-hidden="true"
-                            onClick={() => fold(trail.id)}
+                            onClick={() => fold(trail.key)}
                         ></span>
                     ) : null}
                     {span && !span.after && !span.open ? (
@@ -1090,7 +1091,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             style={{gridColumn: String(span.to + 2), gridRow: '1'}}
                             data-action="dim-cal-trailspan"
                             aria-hidden="true"
-                            onClick={() => fold(trail.id)}
+                            onClick={() => fold(trail.key)}
                         ></span>
                     ) : null}
                 </div>
@@ -1192,7 +1193,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                                         + (allopen ? '' : ' collapsed')}
                                     data-action="dim-cal-trailfoldall"
                                     aria-expanded={allopen}
-                                    aria-controls={ids.map((id) => `dim-cal-trailsteps-${id}`).join(' ')}
+                                    aria-controls={ids.map((key) => `dim-cal-trailsteps-${key}`).join(' ')}
                                     aria-label={allopen ? look.strings.calendar_trailcollapseall
                                         : look.strings.calendar_trailexpandall}
                                     onClick={foldAll}
@@ -1322,9 +1323,9 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 return (
                     <section
                         className="dim-cal__trail dim-cal__trailsheet"
-                        key={trail.id}
+                        key={trail.key}
                         aria-label={trail.name}
-                        data-trail={trail.id}
+                        data-trail={trail.key}
                     >
                         <div className="dim-cal__trailsheethead">
                             <h3 className="dim-cal__trailtitle">
@@ -1338,7 +1339,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                             <span className="dim-cal__trailsegments" aria-hidden="true">
                                 {trail.steps.map((step) => (
                                     <span
-                                        key={step.cmid}
+                                        key={step.key}
                                         className={'dim-cal__trailsegment'
                                             + (step.state ? ` dim-cal__trailsegment--${step.state}` : '')}
                                     ></span>
@@ -1347,7 +1348,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                         ) : null}
                         <ol className="dim-cal__trailsteps">
                             {trail.steps.map((step, index) => (
-                                <Fragment key={step.cmid}>
+                                <Fragment key={step.key}>
                                     {index === at ? todayLine() : null}
                                     <li className={`dim-cal__trailstep${step.state ? ` dim-cal__trailstep--${step.state}` : ''}`}>
                                         {opener(trail, step, 'dim-cal__trailstepname', undefined, (

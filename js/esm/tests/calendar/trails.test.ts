@@ -24,7 +24,7 @@
 import {zone} from '../../src/calendar/days';
 import {
     BATCH_MONTHS, CHIP_GAP, LOADED_CAP, OPENING_MONTHS, batchOf, MONTH_CAP, NAMED_BAR, OPEN_DAYS, WEEK_LABEL_LEAST, STEP_INSET, TRACK, barOf, datesOf, dayLeft, dayWidth, shiftedTarget, chipLeft, extendLoaded, keptLeft, linksOf,
-    loadedOf, mergedOf, monthDays, monthStep, monthsOf, namedBar, nearEnd, openingLeft, pageLeft, rangeLabel, reachOf, readTrail,
+    arrivedOf, foldedAll, freshFolds, openOf, loadedOf, mergedOf, monthDays, monthStep, monthsOf, namedBar, nearEnd, openingLeft, pageLeft, rangeLabel, reachOf, readTrail,
     readZoom, scrubLeft, shownDays, targetLeft, todayIndex, todayLeft, trackOf, trailArgs, trailBarOf, weekCells, weekLabel, weekLabelled, capOf,
     windowDays, withTrail, zoomOf, zoomedLeft,
 } from '../../src/calendar/trails';
@@ -41,6 +41,13 @@ const march = monthDays('2027-03');
  * @returns {object}
  */
 const step = (fields: Partial<TrailStep>): TrailStep => ({
+    key: `m${fields.cmid ?? 1}`,
+    type: 'course',
+    pending: 0,
+    group: '',
+    after: '',
+    waits: '',
+    waitsname: '',
     cmid: 1,
     position: 1,
     name: 'Alfa',
@@ -243,10 +250,18 @@ describe('the service\'s arguments', () => {
  * @param {string} name Its name.
  * @param {string} first Its period's first day.
  * @param {string} last Its period's last day, '' for an open period.
+ * @param {string} kind Its kind, a trail unless said.
  * @returns {object}
  */
-const trailOf = (id: number, name: string, first: string, last: string): Trail => ({
+const trailOf = (id: number, name: string, first: string, last: string, kind: 'trail' | 'program' = 'trail'): Trail => ({
     id: id,
+    kind: kind,
+    key: `${kind === 'program' ? 'p' : 't'}${id}`,
+    status: '',
+    due: 0,
+    completed: 0,
+    stepstruncated: false,
+    groups: [],
     name: name,
     url: `https://example.com/${id}`,
     categoryid: 0,
@@ -270,7 +285,7 @@ const answerOf = (from: string, to: string, trails: Trail[], truncated = false):
     from: from,
     to: to,
     truncated: truncated,
-    options: trails.map((trail) => ({id: trail.id, name: trail.name})),
+    options: trails.map((trail) => ({id: trail.id, kind: trail.kind, key: trail.key, name: trail.name})),
     trails: trails,
     categories: [{id: trails.length, name: `C${trails.length}`, bg: '#ffffff', ink: '#000000'}],
 });
@@ -380,6 +395,33 @@ describe('mergedOf', () => {
         const open = trailOf(2, 'Open', '2027-01-05', '');
         const held = {months: ['2027-02', '2027-03'], answers: Array(2).fill(answerOf('2027-01-01', '2027-02-28', [january, open]))};
         expect(mergedOf(held, utc).trails.map((trail) => trail.id)).toEqual([2]);
+    });
+});
+
+describe('rows of two kinds with the same numeric id', () => {
+    it('stay apart through mergedOf(), the trail first on a tie', () => {
+        const one = trailOf(5, 'Same', '2027-03-05', '2027-03-20');
+        const other = trailOf(5, 'Same', '2027-03-05', '2027-03-20', 'program');
+        const held = loadedOf(answerOf('2027-03-01', '2027-03-31', [other, one]));
+        const merged = mergedOf(held, utc);
+        expect(merged.trails.map((row) => row.key)).toEqual(['t5', 'p5']);
+        expect(merged.options.map((option) => option.key)).toEqual(['t5', 'p5']);
+    });
+
+    it('keep their folds apart', () => {
+        const arrived = arrivedOf({}, ['t5', 'p5']);
+        expect(arrived).toEqual({t5: false, p5: false});
+        expect([openOf('t5', {}, arrived), openOf('p5', {}, arrived)]).toEqual([false, false]);
+        const chosen = foldedAll({}, ['t5'], false);
+        expect([openOf('t5', chosen, arrived), openOf('p5', chosen, arrived)]).toEqual([true, false]);
+        expect(arrivedOf({t5: true}, ['t5', 'p5'])).toEqual({t5: true, p5: false});
+    });
+
+    it('drop only the fold of the single row an answer holds', () => {
+        const chosen = {t5: false, p5: false};
+        const answer = answerOf('2027-03-01', '2027-03-31', [trailOf(5, 'Same', '2027-03-05', '2027-03-20', 'program')]);
+        expect(freshFolds(chosen, answer)).toEqual({t5: false});
+        expect(freshFolds(chosen, answerOf('2027-03-01', '2027-03-31', []))).toBe(chosen);
     });
 });
 

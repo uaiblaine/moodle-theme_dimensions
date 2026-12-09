@@ -10,7 +10,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * - The view holds contiguous whole months ({@see Loaded}), at most {@see capOf()}: the first paint's answer is the
  *   month and the next (local\calendar\trails::OPENING), each further load is one call of one month or, at the month
  *   zoom, of up to {@see BATCH_MONTHS} (local\calendar\trails::MONTHS, {@see batchOf()}), appended or prepended, and
- *   the answers are merged by trail id ({@see mergedOf()}), a trail kept while its period meets what is held.
+ *   the answers are merged by row key ({@see mergedOf()}), a trail kept while its period meets what is held.
  * - A bar runs from its step's start to its end, clipped at the edges of what is held: a step that began earlier is
  *   marked `before`, one that ends later `after`. A step with a start and no end is `open`: it is drawn as its first
  *   {@see OPEN_DAYS} days, followed by a decorative chip ({@see chipLeft()}) saying it has no end;
@@ -172,6 +172,7 @@ const byName = /* @__PURE__ */ __name((a, b) => {
   const other = b.toLowerCase();
   return one < other ? -1 : Number(one > other);
 }, "byName");
+const kindRank = /* @__PURE__ */ __name((kind) => kind === "program" ? 1 : 0, "kindRank");
 const mergedOf = /* @__PURE__ */ __name((loaded, zone) => {
   const days = windowDays(loaded.months);
   const from = days[0];
@@ -182,16 +183,16 @@ const mergedOf = /* @__PURE__ */ __name((loaded, zone) => {
   let truncated = false;
   Array.from(new Set(loaded.answers)).forEach((answer) => {
     truncated = truncated || answer.truncated;
-    answer.trails.forEach((trail) => trails.set(trail.id, trails.get(trail.id) ?? trail));
-    answer.options.forEach((option) => options.set(option.id, options.get(option.id) ?? option));
+    answer.trails.forEach((trail) => trails.set(trail.key, trails.get(trail.key) ?? trail));
+    answer.options.forEach((option) => options.set(option.key, options.get(option.key) ?? option));
     answer.categories.forEach((category) => categories.set(category.id, categories.get(category.id) ?? category));
   });
   return {
     from,
     to,
     truncated,
-    options: Array.from(options.values()).sort((a, b) => byName(a.name, b.name) || a.id - b.id),
-    trails: Array.from(trails.values()).filter((trail) => meets(trail, from, to, zone)).sort((a, b) => a.first - b.first || byName(a.name, b.name) || a.id - b.id),
+    options: Array.from(options.values()).sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || byName(a.name, b.name) || a.id - b.id),
+    trails: Array.from(trails.values()).filter((trail) => meets(trail, from, to, zone)).sort((a, b) => a.first - b.first || byName(a.name, b.name) || kindRank(a.kind) - kindRank(b.kind) || a.id - b.id),
     categories: Array.from(categories.values())
   };
 }, "mergedOf");
@@ -487,7 +488,7 @@ const arrivedOf = /* @__PURE__ */ __name((was, ids) => {
   });
   return next;
 }, "arrivedOf");
-const openOf = /* @__PURE__ */ __name((id, chosen, arrived) => chosen[id] ?? arrived[id] ?? true, "openOf");
+const openOf = /* @__PURE__ */ __name((key, chosen, arrived) => chosen[key] ?? arrived[key] ?? true, "openOf");
 const foldedAll = /* @__PURE__ */ __name((chosen, ids, allopen) => {
   const next = { ...chosen };
   ids.forEach((id) => {
@@ -497,11 +498,11 @@ const foldedAll = /* @__PURE__ */ __name((chosen, ids, allopen) => {
 }, "foldedAll");
 const freshFolds = /* @__PURE__ */ __name((chosen, answer) => {
   const trails = answer ? answer.trails : [];
-  if (trails.length !== 1 || !(trails[0].id in chosen)) {
+  if (trails.length !== 1 || !(trails[0].key in chosen)) {
     return chosen;
   }
   const next = { ...chosen };
-  delete next[trails[0].id];
+  delete next[trails[0].key];
   return next;
 }, "freshFolds");
 export {

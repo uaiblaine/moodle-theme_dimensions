@@ -80,9 +80,20 @@
             {
                 "name": "Leadership trail",
                 "url": "https://example.com/r.php/theme_dimensions/landing/12",
+                "kind": "Trail",
                 "progress": "1 of 3 done",
                 "steps": [
-                    {"name": "Foundations", "url": "https://example.com/course/view.php?id=13", "when": "2 Nov to 30 Nov", "state": "Completed"}
+                    {"heading": "", "name": "Foundations", "url": "https://example.com/course/view.php?id=13", "when": "2 Nov to 30 Nov", "state": "Completed"}
+                ]
+            },
+            {
+                "name": "Safety program",
+                "url": "https://example.com/admin/tool/muprog/my/program.php?id=4",
+                "kind": "Program",
+                "progress": "0 of 2 done",
+                "steps": [
+                    {"heading": "Electives: At least 1", "name": "", "url": "", "when": "", "state": null},
+                    {"heading": "", "name": "Classroom day", "url": "", "when": "", "state": "Locked"}
                 ]
             }
         ],
@@ -337,14 +348,19 @@
             {{#trailstruncated}}<p class="dim-cal__notice">{{#str}} calendar_trailstruncated, theme_dimensions {{/str}}</p>{{/trailstruncated}}
             {{#trailsempty}}<p class="dim-cal__empty">{{#str}} calendar_trailsempty, theme_dimensions {{/str}}</p>{{/trailsempty}}
             {{#trails}}
-            <h3 class="dim-cal__agendaday"><a href="{{url}}">{{name}}</a>{{#progress}} <span class="dim-cal__agendakey">{{progress}}</span>{{/progress}}</h3>
+            <h3 class="dim-cal__agendaday"><a href="{{url}}">{{name}}</a> <span class="dim-cal__agendakey">{{kind}}</span>{{#progress}} <span class="dim-cal__agendakey">{{progress}}</span>{{/progress}}</h3>
             <ol class="dim-cal__agendalist">
                 {{#steps}}
+                {{#heading}}
+                <li class="dim-cal__agendaitem dim-cal__agendagroup"><strong>{{heading}}</strong></li>
+                {{/heading}}
+                {{^heading}}
                 <li class="dim-cal__agendaitem">
                     <span class="dim-cal__agendawhen">{{when}}</span>
-                    <a href="{{url}}">{{name}}</a>
+                    {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}
                     {{#state}}<span class="dim-cal__agendakey">{{state}}</span>{{/state}}
                 </li>
+                {{/heading}}
                 {{/steps}}
             </ol>
             {{/trails}}

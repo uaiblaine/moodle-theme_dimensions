@@ -230,7 +230,7 @@ final class calendar_component_source_test extends \basic_testcase {
         $this->assertSame(3, preg_match_all($reads, $steppop), 'The step popover: the opener\'s box, its own and the navbar\'s.');
         $this->assertMatchesRegularExpression(
             '~useLayoutEffect\(\(\) => \{\s*if \(sheet \|\| !dialog\.current\) \{.*?getBoundingClientRect\(\);.*?'
-                . 'getBoundingClientRect\(\);.*?\}, \[step\.cmid, opener, sheet\]\);~s',
+                . 'getBoundingClientRect\(\);.*?\}, \[step\.key, opener, sheet\]\);~s',
             $steppop,
             'The step popover\'s reads are in the effect of an opening.'
         );
@@ -1171,7 +1171,7 @@ final class calendar_component_source_test extends \basic_testcase {
             'A month that is not beside what is held is refused.'
         );
         $this->assertStringContainsString(
-            'answer.trails.forEach((trail) => trails.set(trail.id, trails.get(trail.id) ?? trail));',
+            'answer.trails.forEach((trail) => trails.set(trail.key, trails.get(trail.key) ?? trail));',
             $trails
         );
         $this->assertStringContainsString('.filter((trail) => meets(trail, from, to, zone))', $trails);
@@ -1226,7 +1226,7 @@ final class calendar_component_source_test extends \basic_testcase {
         $view = $this->sources()['TrailView.tsx'];
         $this->assertMatchesRegularExpression(
             "~scroller\.go\(\{kind: 'step', index: bar\.from\}\)\s*\.then\(\(reached\) => \{\s*"
-                . "if \(ticket === asked\.current\) \{\s*arrived\(want\.trail, want\.cmid, reached\);~",
+                . "if \(ticket === asked\.current\) \{\s*arrived\(want\.trail, want\.step, reached\);~",
             $view,
             'A course\'s popover opens once the scroll to its bar has ended, for the action that asked for it.'
         );
@@ -1247,7 +1247,7 @@ final class calendar_component_source_test extends \basic_testcase {
         // A template literal's quote, spelled by its code: the coding style reads a literal one as a shell command.
         $tick = chr(96);
         $this->assertStringContainsString(
-            $tick . '[data-trail="${trailid}"] [data-region="dim-cal-trailstep"][data-cmid="${cmid}"]' . $tick,
+            $tick . '[data-trail="${trailkey}"] [data-region="dim-cal-trailstep"][data-step="${stepkey}"]' . $tick,
             $view,
             'A course\'s popover opens on a bar of its own trail.'
         );
@@ -1530,13 +1530,13 @@ final class calendar_component_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString('const alone = ids.length <= 1;', $trails, 'Open alone, folded beside another.');
         $this->assertStringContainsString(
-            'export const openOf = (id: number, chosen: Folds, arrived: Folds): boolean => chosen[id] ?? arrived[id] ?? true;',
+            'export const openOf = (key: string, chosen: Folds, arrived: Folds): boolean => chosen[key] ?? arrived[key] ?? true;',
             $trails,
             'The reader\'s own fold first.'
         );
         $this->assertStringContainsString('next[id] = !allopen;', $trails);
         $this->assertStringContainsString(
-            'if (trails.length !== 1 || !(trails[0].id in chosen)) {',
+            'if (trails.length !== 1 || !(trails[0].key in chosen)) {',
             $trails,
             'A new answer holding one trail drops the reader\'s fold of it.'
         );
@@ -1547,7 +1547,7 @@ final class calendar_component_source_test extends \basic_testcase {
             $view,
             'A new answer starts again.'
         );
-        $this->assertStringContainsString('const isOpen = (id: number): boolean => openOf(id, folds, arriving);', $view);
+        $this->assertStringContainsString('const isOpen = (key: string): boolean => openOf(key, folds, arriving);', $view);
         $this->assertStringContainsString('const allopen = ids.every(isOpen);', $view);
         $this->assertStringContainsString('setFolds((was) => freshFolds(was, answer));', $view);
         $this->assertStringContainsString(

@@ -26,6 +26,7 @@ namespace theme_dimensions\local\calendar;
 
 use theme_dimensions\local\blockless;
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\trail\trail;
 use theme_dimensions\output\calendar_page;
 use theme_dimensions\output\opengraph;
@@ -112,6 +113,12 @@ final class page {
 
     /** @var string The address parameter of the one trail the Trails view keeps, its course id; navigation, never state. */
     public const PARAM_TRAIL = 'trail';
+
+    /**
+     * @var string The address parameter of the one program the Trails view keeps, its id; navigation, never state. A
+     *   request that names a trail too keeps the trail alone ({@see program_from_request()}).
+     */
+    public const PARAM_PROGRAM = 'program';
 
     /** @var string The address parameter of the Trails view's "Only mine", exactly '1' when on; navigation. */
     public const PARAM_MINE = 'mine';
@@ -337,16 +344,17 @@ final class page {
     }
 
     /**
-     * Whether the page offers the Trails view: to a real account, while the site offers it and trails are available.
+     * Whether the page offers the Trails view: to a real account, while the site offers it and has something to put in
+     * it: trails (mod_subcourse) or programs (tool_muprog, and the site's "Programs in Trails" setting).
      *
-     * A visitor's public calendar has no such view (the calendar asks an account to log in for it),
-     * and without mod_subcourse there are no trails. Whether this account is shown any trail is not asked here: that
-     * is the view's answer, and the switch must cost the month and the week no read.
+     * A visitor's public calendar has no such view (the calendar asks an account to log in for it). Either source may
+     * be absent, and the view is offered while one is there. Whether this account is shown any row is not asked here:
+     * that is the view's answer, and the switch must cost the month and the week no read.
      *
      * @return bool
      */
     public static function trails_offered(): bool {
-        return isloggedin() && !isguestuser() && self::trails_enabled() && trail::available();
+        return isloggedin() && !isguestuser() && self::trails_enabled() && (trail::available() || programs::offered());
     }
 
     /**
@@ -455,6 +463,22 @@ final class page {
     public static function trail_from_request(): int {
         $trail = self::scalar_param(self::PARAM_TRAIL);
         return ctype_digit($trail) && strlen($trail) <= 10 ? (int) $trail : 0;
+    }
+
+    /**
+     * The one program the request keeps, a program id; anything that is not a positive integer is 0, every program, and
+     * so is any program while the request names a trail too: the trail wins, as the service refuses both.
+     *
+     * Not judged here: a program that is not the viewer's own allocation is simply not in the answer.
+     *
+     * @return int
+     */
+    public static function program_from_request(): int {
+        $program = self::scalar_param(self::PARAM_PROGRAM);
+        if (self::trail_from_request() > 0 || !ctype_digit($program) || strlen($program) > 10) {
+            return 0;
+        }
+        return (int) $program;
     }
 
     /**
@@ -609,7 +633,13 @@ final class page {
             return self::guide_params($day, self::group_from_request(), self::guide_zoom_from_request(), $guidedefault);
         }
         if ($view === self::VIEW_TRAIL) {
-            return self::trail_params($month, self::trail_from_request(), self::mine_from_request(), self::zoom_from_request());
+            return self::trail_params(
+                $month,
+                self::trail_from_request(),
+                self::mine_from_request(),
+                self::zoom_from_request(),
+                self::program_from_request()
+            );
         }
         if ($view === self::VIEW_DAY) {
             return [self::PARAM_VIEW => self::VIEW_DAY, self::PARAM_DAY => $day];
@@ -630,12 +660,21 @@ final class page {
      * @param int $trail The one trail, 0 for every trail.
      * @param bool $mine Whether only the viewer's own trails are kept.
      * @param string $zoom The timeline's zoom, {@see ZOOM_WEEK} or {@see ZOOM_MONTH}; anything else is days, unwritten.
+     * @param int $program The one program, 0 for every program; written only without a trail, since a row is one or the other.
      * @return array name => value.
      */
-    public static function trail_params(string $month, int $trail = 0, bool $mine = false, string $zoom = ''): array {
+    public static function trail_params(
+        string $month,
+        int $trail = 0,
+        bool $mine = false,
+        string $zoom = '',
+        int $program = 0
+    ): array {
         $params = [self::PARAM_VIEW => self::VIEW_TRAIL, state::PARAM_MONTH => $month];
         if ($trail > 0) {
             $params[self::PARAM_TRAIL] = $trail;
+        } else if ($program > 0) {
+            $params[self::PARAM_PROGRAM] = $program;
         }
         if ($mine) {
             $params[self::PARAM_MINE] = 1;
@@ -677,6 +716,8 @@ final class page {
             $params[self::PARAM_VIEW] = self::VIEW_TRAIL;
             if (self::trail_from_request() > 0) {
                 $params[self::PARAM_TRAIL] = self::trail_from_request();
+            } else if (self::program_from_request() > 0) {
+                $params[self::PARAM_PROGRAM] = self::program_from_request();
             }
             if (self::mine_from_request()) {
                 $params[self::PARAM_MINE] = 1;
@@ -846,7 +887,9 @@ final class page {
                 $scope,
                 self::trail_from_request(),
                 self::mine_from_request(),
-                time()
+                time(),
+                trails::MAX_PAGES,
+                self::program_from_request()
             );
         } else {
             // A state with every key off ([]) asks no source and answers the window's days at zero; the range service, by

@@ -48,6 +48,7 @@ use theme_dimensions\local\identitypatterns_setting;
 use theme_dimensions\local\landing\heroformat;
 use theme_dimensions\local\landingdefaults;
 use theme_dimensions\local\profilelayer;
+use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\readingbar;
 use theme_dimensions\local\related\band;
 use theme_dimensions\local\yesno;
@@ -767,6 +768,14 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $name = 'theme_dimensions/' . page::TRAILS_SETTING;
         $title = get_string('calendartrails', 'theme_dimensions', null, true);
         $description = get_string('calendartrails_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configcheckbox($name, $title, $description, 1);
+        $tab->add($setting);
+
+        // Setting: The programs (tool_muprog) the viewer is allocated to, among the Trails view's rows. Default on, and read
+        // as on unless an explicit '0' was stored ({@see programs::enabled()}), so no upgrade step writes it.
+        $name = 'theme_dimensions/' . programs::SETTING;
+        $title = get_string('calendarprograms', 'theme_dimensions', null, true);
+        $description = get_string('calendarprograms_desc', 'theme_dimensions', null, true);
         $setting = new admin_setting_configcheckbox($name, $title, $description, 1);
         $tab->add($setting);
 
