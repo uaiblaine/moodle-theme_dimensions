@@ -935,6 +935,7 @@ final class calendar_component_source_test extends \basic_testcase {
         $this->assertStringContainsString("data-on={checked ? '1' : '0'}", $more);
         $this->assertStringContainsString('[name]: keptAfter(kept, choices, option.value, event.target.checked),', $more);
         $this->assertStringContainsString('clearsAll(state, offeredfilters, chips)', $this->sources()['Calendar.tsx']);
+        $this->assertStringContainsString('if (!filtered(state, offered)) {', $this->sources()['chips.ts']);
     }
 
     /**
