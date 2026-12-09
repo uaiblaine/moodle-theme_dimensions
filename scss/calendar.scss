@@ -1849,6 +1849,30 @@ body.dim-calendar {
         font-size: .8125rem;
     }
 
+    // The Guide's schedule conflicts: the overlap warning's box, its sessions listed under its head.
+    .dim-cal__clashes {
+        margin: 0;
+        padding: .375rem .5rem;
+        border: 1px solid var(--dim-cal-overdue-edge);
+        border-radius: var(--dim-ds-radius-sm, 6px);
+        background: var(--dim-cal-overdue-tint);
+        color: var(--dim-cal-overdue-ink);
+        font-size: .8125rem;
+    }
+
+    .dim-cal__clasheshead {
+        display: flex;
+        gap: .5rem;
+        align-items: baseline;
+        margin: 0;
+        font-weight: 600;
+    }
+
+    .dim-cal__clasheslist {
+        margin: .25rem 0 0;
+        padding-inline-start: 1.25rem;
+    }
+
     // The description is a quiet box, as the step popover's reason is.
     .dim-cal__popdesc,
     .dim-cal__popquiet {
@@ -3844,6 +3868,33 @@ body.dim-calendar {
         display: none;
     }
 
+    // A session that clashes with another on its host or its room (G4, lenses.php), shown only to a holder: a dashed
+    // edge in the warning tone and its mark, so the clash never reads from colour alone; the key's colours stay.
+    .dim-cal__guideitem--conflict {
+        border-style: dashed;
+        border-color: var(--dim-cal-guide-alert-ink);
+    }
+
+    .dim-cal__guideconflictmark,
+    .dim-cal__guidesharedmark {
+        flex: none;
+        margin-inline-end: .375rem;
+        font-size: .75rem;
+    }
+
+    .dim-cal__guideconflictmark {
+        color: var(--dim-cal-guide-alert-ink);
+    }
+
+    .dim-cal__guidesharedmark {
+        color: var(--dim-cal-guide-muted);
+    }
+
+    .dim-cal__guideitem--room .dim-cal__guideconflictmark,
+    .dim-cal__guideitem--room .dim-cal__guidesharedmark {
+        display: none;
+    }
+
     // The "Off schedule" lane: rooms open with no session, in a band of their course's row (or of their own row at the
     // top), held still at the start of the visible track like a band's title.
     .dim-cal__guideoff {
@@ -3964,7 +4015,8 @@ body.dim-calendar {
         margin: 0;
     }
 
-    .dim-cal__guidelegendmark--alert {
+    .dim-cal__guidelegendmark--alert,
+    .dim-cal__guidelegendmark--conflict {
         color: var(--dim-cal-guide-alert-ink);
         font-size: .75rem;
     }

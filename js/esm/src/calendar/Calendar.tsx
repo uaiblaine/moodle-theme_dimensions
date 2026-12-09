@@ -88,7 +88,7 @@ import EventTypes, {ClearFilters} from './EventTypes';
 import {moveStart, onChange, openForm, refuse} from './editing';
 import type {Change} from './editing';
 import EventPopover from './EventPopover';
-import {defaultGrouping, guideOf, readGuide, withGuide} from './guide';
+import {clashesOf, defaultGrouping, guideOf, readGuide, withGuide} from './guide';
 import type {GuideNav, GuideZoom, Grouping} from './guide';
 import GuideView from './GuideView';
 import type {GuideControl} from './GuideView';
@@ -347,6 +347,18 @@ const roomReader = (grid: string): typeof roomOf | null => (grid === 'guide' ? r
 const holderOf = (props: Props): boolean => props.guide?.holder === true;
 
 /**
+ * The popover's schedule conflicts: on the Guide alone, from its answer's lenses (guide.ts clashesOf()).
+ *
+ * @param {string} grid The grid drawn.
+ * @param {object} item The item popped.
+ * @param {object} answer The answer shown.
+ * @param {object} strings The page's strings.
+ * @returns {Array} Plain lines.
+ */
+const guideClashes = (grid: string, item: Item, answer: Answer, strings: Strings): string[] =>
+    (grid === 'guide' ? clashesOf(item, answer.lenses, answer.events, strings) : []);
+
+/**
  * What the popover says of an item's live status: the Guide's line (live.ts liveLine()), nothing on any other view.
  *
  * @param {string} grid The view drawn.
@@ -459,7 +471,7 @@ const Calendar = (props: Props) => {
                 guideoffered);
             filtering.current = readTrail(window.location.href);
             setFilter(filtering.current);
-            guiding.current = readGuide(window.location.href, grouping);
+            guiding.current = readGuide(window.location.href, grouping, holderOf(props));
             setGuide(guiding.current);
             zooming.current = readZoom(window.location.href);
             setZoom(zooming.current);
@@ -1153,6 +1165,7 @@ const Calendar = (props: Props) => {
                         roomOf(one);
                     }}
                     holder={holderOf(props)}
+                    lenses={shown.answer.lenses}
                     liveAsk={(cmids) => askLive(cmids, {
                         categoryid: latest.current.categoryid,
                         recursive: latest.current.recursive,
@@ -1369,6 +1382,7 @@ const Calendar = (props: Props) => {
                     look={look}
                     entry={poppedentry}
                     overlaps={overlapsOf(poppedentry, placed, zone)}
+                    clashes={guideClashes(grid, poppedentry.item, shown.answer, strings)}
                     opener={popped.opener}
                     sheet={phone}
                     modalities={props.options.modality}

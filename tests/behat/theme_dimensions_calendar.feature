@@ -354,6 +354,28 @@ Feature: The theme's calendar page shows a month with spanning bars, event types
     And "//div[@data-region='dim-cal-guiderow'][.//span[contains(@class, 'dim-cal__guiderowname')][normalize-space(.)='Project course']]//a[contains(@class, 'dim-cal__guideitem')][starts-with(@aria-label, 'Guide lecture, Project course')]" "xpath_element" should exist
     And the url should match "view=guide"
 
+  # The lenses (classes/local/calendar/lenses.php): who hosts, which room, and the conflicts are PHPUnit's
+  # (tests/local/calendar/lenses_test.php), the rows by host and room Jest's. One smoke: a holder groups by host.
+  @javascript
+  Scenario: A holder groups the Guide by host and sees two sessions of the same sole contact marked as a conflict
+    Given the following "users" exist:
+      | username | firstname | lastname | email                |
+      | teacher1 | Tia       | Teacher  | teacher1@example.com |
+    And the following "course enrolments" exist:
+      | user     | course | role           |
+      | teacher1 | PROJ   | editingteacher |
+    And the following "events" exist:
+      | name      | eventtype | course | timestart         | timeduration |
+      | Clash one | course    | PROJ   | ##today noon##    | 3600         |
+      | Clash two | course    | PROJ   | ##today 12:30##   | 3600         |
+    And I log in as "admin"
+    When I visit "/theme/dimensions/calendar.php?view=guide&group=host"
+    Then "[data-region='dim-cal-guide']" "css_element" should exist
+    And I should see "Host" in the "[data-action='dim-cal-guidegroup']" "css_element"
+    And "//div[@data-region='dim-cal-guiderow'][.//span[contains(@class, 'dim-cal__guiderowname')][normalize-space(.)='Tia Teacher']]//a[contains(@class, 'dim-cal__guideitem--conflict')][starts-with(@aria-label, 'Clash one')]" "xpath_element" should exist
+    And "//div[@data-region='dim-cal-guiderow'][.//span[contains(@class, 'dim-cal__guiderowname')][normalize-space(.)='Tia Teacher']]//a[contains(@class, 'dim-cal__guideitem--conflict')][starts-with(@aria-label, 'Clash two')]" "xpath_element" should exist
+    And the url should match "group=host"
+
   @javascript
   Scenario: With the Guide setting off the view is not offered and its address shows the month
     Given the following config values are set as admin:

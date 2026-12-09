@@ -882,6 +882,15 @@ The theme declares one capability of its own:
   tells them when a session began at least 10 minutes ago and its service reports nothing running ("Should be live").
   How many people are in a live session is shown only to whoever may see the course's participants
   (`moodle/course:viewparticipants`, and `moodle/site:accessallgroups` for an activity in separate groups).
+  A holder can also group the Guide by **Host** and by **Room**, and sees a conflict mark on two sessions that overlap
+  by at least a minute on the same host or room. A session's host is the person its activity names (a Scheduler slot's
+  teacher, a Google Meet room's organiser) or else the course's contacts (*Course contacts* in the site's appearance
+  settings); a host counts for a conflict only when the activity named them or they are the course's only contact, so
+  co-teachers are never double-booked. A room is a Zoom account, a Google Meet link or the event's location (compared
+  without case or extra spaces); BigBlueButton and Jitsi rooms are never exclusive. Hosts and rooms are told only for
+  the courses where the holder has the capability, names in the form `moodle/site:viewfullnames` allows there; a Zoom
+  account is named from mod_zoom's own cache when it already holds the name (the theme never calls Zoom), else
+  "Zoom account 1, 2...", and its Zoom id never reaches the browser.
 
 Its settings page is guarded by Boost Union's `theme/boost_union:configure`; the category appearance editor asks for
 core's `moodle/category:manage` in the category, and every other page and web service of the theme asks core's own

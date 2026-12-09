@@ -138,8 +138,9 @@ final class page {
     public const GUIDE_SETTING = 'calendarguide';
 
     /**
-     * @var string The address parameter of the Guide's rows: {@see GROUP_CATEGORY} or {@see GROUP_COURSE}, absent for the
-     *   viewer's default ({@see guide_default_group()}). Navigation, like the view: never state, never saved.
+     * @var string The address parameter of the Guide's rows: {@see GROUP_CATEGORY} or {@see GROUP_COURSE}, and for a holder
+     *   of the Guide's capability {@see GROUP_HOST} or {@see GROUP_ROOM}; absent for the viewer's default
+     *   ({@see guide_default_group()}). Navigation, like the view: never state, never saved.
      */
     public const PARAM_GROUP = 'group';
 
@@ -148,6 +149,18 @@ final class page {
 
     /** @var string The Guide's rows one per course: everybody else's default. */
     public const GROUP_COURSE = 'course';
+
+    /** @var string The Guide's rows one per host ({@see lenses}): a holder's only. */
+    public const GROUP_HOST = 'host';
+
+    /** @var string The Guide's rows one per room ({@see lenses}): a holder's only. */
+    public const GROUP_ROOM = 'room';
+
+    /** @var string[] Every grouping the Guide knows, in the menu's order. */
+    public const GROUPS = [self::GROUP_COURSE, self::GROUP_CATEGORY, self::GROUP_HOST, self::GROUP_ROOM];
+
+    /** @var string[] The groupings that read the lenses, offered to a holder of the Guide's capability alone. */
+    public const HOLDER_GROUPS = [self::GROUP_HOST, self::GROUP_ROOM];
 
     /**
      * @var string The Guide's zoom of three hours across the scroller ({@see PARAM_ZOOM}); five hours, the default, is
@@ -367,14 +380,20 @@ final class page {
     }
 
     /**
-     * The Guide's rows the request names: exactly {@see GROUP_CATEGORY} or {@see GROUP_COURSE}, '' (the viewer's
-     * default) for anything else, a list included.
+     * The Guide's rows the request names: exactly one of {@see GROUPS}, '' (the viewer's default) for anything else, a
+     * list included; {@see HOLDER_GROUPS} only while the Guide is offered and the viewer holds it.
      *
      * @return string
      */
     public static function group_from_request(): string {
         $group = self::scalar_param(self::PARAM_GROUP);
-        return in_array($group, [self::GROUP_CATEGORY, self::GROUP_COURSE], true) ? $group : '';
+        if (!in_array($group, self::GROUPS, true)) {
+            return '';
+        }
+        if (in_array($group, self::HOLDER_GROUPS, true) && !(self::guide_offered() && scope::guide_holder())) {
+            return '';
+        }
+        return $group;
     }
 
     /**
@@ -404,8 +423,8 @@ final class page {
      * defaults. The one spelling of a Guide address.
      *
      * @param string $day The day, YYYY-MM-DD.
-     * @param string $group The rows, {@see GROUP_CATEGORY} or {@see GROUP_COURSE}; the default or anything else is
-     *     unwritten.
+     * @param string $group The rows, one of {@see GROUPS} (the caller has judged a holder's); the default or anything else
+     *     is unwritten.
      * @param string $zoom The zoom, {@see GUIDE_ZOOM_SHORT} or {@see GUIDE_ZOOM_DAY}; anything else is five hours, unwritten.
      * @param string $default The viewer's default rows ({@see guide_default_group()}).
      * @return array name => value.
@@ -417,7 +436,7 @@ final class page {
         string $default = self::GROUP_COURSE
     ): array {
         $params = [self::PARAM_VIEW => self::VIEW_GUIDE, self::PARAM_DAY => $day];
-        if (in_array($group, [self::GROUP_CATEGORY, self::GROUP_COURSE], true) && $group !== $default) {
+        if (in_array($group, self::GROUPS, true) && $group !== $default) {
             $params[self::PARAM_GROUP] = $group;
         }
         if (in_array($zoom, [self::GUIDE_ZOOM_SHORT, self::GUIDE_ZOOM_DAY], true)) {
@@ -669,8 +688,9 @@ final class page {
         // As written too: the Guide's view, its grouping and its zoom, each only when it is one the page knows.
         if (self::scalar_param(self::PARAM_VIEW) === self::VIEW_GUIDE) {
             $params[self::PARAM_VIEW] = self::VIEW_GUIDE;
-            if (self::group_from_request() !== '') {
-                $params[self::PARAM_GROUP] = self::group_from_request();
+            $group = self::group_from_request();
+            if ($group !== '') {
+                $params[self::PARAM_GROUP] = $group;
             }
             if (self::guide_zoom_from_request() !== '') {
                 $params[self::PARAM_ZOOM] = self::guide_zoom_from_request();
@@ -832,6 +852,9 @@ final class page {
             // A state with every key off ([]) asks no source and answers the window's days at zero; the range service, by
             // contrast, reads an empty key list as every key.
             $answer = range::answer($window, $scope, $state->on(), $state->filters());
+            if ($view === self::VIEW_GUIDE) {
+                $answer = lenses::answer($answer);
+            }
         }
 
         $PAGE->set_pagetype(self::PAGETYPE);
