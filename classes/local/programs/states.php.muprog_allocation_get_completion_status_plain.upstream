@@ -1,0 +1,4 @@
+    public static function get_completion_status_plain(stdClass $program, stdClass $allocation): string {
+        [$status, $badge] = self::get_completion_status($program, $allocation);
+        return $status;
+    }

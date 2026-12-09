@@ -42,6 +42,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   `output\myprograms_page`, the core renderer's `heading()`, the templates `myprograms_header` and
   `myprograms_card`, and the strings `myprograms_*`; the status label's rules in `scss/programpage.scss` are shared by
   both pages.
+  **Drift tests against tool_muprog** (tests and snapshots only): `upstream::MUPROG` snapshots the muprog code the
+  theme mirrors and names the theme files to re-read, and `muprog_contract_test` asks muprog's own API for what it reads.
 - **Two Trails and Month readings brought in line with tool_muprog** (2026100686; tier 3: the program reader and the
   calendar's core events). A step that is no course (an attendance or a credits record) now waits for the item muprog
   makes it wait for, as muprog releases a course step: it reads "Locked" (after the set, or after the previous step)

@@ -96,7 +96,8 @@ final class myprograms_hero implements \core\output\named_templatable, \core\out
 
     /**
      * Whether a heading is muprog's title above its report, the one "All my programs" takes over: its own string at
-     * the level muprog prints it, the first time only.
+     * the level muprog prints it, the first time only: admin/tool/muprog/my/index.php prints
+     * `$OUTPUT->heading($title)` right after the header (snapshot learnerlist.php.muprog_my_index.upstream).
      *
      * @param string $text The heading's text.
      * @param int $level The heading's level.

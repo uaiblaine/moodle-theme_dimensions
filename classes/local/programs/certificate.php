@@ -49,7 +49,8 @@ final class certificate {
 
     /**
      * Whether certificates can be issued for programs: tool_muprog's certificate feature, and tool_certificate at the
-     * version that feature asks for. muprog is asked first: its check is what names tool_certificate.
+     * version that feature asks for ({@see \tool_muprog\local\certificate::is_available()}). muprog is asked first:
+     * its check is what names tool_certificate.
      *
      * @param string $class The class whose presence says tool_certificate is installed; a test names a missing one.
      * @return bool
@@ -62,6 +63,9 @@ final class certificate {
 
     /**
      * What the page says of the certificate of this allocation.
+     *
+     * Read from what muprog's cron records ({@see \tool_muprog\local\certificate::cron()}, which issues through
+     * {@see \tool_muprog\local\certificate::issue()}): ISSUING lasts until that row exists.
      *
      * @param \stdClass $allocation The session user's allocation row: id, programid, userid, timecompleted.
      * @return array|null Null when the program issues no certificate (or the allocation is not the session user's);

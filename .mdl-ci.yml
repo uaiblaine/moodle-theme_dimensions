@@ -52,7 +52,8 @@ extra-plugins:
   # program gates of mutations/gates.conf. Its own dependencies (tool_mulib,
   # enrol_muprog, tool_mucatalog, tool_mureport) arrive through its $plugin->dependencies. The calendar's program
   # reader (tests/local/programs/) reads its tables and content API too. `ref` is the commit that reader's tests were
-  # written against.
+  # written against, and the muprog snapshots of upstream_test (upstream::MUPROG) are of that commit: bump the ref and
+  # refresh the snapshots in the same change.
   - repo: moodle-tool_muprog
     path: admin/tool/muprog
     branches: [MOODLE_503_STABLE]

@@ -36,7 +36,7 @@ use theme_dimensions\local\styleurl;
 /**
  * The program page's context, drawn in two places from one export: the hero in the page header
  * ({@see program_hero}, theme_dimensions/program_header) and the body in place of muprog's three blocks
- * ({@see tool_muprog\my_renderer}, theme_dimensions/program_page).
+ * ({@see \theme_dimensions\output\tool_muprog\my_renderer}, theme_dimensions/program_page).
  *
  * Built from {@see programs::page()}'s answer, which {@see \theme_dimensions\local\programs\learnerpage} decided for the
  * session user's own allocation; it reads only what the page draws beside it (the description and image, the source's
@@ -297,7 +297,8 @@ final class program_page implements \core\output\renderable, \core\output\templa
 
     /**
      * A step's status label: muprog's attendance record where it has one, "Awaiting record" for an attendance or a
-     * credits step still to take, the step's state otherwise.
+     * credits step still to take, the step's state otherwise. The numbers are the statuses of
+     * {@see \tool_muprog\local\content\attendance} (STATUS_COMPLETED, STATUS_FAILED, STATUS_NOSHOW).
      *
      * @param array $step The reader's step.
      * @return string Plain.
@@ -419,7 +420,8 @@ final class program_page implements \core\output\renderable, \core\output\templa
     }
 
     /**
-     * The hero's picture: the program's image as muprog serves it, when its address may stand in a style attribute.
+     * The hero's picture: the program's image as muprog serves it ({@see \tool_muprog\local\program::get_image_url()}),
+     * when its address may stand in a style attribute.
      *
      * @return string|null
      */

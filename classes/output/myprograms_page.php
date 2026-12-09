@@ -146,7 +146,8 @@ final class myprograms_page implements \core\output\renderable, \core\output\tem
     }
 
     /**
-     * One program's card.
+     * One program's card: the cover is muprog's image ({@see \tool_muprog\local\program::get_image_url()}), the address
+     * muprog's own program page, as its calendar events give it (tool_muprog_core_calendar_provide_event_action()).
      *
      * @param array $program One of the reader's programs.
      * @return array The card's context.

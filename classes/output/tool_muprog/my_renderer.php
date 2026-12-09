@@ -56,7 +56,8 @@ class my_renderer extends \tool_muprog\output\my\renderer {
     }
 
     /**
-     * The program block: the theme's whole body when a hero is armed for this program.
+     * The program block ({@see \tool_muprog\output\my\renderer::render_program()}): the theme's whole body when a hero
+     * is armed for this program.
      *
      * @param stdClass $program The program.
      * @return string HTML.
@@ -71,7 +72,8 @@ class my_renderer extends \tool_muprog\output\my\renderer {
     }
 
     /**
-     * The allocation block: nothing when a hero is armed for this program, whose side card says it.
+     * The allocation block ({@see \tool_muprog\output\my\renderer::render_user_allocation()}): nothing when a hero is
+     * armed for this program, whose side card says it.
      *
      * @param stdClass $program The program.
      * @param stdClass $source The allocation source.
@@ -86,7 +88,8 @@ class my_renderer extends \tool_muprog\output\my\renderer {
     }
 
     /**
-     * The progress block: nothing when a hero is armed for this program, whose content section says it.
+     * The progress block ({@see \tool_muprog\output\my\renderer::render_user_progress()}): nothing when a hero is
+     * armed for this program, whose content section says it.
      *
      * @param stdClass $program The program.
      * @param stdClass $allocation The allocation.

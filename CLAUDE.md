@@ -404,6 +404,8 @@ reflection on the class the copy would otherwise inherit from).
   otherwise. A new method copy is added to `upstream::METHODS` first.
 - **The four `core_user/myprofile_*` templates copy nothing** (core draws the profile in PHP) and are
   `upstream::OWN_TEMPLATES`; a test reddens if core or Boost Union ever ships one of those names.
+- **tool_muprog's code the theme mirrors is snapshotted the same way and never merged** (`upstream::MUPROG`; section
+  "When tool_muprog is updated").
 - The snapshots ship in the release (as Boost Union's does); `/scripts` is `export-ignore`d. The baseline of
   2026-10-26 (core 5.3+ 2026100500.02, Boost Union 143e7497) was taken after reading all 26 copies against
   upstream: every body difference is a documented modification or a cosmetic local edit.
@@ -2216,6 +2218,32 @@ program cards above muprog's report.
   private steps, in a fixed number of statements (`test_the_statements_do_not_grow_with_the_programs`), at most
   `programs::CARDS` cards; a card's done and total are counted as `page()` counts them, without calling it.
 - **No percentage and no progress bar of a program (D3)**; the cover is an `<img>`, never a style attribute.
+
+### When tool_muprog is updated
+
+The theme mirrors muprog's code in places and keys on its tables, strings and pages everywhere above; two tests make
+a muprog release that changes one of them red, and say what to re-read.
+
+- **`upstream_test::test_every_muprog_snapshot_is_todays_muprog`** compares each entry of `upstream::MUPROG` (a muprog
+  method read by reflection on muprog's own class, or `my/program.php` and `my/index.php` read whole) with its snapshot,
+  `<theme file>.muprog_<name>.upstream` beside the theme file that depends on it. A failure names muprog's method or
+  file and the theme files to re-read with what they take from it. Nothing is merged: re-read them, change the theme
+  where muprog's change reaches it, then `scripts/upstream-merge.sh [--check] m503b` (a stack that mounts this
+  checkout and has muprog) prints muprog's diff and refreshes the snapshot; commit both together.
+- **`tests/local/programs/muprog_contract_test.php`** asks muprog's API for the rest: every table and column the theme
+  reads (`SCHEMA`, held to the theme's code by a scan of `classes/` and `lib.php`), the sequence and item types, the
+  attendance statuses and their labels, the calendar event types, the strings and their placeholders, each set's
+  minimum, the certificate muprog's task issues, the category navigation key and the program page's address. A new
+  read of a muprog table, class or string in the theme needs its entry there (or in `upstream::MUPROG_CLASSES`).
+- **Both run only in the local gate.** GitHub's CI installs no muprog: the muprog half of `upstream_test` and the
+  contract tests skip there, and the core and Boost Union half keeps running. `.mdl-ci.yml` pins muprog's `ref`; a
+  change that takes a new muprog in bumps that ref and refreshes the snapshots in the same commit. A directory
+  `admin/tool/muprog` that core does not know, or a muprog missing a class the theme names, FAILS
+  (`upstream::muprog()`), so a renamed or broken muprog never turns into silent skips.
+- **The local gate's Skipped count is the canary** (4 today, on `mdl ci moodle-theme_dimensions --branch
+  MOODLE_503_STABLE`): a jump means muprog, or another optional plugin of `.mdl-ci.yml`, was not installed.
+- `tests/behat/theme_dimensions_muprog_pages.feature` is the real-request proof of the page type, the user context and
+  the heading the decisions read.
 
 ## The enrolment matrix: the shared state area (stage 5b, 2026-10-06)
 

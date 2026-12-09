@@ -1,0 +1,77 @@
+    public static function issue(int $programid, int $userid): bool {
+        global $DB;
+
+        if (!PHPUNIT_TEST && !CLI_SCRIPT) {
+            throw new \coding_exception('Certificates cannot be awarded from normal web pages');
+        }
+
+        $allocation = $DB->get_record('tool_muprog_allocation', ['programid' => $programid, 'userid' => $userid]);
+        if (!$allocation) {
+            return false;
+        }
+
+        $lockfactory = \core\lock\lock_config::get_lock_factory('tool_muprog_certificate_lock');
+        $lock = $lockfactory->get_lock("allocation_{$allocation->id}", MINSECS);
+        if (!$lock) {
+            debugging('locktimeout when issuing certificate for allocation ' . $allocation->id, DEBUG_DEVELOPER);
+            return false;
+        }
+        if ($DB->record_exists('tool_muprog_cert_issue', ['allocationid' => $allocation->id])) {
+            // Prevent multiple certificates for program completion at the same time of one user.
+            $lock->release();
+            return false;
+        }
+
+        $allocation = $DB->get_record('tool_muprog_allocation', ['id' => $allocation->id]);
+        if (!$allocation || $allocation->archived || !$allocation->timecompleted) {
+            $lock->release();
+            return false;
+        }
+        $program = $DB->get_record('tool_muprog_program', ['id' => $allocation->programid]);
+        if (!$program || $program->archived) {
+            $lock->release();
+            return false;
+        }
+        $cert = $DB->get_record('tool_muprog_cert', ['programid' => $programid]);
+        if (!$cert) {
+            $lock->release();
+            return false;
+        }
+        $template = $DB->get_record('tool_certificate_templates', ['id' => $cert->templateid]);
+        if (!$template) {
+            $lock->release();
+            return false;
+        }
+        $user = $DB->get_record('user', ['id' => $allocation->userid, 'deleted' => 0, 'confirmed' => 1]);
+        if (!$user) {
+            $lock->release();
+            return false;
+        }
+
+        $template = \tool_certificate\template::instance($cert->templateid, $template);
+        $issuedata = [
+            'programid' => $program->id,
+            'programfullname' => $program->fullname,
+            'programidnumber' => $program->idnumber,
+            'programtimecompleted' => $allocation->timecompleted,
+            'programallocationid' => $allocation->id,
+        ];
+        $expirydate = \tool_certificate\certificate::calculate_expirydate(
+            $cert->expirydatetype,
+            $cert->expirydateoffset,
+            $cert->expirydateoffset
+        );
+        $issueid = $template->issue_certificate($user->id, $expirydate, $issuedata, 'tool_muprog');
+
+        $issue = new \stdClass();
+        $issue->programid = $program->id;
+        $issue->allocationid = $allocation->id;
+        $issue->timecompleted = $allocation->timecompleted;
+        $issue->issueid = $issueid;
+        $issue->timecreated = time();
+        $DB->insert_record('tool_muprog_cert_issue', $issue);
+
+        $lock->release();
+
+        return true;
+    }

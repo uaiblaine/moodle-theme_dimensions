@@ -1,0 +1,626 @@
+    public static function fix_user_enrolments(?int $programid, ?int $userid, ?\progress_trace $trace = null): void {
+        global $DB, $CFG;
+        require_once($CFG->dirroot . '/group/lib.php');
+
+        if (!PHPUNIT_TEST && !$userid && $DB->is_transaction_started()) {
+            debugging('allocation::fix_user_enrolments() is not supposed to be used in transactions without userid', DEBUG_DEVELOPER);
+        }
+
+        $plugin = enrol_get_plugin('muprog');
+        $roleid = get_config('tool_muprog', 'roleid');
+        $enrol = null; // Cached last used enrol instance.
+        $program = null;  // Cached last used program instance.
+
+        // Delete enrolments if user is not allocated.
+        if ($trace) {
+            $trace->output('deleting enrolments for users not allocated', 1);
+        }
+        $params = [];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND pi.programid = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND ue.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT e.id, ue.userid, gm.groupid
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.id = ue.enrolid AND e.enrol = 'muprog'
+                  JOIN {tool_muprog_item} pi ON pi.courseid = e.courseid AND pi.programid = e.customint1
+             LEFT JOIN {tool_muprog_allocation} pa ON pa.programid = pi.programid AND pa.userid = ue.userid
+             LEFT JOIN {tool_muprog_group} pg ON pg.programid = pi.programid AND pg.courseid = pi.courseid
+             LEFT JOIN {groups_members} gm ON gm.groupid = pg.groupid AND gm.userid = ue.userid
+                 WHERE pa.id IS NULL
+                       $programselect $userselect
+              ORDER BY e.id ASC, ue.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $e) {
+            if (!$enrol || $enrol->id != $e->id) {
+                $enrol = $DB->get_record('enrol', ['id' => $e->id], '*', MUST_EXIST);
+            }
+            if ($e->groupid) {
+                groups_remove_member($e->groupid, $e->userid);
+            }
+            $plugin->unenrol_user($enrol, $e->userid);
+            $context = \context_course::instance($enrol->courseid);
+            role_unassign_all([
+                'contextid' => $context->id,
+                'component' => 'enrol_muprog',
+                'itemid' => $enrol->id,
+                'userid' => $e->userid,
+            ]);
+        }
+        $rs->close();
+
+        // Add enrolments for all users as soon as they are allocated,
+        // we want teachers to see all future course users (ignore archived programs and allocations).
+        if ($trace) {
+            $trace->output('adding user enrolments', 1);
+        }
+        $params = [];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND p.id = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND pa.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT e.id, pa.userid
+                  FROM {tool_muprog_allocation} pa
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid
+                  JOIN {tool_muprog_item} pi ON pi.programid = pa.programid
+                  JOIN {enrol} e ON e.enrol = 'muprog' AND e.customint1 = pi.programid AND e.courseid = pi.courseid
+             LEFT JOIN {user_enrolments} ue ON ue.userid = pa.userid AND ue.enrolid = e.id
+                 WHERE ue.id IS NULL
+                       AND p.archived = 0 AND pa.archived = 0
+                       $programselect $userselect
+              ORDER BY e.id ASC, pa.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $e) {
+            if (!$enrol || $enrol->id != $e->id) {
+                $enrol = $DB->get_record('enrol', ['id' => $e->id], '*', MUST_EXIST);
+            }
+            // Do NOT restore grades, that would be a wrong thing to do here for programs
+            // and especially certifications later.
+            $plugin->enrol_user($enrol, $e->userid, null, 0, 0, ENROL_USER_SUSPENDED, false);
+        }
+        $rs->close();
+
+        // Disable all enrolments (and remove roles) for archived, future and past allocations that are active.
+        if ($trace) {
+            $trace->output('suspending user enrolments', 1);
+        }
+        $params = ['active' => ENROL_USER_ACTIVE];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND pi.programid = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND ue.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $now = time();
+        $params['now1'] = $now;
+        $params['now2'] = $now;
+        $sql = "SELECT e.id, ue.userid
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.id = ue.enrolid AND e.enrol = 'muprog'
+                  JOIN {tool_muprog_item} pi ON pi.courseid = e.courseid AND pi.programid = e.customint1
+                  JOIN {tool_muprog_allocation} pa ON pa.programid = pi.programid AND pa.userid = ue.userid
+                 WHERE ue.status = :active
+                       AND (pa.archived = 1 OR pa.timestart > :now1 OR (pa.timeend IS NOT NULL AND pa.timeend < :now2))
+                       $programselect $userselect
+              ORDER BY e.id ASC, ue.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $e) {
+            if (!$enrol || $enrol->id != $e->id) {
+                $enrol = $DB->get_record('enrol', ['id' => $e->id], '*', MUST_EXIST);
+            }
+            $plugin->update_user_enrol($enrol, $e->userid, ENROL_USER_SUSPENDED);
+            $context = \context_course::instance($enrol->courseid);
+            role_unassign_all([
+                'contextid' => $context->id,
+                'component' => 'enrol_muprog',
+                'itemid' => $enrol->id,
+                'userid' => $e->userid,
+            ]);
+        }
+        $rs->close();
+
+        // Copy completion date from other evidences if item not completed yet.
+        if ($trace) {
+            $trace->output('copying evidence completion dates', 1);
+        }
+        $params = [];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND pi.programid = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND pa.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $now = time();
+        $params['now1'] = $now;
+        $params['now2'] = $now;
+        $params['now3'] = $now;
+        $sql = "INSERT INTO {tool_muprog_completion} (itemid, allocationid, timecompleted)
+
+                SELECT pi.id AS itemid, pa.id AS allocationid, pe.timecompleted
+                  FROM {tool_muprog_allocation} pa
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid
+                  JOIN {tool_muprog_item} pi ON pi.programid = pa.programid
+                  JOIN {tool_muprog_evidence} pe ON pe.userid = pa.userid AND pe.itemid = pi.id
+             LEFT JOIN {tool_muprog_completion} pc ON pc.allocationid = pa.id AND pc.itemid = pi.id
+                 WHERE pc.id IS NULL
+                       AND p.archived = 0 AND pa.archived = 0
+                       AND (pa.timestart <= :now1)
+                       AND (pa.timeend IS NULL OR pa.timeend > :now2)
+                       $programselect $userselect";
+        $DB->execute($sql, $params);
+
+        $select = "creditframeworkid IS NOT NULL";
+        $params = [];
+        if ($programid) {
+            $select .= " AND programid = :programid";
+            $params['programid'] = $programid;
+        }
+        if ($DB->record_exists_select('tool_muprog_item', $select, $params)) {
+            // Aggregate current credits unless the credits framework is archived.
+            if ($trace) {
+                $trace->output('aggregating current credits', 1);
+            }
+            $params = [];
+            $programselect = '';
+            $userselect = '';
+            if ($programid) {
+                $programselect = "AND pi.programid = :programid";
+                $params['programid'] = $programid;
+            }
+            if ($userid) {
+                $userselect = "AND pa.userid = :userid";
+                $params['userid'] = $userid;
+            }
+            $now = time();
+            $params['now1'] = $now;
+            $params['now2'] = $now;
+            $params['now3'] = $now;
+            $params['now4'] = $now;
+
+            $sql = "INSERT INTO {tool_muprog_completion} (itemid, allocationid, timecompleted)
+
+                    SELECT pi.id AS itemid, pa.id AS allocationid, (:now3 + pi.completiondelay) AS timecompleted
+                      FROM {tool_muprog_allocation} pa
+                      JOIN {tool_muprog_program} p ON p.id = pa.programid
+                      JOIN {tool_muprog_item} pi ON pi.programid = pa.programid
+                      JOIN {tool_mutrain_framework} tfr ON tfr.id = pi.creditframeworkid
+                      JOIN {tool_mutrain_credit} mcr ON mcr.frameworkid = pi.creditframeworkid AND mcr.userid = pa.userid AND tfr.requiredcredits <= mcr.credits
+                 LEFT JOIN {tool_muprog_completion} pc ON pc.allocationid = pa.id AND pc.itemid = pi.id
+                     WHERE pc.id IS NULL
+                           AND p.archived = 0 AND pa.archived = 0 AND tfr.archived = 0
+                           AND (pa.timestart <= :now1)
+                           AND (pa.timeend IS NULL OR pa.timeend > :now2)
+                           $programselect $userselect";
+            $DB->execute($sql, $params);
+        }
+
+        // Copy completion info from course completion to program item completion,
+        // do not remove program item completion if completion gets reset in course later.
+        if ($trace) {
+            $trace->output('copying course completion dates', 1);
+        }
+        $params = [];
+        $programselect = '';
+        $userselect = '';
+        if ($programid) {
+            $programselect = "AND pi.programid = :programid";
+            $params['programid'] = $programid;
+        }
+        if ($userid) {
+            $userselect = "AND pa.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $now = time();
+        $params['now1'] = $now;
+        $params['now2'] = $now;
+        $params['now3'] = $now;
+        $sql = "INSERT INTO {tool_muprog_completion} (itemid, allocationid, timecompleted)
+
+                SELECT pi.id AS itemid, pa.id AS allocationid, (:now3 + pi.completiondelay) AS timecompleted
+                  FROM {tool_muprog_allocation} pa
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid
+                  JOIN {tool_muprog_item} pi ON pi.programid = pa.programid
+                  JOIN {course_completions} cc ON cc.userid = pa.userid AND cc.course = pi.courseid
+             LEFT JOIN {tool_muprog_completion} pc ON pc.allocationid = pa.id AND pc.itemid = pi.id
+                 WHERE pc.id IS NULL AND cc.reaggregate = 0 AND cc.timecompleted > 0
+                       AND p.archived = 0 AND pa.archived = 0
+                       AND (pa.timestart <= :now1)
+                       AND (pa.timeend IS NULL OR pa.timeend > :now2)
+                       $programselect $userselect";
+        $DB->execute($sql, $params);
+
+        // Calculate set completions ignoring course items,
+        // do max 100 dependencies to prevent infinite loop.
+        if ($trace) {
+            $trace->output('calculating item completions', 1);
+        }
+        $params = [];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND p.id = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND pa.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT 1
+                  FROM {tool_muprog_item} pi
+                  JOIN {tool_muprog_program} p ON p.id = pi.programid
+                  JOIN {tool_muprog_allocation} pa ON pa.programid = p.id
+                 WHERE pi.minpoints IS NOT NULL
+                       $programselect $userselect";
+        $minpointsfound = $DB->record_exists_sql($sql, $params);
+
+        for ($i = 0; $i < 100; $i++) {
+            if ($trace) {
+                $trace->output('level ' . $i, 2);
+            }
+            $count = 0;
+            $now = time();
+            $params['now1'] = $now;
+            $params['now2'] = $now;
+            $params['now3'] = $now;
+            $sql = "SELECT psi.id AS itemid, pa.id AS allocationid, psi.minprerequisites, psi.completiondelay, COUNT(pric.id) AS precount
+                      FROM {tool_muprog_item} psi
+                      JOIN {tool_muprog_program} p ON p.id = psi.programid
+                      JOIN {tool_muprog_allocation} pa ON pa.programid = p.id
+                 LEFT JOIN {tool_muprog_completion} psic ON psic.itemid = psi.id AND psic.allocationid = pa.id
+                      JOIN {tool_muprog_prerequisite} pr ON pr.itemid = psi.id
+                      JOIN {tool_muprog_completion} pric ON pric.itemid = pr.prerequisiteitemid AND pric.allocationid = pa.id AND pric.timecompleted <= :now3
+                     WHERE psi.minprerequisites IS NOT NULL AND psic.id IS NULL
+                           AND p.archived = 0 AND pa.archived = 0
+                           AND (pa.timestart <= :now1)
+                           AND (pa.timeend IS NULL OR pa.timeend > :now2)
+                           $programselect $userselect
+                  GROUP BY psi.id, pa.id, psi.minprerequisites, psi.completiondelay
+                    HAVING psi.minprerequisites <= COUNT(pric.id)
+                  ORDER BY psi.id ASC, pa.id ASC";
+            $rs = $DB->get_recordset_sql($sql, $params);
+            foreach ($rs as $completion) {
+                // NOTE: this should not return many records because this
+                // should be called with userid parameter from event observers.
+                $record = new stdClass();
+                $record->itemid = $completion->itemid;
+                $record->allocationid = $completion->allocationid;
+                $record->timecompleted = time() + $completion->completiondelay; // Use real time, we are not in a transaction here.
+                $DB->insert_record('tool_muprog_completion', $record);
+                $count++;
+            }
+            $rs->close();
+
+            if ($minpointsfound) {
+                $now = time();
+                $params['now1'] = $now;
+                $params['now2'] = $now;
+                $params['now3'] = $now;
+                $sql = "SELECT psi.id AS itemid, pa.id AS allocationid, psi.minpoints, psi.completiondelay, SUM(pri.points) AS pointcount
+                          FROM {tool_muprog_item} psi
+                          JOIN {tool_muprog_program} p ON p.id = psi.programid
+                          JOIN {tool_muprog_allocation} pa ON pa.programid = p.id
+                     LEFT JOIN {tool_muprog_completion} psic ON psic.itemid = psi.id AND psic.allocationid = pa.id
+                          JOIN {tool_muprog_prerequisite} pr ON pr.itemid = psi.id
+                          JOIN {tool_muprog_item} pri ON pri.id = pr.prerequisiteitemid
+                          JOIN {tool_muprog_completion} pric ON pric.itemid = pr.prerequisiteitemid AND pric.allocationid = pa.id AND pric.timecompleted <= :now3
+                         WHERE psi.minpoints IS NOT NULL AND psic.id IS NULL
+                               AND p.archived = 0 AND pa.archived = 0
+                               AND (pa.timestart <= :now1)
+                               AND (pa.timeend IS NULL OR pa.timeend > :now2)
+                               $programselect $userselect
+                      GROUP BY psi.id, pa.id, psi.minpoints, psi.completiondelay
+                        HAVING psi.minpoints <= SUM(pri.points)
+                      ORDER BY psi.id ASC, pa.id ASC";
+                $rs = $DB->get_recordset_sql($sql, $params);
+                foreach ($rs as $completion) {
+                    // NOTE: this should not return many records because this
+                    // should be called with userid parameter from event observers.
+                    $record = new stdClass();
+                    $record->itemid = $completion->itemid;
+                    $record->allocationid = $completion->allocationid;
+                    $record->timecompleted = time() + $completion->completiondelay; // Use real time, we are not in a transaction here.
+                    $DB->insert_record('tool_muprog_completion', $record);
+                    $count++;
+                }
+                $rs->close();
+            }
+
+            if (!$count) {
+                // Stop when nothing found.
+                break;
+            }
+        }
+
+        // Unsuspend enrolments where previous item was completed or there is no previous item specified.
+        if ($trace) {
+            $trace->output('activating user enrolments', 1);
+        }
+        $params = ['suspended' => ENROL_USER_SUSPENDED];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND p.id = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND ue.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $now = time();
+        $params['now1'] = $now;
+        $params['now2'] = $now;
+        $params['now3'] = $now;
+        $sql = "SELECT e.id, pa.userid
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.enrol = 'muprog' AND e.id = ue.enrolid
+                  JOIN {tool_muprog_item} pi ON pi.programid = e.customint1 AND pi.courseid = e.courseid
+                  JOIN {tool_muprog_allocation} pa ON pa.userid = ue.userid AND pa.programid = pi.programid
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid
+             LEFT JOIN {tool_muprog_item} previ ON previ.programid = p.id AND previ.id = pi.previtemid
+             LEFT JOIN {tool_muprog_completion} previc ON previc.itemid = previ.id AND previc.allocationid = pa.id
+                 WHERE ue.status = :suspended
+                       AND (pi.previtemid IS NULL OR previc.timecompleted <= :now3)
+                       AND p.archived = 0 AND pa.archived = 0
+                       AND (pa.timestart <= :now1)
+                       AND (pa.timeend IS NULL OR pa.timeend > :now2)
+                       $programselect $userselect
+              ORDER BY e.id ASC, pa.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $e) {
+            if (!$enrol || $enrol->id != $e->id) {
+                $enrol = $DB->get_record('enrol', ['id' => $e->id], '*', MUST_EXIST);
+            }
+            $plugin->update_user_enrol($enrol, $e->userid, ENROL_USER_ACTIVE);
+        }
+        $rs->close();
+
+        // Remove role for all non-active enrolments.
+        if ($trace) {
+            $trace->output('unassigning roles', 1);
+        }
+        $params = ['suspended' => ENROL_USER_SUSPENDED, 'disabled' => ENROL_INSTANCE_DISABLED, 'roleid' => $roleid];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND p.id = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND ue.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT ra.roleid, ra.userid, ra.contextid, ra.itemid
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.enrol = 'muprog' AND e.id = ue.enrolid
+                  JOIN {tool_muprog_item} pi ON pi.programid = e.customint1 AND pi.courseid = e.courseid
+             LEFT JOIN {tool_muprog_allocation} pa ON pa.userid = ue.userid AND pa.programid = pi.programid AND pa.archived = 0
+             LEFT JOIN {tool_muprog_program} p ON p.id = pa.programid AND p.archived = 0
+                  JOIN {context} c ON c.instanceid = e.courseid AND c.contextlevel = 50
+                  JOIN {role_assignments} ra ON ra.contextid = c.id AND ra.component = 'enrol_muprog' AND ra.userid = ue.userid AND ra.itemid = e.id
+                 WHERE (ue.status = :suspended OR e.status = :disabled OR p.id IS NULL OR pa.id IS NULL
+                        OR ra.roleid <> :roleid)
+                       $programselect $userselect
+              ORDER BY ra.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $ra) {
+            role_unassign($ra->roleid, $ra->userid, $ra->contextid, 'enrol_muprog', $ra->itemid);
+        }
+        $rs->close();
+
+        // Add all wanted roles.
+        if ($trace) {
+            $trace->output('assigning roles', 1);
+        }
+        $params = ['active' => ENROL_USER_ACTIVE, 'enabled' => ENROL_INSTANCE_ENABLED];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND p.id = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND ue.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT ue.userid, c.id AS contextid, e.id AS itemid
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.enrol = 'muprog' AND e.id = ue.enrolid
+                  JOIN {tool_muprog_item} pi ON pi.programid = e.customint1 AND pi.courseid = e.courseid
+                  JOIN {tool_muprog_allocation} pa ON pa.programid = pi.programid AND pa.userid = ue.userid AND pa.archived = 0
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid AND p.archived = 0
+                  JOIN {context} c ON c.instanceid = e.courseid AND c.contextlevel = 50
+             LEFT JOIN {role_assignments} ra ON ra.contextid = c.id AND ra.component = 'enrol_muprog' AND ra.userid = ue.userid AND ra.itemid = e.id
+                 WHERE ra.id IS NULL
+                       AND ue.status = :active AND e.status = :enabled
+                       $programselect $userselect
+              ORDER BY e.id ASC, pa.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $ra) {
+            role_assign($roleid, $ra->userid, $ra->contextid, 'enrol_muprog', $ra->itemid);
+        }
+        $rs->close();
+
+        // Finally, if top program item is completed, copy the completion time to program allocation,
+        // we do this in a loop one by one in order to trigger the allocation_completed event.
+        if ($trace) {
+            $trace->output('completing programs', 1);
+        }
+        $params = [];
+        $params['now'] = time();
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND pi.programid = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND pa.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT p.id, pc.timecompleted, pa.id AS allocationid
+                  FROM {tool_muprog_allocation} pa
+                  JOIN {tool_muprog_program} p ON p.id = pa.programid
+                  JOIN {tool_muprog_item} pi ON pi.programid = pa.programid AND pi.topitem = 1
+                  JOIN {tool_muprog_completion} pc ON pc.allocationid = pa.id AND pc.itemid = pi.id AND pc.timecompleted <= :now
+                 WHERE pa.timecompleted IS NULL
+                       AND p.archived = 0 AND pa.archived = 0
+                       $programselect $userselect
+              ORDER BY pa.id ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $p) {
+            if (!$program || $program->id != $p->id) {
+                $program = $DB->get_record('tool_muprog_program', ['id' => $p->id], '*', MUST_EXIST);
+            }
+            $allocation = $DB->get_record('tool_muprog_allocation', ['id' => $p->allocationid]);
+            $allocation->timecompleted = (string)$p->timecompleted;
+            $DB->set_field('tool_muprog_allocation', 'timecompleted', $p->timecompleted, ['id' => $allocation->id]);
+            $source = $DB->get_record('tool_muprog_source', ['id' => $allocation->sourceid]);
+            $user = $DB->get_record('user', ['id' => $allocation->userid]);
+
+            \tool_muprog\event\allocation_completed::create_from_allocation($allocation, $program)->trigger();
+            notification\completion::notify_now($user, $program, $source, $allocation);
+            calendar::delete_allocation_events($allocation->id);
+        }
+        $rs->close();
+
+        // Add program group members,
+        // the membership is then kept until unenrolment or group disposal.
+        if ($trace) {
+            $trace->output('adding group members', 1);
+        }
+        $params = [];
+        $programselect = '';
+        if ($programid) {
+            $programselect = "AND p.id = :programid";
+            $params['programid'] = $programid;
+        }
+        $userselect = '';
+        if ($userid) {
+            $userselect = "AND ue.userid = :userid";
+            $params['userid'] = $userid;
+        }
+        $sql = "SELECT ue.userid, pg.groupid, p.id AS programid
+                  FROM {user_enrolments} ue
+                  JOIN {enrol} e ON e.enrol = 'muprog' AND e.id = ue.enrolid
+                  JOIN {tool_muprog_item} pi ON pi.programid = e.customint1 AND pi.courseid = e.courseid
+                  JOIN {tool_muprog_program} p ON p.id = pi.programid
+                  JOIN {tool_muprog_allocation} pa ON pa.userid = ue.userid AND pa.programid = pi.programid
+                  JOIN {tool_muprog_group} pg ON pg.programid = pi.programid AND pg.courseid = pi.courseid
+             LEFT JOIN {groups_members} gm ON gm.groupid = pg.groupid AND gm.userid = ue.userid
+                 WHERE gm.id IS NULL AND p.archived = 0 AND pa.archived = 0
+                       $programselect $userselect
+              ORDER BY ue.userid ASC, pg.groupid ASC";
+        $rs = $DB->get_recordset_sql($sql, $params);
+        foreach ($rs as $cm) {
+            groups_add_member($cm->groupid, $cm->userid, 'tool_muprog', $cm->programid);
+        }
+        $rs->close();
+
+        if ($DB->get_dbfamily() === 'mysql') {
+            $sql = new sql(/** @lang=MySQL */
+                "UPDATE {tool_muprog_allocation} a, (
+
+                            SELECT a.id AS allocationid, COUNT(c.id) AS ic
+                              FROM {tool_muprog_allocation} a
+                              JOIN {tool_muprog_item} i ON i.programid = a.programid
+                         LEFT JOIN {tool_muprog_completion} c ON c.allocationid = a.id AND c.itemid = i.id AND c.timecompleted IS NOT NULL
+                             WHERE i.type <> 'set' AND i.type <> 'top'
+                                   /* programselect1 */ /* userselect1 */
+                          GROUP BY a.id
+
+                        ) c
+                    SET a.itemscompleted = c.ic
+                  WHERE a.id = c.allocationid
+                        AND a.itemscompleted <> c.ic
+                        /* programselect2 */ /* userselect2 */"
+            );
+            if ($programid) {
+                $sql = $sql->replace_comment(
+                    'programselect1',
+                    "AND a.programid = :programid",
+                    ['programid' => $programid]
+                );
+                $sql = $sql->replace_comment(
+                    'programselect2',
+                    "AND a.programid = :programid",
+                    ['programid' => $programid]
+                );
+            }
+            if ($userid) {
+                $sql = $sql->replace_comment(
+                    'userselect1',
+                    " AND a.userid = :userid",
+                    ['userid' => $userid]
+                );
+                $sql = $sql->replace_comment(
+                    'userselect2',
+                    " AND a.userid = :userid",
+                    ['userid' => $userid]
+                );
+            }
+        } else {
+            $sql = new sql(
+                "UPDATE {tool_muprog_allocation}
+                    SET itemscompleted = c.ic
+                   FROM (
+
+                            SELECT a.id AS allocationid, COUNT(c.id) AS ic
+                              FROM {tool_muprog_allocation} a
+                              JOIN {tool_muprog_item} i ON i.programid = a.programid
+                         LEFT JOIN {tool_muprog_completion} c ON c.allocationid = a.id AND c.itemid = i.id AND c.timecompleted IS NOT NULL
+                             WHERE i.type <> 'set' AND i.type <> 'top'
+                                   /* programselect1 */ /* userselect1 */
+                          GROUP BY a.id
+
+                        ) c
+                  WHERE {tool_muprog_allocation}.id = c.allocationid
+                        AND {tool_muprog_allocation}.itemscompleted <> c.ic
+                        /* programselect2 */ /* userselect2 */"
+            );
+            if ($programid) {
+                $sql = $sql->replace_comment(
+                    'programselect1',
+                    "AND a.programid = :programid",
+                    ['programid' => $programid]
+                );
+                $sql = $sql->replace_comment(
+                    'programselect2',
+                    "AND {tool_muprog_allocation}.programid = :programid",
+                    ['programid' => $programid]
+                );
+            }
+            if ($userid) {
+                $sql = $sql->replace_comment(
+                    'userselect1',
+                    " AND a.userid = :userid",
+                    ['userid' => $userid]
+                );
+                $sql = $sql->replace_comment(
+                    'userselect2',
+                    " AND {tool_muprog_allocation}.userid = :userid",
+                    ['userid' => $userid]
+                );
+            }
+        }
+        $DB->execute($sql->sql, $sql->params);
+    }

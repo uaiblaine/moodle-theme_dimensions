@@ -7,8 +7,10 @@
 #   - a template copy: applies the upstream change to the copy with `git merge-file` (a three-way merge whose
 #     base is the snapshot), then refreshes the snapshot. Conflicts are left in the copy with markers.
 #   - a method copy: prints the upstream diff, to apply by hand, then refreshes the snapshot.
-#   - a copy with no snapshot yet: writes the snapshot only; check that the copy really tracks it.
-# With --check it changes nothing and prints the upstream diffs.
+#   - a tool_muprog entry (upstream::MUPROG, listed only where the stack has tool_muprog): it is no copy, so nothing is
+#     merged; prints muprog's diff and the theme files to re-read against it, then refreshes the snapshot.
+#   - a copy or muprog entry with no snapshot yet: writes the snapshot only; check that the theme really tracks it.
+# With --check it changes nothing and prints the upstream diffs (muprog's included).
 #
 # Usage: scripts/upstream-merge.sh [--check] [stack]   (default stack m503; it must mount this checkout)
 # Exit status: 0 when nothing is left to do by hand, 1 otherwise.
@@ -32,7 +34,7 @@ docker exec "$container" php /var/www/html/public/theme/dimensions/scripts/upstr
 docker cp -q "$container:$remote/." "$local_dir/upstream"
 
 todo=0
-while IFS=$'\t' read -r snapshot copy source; do
+while IFS=$'\t' read -r snapshot copy source kind reread; do
     new="$local_dir/upstream/$snapshot"
     old="$root/$snapshot"
     if [[ -f "$old" ]] && cmp -s "$old" "$new"; then
@@ -42,6 +44,16 @@ while IFS=$'\t' read -r snapshot copy source; do
         echo "new snapshot: $snapshot (upstream $source) - check that $copy tracks it"
         if [[ "$check" -eq 0 ]]; then
             cp "$new" "$old"
+        fi
+        todo=1
+        continue
+    fi
+    if [[ "$kind" == "muprog" ]]; then
+        echo "tool_muprog changed: $source - re-read $reread"
+        diff -u --label "snapshot" --label "today" "$old" "$new" || true
+        if [[ "$check" -eq 0 ]]; then
+            cp "$new" "$old"
+            echo "  snapshot refreshed: $snapshot (nothing merged: commit it with the theme's change, if any)"
         fi
         todo=1
         continue

@@ -30,7 +30,8 @@ namespace theme_dimensions\output;
  *
  * Armed by {@see \theme_dimensions\local\hook\output\program_page_arm} at the start of the header, for a page
  * {@see \theme_dimensions\local\programs\learnerpage} decided; drawn by the core renderer's full_header() and, below
- * it, by the muprog renderer's override ({@see tool_muprog\my_renderer}), both from {@see program_page}'s one export.
+ * it, by the muprog renderer's override ({@see \theme_dimensions\output\tool_muprog\my_renderer}), both from
+ * {@see program_page}'s one export.
  * The header keeps core's breadcrumb, page heading button (muprog's management menu) and header actions. The
  * registry is static: a test that draws a program page resets it.
  *

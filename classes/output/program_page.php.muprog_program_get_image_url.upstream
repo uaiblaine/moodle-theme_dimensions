@@ -1,0 +1,21 @@
+    public static function get_image_url(stdClass $program, bool $generateifmissing): ?url {
+        global $CFG;
+
+        $syscontext = \context_system::instance();
+        $presentation = (array)json_decode($program->presentationjson);
+        if (!empty($presentation['image'])) {
+            return url::make_file_url(
+                "$CFG->wwwroot/pluginfile.php",
+                '/' . $syscontext->id . '/tool_muprog/image/' . $program->id . '/' . $presentation['image']
+            );
+        }
+
+        if (!$generateifmissing) {
+            return null;
+        }
+
+        return url::make_file_url(
+            "$CFG->wwwroot/pluginfile.php",
+            '/' . $syscontext->id . '/tool_muprog/image/' . $program->id . '/geopattern.svg'
+        );
+    }
