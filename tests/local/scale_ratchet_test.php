@@ -199,7 +199,7 @@ final class scale_ratchet_test extends \basic_testcase {
             '0.4375rem' => 2,
             '0.5625rem' => 1,
             '0.625rem' => 10,
-            '0.875rem' => 6,
+            '0.875rem' => 5,
             '1.125rem' => 1,
             '10px' => 1,
             '1px' => 5,
