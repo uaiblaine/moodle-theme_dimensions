@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Help texts rewritten in one shape** (tier 1: language strings only, no version change). All 18 help texts of the
+  theme, in English and Portuguese (the category appearance editor, the course's related competencies, the settings
+  import and the `[relatedcourses]` shortcode), now say in order what the setting is, what each option does, when to
+  pick it, an example and the condition that makes it inert, naming other fields by their labels. The "Public
+  description" help showed a literal `{$a}` where its 200 character limit belongs; it states the number now.
+
 - **The week points at an hour, and the day's drawer with it** (2026100690; tier 2: JavaScript, SCSS and one string;
   690 because the round R7 branch holds 689). A mouse over the week's hour body no longer tints the whole column: the
   day's column is outlined, the hour's row is banded across the week, the cell under the mouse is lit with its hours

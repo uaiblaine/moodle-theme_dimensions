@@ -560,15 +560,49 @@ $string['categoryfilterfields_desc'] = 'Até quatro campos personalizados de cur
 $string['categoryfilterfields_toomany'] = 'Escolha no máximo {$a} campos.';
 $string['categoryhero_appearance'] = 'Aparência';
 $string['categoryhero_badge1'] = 'Brasão 1';
-$string['categoryhero_badge1_help'] = 'O brasão institucional da categoria, exibido na página da categoria e no cartão da categoria no índice de cursos. PNG ou SVG com fundo transparente, ajustado dentro da caixa e nunca cortado. O nome do arquivo sem a extensão vira o texto alternativo da imagem, com hifens e sublinhados lidos como espaços: nomeie o arquivo com o nome da instituição. São exibidos até três brasões, na ordem destes três campos; um campo vazio é ignorado e a fileira fecha o espaço. Um arquivo por campo: adicionar outro substitui o que está lá, e excluí-lo remove o brasão de todas as páginas.';
+$string['categoryhero_badge1_help'] = 'Um brasão institucional da categoria, exibido na página e no cartão dela.
+
+* **Arquivo**: imagem de até 2 MB, de preferência PNG ou SVG com fundo transparente. Aparece inteira, sem corte.
+* **Texto alternativo**: o nome do arquivo sem a extensão, com hifens e sublinhados lidos como espaços.
+* **Ordem**: "Brasão 1", "Brasão 2" e "Brasão 3" aparecem nesta ordem. Um campo vazio não deixa espaço.
+* **Trocar ou remover**: adicionar outro arquivo substitui este; excluir remove o brasão de todas as páginas.
+
+**Exemplo**: secretaria-de-saude.png é lido em voz alta como "secretaria de saude".
+
+As subcategorias não herdam brasões. Num cartão sem "Capa do cartão" e sem "Imagem de fundo", o primeiro brasão também pode aparecer como marca-d\'água discreta.';
 $string['categoryhero_badge2'] = 'Brasão 2';
-$string['categoryhero_badge2_help'] = 'O segundo brasão da categoria. Mesmas regras do primeiro: um arquivo, substituído ao adicionar outro e removido ao excluí-lo.';
+$string['categoryhero_badge2_help'] = 'O segundo brasão da categoria, exibido depois do "Brasão 1".
+
+* **Arquivo**: imagem de até 2 MB, de preferência PNG ou SVG com fundo transparente.
+* **"Brasão 1" vazio**: este aparece primeiro.
+* **Trocar ou remover**: adicionar outro arquivo substitui este; excluir remove o brasão de todas as páginas.
+
+**Exemplo**: o brasão de uma instituição parceira ao lado do seu.';
 $string['categoryhero_badge3'] = 'Brasão 3';
-$string['categoryhero_badge3_help'] = 'O terceiro brasão da categoria. Mesmas regras do primeiro: um arquivo, substituído ao adicionar outro e removido ao excluí-lo.';
+$string['categoryhero_badge3_help'] = 'O terceiro brasão da categoria, exibido depois do "Brasão 1" e do "Brasão 2".
+
+* **Arquivo**: imagem de até 2 MB, de preferência PNG ou SVG com fundo transparente.
+* **Campos anteriores vazios**: ele avança, sem deixar espaço.
+* **Trocar ou remover**: adicionar outro arquivo substitui este; excluir remove o brasão de todas as páginas.
+
+**Exemplo**: o selo de uma certificação que os cursos desta categoria têm.';
 $string['categoryhero_bgcolour'] = 'Cor de fundo';
-$string['categoryhero_bgcolour_help'] = 'A cor da faixa atrás do nome da categoria, escrita como #rrggbb. Qualquer cor: o seletor ao lado do campo abre o seletor de cores do navegador, e o painel abaixo afere o par enquanto você digita. Um par que fica abaixo de 4.5:1 é recusado ao salvar - o mínimo AA da WCAG para texto normal, que é o que a chamada e o texto da página pública sobre a faixa são.';
+$string['categoryhero_bgcolour_help'] = 'A cor da faixa atrás do nome da categoria, na página e no cartão dela.
+
+* **Como informar**: no formato #rrggbb, digitado ou escolhido no seletor ao lado do campo.
+* **Contraste**: junto com a "Cor do texto" precisa chegar a 4.5:1, ou o formulário não é salvo. O painel de contraste confere o par enquanto você digita e sugere cores.
+
+**Exemplo**: #0a4a85 (um azul escuro) com texto branco.
+
+Só pode ser editada com "Cores próprias" marcada. Sobre uma fotografia, a "Intensidade da sobreposição" define quanto desta cor a cobre.';
 $string['categoryhero_cardsummary'] = 'Texto do cartão';
-$string['categoryhero_cardsummary_help'] = 'O texto sob o nome da categoria no seu cartão, na página da categoria acima e no índice de cursos. Texto simples, no máximo 160 caracteres, que é onde o cartão corta uma descrição. Deixe vazio e o cartão mostra o começo da descrição da categoria. A página da própria categoria continua mostrando a descrição no cabeçalho, em qualquer caso.';
+$string['categoryhero_cardsummary_help'] = 'O texto curto sob o nome da categoria no cartão dela, no índice de cursos e na página da categoria acima.
+
+* **Tamanho**: texto simples, até 160 caracteres.
+* **Vazio**: o cartão mostra o começo da descrição da categoria.
+* **A página da própria categoria**: não muda; continua mostrando a descrição.
+
+**Exemplo**: "Formação para quem está chegando: segurança, sistemas e conduta."';
 $string['categoryhero_colourpicker_bg'] = 'Seletor de cor: cor de fundo';
 $string['categoryhero_colourpicker_ink'] = 'Seletor de cor: cor do texto';
 $string['categoryhero_colours'] = 'Cores';
@@ -591,21 +625,67 @@ $string['categoryhero_contrast_wcag_aaa'] = 'WCAG AAA';
 $string['categoryhero_contrast_wcagversion'] = 'WCAG 2.2';
 $string['categoryhero_contrastfloor'] = 'Estas cores ficam em {$a->ratio}:1; o mínimo é {$a->floor}:1. Use uma sugestão do painel de contraste.';
 $string['categoryhero_cover'] = 'Capa do cartão';
-$string['categoryhero_cover_help'] = 'A imagem parada do cartão desta categoria no índice de cursos, recortada num quadro largo e baixo. Enquanto não houver uma, o cartão usa a imagem de fundo acima; enquanto não houver nenhuma das duas, ele mostra apenas a faixa de cor. Cerca de 640 x 300 pixels. Um arquivo: adicionar outro substitui a capa, e excluí-la devolve o cartão à imagem acima.';
+$string['categoryhero_cover_help'] = 'A imagem parada do cartão da categoria, no índice de cursos e na página da categoria acima.
+
+* **Formato**: largo e baixo, cerca de 640 x 300 pixels. O que não couber é cortado.
+* **Vazia**: o cartão usa a "Imagem de fundo"; sem nenhuma das duas, mostra só a cor.
+* **Trocar ou remover**: adicionar outro arquivo substitui a capa; excluir devolve a "Imagem de fundo".
+
+**Exemplo**: a foto de uma turma em aula, com 640 x 300 pixels.';
 $string['categoryhero_covervideo'] = 'Vídeo de capa';
-$string['categoryhero_covervideo_help'] = 'Um filme curto reproduzido no cartão, sem som, enquanto o ponteiro descansa sobre ele. A imagem de capa é o que carrega primeiro e o que vê quem nunca passa o ponteiro. MP4 ou WebM, alguns segundos em laço, 720p já basta, até o limite de tamanho definido para o site. Este campo ainda não oferece legendas, então nada no filme pode depender da fala. Um arquivo: adicionar outro substitui o filme, e excluí-lo deixa o cartão apenas com a imagem parada.';
+$string['categoryhero_covervideo_help'] = 'Um filme curto que roda no cartão da categoria.
+
+* **Reprodução**: começa sem som quando o mouse para sobre o cartão, e repete. Em telas de toque, pelo teclado ou num aparelho configurado para reduzir movimento, só roda pelo botão de reproduzir. O som é ligado por um botão próprio.
+* **Arquivo**: MP4 ou WebM, até o "Tamanho máximo do vídeo de capa" do site.
+* **Sem legendas**: nada no filme pode depender da fala.
+* **Trocar ou remover**: adicionar outro arquivo substitui o filme; excluir deixa o cartão só com a imagem parada.
+
+**Exemplo**: 10 segundos de um treinamento, em 720p.
+
+Envie também uma "Capa do cartão": é ela que aparece antes de o filme rodar.';
 $string['categoryhero_defaultsort'] = 'Organização padrão';
-$string['categoryhero_defaultsort_help'] = 'Como a página desta categoria se organiza quando o endereço não indica nenhuma organização: por área (um pôster por subcategoria), de A a Z ou os mais recentes primeiro. Quem lê ainda pode escolher outra na barra de ferramentas, e um link que indica uma organização a mantém. "Padrão do tema" é por área; uma categoria sem subcategorias então simplesmente lista seus cursos.';
+$string['categoryhero_defaultsort_help'] = 'Como a página da categoria se organiza para quem ainda não escolheu uma organização.
+
+* **Padrão do tema (por área)**: segue o tema, que organiza por área.
+* **Por área**: um cartão para cada subcategoria. Uma categoria sem subcategorias simplesmente lista seus cursos.
+* **A-Z**: os cursos numa só lista, por nome.
+* **Recentes**: os cursos numa só lista, os de início mais recente primeiro.
+
+**Quando usar cada uma**
+
+* Subcategorias que as pessoas reconhecem: "Por área".
+* As pessoas procuram o curso pelo nome: "A-Z".
+* Turmas abrem o tempo todo e o que importa é o mais novo: "Recentes".
+* Sem preferência: "Padrão do tema (por área)".
+
+Quem lê pode trocar em "Organizar". A escolha de quem está logado é lembrada, e um link que indica uma organização a mantém.';
 $string['categoryhero_defaultsort_theme'] = 'Padrão do tema (por área)';
 $string['categoryhero_descriptionheader'] = 'Descrição';
 $string['categoryhero_fold'] = 'Recolher';
 $string['categoryhero_image'] = 'Imagem de fundo';
-$string['categoryhero_image_help'] = 'Fotografia real de operação ou treinamento. A camada de cor é aplicada sobre ela, aparece com o layout "Faixa com imagem de fundo", e a imagem padrão do site a substitui enquanto a categoria não tem a sua. Um arquivo: adicionar outra substitui a imagem, e excluí-la traz de volta a imagem padrão do site. Na página pública da categoria, é também a imagem que um aplicativo de mensagens ou uma rede social mostra sob um link compartilhado: recortada a partir do centro em 1200 x 630 pixels e enviada como JPEG com menos de 600 KB, o máximo que o WhatsApp aceita; mantenha o que importa no meio. Uma foto em paisagem com pelo menos 1200 pixels de largura basta; uma maior nunca é enviada como está.';
+$string['categoryhero_image_help'] = 'A fotografia da categoria, principalmente a que fica atrás da faixa no topo da página.
+
+* **Na página**: só com a opção "Faixa com imagem de fundo" do "Layout do hero", sob a cor definida na "Intensidade da sobreposição".
+* **No cartão**: usada enquanto não houver "Capa do cartão".
+* **Em links compartilhados**: é a imagem que aparece quando o link da página pública é compartilhado.
+* **Vazia**: a página e os links usam a "Imagem padrão do hero"; se o site não tiver uma, a faixa mostra só a cor.
+
+**Exemplo**: uma foto horizontal de um treinamento, com 1920 x 1080 pixels.
+
+Mantenha o que importa no meio: nos links compartilhados ela é recortada a partir do centro em 1200 x 630 pixels. Use uma foto com pelo menos 1200 pixels de largura.';
 $string['categoryhero_inheritedabove'] = 'Sem cores próprias, esta categoria usa as cores de uma categoria acima dela.';
 $string['categoryhero_inheritedfrom'] = 'Sem cores próprias, esta categoria usa as cores de {$a}.';
 $string['categoryhero_inheritedtheme'] = 'Sem cores próprias, esta categoria usa as cores do tema: nenhuma categoria acima dela tem cores.';
 $string['categoryhero_inkcolour'] = 'Cor do texto';
-$string['categoryhero_inkcolour_help'] = 'A cor do nome, da chamada e da descrição sobre a faixa, escrita como #rrggbb. O branco lê bem sobre quase toda cor profunda; uma faixa clara pede uma cor de texto escura. O anel de foco dos controles sobre a faixa segue esta cor, para que nunca fique invisível.';
+$string['categoryhero_inkcolour_help'] = 'A cor do texto sobre a faixa: o nome, a chamada e a descrição.
+
+* **Como informar**: no formato #rrggbb, digitado ou escolhido no seletor ao lado do campo.
+* **Contraste**: contra a "Cor de fundo" precisa chegar a 4.5:1, ou o formulário não é salvo.
+* **Foco do teclado**: o contorno do botão em foco sobre a faixa também usa esta cor.
+
+**Exemplo**: #ffffff (branco) sobre um fundo escuro; #1d2125 sobre um fundo claro.
+
+Só pode ser editada com "Cores próprias" marcada.';
 $string['categoryhero_invalidchoice'] = 'Este valor não é uma das opções oferecidas.';
 $string['categoryhero_invalidcolour'] = 'Informe a cor como #rrggbb.';
 $string['categoryhero_invalidvideo'] = 'Este arquivo não é um vídeo MP4 nem WebM. Escolha um arquivo cujo conteúdo realmente seja um: o nome do arquivo não é o que se verifica.';
@@ -618,23 +698,71 @@ $string['categoryhero_overlay'] = 'Intensidade da sobreposição';
 $string['categoryhero_overlay_60'] = 'Leve - 60%';
 $string['categoryhero_overlay_78'] = 'Média - 78%';
 $string['categoryhero_overlay_90'] = 'Forte - 90%';
-$string['categoryhero_overlay_help'] = 'Quanto da cor cobre a fotografia. O painel de contraste afere o par sobre a faixa sólida; sobre uma fotografia a cor fica translúcida e o texto lê menos - aferido contra uma fotografia branca, o azul institucional fica em 4.9:1 a 60%, 8.9:1 a 78% e 12.3:1 a 90%, e uma faixa mais clara pede mais cobertura. Prefira 78% ou mais quando a imagem for clara. "Transparente" não aplica cor nenhuma e mostra só a fotografia: nada fica entre o texto e a imagem, então use essa opção apenas com uma fotografia em que você já conferiu a leitura do texto.';
+$string['categoryhero_overlay_help'] = 'Quanto da "Cor de fundo" cobre a fotografia.
+
+* **Transparente - 0%**: nenhuma cor; a fotografia como ela é.
+* **Leve - 60%**: a fotografia se destaca.
+* **Média - 78%**: equilíbrio entre fotografia e texto.
+* **Forte - 90%**: o texto se destaca; a fotografia fica discreta.
+
+**Quando usar cada uma**
+
+* Fotografia escura e limpa, que deve ser vista: "Leve - 60%".
+* Fotografia clara ou com muita informação: "Média - 78%" ou "Forte - 90%".
+* "Cor de fundo" clara: "Forte - 90%".
+* Fotografia em que você já conferiu que o texto se lê bem: "Transparente - 0%".
+
+O painel de contraste mede as cores sem a fotografia, então confira o resultado na página. Este campo só aparece com o layout "Faixa com imagem de fundo".';
 $string['categoryhero_overlay_transparent'] = 'Transparente - 0%';
 $string['categoryhero_owncolours'] = 'Cores próprias';
-$string['categoryhero_owncolours_help'] = 'Marcada, as duas cores abaixo são desta categoria e chegam às subcategorias que não têm cores próprias. Desmarcada, a categoria usa as cores da categoria acima mais próxima que tenha cores próprias, ou as cores do tema quando nenhuma tem; os dois campos então mostram essas cores e não podem ser editados. A cor de fundo e a cor do texto vêm sempre juntas da mesma categoria, porque o contraste delas foi verificado como um par. O layout, a sobreposição, os textos e as imagens nunca são herdados.';
+$string['categoryhero_owncolours_help'] = 'Se esta categoria tem cores próprias.
+
+* **Marcada**: a "Cor de fundo" e a "Cor do texto" são desta categoria e valem também para as subcategorias que não têm cores próprias.
+* **Desmarcada**: a categoria usa as cores da categoria acima mais próxima que tenha as suas, ou as do tema. Os dois campos mostram essas cores e não podem ser editados.
+
+**Quando usar cada uma**
+
+* A categoria tem identidade visual própria: marque.
+* Ela deve seguir a área a que pertence: deixe desmarcada.
+
+**Exemplo**: marque em "Saúde" e escolha verde; "Enfermagem", dentro dela e desmarcada, também fica verde.
+
+Só as duas cores são herdadas. O layout, a sobreposição, os textos e as imagens não são.';
 $string['categoryhero_owncolours_label'] = 'Usar cores próprias nesta categoria';
 $string['categoryhero_pairpreview'] = 'Prévia do par sobre a faixa sólida';
 $string['categoryhero_pencil'] = 'Personalizar categoria';
 $string['categoryhero_public'] = 'Página pública';
 $string['categoryhero_publicsummary'] = 'Descrição pública';
-$string['categoryhero_publicsummary_help'] = 'Uma ou duas frases sobre a categoria para quem está fora da plataforma: é o texto que um aplicativo de mensagens, uma rede social ou um resultado de busca mostra sob o link quando a página pública da categoria é compartilhada. Texto simples, sem formatação, com no máximo {$a} caracteres, porque é só isso que uma prévia mostra. Deixe em branco e o link compartilhado mostra apenas o nome da categoria. O texto abaixo é o que um visitante lê na própria página.';
+$string['categoryhero_publicsummary_help'] = 'Uma ou duas frases sobre a categoria para quem está fora da plataforma, exibidas sob o link quando a página pública é compartilhada.
+
+* **Tamanho**: texto simples, até 200 caracteres.
+* **Vazia**: o link compartilhado vai sem descrição.
+* **Na própria página**: o visitante lê o "Texto da página pública", não este.
+
+**Exemplo**: "Cursos livres e gratuitos de primeiros socorros, abertos à comunidade."';
 $string['categoryhero_publicsummary_toolong'] = 'A descrição pública é limitada a {$a} caracteres, que é o que uma prévia de compartilhamento mostra.';
 $string['categoryhero_publictext'] = 'Texto da página pública';
-$string['categoryhero_publictext_help'] = 'O que um visitante que não está logado lê na página pública da categoria, quando ela é publicada. A descrição da própria categoria, acima, é escrita para quem está logado. Os botões de imagem e de multimídia aqui apenas VINCULAM mídia já publicada em outro lugar - o endereço de um vídeo, o endereço de uma imagem - e não guardam nada neste site: este texto não tem área de arquivos própria, então uma imagem colada ou arrastada para ele é recusada ao salvar a página.';
+$string['categoryhero_publictext_help'] = 'O que um visitante que não está logado lê na página pública da categoria.
+
+* **Não é a descrição da categoria**: aquela é para quem está logado.
+* **Imagens e vídeos**: os botões só vinculam mídia publicada em outro lugar. Uma imagem colada ou arrastada impede o formulário de ser salvo.
+* **Vazio**: o visitante não vê texto algum ali.
+
+**Exemplo**: para quem são os cursos, como se inscrever e o link de um vídeo de apresentação.
+
+Só é usado quando a categoria é pública, e não aparece com o layout "Compacto, só título".';
 $string['categoryhero_publictext_nofiles'] = 'Este texto só pode vincular mídia publicada em outro lugar, e uma imagem colada ou arrastada para ele não é guardada em lugar nenhum. Remova-a e use o endereço dela.';
 $string['categoryhero_saved'] = 'Aparência da categoria salva.';
 $string['categoryhero_tagline'] = 'Chamada';
-$string['categoryhero_tagline_help'] = 'Uma frase abaixo do nome da categoria. A descrição da categoria continua sendo exibida abaixo dela.';
+$string['categoryhero_tagline_help'] = 'Uma frase curta exibida abaixo do nome da categoria, na faixa da página dela.
+
+* **Tamanho**: até 160 caracteres.
+* **Descrição**: a descrição da categoria continua aparecendo abaixo.
+* **Vazia**: nada é acrescentado.
+
+**Exemplo**: "Aprendizado que vai com você a campo."
+
+Não aparece com o layout "Compacto, só título", nem enquanto o leitor está com a faixa recolhida.';
 $string['categoryhero_unfold'] = 'Expandir';
 $string['categoryherofallback'] = 'Imagem padrão do hero';
 $string['categoryherofallback_desc'] = 'A fotografia atrás do hero de uma categoria cujo layout pede imagem enquanto ela não tem a sua.';
@@ -1155,7 +1283,15 @@ $string['landingfield_related_manual'] = 'Manual';
 $string['landingfield_related_off'] = 'Desligado';
 $string['landingfield_relatedpairs'] = 'Competências dos cursos relacionados';
 $string['landingfield_relatedpairs_desc'] = 'As competências pelas quais uma faixa de cursos relacionados em modo Manual relaciona, guardadas como números de identificação da estrutura e da competência, para que a escolha sobreviva a um backup. O formulário de configurações do curso as grava a partir das competências do curso.';
-$string['landingfield_relatedpairs_help'] = 'Com Cursos relacionados em Manual, a faixa lista cursos ligados a qualquer destas competências, primeiro os que cobrem mais delas. Só são oferecidas competências ligadas a este curso: ligue-as antes na página de Competências do curso. Sem nenhuma escolhida, a faixa não aparece.';
+$string['landingfield_relatedpairs_help'] = 'As competências que definem quais cursos aparecem como relacionados no fim da página de apresentação do curso.
+
+* **Cursos exibidos**: os ligados a qualquer das competências escolhidas, primeiro os que têm mais delas.
+* **Competências oferecidas**: só as ligadas a este curso (numa "Trilha", também as dos cursos dela). Antes, ligue-as na página "Competências" do curso; um curso novo precisa ser salvo primeiro.
+* **Nenhuma escolhida**: nenhum curso relacionado aparece.
+
+**Exemplo**: escolha "Primeiros socorros", e a página sugere os outros cursos que a desenvolvem.
+
+Só vale enquanto "Cursos relacionados" estiver em "Manual".';
 $string['landingfield_relatedpairs_none'] = 'Nenhuma competência escolhida';
 $string['landingfield_relatedpairs_option'] = '{$a->competency} ({$a->idnumber}) · {$a->framework}';
 $string['landingfield_shareimage'] = 'Imagem de compartilhamento';
@@ -1428,16 +1564,16 @@ $string['settingstransfer_import'] = 'Importar';
 $string['settingstransfer_import_button'] = 'Pré-visualizar a importação';
 $string['settingstransfer_import_intro'] = 'Envie um arquivo de configurações exportado deste site ou de outro. A página seguinte mostra o que ele muda antes de qualquer gravação.';
 $string['settingstransfer_importfile'] = 'Arquivo de configurações';
-$string['settingstransfer_importfile_help'] = 'O arquivo de configurações a importar: um arquivo JSON ou um zip gerado por "Exportar" nesta página, neste site ou em outro.
+$string['settingstransfer_importfile_help'] = 'Um arquivo gerado por "Exportar" nesta página, neste site ou em outro: um JSON, ou um zip quando leva imagens e outros arquivos.
 
-* Só são importadas as configurações do Dimensions e do Boost Union que este site tem, em páginas que você pode abrir; qualquer outra chave é listada e ignorada.
-* Nada é gravado no envio: a pré-visualização mostra o valor atual de cada configuração ao lado do valor do arquivo, e você marca as que serão aplicadas.
-* Um zip também traz os arquivos de logotipos, imagens, fontes e snippets enviados. Cada arquivo precisa conferir com o tamanho e a soma de verificação que o manifesto do zip informa, e ser de um tipo e de uma quantidade que a configuração aceita; a pré-visualização lista esses arquivos por nome e tamanho.
-* Antes de qualquer gravação, os valores e arquivos que a importação substitui ficam guardados em "Estados anteriores", de onde podem ser restaurados.
+* **Nada muda no envio**: uma pré-visualização mostra cada valor atual ao lado do valor do arquivo, e você marca o que aplicar.
+* **O que é importado**: o que este site tem do Dimensions e do Boost Union, em páginas que você pode abrir, incluindo sabores, menus inteligentes, snippets e a identidade visual das categorias. O restante é listado e ignorado.
+* **Arquivos**: logotipos, imagens, fontes e snippets vão no zip. Um arquivo danificado, ou de tipo ou quantidade que a configuração não aceita, não é importado.
+* **Como voltar**: o que a importação substitui fica guardado em "Estados anteriores", de onde pode ser restaurado.
 
 **Exemplo**: theme-dimensions-settings-20261202-1800.zip, exportado do site de homologação e aplicado ao site de produção, com o logotipo.
 
-Um arquivo JSON maior que 5 MB, um zip maior que 100 MB ou com mais de 500 arquivos, ou um arquivo gerado por uma versão mais nova do Dimensions, é recusado.';
+Um JSON com mais de 5 MB, um zip com mais de 100 MB ou mais de 500 arquivos, ou um arquivo de uma versão mais nova do Dimensions é recusado.';
 $string['settingstransfer_note_appliestonothing'] = '{$a}: nenhuma chave foi encontrada neste site, então o sabor não se aplica a ninguém por ela.';
 $string['settingstransfer_note_hidden'] = 'Gravado oculto: um papel ou coorte a que ele está restrito não existe aqui, e uma restrição vazia o mostraria a todos.';
 $string['settingstransfer_note_hiddenkey'] = 'uma restrição que quem exportou não podia ver';
@@ -1495,20 +1631,28 @@ $string['settingstransfer_table_branding'] = 'Identidade visual das categorias';
 $string['settingstransfer_unknowntable'] = 'O arquivo traz registros de {$a}, que este site não importa. Eles não foram lidos.';
 $string['settingstransfer_versionwarning'] = 'O {$a->component} do arquivo está na versão {$a->file}; este site tem a {$a->site}. Confira a pré-visualização antes de aplicar.';
 $string['shortcode:relatedcourses'] = 'Mostra os cursos relacionados a um curso pelas competências, como o fim da sua página de apresentação.';
-$string['shortcode:relatedcourses_help'] = 'Mostra os cursos relacionados a um curso pelas competências do Moodle, os que cada leitor pode ver, como cartões que levam às suas páginas de apresentação. Nada aparece quando não há nenhum.
+$string['shortcode:relatedcourses_help'] = 'Mostra os cursos relacionados a um curso pelas competências dele, como cartões que levam às páginas de apresentação. Cada leitor vê só os cursos que pode ver; sem nenhum, nada aparece.
 
-Atributos, todos opcionais:
+Todos os atributos são opcionais:
 
-- **course**: o nome breve do curso a relacionar. Por padrão, o curso a que o texto pertence; um texto fora de um curso precisa dele, ou do modo manual.
-- **framework** e **competencies**: modo manual, o número de identificação da estrutura de competências e os das competências, separados por vírgulas. Num curso, só contam as competências ligadas a ele; fora de um, qualquer uma da estrutura.
-- **match**: no modo manual, **all** mantém só os cursos ligados a todas as competências; **any**, o padrão, a qualquer uma.
-- **limit**: quantos cursos, de 1 a 12; por padrão, a configuração das páginas de apresentação do site.
+* **course**: o nome breve do curso a relacionar. Por padrão, o curso a que o texto pertence.
+* **framework** e **competencies**: escolha você as competências, pelo número de identificação da estrutura e os delas, separados por vírgulas. Num curso, só contam as competências ligadas a ele.
+* **match**: com competências escolhidas, **all** mantém só os cursos ligados a todas; **any**, o padrão, a pelo menos uma.
+* **limit**: quantos cursos, de 1 a 12. Por padrão, o número definido para as páginas de apresentação do site.
 
-Exemplos:
+**Quando usar cada um**
+
+* O texto está dentro do curso: nenhum atributo é necessário.
+* O texto está fora de qualquer curso: **course**, ou **framework** com **competencies**.
+* Você quer direcionar as sugestões: **framework** e **competencies**.
+
+**Exemplos**:
 
     [relatedcourses]
     [relatedcourses course="LEAD101" limit="3"]
-    [relatedcourses framework="FW01" competencies="LID01,LID02" match="all"]';
+    [relatedcourses framework="FW01" competencies="LID01,LID02" match="all"]
+
+Um erro nos atributos mostra um aviso só a quem pode editar o curso. Escrito nos textos da própria página de apresentação de um curso, ele ocupa o lugar dos cursos relacionados no fim daquela página.';
 $string['task_empty_look_cohort'] = 'Esvaziar a coorte de um visual que deixou de ser oferecido';
 $string['task_materialise_focusmode_default'] = 'Gravar o padrão anterior do modo foco nos cursos existentes';
 $string['task_reconcile_look_cohorts'] = 'Manter as coortes de visual de acordo com os visuais escolhidos';
