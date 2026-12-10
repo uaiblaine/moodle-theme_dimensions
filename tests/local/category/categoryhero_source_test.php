@@ -518,6 +518,35 @@ final class categoryhero_source_test extends \basic_testcase {
     }
 
     /**
+     * Nothing the module adds writes a colour into a field the form has disabled.
+     *
+     * The form disables both colour fields while "Own colours" is unticked, and a browser does not
+     * submit a disabled field: a colour picked into one was shown on the page and then dropped by the
+     * save, which stored the default pair. So the swatch follows its field's disabled state, on load
+     * and on every change of the attribute core's form dependencies make, and a suggestion is never
+     * applied to a disabled field.
+     */
+    public function test_a_disabled_field_cannot_be_written_through_the_swatch_or_a_suggestion(): void {
+        $decorate = $this->body('decorate');
+        $this->assertStringContainsString('colourinput.disabled = input.disabled;', $decorate);
+        $this->assertMatchesRegularExpression(
+            "~new MutationObserver\\(follow\\)\\.observe\\(input, "
+                . "\\{attributes: true, attributeFilter: \\['disabled'\\]\\}\\);~",
+            $decorate
+        );
+        $this->assertMatchesRegularExpression(
+            '~\n    follow\(\);\n~',
+            $decorate,
+            'The swatch must take the state it loads with.'
+        );
+        $this->assertMatchesRegularExpression(
+            "~const input = option\\.apply === 'ink' \\? inkinput : bginput;\\s*\n[^\n]*\n"
+                . "\\s*if \\(input\\.disabled\\) \\{\n\\s*return;~",
+            $this->source()
+        );
+    }
+
+    /**
      * The port carries none of local_dimensions with it: the theme does not depend on that plugin at runtime.
      */
     public function test_the_port_left_the_original_plugin_behind(): void {

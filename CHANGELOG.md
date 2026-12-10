@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A category's colours are saved as they are picked** (2026100692; tier 1: JavaScript and SCSS, no server change;
+  692 because the round R7 branch holds 691). On the category appearance editor, with "Use colours of its own for
+  this category" unticked, the two colour fields are disabled and a disabled field is not submitted, yet the colour swatch
+  beside each field and the contrast panel's "Apply" buttons still wrote into them: the colour showed, and the save
+  stored the default pair. The swatch now follows its field (disabled, and drawn inert, while the field is) and a
+  suggestion is never applied to a disabled field. Two mutation gates, `js_swatch_follows_disabled` and
+  `js_suggestion_refuses_disabled`.
+
 - **Help texts rewritten in one shape** (tier 1: language strings only, no version change). All 18 help texts of the
   theme, in English and Portuguese (the category appearance editor, the course's related competencies, the settings
   import and the `[relatedcourses]` shortcode), now say in order what the setting is, what each option does, when to

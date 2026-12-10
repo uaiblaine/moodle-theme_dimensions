@@ -103,6 +103,16 @@ body.dim-categoryhero .dim-colour-input {
     cursor: pointer;
 }
 
+// The swatch of a disabled field (the category takes its colours from above) is as inert as the field.
+body.dim-categoryhero .dim-colour-swatch--disabled,
+body.dim-categoryhero .dim-colour-swatch--disabled .dim-colour-input {
+    cursor: not-allowed;
+}
+
+body.dim-categoryhero .dim-colour-swatch--disabled {
+    opacity: 0.65;
+}
+
 // A field holding no valid hex says so by showing the chequerboard rather than a
 // colour it does not have.
 body.dim-categoryhero .dim-colour-preview--empty {
