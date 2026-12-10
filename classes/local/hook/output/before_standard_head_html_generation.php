@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Theme Dimensions - Head tags of the public pages
+ * Theme Dimensions - Head tags of the public pages and the tertiary navigation's section name
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -24,14 +24,17 @@
 
 namespace theme_dimensions\local\hook\output;
 
+use theme_dimensions\local\tertiarylabel;
 use theme_dimensions\output\opengraph;
 
 /**
- * Renders the head tags of the theme's public pages into the document head.
+ * Renders the head tags of the theme's public pages into the document head, and the section name the
+ * tertiary navigation selector shows above its page.
  *
  * The hook is dispatched from core_renderer::standard_head_html(), so it runs
- * for every page this theme renders; the callback does nothing unless the
- * request of a public page (the landing page, a category page or the calendar) registered tags
+ * for every page this theme renders. The section name is printed for any page that draws the secondary
+ * navigation with a current item ({@see tertiarylabel::style()}); the head tags only when the
+ * request of a public page (the landing page, a category page or the calendar) registered them
  * through {@see opengraph::set()}.
  *
  * It uses this hook rather than before_http_headers, which core_renderer::header() also
@@ -44,7 +47,8 @@ use theme_dimensions\output\opengraph;
  */
 class before_standard_head_html_generation {
     /**
-     * Append the tags, when the page being rendered is a public page of this theme.
+     * Append the tertiary navigation's section name, and the tags when the page being rendered is a public page
+     * of this theme.
      *
      * The robots directive follows the site's own rule: a site open to search engines
      * ($CFG->opentowebcrawlers, "Open to search engines" under Site security settings) lets
@@ -56,7 +60,9 @@ class before_standard_head_html_generation {
      * @return void
      */
     public static function callback(\core\hook\output\before_standard_head_html_generation $hook): void {
-        global $CFG;
+        global $CFG, $PAGE;
+
+        $hook->add_html(tertiarylabel::style($PAGE));
 
         $tags = opengraph::current();
         if ($tags === null) {

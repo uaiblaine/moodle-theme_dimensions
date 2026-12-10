@@ -130,6 +130,10 @@ function theme_dimensions_get_main_scss_content($theme) {
     // it reads the family tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/settingstransfer.scss');
 
+    // And core's tertiary navigation selector drawn as a field with its section's name above its page, every rule
+    // under nav.tertiary-navigation-selector; the name is the custom property classes/local/tertiarylabel.php prints.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/tertiarynav.scss');
+
     return $scss;
 }
 
