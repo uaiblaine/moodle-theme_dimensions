@@ -229,10 +229,18 @@ final class page_guide_test extends \advanced_testcase {
             ],
             'The forward to the route carries them.'
         );
-        $_GET = [page::PARAM_VIEW => 'guide', page::PARAM_GROUP => 'host', page::PARAM_ZOOM => '8h'];
+        // A holder's grouping is forwarded by its name alone: the page behind the route asks who may read it, after login.
+        foreach ([page::GROUP_HOST, page::GROUP_ROOM] as $holdergroup) {
+            $_GET = [page::PARAM_VIEW => 'guide', page::PARAM_GROUP => $holdergroup];
+            $this->assertSame('', page::group_from_request(), "The precondition: not a holder, {$holdergroup}.");
+            $this->assertSame($holdergroup, page::forwarded_params()[page::PARAM_GROUP] ?? null, "Forwarded: {$holdergroup}.");
+        }
+        $_GET = [page::PARAM_VIEW => 'guide', page::PARAM_GROUP => 'hosts', page::PARAM_ZOOM => '8h'];
         $forwarded = page::forwarded_params();
         $this->assertArrayNotHasKey(page::PARAM_GROUP, $forwarded, 'A grouping it does not know is not forwarded.');
         $this->assertArrayNotHasKey(page::PARAM_ZOOM, $forwarded, 'Nor a zoom.');
+        $_GET = [page::PARAM_VIEW => 'guide', page::PARAM_GROUP => [page::GROUP_HOST]];
+        $this->assertArrayNotHasKey(page::PARAM_GROUP, page::forwarded_params(), 'Nor a list.');
 
         // Never state: the state reads none of it and writes none of it.
         $_GET = [page::PARAM_GROUP => 'category', page::PARAM_ZOOM => '24h'];

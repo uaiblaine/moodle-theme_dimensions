@@ -89,6 +89,8 @@ final class lenses {
      *     conflicts}]], each list in a stable order.
      */
     public static function of(array $items): array {
+        global $DB;
+
         $lensed = self::lensed($items);
         if (!$lensed) {
             return ['hosts' => [], 'rooms' => [], 'items' => []];
@@ -96,7 +98,16 @@ final class lenses {
         usort($lensed, static fn(array $a, array $b): int => [$a['timestart'], $a['id']] <=> [$b['timestart'], $b['id']]);
 
         $contacts = self::contacts(array_values(array_unique(array_column($lensed, 'courseid'))));
-        $meets = self::rows('googlemeet', $lensed, 'id, course, url, creatoruserid');
+        // The organiser's column belongs to this fleet's fork of mod_googlemeet: the upstream plugin has none. A missing
+        // table is asked first, because field_exists() throws for it, and rows() answers nothing for it anyway.
+        $dbman = $DB->get_manager();
+        $meets = self::rows(
+            'googlemeet',
+            $lensed,
+            $dbman->table_exists('googlemeet') && $dbman->field_exists('googlemeet', 'creatoruserid')
+                ? 'id, course, url, creatoruserid'
+                : 'id, course, url'
+        );
         $zooms = self::rows('zoom', $lensed, 'id, course, host_id');
         $slots = self::slots($lensed);
         $viewable = [
@@ -328,7 +339,7 @@ final class lenses {
         if ($item['modulename'] === 'googlemeet') {
             $meet = $meets[(int) $item['instance']] ?? null;
             if ($meet && (int) $meet->course === (int) $item['courseid']) {
-                return max(0, (int) $meet->creatoruserid);
+                return max(0, (int) ($meet->creatoruserid ?? 0));
             }
         }
         return 0;
@@ -418,7 +429,7 @@ final class lenses {
         $path = trim(\core_text::strtolower($parts['path'] ?? ''), '/');
         $segments = $path === '' ? [] : explode('/', $path);
         $code = $segments ? end($segments) : $host;
-        return [$host . '/' . $path, \core_text::substr($code, 0, self::LABEL_MAX)];
+        return [$host . '/' . $path, clean_param(\core_text::substr($code, 0, self::LABEL_MAX), PARAM_TEXT)];
     }
 
     /**

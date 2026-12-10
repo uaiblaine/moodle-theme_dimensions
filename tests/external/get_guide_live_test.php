@@ -25,6 +25,7 @@
 namespace theme_dimensions\external;
 
 use core_external\external_api;
+use local_unlistedcourses\category_discoverability;
 use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\calendar\live;
 use theme_dimensions\local\calendar\page;
@@ -199,6 +200,79 @@ final class get_guide_live_test extends \advanced_testcase {
         $this->assert_refused($this->call($student, [(int) $quiz->cmid]), 'the Guide off');
         set_config(page::GUIDE_SETTING, '1', 'theme_dimensions');
         $this->assertArrayHasKey((int) $quiz->cmid, $this->items($this->call($student, [(int) $quiz->cmid])), 'The control.');
+    }
+
+    /**
+     * With calendar_adminseesall on, a reader whose calendar holds every course (moodle/calendar:manageentries at the
+     * system) and who may enter every course as staff is answered nothing of a course in a category local_unlistedcourses holds
+     * unlisted; the course of a listed category, the control, is answered.
+     *
+     * @return void
+     */
+    public function test_calendar_adminseesall_answers_no_unlisted_course(): void {
+        [$course, $quiz, , , , , $otherquiz, $alpha] = $this->world();
+        set_config('calendar_adminseesall', 1);
+        $system = \core\context\system::instance();
+        $roleid = self::getDataGenerator()->create_role();
+        foreach (['moodle/calendar:manageentries', 'moodle/course:view', 'mod/quiz:view'] as $capability) {
+            assign_capability($capability, CAP_ALLOW, $roleid, $system->id, true);
+        }
+        $seer = self::getDataGenerator()->create_user();
+        role_assign($roleid, $seer->id, $system->id);
+        $this->set_category_state((int) $alpha->id, category_discoverability::STATE_UNLISTED);
+
+        $this->as_viewer($seer);
+        $this->assertFalse(scope::guide_holder(), 'The precondition: no holder, core\'s own calendar courses.');
+        $this->assertArrayHasKey((int) $course->id, scope::for_viewer()->courses, 'The precondition: core\'s calendar holds it.');
+        $items = $this->items($this->call($seer, [(int) $quiz->cmid, (int) $otherquiz->cmid]));
+        $this->assertArrayNotHasKey((int) $quiz->cmid, $items, 'A course of an unlisted category.');
+        $this->assertArrayHasKey((int) $otherquiz->cmid, $items, 'The control: a listed category.');
+    }
+
+    /**
+     * With calendar_adminseesall on, a holder of moodle/calendar:manageentries enrolled nowhere and with no way in as
+     * staff is answered nothing of a visible course of a listed category; given moodle/course:view, the control, they are.
+     *
+     * @return void
+     */
+    public function test_calendar_adminseesall_needs_a_way_in(): void {
+        [$course, $quiz] = $this->world();
+        set_config('calendar_adminseesall', 1);
+        $system = \core\context\system::instance();
+        $roleid = self::getDataGenerator()->create_role();
+        foreach (['moodle/calendar:manageentries', 'mod/quiz:view'] as $capability) {
+            assign_capability($capability, CAP_ALLOW, $roleid, $system->id, true);
+        }
+        $seer = self::getDataGenerator()->create_user();
+        role_assign($roleid, $seer->id, $system->id);
+
+        $this->as_viewer($seer);
+        $this->assertArrayHasKey((int) $course->id, scope::for_viewer()->courses, 'The precondition: core\'s calendar holds it.');
+        $this->assertArrayNotHasKey((int) $quiz->cmid, $this->items($this->call($seer, [(int) $quiz->cmid])), 'No way in.');
+
+        $this->setAdminUser();
+        assign_capability('moodle/course:view', CAP_ALLOW, $roleid, $system->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->assertArrayHasKey((int) $quiz->cmid, $this->items($this->call($seer, [(int) $quiz->cmid])), 'The control: staff.');
+    }
+
+    /**
+     * A hidden course's activity is answered to its teacher, who sees hidden courses, and not to its student: core's
+     * calendar courses already leave it out for them (enrol_get_users_courses() drops a hidden course without
+     * moodle/course:viewhiddencourses), which this test pins.
+     *
+     * @return void
+     */
+    public function test_a_hidden_course_is_answered_to_its_teacher_alone(): void {
+        [$course, $quiz, $student, $teacher] = $this->world();
+        course_change_visibility((int) $course->id, false);
+
+        $this->as_viewer($student);
+        $this->assertArrayNotHasKey((int) $course->id, scope::for_viewer()->courses, 'Core\'s fact: not for its student.');
+        $this->assertArrayNotHasKey((int) $quiz->cmid, $this->items($this->call($student, [(int) $quiz->cmid])), 'A student.');
+        $this->as_viewer($teacher);
+        $this->assertArrayHasKey((int) $course->id, scope::for_viewer()->courses, 'Core\'s fact: held for its teacher.');
+        $this->assertArrayHasKey((int) $quiz->cmid, $this->items($this->call($teacher, [(int) $quiz->cmid])), 'The control.');
     }
 
     /**

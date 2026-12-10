@@ -2264,3 +2264,77 @@ describe('the first paint, guessed by a media query (R1d)', () => {
         expect(document.querySelector('[data-region="dim-cal-dayview"]')).not.toBeNull();
     });
 });
+
+describe('the Guide\'s live status on the popover', () => {
+    const DAY = '2026-11-17';
+    const ROOMY = item({
+        id: 9, key: 'activity', name: 'Aula', modulename: 'bigbluebuttonbn', instance: 9, timestart: at(DAY, 9),
+        timeduration: 7200, url: 'https://example.com/mod/bigbluebuttonbn/view.php?id=42',
+    });
+    const LIVE = {items: [{cmid: 42, state: 'live', evidence: 'presence', count: 3}], unscheduled: [], now: at(DAY, 10)};
+
+    it('drops the live line when the Guide is left, and shows none on its return before the service answers', async() => {
+        let answered = 0;
+        fetched.mockImplementation(({methodname, args}: {methodname: string, args: {from: string, to: string}}) => {
+            if (methodname === 'theme_dimensions_get_guide_live') {
+                answered++;
+                return answered === 1 ? Promise.resolve(LIVE) : new Promise(() => undefined);
+            }
+            return Promise.resolve(methodname === 'theme_dimensions_get_calendar_range'
+                ? answer([ROOMY], args.from, args.to) : {});
+        });
+        const guide = () => document.querySelector('[data-region="dim-cal-guide"]');
+        const open = async(): Promise<void> => {
+            await act(async() => {
+                fireEvent.click(document.querySelector('.dim-cal__guideitem[data-id="9"]') as HTMLElement);
+            });
+            await waitFor(() => expect(document.querySelector('[data-region="dim-cal-popover"]')).not.toBeNull());
+        };
+        await mount(props([ROOMY], {view: 'guide', day: DAY, guide: {offered: true, group: '', zoom: ''}}));
+        await open();
+        await waitFor(() => expect(document.querySelector('[data-region="dim-cal-poplive"]')?.textContent)
+            .toBe('3 people present'));
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-view-month"]') as HTMLElement);
+        });
+        await waitFor(() => expect(guide()).toBeNull());
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-view-guide"]') as HTMLElement);
+        });
+        await waitFor(() => expect(guide()).not.toBeNull());
+        await open();
+        expect(answered).toBeGreaterThan(1);
+        expect(document.querySelector('[data-region="dim-cal-poplive"]')).toBeNull();
+    });
+
+    it('shows no live line on another day for a session of the course module that is live today', async() => {
+        const NEXT = '2026-11-18';
+        const tomorrow = item({
+            id: 10, key: 'activity', name: 'Aula de amanhã', modulename: 'bigbluebuttonbn', instance: 9,
+            timestart: at(NEXT, 9), timeduration: 7200, url: 'https://example.com/mod/bigbluebuttonbn/view.php?id=42',
+        });
+        fetched.mockImplementation(({methodname, args}: {methodname: string, args: {from: string, to: string}}) => {
+            if (methodname === 'theme_dimensions_get_guide_live') {
+                return Promise.resolve(LIVE);
+            }
+            return Promise.resolve(methodname === 'theme_dimensions_get_calendar_range'
+                ? answer(args.from === NEXT ? [tomorrow] : [ROOMY], args.from, args.to) : {});
+        });
+        const open = async(id: number): Promise<void> => {
+            await act(async() => {
+                fireEvent.click(document.querySelector(`.dim-cal__guideitem[data-id="${id}"]`) as HTMLElement);
+            });
+            await waitFor(() => expect(document.querySelector('[data-region="dim-cal-popover"]')).not.toBeNull());
+        };
+        await mount(props([ROOMY], {view: 'guide', day: DAY, guide: {offered: true, group: '', zoom: ''}}));
+        // The control: on today the line shows.
+        await open(9);
+        await waitFor(() => expect(document.querySelector('[data-region="dim-cal-poplive"]')).not.toBeNull());
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
+        });
+        await waitFor(() => expect(document.querySelector('.dim-cal__guideitem[data-id="10"]')).not.toBeNull());
+        await open(10);
+        expect(document.querySelector('[data-region="dim-cal-poplive"]')).toBeNull();
+    });
+});

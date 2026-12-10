@@ -24,6 +24,7 @@
 
 namespace theme_dimensions\local\calendar;
 
+use mod_bigbluebuttonbn\instance;
 use mod_bigbluebuttonbn\local\exceptions\bigbluebutton_exception;
 use mod_bigbluebuttonbn\local\exceptions\server_not_available_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -31,6 +32,8 @@ use theme_dimensions\local\calendar\live\bigbluebuttonbn;
 use theme_dimensions\local\calendar\live\googlemeet;
 use theme_dimensions\local\calendar\live\jitsi;
 use theme_dimensions\local\calendar\live\quiz;
+use theme_dimensions\tests\recording_lock_factory;
+use theme_dimensions\tests\scripted_bigbluebuttonbn;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -38,8 +41,8 @@ require_once(__DIR__ . '/fixture.php');
 
 /**
  * Each provider's evidence read at a fixed instant: Jitsi's heartbeats either side of 90 s, Google Meet's entries
- * either side of 10 minutes, BigBlueButton's meeting info mapped to a fact, and the shared cache answering for a minute
- * by its own stamp and reading again after it.
+ * either side of 10 minutes, BigBlueButton's meeting info mapped to a fact, and the shared cache answering for FRESH
+ * seconds by its own stamp and reading again after it.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -134,7 +137,7 @@ final class live_test extends \advanced_testcase {
      *
      * @return void
      */
-    public function test_the_cache_answers_for_a_minute_then_reads_again(): void {
+    public function test_the_cache_answers_for_fresh_seconds_then_reads_again(): void {
         global $DB;
 
         [$course, $teacher] = $this->course();
@@ -143,6 +146,8 @@ final class live_test extends \advanced_testcase {
         $learner = self::getDataGenerator()->create_user();
 
         $this->assertSame('idle', $this->item($teacher, (int) $quiz->cmid, $now)['state']);
+        // The stamp is the instant the read ended, which the wall clock may have moved a second past $now.
+        $at = \cache::make('theme_dimensions', 'livestatus')->get('quiz_' . $quiz->id)['at'];
         $this->setAdminUser();
         $DB->insert_record('quiz_attempts', (object) [
             'quiz' => $quiz->id,
@@ -157,20 +162,30 @@ final class live_test extends \advanced_testcase {
         ]);
         $this->assertSame(
             'idle',
-            $this->item($teacher, (int) $quiz->cmid, $now + live::FRESH - 1)['state'],
+            $this->item($teacher, (int) $quiz->cmid, $at + live::FRESH - 1)['state'],
             'A hit: the stamp is FRESH - 1 seconds old.'
         );
         $this->assertSame(
             'live',
-            $this->item($teacher, (int) $quiz->cmid, $now + live::FRESH)['state'],
+            $this->item($teacher, (int) $quiz->cmid, $at + live::FRESH)['state'],
             'A miss: the stamp is FRESH seconds old, the provider is read again.'
         );
         $stored = \cache::make('theme_dimensions', 'livestatus')->get('quiz_' . $quiz->id);
-        $this->assertSame(
-            ['running' => true, 'count' => 1, 'since' => null, 'at' => $now + live::FRESH],
-            $stored,
-            'Facts and their stamp only.'
-        );
+        $this->assertSame(['running', 'count', 'since', 'at'], array_keys($stored), 'Facts and their stamp only.');
+        $this->assertSame(['running' => true, 'count' => 1, 'since' => null], self::fact_of($stored));
+        $this->assert_stamped($at + live::FRESH, $stored);
+    }
+
+    /**
+     * A fact outlives the Guide's poll: with FRESH at or below POLL_MS every poll finds its keys expired, so the keys a
+     * budget left unread compete with the expired ones at every poll.
+     *
+     * @return void
+     */
+    public function test_fresh_outlasts_the_clients_poll(): void {
+        $source = file_get_contents(__DIR__ . '/../../../js/esm/src/calendar/live.ts');
+        $this->assertSame(1, preg_match('/export const POLL_MS = (\d+);/', (string) $source, $match), 'POLL_MS is found.');
+        $this->assertGreaterThan((int) $match[1] / 1000, live::FRESH);
     }
 
     /**
@@ -255,6 +270,85 @@ final class live_test extends \advanced_testcase {
     }
 
     /**
+     * Google Meet's entries are read by the activity's own context, and never from before rooms::SESSION_MAX + EARLY ago:
+     * in a session longer than that, an entry older than the floor is not read (nobody entered: idle), one just inside it
+     * is (unknown); an entry row under the activity's instance id but another context is not read, the same row under
+     * the activity's context is. Where mod_googlemeet is installed.
+     *
+     * @return void
+     */
+    public function test_google_meet_reads_its_own_context_from_a_floor(): void {
+        global $DB;
+
+        if (!$DB->get_manager()->table_exists('googlemeet_events')) {
+            $this->markTestSkipped('mod_googlemeet is not installed.');
+        }
+        [$course, $teacher] = $this->course();
+        set_config('enabled_stores', 'logstore_standard', 'tool_log');
+        $now = time();
+        $meet = self::getDataGenerator()->create_module('googlemeet', ['course' => $course->id]);
+        $DB->delete_records('googlemeet_events', ['googlemeetid' => $meet->id]);
+        $DB->insert_record('googlemeet_events', (object) [
+            'googlemeetid' => $meet->id,
+            'eventdate' => $now - 14 * HOURSECS,
+            'duration' => 16 * HOURSECS,
+            'timemodified' => $now,
+        ]);
+        $this->assertGreaterThan(rooms::SESSION_MAX, 16 * HOURSECS, 'A session longer than SESSION_MAX.');
+        $modulecontext = \core\context\module::instance((int) $meet->cmid);
+        $coursecontext = \core\context\course::instance((int) $course->id);
+        $floor = $now - rooms::SESSION_MAX - googlemeet::EARLY;
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $user = self::getDataGenerator()->create_user();
+
+        $old = $this->meet_entry($meet, (int) $course->id, (int) $user->id, $floor - MINSECS, (int) $modulecontext->id);
+        $this->assertSame('idle', $this->item($teacher, (int) $meet->cmid, $now)['state'], 'Older than the floor.');
+        $DB->set_field('logstore_standard_log', 'timecreated', $floor + MINSECS, ['id' => $old]);
+        $cache->purge();
+        $this->assertSame('unknown', $this->item($teacher, (int) $meet->cmid, $now)['state'], 'The control: inside it.');
+
+        $DB->delete_records('logstore_standard_log', ['id' => $old]);
+        $other = $this->meet_entry($meet, (int) $course->id, (int) $user->id, $now - MINSECS, (int) $coursecontext->id);
+        $cache->purge();
+        $this->assertSame('idle', $this->item($teacher, (int) $meet->cmid, $now)['state'], 'Another context.');
+        $DB->set_field('logstore_standard_log', 'contextid', $modulecontext->id, ['id' => $other]);
+        $cache->purge();
+        $this->assertSame('live', $this->item($teacher, (int) $meet->cmid, $now)['state'], 'The control: its context.');
+    }
+
+    /**
+     * Write one Google Meet room_entered row of the standard log.
+     *
+     * @param \stdClass $meet The activity.
+     * @param int $courseid Its course.
+     * @param int $userid Who entered.
+     * @param int $at When.
+     * @param int $contextid The row's context.
+     * @return int The row's id.
+     */
+    private function meet_entry(\stdClass $meet, int $courseid, int $userid, int $at, int $contextid): int {
+        global $DB;
+
+        return (int) $DB->insert_record('logstore_standard_log', (object) [
+            'eventname' => googlemeet::EVENT,
+            'component' => 'mod_googlemeet',
+            'action' => 'entered',
+            'target' => 'room',
+            'objecttable' => 'googlemeet',
+            'objectid' => $meet->id,
+            'crud' => 'r',
+            'edulevel' => 2,
+            'contextid' => $contextid,
+            'contextlevel' => CONTEXT_MODULE,
+            'contextinstanceid' => $meet->cmid,
+            'userid' => $userid,
+            'courseid' => $courseid,
+            'anonymous' => 0,
+            'timecreated' => $at,
+        ]);
+    }
+
+    /**
      * The BigBlueButton server's getMeetingInfo answer maps to a fact of three keys: running with its participants and
      * start (milliseconds in the answer), or not running with none; nothing else of the answer is kept.
      *
@@ -315,11 +409,85 @@ final class live_test extends \advanced_testcase {
      *
      * @param array $requests Module => [key => request].
      * @param int $now The instant.
+     * @param live\provider|null $provider The BigBlueButton adapter, the real one by default.
      * @return array Key => fact.
      */
-    private function facts(array $requests, int $now): array {
+    private function facts(array $requests, int $now, ?live\provider $provider = null): array {
         $method = new \ReflectionMethod(live::class, 'facts');
-        return $method->invoke(null, $requests, $now);
+        return $method->invoke(null, $requests, ['bigbluebuttonbn' => $provider ?? new bigbluebuttonbn()], $now);
+    }
+
+    /**
+     * The BigBlueButton adapter whose server and clock the test scripts.
+     *
+     * @return scripted_bigbluebuttonbn
+     */
+    private static function scripted(): scripted_bigbluebuttonbn {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/theme/dimensions/tests/fixtures/scripted_bigbluebuttonbn.php');
+        return new scripted_bigbluebuttonbn();
+    }
+
+    /**
+     * Use the lock factory that writes down what it grants and releases.
+     *
+     * @return void
+     */
+    private static function record_locks(): void {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/theme/dimensions/tests/fixtures/recording_lock_factory.php');
+        recording_lock_factory::reset();
+        $CFG->lock_factory = recording_lock_factory::class;
+    }
+
+    /**
+     * Give mod_bigbluebuttonbn a server and a secret, without which the adapter is not readable.
+     *
+     * @return void
+     */
+    private static function serve_bigbluebutton(): void {
+        set_config('bigbluebuttonbn_server_url', 'https://bbb.example.invalid/bigbluebutton/');
+        set_config('bigbluebuttonbn_shared_secret', 'not-a-real-secret');
+    }
+
+    /**
+     * A stored fact without its stamp.
+     *
+     * @param array $stored What the cache holds.
+     * @return array The fact.
+     */
+    private static function fact_of(array $stored): array {
+        unset($stored['at']);
+        return $stored;
+    }
+
+    /**
+     * Assert a stored fact was stamped at the end of a read that began at an instant and took under a second, which the
+     * wall clock may still see tick over.
+     *
+     * @param int $begun The instant the read began.
+     * @param array $stored What the cache holds.
+     * @return void
+     */
+    private function assert_stamped(int $begun, array $stored): void {
+        $this->assertContains($stored['at'], [$begun, $begun + 1], 'Stamped when the read ended.');
+    }
+
+    /**
+     * The facts stored for some keys, as the cache holds them.
+     *
+     * @param string[] $keys The keys.
+     * @return array Key => what is stored (false for nothing).
+     */
+    private static function stored(array $keys): array {
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $stored = [];
+        foreach ($keys as $key) {
+            $stored[$key] = $cache->get($key);
+        }
+        return $stored;
     }
 
     /**
@@ -347,6 +515,161 @@ final class live_test extends \advanced_testcase {
         $this->facts($requests, $now);
         $after = array_filter($keys, static fn(string $key): bool => $cache->get($key) !== false);
         $this->assertCount(count($keys), $after, 'The control: the keys left over are read by the next request.');
+    }
+
+    /**
+     * Under the budget, the keys never read go before the expired ones: with one key more than the budget, the one left
+     * over by the first poll is read by the second, even when that poll finds every other key expired.
+     *
+     * @return void
+     */
+    public function test_keys_never_read_go_before_expired_ones_under_the_budget(): void {
+        $now = time();
+        $budget = live::REMOTE_BUDGET['bigbluebuttonbn'];
+        $requests = $this->bigbluebutton_requests($budget + 1);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+        $last = end($keys);
+
+        $this->facts($requests, $now, self::scripted());
+        $this->assertFalse(self::stored([$last])[$last], 'The first poll leaves one key over.');
+
+        // One second more than FRESH: the first poll's stamps may be a second past $now.
+        $this->facts($requests, $now + live::FRESH + 1, self::scripted());
+        $stored = self::stored($keys);
+        $this->assertIsArray($stored[$last], 'The second poll reads it, though every other key is expired.');
+        $this->assert_stamped($now + live::FRESH + 1, $stored[$last]);
+    }
+
+    /**
+     * A BigBlueButton server that is not available stops the read: one call, and every key of the batch stored as no
+     * evidence, so the next polls within FRESH do not call it again. The control: another failure of one meeting does
+     * not stop the read of the others.
+     *
+     * @return void
+     */
+    public function test_a_server_not_available_stops_the_read(): void {
+        $now = time();
+        $requests = $this->bigbluebutton_requests(5);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+
+        $provider = self::scripted();
+        $provider->throws[1] = new server_not_available_exception('general_error_no_answer', 'mod_bigbluebuttonbn');
+        $facts = $this->facts($requests, $now, $provider);
+        $this->assertCount(1, $provider->asked, 'One call.');
+        $unknown = ['running' => null, 'count' => null, 'since' => null];
+        foreach (self::stored($keys) as $key => $stored) {
+            $this->assertSame($unknown, $facts[$key]);
+            $this->assertSame($unknown, self::fact_of($stored), 'Stored as no evidence.');
+            $this->assert_stamped($now, $stored);
+        }
+        $again = self::scripted();
+        $this->facts($requests, $now + live::FRESH - 1, $again);
+        $this->assertSame([], $again->asked, 'Not asked again within FRESH.');
+
+        \cache::make('theme_dimensions', 'livestatus')->purge();
+        $control = self::scripted();
+        $control->throws[1] = new bigbluebutton_exception('general_error_no_answer');
+        $this->facts($requests, $now, $control);
+        $this->assertCount(count($keys), $control->asked, 'The control: one meeting failing is no stop.');
+    }
+
+    /**
+     * A read begins no call past its deadline: with calls that take more than half of it, two are made and the keys
+     * left are stored as no evidence. The control: quick calls read every key.
+     *
+     * @return void
+     */
+    public function test_a_read_stops_at_its_deadline(): void {
+        $now = time();
+        $requests = $this->bigbluebutton_requests(5);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+
+        $provider = self::scripted();
+        $provider->takes = bigbluebuttonbn::DEADLINE / 2 + 0.01;
+        $this->facts($requests, $now, $provider);
+        $this->assertCount(2, $provider->asked, 'Two calls, then the deadline.');
+        $stored = self::stored($keys);
+        $this->assertFalse($stored[$keys[1]]['running'], 'A key read.');
+        foreach (array_slice($keys, 2) as $key) {
+            $this->assertSame(['running' => null, 'count' => null, 'since' => null], self::fact_of($stored[$key]));
+            $this->assert_stamped($now, $stored[$key]);
+        }
+
+        \cache::make('theme_dimensions', 'livestatus')->purge();
+        $control = self::scripted();
+        $this->facts($requests, $now, $control);
+        $this->assertCount(count($keys), $control->asked, 'The control: no deadline met.');
+    }
+
+    /**
+     * A fact is stamped with the instant its read ended, not the one the request began: a read that took a second
+     * stores facts a second younger.
+     *
+     * @return void
+     */
+    public function test_a_fact_is_stamped_when_its_read_ended(): void {
+        $now = time();
+        $requests = $this->bigbluebutton_requests(1);
+        $key = array_key_first($requests['bigbluebuttonbn']);
+
+        $provider = self::scripted();
+        $provider->sleeps = 1;
+        $this->facts($requests, $now, $provider);
+        $this->assertGreaterThanOrEqual($now + 1, self::stored([$key])[$key]['at']);
+    }
+
+    /**
+     * The locks of a batch are taken in one order, the keys sorted, whatever the order the course modules were asked in.
+     *
+     * @return void
+     */
+    public function test_locks_are_taken_in_one_order_whatever_the_order_asked(): void {
+        self::record_locks();
+        $now = time();
+        $requests = $this->bigbluebutton_requests(4);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+        $taken = static fn(): array => array_values(array_filter(
+            recording_lock_factory::$log,
+            static fn(string $entry): bool => str_starts_with($entry, 'get:')
+        ));
+
+        $this->facts($requests, $now, self::scripted());
+        $asked = $taken();
+        \cache::make('theme_dimensions', 'livestatus')->purge();
+        recording_lock_factory::reset();
+        $this->facts(['bigbluebuttonbn' => array_reverse($requests['bigbluebuttonbn'], true)], $now, self::scripted());
+        $reversed = $taken();
+
+        sort($keys, SORT_STRING);
+        $this->assertSame(array_map(static fn(string $key): string => 'get:' . $key, $keys), $asked);
+        $this->assertSame($asked, $reversed, 'The same order, asked the other way round.');
+    }
+
+    /**
+     * A key another process read while this one waited for its lock is answered from the cache and its lock released at
+     * once, before the other keys are locked and read; it is not read again.
+     *
+     * @return void
+     */
+    public function test_a_key_found_warm_under_its_lock_releases_it_at_once(): void {
+        self::record_locks();
+        $now = time();
+        $requests = $this->bigbluebutton_requests(2);
+        [$warm, $cold] = array_keys($requests['bigbluebuttonbn']);
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $this->assertSame([$warm => false, $cold => false], self::stored([$warm, $cold]), 'Both are misses.');
+        recording_lock_factory::$ongranted = static function (string $resource) use ($cache, $warm, $now): void {
+            if ($resource === $warm) {
+                $cache->set($warm, ['running' => true, 'count' => 3, 'since' => $now - 60, 'at' => $now]);
+            }
+        };
+
+        $provider = self::scripted();
+        $facts = $this->facts($requests, $now, $provider);
+        $this->assertSame(['running' => true, 'count' => 3, 'since' => $now - 60], $facts[$warm], 'From the cache.');
+        $this->assertCount(1, $provider->asked, 'Only the cold key is read.');
+        $log = recording_lock_factory::$log;
+        $this->assertSame(['get:' . $warm, 'release:' . $warm, 'get:' . $cold, 'release:' . $cold], $log);
     }
 
     /**
@@ -406,5 +729,173 @@ final class live_test extends \advanced_testcase {
 
         self::getDataGenerator()->create_group(['courseid' => $course->id]);
         $this->assertNull($provider->keys(get_fast_modinfo($course)->get_cm((int) $grouped->cmid)), 'One group too many.');
+    }
+
+    /**
+     * Under separate groups a viewer without moodle/site:accessallgroups is asked about group 0 and their own groups
+     * only, as core lets them join (instance::user_has_group_access()), and the GROUPS cap counts that list; a holder of
+     * the capability is asked about every group.
+     *
+     * @return void
+     */
+    public function test_bigbluebutton_keys_under_separate_groups_follow_the_viewer(): void {
+        [$course, $teacher] = $this->course();
+        $room = self::getDataGenerator()->create_module(
+            'bigbluebuttonbn',
+            ['course' => $course->id, 'groupmode' => SEPARATEGROUPS]
+        );
+        $groups = [];
+        for ($i = 0; $i < 3; $i++) {
+            $groups[] = (int) self::getDataGenerator()->create_group(['courseid' => $course->id])->id;
+        }
+        $member = self::getDataGenerator()->create_and_enrol($course, 'student');
+        $outsider = self::getDataGenerator()->create_and_enrol($course, 'student');
+        self::getDataGenerator()->create_group_member(['groupid' => $groups[1], 'userid' => $member->id]);
+        $prefix = 'bigbluebuttonbn_' . $room->id . '_';
+        $keys = function (\stdClass $viewer) use ($course, $room): ?array {
+            $this->as_viewer($viewer);
+            return (new bigbluebuttonbn())->keys(get_fast_modinfo($course)->get_cm((int) $room->cmid));
+        };
+
+        $this->assertSame([$prefix . '0' => 0, $prefix . $groups[1] => $groups[1]], $keys($member), 'A member.');
+        $this->assertSame([$prefix . '0' => 0], $keys($outsider), 'In no group.');
+        $context = \core\context\module::instance((int) $room->cmid);
+        $this->assertTrue(has_capability('moodle/site:accessallgroups', $context, $teacher), 'The teacher holds it.');
+        $this->assertSame([0, ...$groups], array_values($keys($teacher)), 'The control: every group.');
+
+        $this->setAdminUser();
+        for ($i = count($groups); $i <= bigbluebuttonbn::GROUPS; $i++) {
+            self::getDataGenerator()->create_group(['courseid' => $course->id]);
+        }
+        $this->assertCount(2, $keys($member), 'The cap counts the viewer\'s groups.');
+        $this->assertNull($keys($teacher), 'The control: every group is one too many.');
+    }
+
+    /**
+     * BigBlueButton is a provider only where mod_bigbluebuttonbn has a server and a secret: without either nothing calls
+     * a server that is not there.
+     *
+     * @return void
+     */
+    public function test_bigbluebutton_is_readable_with_a_server_and_a_secret(): void {
+        $this->resetAfterTest();
+        $provider = new bigbluebuttonbn();
+
+        set_config('bigbluebuttonbn_server_url', '');
+        set_config('bigbluebuttonbn_shared_secret', 'not-a-real-secret');
+        $this->assertFalse($provider->readable(), 'No server.');
+        set_config('bigbluebuttonbn_server_url', 'https://bbb.example.invalid/bigbluebutton/');
+        set_config('bigbluebuttonbn_shared_secret', ' ');
+        $this->assertFalse($provider->readable(), 'No secret.');
+        self::serve_bigbluebutton();
+        $this->assertTrue($provider->readable(), 'The control: both.');
+        $this->assertInstanceOf(bigbluebuttonbn::class, live::provider('bigbluebuttonbn'));
+    }
+
+    /**
+     * A recording-only BigBlueButton activity has no meeting: it is never read, whatever its window. The control is the
+     * same window on a room.
+     *
+     * @return void
+     */
+    public function test_a_recording_only_bigbluebutton_is_never_read(): void {
+        [$course, $teacher] = $this->course();
+        self::serve_bigbluebutton();
+        $now = time();
+        $window = ['course' => $course->id, 'openingtime' => $now - HOURSECS, 'closingtime' => $now + HOURSECS];
+        $recordings = self::getDataGenerator()->create_module(
+            'bigbluebuttonbn',
+            $window + ['type' => instance::TYPE_RECORDING_ONLY]
+        );
+        $room = self::getDataGenerator()->create_module('bigbluebuttonbn', $window + ['type' => instance::TYPE_ALL]);
+
+        $this->assertSame('unknown', $this->item($teacher, (int) $recordings->cmid, $now)['state']);
+        $key = 'bigbluebuttonbn_' . $recordings->id . '_0';
+        $this->assertFalse(self::stored([$key])[$key], 'Not read.');
+        $this->assertSame('idle', $this->item($teacher, (int) $room->cmid, $now)['state'], 'The control: a room.');
+        $key = 'bigbluebuttonbn_' . $room->id . '_0';
+        $this->assertIsArray(self::stored([$key])[$key], 'The control is read.');
+    }
+
+    /**
+     * Jitsi's site-wide read of the occupied rooms with no schedule reads no more rows than the live service judges.
+     * Where mod_jitsi is installed.
+     *
+     * @return void
+     */
+    public function test_the_unscheduled_read_stops_at_the_scan(): void {
+        global $DB;
+
+        $this->require_jitsi();
+        [$course] = $this->course();
+        $now = time();
+        for ($i = 0; $i <= live::UNSCHEDULED_SCAN; $i++) {
+            $id = $DB->insert_record('jitsi', (object) [
+                'course' => $course->id,
+                'name' => 'Room ' . $i,
+                'intro' => '',
+                'timecreated' => $now,
+                'token' => '',
+                'tokeninterno' => '',
+            ]);
+            $DB->insert_record('jitsi_presence', (object) [
+                'jitsiid' => $id,
+                'userid' => 0,
+                'sessionhash' => str_pad((string) $i, 64, 'x'),
+                'timecreated' => $now - 60,
+                'timemodified' => $now - 5,
+            ]);
+        }
+        $this->assertSame(live::UNSCHEDULED_SCAN + 1, $DB->count_records('jitsi', ['course' => $course->id]));
+        $this->assertCount(live::UNSCHEDULED_SCAN, (new jitsi())->unscheduled($now));
+    }
+
+    /**
+     * The site's occupied rooms with no schedule are read under one lock: while another process holds it nothing is
+     * read and nothing listed; a list another process stored while this one waited is used as it is; with neither, the
+     * room is read and listed. Where mod_jitsi is installed.
+     *
+     * @return void
+     */
+    public function test_the_unscheduled_rooms_are_read_under_a_lock(): void {
+        global $DB;
+
+        $this->require_jitsi();
+        [$course, $teacher] = $this->course();
+        self::record_locks();
+        $now = time();
+        $room = self::getDataGenerator()->create_module('jitsi', ['course' => $course->id, 'timeopen' => 0, 'timeclose' => 0]);
+        $DB->insert_record('jitsi_presence', (object) [
+            'jitsiid' => $room->id,
+            'userid' => $teacher->id,
+            'sessionhash' => str_repeat('u', 64),
+            'timecreated' => $now - 60,
+            'timemodified' => $now - 5,
+        ]);
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $unscheduled = function () use ($teacher, $now): array {
+            $this->as_viewer($teacher);
+            return live::answer(scope::for_live(), [], $now)['unscheduled'];
+        };
+
+        $held = \core\lock\lock_config::get_lock_factory(live::LOCK_TYPE)->get_lock('jitsi_unscheduled', 0);
+        $this->assertNotFalse($held, 'The test holds the lock.');
+        $this->assertSame([], $unscheduled(), 'Locked: nothing read.');
+        $this->assertFalse($cache->get('jitsi_unscheduled'), 'Nothing stored.');
+        $held->release();
+
+        recording_lock_factory::reset();
+        recording_lock_factory::$ongranted = static function (string $resource) use ($cache, $now): void {
+            if ($resource === 'jitsi_unscheduled') {
+                $cache->set('jitsi_unscheduled', ['rows' => [], 'at' => $now]);
+            }
+        };
+        $this->assertSame([], $unscheduled(), 'Stored by another process while this one waited: not read again.');
+        $this->assertSame(['get:jitsi_unscheduled', 'release:jitsi_unscheduled'], recording_lock_factory::$log);
+
+        $cache->purge();
+        recording_lock_factory::$ongranted = null;
+        $listed = $unscheduled();
+        $this->assertSame([(int) $room->cmid], array_column($listed, 'cmid'), 'The control: read and listed.');
     }
 }

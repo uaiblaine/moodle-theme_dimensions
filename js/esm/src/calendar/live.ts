@@ -275,6 +275,15 @@ export class Poller {
     /** @type {boolean} Whether it asks at all: the day shown is today. */
     private on: boolean = false;
 
+    /** @type {string} The narrowing the set was asked under, as the page keys it. */
+    private scope: string = '';
+
+    /** @type {number} Counts every change of what is asked: an answer sent before the last one is dropped. */
+    private generation: number = 0;
+
+    /** @type {boolean} Whether what is asked changed while a request was on its way. */
+    private again: boolean = false;
+
     /** @type {boolean} Whether a request is on its way. */
     private flying: boolean = false;
 
@@ -305,12 +314,18 @@ export class Poller {
      *
      * @param {Array} cmids The course modules.
      * @param {boolean} on Whether the day shown is today.
+     * @param {string} scope The range's narrowing as a key; the service judges what is unscheduled by it.
      * @returns {void}
      */
-    set(cmids: number[], on: boolean): void {
-        const changed = on !== this.on || cmids.join(',') !== this.cmids.join(',');
+    set(cmids: number[], on: boolean, scope: string = ''): void {
+        const changed = on !== this.on || scope !== this.scope || cmids.join(',') !== this.cmids.join(',');
         this.cmids = cmids;
         this.on = on;
+        this.scope = scope;
+        if (changed) {
+            this.generation++;
+            this.again = true;
+        }
         if (!on && this.state.answer) {
             this.emit(NO_LIVE);
         }
@@ -333,18 +348,33 @@ export class Poller {
             return;
         }
         this.flying = true;
+        this.again = false;
+        const sent = this.generation;
         this.ask(this.cmids)
             .then((answer) => {
                 this.flying = false;
-                if (!this.stopped && this.on) {
+                if (!this.stopped && this.on && sent === this.generation) {
                     this.emit({answer: answer, at: this.clock(), stale: false});
                 }
+                this.resume();
                 return answer;
             })
             .catch(() => {
                 this.flying = false;
                 this.age();
+                this.resume();
             });
+    }
+
+    /**
+     * Ask again when what is asked changed while the last request was on its way.
+     *
+     * @returns {void}
+     */
+    private resume(): void {
+        if (this.again) {
+            this.tick();
+        }
     }
 
     /**

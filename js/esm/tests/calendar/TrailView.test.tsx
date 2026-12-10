@@ -2282,6 +2282,17 @@ describe('a program\'s row (P3)', () => {
             expect(again.querySelector('.dim-cal__trailprogress')?.textContent).toBe('12 of 25 steps completed');
         });
 
+        it('says the program has more steps than the agenda draws, linking its page, and only then', async() => {
+            const page = await mount(offered(held([program({stepstruncated: true})])));
+            const more = page.querySelector('[data-region="dim-cal-trailagenda"] [data-region="dim-cal-trailmore"]');
+            expect(more?.textContent).toBe(STRINGS.calendar_programtruncated);
+            expect(more?.querySelector('a')?.getAttribute('href')).toBe(program().url);
+            document.body.replaceChildren();
+            const whole = await mount(offered(held([program()])));
+            expect(whole.querySelector('[data-region="dim-cal-trailagenda"]')).not.toBeNull();
+            expect(whole.querySelector('[data-region="dim-cal-trailmore"]')).toBeNull();
+        });
+
         it('heads a set in the agenda in reading order and dashes a step with no date', async() => {
             const page = await mount(offered(held([program()])));
             const items = Array.from(page.querySelectorAll('[data-trail="p7"] .dim-cal__trailsteps > li'));

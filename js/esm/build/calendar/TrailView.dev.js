@@ -1767,7 +1767,16 @@ const TrailView = /* @__PURE__ */ __name(({
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
             lineNumber: 1733,
             columnNumber: 25
-          })
+          }),
+          trail.stepstruncated ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__trailmore", "data-region": "dim-cal-trailmore", children: /* @__PURE__ */ jsxDEV("a", { href: safeHref(trail.url, look.home), children: look.strings.calendar_programtruncated }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
+            lineNumber: 1767,
+            columnNumber: 33
+          }) }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
+            lineNumber: 1766,
+            columnNumber: 29
+          }) : null
         ]
       },
       trail.key,
@@ -1794,12 +1803,12 @@ const TrailView = /* @__PURE__ */ __name(({
       children: [
         merged.truncated ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__status", children: look.strings.calendar_trailstruncated }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-          lineNumber: 1780,
+          lineNumber: 1785,
           columnNumber: 33
         }) : null,
         merged.trails.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__empty", "data-region": "dim-cal-trailsempty", children: look.strings.calendar_trailsempty }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-          lineNumber: 1782,
+          lineNumber: 1787,
           columnNumber: 17
         }) : null,
         timeline ? desk() : null,
@@ -1821,7 +1830,7 @@ const TrailView = /* @__PURE__ */ __name(({
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-            lineNumber: 1787,
+            lineNumber: 1792,
             columnNumber: 17
           }
         ) : null
@@ -1831,7 +1840,7 @@ const TrailView = /* @__PURE__ */ __name(({
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-      lineNumber: 1772,
+      lineNumber: 1777,
       columnNumber: 9
     }
   );

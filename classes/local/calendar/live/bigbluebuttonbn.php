@@ -25,7 +25,9 @@
 namespace theme_dimensions\local\calendar\live;
 
 use mod_bigbluebuttonbn\instance;
+use mod_bigbluebuttonbn\local\config;
 use mod_bigbluebuttonbn\local\exceptions\bigbluebutton_exception;
+use mod_bigbluebuttonbn\local\exceptions\server_not_available_exception;
 use mod_bigbluebuttonbn\local\proxy\bigbluebutton_proxy;
 use theme_dimensions\local\calendar\rooms;
 
@@ -33,22 +35,33 @@ use theme_dimensions\local\calendar\rooms;
  * A BigBlueButton room is running when its server says so. The theme never builds a BigBlueButton API call: it asks
  * mod_bigbluebuttonbn's proxy ({@see bigbluebutton_proxy::get_meeting_info()}), so the server's secret stays in that
  * plugin, and the shared cache of {@see \theme_dimensions\local\calendar\live} makes many readers cost one call per
- * meeting per minute. Of the answer only the running flag, the participant count and the start are kept
+ * meeting per FRESH seconds. Of the answer only the running flag, the participant count and the start are kept
  * ({@see fact_of_info()}): the join addresses and passwords it also carries never leave this class.
  *
- * A room in group mode runs one meeting per group: group 0 and each group of the activity's grouping are asked, at most
- * {@see GROUPS} groups; above that the room has no answer.
+ * A room in group mode runs one meeting per group: group 0 and each group of the activity's grouping the viewer may join
+ * are asked, at most {@see GROUPS} groups; above that the room has no answer. A recording-only activity has no meeting
+ * and is never asked.
+ *
+ * Not final: the tests replace the two seams of a read, the server's answer ({@see meeting_info()}) and the clock
+ * ({@see clock()}).
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-final class bigbluebuttonbn implements provider {
+class bigbluebuttonbn implements provider {
     /** @var int The groups of one room asked at most; a room with more has no answer and no alert. */
     public const GROUPS = 20;
 
     /** @var string The error code core maps the server's `notFound` message key to: the meeting does not exist. */
     public const NOT_FOUND = 'general_error_not_found';
+
+    /**
+     * @var int Seconds one read may spend calling the server: no call begins past it, and the keys left are no evidence.
+     * A call is not cut short (core's proxy builds it, with no total timeout): the deadline bounds how many follow a slow
+     * one, not how long that one takes.
+     */
+    public const DEADLINE = 4;
 
     /**
      * The kind of evidence.
@@ -60,12 +73,15 @@ final class bigbluebuttonbn implements provider {
     }
 
     /**
-     * Whether the module's table exists (it is core's, so always on a 5.3 site).
+     * Whether the module's table exists (it is core's, so always on a 5.3 site) and mod_bigbluebuttonbn has a server and
+     * a shared secret: without either every call would fail, so there is nothing to ask.
      *
      * @return bool
      */
     public function readable(): bool {
-        return rooms::readable('bigbluebuttonbn');
+        return rooms::readable('bigbluebuttonbn')
+            && trim(config::get('server_url')) !== ''
+            && trim(config::get('shared_secret')) !== '';
     }
 
     /**
@@ -78,29 +94,48 @@ final class bigbluebuttonbn implements provider {
     }
 
     /**
-     * The room's window when it is open now ({@see rooms::open_now()}).
+     * The room's window when it is open now ({@see rooms::open_now()}), for an activity that has a meeting: a
+     * recording-only one ({@see instance::TYPE_RECORDING_ONLY}) cannot be joined, so it has no span.
      *
      * @param \cm_info[] $cms The course modules.
      * @param int $now The instant.
      * @return array Cmid => [start, end].
      */
     public function spans(array $cms, int $now): array {
-        return rooms::open_now('bigbluebuttonbn', $cms, $now);
+        global $DB;
+
+        if (!$cms) {
+            return [];
+        }
+        $instanceids = array_values(array_unique(array_map(static fn(\cm_info $cm): int => (int) $cm->instance, $cms)));
+        [$insql, $params] = $DB->get_in_or_equal($instanceids, SQL_PARAMS_NAMED, 'bbbtype');
+        $types = $DB->get_records_select_menu('bigbluebuttonbn', "id {$insql}", $params, '', 'id, type');
+        $rooms = array_filter(
+            $cms,
+            static fn(\cm_info $cm): bool => (int) ($types[(int) $cm->instance] ?? 0) !== instance::TYPE_RECORDING_ONLY
+        );
+        return rooms::open_now('bigbluebuttonbn', $rooms, $now);
     }
 
     /**
-     * One key per meeting: group 0, and each group of the room's grouping when it runs in group mode.
+     * One key per meeting the viewer may join: group 0, and in group mode each group of the room's grouping, under
+     * separate groups only the viewer's own unless they hold moodle/site:accessallgroups in the activity (the groups
+     * {@see instance::user_has_group_access()} admits). The keys are the viewer's: the facts behind them are shared.
      *
      * @param \cm_info $cm The course module.
      * @return array|null Key => group id; null above {@see GROUPS} groups.
      */
     public function keys(\cm_info $cm): ?array {
+        global $USER;
+
         $prefix = 'bigbluebuttonbn_' . (int) $cm->instance . '_';
         $keys = [$prefix . '0' => 0];
-        if ((int) $cm->effectivegroupmode === NOGROUPS) {
+        $mode = (int) $cm->effectivegroupmode;
+        if ($mode === NOGROUPS) {
             return $keys;
         }
-        $groups = groups_get_all_groups((int) $cm->course, 0, (int) $cm->groupingid, 'g.id');
+        $member = $mode === SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $cm->context);
+        $groups = groups_get_all_groups((int) $cm->course, $member ? (int) $USER->id : 0, (int) $cm->groupingid, 'g.id');
         if (count($groups) > self::GROUPS) {
             return null;
         }
@@ -116,6 +151,10 @@ final class bigbluebuttonbn implements provider {
      * so a reply that is no evidence would read as "idle". Here the proxy's own answer is mapped
      * ({@see fact_of_info()}, {@see fact_of_error()}) and the shared cache of {@see live} bounds the calls.
      *
+     * The read stops at the first server_not_available_exception (no answer, or a checksum refusal: the next meeting
+     * would wait as long for the same) and begins no call past {@see DEADLINE}; the keys left are no evidence, which
+     * the shared cache stores like the others, so the next polls within its freshness do not call again.
+     *
      * @param array $requests Key => request.
      * @param int $now The instant.
      * @return array Key => fact; a meeting that gave no answer is left out.
@@ -123,7 +162,11 @@ final class bigbluebuttonbn implements provider {
     public function read(array $requests, int $now): array {
         $facts = [];
         $instances = [];
+        $deadline = $this->clock() + self::DEADLINE;
         foreach ($requests as $key => $request) {
+            if ($this->clock() >= $deadline) {
+                break;
+            }
             $cmid = (int) $request['cm']->id;
             try {
                 if (!array_key_exists($cmid, $instances)) {
@@ -134,9 +177,9 @@ final class bigbluebuttonbn implements provider {
                 }
                 $instance = clone $instances[$cmid];
                 $instance->set_group_id((int) $request['group']);
-                $facts[$key] = self::fact_of_info(
-                    bigbluebutton_proxy::get_meeting_info($instance->get_meeting_id(), $instance->get_instance_id())
-                );
+                $facts[$key] = self::fact_of_info($this->meeting_info($instance));
+            } catch (server_not_available_exception $e) {
+                break;
             } catch (\Exception $e) {
                 $fact = self::fact_of_error($e);
                 if ($fact !== null) {
@@ -145,6 +188,26 @@ final class bigbluebuttonbn implements provider {
             }
         }
         return $facts;
+    }
+
+    /**
+     * The server's getMeetingInfo answer for one meeting, through mod_bigbluebuttonbn's proxy.
+     *
+     * @param instance $instance The instance, its group set.
+     * @return array The answer.
+     * @throws \Exception What the proxy throws: server_not_available_exception, bigbluebutton_exception, ...
+     */
+    protected function meeting_info(instance $instance): array {
+        return bigbluebutton_proxy::get_meeting_info($instance->get_meeting_id(), $instance->get_instance_id());
+    }
+
+    /**
+     * The clock a read's deadline is measured on.
+     *
+     * @return float Seconds.
+     */
+    protected function clock(): float {
+        return microtime(true);
     }
 
     /**

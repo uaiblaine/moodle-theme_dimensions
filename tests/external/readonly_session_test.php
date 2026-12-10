@@ -267,6 +267,9 @@ final class readonly_session_test extends \advanced_testcase {
         $this->setAdminUser();
         $room = $generator->create_module('bigbluebuttonbn', ['course' => $roomcourse->id, 'openingtime' => time() + DAYSECS]);
         $this->setUser(null);
+        // The Guide reads a BigBlueButton room only where BigBlueButton has a server and a secret.
+        set_config('bigbluebuttonbn_server_url', 'https://bbb.example.invalid/bigbluebutton/');
+        set_config('bigbluebuttonbn_shared_secret', 'not-a-real-secret');
         $CFG->enable_read_only_sessions = true;
 
         $calls = self::read_only_calls(

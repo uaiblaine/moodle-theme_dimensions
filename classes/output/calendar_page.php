@@ -638,7 +638,7 @@ class calendar_page implements renderable, templatable {
                 'offered' => page::trails_offered(),
                 'answer' => $this->trails,
                 'trail' => $this->trailid,
-                'program' => page::program_from_request(),
+                'program' => $this->trailid > 0 ? 0 : page::program_from_request(),
                 'mine' => $this->mine,
                 'zoom' => $this->zoom,
                 'icons' => self::fold_icons(),
@@ -760,7 +760,7 @@ class calendar_page implements renderable, templatable {
             $this->trailid,
             $this->mine,
             $this->zoom,
-            page::program_from_request()
+            $this->trailid > 0 ? 0 : page::program_from_request()
         );
         $guideview = $this->view === page::VIEW_GUIDE;
         $guidedefault = page::guide_default_group($this->holder);
@@ -835,8 +835,9 @@ class calendar_page implements renderable, templatable {
     /**
      * The Trilhas view's trails as a list, for the server's layer: each trail with its steps and their dates.
      *
-     * @return array[] ['name', 'url', 'kind' (the kind's label), 'progress' (or null), 'steps' => [['heading', 'name',
-     *   'url', 'when', 'state' (or null)]]]: a step with a heading is a program's set heading, with no name or link.
+     * @return array[] ['name', 'url', 'kind' (the kind's label), 'progress' (or null), 'truncated' (a program with
+     *   steps past its cap), 'steps' => [['heading', 'name', 'url', 'when', 'state' (or null)]]]: a step with a heading
+     *   is a program's set heading, with no name or link.
      */
     private function trail_list(): array {
         $format = get_string('strftimedateshort', 'langconfig');
@@ -867,15 +868,17 @@ class calendar_page implements renderable, templatable {
                 ];
             }
             $program = $trail['kind'] === trails::PROGRAM;
+            $progressstring = $program ? 'calendar_programprogress' : 'calendar_trailprogress';
             $list[] = [
                 'name' => $trail['name'],
                 'url' => $trail['url'],
                 'kind' => get_string($program ? 'calendar_kindprogram' : 'calendar_trail', 'theme_dimensions'),
-                'progress' => $trail['enrolled'] ? get_string('calendar_trailprogress', 'theme_dimensions', (object) [
+                'progress' => $trail['enrolled'] ? get_string($progressstring, 'theme_dimensions', (object) [
                     'done' => $trail['done'],
                     'count' => count($trail['steps']),
                 ]) : null,
                 'steps' => $steps,
+                'truncated' => !empty($trail['stepstruncated']),
             ];
         }
         return $list;

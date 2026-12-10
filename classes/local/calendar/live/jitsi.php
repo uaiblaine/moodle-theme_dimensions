@@ -24,6 +24,7 @@
 
 namespace theme_dimensions\local\calendar\live;
 
+use theme_dimensions\local\calendar\live;
 use theme_dimensions\local\calendar\rooms;
 
 /**
@@ -43,9 +44,6 @@ use theme_dimensions\local\calendar\rooms;
 final class jitsi implements provider {
     /** @var int A heartbeat newer than this many seconds is a browser present ({@see \mod_jitsi\local\presence::count()}). */
     public const FRESH = 90;
-
-    /** @var int The occupied rooms with no schedule read for the whole site, at most. */
-    public const UNSCHEDULED_READ = 500;
 
     /**
      * The kind of evidence.
@@ -134,7 +132,8 @@ final class jitsi implements provider {
     }
 
     /**
-     * The rooms of the whole site with no opening and no closing that a browser is present in, in one statement.
+     * The rooms of the whole site with no opening and no closing that a browser is present in, in one statement: no
+     * more than {@see live::UNSCHEDULED_SCAN}, the rows the live service judges, so none is read that nobody judges.
      *
      * @param int $now The instant.
      * @return array Rows ['instance' => int, 'course' => int, 'count' => int, 'since' => int], earliest first.
@@ -154,7 +153,7 @@ final class jitsi implements provider {
            ORDER BY MIN(p.timecreated), j.id",
             ['threshold' => $now - self::FRESH],
             0,
-            self::UNSCHEDULED_READ
+            live::UNSCHEDULED_SCAN
         );
         $found = [];
         foreach ($rows as $row) {

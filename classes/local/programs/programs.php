@@ -109,6 +109,7 @@ final class programs {
         return class_exists($class)
             && enrol_is_enabled('muprog')
             && \tool_mulib\local\mulib::is_muprog_active()
+            && $DB->get_manager()->table_exists('tool_muprog_program')
             && $DB->get_manager()->field_exists('tool_muprog_program', $column);
     }
 
@@ -146,6 +147,9 @@ final class programs {
         if ($scope->viewerid !== (int) $USER->id) {
             return $none;
         }
+        if (scope::loginas_course() > 0) {
+            return $none;
+        }
         if (!self::offered()) {
             return $none;
         }
@@ -179,6 +183,10 @@ final class programs {
             $allocation = $allocations[$programid];
             $first = (int) $allocation->timestart;
             $last = (int) ($allocation->timecompleted ?: $allocation->timeend);
+            // A completion or an end set before the start (muprog checks neither) is a period that starts there.
+            if ($last > 0 && $last < $first) {
+                $first = $last;
+            }
             if (
                 ($only === null || $only === $programid)
                 && $first <= $window->tend && (!$last || $last >= $window->tstart)
@@ -629,6 +637,9 @@ final class programs {
         $start = (int) $allocation->timestart;
         $end = (int) $allocation->timeend;
         $started = $start <= $now;
+        // A program completed by hand has no completion row of its own: the allocation's flag says it, as it does for
+        // {@see states::program()}.
+        $programdone = (bool) $allocation->timecompleted;
         $closed = $end && $end < $now;
         $overdue = states::program($allocation, $now) === 'overdue';
         $locks = programlock::locked_in(
@@ -655,7 +666,7 @@ final class programs {
             $courseid = $leaf['courseid'];
             $when = $completions[$id] ?? 0;
             $done = $effective($id);
-            $notrequired = (bool) array_filter($leaf['ancestors'], $effective);
+            $notrequired = $programdone || (bool) array_filter($leaf['ancestors'], $effective);
             $previous = $leaf['previtemid'];
             // A course step is locked while muprog keeps its enrolment suspended. A step without a course has no
             // enrolment, so it is read by the rule that releases one ({@see \tool_muprog\local\allocation::fix_user_enrolments()}):

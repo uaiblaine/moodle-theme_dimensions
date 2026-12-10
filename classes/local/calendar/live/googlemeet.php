@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local\calendar\live;
 
+use theme_dimensions\local\calendar\rooms;
+
 /**
  * Google Meet says nothing of a running conference here: its evidence is who entered the room through the activity,
  * the `\mod_googlemeet\event\room_entered` rows of the standard log store (owner, 2026-12-08: live when somebody entered
@@ -36,6 +38,10 @@ namespace theme_dimensions\local\calendar\live;
  *   nobody entered since the session's start less EARLY (nobody pressed "Join" for this session at all); null between
  *   the two, when people entered earlier in the session and nobody lately: they may still be in the call.
  * - The count is the distinct people who entered in that recent window.
+ * - No entry older than rooms::SESSION_MAX + EARLY is read, whatever the session's start, so a read is bounded by the
+ *   log's recent rows. In a session longer than SESSION_MAX, people who entered only before that floor read as nobody
+ *   entered (idle); such a session raises no alert ({@see \theme_dimensions\local\calendar\live::alerts()} skips a
+ *   span longer than SESSION_MAX), so the floor costs the state shown, never a false alert.
  *
  * With the standard log store off, or its table missing, nothing is known.
  *
@@ -133,7 +139,8 @@ final class googlemeet implements provider {
     }
 
     /**
-     * Who entered each room since its session's early window, in one statement over the standard log.
+     * Who entered each room since its session's early window (floored, see the class), in one statement over the
+     * standard log, by the activities' contexts (the log's indexed column) as well as their ids.
      *
      * @param array $requests Key => request.
      * @param int $now The instant.
@@ -146,11 +153,16 @@ final class googlemeet implements provider {
             return [];
         }
         $from = [];
+        $contexts = [];
+        $floor = $now - rooms::SESSION_MAX - self::EARLY;
         foreach ($requests as $key => $request) {
-            $from[(int) $request['cm']->id] = (int) $request['start'] - self::EARLY;
+            $cmid = (int) $request['cm']->id;
+            $from[$cmid] = max((int) $request['start'] - self::EARLY, $floor);
+            $contexts[] = (int) $request['cm']->context->id;
         }
         [$insql, $params] = $DB->get_in_or_equal(array_keys($from), SQL_PARAMS_NAMED, 'meetcm');
-        $params += [
+        [$ctxsql, $ctxparams] = $DB->get_in_or_equal(array_values(array_unique($contexts)), SQL_PARAMS_NAMED, 'meetctx');
+        $params += $ctxparams + [
             'eventname' => self::EVENT,
             'contextlevel' => CONTEXT_MODULE,
             'from' => min($from),
@@ -158,8 +170,8 @@ final class googlemeet implements provider {
         $rows = $DB->get_recordset_sql(
             "SELECT contextinstanceid, userid, MAX(timecreated) AS lastentry
                FROM {logstore_standard_log}
-              WHERE eventname = :eventname AND contextlevel = :contextlevel AND contextinstanceid {$insql}
-                    AND timecreated >= :from
+              WHERE contextid {$ctxsql} AND eventname = :eventname AND contextlevel = :contextlevel
+                    AND contextinstanceid {$insql} AND timecreated >= :from
            GROUP BY contextinstanceid, userid",
             $params
         );

@@ -29,6 +29,7 @@ use theme_dimensions\local\programfixture;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\programs\programshapes;
 use theme_dimensions\local\trail\trail;
+use theme_dimensions\output\calendar_page;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -247,5 +248,102 @@ final class page_programs_test extends \advanced_testcase {
         $html = $PAGE->get_renderer('core')->render_from_template('theme_dimensions/calendar_page', $context);
         $this->assertStringContainsString(get_string('calendar_kindprogram', 'theme_dimensions'), $html);
         $this->assertStringContainsString('dim-cal__agendagroup', $html);
+    }
+
+    /**
+     * A calendar_page for the Trails view over the program's answer, as the page builds it, with the trail the caller
+     * injects and the rows' edits the caller makes.
+     *
+     * @param \stdClass $user The viewer.
+     * @param int $trailid The trail the page is built for.
+     * @param bool $truncate Whether the program's row says its steps passed the cap.
+     * @return calendar_page
+     */
+    private function trails_page(\stdClass $user, int $trailid, bool $truncate): calendar_page {
+        $this->as_viewer($user);
+        $month = '2027-03';
+        $window = trails::month_window($month, trails::OPENING);
+        $trails = trails::answer($window, scope::for_viewer(), 0, false, time());
+        foreach ($trails['trails'] as $index => $row) {
+            $trails['trails'][$index]['stepstruncated'] = $truncate;
+        }
+        [$from, $to] = page::grid($month, 0);
+        $grid = window::from_iso($from, $to);
+        $state = new state();
+        return new calendar_page(
+            $month,
+            '2027-03-10',
+            0,
+            \core_date::get_user_timezone(),
+            $grid,
+            range::answer($grid, scope::for_viewer(), $state->on(), $state->filters()),
+            $state,
+            [],
+            '',
+            false,
+            page::VIEW_TRAIL,
+            '',
+            $trails,
+            $trailid
+        );
+    }
+
+    /**
+     * An injected trail wins over the address's program in the page's props and in the toolbar's links, and a program
+     * row's list reads the program's progress sentence.
+     *
+     * @return void
+     */
+    public function test_an_injected_trail_drops_the_address_program_and_a_program_reads_its_own_progress(): void {
+        global $PAGE;
+
+        $user = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Formacao', [['attendance' => 'Abertura'], ['attendance' => 'Fim']]);
+        $this->allocate($program, $user, ['timestart' => make_timestamp(2027, 3, 2, 12)]);
+        $_GET = [page::PARAM_PROGRAM => (string) $program->id];
+        $PAGE = new \moodle_page();
+        $renderer = $PAGE->get_renderer('core');
+
+        $control = $this->trails_page($user, 0, false);
+        $this->assertSame((int) $program->id, $control->props()['trails']['program'], 'The control: no trail injected.');
+        $this->assertStringContainsString('program=' . $program->id, $control->export_for_template($renderer)['nexturl']);
+
+        $injected = $this->trails_page($user, 7, false);
+        $this->assertSame(0, $injected->props()['trails']['program']);
+        $this->assertStringNotContainsString('program=', $injected->export_for_template($renderer)['nexturl']);
+
+        $list = $control->export_for_template($renderer)['trails'];
+        $this->assertSame(['Formacao'], array_column($list, 'name'));
+        $this->assertSame(
+            get_string('calendar_programprogress', 'theme_dimensions', (object) ['done' => 0, 'count' => 2]),
+            $list[0]['progress']
+        );
+    }
+
+    /**
+     * The list for a reader without JavaScript ends a program whose steps passed the cap with the link to its page,
+     * as the Trails view does, and ends no other.
+     *
+     * @return void
+     */
+    public function test_the_list_links_a_program_whose_steps_were_cut(): void {
+        global $PAGE;
+
+        $user = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Formacao', [['attendance' => 'Abertura']]);
+        $this->allocate($program, $user, ['timestart' => make_timestamp(2027, 3, 2, 12)]);
+        $PAGE = new \moodle_page();
+        $renderer = $PAGE->get_renderer('core');
+        $link = get_string('calendar_programtruncated', 'theme_dimensions');
+
+        $whole = $this->trails_page($user, 0, false)->export_for_template($renderer);
+        $this->assertFalse($whole['trails'][0]['truncated']);
+        $this->assertStringNotContainsString($link, $renderer->render_from_template('theme_dimensions/calendar_page', $whole));
+
+        $cut = $this->trails_page($user, 0, true)->export_for_template($renderer);
+        $this->assertTrue($cut['trails'][0]['truncated']);
+        $html = $renderer->render_from_template('theme_dimensions/calendar_page', $cut);
+        $this->assertStringContainsString($link, $html);
+        $this->assertStringContainsString('href="' . $cut['trails'][0]['url'] . '"', $html);
     }
 }

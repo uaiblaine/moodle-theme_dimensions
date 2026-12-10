@@ -1,2 +1,2 @@
-# Every miss of the lookup reads as the one refusal: without it a missing module answers core's own message.
-s/(catch \(\\moodle_exception \$e\) \{\n(?:\s*\/\/[^\n]*\n)*\s*)throw new refusal\(\);/$1throw \$e;/;
+# Every miss of the lookup reads as the one refusal: without it a module that is no room answers core's own message.
+s/if \(!\$module \|\| !rooms::readable\(\(string\) \$module->name\)\) \{\n            throw new refusal\(\);/if (!\$module) {\n            throw new refusal();\n        }\n        if (!rooms::readable((string) \$module->name)) {\n            throw new \\moodle_exception('invalidcoursemodule');/;

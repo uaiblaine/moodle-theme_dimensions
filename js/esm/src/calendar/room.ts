@@ -48,7 +48,7 @@ export const roomOf = (item: Item): Promise<Room | null> => {
     let known = cache.get(cmid);
     if (known === undefined) {
         known = fetchOne<Room>({methodname: ROOM_METHOD, args: {cmid: cmid}})
-            .then((answer) => answer || null)
+            .then((answer) => (answer ? {...answer, contacts: Array.isArray(answer.contacts) ? answer.contacts : []} : null))
             .catch(() => null);
         cache.set(cmid, known);
     }

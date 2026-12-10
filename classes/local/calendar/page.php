@@ -726,11 +726,13 @@ final class page {
                 $params[self::PARAM_ZOOM] = self::zoom_from_request();
             }
         }
-        // As written too: the Guide's view, its grouping and its zoom, each only when it is one the page knows.
+        // As written too: the Guide's view, its grouping and its zoom, each only when it is one the page knows. A holder's
+        // grouping is judged by name alone: a visitor sent to log in holds nothing yet, and group_from_request() asks who
+        // may read it once the page behind the route is reached.
         if (self::scalar_param(self::PARAM_VIEW) === self::VIEW_GUIDE) {
             $params[self::PARAM_VIEW] = self::VIEW_GUIDE;
-            $group = self::group_from_request();
-            if ($group !== '') {
+            $group = self::scalar_param(self::PARAM_GROUP);
+            if (in_array($group, self::GROUPS, true)) {
                 $params[self::PARAM_GROUP] = $group;
             }
             if (self::guide_zoom_from_request() !== '') {

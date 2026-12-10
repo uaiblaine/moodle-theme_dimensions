@@ -41,7 +41,7 @@ namespace theme_dimensions\local\calendar;
  *
  * What is shared is the providers' facts alone, in the `livestatus` application cache (shared by every node: Redis on a
  * cluster), keyed by provider, instance and group, each stamped with the instant it was read; an entry is fresh for
- * {@see FRESH} seconds by that stamp, so any number of viewers on any node cost one read per meeting per minute. The
+ * {@see FRESH} seconds by that stamp, so any number of viewers on any node cost one read per meeting per FRESH seconds. The
  * schedule a fact is judged against is read from the server's own data ({@see live\provider::spans()}): the client
  * posts course module ids, never a span.
  *
@@ -53,8 +53,12 @@ final class live {
     /** @var int The course modules one request asks about, at most: one more is refused before anything is read. */
     public const MAX = 50;
 
-    /** @var int Seconds a provider's fact stays fresh in the shared cache, by its own stamp. */
-    public const FRESH = 60;
+    /**
+     * @var int Seconds a provider's fact stays fresh in the shared cache, by its own stamp: longer than the Guide's poll
+     * (POLL_MS in js/esm/src/calendar/live.ts), so a key read at one poll is still fresh at the next and the keys a
+     * {@see REMOTE_BUDGET} left over are read then.
+     */
+    public const FRESH = 90;
 
     /** @var int Seconds after a session's start before nothing running is an alert. */
     public const ALERT_AFTER = 600;
@@ -75,7 +79,7 @@ final class live {
      * @var int[] Module name => the keys one request reads from a provider that costs a network call per key. One
      * BigBlueButton room in group mode has up to 21 keys and a request asks about up to {@see MAX} rooms, so unbounded
      * a cold request could make 1,050 calls; 20 keeps one request to one room's worth (a server answers in tens of
-     * milliseconds) and a page of rooms warms across a few polls of a minute each.
+     * milliseconds) and a page of rooms warms across a few of the Guide's polls.
      */
     public const REMOTE_BUDGET = ['bigbluebuttonbn' => 20];
 
@@ -182,8 +186,10 @@ final class live {
         $spans = [];
         $requests = [];
         $keysof = [];
+        $providers = [];
         foreach ($bymodule as $modname => $modcms) {
             $provider = self::provider($modname);
+            $providers[$modname] = $provider;
             $spans += $provider->spans($modcms, $now);
             foreach ($modcms as $cmid => $cm) {
                 $keys = isset($spans[$cmid]) ? $provider->keys($cm) : null;
@@ -196,7 +202,7 @@ final class live {
                 }
             }
         }
-        $facts = self::facts($requests, $now);
+        $facts = self::facts($requests, $providers, $now);
 
         $items = [];
         foreach ($cms as $cmid => $cm) {
@@ -219,46 +225,57 @@ final class live {
 
     /**
      * The facts of some keys, from the shared cache when fresh, else read from their provider in one batch per provider
-     * and stored with the instant they were read. A key the provider gave no fact for is stored as no evidence, so a
-     * provider that cannot answer is not asked again within the minute either.
+     * and stored with the instant the read ended. A key the provider gave no fact for is stored as no evidence, so a
+     * provider that cannot answer is not asked again within FRESH seconds either.
      *
      * A miss is read under a core lock of its own key ({@see LOCK_TYPE}), the cache read again once it is held, so many
      * viewers on any node with the same cold key cost one provider read, not one each; a key whose lock is not obtained
-     * in time is no evidence for this request and is not read. A provider that costs a network call per key
-     * ({@see REMOTE_BUDGET}) is read for at most that many keys per request: the rest are no evidence now and, being
-     * stored nowhere, are read by the next request, so one cold request never fans out to hundreds of calls.
+     * in time is no evidence for this request and is not read, and one found fresh once locked is answered and its lock
+     * released at once. The locks are taken in one order, the keys sorted, whatever order the course modules were asked
+     * in. A provider that costs a network call per key ({@see REMOTE_BUDGET}) is read for at most that many keys per
+     * request, the keys never read before the expired ones: the rest are no evidence now and, being stored nowhere, are
+     * read by the next request, so one cold request never fans out to hundreds of calls and no key waits forever behind
+     * keys that expire at every poll.
      *
      * @param array $requests Module => [key => request].
+     * @param live\provider[] $providers Module => its adapter.
      * @param int $now The instant.
      * @return array Key => fact.
      */
-    private static function facts(array $requests, int $now): array {
+    private static function facts(array $requests, array $providers, int $now): array {
         $cache = \cache::make('theme_dimensions', 'livestatus');
         $factory = \core\lock\lock_config::get_lock_factory(self::LOCK_TYPE);
         $facts = [];
         foreach ($requests as $modname => $keyed) {
-            $missing = [];
+            $unread = [];
+            $expired = [];
             foreach ($cache->get_many(array_keys($keyed)) as $key => $stored) {
                 $fact = self::fresh($stored, $now);
-                if ($fact === null) {
-                    $missing[$key] = $keyed[$key];
-                } else {
+                if ($fact !== null) {
                     $facts[$key] = $fact;
+                } else if ($stored === false) {
+                    $unread[$key] = $keyed[$key];
+                } else {
+                    $expired[$key] = $keyed[$key];
                 }
             }
+            $missing = $unread + $expired;
             if (!$missing) {
                 continue;
             }
+            $budget = self::REMOTE_BUDGET[$modname] ?? null;
+            if ($budget !== null) {
+                foreach (array_slice($missing, $budget, null, true) as $key => $request) {
+                    $facts[$key] = self::clean(null);
+                }
+                $missing = array_slice($missing, 0, $budget, true);
+            }
+            ksort($missing, SORT_STRING);
             $locks = [];
             try {
                 $toread = [];
-                $budget = self::REMOTE_BUDGET[$modname] ?? null;
                 $timeout = self::LOCK_WAIT;
                 foreach ($missing as $key => $request) {
-                    if ($budget !== null && count($toread) >= $budget) {
-                        $facts[$key] = self::clean(null);
-                        continue;
-                    }
                     $lock = $factory->get_lock((string) $key, $timeout);
                     if (!$lock) {
                         // Somebody else is reading it, or the lock store is down: no evidence, and no waiting again.
@@ -266,21 +283,26 @@ final class live {
                         $facts[$key] = self::clean(null);
                         continue;
                     }
-                    $locks[] = $lock;
+                    // Held from the grant, so the finally releases it whatever throws next.
+                    $locks[$key] = $lock;
                     $fact = self::fresh($cache->get($key), $now);
                     if ($fact !== null) {
+                        unset($locks[$key]);
+                        $lock->release();
                         $facts[$key] = $fact;
                         continue;
                     }
                     $toread[$key] = $request;
                 }
                 if ($toread) {
-                    $read = self::provider($modname)->read($toread, $now);
+                    $before = time();
+                    $read = $providers[$modname]->read($toread, $now);
+                    $at = $now + max(0, time() - $before);
                     $store = [];
                     foreach (array_keys($toread) as $key) {
                         $fact = self::clean($read[$key] ?? null);
                         $facts[$key] = $fact;
-                        $store[$key] = $fact + ['at' => $now];
+                        $store[$key] = $fact + ['at' => $at];
                     }
                     $cache->set_many($store);
                 }
@@ -413,7 +435,8 @@ final class live {
 
     /**
      * The occupied Jitsi rooms with no schedule the viewer may see: the site's list of facts (shared, fresh for FRESH
-     * seconds by its stamp), each row judged for this viewer by the scope and cm_info::uservisible.
+     * seconds by its stamp, read under one lock with the cache read again once it is held), each row judged for this
+     * viewer by the scope and cm_info::uservisible.
      *
      * @param scope $scope The scope.
      * @param int $now The instant.
@@ -426,13 +449,23 @@ final class live {
             return [];
         }
         $cache = \cache::make('theme_dimensions', 'livestatus');
-        $stored = $cache->get(self::UNSCHEDULED_KEY);
-        $age = is_array($stored) && isset($stored['at']) && is_int($stored['at']) ? $now - $stored['at'] : null;
-        if ($age !== null && $age < self::FRESH && $age > -self::FRESH && is_array($stored['rows'] ?? null)) {
-            $rows = $stored['rows'];
-        } else {
-            $rows = $provider->unscheduled($now);
-            $cache->set(self::UNSCHEDULED_KEY, ['rows' => $rows, 'at' => $now]);
+        $rows = self::unscheduled_rows($cache->get(self::UNSCHEDULED_KEY), $now);
+        if ($rows === null) {
+            // One site-wide read under one lock, as facts() reads a key: a lock not obtained in time is no evidence.
+            $lock = \core\lock\lock_config::get_lock_factory(self::LOCK_TYPE)->get_lock(self::UNSCHEDULED_KEY, self::LOCK_WAIT);
+            if (!$lock) {
+                return [];
+            }
+            try {
+                $rows = self::unscheduled_rows($cache->get(self::UNSCHEDULED_KEY), $now);
+                if ($rows === null) {
+                    $before = time();
+                    $rows = $provider->unscheduled($now);
+                    $cache->set(self::UNSCHEDULED_KEY, ['rows' => $rows, 'at' => $now + max(0, time() - $before)]);
+                }
+            } finally {
+                $lock->release();
+            }
         }
 
         // Rows are grouped by course so that each course is decided once and its modinfo built once; the scan is cut at
@@ -467,6 +500,21 @@ final class live {
             }
         }
         return $found;
+    }
+
+    /**
+     * The stored rows of the unscheduled rooms while they are fresh by their own stamp, else null.
+     *
+     * @param mixed $stored What the cache held.
+     * @param int $now The instant.
+     * @return array|null The rows.
+     */
+    private static function unscheduled_rows($stored, int $now): ?array {
+        if (!is_array($stored) || !isset($stored['at']) || !is_int($stored['at']) || !is_array($stored['rows'] ?? null)) {
+            return null;
+        }
+        $age = $now - $stored['at'];
+        return $age < self::FRESH && $age > -self::FRESH ? $stored['rows'] : null;
     }
 
     /**
