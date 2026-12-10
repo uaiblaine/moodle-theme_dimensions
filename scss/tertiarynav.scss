@@ -1,0 +1,234 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// ============================================================================
+// The tertiary navigation selector: a field naming its section above its page
+// ============================================================================
+// core/tertiary_navigation_selector draws core/select_menu's toggle as a bare bold title followed by a 9 px Font
+// Awesome caret: it reads as a heading, not as a choice, and while the icon font is missing the caret is a
+// missing-glyph box. Here the toggle is a field (the Design System's control line at radius md): the section's name
+// small above the page in force, and a chevron at the end drawn by two borders, so no icon font is needed. The
+// section's name is the custom property classes/local/tertiarylabel.php prints in the head; a page without one
+// draws the field with the page alone. The open list is the Design System's menu (components/menu.md), its
+// current page marked as the nav pill's is (600 and the dot at its end) instead of core's solid row and its
+// Font Awesome tick. Concatenated into the theme's main SCSS after core's, so a selector of equal weight wins.
+
+nav.tertiary-navigation-selector {
+    --dim-tn-surface: var(--dimensions-surface, var(--bs-body-bg, #fff));
+    --dim-tn-line: var(--dimensions-line, var(--bs-border-color, #dee2e6));
+    --dim-tn-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
+    --dim-tn-ink: var(--dimensions-ink, var(--bs-body-color, #1d2125));
+    --dim-tn-ink-muted: var(--dimensions-ink-muted, var(--bs-secondary-color, rgba(29, 33, 37, .75)));
+    --dim-tn-hover: var(--dimensions-hover, var(--bs-tertiary-bg, #f8f9fa));
+    --dim-tn-pressed: var(--dimensions-pressed, var(--bs-secondary-bg, #e9ecef));
+    --dim-tn-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, #0f6cbf));
+    --dim-tn-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #062b4c));
+    --dim-tn-brand-tint: var(--dimensions-brand-tint, var(--bs-primary-bg-subtle, #cfe2f2));
+    --dim-tn-brand-edge: var(--dimensions-brand-edge, var(--bs-primary-border-subtle, #9fc4e5));
+    --dim-tn-ring: var(--dimensions-focus-ring, var(--dim-ds-focus-ring, #4456ff));
+    --dim-tn-ring-width: var(--dimensions-focus-width, 3px);
+    --dim-tn-radius-xs: var(--dimensions-radius-xs, 4px);
+    --dim-tn-radius-md: var(--dimensions-radius-md, 8px);
+    --dim-tn-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(7, 0, 147, .10));
+    --dim-tn-fast: var(--dimensions-motion-fast, 150ms);
+    --dim-tn-base: var(--dimensions-motion-base, 250ms);
+    --dim-tn-ease: var(--dimensions-motion-ease, cubic-bezier(0.4, 0, 0.2, 1));
+    max-width: 100%;
+
+    // An inline label (core's d-flex variant of the toggle) already draws its own label above the value: left alone.
+    > .select-menu > .dropdown-toggle:not(.d-flex) {
+        display: inline-grid;
+        grid-template-columns: minmax(0, auto) auto;
+        grid-template-areas:
+            "label chevron"
+            "page chevron";
+        align-items: center;
+        column-gap: 0.75rem;
+        max-width: 100%;
+        min-height: 2.75rem;
+        padding: 0.375rem 0.75rem;
+        border: 1px solid var(--dim-tn-control-line);
+        border-radius: var(--dim-tn-radius-md);
+        background-color: var(--dim-tn-surface);
+        color: var(--dim-tn-ink);
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.2;
+        text-align: start;
+        white-space: normal;
+
+        // The section's name: unset, the declaration is invalid at computed-value time, the pseudo-element is not
+        // generated and the page's name takes the first row. Its alternative text is empty, so a screen reader is
+        // read the combobox's own label and value only.
+        &::before {
+            grid-area: label;
+            content: var(--dim-tertiary-label) / "";
+            color: var(--dim-tn-ink-muted);
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        // The chevron, over core's Font Awesome caret: its glyph, font and box are all put back.
+        &::after {
+            grid-area: chevron;
+            display: block;
+            width: 0.5rem;
+            height: 0.5rem;
+            margin: 0 0.25rem 0.25rem 0;
+            border-style: solid;
+            border-width: 0 2px 2px 0;
+            border-color: currentcolor;
+            color: var(--dim-tn-ink-muted);
+            content: "";
+            font: inherit;
+            vertical-align: middle;
+            transform: rotate(45deg);
+        }
+
+        &:hover {
+            background-color: var(--dim-tn-hover);
+            color: var(--dim-tn-brand-ink);
+        }
+
+        &:hover::after,
+        &[aria-expanded="true"]::after,
+        &[aria-expanded="true"]::before {
+            color: var(--dim-tn-brand-ink);
+        }
+
+        &[aria-expanded="true"] {
+            border-color: var(--dim-tn-brand-edge);
+            background-color: var(--dim-tn-brand-tint);
+            color: var(--dim-tn-brand-ink);
+        }
+
+        &[aria-expanded="true"]::after {
+            margin: 0.25rem 0.25rem 0 0;
+            transform: rotate(225deg);
+        }
+
+        // Core's .btn rings a focus with a box-shadow, a pointer's included; the keyboard keeps the theme's ring.
+        &:focus {
+            box-shadow: none;
+        }
+
+        &:focus-visible {
+            outline: var(--dim-tn-ring-width) solid var(--dim-tn-ring);
+            outline-offset: 2px;
+        }
+    }
+
+    > .select-menu > .dropdown-menu {
+        --bs-dropdown-spacer: 0.375rem;
+        --bs-dropdown-padding-x: 0.25rem;
+        --bs-dropdown-padding-y: 0.25rem;
+        --bs-dropdown-bg: var(--dim-tn-surface);
+        --bs-dropdown-color: var(--dim-tn-ink);
+        --bs-dropdown-border-color: var(--dim-tn-line);
+        --bs-dropdown-border-radius: var(--dim-tn-radius-md);
+        --bs-dropdown-divider-bg: var(--dim-tn-line);
+        --bs-dropdown-link-color: var(--dim-tn-ink);
+        --bs-dropdown-link-hover-color: var(--dim-tn-brand-ink);
+        --bs-dropdown-link-hover-bg: var(--dim-tn-hover);
+        --bs-dropdown-link-active-color: var(--dim-tn-brand-ink);
+        --bs-dropdown-link-active-bg: var(--dim-tn-pressed);
+        --bs-dropdown-item-padding-x: 0.5rem;
+        --bs-dropdown-item-padding-y: 0.25rem;
+        min-width: 13.75rem;
+        max-width: 24rem;
+        box-shadow: var(--dim-tn-elevation-md);
+        font-size: 0.875rem;
+
+        ul[role="group"] {
+            padding: 0;
+        }
+
+        // A group's heading: core/select_menu prints it as the group's first item.
+        ul[role="group"] > li[role="presentation"] {
+            padding: 0.375rem 0.5rem 0.125rem;
+            color: var(--dim-tn-ink-muted);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 2rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: var(--dim-tn-radius-xs);
+        }
+
+        // The page in force: 600 and the nav pill's dot at the end, in place of core's Font Awesome tick before it.
+        .dropdown-item[aria-selected="true"] {
+            font-weight: 600;
+
+            &::before {
+                content: none;
+            }
+
+            &::after {
+                flex: none;
+                width: 0.25rem;
+                height: 0.25rem;
+                margin-inline-start: auto;
+                border-radius: 50%;
+                background-color: var(--dim-tn-brand-fill);
+                content: "";
+            }
+        }
+
+        // The items touch each other, so the ring is drawn inwards.
+        .dropdown-item:focus-visible {
+            outline: var(--dim-tn-ring-width) solid var(--dim-tn-ring);
+            outline-offset: -2px;
+        }
+    }
+
+    @media (forced-colors: active) {
+        > .select-menu > .dropdown-menu .dropdown-item[aria-selected="true"]::after {
+            background-color: Highlight;
+            forced-color-adjust: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        > .select-menu > .dropdown-toggle:not(.d-flex) {
+            transition:
+                background-color var(--dim-tn-base) var(--dim-tn-ease),
+                border-color var(--dim-tn-base) var(--dim-tn-ease),
+                color var(--dim-tn-base) var(--dim-tn-ease);
+
+            &::after {
+                transition: transform var(--dim-tn-base) var(--dim-tn-ease);
+            }
+
+            &:hover {
+                transition-duration: var(--dim-tn-fast);
+            }
+        }
+
+        > .select-menu > .dropdown-menu .dropdown-item {
+            transition:
+                background-color var(--dim-tn-base) var(--dim-tn-ease),
+                color var(--dim-tn-base) var(--dim-tn-ease);
+
+            &:hover {
+                transition-duration: var(--dim-tn-fast);
+            }
+        }
+    }
+}

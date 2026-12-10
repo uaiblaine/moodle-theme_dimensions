@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The tertiary navigation selector reads as a field** (2026100693; tier 2: PHP and SCSS, no SQL; 693 because main
+  holds 692). Core draws the page selector of a section (for example "Enrolled users" on the participants page) as a
+  bold title followed by a 9 px Font Awesome caret, which read as a heading rather than a choice, and as an empty box
+  whenever the icon font had not loaded. It is now a field with the control line at radius md: the section's name
+  small above the page in force ("Participants" over "Enrolled users"), and a chevron drawn by the stylesheet, so no
+  icon font is needed. Hover takes the family's hover ground, the open field the brand's tint with the chevron turned,
+  and the keyboard the 3 px ring. The open list is the Design System's menu, its current page in 600 with the nav pill's
+  dot instead of core's solid row and tick. The section's name is the secondary navigation's current item, printed in
+  the head as the custom property `--dim-tertiary-label` (`local\tertiarylabel`) only on the layouts that draw that
+  navigation; a page without it shows the field with the page alone. Five mutation gates, `tertiarylabel_*`.
+
 - **A category's colours are saved as they are picked** (2026100692; tier 1: JavaScript and SCSS, no server change;
   692 because the round R7 branch holds 691). On the category appearance editor, with "Use colours of its own for
   this category" unticked, the two colour fields are disabled and a disabled field is not submitted, yet the colour swatch
