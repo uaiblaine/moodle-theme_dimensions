@@ -1,2 +1,2 @@
 # A set's delayed completion folds it before its time.
-s/'completed' => self::in_effect\(\$completions, \(int\) \$group\['id'\], \$now\),/'completed' => isset(\$completions[(int) \$group['id']]),/;
+s/static fn\(int \$setid\): bool => self::in_effect\(\$completions, \$setid, \$now\)/static fn(int \$setid): bool => isset(\$completions[\$setid])/;

@@ -378,6 +378,38 @@ final class get_guide_room_test extends \advanced_testcase {
     }
 
     /**
+     * The site course hosts no Guide room, whoever asks: a holder of moodle/calendar:manageentries under
+     * calendar_adminseesall, whose calendar list holds the site course and who sees the frontpage room, is refused it as
+     * every other reader is; the same reader is answered for a course room, the control.
+     *
+     * @return void
+     */
+    public function test_a_frontpage_room_is_refused_under_calendar_adminseesall(): void {
+        [$course, $room] = $this->seed();
+        set_config('calendar_adminseesall', 1);
+        $opening = self::at(3, 9);
+        $frontpage = self::getDataGenerator()->create_module(
+            'bigbluebuttonbn',
+            ['course' => SITEID, 'openingtime' => $opening, 'closingtime' => $opening + 5400]
+        );
+        $system = \core\context\system::instance();
+        $roleid = self::getDataGenerator()->create_role();
+        foreach (['moodle/calendar:manageentries', 'mod/bigbluebuttonbn:view', 'moodle/course:view'] as $capability) {
+            assign_capability($capability, CAP_ALLOW, $roleid, $system->id, true);
+        }
+        $seer = self::getDataGenerator()->create_user();
+        role_assign($roleid, $seer->id, $system->id);
+
+        $this->as_viewer($seer);
+        $this->assertArrayHasKey((int) SITEID, scope::for_live()->courses, 'The precondition: core\'s calendar holds it.');
+        $site = get_site();
+        $this->assertTrue(get_fast_modinfo($site)->get_cm((int) $frontpage->cmid)->uservisible, 'The precondition: sees it.');
+        $this->assert_refused($this->call($seer, (int) $frontpage->cmid), 'a frontpage room');
+        $this->assertFalse($this->call($seer, (int) $room->cmid)['error'], 'The control: a course room.');
+        $this->assertArrayHasKey((int) $course->id, scope::for_live()->courses);
+    }
+
+    /**
      * A room whose deletion is in progress (the recycle bin's first step) is refused; the same room, its deletion undone,
      * is answered. Core's modinfo already reads such a module as not visible to the reader, which this test pins: the
      * service's own deletioninprogress filter refuses the same state first.

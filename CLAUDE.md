@@ -2165,8 +2165,9 @@ client stage (P3), a picker of trails only. What holds now:
   `$plugin->dependencies` entry. No user id is a parameter; the allocations come from muprog's
   `allocation::get_my_allocations()` (called, so its archive and tenant rules apply).
 - Course steps pass `population::admitted()` over the root scope; a withheld one leaves no gap, count or name, and the
-  rule of its set is not printed. One thing still shows, by decision: a step that waits on a withheld one says it
-  waits for "the previous step", with no name. Nothing is written and no event is triggered (muprog's program page logs a view and
+  rule of its set is not printed. One thing still shows, by decision: a LOCKED step that waits on a withheld one says
+  it waits for "the previous step", with no name; a step done, open or next says nothing of it. (The learner's program
+  page alone counts its withheld items, by the owner's decision of 2026-12-10: see its section.) Nothing is written and no event is triggered (muprog's program page logs a view and
   may repair enrolments).
 - The lock of a course step is `programlock::locked_in()`: the course locked AND this program's entry locked. It is
   never derived from enrolment rows here.
@@ -2185,8 +2186,15 @@ view event) and the theme only draws.
 
 - **One decision, `local\programs\learnerpage::decide()`, from what muprog recorded on the page**: the page type
   `admin-tool-muprog-my-program`, a logged-in real account, this theme, the page's context being the session user's
-  own user context (muprog sets it from its `userid`), then `programs::page()`; a truncated answer (over
-  `programs::STEPS` items) keeps muprog's page. Never read `userid` from the request.
+  own user context (muprog sets it from its `userid`), the page's URL set and equal to muprog's script
+  (`URL_MATCH_BASE`) and its layout `report`, then `programs::page()`, which answers a course-scoped "log in as"
+  nothing before it reads a program (`scope::loginas_course()`: the guard lives in the readers alone, `page()`,
+  `mine()`, `certificate::of()`, so a decision that drops it cannot widen them); a truncated answer (over `programs::STEPS` items) keeps muprog's page. Never read `userid` from
+  the request. The URL and layout guards are what keep an error page off it: core's `fatal_error()` calls `header()`
+  again with the context and page type kept and the URL reset to `/`, and `redirect()` draws a `redirect` layout.
+- **A course-scoped "log in as" never gets the theme's program pages** (K87): `has_capability()` confines it, but
+  `is_enrolled()` and tool_certificate's own-issue check do not, so the readers (`programs::page()`, `mine()`,
+  `certificate::of()`) refuse it too, beside both decisions; a site-wide "log in as" keeps them.
 - **Armed by its own `before_http_headers` callback** (`local\hook\output\program_page_arm`, default priority, after
   the flavour prime), which resets `output\program_hero` first and adds the body classes `theme_dimensions-landing`
   (the landing page's hero and cards) and `dim-program-page` (`scss/programpage.scss`). The hero is drawn in the
@@ -2199,8 +2207,15 @@ view event) and the theme only draws.
   `offered()` (the page does not depend on the Trails view). `groups()` also carries each set's `type`, `min`,
   `minpoints` and `total`; the calendar's service maps only its four keys.
 - **The certificate is linked only from a `tool_muprog_cert_issue` row of THIS allocation whose
-  `tool_certificate_issues` row is the session user's** (`local\programs\certificate::of()`); tool_certificate is
-  optional and asked by class name.
+  `tool_certificate_issues` row is the session user's and not archived** (`local\programs\certificate::of()`);
+  tool_certificate is optional and asked by class name. muprog's `allocation::reset()` keeps the issue, so the page's
+  primary action is the download only for a completed program or one with no next step (`program_page::primary()`).
+- **What the page does not draw is muprog's** (`program_page::left_to_muprog()`): muprog's tags, its details list
+  (a program field too long for a chip or past the chip cap, any allocation field) and, for a credits step and no
+  withheld item, its progress table (which names every item) are rendered below the page. Withheld course steps are
+  counted in the hero ("N items not shown"), never named. A completion waiting for muprog's completion delay
+  (`pending`) reads "Completes on <date>" and opens the next step on that date; a set inside a completed set is
+  completed; a minpoints set's steps show their points.
 
 **"My programs" (stage B)** is muprog's `my/index.php` for the learner's own list, drawn with the theme's header and
 program cards above muprog's report.
@@ -2209,12 +2224,15 @@ program cards above muprog's report.
   `admin-tool-muprog-my-index`, a real account, this theme, the page's user context the session user's: muprog's report
   sets it from its `userid`), then `programs::mine()`; no card in either list keeps muprog's page. The one value read
   from the request is the theme's `dimprograms`, through `learnerlist::completed()` (exactly `completed`, else the
-  default), and it chooses between two lists of the session user's own programs.
+  default), and it chooses between two lists of the session user's own programs. It is read as core reads it
+  (`$_POST`, then `$_GET`) and only as a string (`learnerlist::requested()`): `optional_param()` throws on an array,
+  and in this hook that throw repeats inside the exception handler's own header.
 - **Armed by the same callback, `program_page_arm`**, which resets both registries and tries the program page first:
   no `db/hooks.php` line of its own. The body class is `dim-myprograms-page`; `full_header()` draws
   `output\myprograms_hero` after the program hero.
 - **"All my programs" is muprog's own heading, taken over once by `core_renderer::heading()`**
-  (`myprograms_hero::claims_heading()`: level 2, exactly muprog's `myprograms` string, the first time), with the id the
+  (`myprograms_hero::claims_heading()`: level 2, exactly muprog's `myprograms` string, the first time, once the page
+  is in its body, so a block's title never takes it), with the id the
   filter line's "All" leads to. If muprog changes its title, its heading stands and "All" leads nowhere: re-read
   `admin/tool/muprog/my/index.php` on every muprog update.
 - **`programs::mine()` is additive beside `page()`**: every allocation of `get_my_allocations()` through the same

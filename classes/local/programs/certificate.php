@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local\programs;
 
+use theme_dimensions\local\calendar\scope;
+
 /**
  * Whether a program comes with a certificate and, for the session user's own allocation, whether it was issued.
  *
@@ -31,7 +33,10 @@ namespace theme_dimensions\local\programs;
  * the issue in `tool_muprog_cert_issue` (allocation, tool_certificate issue). This reads that record and never writes:
  * an issue is linked only when it was recorded for THIS allocation and tool_certificate's issue is the session user's
  * own, so neither another learner's issue in the same program nor a row naming an issue of somebody else is ever
- * linked. Both tool_certificate and muprog's certificate feature are optional and asked for at run time.
+ * linked, nor an issue tool_certificate archived (muprog archives the issue it invalidates). A "log in as" session
+ * confined to a course is answered nothing: tool_certificate lets the session's user view their own issue whatever
+ * course the session is confined to. Both tool_certificate and muprog's certificate feature are optional and asked
+ * for at run time.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -67,8 +72,12 @@ final class certificate {
      * Read from what muprog's cron records ({@see \tool_muprog\local\certificate::cron()}, which issues through
      * {@see \tool_muprog\local\certificate::issue()}): ISSUING lasts until that row exists.
      *
-     * @param \stdClass $allocation The session user's allocation row: id, programid, userid, timecompleted.
-     * @return array|null Null when the program issues no certificate (or the allocation is not the session user's);
+     * An issue is linked only while tool_certificate's view can open it: its template still there, its code not empty.
+     * tool_certificate deletes a template's issues with it and always writes a code, so both are defence in depth.
+     *
+     * @param \stdClass $allocation The session user's allocation row: id, programid, userid, timecompleted, archived.
+     * @return array|null Null when the program issues no certificate (or the allocation is not the session user's or is
+     *      archived, or the session is a "log in as" confined to a course);
      *      otherwise 'state' (one of the class's constants) and 'url' (tool_certificate's view of the issue, only when
      *      issued, else null).
      */
@@ -78,6 +87,12 @@ final class certificate {
         if ((int) $allocation->userid !== (int) $USER->id || !self::available()) {
             return null;
         }
+        if (!empty($allocation->archived)) {
+            return null;
+        }
+        if (scope::loginas_course() > 0) {
+            return null;
+        }
         if (!$DB->record_exists('tool_muprog_cert', ['programid' => (int) $allocation->programid])) {
             return null;
         }
@@ -85,8 +100,10 @@ final class certificate {
             "SELECT ci.id, i.code
                FROM {tool_muprog_cert_issue} ci
                JOIN {tool_certificate_issues} i ON i.id = ci.issueid
+               JOIN {tool_certificate_templates} t ON t.id = i.templateid
               WHERE ci.allocationid = :allocationid AND ci.programid = :programid AND i.userid = :userid
-                    AND i.component = :component
+                    AND i.component = :component AND i.archived = 0
+                    AND i.code IS NOT NULL AND i.code <> ''
            ORDER BY ci.id DESC",
             [
                 'allocationid' => (int) $allocation->id,

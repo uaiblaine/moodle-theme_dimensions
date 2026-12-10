@@ -127,6 +127,34 @@ final class programs_mine_test extends \advanced_testcase {
     }
 
     /**
+     * A card counts the items it does not draw as the program page does (course steps the showcase withholds), so
+     * "2 of 2" is never read as the whole program; the control is the same program with the course visible. Audit
+     * R8-B4 (2).
+     *
+     * @return void
+     */
+    public function test_a_cards_hidden_items_are_the_program_pages_own(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $course = $this->course('Secret course');
+        $program = $this->shaped('Alpha', [['attendance' => 'One'], ['attendance' => 'Two'], ['course' => $course]]);
+        $this->allocate($program, $learner, ['timestart' => time() - DAYSECS]);
+
+        $this->become($learner);
+        $now = time();
+        $card = programs::mine(false, $now)['programs'][0];
+        $this->assertSame([3, 0], [$card['total'], $card['hidden']], 'The control: every item is drawn.');
+
+        $DB->set_field('course', 'visible', 0, ['id' => $course->id]);
+        self::forget();
+        $card = programs::mine(false, $now)['programs'][0];
+        $page = programs::page((int) $program->id, $now);
+        $this->assertSame([2, 1], [$card['total'], $card['hidden']]);
+        $this->assertSame($page['hidden'], $card['hidden']);
+    }
+
+    /**
      * At most {@see programs::CARDS} cards, the counts whole; one fewer program, the control, is not cut.
      *
      * @return void

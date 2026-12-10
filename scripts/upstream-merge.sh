@@ -22,19 +22,39 @@ if [[ "${1:-}" == "--check" ]]; then
     shift
 fi
 stack="${1:-m503}"
+if [[ ! "$stack" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+    echo "not a stack name: $stack" >&2
+    exit 2
+fi
 container="${stack}-webserver-1"
 root="$(cd "$(dirname "$0")/.." && pwd)"
-remote="/tmp/theme_dimensions-upstream"
 local_dir="$(mktemp -d)"
-trap 'rm -rf "$local_dir"' EXIT
+remote=""
+# shellcheck disable=SC2329 # Invoked by the EXIT trap.
+cleanup() {
+    rm -rf -- "$local_dir"
+    if [[ -n "$remote" ]]; then
+        docker exec "$container" rm -rf -- "$remote" || true
+    fi
+}
+trap cleanup EXIT
+remote="$(docker exec "$container" mktemp -d)"
 
-docker exec "$container" rm -rf "$remote"
+# A path the list names must stay inside the checkout: relative, no option-like start, no parent step.
+safe_path() {
+    [[ -n "$1" && "$1" != /* && "$1" != -* && "/$1/" != */../* ]]
+}
+
 docker exec "$container" php /var/www/html/public/theme/dimensions/scripts/upstream.php --export="$remote" \
     > "$local_dir/list"
 docker cp -q "$container:$remote/." "$local_dir/upstream"
 
 todo=0
 while IFS=$'\t' read -r snapshot copy source kind reread; do
+    if ! safe_path "$snapshot" || ! safe_path "$copy" || [[ "$kind" != "copy" && "$kind" != "muprog" ]]; then
+        echo "refusing entry: $snapshot $copy $kind" >&2
+        exit 2
+    fi
     new="$local_dir/upstream/$snapshot"
     old="$root/$snapshot"
     if [[ -f "$old" ]] && cmp -s "$old" "$new"; then
@@ -43,7 +63,8 @@ while IFS=$'\t' read -r snapshot copy source kind reread; do
     if [[ ! -f "$old" ]]; then
         echo "new snapshot: $snapshot (upstream $source) - check that $copy tracks it"
         if [[ "$check" -eq 0 ]]; then
-            cp "$new" "$old"
+            mkdir -p -- "$(dirname -- "$old")"
+            cp -- "$new" "$old"
         fi
         todo=1
         continue
@@ -52,7 +73,7 @@ while IFS=$'\t' read -r snapshot copy source kind reread; do
         echo "tool_muprog changed: $source - re-read $reread"
         diff -u --label "snapshot" --label "today" "$old" "$new" || true
         if [[ "$check" -eq 0 ]]; then
-            cp "$new" "$old"
+            cp -- "$new" "$old"
             echo "  snapshot refreshed: $snapshot (nothing merged: commit it with the theme's change, if any)"
         fi
         todo=1
@@ -78,7 +99,7 @@ while IFS=$'\t' read -r snapshot copy source kind reread; do
         echo "  apply this to the method in $copy by hand"
         todo=1
     fi
-    cp "$new" "$old"
+    cp -- "$new" "$old"
 done < "$local_dir/list"
 
 exit "$todo"

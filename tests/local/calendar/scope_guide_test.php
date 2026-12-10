@@ -778,6 +778,26 @@ final class scope_guide_test extends \advanced_testcase {
     }
 
     /**
+     * The site course is never a Guide course: under calendar_adminseesall core's calendar list of a holder of
+     * moodle/calendar:manageentries with a way in as staff holds it, and the Guide still refuses it, as it does for every
+     * other reader; a course of the same list is answered, the control.
+     *
+     * @return void
+     */
+    public function test_the_site_course_is_never_a_guide_course(): void {
+        [, , $inbeta] = $this->world();
+        set_config('calendar_adminseesall', 1);
+        [$seer] = $this->calendar_manager(true);
+
+        $this->as_viewer($seer);
+        $scope = scope::for_live();
+        $this->assertArrayHasKey((int) SITEID, $scope->courses, 'The precondition: core\'s calendar holds it.');
+        $memo = [];
+        $this->assertNull($scope->guide_course((int) SITEID, $memo), 'The site course.');
+        $this->assertNotNull($scope->guide_course((int) $inbeta->id, $memo), 'The control: a course.');
+    }
+
+    /**
      * With calendar_adminseesall on, a holder of moodle/calendar:manageentries enrolled nowhere and with no way in as
      * staff has every course in core's calendar list, and the Guide answers about none of them, a visible course of a
      * listed category included; the same reader given moodle/course:view, the control, is answered.

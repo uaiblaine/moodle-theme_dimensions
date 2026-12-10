@@ -31,13 +31,15 @@ namespace theme_dimensions\local\programs;
  * muprog's script has decided everything before its header (login, the guest, its report's access, which asks
  * `tool/muprog:viewuserprograms` for another user's list) and printed nothing; the theme only draws. So, as
  * {@see learnerpage} does, this reads what the script recorded on the page, never the request's `userid`: the page
- * type, and the page's context, which muprog's report sets to the user context of the `userid` it was asked for (the
- * session user's when absent). A manager looking at somebody else's programs, an administrator included, keeps
- * muprog's own page; so does a learner the reader draws no card for ({@see programs::mine()}).
+ * type, the address and the layout muprog set (which tell its page from core's error and redirect pages on the same
+ * page object), and the page's context, which muprog's report sets to the user context of the `userid` it was asked
+ * for (the session user's when absent). A manager looking at somebody else's programs, an administrator included,
+ * keeps muprog's own page; so does a learner the reader draws no card for ({@see programs::mine()}), and a "log in
+ * as" session confined to a course, whose programs reach beyond it.
  *
  * The one value taken from the request is the theme's own list choice, {@see PARAM}, read only once the page is
- * decided and through an allowlist ({@see completed()}): it chooses between two lists of the session user's own
- * programs and reaches no query.
+ * decided, as one scalar ({@see requested()}) and through an allowlist ({@see completed()}): it chooses between two
+ * lists of the session user's own programs and reaches no query.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -49,6 +51,12 @@ final class learnerlist {
 
     /** @var string The theme that draws the cards: another theme has neither the header nor the heading. */
     public const THEME = 'dimensions';
+
+    /** @var string The script whose page this is: core keeps the page type when an error page replaces the address. */
+    public const PATH = '/admin/tool/muprog/my/index.php';
+
+    /** @var string The layout muprog's script sets; core's error and redirect pages set their own. */
+    public const LAYOUT = 'report';
 
     /** @var string The theme's own query parameter choosing the list of cards; muprog's report never reads it. */
     public const PARAM = 'dimprograms';
@@ -72,6 +80,12 @@ final class learnerlist {
         if (!isloggedin() || isguestuser()) {
             return null;
         }
+        if (!$page->has_set_url() || !$page->url->compare(new \core\url(self::PATH), URL_MATCH_BASE)) {
+            return null;
+        }
+        if ($page->pagelayout !== self::LAYOUT) {
+            return null;
+        }
         if ($page->theme->name !== self::THEME) {
             return null;
         }
@@ -80,7 +94,19 @@ final class learnerlist {
         if ((int) $context->contextlevel !== CONTEXT_USER || (int) $context->instanceid !== (int) $USER->id) {
             return null;
         }
-        return programs::mine(self::completed(optional_param(self::PARAM, '', PARAM_ALPHA)), $now);
+        return programs::mine(self::completed(self::requested()), $now);
+    }
+
+    /**
+     * The list asked for, as the request carries {@see PARAM}: where core's optional_param() reads it (the posted value
+     * first, then the address's), but only as one scalar. An array, which optional_param() refuses by throwing, reads
+     * as no choice: the header hook runs again inside core's error page, and a throw there breaks that page too.
+     *
+     * @return string PARAM_ALPHA, '' for none.
+     */
+    public static function requested(): string {
+        $raw = $_POST[self::PARAM] ?? $_GET[self::PARAM] ?? '';
+        return is_string($raw) ? clean_param($raw, PARAM_ALPHA) : '';
     }
 
     /**

@@ -353,7 +353,8 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
      *
      * tool_muprog's my/index.php prints its title as a heading right after the header, then its report. With the theme's
      * header and cards armed above it ({@see myprograms_hero}), that one heading ({@see myprograms_hero::claims_heading()})
-     * is "All my programs" with the id the filter line's "All" leads to (D7); every other heading is core's.
+     * is "All my programs" with the id the filter line's "All" leads to (D7); every other heading is core's. Only a
+     * heading printed in the body is asked: a block's heading with the same words is printed while the header is.
      *
      * @param string $text The heading's text.
      * @param int $level The heading's level, 1 to 6.
@@ -363,7 +364,11 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
      */
     public function heading($text, $level = 2, $classes = null, $id = null) {
         $armed = myprograms_hero::current();
-        if ($armed !== null && $armed->claims_heading((string) $text, (int) $level)) {
+        if (
+            $armed !== null
+            && $this->page->state === \moodle_page::STATE_IN_BODY
+            && $armed->claims_heading((string) $text, (int) $level)
+        ) {
             return parent::heading(
                 get_string('myprograms_all', 'theme_dimensions'),
                 2,

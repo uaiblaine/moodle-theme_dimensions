@@ -449,7 +449,10 @@ final class trails {
      * @return string
      */
     private static function reason(array $step): string {
-        return match ($step['reason']) {
+        // What it waits on is complete and its completion takes effect on a date: it opens then, as the program page
+        // says ({@see \theme_dimensions\output\program_page}'s lock sentence).
+        $waiting = in_array($step['reason'], ['step', 'set'], true) && !empty($step['opens']);
+        return match ($waiting ? 'start' : $step['reason']) {
             'start' => get_string('calendar_programreason_start', 'theme_dimensions', userdate(
                 $step['opens'],
                 get_string('strftimedatefullshort', 'langconfig')

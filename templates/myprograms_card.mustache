@@ -21,7 +21,10 @@
     (moodle-dev/docs/course-card/CONTRACT.md): the cover (muprog's image in an img, else the fallback ground with the
     trail glyph as a watermark) with the "Program" kind pill, the category where the person may be told it, the name
     linked to the program page (the link stretches over the card: one target, one hover), the status label with its
-    dated line, "X of Y items complete", and the one action to the program page. A completed program has the
+    dated line, "X of Y items complete", and the one action to the program page, which repeats the title's link for
+    the pointer and is out of the tab order and hidden from assistive technology, so the card is one stop named by
+    the program. "N items not shown" follows the count when the page withholds items, counted and never named, as
+    the program page's hero says it. A completed program has the
     completed seal and the green base. No percentage and no progress bar of a program (D3).
 
     Every value is plain text, escaped here once; the image's address is in an img, never in a style attribute.
@@ -37,6 +40,7 @@
         "statustone": "success",
         "line": "Completed on 2 December 2026",
         "items": "10 of 10 items complete",
+        "hiddenlabel": "1 item not shown",
         "url": "https://example.com/admin/tool/muprog/my/program.php?id=7",
         "action": "View program",
         "primary": false,
@@ -64,7 +68,7 @@
                 <span class="dim-myprograms__line">{{.}}</span>
             {{/line}}
         </p>
-        <p class="dim-myprograms__items">{{items}}</p>
-        <a class="btn btn-sm {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}} dim-myprograms__action" href="{{url}}">{{action}}</a>
+        <p class="dim-myprograms__items">{{items}}{{#hiddenlabel}} · {{.}}{{/hiddenlabel}}</p>
+        <a class="btn btn-sm {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}} dim-myprograms__action" href="{{url}}" tabindex="-1" aria-hidden="true">{{action}}</a>
     </div>
 </article>

@@ -206,7 +206,7 @@ final class live {
 
         $items = [];
         foreach ($cms as $cmid => $cm) {
-            $provider = self::provider((string) $cm->modname);
+            $provider = $providers[(string) $cm->modname];
             $fact = isset($keysof[$cmid]) ? self::combine($keysof[$cmid], $facts) : null;
             $item = ['cmid' => $cmid, 'state' => self::state($fact), 'evidence' => $provider->evidence()];
             if ($fact !== null && $fact['running'] === true && $fact['since'] !== null) {
@@ -233,9 +233,9 @@ final class live {
      * in time is no evidence for this request and is not read, and one found fresh once locked is answered and its lock
      * released at once. The locks are taken in one order, the keys sorted, whatever order the course modules were asked
      * in. A provider that costs a network call per key ({@see REMOTE_BUDGET}) is read for at most that many keys per
-     * request, the keys never read before the expired ones: the rest are no evidence now and, being stored nowhere, are
-     * read by the next request, so one cold request never fans out to hundreds of calls and no key waits forever behind
-     * keys that expire at every poll.
+     * request, the keys never read before the expired ones and the expired ones oldest first, by their stamps: the rest
+     * are no evidence now and, being stored nowhere or kept with their older stamp, are read by a next request, so one
+     * cold request never fans out to hundreds of calls and no key waits forever behind keys that expire at every poll.
      *
      * @param array $requests Module => [key => request].
      * @param live\provider[] $providers Module => its adapter.
@@ -248,7 +248,7 @@ final class live {
         $facts = [];
         foreach ($requests as $modname => $keyed) {
             $unread = [];
-            $expired = [];
+            $expiredat = [];
             foreach ($cache->get_many(array_keys($keyed)) as $key => $stored) {
                 $fact = self::fresh($stored, $now);
                 if ($fact !== null) {
@@ -256,10 +256,16 @@ final class live {
                 } else if ($stored === false) {
                     $unread[$key] = $keyed[$key];
                 } else {
-                    $expired[$key] = $keyed[$key];
+                    // An entry without a usable stamp is read as the oldest.
+                    $expiredat[$key] = is_array($stored) && is_int($stored['at'] ?? null) ? $stored['at'] : PHP_INT_MIN;
                 }
             }
-            $missing = $unread + $expired;
+            // Stable: keys of one stamp keep the order asked.
+            asort($expiredat, SORT_NUMERIC);
+            $missing = $unread;
+            foreach (array_keys($expiredat) as $key) {
+                $missing[$key] = $keyed[$key];
+            }
             if (!$missing) {
                 continue;
             }
@@ -302,9 +308,15 @@ final class live {
                     foreach (array_keys($toread) as $key) {
                         $fact = self::clean($read[$key] ?? null);
                         $facts[$key] = $fact;
-                        $store[$key] = $fact + ['at' => $at];
+                        // A key the provider left out (a backoff, a deadline) is no evidence for this read only: kept, it
+                        // would read as fresh for FRESH seconds and outlive the backoff that caused it.
+                        if (array_key_exists($key, $read)) {
+                            $store[$key] = $fact + ['at' => $at];
+                        }
                     }
-                    $cache->set_many($store);
+                    if ($store) {
+                        $cache->set_many($store);
+                    }
                 }
             } finally {
                 foreach ($locks as $lock) {
@@ -350,13 +362,17 @@ final class live {
 
     /**
      * One course module's fact from its keys' (a room in group mode has one per group): running when one runs, not
-     * running when every one says so, else unknown; the counts summed, the earliest start.
+     * running when every one says so, else unknown; the counts summed, the earliest start. No key is unknown: nothing
+     * says that nothing runs.
      *
      * @param string[] $keys The keys.
      * @param array $facts Key => fact.
      * @return array The fact.
      */
     private static function combine(array $keys, array $facts): array {
+        if (!$keys) {
+            return self::clean(null);
+        }
         $running = [];
         $counts = [];
         $since = [];

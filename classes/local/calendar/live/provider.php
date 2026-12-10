@@ -72,7 +72,8 @@ interface provider {
      * The cache keys of one course module's facts, each with the group it is about.
      *
      * @param \cm_info $cm The course module.
-     * @return array|null Key => group id; null when the provider cannot answer for it (too many groups).
+     * @return array|null Key => group id; null when the provider cannot answer for it (too many groups, or no meeting the
+     *     viewer may join), which the live answer reads as unknown. Never empty.
      */
     public function keys(\cm_info $cm): ?array;
 
@@ -81,7 +82,7 @@ interface provider {
      *
      * @param array $requests Key => ['cm' => cm_info, 'group' => int, 'start' => int (the span's start)].
      * @param int $now The instant.
-     * @return array Key => fact; a key left out reads as no evidence.
+     * @return array Key => fact; a key left out reads as no evidence and is not kept, so the next read asks for it again.
      */
     public function read(array $requests, int $now): array;
 }

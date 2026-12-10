@@ -92,7 +92,7 @@ final class programs_page_test extends \advanced_testcase {
         $calendar = $this->program_named(programs::answer($this->window(), scope::for_viewer(), $now), 'Alpha');
 
         $this->assertSame(
-            array_merge(array_keys($calendar), ['top', 'courses', 'allocation', 'program', 'attendance']),
+            array_merge(array_keys($calendar), ['top', 'courses', 'allocation', 'program', 'attendance', 'hidden']),
             array_keys($page)
         );
         $this->assertSame($calendar['steps'], $page['steps']);
@@ -163,6 +163,128 @@ final class programs_page_test extends \advanced_testcase {
         $this->assertNull(programs::page((int) $program->id, time()));
         $this->become($learner);
         $this->assertNull(programs::page(-1, time()));
+    }
+
+    /**
+     * A completion set before the start is a period that starts there, as in the calendar's answer, so "See in
+     * calendar" goes to the month it ended in; the control is a completion after the start. Audit BUG7-B1.
+     *
+     * @return void
+     */
+    public function test_a_completion_before_the_start_starts_the_period(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [['attendance' => 'Aula']]);
+        $allocation = $this->allocate($program, $learner);
+        $start = time() + 60 * DAYSECS;
+        $DB->set_field('tool_muprog_allocation', 'timestart', $start, ['id' => $allocation->id]);
+        $DB->set_field('tool_muprog_allocation', 'timecompleted', $start + DAYSECS, ['id' => $allocation->id]);
+
+        $this->become($learner);
+        $page = programs::page((int) $program->id, time());
+        $this->assertSame([$start, $start + DAYSECS], [$page['first'], $page['last']], 'The control.');
+
+        $done = time() - 30 * DAYSECS;
+        $DB->set_field('tool_muprog_allocation', 'timecompleted', $done, ['id' => $allocation->id]);
+        $page = programs::page((int) $program->id, time());
+        $this->assertSame([$done, $done], [$page['first'], $page['last']]);
+        $calendar = $this->program_named(programs::answer($this->window(), scope::for_viewer(), time()), 'Alpha');
+        $this->assertSame([$calendar['first'], $calendar['last']], [$page['first'], $page['last']], 'As the calendar.');
+    }
+
+    /**
+     * A set inside a set that is complete counts as complete, as its steps are no longer required; the control is the
+     * same nested set while the outer one is not complete. Audit BUG7-M4 (3).
+     *
+     * @return void
+     */
+    public function test_a_set_inside_a_completed_set_is_completed(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [
+            ['set' => 'Outer', 'type' => 'atleast', 'min' => 1, 'children' => [
+                ['attendance' => 'Opening'],
+                ['set' => 'Inner', 'type' => 'allinanyorder', 'children' => [['attendance' => 'Workshop']]],
+            ]],
+            ['attendance' => 'Closing'],
+        ]);
+        $this->allocate($program, $learner, ['timestart' => time() - DAYSECS]);
+        $inner = (int) $DB->get_field('tool_muprog_item', 'id', ['programid' => $program->id, 'fullname' => 'Inner']);
+
+        $this->become($learner);
+        $completed = fn(): array => array_column(programs::page((int) $program->id, time())['groups'], 'completed', 'id');
+        $this->assertFalse($completed()[$inner], 'The control: the outer set is not complete.');
+
+        $this->complete_item($program, $learner, 'Outer', time() - HOURSECS);
+        $this->assertTrue($completed()[$inner]);
+    }
+
+    /**
+     * A program completed as a whole (an administrator's completion override, with no item completed) completes every
+     * set, as it makes every step not required; the control is the same allocation before the override. Audit R8-B4 (1).
+     *
+     * @return void
+     */
+    public function test_a_completed_program_completes_every_set(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [
+            ['set' => 'Outer', 'type' => 'atleast', 'min' => 1, 'children' => [
+                ['attendance' => 'Opening'],
+                ['set' => 'Inner', 'type' => 'allinanyorder', 'children' => [['attendance' => 'Workshop']]],
+            ]],
+            ['attendance' => 'Closing'],
+        ]);
+        $allocation = $this->allocate($program, $learner, ['timestart' => time() - DAYSECS]);
+        $sets = $DB->get_records_menu('tool_muprog_item', ['programid' => $program->id], '', 'fullname, id');
+
+        $this->become($learner);
+        $completed = fn(): array => array_column(programs::page((int) $program->id, time())['groups'], 'completed', 'id');
+        $this->assertSame(
+            [(int) $sets['Outer'] => false, (int) $sets['Inner'] => false],
+            $completed(),
+            'The control: nothing is complete.'
+        );
+
+        $DB->set_field('tool_muprog_allocation', 'timecompleted', time() - HOURSECS, ['id' => $allocation->id]);
+        self::forget();
+        $this->assertSame([(int) $sets['Outer'] => true, (int) $sets['Inner'] => true], $completed());
+    }
+
+    /**
+     * An item's points are read with the tree, and the items the showcase withholds are counted, never named; the
+     * control is the same program with the course visible. Audit BUG7-M4 (1) and (4).
+     *
+     * @return void
+     */
+    public function test_points_are_read_and_withheld_items_counted(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $course = $this->course('Secret course');
+        $program = $this->shaped('Alpha', [
+            ['set' => 'Scored', 'type' => 'minpoints', 'minpoints' => 4, 'children' => [
+                ['attendance' => 'Opening'],
+                ['course' => $course],
+            ]],
+        ]);
+        $this->item_field($program, 'Opening', 'points', 3);
+        $this->allocate($program, $learner, ['timestart' => time() - DAYSECS]);
+
+        $this->become($learner);
+        $page = programs::page((int) $program->id, time());
+        $this->assertSame(0, $page['hidden'], 'The control: every item is drawn.');
+        $this->assertSame(3, array_column($page['steps'], 'points', 'name')['Opening']);
+
+        $DB->set_field('course', 'visible', 0, ['id' => $course->id]);
+        self::forget();
+        $page = programs::page((int) $program->id, time());
+        $this->assertSame(1, $page['hidden']);
+        $this->assertSame(['Opening'], array_column($page['steps'], 'name'));
+        $this->assertStringNotContainsString('Secret course', json_encode(array_diff_key($page, ['program' => 1])));
     }
 
     /**

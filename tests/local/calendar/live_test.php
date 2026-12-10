@@ -541,9 +541,9 @@ final class live_test extends \advanced_testcase {
     }
 
     /**
-     * A BigBlueButton server that is not available stops the read: one call, and every key of the batch stored as no
-     * evidence, so the next polls within FRESH do not call it again. The control: another failure of one meeting does
-     * not stop the read of the others.
+     * A BigBlueButton server that is not available stops the read: one call, every key of the batch no evidence and
+     * kept nowhere, and the backoff, not a stored answer, keeps the next polls within BACKOFF from calling it again. The
+     * control: another failure of one meeting does not stop the read of the others.
      *
      * @return void
      */
@@ -559,12 +559,11 @@ final class live_test extends \advanced_testcase {
         $unknown = ['running' => null, 'count' => null, 'since' => null];
         foreach (self::stored($keys) as $key => $stored) {
             $this->assertSame($unknown, $facts[$key]);
-            $this->assertSame($unknown, self::fact_of($stored), 'Stored as no evidence.');
-            $this->assert_stamped($now, $stored);
+            $this->assertFalse($stored, 'No evidence, kept nowhere.');
         }
         $again = self::scripted();
-        $this->facts($requests, $now + live::FRESH - 1, $again);
-        $this->assertSame([], $again->asked, 'Not asked again within FRESH.');
+        $this->facts($requests, $now + bigbluebuttonbn::BACKOFF - 1, $again);
+        $this->assertSame([], $again->asked, 'Not asked again within BACKOFF.');
 
         \cache::make('theme_dimensions', 'livestatus')->purge();
         $control = self::scripted();
@@ -575,7 +574,7 @@ final class live_test extends \advanced_testcase {
 
     /**
      * A read begins no call past its deadline: with calls that take more than half of it, two are made and the keys
-     * left are stored as no evidence. The control: quick calls read every key.
+     * left are no evidence, kept nowhere, so the next read asks for them. The control: quick calls read every key.
      *
      * @return void
      */
@@ -591,9 +590,11 @@ final class live_test extends \advanced_testcase {
         $stored = self::stored($keys);
         $this->assertFalse($stored[$keys[1]]['running'], 'A key read.');
         foreach (array_slice($keys, 2) as $key) {
-            $this->assertSame(['running' => null, 'count' => null, 'since' => null], self::fact_of($stored[$key]));
-            $this->assert_stamped($now, $stored[$key]);
+            $this->assertFalse($stored[$key], 'Past the deadline: kept nowhere.');
         }
+        $next = self::scripted();
+        $this->facts($requests, $now + 1, $next);
+        $this->assertCount(count($keys) - 2, $next->asked, 'The next read asks for the keys left, and only them.');
 
         \cache::make('theme_dimensions', 'livestatus')->purge();
         $control = self::scripted();
@@ -732,9 +733,10 @@ final class live_test extends \advanced_testcase {
     }
 
     /**
-     * Under separate groups a viewer without moodle/site:accessallgroups is asked about group 0 and their own groups
-     * only, as core lets them join (instance::user_has_group_access()), and the GROUPS cap counts that list; a holder of
-     * the capability is asked about every group.
+     * Under separate groups a viewer without moodle/site:accessallgroups is asked about their own groups only, never
+     * group 0: core's join endpoints admit a meeting by groups_group_visible(), which refuses group 0 to that viewer.
+     * A viewer in no group has no meeting to be told about: the room has no answer (unknown), never idle. The GROUPS cap
+     * counts the viewer's list; a holder of the capability is asked about group 0 and every group, the control.
      *
      * @return void
      */
@@ -757,18 +759,210 @@ final class live_test extends \advanced_testcase {
             return (new bigbluebuttonbn())->keys(get_fast_modinfo($course)->get_cm((int) $room->cmid));
         };
 
-        $this->assertSame([$prefix . '0' => 0, $prefix . $groups[1] => $groups[1]], $keys($member), 'A member.');
-        $this->assertSame([$prefix . '0' => 0], $keys($outsider), 'In no group.');
+        $cm = get_fast_modinfo($course)->get_cm((int) $room->cmid);
+        $this->assertFalse(groups_group_visible(0, $course, $cm, (int) $member->id), 'Core\'s fact: group 0 is not theirs.');
+        $this->assertSame([$prefix . $groups[1] => $groups[1]], $keys($member), 'A member: their group, no group 0.');
+        $this->assertNull($keys($outsider), 'In no group: no answer.');
         $context = \core\context\module::instance((int) $room->cmid);
         $this->assertTrue(has_capability('moodle/site:accessallgroups', $context, $teacher), 'The teacher holds it.');
-        $this->assertSame([0, ...$groups], array_values($keys($teacher)), 'The control: every group.');
+        $this->assertTrue(groups_group_visible(0, $course, $cm, (int) $teacher->id), 'Core\'s fact: group 0 is the teacher\'s.');
+        $this->assertSame([0, ...$groups], array_values($keys($teacher)), 'The control: group 0 and every group.');
 
         $this->setAdminUser();
         for ($i = count($groups); $i <= bigbluebuttonbn::GROUPS; $i++) {
             self::getDataGenerator()->create_group(['courseid' => $course->id]);
         }
-        $this->assertCount(2, $keys($member), 'The cap counts the viewer\'s groups.');
+        $this->assertCount(1, $keys($member), 'The cap counts the viewer\'s groups.');
         $this->assertNull($keys($teacher), 'The control: every group is one too many.');
+    }
+
+    /**
+     * A room under separate groups seen by a student in no group reads as unknown through the live answer, not as idle,
+     * though its server says nothing runs; the same room under visible groups, the control, keeps group 0 for that
+     * student and reads as idle.
+     *
+     * @return void
+     */
+    public function test_a_student_in_no_group_of_a_separate_groups_room_is_told_nothing(): void {
+        [$course, $teacher] = $this->course();
+        self::serve_bigbluebutton();
+        $now = time();
+        $room = self::getDataGenerator()->create_module('bigbluebuttonbn', [
+            'course' => $course->id,
+            'groupmode' => SEPARATEGROUPS,
+            'openingtime' => $now - HOURSECS,
+            'closingtime' => $now + HOURSECS,
+        ]);
+        $group = (int) self::getDataGenerator()->create_group(['courseid' => $course->id])->id;
+        $student = self::getDataGenerator()->create_and_enrol($course, 'student');
+        // Every meeting stored idle and fresh, so no answer below needs a server.
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $idle = ['running' => false, 'count' => 0, 'since' => null, 'at' => $now];
+        $cache->set('bigbluebuttonbn_' . $room->id . '_0', $idle);
+        $cache->set('bigbluebuttonbn_' . $room->id . '_' . $group, $idle);
+
+        $this->assertSame('unknown', $this->item($student, (int) $room->cmid, $now)['state'], 'Group 0 is not theirs.');
+
+        $this->setAdminUser();
+        \core_courseformat\formatactions::cm($course)->set_groupmode((int) $room->cmid, VISIBLEGROUPS);
+        $this->assertSame('idle', $this->item($student, (int) $room->cmid, $now)['state'], 'The control: visible groups.');
+        $this->assertSame('idle', $this->item($teacher, (int) $room->cmid, $now)['state'], 'And the teacher.');
+    }
+
+    /**
+     * A group outside participation (core's groups_get_activity_allowed_groups() leaves it out) has no meeting: it is
+     * never a key, whoever reads; a participation group of the same room, the control, is.
+     *
+     * @return void
+     */
+    public function test_bigbluebutton_keys_leave_out_a_group_outside_participation(): void {
+        [$course, $teacher] = $this->course();
+        $room = self::getDataGenerator()->create_module(
+            'bigbluebuttonbn',
+            ['course' => $course->id, 'groupmode' => VISIBLEGROUPS]
+        );
+        $taking = (int) self::getDataGenerator()->create_group(['courseid' => $course->id])->id;
+        $apart = (int) self::getDataGenerator()->create_group(['courseid' => $course->id, 'participation' => 0])->id;
+        $cm = get_fast_modinfo($course)->get_cm((int) $room->cmid);
+        $this->assertSame([$taking], array_map('intval', array_keys(groups_get_activity_allowed_groups($cm))), 'Core\'s fact.');
+
+        $this->as_viewer($teacher);
+        $keys = (new bigbluebuttonbn())->keys(get_fast_modinfo($course)->get_cm((int) $room->cmid));
+        $prefix = 'bigbluebuttonbn_' . $room->id . '_';
+        $this->assertArrayNotHasKey($prefix . $apart, $keys, 'Outside participation.');
+        $this->assertSame([$prefix . '0' => 0, $prefix . $taking => $taking], $keys, 'The control: a participation group.');
+    }
+
+    /**
+     * A course module with no keys is unknown, never idle: "every key says nothing runs" is no evidence when there is no
+     * key. The control: one key saying nothing runs is idle.
+     *
+     * @return void
+     */
+    public function test_a_course_module_with_no_keys_is_unknown(): void {
+        $combine = new \ReflectionMethod(live::class, 'combine');
+        $unknown = ['running' => null, 'count' => null, 'since' => null];
+        $this->assertSame($unknown, $combine->invoke(null, [], []));
+        $idle = ['running' => false, 'count' => 0, 'since' => null];
+        $this->assertSame($idle, $combine->invoke(null, ['k'], ['k' => $idle]), 'The control: one idle key.');
+    }
+
+    /**
+     * Expired keys past the remote budget are read oldest first: with more expired keys than the budget, the ones read
+     * longest ago are read now and as many of the newest wait, so no key stays unread behind keys that expire at every
+     * poll.
+     *
+     * @return void
+     */
+    public function test_expired_keys_are_read_oldest_first_under_the_budget(): void {
+        $now = time();
+        $budget = live::REMOTE_BUDGET['bigbluebuttonbn'];
+        $requests = $this->bigbluebutton_requests($budget + 5);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+        $newest = array_slice($keys, 0, $budget);
+        $oldest = array_slice($keys, $budget);
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        $expired = ['running' => false, 'count' => 0, 'since' => null];
+        foreach ($newest as $key) {
+            $cache->set($key, $expired + ['at' => $now - live::FRESH - 1]);
+        }
+        foreach ($oldest as $key) {
+            $cache->set($key, $expired + ['at' => $now - live::FRESH - 100]);
+        }
+
+        $provider = self::scripted();
+        $this->facts($requests, $now, $provider);
+        $this->assertCount($budget, $provider->asked, 'The budget.');
+        $stored = self::stored($keys);
+        foreach ($oldest as $key) {
+            $this->assert_stamped($now, $stored[$key]);
+        }
+        $waiting = array_filter($newest, static fn(string $key): bool => $stored[$key]['at'] === $now - live::FRESH - 1);
+        $this->assertCount(count($oldest), $waiting, 'The control: as many of the newest wait for the next poll.');
+    }
+
+    /**
+     * A BigBlueButton server found not available holds every read of the provider for BACKOFF seconds: a second read,
+     * of other keys, does not call it. The control: past the window, the same keys are read.
+     *
+     * @return void
+     */
+    public function test_a_server_not_available_holds_every_read_for_the_backoff(): void {
+        $now = time();
+        $first = $this->bigbluebutton_requests(2);
+        $other = $this->bigbluebutton_requests(3);
+        $later = $this->bigbluebutton_requests(3);
+
+        $failing = self::scripted();
+        $failing->throws[1] = new server_not_available_exception('general_error_no_answer', 'mod_bigbluebuttonbn');
+        $this->facts($first, $now, $failing);
+        $this->assertCount(1, $failing->asked, 'The failing call.');
+
+        $held = self::scripted();
+        $facts = $this->facts($other, $now + bigbluebuttonbn::BACKOFF - 1, $held);
+        $this->assertSame([], $held->asked, 'Other keys, within the window: no call.');
+        foreach ($facts as $fact) {
+            $this->assertSame(['running' => null, 'count' => null, 'since' => null], $fact, 'No evidence.');
+        }
+
+        $control = self::scripted();
+        $this->facts($later, $now + bigbluebuttonbn::BACKOFF, $control);
+        $this->assertCount(3, $control->asked, 'The control: past the window, the server is called again.');
+    }
+
+    /**
+     * The backoff runs from when the server was found not available, not from when the read began: a failing call that
+     * hung for half a minute (core's BigBlueButton curl waits up to 30 seconds to connect and sets no total timeout)
+     * still holds every read for BACKOFF seconds after it failed. The control: past that window, the server is called.
+     *
+     * @return void
+     */
+    public function test_the_backoff_runs_from_the_failure_not_from_the_read(): void {
+        $now = time();
+        $hang = 30;
+
+        $failing = self::scripted();
+        $failing->takes = $hang;
+        $failing->throws[1] = new server_not_available_exception('general_error_no_answer', 'mod_bigbluebuttonbn');
+        $this->facts($this->bigbluebutton_requests(1), $now, $failing);
+        $this->assertCount(1, $failing->asked, 'The failing call, which hung.');
+        $stored = \cache::make('theme_dimensions', 'livestatus')->get(bigbluebuttonbn::UNAVAILABLE_KEY);
+        $this->assertSame(['at' => $now + $hang], $stored, 'Stamped when the call failed.');
+
+        $held = self::scripted();
+        $this->facts($this->bigbluebutton_requests(2), $now + $hang + bigbluebuttonbn::BACKOFF - 1, $held);
+        $this->assertSame([], $held->asked, 'BACKOFF seconds after the failure, less one: no call.');
+
+        $control = self::scripted();
+        $this->facts($this->bigbluebutton_requests(2), $now + $hang + bigbluebuttonbn::BACKOFF, $control);
+        $this->assertCount(2, $control->asked, 'The control: BACKOFF seconds after the failure, the server is called.');
+    }
+
+    /**
+     * A key the backoff left unanswered is not kept as no evidence: kept, it would read as fresh for FRESH seconds and
+     * show a server back up as unknown well past the backoff. The first read after the backoff asks the server for the
+     * same key; the control is that an answered read is kept.
+     *
+     * @return void
+     */
+    public function test_a_key_the_backoff_left_unanswered_is_asked_once_it_ends(): void {
+        $now = time();
+        $requests = $this->bigbluebutton_requests(1);
+        $key = array_key_first($requests['bigbluebuttonbn']);
+        \cache::make('theme_dimensions', 'livestatus')->set(bigbluebuttonbn::UNAVAILABLE_KEY, ['at' => $now]);
+        $this->assertLessThan(live::FRESH, bigbluebuttonbn::BACKOFF, 'The case: a kept answer would outlive the backoff.');
+
+        $held = self::scripted();
+        $facts = $this->facts($requests, $now + bigbluebuttonbn::BACKOFF - 1, $held);
+        $this->assertSame([], $held->asked, 'Held: no call.');
+        $this->assertNull($facts[$key]['running'], 'Held: no evidence.');
+        $this->assertFalse(self::stored([$key])[$key], 'Held: nothing kept.');
+
+        $after = self::scripted();
+        $facts = $this->facts($requests, $now + bigbluebuttonbn::BACKOFF, $after);
+        $this->assertCount(1, $after->asked, 'The first read after the backoff asks the server.');
+        $this->assertFalse($facts[$key]['running'], 'The server\'s answer.');
+        $this->assertIsArray(self::stored([$key])[$key], 'The control: an answered key is kept.');
     }
 
     /**

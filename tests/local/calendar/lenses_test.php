@@ -646,6 +646,20 @@ final class lenses_test extends \advanced_testcase {
     }
 
     /**
+     * A room's label is cleaned before it is cut, as a Zoom account's is: markup across the cut costs the label none of
+     * the text after it. A link whose last segment is markup alone is labelled with its host, never with nothing; the
+     * same host with a code, the control, is labelled with the code.
+     *
+     * @return void
+     */
+    public function test_a_rooms_label_is_cleaned_before_the_cut_and_never_empty(): void {
+        $text = str_repeat('x', lenses::LABEL_MAX - 2);
+        $this->assertSame($text . 'yz', lenses::meet('https://meet.google.com/' . $text . '<b>yz')[1], 'Cleaned, then cut.');
+        $this->assertSame('meet.google.com', lenses::meet('https://meet.google.com/<b>')[1], 'Markup alone: the host.');
+        $this->assertSame('abc', lenses::meet('https://meet.google.com/abc')[1], 'The control: the code.');
+    }
+
+    /**
      * A Meet room's code leaves only for a viewer who may open the activity: with `mod/googlemeet:view` prohibited on one
      * activity that item has no room (no key, no label); the same viewer's other activity, the control, has it.
      *

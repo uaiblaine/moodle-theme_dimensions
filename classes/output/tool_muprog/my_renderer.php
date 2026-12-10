@@ -26,6 +26,7 @@ namespace theme_dimensions\output\tool_muprog;
 
 use stdClass;
 use theme_dimensions\output\program_hero;
+use theme_dimensions\output\program_page;
 
 /**
  * The override of tool_muprog's `my` renderer.
@@ -34,7 +35,10 @@ use theme_dimensions\output\program_hero;
  * asks the factory for it. my/program.php prints three blocks after the header: the program, the allocation and the
  * progress. When the header armed a hero for THIS program ({@see program_hero}, decided by
  * {@see \theme_dimensions\local\programs\learnerpage}), the first answers the theme's whole body and the other two
- * answer nothing; otherwise, and for every other method (the dashboard block's content and footer), muprog draws.
+ * answer only what muprog shows and the theme's page does not ({@see program_page::left_to_muprog()}): muprog's tags
+ * and details list below the page where the program has tags, a custom field the hero leaves out or allocation custom
+ * fields, and muprog's content table where a credits step's credits are to be read; otherwise nothing. For a page
+ * without a hero, and for every other method (the dashboard block's content and footer), muprog draws.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -72,8 +76,9 @@ class my_renderer extends \tool_muprog\output\my\renderer {
     }
 
     /**
-     * The allocation block ({@see \tool_muprog\output\my\renderer::render_user_allocation()}): nothing when a hero is
-     * armed for this program, whose side card says it.
+     * The allocation block ({@see \tool_muprog\output\my\renderer::render_user_allocation()}): when a hero is armed for
+     * this program, whose side card says the rest, only the program's tags (as muprog's program block lists them) and
+     * muprog's details list where a custom field is not on the page; nothing where neither is.
      *
      * @param stdClass $program The program.
      * @param stdClass $source The allocation source.
@@ -81,24 +86,32 @@ class my_renderer extends \tool_muprog\output\my\renderer {
      * @return string HTML.
      */
     public function render_user_allocation(stdClass $program, stdClass $source, stdClass $allocation): string {
-        if ($this->armed($program) !== null) {
-            return '';
+        $hero = $this->armed($program);
+        if ($hero === null) {
+            return parent::render_user_allocation($program, $source, $allocation);
         }
-        return parent::render_user_allocation($program, $source, $allocation);
+        $left = $hero->page()->left_to_muprog();
+        $html = $left['tags'] ? $this->output->tag_list($hero->page()->tags(), '', 'program-tags') : '';
+        if ($left['details']) {
+            $html .= parent::render_user_allocation($program, $source, $allocation);
+        }
+        return $html;
     }
 
     /**
-     * The progress block ({@see \tool_muprog\output\my\renderer::render_user_progress()}): nothing when a hero is
-     * armed for this program, whose content section says it.
+     * The progress block ({@see \tool_muprog\output\my\renderer::render_user_progress()}): when a hero is armed for
+     * this program, whose content section says it, only muprog's table where it holds a credits step's credits and
+     * names no item the page withholds; nothing otherwise.
      *
      * @param stdClass $program The program.
      * @param stdClass $allocation The allocation.
      * @return string HTML.
      */
     public function render_user_progress(stdClass $program, stdClass $allocation): string {
-        if ($this->armed($program) !== null) {
-            return '';
+        $hero = $this->armed($program);
+        if ($hero === null) {
+            return parent::render_user_progress($program, $allocation);
         }
-        return parent::render_user_progress($program, $allocation);
+        return $hero->page()->left_to_muprog()['progress'] ? parent::render_user_progress($program, $allocation) : '';
     }
 }

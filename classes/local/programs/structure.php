@@ -48,7 +48,8 @@ final class structure {
      * Hold a walked tree; use {@see of()}.
      *
      * @param array[] $leaves The steps in tree order, each: id, type, courseid (0 outside a course step), name (stored,
-     *      not formatted), previtemid (0 for none) and ancestors (set ids, outermost first, the top included).
+     *      not formatted), previtemid (0 for none), points (what it counts towards a set of minimum points; 0 where the
+     *      row carries none) and ancestors (set ids, outermost first, the top included).
      * @param array[] $sets The sets by id, the top included, each: name (stored, '' for the top), type, min, minpoints,
      *      children (the ids the set lists that are steps or sets of this tree) and listed (how many it lists in all).
      */
@@ -141,6 +142,7 @@ final class structure {
                 'courseid' => $child->type === 'course' ? (int) $child->courseid : 0,
                 'name' => (string) $child->fullname,
                 'previtemid' => (int) $child->previtemid,
+                'points' => (int) ($child->points ?? 0),
                 'ancestors' => $below,
             ];
         }

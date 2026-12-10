@@ -66,11 +66,26 @@ final class program_page implements \core\output\renderable, \core\output\templa
     /** @var int The most custom field chips the hero shows. */
     public const FIELD_CHIPS = 3;
 
-    /** @var int The longest custom field chip, in characters: a longer value is left to muprog's own view. */
+    /**
+     * @var int The longest custom field chip, in characters: a longer value is shown in muprog's own details below the
+     *      page ({@see left_to_muprog()}).
+     */
     public const FIELD_CHIP_LENGTH = 40;
 
     /** @var \stdClass|null The export, once computed: the hero and the body read the same one. */
     private ?\stdClass $exported = null;
+
+    /** @var \stdClass[] The course rows of the steps whose progress is shown, by id, read once for the page. */
+    private array $records = [];
+
+    /** @var array|null {@see field_chips()}'s answer, once computed: the hero and muprog's two blocks read it. */
+    private ?array $fieldchips = null;
+
+    /** @var array|null {@see left_to_muprog()}'s answer, once computed: muprog's renderer asks it per block. */
+    private ?array $left = null;
+
+    /** @var \core_tag_tag[]|null {@see tags()}'s answer, once computed. */
+    private ?array $tags = null;
 
     /**
      * Constructor.
@@ -110,6 +125,7 @@ final class program_page implements \core\output\renderable, \core\output\templa
             $steps[(int) $step['id']] = $step;
         }
         $images = cards::images($this->answer['courses']);
+        $this->records = $this->progress_courses($steps);
         $sections = $this->sections($steps, $images);
         $certificate = certificate::of($this->answer['allocation']);
         $next = null;
@@ -130,6 +146,7 @@ final class program_page implements \core\output\renderable, \core\output\templa
                 'done' => $this->answer['done'],
                 'total' => count($steps),
             ]),
+            'hiddenlabel' => $this->hidden_label(),
             'setprogress' => $this->set_progress($next),
             'seggroups' => array_map(static fn(array $section): array => [
                 'segs' => array_map(static fn(array $step): array => ['state' => $step['state']], $section['steps']),
@@ -163,7 +180,8 @@ final class program_page implements \core\output\renderable, \core\output\templa
      *
      * @param array[] $steps The reader's steps by id.
      * @param array $images courseid => the cover's \moodle_url or null.
-     * @return array[] Each: isset, title, rule (null where not printable), completed, completedlabel, inorder, steps.
+     * @return array[] Each: isset, title, rule (null where not printable), completed, completedlabel, inorder, points
+     *      (the set counts its items' points), steps.
      */
     private function sections(array $steps, array $images): array {
         $groups = [];
@@ -188,10 +206,11 @@ final class program_page implements \core\output\renderable, \core\output\templa
                     'completed' => $group !== null && $group['completed'],
                     'completedlabel' => get_string('programpage_status_completed', self::COMPONENT),
                     'inorder' => $shape['type'] === 'allinorder',
+                    'points' => $shape['type'] === 'minpoints',
                     'steps' => [],
                 ];
             }
-            $current['steps'][] = $this->step($step, $steps, $images);
+            $current['steps'][] = $this->step($step, $steps, $images, $current['points']);
         }
         if ($current !== null) {
             $sections[] = $current;
@@ -222,14 +241,15 @@ final class program_page implements \core\output\renderable, \core\output\templa
      *
      * The course is linked, and its own progress shown, only where the person enters the course now
      * ({@see coursestaff::enters()}: visible to them and an active enrolment, which a step muprog keeps locked does
-     * not have); the progress only while the step is still to take.
+     * not have); the progress only while the step is still to take, which a step whose completion is pending is not.
      *
      * @param array $step The reader's step.
      * @param array[] $steps Every step by id, to name the one a locked step waits on.
      * @param array $images courseid => the cover's \moodle_url or null.
+     * @param bool $points Whether the step's set counts points, so the card says what the step counts.
      * @return array The card's context.
      */
-    private function step(array $step, array $steps, array $images): array {
+    private function step(array $step, array $steps, array $images, bool $points): array {
         $state = $step['state'];
         $courseid = (int) $step['courseid'];
         $url = null;
@@ -242,8 +262,8 @@ final class program_page implements \core\output\renderable, \core\output\templa
             $imageurl = $safe === '' ? null : $safe;
             if (coursestaff::enters($row)) {
                 $url = (new \core\url('/course/view.php', ['id' => $courseid]))->out(false);
-                if (in_array($state, [states::CURRENT, states::LATE, states::UPCOMING], true)) {
-                    $progress = self::course_progress($courseid);
+                if (isset($this->records[$courseid]) && !$step['pending']) {
+                    $progress = self::course_progress($this->records[$courseid]);
                 }
             }
         }
@@ -270,6 +290,7 @@ final class program_page implements \core\output\renderable, \core\output\templa
                 default => null,
             },
             'when' => $this->period((int) $step['start'], (int) $step['end'], 'strftimedateshort'),
+            'pointslabel' => $points ? self::points_label((int) $step['points']) : null,
             'hasprogress' => $progress !== null,
             'progress' => $progress ?? 0,
             'progresslabel' => $progress === null ? '' : get_string('programpage_courseprogress', self::COMPONENT, $progress),
@@ -278,17 +299,74 @@ final class program_page implements \core\output\renderable, \core\output\templa
     }
 
     /**
+     * The course rows of the steps that may show their course's progress (a course step still to take), in one
+     * statement for the page, so a step asks core's progress without reading its course again.
+     *
+     * @param array[] $steps The reader's steps by id.
+     * @return \stdClass[] By course id.
+     */
+    private function progress_courses(array $steps): array {
+        global $DB;
+
+        $ids = [];
+        foreach ($steps as $step) {
+            if (
+                $step['courseid'] && !$step['pending']
+                && in_array($step['state'], [states::CURRENT, states::LATE, states::UPCOMING], true)
+            ) {
+                $ids[(int) $step['courseid']] = (int) $step['courseid'];
+            }
+        }
+        return $ids ? $DB->get_records_list('course', 'id', array_values($ids)) : [];
+    }
+
+    /**
+     * What a step counts towards a set of minimum points, in words.
+     *
+     * @param int $points The step's points.
+     * @return string Plain.
+     */
+    private static function points_label(int $points): string {
+        return $points === 1 ? get_string('programpage_points_one', self::COMPONENT)
+            : get_string('programpage_points_many', self::COMPONENT, $points);
+    }
+
+    /**
+     * "N items not shown": the program's items the page does not draw (course steps the showcase withholds), counted
+     * and never named; null when every item is drawn.
+     *
+     * @return string|null Plain.
+     */
+    private function hidden_label(): ?string {
+        return self::hidden_count_label((int) ($this->answer['hidden'] ?? 0));
+    }
+
+    /**
+     * "N items not shown" for a count of items not drawn, the hero's and a card's on "My programs"; null for none.
+     *
+     * @param int $hidden The items not drawn.
+     * @return string|null Plain.
+     */
+    public static function hidden_count_label(int $hidden): ?string {
+        if ($hidden <= 0) {
+            return null;
+        }
+        return $hidden === 1 ? get_string('programpage_hidden_one', self::COMPONENT)
+            : get_string('programpage_hidden_many', self::COMPONENT, $hidden);
+    }
+
+    /**
      * Core's progress of a course for the session user, as a whole percentage from 0 to 100, or null where core
      * tracks none.
      *
-     * @param int $courseid The course.
+     * @param \stdClass $course The course row.
      * @return int|null
      */
-    private static function course_progress(int $courseid): ?int {
+    private static function course_progress(\stdClass $course): ?int {
         global $CFG;
 
         require_once($CFG->libdir . '/completionlib.php');
-        $percentage = \core_completion\progress::get_course_progress_percentage(get_course($courseid));
+        $percentage = \core_completion\progress::get_course_progress_percentage($course);
         if ($percentage === null) {
             return null;
         }
@@ -296,7 +374,8 @@ final class program_page implements \core\output\renderable, \core\output\templa
     }
 
     /**
-     * A step's status label: muprog's attendance record where it has one, "Awaiting record" for an attendance or a
+     * A step's status label: "Completes on <date>" for a step completed whose completion takes effect later (the
+     * item's completion delay), muprog's attendance record where it has one, "Awaiting record" for an attendance or a
      * credits step still to take, the step's state otherwise. The numbers are the statuses of
      * {@see \tool_muprog\local\content\attendance} (STATUS_COMPLETED, STATUS_FAILED, STATUS_NOSHOW).
      *
@@ -304,6 +383,12 @@ final class program_page implements \core\output\renderable, \core\output\templa
      * @return string Plain.
      */
     private function step_label(array $step): string {
+        if ($step['pending'] && $step['state'] !== states::DONE) {
+            return get_string('programpage_step_pending', self::COMPONENT, userdate(
+                (int) $step['pending'],
+                get_string('strftimedate', 'langconfig')
+            ));
+        }
         if ($step['type'] === 'attendance') {
             $status = $this->answer['attendance'][(int) $step['id']] ?? 0;
             $recorded = match ($status) {
@@ -352,6 +437,14 @@ final class program_page implements \core\output\renderable, \core\output\templa
                 ];
             case 'set':
             case 'step':
+                // What it waits on is complete and takes effect on a date: it opens then, whatever it is.
+                if ($step['opens']) {
+                    $date = userdate($step['opens'], $dateformat);
+                    return [
+                        'reason' => get_string('programpage_reason_start', self::COMPONENT, $date),
+                        'explain' => get_string('programpage_why_pending', self::COMPONENT, $date),
+                    ];
+                }
                 $name = $step['reason'] === 'set' ? $step['reasonname']
                     : ($step['after'] ? ($steps[(int) $step['after']]['name'] ?? '') : $step['waitsname']);
                 return [
@@ -437,6 +530,7 @@ final class program_page implements \core\output\renderable, \core\output\templa
      * @return string[] Plain.
      */
     private function chips(): array {
+        [$fields] = $this->field_chips();
         $sets = count(array_unique(array_column($this->answer['groups'], 'id')));
         $items = count($this->answer['steps']);
         $counts = [];
@@ -446,10 +540,23 @@ final class program_page implements \core\output\renderable, \core\output\templa
         }
         $counts[] = $items === 1 ? get_string('programpage_itemcount_one', self::COMPONENT)
             : get_string('programpage_itemcount_many', self::COMPONENT, $items);
-        $chips = [get_string('programpage_kind', self::COMPONENT), implode(' · ', $counts)];
+        return array_merge([get_string('programpage_kind', self::COMPONENT), implode(' · ', $counts)], $fields);
+    }
 
-        $fields = 0;
+    /**
+     * The program's custom fields muprog's allocation view lists, as the hero's chips: at most {@see FIELD_CHIPS}, each
+     * at most {@see FIELD_CHIP_LENGTH} characters; and whether a field with a value was left out of them.
+     *
+     * @return array [string[] the chips, plain; bool whether a field with a value is not among them]
+     */
+    private function field_chips(): array {
+        if ($this->fieldchips !== null) {
+            return $this->fieldchips;
+        }
+        $chips = [];
+        $left = false;
         $handler = \tool_muprog\customfield\program_handler::create();
+        $context = $handler->get_configuration_context();
         foreach ($handler->get_instance_data($this->programid()) as $data) {
             $value = $data->export_value();
             if ($value === null || $value === '') {
@@ -457,18 +564,53 @@ final class program_page implements \core\output\renderable, \core\output\templa
             }
             $text = trim(html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             $chip = get_string('programpage_field', self::COMPONENT, (object) [
-                'name' => format_string($data->get_field()->get('name'), true, ['escape' => false]),
+                'name' => format_string($data->get_field()->get('name'), true, ['context' => $context, 'escape' => false]),
                 'value' => $text,
             ]);
-            if ($text === '' || \core_text::strlen($chip) > self::FIELD_CHIP_LENGTH) {
+            if ($text === '' || \core_text::strlen($chip) > self::FIELD_CHIP_LENGTH || count($chips) === self::FIELD_CHIPS) {
+                $left = true;
                 continue;
             }
             $chips[] = $chip;
-            if (++$fields === self::FIELD_CHIPS) {
-                break;
-            }
         }
-        return $chips;
+        return $this->fieldchips = [$chips, $left];
+    }
+
+    /**
+     * What muprog's own blocks show that this page does not, so its renderer prints them below the page instead of
+     * nothing: the program's tags, a custom field the hero's chips leave out or any allocation custom field (both in
+     * muprog's details list), and the credits of a credits step (in muprog's content table, which names every item, so
+     * only when every item is drawn here).
+     *
+     * @return array tags (bool), details (bool) and progress (bool).
+     */
+    public function left_to_muprog(): array {
+        global $CFG;
+
+        if ($this->left !== null) {
+            return $this->left;
+        }
+        [, $fieldsleft] = $this->field_chips();
+        $allocation = \core_customfield\handler::get_handler('tool_muprog', 'allocation');
+        $allocationfields = array_filter(
+            $allocation->get_instance_data((int) $this->answer['allocation']->id),
+            static fn($data): bool => !in_array($data->export_value(), [null, ''], true)
+        );
+        $credits = in_array('credits', array_column($this->answer['steps'], 'type'), true);
+        return $this->left = [
+            'tags' => !empty($CFG->usetags) && (bool) $this->tags(),
+            'details' => $fieldsleft || (bool) $allocationfields,
+            'progress' => $credits && (int) ($this->answer['hidden'] ?? 0) === 0,
+        ];
+    }
+
+    /**
+     * The program's tags, as muprog's own program block lists them.
+     *
+     * @return \core_tag_tag[]
+     */
+    public function tags(): array {
+        return $this->tags ??= \core_tag_tag::get_item_tags('tool_muprog', 'tool_muprog_program', $this->programid());
     }
 
     /**
@@ -648,15 +790,19 @@ final class program_page implements \core\output\renderable, \core\output\templa
     }
 
     /**
-     * The one main action: the certificate once issued, else "Continue: <next step>" for a next step the person enters
-     * now, else none.
+     * The one main action: the certificate once issued and the program completed (or with no step left to take),
+     * else "Continue: <next step>" for a next step the person enters now, else none.
+     *
+     * An issued certificate outlives a reset of the allocation (muprog's reset clears the completion and keeps the
+     * issue), so the certificate block still links it, but the learner's next step is what the page leads to.
      *
      * @param array|null $certificate {@see certificate::of()}'s answer.
      * @param array|null $next The next step, or null.
      * @return array|null url, label and icon.
      */
     private function primary(?array $certificate, ?array $next): ?array {
-        if ($certificate !== null && $certificate['url'] !== null) {
+        $finished = $this->answer['state'] === 'completed' || $next === null;
+        if ($certificate !== null && $certificate['url'] !== null && $finished) {
             return [
                 'url' => $certificate['url'],
                 'label' => get_string('programpage_certificate_download', self::COMPONENT),

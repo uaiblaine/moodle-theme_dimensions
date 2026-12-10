@@ -21,7 +21,8 @@
     breadcrumb and page heading button (muprog's management menu, for whoever holds it), then the hero in the
     content column, as a course landing page draws its own (the landing page's classes, under the body class
     theme_dimensions-landing the arming adds): the program's category or "Program", the name, the chips, the
-    items complete with one segment per item grouped by set, and the date block. There is no percentage of the
+    items complete with one segment per item grouped by set (and how many items are not shown, counted and never
+    named), and the date block. There is no percentage of the
     program anywhere. The header actions and extras are core's own.
 
     The image's url is printed into a style attribute, a CSS context the double stash does not protect:
@@ -37,6 +38,7 @@
         "chips": ["Program", "2 sets · 5 items", "Area: Management"],
         "haschips": true,
         "itemsdone": "3 of 5 items complete",
+        "hiddenlabel": "1 item not shown",
         "setprogress": "Set 2 of 2 in progress",
         "seggroups": [
             {"segs": [{"state": "done"}, {"state": "done"}]},
@@ -86,6 +88,9 @@
                 <div class="dim-program__emrow">
                     <div class="dimensions-landing__em dimensions-landing__trailem dim-program__em">
                         <span class="dimensions-landing__em-main">{{itemsdone}}</span>
+                        {{#hiddenlabel}}
+                            <span class="dimensions-landing__em-sub">{{.}}</span>
+                        {{/hiddenlabel}}
                         {{#setprogress}}
                             <span class="dimensions-landing__em-sub">{{.}}</span>
                         {{/setprogress}}

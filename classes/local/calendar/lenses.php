@@ -417,8 +417,8 @@ final class lenses {
      * A Meet link as it is compared, and its room code.
      *
      * @param string $url The room's link.
-     * @return array|null [host and path lowered, without the scheme, the query or a trailing slash; the code], or null
-     *     for a link with no host.
+     * @return array|null [host and path lowered, without the scheme, the query or a trailing slash; the label: the code,
+     *     else the host], or null for a link with no host or with nothing of it left as plain text.
      */
     public static function meet(string $url): ?array {
         $parts = parse_url(trim($url));
@@ -429,7 +429,21 @@ final class lenses {
         $path = trim(\core_text::strtolower($parts['path'] ?? ''), '/');
         $segments = $path === '' ? [] : explode('/', $path);
         $code = $segments ? end($segments) : $host;
-        return [$host . '/' . $path, clean_param(\core_text::substr($code, 0, self::LABEL_MAX), PARAM_TEXT)];
+        // A code of markup alone is labelled by the host; a host of markup alone is no link to show.
+        $label = self::meet_label($code) ?? self::meet_label($host);
+        return $label === null ? null : [$host . '/' . $path, $label];
+    }
+
+    /**
+     * A Meet room's label from a part of its link, as {@see zoom_label()} makes one: cleaned to plain text before it is
+     * cut, so markup across the cut takes none of the text after it.
+     *
+     * @param string $part The code, or the host.
+     * @return string|null Null when nothing is left of it.
+     */
+    private static function meet_label(string $part): ?string {
+        $label = self::place(clean_param($part, PARAM_TEXT));
+        return $label === '' ? null : \core_text::substr($label, 0, self::LABEL_MAX);
     }
 
     /**

@@ -191,4 +191,112 @@ final class certificate_test extends \advanced_testcase {
             'The control: the learner\'s own issue of this allocation is linked.'
         );
     }
+
+    /**
+     * A course-scoped "log in as" session is answered nothing: tool_certificate lets the session's user view their own
+     * issue whatever course the session is confined to. The control is the same issue in the learner's own session;
+     * a site-wide "log in as" is not confined and is answered as the learner.
+     *
+     * Audit R7-A1.
+     *
+     * @return void
+     */
+    public function test_a_course_scoped_login_as_session_is_answered_nothing(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $course = self::getDataGenerator()->create_course();
+        [$program, $template] = $this->certified('Certified');
+        $allocation = $this->completed($this->allocate($program, $learner));
+        $issue = $this->issue($program, $template, $learner, $allocation);
+        $issued = ['state' => certificate::ISSUED, 'url' => \tool_certificate\template::view_url($issue->code)->out(false)];
+
+        $this->become($learner);
+        $this->assertSame($issued, certificate::of($allocation), 'The control: the learner\'s own session.');
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $learner->id, \core\context\course::instance($course->id));
+        $this->assertNull(certificate::of($allocation));
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $learner->id, \core\context\system::instance());
+        $this->assertSame($issued, certificate::of($allocation), 'A site-wide session is not confined.');
+    }
+
+    /**
+     * An issue tool_certificate archived (muprog archives it when the certificate is invalidated) is not linked; the
+     * page says the certificate is being issued again. The control is the same issue before it was archived.
+     *
+     * Audit R7-M2.
+     *
+     * @return void
+     */
+    public function test_an_archived_issue_is_not_linked(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        [$program, $template] = $this->certified('Certified');
+        $allocation = $this->completed($this->allocate($program, $learner));
+        $issue = $this->issue($program, $template, $learner, $allocation);
+
+        $this->become($learner);
+        $this->assertSame(
+            ['state' => certificate::ISSUED, 'url' => \tool_certificate\template::view_url($issue->code)->out(false)],
+            certificate::of($allocation),
+            'The control: the live issue is linked.'
+        );
+        $DB->set_field('tool_certificate_issues', 'archived', 1, ['id' => $issue->id]);
+        $this->assertSame(['state' => certificate::ISSUING, 'url' => null], certificate::of($allocation));
+    }
+
+    /**
+     * An issue is linked only while it can be opened: an issue whose template is gone (tool_certificate's view looks
+     * the template up and fails) or whose code is empty (the view's only key) is not linked, and the page says the
+     * certificate is being issued. Each refusal has the live issue as its control, in the same test. Defence in depth
+     * from audit R8-M2: tool_certificate deletes a template's issues with it and always writes a code.
+     *
+     * @return void
+     */
+    public function test_an_issue_that_cannot_be_opened_is_not_linked(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        [$program, $template] = $this->certified('Certified');
+        $allocation = $this->completed($this->allocate($program, $learner));
+        $issue = $this->issue($program, $template, $learner, $allocation);
+        $linked = ['state' => certificate::ISSUED, 'url' => \tool_certificate\template::view_url($issue->code)->out(false)];
+        $issuing = ['state' => certificate::ISSUING, 'url' => null];
+
+        $this->become($learner);
+        $this->assertSame($linked, certificate::of($allocation), 'The control: the live issue is linked.');
+
+        $DB->set_field('tool_certificate_issues', 'code', '', ['id' => $issue->id]);
+        $this->assertSame($issuing, certificate::of($allocation), 'An empty code.');
+        $DB->set_field('tool_certificate_issues', 'code', $issue->code, ['id' => $issue->id]);
+        $this->assertSame($linked, certificate::of($allocation), 'The control again: the code back.');
+
+        $DB->delete_records('tool_certificate_templates', ['id' => $template->get_id()]);
+        $this->assertSame($issuing, certificate::of($allocation), 'A template that is gone.');
+    }
+
+    /**
+     * An archived allocation is answered nothing: muprog lists it nowhere for its learner, so no page of its own asks,
+     * and a caller handing one in is not told of a certificate. The control is the same allocation before it was
+     * archived. Defence in depth from audit R8-M2.
+     *
+     * @return void
+     */
+    public function test_an_archived_allocation_is_answered_nothing(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        [$program, $template] = $this->certified('Certified');
+        $allocation = $this->completed($this->allocate($program, $learner));
+        $this->issue($program, $template, $learner, $allocation);
+
+        $this->become($learner);
+        $this->assertSame(certificate::ISSUED, certificate::of($allocation)['state'], 'The control: a live allocation.');
+
+        $DB->set_field('tool_muprog_allocation', 'archived', 1, ['id' => $allocation->id]);
+        $allocation = $DB->get_record('tool_muprog_allocation', ['id' => $allocation->id], '*', MUST_EXIST);
+        $this->assertNull(certificate::of($allocation));
+    }
 }

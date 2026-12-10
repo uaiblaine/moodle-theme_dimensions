@@ -46,9 +46,14 @@ entries only), separated by tabs. tool_muprog\'s entries are listed only where i
 }
 
 $export = rtrim($options['export'], '/');
+if ($export === '') {
+    cli_error('--export must name a directory other than the root.');
+}
 foreach (\theme_dimensions\local\upstream::entries() as $entry) {
     $target = $export . '/' . $entry['snapshot'];
     check_dir_exists(dirname($target));
-    file_put_contents($target, $entry['text']);
+    if (file_put_contents($target, $entry['text']) === false) {
+        cli_error('Could not write ' . $target);
+    }
     cli_writeln(implode("\t", [$entry['snapshot'], $entry['copy'], $entry['source'], $entry['kind'], $entry['reread']]));
 }

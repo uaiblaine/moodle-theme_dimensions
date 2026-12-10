@@ -118,13 +118,15 @@ final class myprograms_page implements \core\output\renderable, \core\output\tem
      * @return array[] label, count, url, current, and shown (a cell counting nothing is drawn only when chosen).
      */
     private function cells(bool $completed, array $counts): array {
-        // The address muprog sets never carries the theme's parameter: as it is, it is the default list.
-        $done = new \core\url($this->url, [learnerlist::PARAM => learnerlist::COMPLETED]);
+        // The default list is the address without the theme's parameter, whatever address the page was handed.
+        $inprogress = new \core\url($this->url);
+        $inprogress->remove_params(learnerlist::PARAM);
+        $done = new \core\url($inprogress, [learnerlist::PARAM => learnerlist::COMPLETED]);
         return [
             [
                 'label' => get_string('myprograms_scope_inprogress', self::COMPONENT),
                 'count' => $counts['inprogress'],
-                'url' => $this->url->out(false),
+                'url' => $inprogress->out(false),
                 'current' => !$completed,
                 'shown' => !$completed || $counts['inprogress'] > 0,
             ],
@@ -169,6 +171,7 @@ final class myprograms_page implements \core\output\renderable, \core\output\tem
                 'done' => $program['done'],
                 'total' => $program['total'],
             ]),
+            'hiddenlabel' => program_page::hidden_count_label((int) $program['hidden']),
             'url' => (new \core\url('/admin/tool/muprog/my/program.php', ['id' => $program['id']]))->out(false),
             'action' => $going ? get_string('myprograms_continue', self::COMPONENT)
                 : get_string('myprograms_view', self::COMPONENT),

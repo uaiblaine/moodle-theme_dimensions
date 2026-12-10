@@ -31,11 +31,16 @@ namespace theme_dimensions\local\programs;
  * muprog's script has decided everything before its header (login, the guest, the program neither draft nor archived,
  * the allocation not archived, `tool/muprog:viewuserprograms` for another user's page), repaired the enrolments,
  * triggered the notifications and logged the view; the theme only draws. So this reads what the script recorded on the
- * page, never the request: the page type, and the page's context, which muprog sets to the user context of the
- * `userid` it was asked for (the session user's when absent). A manager looking at somebody else's programs, an
+ * page, never the request: the page type, the address and the layout muprog set, and the page's context, which muprog
+ * sets to the user context of the `userid` it was asked for (the session user's when absent). The address and the
+ * layout tell muprog's page from the pages core prints in its place on the same page object: the error page after an
+ * exception keeps the page type and the context and replaces the address with the site's root, and a redirect page
+ * sets the `redirect` layout. A manager looking at somebody else's programs, an
  * administrator included, keeps muprog's own page; so does anything the reader does not answer
  * ({@see programs::page()}), and a program with more steps than the reader draws ({@see programs::STEPS}), whose rest
- * only muprog's table shows.
+ * only muprog's table shows. A "log in as" session confined to a course keeps muprog's page too: the reader answers
+ * it nothing ({@see programs::page()}), since the theme's page shows the progress of courses outside that course and
+ * the certificate's address, which tool_certificate opens to the session's user.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -47,6 +52,12 @@ final class learnerpage {
 
     /** @var string The theme that draws the view: another theme has neither the renderer override nor the header. */
     public const THEME = 'dimensions';
+
+    /** @var string The script whose page this is: core keeps the page type when an error page replaces the address. */
+    public const PATH = '/admin/tool/muprog/my/program.php';
+
+    /** @var string The layout muprog's script sets; core's error and redirect pages set their own. */
+    public const LAYOUT = 'report';
 
     /**
      * The reader's answer for this page, or null when muprog's own page stands.
@@ -62,6 +73,12 @@ final class learnerpage {
             return null;
         }
         if (!isloggedin() || isguestuser()) {
+            return null;
+        }
+        if (!$page->has_set_url() || !$page->url->compare(new \core\url(self::PATH), URL_MATCH_BASE)) {
+            return null;
+        }
+        if ($page->pagelayout !== self::LAYOUT) {
             return null;
         }
         if ($page->theme->name !== self::THEME) {

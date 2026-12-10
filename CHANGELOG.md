@@ -5,6 +5,32 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Security and robustness rounds R7 and R8 on the learner's program pages and the Guide's live status** (2026100694, 694
+  because main holds 693; tier 3: a course-scoped "log in as", a request parameter read in a header hook, SQL, the group rule of a remote read). A
+  course-scoped "log in as" no longer gets the theme's program pages, list, course progress or certificate link (core's
+  `is_enrolled()` and tool_certificate's own-issue check do not confine it). "My programs" reads its list choice as a
+  string only, so `?dimprograms[]=x` no longer breaks the page and its error page; both program pages are drawn only on
+  muprog's own script and report layout, never on an error or redirect page. An archived certificate is not linked,
+  and after muprog resets an allocation the page's main action is "Continue" again. The step cards show a set's points,
+  a completion waiting for muprog's completion delay ("Completes on ...", and the step after it says the date it opens,
+  in the Trails too), a set completed by the set above it, and how
+  many items are not shown; muprog's tags, details and credits table are drawn below the page when the program has
+  them. A step says it waits for an earlier hidden step only while it is locked; "View in calendar" no longer opens
+  the wrong month for a completion before the start. Under separate groups a BigBlueButton room shows a learner only
+  the meetings its join endpoints let them join (no group 0, participation groups only, "unknown" for a learner in no
+  group); a server found unavailable holds every BigBlueButton read for 60 s on every node, counted from when the call
+  failed (core's connect wait of up to 30 s no longer spends the hold), and a key it left unanswered is not kept, so
+  the first read after it asks a server back up again (it showed "unknown" up to 90 s longer); the live status re-reads
+  its oldest facts first; front-page rooms are never Guide rooms; a Meet room's label is cleaned before it is cut. The
+  step popover is no longer clipped on a phone, the card's action is no second tab stop, "All my programs" is claimed
+  only in the page body, and tool_certificate is pinned for CI. R8: a program completed as a whole (an override
+  included) shows its sets completed, as its steps already were; a card on "My programs" says how many items it does
+  not show, as the program page does; muprog's blocks below the page read the program's fields and tags once, and
+  the page reads no course row for a step waiting for its completion delay; `scripts/upstream-merge.sh --check`
+  creates no directory. The certificate is linked only for a live allocation and an issue its view can open (its
+  template present, its code not empty). The tool_muprog snapshots follow its upstream 733347c (the capability check of another user's
+  page moved before the program lookup, field names formatted): neither reaches the theme's own page.
+
 - **The tertiary navigation selector reads as a field** (2026100693; tier 2: PHP and SCSS, no SQL; 693 because main
   holds 692). Core draws the page selector of a section (for example "Enrolled users" on the participants page) as a
   bold title followed by a 9 px Font Awesome caret, which read as a heading rather than a choice, and as an empty box
