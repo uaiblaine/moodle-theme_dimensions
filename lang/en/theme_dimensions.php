@@ -560,15 +560,49 @@ $string['categoryfilterfields_desc'] = 'Up to four course custom fields of the d
 $string['categoryfilterfields_toomany'] = 'Choose at most {$a} fields.';
 $string['categoryhero_appearance'] = 'Appearance';
 $string['categoryhero_badge1'] = 'Badge 1';
-$string['categoryhero_badge1_help'] = 'The institutional badge of the category, shown on the category page and on the category\'s card in the course index. PNG or SVG with a transparent background, fitted inside its box and never cropped. The file name without its extension is the alternative text of the image, with hyphens and underscores read as spaces: name the file after the institution. Up to three badges are shown, in the order of these three fields; an empty one is skipped and the row closes the gap. One file per field: adding another replaces the one that is there, and deleting it removes the badge from every page.';
+$string['categoryhero_badge1_help'] = 'An institutional badge of the category, shown on its page and on its card.
+
+* **File**: an image up to 2 MB, ideally PNG or SVG with a transparent background. It is shown whole, never cropped.
+* **Alternative text**: the file name without its extension, with hyphens and underscores read as spaces.
+* **Order**: "Badge 1", "Badge 2" and "Badge 3" appear in this order. An empty one leaves no gap.
+* **Replace or remove**: adding another file replaces this one; deleting it removes the badge everywhere.
+
+**Example**: health-department.png is read aloud as "health department".
+
+Subcategories do not inherit badges. On a card with no "Card cover" and no "Background image", the first badge may also appear as a faint watermark.';
 $string['categoryhero_badge2'] = 'Badge 2';
-$string['categoryhero_badge2_help'] = 'The second badge of the category. Same rules as the first one: one file, replaced by adding another and removed by deleting it.';
+$string['categoryhero_badge2_help'] = 'The second badge of the category, shown after "Badge 1".
+
+* **File**: an image up to 2 MB, ideally PNG or SVG with a transparent background.
+* **"Badge 1" empty**: this one is shown first.
+* **Replace or remove**: adding another file replaces this one; deleting it removes the badge everywhere.
+
+**Example**: the badge of a partner institution beside your own.';
 $string['categoryhero_badge3'] = 'Badge 3';
-$string['categoryhero_badge3_help'] = 'The third badge of the category. Same rules as the first one: one file, replaced by adding another and removed by deleting it.';
+$string['categoryhero_badge3_help'] = 'The third badge of the category, shown after "Badge 1" and "Badge 2".
+
+* **File**: an image up to 2 MB, ideally PNG or SVG with a transparent background.
+* **Earlier fields empty**: it moves up, leaving no gap.
+* **Replace or remove**: adding another file replaces this one; deleting it removes the badge everywhere.
+
+**Example**: the seal of a certification your courses in this category hold.';
 $string['categoryhero_bgcolour'] = 'Background colour';
-$string['categoryhero_bgcolour_help'] = 'The colour of the band behind the category\'s name, written as #rrggbb. Any colour: the swatch beside the field opens your browser\'s colour picker, and the panel below measures the pair while you type. A pair reading under 4.5:1 is refused when you save - the WCAG AA minimum for normal text, which the tagline and the public page text on the band are.';
+$string['categoryhero_bgcolour_help'] = 'The colour of the band behind the category name, on its page and on its card.
+
+* **How to enter it**: as #rrggbb, typed or picked with the colour swatch beside the field.
+* **Contrast**: with "Text colour" it must reach 4.5:1, or the form is not saved. The contrast panel checks the pair as you type and suggests colours.
+
+**Example**: #0a4a85 (a deep blue) with white text.
+
+It can be edited only with "Own colours" ticked. Over a photograph, "Overlay intensity" sets how much of this colour covers it.';
 $string['categoryhero_cardsummary'] = 'Card text';
-$string['categoryhero_cardsummary_help'] = 'The text under the category\'s name on its card, in its parent category\'s page and in the course index. Plain text, at most 160 characters, which is where the card cuts a description. Leave it empty and the card shows the beginning of the category description instead. The category\'s own page keeps showing the description in its header either way.';
+$string['categoryhero_cardsummary_help'] = 'The short text under the category name on its card, in the course index and on the page of the category above it.
+
+* **Length**: plain text, up to 160 characters.
+* **Empty**: the card shows the beginning of the category description.
+* **The category\'s own page**: not affected; it keeps showing the description.
+
+**Example**: "Training for new staff: safety, systems and conduct."';
 $string['categoryhero_colourpicker_bg'] = 'Colour picker: background colour';
 $string['categoryhero_colourpicker_ink'] = 'Colour picker: text colour';
 $string['categoryhero_colours'] = 'Colours';
@@ -591,21 +625,67 @@ $string['categoryhero_contrast_wcag_aaa'] = 'WCAG AAA';
 $string['categoryhero_contrast_wcagversion'] = 'WCAG 2.2';
 $string['categoryhero_contrastfloor'] = 'These colours read {$a->ratio}:1; the minimum is {$a->floor}:1. Use a suggestion of the contrast panel.';
 $string['categoryhero_cover'] = 'Card cover';
-$string['categoryhero_cover_help'] = 'The still of this category\'s card in the course index, cropped to a wide and short frame. While there is none, the card falls back to the background image above it; while there is neither, it shows the colour band alone. Around 640 x 300 pixels. One file: adding another replaces it, and deleting it puts the card back on the image above.';
+$string['categoryhero_cover_help'] = 'The still image of the category\'s card, in the course index and on the page of the category above it.
+
+* **Shape**: wide and short, around 640 x 300 pixels. What does not fit is cropped.
+* **Empty**: the card uses the "Background image"; with neither, it shows only the colour.
+* **Replace or remove**: adding another file replaces it; deleting it brings back the "Background image".
+
+**Example**: a photo of a class in session, 640 x 300 pixels.';
 $string['categoryhero_covervideo'] = 'Cover video';
-$string['categoryhero_covervideo_help'] = 'A short film played on the card, without sound, while a pointer rests on it. The cover image is what loads first and what a reader who never hovers sees. MP4 or WebM, a few seconds on a loop, 720p is enough, up to the size limit set for the site. Subtitles are not offered on this field, so nothing in the film may depend on speech. One file: adding another replaces it, and deleting it leaves the card with its still alone.';
+$string['categoryhero_covervideo_help'] = 'A short film that plays on the category\'s card.
+
+* **Playing**: it starts without sound when the mouse rests on the card, and repeats. On touch screens, with the keyboard, or on a device set to reduce motion, it plays only with the play button. Sound is turned on with its own button.
+* **File**: MP4 or WebM, up to the site\'s "Cover video size limit".
+* **No subtitles**: nothing in the film may depend on speech.
+* **Replace or remove**: adding another file replaces it; deleting it leaves the card with its still image.
+
+**Example**: 10 seconds of a training session, in 720p.
+
+Add a "Card cover" too: it is what shows before the film plays.';
 $string['categoryhero_defaultsort'] = 'Default organisation';
-$string['categoryhero_defaultsort_help'] = 'How this category\'s page is organised when the address names no organisation: by area (a poster per subcategory), A-Z, or the most recent first. A reader can still pick another one on the toolbar, and a link that names one keeps it. "Theme default" is by area; a category with no subcategories then simply lists its courses.';
+$string['categoryhero_defaultsort_help'] = 'How the category page is organised for someone who has not chosen an organisation.
+
+* **Theme default (by area)**: follows the theme, which organises by area.
+* **By area**: one card for each subcategory. A category without subcategories simply lists its courses.
+* **A-Z**: the courses in one list, by name.
+* **Recent**: the courses in one list, latest start date first.
+
+**When to use each one**
+
+* Subcategories that people recognise: "By area".
+* People look for a course by its name: "A-Z".
+* Classes open all the time and the newest matter most: "Recent".
+* No preference: "Theme default (by area)".
+
+Readers can change it under "Organise". The choice of a logged-in reader is remembered, and a link that names an organisation keeps it.';
 $string['categoryhero_defaultsort_theme'] = 'Theme default (by area)';
 $string['categoryhero_descriptionheader'] = 'Description';
 $string['categoryhero_fold'] = 'Collapse';
 $string['categoryhero_image'] = 'Background image';
-$string['categoryhero_image_help'] = 'A real photograph of an operation or a training session. The colour overlay is applied over it, it is shown with the "Band with a background image" layout, and the site-wide image stands in while the category has none of its own. One file: adding another replaces it, and deleting it brings the site-wide image back. On the category\'s public page it is also the picture a messaging app or social network shows under a shared link: cut from its centre to 1200 x 630 pixels and sent as a JPEG under 600 KB, the most WhatsApp accepts, so keep what matters in the middle. A landscape photo at least 1200 pixels wide is enough; a larger one is never sent as it is.';
+$string['categoryhero_image_help'] = 'The photograph of the category, mainly the one behind the band at the top of its page.
+
+* **On the page**: only with the "Band with a background image" option of "Hero layout", under the colour set by "Overlay intensity".
+* **On the card**: used while there is no "Card cover".
+* **In shared links**: it is the picture shown when the link to the public page is shared.
+* **Empty**: the page and shared links use the "Site-wide hero image"; if the site has none, the band shows only the colour.
+
+**Example**: a landscape photo of a training session, 1920 x 1080 pixels.
+
+Keep what matters in the middle: shared links crop it from the centre to 1200 x 630 pixels. Use a photo at least 1200 pixels wide.';
 $string['categoryhero_inheritedabove'] = 'Without colours of its own, this category uses the colours of a category above it.';
 $string['categoryhero_inheritedfrom'] = 'Without colours of its own, this category uses the colours of {$a}.';
 $string['categoryhero_inheritedtheme'] = 'Without colours of its own, this category uses the theme\'s colours: no category above it has any.';
 $string['categoryhero_inkcolour'] = 'Text colour';
-$string['categoryhero_inkcolour_help'] = 'The colour of the name, the tagline and the description on the band, written as #rrggbb. White reads on almost every deep colour; a pale band needs a dark text colour instead. The focus ring of the controls on the band follows this colour, so a ring is never invisible.';
+$string['categoryhero_inkcolour_help'] = 'The colour of the text on the band: the name, the tagline and the description.
+
+* **How to enter it**: as #rrggbb, typed or picked with the colour swatch beside the field.
+* **Contrast**: against "Background colour" it must reach 4.5:1, or the form is not saved.
+* **Keyboard focus**: the outline around the button in focus on the band uses this colour too.
+
+**Example**: #ffffff (white) on a dark background; #1d2125 on a pale one.
+
+It can be edited only with "Own colours" ticked.';
 $string['categoryhero_invalidchoice'] = 'This is not one of the choices offered.';
 $string['categoryhero_invalidcolour'] = 'Enter a colour as #rrggbb.';
 $string['categoryhero_invalidvideo'] = 'This file is not an MP4 or a WebM video. Choose a file whose contents really are one: the name of a file is not what is checked.';
@@ -618,23 +698,71 @@ $string['categoryhero_overlay'] = 'Overlay intensity';
 $string['categoryhero_overlay_60'] = 'Light - 60%';
 $string['categoryhero_overlay_78'] = 'Medium - 78%';
 $string['categoryhero_overlay_90'] = 'Strong - 90%';
-$string['categoryhero_overlay_help'] = 'How much of the colour covers the photograph. The contrast panel measures the pair on the solid band; over a photograph the colour is translucent, so the text reads lower - measured against a white photograph, the institutional navy reads 4.9:1 at 60%, 8.9:1 at 78% and 12.3:1 at 90%, and a lighter band needs more coverage. Prefer 78% or more when the picture is bright. "Transparent" applies no colour at all and shows the photograph alone: nothing then stands between the text and the picture, so use it only with a photograph you have checked the text against.';
+$string['categoryhero_overlay_help'] = 'How much of the "Background colour" covers the photograph.
+
+* **Transparent - 0%**: no colour; the photograph as it is.
+* **Light - 60%**: the photograph stands out.
+* **Medium - 78%**: a balance between photograph and text.
+* **Strong - 90%**: the text stands out; the photograph is faint.
+
+**When to use each one**
+
+* A dark, calm photograph that should be seen: "Light - 60%".
+* A bright or busy photograph: "Medium - 78%" or "Strong - 90%".
+* A pale "Background colour": "Strong - 90%".
+* A photograph on which you have checked that the text reads well: "Transparent - 0%".
+
+The contrast panel measures the colours without the photograph, so check the result on the page. This field appears only with the "Band with a background image" layout.';
 $string['categoryhero_overlay_transparent'] = 'Transparent - 0%';
 $string['categoryhero_owncolours'] = 'Own colours';
-$string['categoryhero_owncolours_help'] = 'Ticked, the two colours below are this category\'s own, and they reach its subcategories that have none of their own. Unticked, the category takes the colours of the nearest category above it that has its own, or the theme\'s colours when none has; the two fields then show those colours and cannot be edited. The background and the text colour always come together from the same category, because they were checked for contrast as a pair. The layout, the overlay, the texts and the images are never inherited.';
+$string['categoryhero_owncolours_help'] = 'Whether this category has colours of its own.
+
+* **Ticked**: "Background colour" and "Text colour" belong to this category, and also apply to the subcategories that have none of their own.
+* **Unticked**: the category uses the colours of the nearest category above it that has its own, or the theme\'s. The two fields show those colours and cannot be edited.
+
+**When to use each one**
+
+* The category has its own visual identity: tick it.
+* It should follow the area it belongs to: leave it unticked.
+
+**Example**: tick it on "Health" and choose green; "Nursing", inside it and unticked, turns green too.
+
+Only the two colours are inherited. The layout, the overlay, the texts and the images are not.';
 $string['categoryhero_owncolours_label'] = 'Use colours of its own for this category';
 $string['categoryhero_pairpreview'] = 'Preview of the pair on the solid band';
 $string['categoryhero_pencil'] = 'Customise category';
 $string['categoryhero_public'] = 'Public page';
 $string['categoryhero_publicsummary'] = 'Public description';
-$string['categoryhero_publicsummary_help'] = 'One or two sentences about the category for people outside the platform: this is the text a messaging app, a social network or a search result shows under the link when the category\'s public page is shared. Plain text, no formatting, at most {$a} characters, because that is all a preview shows. Leave it empty and the shared link shows only the category name. The text below is what a visitor reads on the page itself.';
+$string['categoryhero_publicsummary_help'] = 'One or two sentences about the category for people outside the platform, shown under the link when its public page is shared.
+
+* **Length**: plain text, up to 200 characters.
+* **Empty**: the shared link carries no description.
+* **On the page itself**: visitors read the "Public page text", not this one.
+
+**Example**: "Free short courses on first aid, open to the community."';
 $string['categoryhero_publicsummary_toolong'] = 'The public description is limited to {$a} characters, which is what a share preview shows.';
 $string['categoryhero_publictext'] = 'Public page text';
-$string['categoryhero_publictext_help'] = 'What a visitor who is not logged in reads on the category\'s public page, once the category is published. The category\'s own description above is written for the people who are logged in. The image and multimedia buttons here LINK to media that is already published somewhere else - a video address, a picture address - and store nothing on this site: this text has no file area of its own, so an image pasted or dropped into it is refused when the page is saved.';
+$string['categoryhero_publictext_help'] = 'What a visitor who is not logged in reads on the category\'s public page.
+
+* **Not the category description**: that one is for people who are logged in.
+* **Images and videos**: the buttons only link to media published elsewhere. A pasted or dropped image stops the form from saving.
+* **Empty**: visitors see no text there.
+
+**Example**: who the courses are for, how to enrol, and a link to a presentation video.
+
+It is used only once the category is public, and is not shown with the "Compact, title only" layout.';
 $string['categoryhero_publictext_nofiles'] = 'This text can only link to media published somewhere else, and an image pasted or dropped into it is stored nowhere. Remove it and use its address instead.';
 $string['categoryhero_saved'] = 'Category appearance saved.';
 $string['categoryhero_tagline'] = 'Tagline';
-$string['categoryhero_tagline_help'] = 'One sentence under the category name. The category description keeps being shown below it.';
+$string['categoryhero_tagline_help'] = 'A short sentence shown under the category name, in the band of its page.
+
+* **Length**: up to 160 characters.
+* **Description**: the category description is still shown below it.
+* **Empty**: nothing is added.
+
+**Example**: "Learning that goes with you into the field."
+
+It is not shown with the "Compact, title only" layout, nor while the reader has the band collapsed.';
 $string['categoryhero_unfold'] = 'Expand';
 $string['categoryherofallback'] = 'Site-wide hero image';
 $string['categoryherofallback_desc'] = 'The photograph behind the hero of a category whose layout asks for an image while the category has none of its own.';
@@ -1155,7 +1283,15 @@ $string['landingfield_related_manual'] = 'Manual';
 $string['landingfield_related_off'] = 'Off';
 $string['landingfield_relatedpairs'] = 'Competencies for related courses';
 $string['landingfield_relatedpairs_desc'] = 'The competencies a Manual related courses band relates by, stored as framework and competency ID numbers so the choice survives a backup. The course settings form writes it from the course\'s competencies.';
-$string['landingfield_relatedpairs_help'] = 'With Related courses set to Manual, the band lists courses linked to any of these competencies, the ones covering more of them first. Only competencies linked to this course are offered: link them on the course\'s Competencies page first. With nothing chosen, no band is shown.';
+$string['landingfield_relatedpairs_help'] = 'The competencies that decide which courses appear as related at the end of the course landing page.
+
+* **Courses shown**: those linked to any of the chosen competencies, the ones with more of them first.
+* **Competencies offered**: only those linked to this course (for a "Trail", also those of its courses). Link them on the course\'s "Competencies" page first; a new course must be saved before that.
+* **Nothing chosen**: no related courses are shown.
+
+**Example**: choose "First aid", and the page suggests the other courses that develop it.
+
+It is used only while "Related courses" is "Manual".';
 $string['landingfield_relatedpairs_none'] = 'No competency chosen';
 $string['landingfield_relatedpairs_option'] = '{$a->competency} ({$a->idnumber}) · {$a->framework}';
 $string['landingfield_shareimage'] = 'Share picture';
@@ -1428,16 +1564,16 @@ $string['settingstransfer_import'] = 'Import';
 $string['settingstransfer_import_button'] = 'Preview the import';
 $string['settingstransfer_import_intro'] = 'Upload a settings file exported from this site or another one. The next page shows what it changes before anything is written.';
 $string['settingstransfer_importfile'] = 'Settings file';
-$string['settingstransfer_importfile_help'] = 'The settings file to import: a JSON file or a zip made by "Export" on this page, on this site or another one.
+$string['settingstransfer_importfile_help'] = 'A file made by "Export" on this page, on this site or on another one: a JSON file, or a zip when it carries images and other files.
 
-* Only the settings of Dimensions and Boost Union that this site has, on pages you can open, are imported; every other key is listed and skipped.
-* Nothing is written on upload: the preview shows each setting\'s current value beside the file\'s, and you tick the ones to apply.
-* A zip also carries the files of logos, images, fonts and uploaded snippets. Each file must match the size and checksum the zip\'s manifest gives, and be of a type and number its setting accepts; the preview lists them by name and size.
-* Before anything is written, the values and files the import replaces are kept under "Earlier states", where they can be restored.
+* **Nothing changes on upload**: a preview shows each current value beside the file\'s, and you tick what to apply.
+* **What is imported**: what this site has of Dimensions and Boost Union, on pages you can open, including flavours, smart menus, snippets and category branding. The rest is listed and skipped.
+* **Files**: logos, images, fonts and snippets travel in the zip. A damaged file, or one of a type or number its setting does not accept, is not imported.
+* **Going back**: what the import replaces is kept under "Earlier states", where it can be restored.
 
 **Example**: theme-dimensions-settings-20261202-1800.zip, exported from the staging site and applied to the production site, logo included.
 
-A JSON file larger than 5 MB, a zip larger than 100 MB or holding more than 500 files, or a file written by a newer version of Dimensions, is refused.';
+A JSON file over 5 MB, a zip over 100 MB or with more than 500 files, or a file from a newer version of Dimensions is refused.';
 $string['settingstransfer_note_appliestonothing'] = '{$a}: no key was found on this site, so the flavour applies to nobody by it.';
 $string['settingstransfer_note_hidden'] = 'Written hidden: a role or cohort it is restricted to does not exist here, and an empty restriction would show it to everybody.';
 $string['settingstransfer_note_hiddenkey'] = 'a restriction the exporter could not see';
@@ -1495,20 +1631,28 @@ $string['settingstransfer_table_branding'] = 'Category branding';
 $string['settingstransfer_unknowntable'] = 'The file carries records of {$a}, which this site does not import. They were not read.';
 $string['settingstransfer_versionwarning'] = 'The file\'s {$a->component} is version {$a->file}; this site has {$a->site}. Check the preview before applying.';
 $string['shortcode:relatedcourses'] = 'Shows the courses related to a course through their competencies, as the end of its landing page does.';
-$string['shortcode:relatedcourses_help'] = 'Shows the courses related to a course through their Moodle competencies, the ones each reader may see, as cards leading to their landing pages. Nothing is shown when there is none.
+$string['shortcode:relatedcourses_help'] = 'Shows the courses related to a course through its competencies, as cards leading to their landing pages. Each reader gets only the courses they may see; with none, nothing is shown.
 
-Attributes, all optional:
+All attributes are optional:
 
-- **course**: the short name of the course to relate to. By default the course the text belongs to; a text outside a course needs it, or manual mode.
-- **framework** and **competencies**: manual mode, the competency framework\'s ID number and the competencies\' ID numbers, separated by commas. In a course, only competencies linked to it count; outside one, any of the framework\'s.
-- **match**: in manual mode, **all** keeps only the courses linked to every competency; **any**, the default, any of them.
-- **limit**: how many courses, 1 to 12; the site\'s landing page setting by default.
+* **course**: the short name of the course to relate to. By default, the course the text belongs to.
+* **framework** and **competencies**: choose the competencies yourself, by the ID number of the framework and their own ID numbers, separated by commas. In a course, only competencies linked to it count.
+* **match**: with chosen competencies, **all** keeps only the courses linked to every one; **any**, the default, to at least one.
+* **limit**: how many courses, 1 to 12. By default, the number set for the site\'s landing pages.
 
-Examples:
+**When to use each one**
+
+* The text is inside the course: no attribute is needed.
+* The text is outside any course: **course**, or **framework** with **competencies**.
+* You want to steer the suggestions: **framework** and **competencies**.
+
+**Examples**:
 
     [relatedcourses]
     [relatedcourses course="LEAD101" limit="3"]
-    [relatedcourses framework="FW01" competencies="LID01,LID02" match="all"]';
+    [relatedcourses framework="FW01" competencies="LID01,LID02" match="all"]
+
+A mistake in the attributes shows a warning only to people who may edit the course. Written in the texts of a course\'s own landing page, it takes the place of the related courses at the end of that page.';
 $string['task_empty_look_cohort'] = 'Empty the cohort of a look no longer offered';
 $string['task_materialise_focusmode_default'] = 'Write the previous focus mode default into existing courses';
 $string['task_reconcile_look_cohorts'] = 'Keep the look cohorts in step with the chosen looks';
