@@ -383,6 +383,16 @@ const decorate = (input, pickerlabel, property) => {
         }
     };
 
+    /* The swatch is editable exactly when its field is. The form disables both fields while "Own
+       colours" is unticked, and a disabled field is not submitted: a colour picked into it would
+       be shown, then dropped on save, and the server would store the default pair. */
+    const follow = () => {
+        colourinput.disabled = input.disabled;
+        picker.classList.toggle('dim-colour-swatch--disabled', input.disabled);
+    };
+    new MutationObserver(follow).observe(input, {attributes: true, attributeFilter: ['disabled']});
+    follow();
+
     // Typing in the hex field updates the swatch and the native picker.
     input.addEventListener('input', sync);
     // Picking a colour writes it back to the hex field and notifies every listener.
@@ -523,6 +533,10 @@ const controller = (panel, bginput, inkinput) => {
      */
     const applyOption = (option) => {
         const input = option.apply === 'ink' ? inkinput : bginput;
+        // A disabled field is not submitted, so a suggestion written into it would never be saved.
+        if (input.disabled) {
+            return;
+        }
         writeColour(input, option.hex);
         input.focus();
     };
