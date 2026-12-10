@@ -193,6 +193,7 @@ $string['calendar_moreaction'] = 'Mais {$a->count} em {$a->date}';
 $string['calendar_morefilters'] = 'Mais filtros';
 $string['calendar_morelabel'] = '+{$a} mais';
 $string['calendar_newevent'] = 'Novo evento';
+$string['calendar_neweventat'] = 'Novo evento às {$a}';
 $string['calendar_neweventon'] = 'Novo evento em {$a}';
 $string['calendar_nextday'] = 'Próximo dia';
 $string['calendar_nextmonth'] = 'Próximo mês';

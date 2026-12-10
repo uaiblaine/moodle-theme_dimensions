@@ -33,6 +33,10 @@
  * - Saturday and Sunday (days.ts isWeekend()) carry the weekend's hatch, in the header, the strip and the hour body.
  * - While the page offers "New event" (onCreate handed), a double-click on a day's ground in the strip opens core's form
  *   on that day, and on an hour row of the body (an element carrying data-hour, so no layout is read) at that hour.
+ * - A mouse over the hour body points at a day and an hour (point.ts, shared with the drawer): the day's column is
+ *   outlined, the hour's row is banded across the week, its label in the gutter and the day's header are marked, and
+ *   the cell under the mouse is lit with its hours (and a "+" while "New event" is offered). Pointing at an hour of
+ *   the drawer lights the same cell here.
  * - The "now" line marks today's column at the server's time plus the minutes since the paint (the browser's clock is
  *   read only as time elapsed), aria-hidden.
  * - One ResizeObserver, never read on the mount path: on the frame the week shares with the drawer, for the phone
@@ -45,7 +49,7 @@
  */
 
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import type {CSSProperties, KeyboardEvent, MouseEvent, ReactNode} from 'react';
+import type {CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode} from 'react';
 import {say} from '../daterange/calendar';
 import Bar from './Bar';
 import {dayLabel, hoverMark, isGround} from './DayCell';
@@ -58,6 +62,7 @@ import {itemHref} from './model';
 import HourScroll from './HourScroll';
 import {EMPTY_WINDOW, FULL_DAY, itemKey} from './overlap';
 import type {Laid} from './overlap';
+import {hourAt, mouse, usePoint} from './point';
 import {hourBox, moveInWeek, nowLine, stepWeekFrom, weekPlan, weekStops} from './weeks';
 import type {Cursor} from './weeks';
 
@@ -142,6 +147,8 @@ const WeekGrid = (props: WeekGridProps) => {
     const gridheight = useRef<((height: number) => void) | undefined>(props.onHeight);
     gridheight.current = props.onHeight;
     const lastheight = useRef<number>(0);
+    const [point, pointer] = usePoint();
+    const pointed = point && days.includes(point.iso) ? point : null;
 
     const plan = useMemo(() => weekPlan(days, placed, look.zone), [days, placed, look.zone]);
     const stops = useMemo(() => weekStops(plan, look.zone), [plan, look.zone]);
@@ -328,6 +335,77 @@ const WeekGrid = (props: WeekGridProps) => {
     } : {});
 
     /**
+     * The pointer handlers of the hour body: a mouse points at the day and the hour row under it, nothing once it
+     * leaves the body.
+     *
+     * @returns {object} The handlers.
+     */
+    const pointing = () => ({
+        /**
+         * A mouse over a day's column points at the day, and at the hour row under it.
+         *
+         * @param {object} event The pointer's arrival on an element.
+         * @returns {void}
+         */
+        onPointerOver: (event: PointerEvent): void => {
+            if (!mouse(event)) {
+                return;
+            }
+            const column = (event.target as Element).closest<HTMLElement>('[data-region="dim-cal-weekcol"]');
+            pointer.set(column?.dataset.day ? {iso: column.dataset.day, hour: hourAt(event.target)} : null);
+        },
+        /**
+         * A mouse leaving the body points at nothing.
+         *
+         * @param {object} event The pointer's leave.
+         * @returns {void}
+         */
+        onPointerLeave: (event: PointerEvent): void => {
+            if (mouse(event)) {
+                pointer.set(null);
+            }
+        },
+    });
+
+    /**
+     * One hour row of a day's column: the target of a click (the day opens at it) and of a double-click (core's form,
+     * while "New event" is offered), and the cell a mouse points at, lit with its hours. The row band and the lit cell
+     * are the point's (point.ts); the row is aria-hidden, the pointer's look alone.
+     *
+     * @param {string} iso The day.
+     * @param {number} hour The row's hour.
+     * @returns {object} The row.
+     */
+    const slot = (iso: string, hour: number) => {
+        const banded = pointed?.hour === hour;
+        const lit = banded && pointed?.iso === iso;
+        const mark = lit ? ' dim-cal__slot--pointed' : ' dim-cal__slot--band';
+        return (
+            <span
+                key={hour}
+                className={`dim-cal__slot${banded ? mark : ''}`}
+                data-hour={hour}
+                aria-hidden="true"
+            >
+                {lit ? (
+                    <span className="dim-cal__slottip">
+                        {rowHours(hour)}
+                        {onCreate ? <i className="fa fa-plus" aria-hidden="true"></i> : null}
+                    </span>
+                ) : null}
+            </span>
+        );
+    };
+
+    /**
+     * The hours an hour row covers, as the language writes them.
+     *
+     * @param {number} hour The row's hour.
+     * @returns {string}
+     */
+    const rowHours = (hour: number): string => `${labels[hour]}–${labels[(hour + 1) % 24]}`;
+
+    /**
      * A day's header button, in the grid or the agenda.
      *
      * @param {string} iso The day.
@@ -338,13 +416,16 @@ const WeekGrid = (props: WeekGridProps) => {
     const header = (iso: string, roving: boolean, content: ReactNode) => (
         <button
             type="button"
-            className={`dim-cal__weekhead${iso === today ? ' dim-cal__weekhead--today' : ''}`}
+            className={`dim-cal__weekhead${iso === today ? ' dim-cal__weekhead--today' : ''}`
+                + `${pointed?.iso === iso ? ' dim-cal__weekhead--pointed' : ''}`}
             tabIndex={roving && iso !== selected ? -1 : 0}
             aria-label={dayLabel(look, iso, counts.get(iso) || 0, iso === today)}
             aria-current={iso === today ? 'date' : undefined}
             data-role="day"
             data-day={iso}
             onClick={() => onOpen(iso)}
+            onPointerEnter={(event: PointerEvent) => (mouse(event) ? pointer.set({iso: iso, hour: null}) : undefined)}
+            onPointerLeave={(event: PointerEvent) => (mouse(event) ? pointer.set(null) : undefined)}
         >{content}</button>
     );
 
@@ -532,27 +613,32 @@ const WeekGrid = (props: WeekGridProps) => {
                             role="row"
                             data-region="dim-cal-weekhours"
                             style={{'--dim-cal-hourcount': String(body.to - body.from)} as CSSProperties}
+                            {...pointing()}
                         >
                             <div className="dim-cal__weekgutter dim-cal__weekgutter--hours" role="rowheader">
                                 <span className="visually-hidden">{look.strings.calendar_timed}</span>
                                 {labels.slice(body.from, body.to).map((label, hour) => (
-                                    <span key={hour} className="dim-cal__hour" aria-hidden="true">{label}</span>
+                                    <span
+                                        key={hour}
+                                        className={`dim-cal__hour`
+                                            + `${pointed?.hour === body.from + hour ? ' dim-cal__hour--pointed' : ''}`}
+                                        aria-hidden="true"
+                                    >{label}</span>
                                 ))}
                             </div>
                             {days.map((iso, column) => (
                                 <div
                                     key={iso}
                                     className={`dim-cal__weekcol${isWeekend(iso) ? ' dim-cal__weekcol--weekend' : ''}`
-                                        + `${iso === selected ? ' dim-cal__weekcol--selected' : ''}`}
+                                        + `${iso === selected ? ' dim-cal__weekcol--selected' : ''}`
+                                        + `${pointed?.iso === iso ? ' dim-cal__weekcol--pointed' : ''}`}
                                     role="gridcell"
                                     data-region="dim-cal-weekcol"
                                     data-day={iso}
-                                    {...pressing(iso)}
+                                    onClick={onGround ? (event) => onClick(event, iso) : undefined}
                                     onDoubleClick={onCreate ? (event) => onDoubleClick(event, iso) : undefined}
                                 >
-                                    {onCreate ? hours(body.from, body.to).map((hour) => (
-                                        <span key={hour} className="dim-cal__slot" data-hour={hour} aria-hidden="true"></span>
-                                    )) : null}
+                                    {hours(body.from, body.to).map((hour) => slot(iso, hour))}
                                     {line !== null && line.column === column ? (
                                         <span
                                             className="dim-cal__now"

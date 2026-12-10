@@ -234,6 +234,7 @@ class calendar_page implements renderable, templatable {
         'calendar_morefilters',
         'calendar_morelabel',
         'calendar_newevent',
+        'calendar_neweventat',
         'calendar_neweventon',
         'calendar_nextday',
         'calendar_nextmonth',
