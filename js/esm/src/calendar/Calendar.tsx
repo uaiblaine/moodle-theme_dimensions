@@ -142,6 +142,7 @@ import {
 import type {FoldIcons, TrailAnswer, TrailFilter, Zoom} from './trails';
 import ViewSwitch from './ViewSwitch';
 import WeekGrid from './WeekGrid';
+import {PointContext, createPoint} from './point';
 import {
     deskOf,
     drawerOf,
@@ -419,6 +420,8 @@ const Calendar = (props: Props) => {
     const [dragging, setDragging] = useState<boolean>(false);
 
     const root = useRef<HTMLDivElement | null>(null);
+    // The day and hour a mouse points at, shared by the week and the drawer (point.ts).
+    const pointstore = useMemo(createPoint, []);
     const ticket = useRef<number>(0);
     // The last request that came back, shown or failed: another number in `ticket` is a request on its way.
     const answered = useRef<number>(0);
@@ -1437,28 +1440,30 @@ const Calendar = (props: Props) => {
                     () => form(null, toolbarStart(own, props.today, props.now, zone, props.timezone)))}
             </div>
             {filterLine()}
-            <div
-                className={`dim-cal__body${drawn !== null && !phone ? ' dim-cal__body--drawer' : ''}`}
-                data-region="dim-cal-body"
-                style={frameStyle(gridheight)}
-            >
-                {drawGrid()}
-                {drawn !== null ? (
-                    <DayDrawer
-                        look={look}
-                        iso={drawn}
-                        gridheight={gridheight}
-                        placed={placed}
-                        variant={phone ? 'sheet' : 'drawer'}
-                        focusing={dayfocus}
-                        action={newEventButton(props.edits, strings.calendar_newevent,
-                            fill(strings.calendar_neweventon, say(drawn, LONG_DAY, language)),
-                            () => form(null, dayStart(drawn, props.now, zone, props.timezone)), true)}
-                        onCreate={atHourOf(createAt, drawn)}
-                        onClose={closeDay}
-                    />
-                ) : null}
-            </div>
+            <PointContext.Provider value={pointstore}>
+                <div
+                    className={`dim-cal__body${drawn !== null && !phone ? ' dim-cal__body--drawer' : ''}`}
+                    data-region="dim-cal-body"
+                    style={frameStyle(gridheight)}
+                >
+                    {drawGrid()}
+                    {drawn !== null ? (
+                        <DayDrawer
+                            look={look}
+                            iso={drawn}
+                            gridheight={gridheight}
+                            placed={placed}
+                            variant={phone ? 'sheet' : 'drawer'}
+                            focusing={dayfocus}
+                            action={newEventButton(props.edits, strings.calendar_newevent,
+                                fill(strings.calendar_neweventon, say(drawn, LONG_DAY, language)),
+                                () => form(null, dayStart(drawn, props.now, zone, props.timezone)), true)}
+                            onCreate={atHourOf(createAt, drawn)}
+                            onClose={closeDay}
+                        />
+                    ) : null}
+                </div>
+            </PointContext.Provider>
             {shown.answer.truncated ? <p className="dim-cal__status">{strings.calendar_truncated}</p> : null}
             {popped && poppedentry ? (
                 <EventPopover

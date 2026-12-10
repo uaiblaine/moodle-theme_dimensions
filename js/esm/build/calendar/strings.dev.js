@@ -167,6 +167,7 @@ const KEYS = [
   "calendar_morefilters",
   "calendar_morelabel",
   "calendar_newevent",
+  "calendar_neweventat",
   "calendar_neweventon",
   "calendar_nextday",
   "calendar_nextmonth",

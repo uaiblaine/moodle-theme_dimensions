@@ -709,8 +709,137 @@ describe('the weekend and a double-click (R1)', () => {
         await waitFor(() => expect(document.querySelector('[data-region="dim-cal-day"]')?.getAttribute('data-day')).toBe('2026-11-20'));
     });
 
-    it('draws no hour row to double-click while core would not show "New event"', async() => {
+    it('opens no form on a double-clicked hour row while core would not show "New event"', async() => {
+        const create = jest.fn();
+        mockAmdModule('core_calendar/modal_event_form', {create: create});
+        forgetEditing();
         await mount(<Calendar {...week([item({id: 1, name: 'Mentoring', timestart: at('2026-11-17', 14)})])} />);
-        expect(document.querySelector('.dim-cal__slot')).toBeNull();
+        // The rows are drawn for the mouse's point; a double-click on one still opens nothing.
+        const slot = document.querySelector<HTMLElement>('[data-region="dim-cal-weekcol"][data-day="2026-11-18"] '
+            + '.dim-cal__slot[data-hour="9"]') as HTMLElement;
+        await act(async() => {
+            fireEvent.doubleClick(slot);
+        });
+        expect(create).not.toHaveBeenCalled();
+    });
+});
+
+describe('the point: the day and hour a mouse is over, in the week and the drawer', () => {
+    /**
+     * Move a pointer of a type onto an element, or off it to the page (jsdom has no PointerEvent of its own).
+     *
+     * @param {HTMLElement} target The element.
+     * @param {string} pointer The pointer's type.
+     * @param {string} type pointerover or pointerout.
+     * @returns {void}
+     */
+    const move = (target: HTMLElement, pointer = 'mouse', type = 'pointerover'): void => {
+        const event = new MouseEvent(type, {bubbles: true, relatedTarget: type === 'pointerout' ? document.body : null});
+        Object.defineProperty(event, 'pointerType', {value: pointer});
+        act(() => {
+            target.dispatchEvent(event);
+        });
+    };
+
+    /**
+     * A day's hour row in the week.
+     *
+     * @param {string} iso The day.
+     * @param {number} hour The hour.
+     * @returns {HTMLElement}
+     */
+    const slot = (iso: string, hour: number): HTMLElement => document.querySelector<HTMLElement>(
+        `[data-region="dim-cal-weekcol"][data-day="${iso}"] .dim-cal__slot[data-hour="${hour}"]`) as HTMLElement;
+
+    /**
+     * The drawer's hour label of an hour.
+     *
+     * @param {number} hour The hour.
+     * @returns {HTMLElement}
+     */
+    const row = (hour: number): HTMLElement => document.querySelector<HTMLElement>(
+        `[data-region="dim-cal-day"] .dim-cal__hour[data-hour="${hour}"]`) as HTMLElement;
+
+    /**
+     * The gutter's label of an hour (the body is the whole day, so the label's index is the hour).
+     *
+     * @param {number} hour The hour.
+     * @returns {HTMLElement}
+     */
+    const label = (hour: number): HTMLElement =>
+        document.querySelectorAll<HTMLElement>('.dim-cal__weekgutter--hours .dim-cal__hour')[hour];
+
+    /**
+     * What is pointed in the week: the outlined day, the lit cell's day, hour and text, the banded days, the marked
+     * label and header.
+     *
+     * @returns {object}
+     */
+    const pointed = () => ({
+        column: Array.from(document.querySelectorAll<HTMLElement>('.dim-cal__weekcol--pointed')).map((c) => c.dataset.day),
+        lit: Array.from(document.querySelectorAll<HTMLElement>('.dim-cal__slot--pointed'))
+            .map((c) => `${(c.closest('[data-day]') as HTMLElement).dataset.day} ${c.dataset.hour} ${c.textContent}`),
+        banded: document.querySelectorAll('.dim-cal__slot--band').length,
+        label: Array.from(document.querySelectorAll('.dim-cal__weekgutter .dim-cal__hour--pointed')).map((l) => l.textContent),
+        header: Array.from(document.querySelectorAll<HTMLElement>('.dim-cal__weekhead--pointed')).map((h) => h.dataset.day),
+    });
+
+    it('outlines the day, bands the hour across the week and lights the cell with its hours, for a mouse alone', async() => {
+        await mount(<Calendar {...week([item({id: 1, name: 'Mentoring', timestart: at('2026-11-17', 14)})])} />);
+        const hours = `${label(9).textContent}–${label(10).textContent}`;
+        move(slot('2026-11-18', 9), 'touch');
+        expect(pointed()).toEqual({column: [], lit: [], banded: 0, label: [], header: []});
+        move(slot('2026-11-18', 9));
+        expect(pointed()).toEqual({
+            column: ['2026-11-18'],
+            lit: [`2026-11-18 9 ${hours}`],
+            banded: 6,
+            label: [label(9).textContent],
+            header: ['2026-11-18'],
+        });
+        // No "+" where core would not show "New event".
+        expect(slot('2026-11-18', 9).querySelector('.fa-plus')).toBeNull();
+        // Over an item the day stays pointed, and no hour.
+        move(named('Mentoring'));
+        expect(pointed()).toEqual({column: ['2026-11-17'], lit: [], banded: 0, label: [], header: ['2026-11-17']});
+        move(slot('2026-11-18', 9), 'mouse', 'pointerout');
+        expect(pointed()).toEqual({column: [], lit: [], banded: 0, label: [], header: []});
+    });
+
+    it('points at the same hour from the drawer and from the week, and offers "New event at" on a free row', async() => {
+        const modal = {setContextId: jest.fn(), setCourseId: jest.fn(), setEventId: jest.fn(), setStartTime: jest.fn(), show: jest.fn()};
+        mockAmdModule('jquery', () => ({on: () => undefined}));
+        mockAmdModule('core_calendar/events', {created: 'c', updated: 'u', deleted: 'd'});
+        mockAmdModule('core_calendar/modal_event_form', {create: jest.fn(() => Promise.resolve(modal))});
+        forgetEditing();
+        await mount(<Calendar {...week([item({id: 1, name: 'Mentoring', timestart: at('2026-11-17', 14), timeduration: HOUR})],
+            {edits: {create: true, context: 2, course: 1}})} />);
+        fireEvent.click(day('2026-11-17'));
+        await waitFor(() => expect(document.querySelector('[data-region="dim-cal-day"]')).not.toBeNull());
+        const create = (): HTMLElement | null => document.querySelector('[data-action="dim-cal-hour-create"]');
+
+        move(row(9));
+        expect(row(9).classList.contains('dim-cal__hour--pointed')).toBe(true);
+        expect(pointed().lit).toEqual([`2026-11-17 9 ${label(9).textContent}–${label(10).textContent}`]);
+        expect(slot('2026-11-17', 9).querySelector('.fa-plus')).not.toBeNull();
+        expect(create()?.textContent).toBe(`New event at ${row(9).textContent}`);
+        expect(create()?.tabIndex).toBe(-1);
+
+        // A row the item covers is pointed, with no "New event at".
+        move(row(14));
+        expect(row(14).classList.contains('dim-cal__hour--pointed')).toBe(true);
+        expect(create()).toBeNull();
+
+        // The week points the drawer's row on the drawer's day, and none on another.
+        move(slot('2026-11-17', 10));
+        expect(row(10).classList.contains('dim-cal__hour--pointed')).toBe(true);
+        move(slot('2026-11-18', 10));
+        expect(document.querySelector('[data-region="dim-cal-day"] .dim-cal__hour--pointed')).toBeNull();
+
+        move(row(11));
+        await act(async() => {
+            fireEvent.click(create() as HTMLElement);
+        });
+        expect(modal.setStartTime).toHaveBeenLastCalledWith(at('2026-11-17', 11));
     });
 });

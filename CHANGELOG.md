@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The week points at an hour, and the day's drawer with it** (2026100690; tier 2: JavaScript, SCSS and one string;
+  690 because the round R7 branch holds 689). A mouse over the week's hour body no longer tints the whole column: the
+  day's column is outlined, the hour's row is banded across the week, the cell under the mouse is lit with its hours
+  (and a "+" while "New event" is offered), and the hour's label in the gutter and the day's header are marked. The
+  open day's drawer answers the same hour: its row is banded and its label marked, and a free row shows "New event at
+  14:00", the mouse's shortcut to the double-click (the head's "+" stays the keyboard's way). Pointing at an hour in
+  either lights it in both; a mouse over an item points at its day and no hour, so the row it covers is not left lit.
+  A touch points at nothing. The hour rows of the week are drawn for every reader now, not only while "New event" is
+  offered; a double-click on one still opens nothing then. New string `calendar_neweventat`. The day's close button is
+  bordered as the "+" beside it.
+
 - **Security and robustness round R6 on the calendar's Guide, live status and Trails** (2026100688; tier 3: a web
   service door, the calendar scope, capabilities, SQL, locks). The room popover's service no longer validates the
   activity's context: core's `require_login()` there could enrol an outsider through an auto-enrolment method or admit

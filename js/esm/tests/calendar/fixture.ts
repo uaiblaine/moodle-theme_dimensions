@@ -234,6 +234,7 @@ export const STRINGS: Record<string, string> = {
     'calendar_morefilters': 'More filters',
     'calendar_morelabel': '+{$a} more',
     'calendar_newevent': 'New event',
+    'calendar_neweventat': 'New event at {$a}',
     'calendar_neweventon': 'New event on {$a}',
     'calendar_nextday': 'Next day',
     'calendar_nextmonth': 'Next month',

@@ -36,6 +36,11 @@
  * moving more than {@see HOLD_SLOP}px opens the form at that hour too, the phone's way: a move, a lift or the browser
  * taking the touch to scroll the box (pointercancel) drops it, so it never fights the scroll.
  *
+ * A mouse over the hour column points at its hour row (point.ts, shared with the week): the row is banded and its label
+ * marked, the same cell lights in the week beside it, and while "New event" is offered a free row shows a "New event at"
+ * button, the mouse's shortcut to the double-click (the "+" in the head stays the keyboard's way, so the button is out of
+ * the Tab order). Pointing at an hour of the week lights the same row here.
+ *
  * {@see DayBody} is everything under the drawer's head, exported for the Day view, so the day is drawn by one piece of
  * code wherever it is shown.
  *
@@ -54,6 +59,8 @@ import {itemHref} from './model';
 import HourScroll from './HourScroll';
 import {EMPTY_WINDOW, FULL_DAY, dayPlan, hourWindow, itemKey} from './overlap';
 import type {HourWindow, Laid} from './overlap';
+import {hourAt, mouse, usePoint} from './point';
+import {fill} from './strings';
 
 /** The long date of the heading. */
 const LONG_DAY: Intl.DateTimeFormatOptions = {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'};
@@ -139,6 +146,25 @@ const position = (laid: Laid, look: Look, span: HourWindow): CSSProperties => {
 };
 
 /**
+ * The hour rows a timed item covers, clipped to the day; a point in time covers the row it is drawn in.
+ *
+ * @param {Array} laid The day's laid hour items.
+ * @param {object} look The page's look.
+ * @returns {Set} The covered hours.
+ */
+export const coveredHours = (laid: Laid[], look: Look): Set<number> => {
+    const covered = new Set<number>();
+    laid.forEach((entry) => {
+        const start = Math.max(0, look.zone.minutes(entry.entry.item.timestart));
+        const end = Math.min(24 * 60, start + Math.max(entry.entry.item.timeduration / 60, 60));
+        for (let hour = Math.floor(start / 60); hour * 60 < end; hour++) {
+            covered.add(hour);
+        }
+    });
+    return covered;
+};
+
+/**
  * The hour row an event's target is in, or null.
  *
  * @param {EventTarget} target The target.
@@ -203,6 +229,9 @@ export const DayBody = ({look, iso, gridheight = 0, placed, list, onCreate}: Day
     const busy = plan.hours.length > 0;
     const band = useMemo(() => (busy ? hourWindow(plan.hours, look.zone) : EMPTY_WINDOW), [busy, plan, look.zone]);
     const hold = useRef<Hold | null>(null);
+    const [point, pointer] = usePoint();
+    const pointed = point?.iso === iso ? point.hour : null;
+    const covered = useMemo(() => coveredHours(plan.hours, look), [plan, look]);
 
     /**
      * Drop a held touch, its timer cleared.
@@ -268,6 +297,31 @@ export const DayBody = ({look, iso, gridheight = 0, placed, list, onCreate}: Day
         }
     };
 
+    /**
+     * A mouse over the column points at the day and the hour row under it (an item covers its rows: no hour).
+     *
+     * @param {object} event The pointer's arrival on an element.
+     * @returns {void}
+     */
+    const onPointerOver = (event: PointerEvent): void => {
+        if (mouse(event)) {
+            pointer.set({iso: iso, hour: hourAt(event.target)});
+        }
+    };
+
+    /**
+     * A pointer leaving the column drops a hold, and a mouse points at nothing.
+     *
+     * @param {object} event The pointer's leave.
+     * @returns {void}
+     */
+    const onPointerLeave = (event: PointerEvent): void => {
+        drop();
+        if (mouse(event)) {
+            pointer.set(null);
+        }
+    };
+
     const empty = !plan.allday.length && !plan.hours.length;
     /**
      * What the all-day strip says of an item's time: its span when it covers several days, else "All day".
@@ -310,16 +364,32 @@ export const DayBody = ({look, iso, gridheight = 0, placed, list, onCreate}: Day
                         onPointerMove={onCreate ? onPointerMove : undefined}
                         onPointerUp={onCreate ? drop : undefined}
                         onPointerCancel={onCreate ? drop : undefined}
-                        onPointerLeave={onCreate ? drop : undefined}
+                        onPointerOver={onPointerOver}
+                        onPointerLeave={onPointerLeave}
                     >
                         {labels.slice(span.from, span.to).map((label, hour) => (
                             <span
                                 key={span.from + hour}
-                                className="dim-cal__hour"
+                                className={`dim-cal__hour${pointed === span.from + hour ? ' dim-cal__hour--pointed' : ''}`}
                                 data-hour={span.from + hour}
                                 aria-hidden="true"
                             >{label}</span>
                         ))}
+                        {onCreate && pointed !== null && !covered.has(pointed) ? (
+                            <button
+                                type="button"
+                                className="dim-cal__hourcreate"
+                                style={{'--dim-cal-top': `${((pointed - span.from) / (span.to - span.from)) * 100}%`} as
+                                    CSSProperties}
+                                tabIndex={-1}
+                                data-hour={pointed}
+                                data-action="dim-cal-hour-create"
+                                onClick={() => onCreate(pointed)}
+                            >
+                                <i className="fa fa-plus" aria-hidden="true"></i>
+                                {fill(look.strings.calendar_neweventat, labels[pointed])}
+                            </button>
+                        ) : null}
                         {plan.hours.map((laid) => link(laid.entry, whenOf(laid.entry.item, look), laid.overlaps.length > 0,
                             look, laid.entry.item.timeduration > 0 ? 'dim-cal__dayitem--timed' : 'dim-cal__dayitem--point',
                             position(laid, look, span)))}

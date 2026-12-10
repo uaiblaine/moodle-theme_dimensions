@@ -21,6 +21,10 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * - Saturday and Sunday (days.ts isWeekend()) carry the weekend's hatch, in the header, the strip and the hour body.
  * - While the page offers "New event" (onCreate handed), a double-click on a day's ground in the strip opens core's form
  *   on that day, and on an hour row of the body (an element carrying data-hour, so no layout is read) at that hour.
+ * - A mouse over the hour body points at a day and an hour (point.ts, shared with the drawer): the day's column is
+ *   outlined, the hour's row is banded across the week, its label in the gutter and the day's header are marked, and
+ *   the cell under the mouse is lit with its hours (and a "+" while "New event" is offered). Pointing at an hour of
+ *   the drawer lights the same cell here.
  * - The "now" line marks today's column at the server's time plus the minutes since the paint (the browser's clock is
  *   read only as time elapsed), aria-hidden.
  * - One ResizeObserver, never read on the mount path: on the frame the week shares with the drawer, for the phone
@@ -41,6 +45,7 @@ import { colourStyle, keyClass, whenOf } from "./look";
 import { itemHref } from "./model";
 import HourScroll from "./HourScroll";
 import { EMPTY_WINDOW, FULL_DAY, itemKey } from "./overlap";
+import { hourAt, mouse, usePoint } from "./point";
 import { hourBox, moveInWeek, nowLine, stepWeekFrom, weekPlan, weekStops } from "./weeks";
 const TICK = 6e4;
 const WEEKDAY = { weekday: "short" };
@@ -63,6 +68,8 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
   const gridheight = useRef(props.onHeight);
   gridheight.current = props.onHeight;
   const lastheight = useRef(0);
+  const [point, pointer] = usePoint();
+  const pointed = point && days.includes(point.iso) ? point : null;
   const plan = useMemo(() => weekPlan(days, placed, look.zone), [days, placed, look.zone]);
   const stops = useMemo(() => weekStops(plan, look.zone), [plan, look.zone]);
   const counts = useMemo(() => dayCounts(days, placed), [days, placed]);
@@ -161,8 +168,8 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
     go(next);
   }, "onKeyDown");
   const hourOf = /* @__PURE__ */ __name((event) => {
-    const slot = event.target.closest("[data-hour]");
-    return slot ? Number(slot.dataset.hour) : null;
+    const slot2 = event.target.closest("[data-hour]");
+    return slot2 ? Number(slot2.dataset.hour) : null;
   }, "hourOf");
   const onClick = /* @__PURE__ */ __name((event, iso) => {
     if (onGround && isGround(event.target)) {
@@ -187,24 +194,85 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
     onPointerEnter: hoverMark(true),
     onPointerLeave: hoverMark(false)
   } : {}, "pressing");
+  const pointing = /* @__PURE__ */ __name(() => ({
+    /**
+     * A mouse over a day's column points at the day, and at the hour row under it.
+     *
+     * @param {object} event The pointer's arrival on an element.
+     * @returns {void}
+     */
+    onPointerOver: /* @__PURE__ */ __name((event) => {
+      if (!mouse(event)) {
+        return;
+      }
+      const column = event.target.closest('[data-region="dim-cal-weekcol"]');
+      pointer.set(column?.dataset.day ? { iso: column.dataset.day, hour: hourAt(event.target) } : null);
+    }, "onPointerOver"),
+    /**
+     * A mouse leaving the body points at nothing.
+     *
+     * @param {object} event The pointer's leave.
+     * @returns {void}
+     */
+    onPointerLeave: /* @__PURE__ */ __name((event) => {
+      if (mouse(event)) {
+        pointer.set(null);
+      }
+    }, "onPointerLeave")
+  }), "pointing");
+  const slot = /* @__PURE__ */ __name((iso, hour) => {
+    const banded = pointed?.hour === hour;
+    const lit = banded && pointed?.iso === iso;
+    const mark = lit ? " dim-cal__slot--pointed" : " dim-cal__slot--band";
+    return /* @__PURE__ */ jsxDEV(
+      "span",
+      {
+        className: `dim-cal__slot${banded ? mark : ""}`,
+        "data-hour": hour,
+        "aria-hidden": "true",
+        children: lit ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__slottip", children: [
+          rowHours(hour),
+          onCreate ? /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus", "aria-hidden": "true" }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
+            lineNumber: 393,
+            columnNumber: 37
+          }) : null
+        ] }, void 0, true, {
+          fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
+          lineNumber: 391,
+          columnNumber: 21
+        }) : null
+      },
+      hour,
+      false,
+      {
+        fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
+        lineNumber: 384,
+        columnNumber: 13
+      }
+    );
+  }, "slot");
+  const rowHours = /* @__PURE__ */ __name((hour) => `${labels[hour]}\u2013${labels[(hour + 1) % 24]}`, "rowHours");
   const header = /* @__PURE__ */ __name((iso, roving, content) => /* @__PURE__ */ jsxDEV(
     "button",
     {
       type: "button",
-      className: `dim-cal__weekhead${iso === today ? " dim-cal__weekhead--today" : ""}`,
+      className: `dim-cal__weekhead${iso === today ? " dim-cal__weekhead--today" : ""}${pointed?.iso === iso ? " dim-cal__weekhead--pointed" : ""}`,
       tabIndex: roving && iso !== selected ? -1 : 0,
       "aria-label": dayLabel(look, iso, counts.get(iso) || 0, iso === today),
       "aria-current": iso === today ? "date" : void 0,
       "data-role": "day",
       "data-day": iso,
       onClick: () => onOpen(iso),
+      onPointerEnter: (event) => mouse(event) ? pointer.set({ iso, hour: null }) : void 0,
+      onPointerLeave: (event) => mouse(event) ? pointer.set(null) : void 0,
       children: content
     },
     void 0,
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-      lineNumber: 339,
+      lineNumber: 417,
       columnNumber: 9
     }
   ), "header");
@@ -235,17 +303,17 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
         children: [
           overlapping ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__overlapmark", children: look.strings.calendar_overlapmark }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-            lineNumber: 384,
+            lineNumber: 465,
             columnNumber: 32
           }) : null,
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__weekname", children: item.name }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-            lineNumber: 385,
+            lineNumber: 466,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__weekwhen", children: whenOf(item, look) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-            lineNumber: 386,
+            lineNumber: 467,
             columnNumber: 17
           })
         ]
@@ -254,7 +322,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-        lineNumber: 370,
+        lineNumber: 451,
         columnNumber: 13
       }
     );
@@ -271,17 +339,17 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
       children: [
         /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__daywhen", children: when }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-          lineNumber: 410,
+          lineNumber: 491,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__dayname", children: entry.item.name }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-          lineNumber: 411,
+          lineNumber: 492,
           columnNumber: 17
         }),
         overlapping ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__overlapmark", children: look.strings.calendar_overlapmark }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-          lineNumber: 412,
+          lineNumber: 493,
           columnNumber: 32
         }) : null
       ]
@@ -290,12 +358,12 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-      lineNumber: 401,
+      lineNumber: 482,
       columnNumber: 13
     }
   ) }, itemKey(entry.item), false, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-    lineNumber: 400,
+    lineNumber: 481,
     columnNumber: 9
   }), "agendaItem");
   const agendaDay = /* @__PURE__ */ __name((iso, column) => {
@@ -304,16 +372,16 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
     return /* @__PURE__ */ jsxDEV("section", { className: "dim-cal__weekagendaday", "data-day": iso, children: [
       /* @__PURE__ */ jsxDEV("h3", { className: "dim-cal__weekagendatitle", children: header(iso, false, /* @__PURE__ */ jsxDEV("span", { children: say(iso, LONG_DAY, look.language) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-        lineNumber: 431,
+        lineNumber: 512,
         columnNumber: 41
       })) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-        lineNumber: 430,
+        lineNumber: 511,
         columnNumber: 17
       }),
       empty ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__dayempty", children: look.strings.calendar_dayempty }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-        lineNumber: 433,
+        lineNumber: 514,
         columnNumber: 26
       }) : /* @__PURE__ */ jsxDEV("ul", { className: "dim-cal__weekagendalist", children: [
         strip.map((segment) => agendaItem(segment.placed, alldayWhen(segment.placed, look), false)),
@@ -324,23 +392,23 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
         ))
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-        lineNumber: 434,
+        lineNumber: 515,
         columnNumber: 21
       })
     ] }, iso, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-      lineNumber: 429,
+      lineNumber: 510,
       columnNumber: 13
     });
   }, "agendaDay");
   if (phone) {
     return /* @__PURE__ */ jsxDEV("div", { ref: root, className: "dim-cal__weekview", "data-region": "dim-cal-week", children: /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__weekagenda", "data-region": "dim-cal-weekagenda", "aria-labelledby": captionid, role: "group", children: days.map(agendaDay) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-      lineNumber: 447,
+      lineNumber: 528,
       columnNumber: 17
     }) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-      lineNumber: 446,
+      lineNumber: 527,
       columnNumber: 13
     });
   }
@@ -363,7 +431,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
           /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__weekrow dim-cal__weekheads", role: "row", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__weekgutter", role: "presentation" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-              lineNumber: 470,
+              lineNumber: 551,
               columnNumber: 21
             }),
             days.map((iso) => /* @__PURE__ */ jsxDEV(
@@ -374,17 +442,17 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                 children: header(iso, true, /* @__PURE__ */ jsxDEV(Fragment, { children: [
                   /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__weekdayname", "aria-hidden": "true", children: say(iso, WEEKDAY, look.language) }, void 0, false, {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                    lineNumber: 479,
+                    lineNumber: 560,
                     columnNumber: 37
                   }),
                   /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__weekdaynum", "aria-hidden": "true", children: Number(iso.slice(8, 10)) }, void 0, false, {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                    lineNumber: 482,
+                    lineNumber: 563,
                     columnNumber: 37
                   })
                 ] }, void 0, true, {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                  lineNumber: 478,
+                  lineNumber: 559,
                   columnNumber: 33
                 }))
               },
@@ -392,19 +460,19 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                lineNumber: 472,
+                lineNumber: 553,
                 columnNumber: 25
               }
             ))
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-            lineNumber: 469,
+            lineNumber: 550,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__weekrow dim-cal__weekstrip", role: "row", "data-region": "dim-cal-weekstrip", children: [
             /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__weekgutter dim-cal__weekgutter--strip", role: "rowheader", children: look.strings.calendar_allday }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-              lineNumber: 489,
+              lineNumber: 570,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV(
@@ -434,13 +502,13 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                         false,
                         {
                           fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                          lineNumber: 507,
+                          lineNumber: 588,
                           columnNumber: 33
                         }
                       ),
                       plan.strip.bars.filter((segment) => segment.start === column).map((segment) => /* @__PURE__ */ jsxDEV(Bar, { segment, week: days, look }, itemKey(segment.placed.item), false, {
                         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                        lineNumber: 514,
+                        lineNumber: 595,
                         columnNumber: 37
                       }))
                     ]
@@ -449,7 +517,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                   true,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                    lineNumber: 498,
+                    lineNumber: 579,
                     columnNumber: 29
                   }
                 ))
@@ -458,13 +526,13 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                lineNumber: 492,
+                lineNumber: 573,
                 columnNumber: 21
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-            lineNumber: 488,
+            lineNumber: 569,
             columnNumber: 17
           }),
           body ? /* @__PURE__ */ jsxDEV(
@@ -484,38 +552,45 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                   role: "row",
                   "data-region": "dim-cal-weekhours",
                   style: { "--dim-cal-hourcount": String(body.to - body.from) },
+                  ...pointing(),
                   children: [
                     /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__weekgutter dim-cal__weekgutter--hours", role: "rowheader", children: [
                       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: look.strings.calendar_timed }, void 0, false, {
                         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                        lineNumber: 537,
+                        lineNumber: 619,
                         columnNumber: 33
                       }),
-                      labels.slice(body.from, body.to).map((label, hour) => /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__hour", "aria-hidden": "true", children: label }, hour, false, {
-                        fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                        lineNumber: 539,
-                        columnNumber: 37
-                      }))
+                      labels.slice(body.from, body.to).map((label, hour) => /* @__PURE__ */ jsxDEV(
+                        "span",
+                        {
+                          className: `dim-cal__hour${pointed?.hour === body.from + hour ? " dim-cal__hour--pointed" : ""}`,
+                          "aria-hidden": "true",
+                          children: label
+                        },
+                        hour,
+                        false,
+                        {
+                          fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
+                          lineNumber: 621,
+                          columnNumber: 37
+                        }
+                      ))
                     ] }, void 0, true, {
                       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                      lineNumber: 536,
+                      lineNumber: 618,
                       columnNumber: 29
                     }),
                     days.map((iso, column) => /* @__PURE__ */ jsxDEV(
                       "div",
                       {
-                        className: `dim-cal__weekcol${isWeekend(iso) ? " dim-cal__weekcol--weekend" : ""}${iso === selected ? " dim-cal__weekcol--selected" : ""}`,
+                        className: `dim-cal__weekcol${isWeekend(iso) ? " dim-cal__weekcol--weekend" : ""}${iso === selected ? " dim-cal__weekcol--selected" : ""}${pointed?.iso === iso ? " dim-cal__weekcol--pointed" : ""}`,
                         role: "gridcell",
                         "data-region": "dim-cal-weekcol",
                         "data-day": iso,
-                        ...pressing(iso),
+                        onClick: onGround ? (event) => onClick(event, iso) : void 0,
                         onDoubleClick: onCreate ? (event) => onDoubleClick(event, iso) : void 0,
                         children: [
-                          onCreate ? hours(body.from, body.to).map((hour) => /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__slot", "data-hour": hour, "aria-hidden": "true" }, hour, false, {
-                            fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                            lineNumber: 554,
-                            columnNumber: 41
-                          })) : null,
+                          hours(body.from, body.to).map((hour) => slot(iso, hour)),
                           line !== null && line.column === column ? /* @__PURE__ */ jsxDEV(
                             "span",
                             {
@@ -528,7 +603,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                             false,
                             {
                               fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                              lineNumber: 557,
+                              lineNumber: 643,
                               columnNumber: 41
                             }
                           ) : null,
@@ -539,7 +614,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                       true,
                       {
                         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                        lineNumber: 543,
+                        lineNumber: 630,
                         columnNumber: 33
                       }
                     ))
@@ -549,7 +624,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
                 true,
                 {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-                  lineNumber: 530,
+                  lineNumber: 611,
                   columnNumber: 25
                 }
               )
@@ -558,7 +633,7 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-              lineNumber: 521,
+              lineNumber: 602,
               columnNumber: 21
             }
           ) : null
@@ -568,18 +643,18 @@ const WeekGrid = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-        lineNumber: 457,
+        lineNumber: 538,
         columnNumber: 13
       }
     ),
     !plan.window && !plan.strip.bars.length ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__dayempty", "data-region": "dim-cal-weekempty", children: look.strings.calendar_weekempty }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-      lineNumber: 572,
+      lineNumber: 658,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/WeekGrid.tsx",
-    lineNumber: 456,
+    lineNumber: 537,
     columnNumber: 9
   });
 }, "WeekGrid");

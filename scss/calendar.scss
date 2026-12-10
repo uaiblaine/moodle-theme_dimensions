@@ -164,6 +164,7 @@ body.dim-calendar,
     --dim-cal-surface-quiet: #{$dim-ds-gray-050};
     --dim-cal-weekend-hatch: #{$dim-ds-gray-200};
     --dim-cal-surface-hover: #{$dim-ds-blue-050};
+    --dim-cal-surface-point: #{$dim-ds-blue-100};
 }
 
 // The dark half: a key's fill is its edge mixed into core's raised dark surface, its ink a light primitive lifted
@@ -233,6 +234,7 @@ body.dim-calendar,
     --dim-cal-surface-quiet: #{$dark-surface-page};
     --dim-cal-weekend-hatch: #{$dark-surface-raised};
     --dim-cal-surface-hover: #{mix($dim-ds-blue-500, $dark-surface-page, 30%)};
+    --dim-cal-surface-point: #{mix($dim-ds-blue-500, $dark-surface-page, 55%)};
 }
 
 // Core's dark mode underlines every link of #region-main but core's own controls (theme/boost/scss/moodle/dark.scss,
@@ -317,9 +319,11 @@ body.dim-calendar {
         line-height: 1.2;
     }
 
+    // The day's close is drawn as the "+" beside it, bordered (owner, 2026-12-10); the popover's stays borderless.
     .dim-cal .btn-secondary,
     .dim-cal .btn-outline-secondary,
-    .dim-cal .btn.dim-cal__newevent--icon {
+    .dim-cal .btn.dim-cal__newevent--icon,
+    .dim-cal .dim-cal__drawerhead .btn.dim-cal__close {
         --bs-btn-bg: var(--dim-cal-surface);
         --bs-btn-color: var(--dim-ds-text-body, var(--bs-body-color));
         --bs-btn-border-color: var(--dim-ds-border-default, var(--bs-border-color));
@@ -1018,10 +1022,9 @@ body.dim-calendar {
     }
 
     // A day the mouse is over (DayCell.tsx hoverMark(), set for a mouse alone): a click anywhere on it opens it. The
-    // hatch of a weekend stays over the hover's colour.
+    // hatch of a weekend stays over the hover's colour. The week's hour body is pointed instead (point.ts, below).
     @media (hover: hover) {
-        .dim-cal__day[data-cal-hover] > .dim-cal__ground,
-        .dim-cal__weekcol[data-cal-hover] {
+        .dim-cal__day[data-cal-hover] > .dim-cal__ground {
             background-color: var(--dim-cal-surface-hover);
             cursor: pointer;
         }
@@ -1728,6 +1731,118 @@ body.dim-calendar {
         left: 0;
         border-top: 2px solid var(--dim-cal-overdue-edge);
         pointer-events: none;
+    }
+
+    // The point (point.ts, a mouse's alone): in the week, the pointed day's column is outlined, the pointed hour's row
+    // banded across the week, the cell under the mouse lit with its hours, its label in the gutter and the day's header
+    // marked; in the drawer, the hour row is banded and its label marked. The band and the lit cell answer fast and
+    // leave slowly (the fleet's hover, design-system/components/hover.md).
+    .dim-cal__weekcol--pointed {
+        cursor: pointer;
+    }
+
+    .dim-cal__weekcol--pointed::after {
+        content: "";
+        position: absolute;
+        z-index: 3;
+        inset: 0;
+        border: 2px solid var(--dim-ds-interactive-primary, var(--bs-primary));
+        border-radius: var(--dim-ds-radius-md, 8px);
+        pointer-events: none;
+    }
+
+    .dim-cal__weekcol .dim-cal__slot,
+    .dim-cal__hours .dim-cal__hour,
+    .dim-cal__weekgutter .dim-cal__hour {
+        transition:
+            background-color var(--dim-ds-motion-base, 250ms) var(--dim-ds-motion-ease, ease),
+            color var(--dim-ds-motion-base, 250ms) var(--dim-ds-motion-ease, ease);
+    }
+
+    .dim-cal__weekcol .dim-cal__slot--band {
+        background-color: var(--dim-cal-surface-hover);
+        transition-duration: var(--dim-ds-motion-fast, 150ms);
+    }
+
+    .dim-cal__weekcol .dim-cal__slot--pointed {
+        background-color: var(--dim-cal-surface-point);
+        color: var(--dim-ds-text-on-tint, var(--bs-primary-text-emphasis));
+        transition-duration: var(--dim-ds-motion-fast, 150ms);
+    }
+
+    // The lit cell's hours wrap after the dash in a narrow column, two lines in the 2.5rem row.
+    .dim-cal__slottip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 .25rem;
+        align-content: center;
+        align-items: center;
+        height: 100%;
+        padding: 0 .375rem;
+        overflow: hidden;
+        font-size: .75rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.15;
+    }
+
+    .dim-cal__weekgutter .dim-cal__hour--pointed {
+        align-self: start;
+        justify-self: start;
+        margin-inline-start: -.25rem;
+        padding: 0 .25rem;
+        border-radius: var(--dim-ds-radius-sm, 6px);
+        background: var(--dim-ds-interactive-primary, var(--bs-primary));
+        color: var(--dim-ds-text-inverse, var(--bs-white));
+        font-weight: 600;
+        transition-duration: var(--dim-ds-motion-fast, 150ms);
+    }
+
+    .dim-cal__weekhead--pointed {
+        background: var(--dim-ds-interactive-primary-tint, var(--bs-primary-bg-subtle));
+    }
+
+    .dim-cal__weekhead--pointed .dim-cal__weekdayname {
+        color: var(--dim-ds-text-on-tint, var(--bs-primary-text-emphasis));
+    }
+
+    .dim-cal__hours .dim-cal__hour--pointed {
+        background-color: var(--dim-cal-surface-hover);
+        color: var(--dim-ds-text-on-tint, var(--bs-primary-text-emphasis));
+        font-weight: 700;
+        transition-duration: var(--dim-ds-motion-fast, 150ms);
+    }
+
+    // The drawer's "New event at" on a free pointed row: the mouse's shortcut to the double-click, beside the hour label,
+    // under the items (drawn before them), out of the Tab order (the head's "+" is the keyboard's way).
+    .dim-cal__hourcreate {
+        position: absolute;
+        top: var(--dim-cal-top, 0);
+        left: 3rem;
+        display: inline-flex;
+        gap: .375rem;
+        align-items: center;
+        height: 2rem;
+        margin-top: .25rem;
+        padding: 0 .75rem;
+        border: 1px dashed var(--dim-ds-interactive-primary, var(--bs-primary));
+        border-radius: var(--dim-ds-radius-sm, 6px);
+        background: var(--dim-cal-surface);
+        color: var(--dim-ds-interactive-primary, var(--bs-primary));
+        font-size: .75rem;
+        font-weight: 600;
+    }
+
+    .dim-cal__hourcreate:hover {
+        background: var(--dim-ds-interactive-primary-tint, var(--bs-primary-bg-subtle));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .dim-cal__weekcol .dim-cal__slot,
+        .dim-cal__hours .dim-cal__hour,
+        .dim-cal__weekgutter .dim-cal__hour {
+            transition: none;
+        }
     }
 
     // The phone's week: seven days as an agenda, each day's header opening its sheet.

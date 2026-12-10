@@ -301,8 +301,8 @@ final class calendar_scss_test extends \advanced_testcase {
         $this->resetAfterTest();
         $modes = $this->compiled();
         $this->assertSame(array_keys($modes['light']), array_keys($modes['dark']));
-        // The triples, the Trilhas connectors' grey, the current state label's rim and the four surfaces.
-        $this->assertCount((count(self::KEYS) + count(self::TRAIL_KEYS) + count(self::KIND_KEYS)) * 3 + 1 + 1 + 4, $modes['light']);
+        // The triples, the Trilhas connectors' grey, the current state label's rim and the five surfaces.
+        $this->assertCount((count(self::KEYS) + count(self::TRAIL_KEYS) + count(self::KIND_KEYS)) * 3 + 1 + 1 + 5, $modes['light']);
     }
 
     /**
@@ -417,6 +417,15 @@ final class calendar_scss_test extends \advanced_testcase {
             $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $hover, "{$mode}: the hover compiles to a colour.");
             $this->assertNotSame($tokens['--dim-cal-surface'], $hover, "{$mode}: the hover shows.");
             $this->assertGreaterThanOrEqual(4.5, branding::contrast($hover, $tokens['--dim-cal-other-ink']), "{$mode}: text.");
+            // The pointed cell (point.ts) is a step past the hover band, and its hours read on it.
+            $point = $tokens['--dim-cal-surface-point'] ?? '';
+            $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $point, "{$mode}: the pointed cell is a colour.");
+            $this->assertNotContains(
+                $point,
+                [$tokens['--dim-cal-surface'], $hover],
+                "{$mode}: the pointed cell shows on the band."
+            );
+            $this->assertGreaterThanOrEqual(4.5, branding::contrast($point, $tokens['--dim-cal-other-ink']), "{$mode}: its text.");
             foreach (self::KEYS as $key) {
                 $this->assertGreaterThanOrEqual(
                     3.0,
@@ -428,8 +437,8 @@ final class calendar_scss_test extends \advanced_testcase {
         }
         $this->assertSame(2, $measured);
         $this->assertMatchesRegularExpression(
-            '~@media \(hover: hover\) \{\s*\.dim-cal__day\[data-cal-hover\] > \.dim-cal__ground,\s*'
-                . '\.dim-cal__weekcol\[data-cal-hover\] \{\s*background-color: var\(--dim-cal-surface-hover\);~',
+            '~@media \(hover: hover\) \{\s*\.dim-cal__day\[data-cal-hover\] > \.dim-cal__ground \{\s*'
+                . 'background-color: var\(--dim-cal-surface-hover\);~',
             $this->scss()
         );
     }
