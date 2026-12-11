@@ -1168,12 +1168,6 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
         white-space: nowrap;
     }
 
-    .dimensions-landing__priceterms {
-        margin: 0.25rem 0 0;
-        font-size: 0.875rem;
-        color: var(--dim-ds-text-muted);
-    }
-
     .dimensions-landing__pricenotes {
         display: flex;
         flex-direction: column;

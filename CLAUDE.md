@@ -1221,7 +1221,11 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   `landing_price_visitor_methods`). Its instance rule is the account's, `resolver::instance_cost()` (window, then
   `category\price::cost()`), with no row to ask about. The notes under an amount are core's facts only
   (`landing\pricenotes`): the gateways are `core_payment\helper::get_available_gateways()`'s (gate
-  `landing_gateways_core`), never the site's enabled gateways, and a surcharge is a note, never a total.
+  `landing_gateways_core`), never the site's enabled gateways, and a surcharge is a note, never a total. The block never
+  shows enrol_fee's "Instance description" (`customchar1`): core keeps it to the enrolment methods page, and the landing
+  page reaches anonymous visitors (`request_price_test` pins the absence). A currency that is not `^[A-Z]{3}$` yields no
+  price anywhere (`price::currency()`, read by `resolver::instance_cost()`; gate `landing_currency_rule`), and the phone
+  bar draws an amount only when every choice of a chooser is paid (gate `landing_bar_free_choice`).
 - **The chooser holds applications and paid ways in** (`landing_page::choose_ways()`, P5): drawn for two or more of
   either, every application and paid way in inside it. Its radios are a form posting to `apply.php` only while every
   choice is an application (`choicesform`, gate `landing_choicesform`): `apply.php` refuses any other instance.

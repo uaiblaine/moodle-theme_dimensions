@@ -35,7 +35,8 @@ use theme_dimensions\local\category\price;
  * list for the instance ({@see \core_payment\helper::get_available_gateways()}: enabled on the instance's payment
  * account and supporting its currency), named as that dialogue names them; and the surcharge note says only that one of
  * them carries a surcharge, never a total, which is the gateway's to compute. Nothing here drives a charge: core
- * reads the cost again on the server when the payment is made.
+ * reads the cost again on the server when the payment is made. The instance's own description (enrol_fee's
+ * "Instance description") is never shown: core documents it as internal to the enrolment methods page.
  *
  * The amount and the "From" of several prices mirror the showcase card's ({@see price::fact()},
  * {@see price::tiles()}): keep the two in step.
@@ -53,8 +54,8 @@ final class pricenotes {
      *
      * @param method $method An enrol_fee method, or an enrol_paypal fallback carrying its cost.
      * @param \core\context\course $context The course context.
-     * @return array ['amount' => plain, 'description' => plain|null, 'access' => plain|null, 'gateways' => plain|null,
-     *   'surcharge' => bool, 'hasnotes' => bool]; every text in its plain spelling, for a double stash.
+     * @return array ['amount' => plain, 'access' => plain|null, 'gateways' => plain|null, 'surcharge' => bool,
+     *   'hasnotes' => bool]; every text in its plain spelling, for a double stash.
      */
     public static function export(method $method, \core\context\course $context): array {
         $instance = $method->instance;
@@ -63,7 +64,6 @@ final class pricenotes {
         $gateways = $names ? get_string('landing_price_gateways', self::COMPONENT, self::join($names)) : null;
         return [
             'amount' => \core_payment\helper::get_cost_as_string((float) $method->cost, (string) $method->currency),
-            'description' => self::description($instance, $context),
             'access' => $access,
             'gateways' => $gateways,
             'surcharge' => $surcharge,
@@ -129,28 +129,6 @@ final class pricenotes {
             $surcharge = $surcharge || \core_payment\helper::get_gateway_surcharge($gateway) > 0;
         }
         return [$names, $surcharge];
-    }
-
-    /**
-     * The instance's own description (enrol_fee's "Instance description", customchar1), plain, or null.
-     *
-     * enrol_fee shows it on the enrolment methods page through format_string(); a course editor holding enrol/fee:config
-     * writes it, so it is read here the same way, in its plain spelling for the template's double stash.
-     *
-     * @param \stdClass $instance The {enrol} record.
-     * @param \core\context\course $context The course context.
-     * @return string|null
-     */
-    private static function description(\stdClass $instance, \core\context\course $context): ?string {
-        if ($instance->enrol !== 'fee') {
-            return null;
-        }
-        $text = trim((string) ($instance->customchar1 ?? ''));
-        if ($text === '') {
-            return null;
-        }
-        $plain = trim(format_string($text, true, ['context' => $context, 'escape' => false]));
-        return $plain === '' ? null : $plain;
     }
 
     /**

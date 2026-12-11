@@ -862,8 +862,8 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * The price the phone bar keeps in sight beside its action, or null.
      *
      * Only where the bar's action leads to a payment: a visitor's login, with the lowest of the prices the card lists; an
-     * open card whose primary action is an enrol_fee method, with its amount, or a chooser holding paid ways in, with the
-     * lowest of them ("From" when they differ, {@see pricenotes::lowest()}). Never beside guest access or a free method,
+     * open card whose primary action is an enrol_fee method, with its amount, or a chooser whose every choice is paid, with
+     * the lowest of them ("From" when they differ, {@see pricenotes::lowest()}). Never beside guest access or a free method,
      * which the bar would otherwise seem to sell.
      *
      * @param \stdClass $exported The context being built, its bar set.
@@ -882,9 +882,11 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             $ids[] = $primary['instanceid'];
         } else if ($primary['ischooser']) {
             foreach ($primary['choices'] as $choice) {
-                if ($choice['price'] !== null) {
-                    $ids[] = $choice['instanceid'];
+                if ($choice['price'] === null) {
+                    // A free choice: the bar would seem to sell what costs nothing.
+                    return null;
                 }
+                $ids[] = $choice['instanceid'];
             }
         }
         $paid = array_filter(

@@ -154,17 +154,17 @@ final class request_price_test extends \advanced_testcase {
     /**
      * A visitor of a public course is told the price and asked to log in, and nothing arms a payment; an account is.
      *
-     * The price block reads core's facts: the amount, the instance's description escaped once, the access period and the
-     * gateway core's dialogue would list. The visitor and the guest account get the login (with the way back to this
-     * page) and neither the trigger nor core's module; the control is a new account on the same course, who gets the
-     * trigger, the module and the button's own words.
+     * The price block reads core's facts: the amount, the access period and the gateway core's dialogue would list; the
+     * instance's internal description (customchar1, which core never shows a learner) is never in it. The visitor and the
+     * guest account get the login (with the way back to this page) and neither the trigger nor core's module; the
+     * control is a new account on the same course, who gets the trigger, the module and the button's own words.
      */
     public function test_a_visitor_sees_the_price_and_the_login_and_never_the_payment(): void {
         global $SESSION;
         $this->resetAfterTest();
         $course = $this->make_course();
         $fee = $this->add_fee($course, $this->make_account(), [
-            'customchar1' => 'Com certificado & <b>apostila</b>',
+            'customchar1' => 'INTERNAL-X',
             'enrolperiod' => 365 * DAYSECS,
         ]);
         $amount = \core_payment\helper::get_cost_as_string(290.0, 'BRL');
@@ -176,7 +176,7 @@ final class request_price_test extends \advanced_testcase {
             [$html, $calls, $context] = $this->serve($course);
             $this->assertStringContainsString('data-region="dimensions-landing-price"', $html, "{$who}: the price block.");
             $this->assertStringContainsString(s($amount), $html, "{$who}: the amount.");
-            $this->assertStringContainsString('Com certificado &amp; apostila', $html, "{$who}: the description, escaped once.");
+            $this->assertStringNotContainsString('INTERNAL-X', $html, "{$who}: the internal description is not published.");
             $this->assertStringContainsString(s(get_string('landing_price_accessdays', $component, 365)), $html);
             $this->assertStringContainsString(s(get_string('landing_price_gateways', $component, 'PayPal')), $html);
             $this->assertStringContainsString(get_string('landing_loginbutton', $component), $html, "{$who}: the login.");
@@ -197,7 +197,7 @@ final class request_price_test extends \advanced_testcase {
         $this->assertStringContainsString('core_payment/gateways_modal', $calls);
         $this->assertStringContainsString(get_string('landing_enrolpaybutton', $component), $html);
         $this->assertStringContainsString('data-region="dimensions-landing-price"', $html);
-        $this->assertStringContainsString('Com certificado &amp; apostila', $html);
+        $this->assertStringNotContainsString('INTERNAL-X', $html, 'An account: the internal description is not published.');
         $this->assertStringNotContainsString(get_string('landing_loginbutton', $component), $html);
         $this->assertSame($amount, $context->bar['amount'], 'The bar keeps the price beside the anchor to the card.');
     }
@@ -326,6 +326,76 @@ final class request_price_test extends \advanced_testcase {
         enrol_get_plugin('self')->update_status($self, ENROL_INSTANCE_DISABLED);
         [, , $context] = $this->serve($course);
         $this->assertSame(\core_payment\helper::get_cost_as_string(290.0, 'BRL'), $context->bar['amount'], 'The control.');
+    }
+
+    /**
+     * An instance whose own currency is not a three-letter code states no price anywhere on the page, as the showcase card.
+     *
+     * The block and the phone bar both read the one currency rule ({@see \theme_dimensions\local\category\price::currency()});
+     * the control is the same instance in a valid currency, which both state.
+     */
+    public function test_an_invalid_currency_states_no_price_in_the_block_or_the_bar(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->make_course();
+        $fee = $this->add_fee($course, $this->make_account());
+        $amount = \core_payment\helper::get_cost_as_string(290.0, 'BRL');
+
+        foreach (['a visitor' => null, 'an account' => $this->getDataGenerator()->create_user()] as $who => $user) {
+            $this->setUser($user);
+            $DB->set_field('enrol', 'currency', 'BRL', ['id' => $fee->id]);
+            [$html, , $context] = $this->serve($course);
+            $this->assertStringContainsString(s($amount), $html, "The control, {$who}: the block states the amount.");
+            $this->assertSame($amount, $context->bar['amount'], "The control, {$who}: the bar states it.");
+
+            foreach (['' => 'empty', 'brl' => 'lower case', 'B1R' => 'a digit'] as $currency => $case) {
+                $DB->set_field('enrol', 'currency', (string) $currency, ['id' => $fee->id]);
+                [$html, , $context] = $this->serve($course);
+                $this->assertStringNotContainsString('dimensions-landing-price', $html, "{$who}, {$case}: no price block.");
+                $this->assertNull($context->bar['amount'] ?? null, "{$who}, {$case}: no amount in the bar.");
+            }
+        }
+    }
+
+    /**
+     * The phone bar states an amount only when every choice of the chooser is paid.
+     *
+     * An application and two paid ways in make one chooser whose first choice costs nothing: the bar says no "From".
+     * The control is two paid ways in alone, whose bar says "From" the lowest.
+     */
+    public function test_the_bar_states_no_from_beside_a_free_choice(): void {
+        global $DB;
+        $this->resetAfterTest();
+        \core\plugininfo\enrol::enable_plugin('apply', true);
+        $course = $this->make_course();
+        $apply = enrol_get_plugin('apply');
+        if ($apply === null) {
+            $this->markTestSkipped('enrol_apply is not installed.');
+        }
+        $accountid = $this->make_account();
+        $this->add_fee($course, $accountid, ['name' => 'Estudante']);
+        $auditor = $this->add_fee($course, $accountid, ['name' => 'Ouvinte', 'cost' => '90.00']);
+        $low = \core_payment\helper::get_cost_as_string(90.0, 'BRL');
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        [, , $context] = $this->serve($course);
+        $this->assertSame(
+            get_string('category_price_fromamount', 'theme_dimensions', $low),
+            $context->bar['amount'],
+            'The control: two paid choices, "From" the lowest.'
+        );
+
+        $course2 = $this->make_course('Curso com inscricao');
+        $apply->add_instance($course2, [
+            'status' => ENROL_INSTANCE_ENABLED,
+            'roleid' => (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST),
+        ]);
+        $this->add_fee($course2, $accountid, ['name' => 'Estudante']);
+        $this->add_fee($course2, $accountid, ['name' => 'Ouvinte', 'cost' => '90.00']);
+        [, , $context] = $this->serve($course2);
+        $this->assertSame([true], array_column($context->methods, 'ischooser'), 'The premise: one chooser.');
+        $this->assertCount(3, $context->methods[0]['choices'], 'The premise: an application and two paid ways.');
+        $this->assertNull($context->bar['amount'], 'A free first choice: no amount in the bar.');
     }
 
     /**

@@ -6,7 +6,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 ## Unreleased (v5.3-r1-dev)
 
 - **Prices on the landing page** (2026100697; tier 3: the payment door, what a visitor is shown). An enrol_fee method's
-  card states its price in large figures, the instance's description under it, then notes from core's facts only: the
+  card states its price in large figures, then notes from core's facts only (never the instance's own description, which core
+  keeps to the enrolment methods page): the
   access period it buys (its enrolment duration), the gateways core's payment dialogue would offer (enabled on the
   instance's payment account and taking its currency, named as the dialogue names them) and, when one of them has a
   surcharge, that a fee may apply at checkout (never a total). Its button reads "Enrol and pay" and still opens core's
@@ -15,7 +16,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   works without JavaScript, as the applications' choice does. A visitor or the guest account of a public course is told
   the prices an account would be offered (the same window, enabled instance and cost, with no row to ask about),
   under "Log in to enrol", and nothing arms a payment for them. The phone bar keeps the amount beside its button when
-  that button leads to a payment ("From" the lowest of several). No new table or query on a course without a paid
+  that button leads to a payment ("From" the lowest of several paid choices, none beside a free one). An instance whose
+  currency is not a three-letter code states no price, as on the showcase's cards. No new table or query on a course without a paid
   method; a paid one reads core's payment account and gateways once per enrol_fee instance.
 - **Prices on the showcase's cards** (2026100696; tier 3: SQL, both rows web services). A course sold through
   enrol_fee or enrol_paypal states its price on its card, in a row of its own above the actions (a right-hand column in

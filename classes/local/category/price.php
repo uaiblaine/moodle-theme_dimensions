@@ -174,7 +174,7 @@ final class price {
      * @param \stdClass $instance The {enrol} row (currency).
      * @return string|null
      */
-    private static function currency(\stdClass $instance): ?string {
+    public static function currency(\stdClass $instance): ?string {
         $currency = trim((string) ($instance->currency ?? ''));
         return preg_match('/^[A-Z]{3}$/', $currency) === 1 ? $currency : null;
     }

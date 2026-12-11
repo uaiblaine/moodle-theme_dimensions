@@ -149,7 +149,7 @@ final class resolver {
                     // Its own hook draws the payment button, so it stays a fallback; listed only where the hook would offer one.
                     $cost = self::payable_cost($instance, $plugin);
                     if ($cost !== null) {
-                        $methods[] = method::for_fallback($instance, $cost, (string) $instance->currency);
+                        $methods[] = method::for_fallback($instance, $cost, (string) price::currency($instance));
                     }
                     break;
 
@@ -485,7 +485,7 @@ final class resolver {
         if ($cost === null) {
             return null;
         }
-        return method::for_fee($instance, $cost, (string) $instance->currency);
+        return method::for_fee($instance, $cost, (string) price::currency($instance));
     }
 
     /**
@@ -519,7 +519,8 @@ final class resolver {
      * {@see payable_cost()}.
      *
      * The window as both plugins' hooks read it (a start still to come or an end already past closes it), and the cost
-     * by the showcase's one rule, {@see price::cost()}: the instance's own, else the plugin's default, null below a cent.
+     * by the showcase's one rule, {@see price::cost()}: the instance's own, else the plugin's default, null below a cent,
+     * and none at all where its own currency is not a three-letter code ({@see price::currency()}, the card's rule).
      * A visitor is told this price: user id 0 holds no row, so the account's third check has nothing to ask, and the
      * enabled instance of an enabled plugin is already what the caller read.
      *
@@ -533,6 +534,9 @@ final class resolver {
             return null;
         }
         if ($instance->enrolenddate != 0 && $instance->enrolenddate < $now) {
+            return null;
+        }
+        if (price::currency($instance) === null) {
             return null;
         }
         return price::cost($instance, [$instance->enrol => (float) $plugin->get_config('cost')]);
@@ -562,7 +566,7 @@ final class resolver {
             if ($cost === null) {
                 continue;
             }
-            $currency = (string) $instance->currency;
+            $currency = (string) price::currency($instance);
             $prices[] = $type === 'fee'
                 ? method::for_fee($instance, $cost, $currency)
                 : method::for_fallback($instance, $cost, $currency);

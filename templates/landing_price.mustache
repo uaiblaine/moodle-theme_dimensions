@@ -18,14 +18,13 @@
     @template theme_dimensions/landing_price
 
     The price of one paid way in on the landing page (theme_dimensions\local\landing\pricenotes): the amount in
-    figures that line up, the instance's own description, then the notes core's facts allow - the access period a
+    figures that line up, then the notes core's facts allow - the access period a
     payment buys, the gateways core's payment dialogue would list, and that a surcharge may apply at checkout. Never a
     total with a surcharge: that is the gateway's to compute. Every value is plain text; the icons are decoration.
 
     Example context (json):
     {
         "amount": "R$ 290.00",
-        "description": "With certificate & workbook",
         "hasnotes": true,
         "access": "Access for 365 days after payment",
         "gateways": "Pay with PayPal or Stripe",
@@ -34,9 +33,6 @@
 }}
 <div class="dimensions-landing__price" data-region="dimensions-landing-price">
     <p class="dimensions-landing__amount">{{amount}}</p>
-    {{#description}}
-        <p class="dimensions-landing__priceterms">{{.}}</p>
-    {{/description}}
     {{#hasnotes}}
         <ul class="dimensions-landing__pricenotes list-unstyled">
             {{#access}}
