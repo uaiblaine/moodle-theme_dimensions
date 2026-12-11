@@ -68,10 +68,14 @@
     enrol_apply/enrol_page (the apply form's action is the no-JavaScript
     transport); the payment button carries the data attributes read by
     core_payment/gateways_modal (action, component, paymentarea, itemid, cost,
-    successurl, description). Two to four applications are one chooser
-    (landing_page::choose_applications()): a form of radios named instance
-    with no button, so Enter on a radio sends the chosen instance to apply.php,
-    then one form per choice with the application button as above; the
+    successurl, description), under the price block of theme_dimensions/landing_price
+    (the amount, the instance's description, the access period, the gateways and a
+    surcharge note, all from core's facts). Two to four applications, or two to four
+    paid ways in, are one chooser holding every application and paid way in
+    (landing_page::choose_ways()): radios named instance with no button - a form
+    whose Enter sends the chosen instance to apply.php while every choice is an
+    application (choicesform), a plain block otherwise - then one body per choice
+    with its own button as above (a paid choice's cell carries its amount); the
     stylesheet shows the body whose position matches the checked radio, every
     body where the browser lacks :has(). Short names sit side by side over a
     sliding surface (choicethumb), the chosen offer in its body; stacked rows
@@ -82,7 +86,9 @@
     page does.
 
     A visitor is asked to log in only where a login could lead somewhere
-    (showlogin). Where guest access is the only way in, its button is the
+    (showlogin), and is told the price of every paid way an account would be offered
+    (prices), with no payment button. The phone bar carries the price beside its
+    action where that action leads to a payment (bar.amount). Where guest access is the only way in, its button is the
     primary action under the access heading, with a quiet login link for a
     learner already enrolled; with neither, the card carries
     the closed sentence. Guest access is primary for a logged-in reader too
@@ -232,8 +238,21 @@
         "bar": {
             "url": "#dimensions-landing-card",
             "label": "Enrol",
-            "note": "Enrolment until 26/10"
+            "note": "Enrolment until 26/10",
+            "amount": "From R$ 90.00"
         },
+        "prices": [
+            {
+                "name": "Student",
+                "amount": "R$ 290.00",
+                "description": "With certificate & workbook",
+                "access": "Access for 365 days after payment",
+                "gateways": "Pay with PayPal or Stripe",
+                "surcharge": true,
+                "hasnotes": true
+            }
+        ],
+        "hasprices": true,
         "offers": [
             {
                 "name": "In-person",
@@ -302,8 +321,9 @@
                 "isfallback": false,
                 "primary": false,
                 "applyurl": "https://example.com/enrol/apply/apply.php",
+                "choicesform": false,
                 "stacked": false,
-                "choicecount": 2,
+                "choicecount": 3,
                 "choices": [
                     {
                         "position": 1,
@@ -312,6 +332,10 @@
                         "checked": true,
                         "primary": false,
                         "stacked": false,
+                        "isapply": true,
+                        "isfee": false,
+                        "isfallback": false,
+                        "price": null,
                         "offer": {"hasseats": true, "seats": "30 seats", "hasuntil": false},
                         "applyurl": "https://example.com/enrol/apply/apply.php",
                         "dataform": "enrol_apply\\form\\application_form",
@@ -324,10 +348,32 @@
                         "checked": false,
                         "primary": false,
                         "stacked": false,
+                        "isapply": true,
+                        "isfee": false,
+                        "isfallback": false,
+                        "price": null,
                         "offer": null,
                         "applyurl": "https://example.com/enrol/apply/apply.php",
                         "dataform": "enrol_apply\\form\\application_form",
                         "datatitle": "Moderator recruitment"
+                    },
+                    {
+                        "position": 3,
+                        "instanceid": 10,
+                        "label": "Auditor",
+                        "checked": false,
+                        "primary": false,
+                        "stacked": false,
+                        "isapply": false,
+                        "isfee": true,
+                        "isfallback": false,
+                        "price": {"amount": "R$ 90.00", "description": null, "access": null, "gateways": "Pay with PayPal",
+                            "surcharge": false, "hasnotes": true},
+                        "offer": null,
+                        "pageurl": "https://example.com/theme/dimensions/landing.php?id=42",
+                        "datacost": "90",
+                        "successurl": "https://example.com/course/view.php?id=42",
+                        "description": "Enrolment fee: Pre-hospital Care & Rescue"
                     }
                 ]
             },
@@ -340,7 +386,8 @@
                 "isfallback": false,
                 "primary": false,
                 "pageurl": "https://example.com/theme/dimensions/landing.php?id=42",
-                "costdisplay": "R$ 120.00",
+                "price": {"amount": "R$ 120.00", "description": "With certificate", "access": "Access for 1 day after payment",
+                    "gateways": "Pay with PayPal", "surcharge": false, "hasnotes": true},
                 "datacost": "120.00",
                 "successurl": "https://example.com/course/view.php?id=42",
                 "description": "Enrolment fee: Pre-hospital Care & Rescue"
@@ -502,6 +549,16 @@
                     {{/isscheduled}}
                     {{#isvisitor}}
                         <h2 class="dimensions-landing__cardtitle">{{#isguestaccess}}{{#str}} landing_accessheading, theme_dimensions {{/str}}{{/isguestaccess}}{{^isguestaccess}}{{#str}} landing_enrolheading, theme_dimensions {{/str}}{{/isguestaccess}}</h2>
+                        {{#hasprices}}
+                            <ul class="dimensions-landing__prices list-unstyled" data-region="dimensions-landing-prices">
+                                {{#prices}}
+                                    <li>
+                                        {{#name}}<span class="dimensions-landing__offername">{{.}}</span>{{/name}}
+                                        {{> theme_dimensions/landing_price }}
+                                    </li>
+                                {{/prices}}
+                            </ul>
+                        {{/hasprices}}
                         {{#hasoffers}}
                             <ul class="dimensions-landing__offers list-unstyled">
                                 {{#offers}}
@@ -598,7 +655,8 @@
                             {{/isapply}}
                             {{#ischooser}}
                                 <div class="dimensions-landing__method dimensions-landing__chooser {{#stacked}}dimensions-landing__chooser--stacked{{/stacked}}{{^stacked}}dimensions-landing__chooser--side{{/stacked}} dimensions-landing__chooser--count{{choicecount}}" data-region="dimensions-landing-chooser">
-                                    <form method="get" action="{{applyurl}}" class="dimensions-landing__choices">
+                                    {{#choicesform}}<form method="get" action="{{applyurl}}" class="dimensions-landing__choices">{{/choicesform}}
+                                    {{^choicesform}}<div class="dimensions-landing__choices">{{/choicesform}}
                                         <fieldset>
                                             <legend class="dimensions-landing__choicelegend">{{#str}} landing_tracksheading, theme_dimensions {{/str}}</legend>
                                             <div class="dimensions-landing__choicecells">
@@ -609,7 +667,7 @@
                                                     <div class="dimensions-landing__choice">
                                                         <label class="dimensions-landing__choicelabel">
                                                             <input type="radio" class="dimensions-landing__choiceinput dimensions-landing__choiceinput--{{position}}" name="instance" value="{{instanceid}}"{{#checked}} checked{{/checked}}{{#stacked}} aria-describedby="dimensions-landing-choicemore-{{instanceid}}"{{/stacked}}>
-                                                            <span class="dimensions-landing__choicename">{{label}}</span>
+                                                            <span class="dimensions-landing__choicename">{{label}}{{#price}}<span class="dimensions-landing__choiceamount">{{amount}}</span>{{/price}}</span>
                                                             {{#stacked}}
                                                                 <span class="dimensions-landing__choicetick">{{#pix}} i/checked, core {{/pix}}</span>
                                                             {{/stacked}}
@@ -630,8 +688,10 @@
                                                 {{/choices}}
                                             </div>
                                         </fieldset>
-                                    </form>
+                                    {{#choicesform}}</form>{{/choicesform}}
+                                    {{^choicesform}}</div>{{/choicesform}}
                                     {{#choices}}
+                                        {{#isapply}}
                                         <form method="get" action="{{applyurl}}" class="dimensions-landing__choicebody dimensions-landing__choicebody--{{position}}">
                                             <p class="dimensions-landing__choicebodyname">{{label}}</p>
                                             {{^stacked}}
@@ -648,14 +708,57 @@
                                                     data-title="{{datatitle}}">
                                                 {{#str}} landing_applybutton, theme_dimensions {{/str}}
                                             </button>
+                                            {{^choicesform}}
+                                                <p class="dimensions-landing__note">{{#str}} landing_applynote, theme_dimensions {{/str}}</p>
+                                            {{/choicesform}}
                                         </form>
+                                        {{/isapply}}
+                                        {{#isfee}}
+                                        <form method="post" action="{{pageurl}}" class="dimensions-landing__choicebody dimensions-landing__choicebody--{{position}}">
+                                            <p class="dimensions-landing__choicebodyname">{{label}}</p>
+                                            {{^stacked}}
+                                                {{#offer}}
+                                                    {{> theme_dimensions/landing_offer }}
+                                                {{/offer}}
+                                            {{/stacked}}
+                                            {{#price}}
+                                                {{> theme_dimensions/landing_price }}
+                                            {{/price}}
+                                            <button type="submit"
+                                                    class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}} dimensions-landing__btn"
+                                                    data-action="core_payment/triggerPayment"
+                                                    data-component="enrol_fee"
+                                                    data-paymentarea="fee"
+                                                    data-itemid="{{instanceid}}"
+                                                    data-cost="{{datacost}}"
+                                                    data-successurl="{{successurl}}"
+                                                    data-description="{{description}}">
+                                                {{#str}} landing_enrolpaybutton, theme_dimensions {{/str}}
+                                            </button>
+                                        </form>
+                                        {{/isfee}}
+                                        {{#isfallback}}
+                                        <div class="dimensions-landing__choicebody dimensions-landing__choicebody--{{position}} dimensions-landing__widget">
+                                            <p class="dimensions-landing__choicebodyname">{{label}}</p>
+                                            {{^stacked}}
+                                                {{#offer}}
+                                                    {{> theme_dimensions/landing_offer }}
+                                                {{/offer}}
+                                            {{/stacked}}
+                                            {{{widgethtml}}}
+                                        </div>
+                                        {{/isfallback}}
                                     {{/choices}}
-                                    <p class="dimensions-landing__note">{{#str}} landing_applynote, theme_dimensions {{/str}}</p>
+                                    {{#choicesform}}
+                                        <p class="dimensions-landing__note">{{#str}} landing_applynote, theme_dimensions {{/str}}</p>
+                                    {{/choicesform}}
                                 </div>
                             {{/ischooser}}
                             {{#isfee}}
                                 <form method="post" action="{{pageurl}}" class="dimensions-landing__method">
-                                    <div class="dimensions-landing__cost">{{costdisplay}}</div>
+                                    {{#price}}
+                                        {{> theme_dimensions/landing_price }}
+                                    {{/price}}
                                     <button type="submit"
                                             class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}} dimensions-landing__btn"
                                             data-action="core_payment/triggerPayment"
@@ -665,7 +768,7 @@
                                             data-cost="{{datacost}}"
                                             data-successurl="{{successurl}}"
                                             data-description="{{description}}">
-                                        {{#str}} landing_enrolbutton, theme_dimensions {{/str}}
+                                        {{#str}} landing_enrolpaybutton, theme_dimensions {{/str}}
                                     </button>
                                 </form>
                             {{/isfee}}
@@ -715,7 +818,8 @@
         {{> theme_dimensions/related_band }}
     {{/related}}
     {{#bar}}
-        <div class="dimensions-landing__bar">
+        <div class="dimensions-landing__bar{{#amount}} dimensions-landing__bar--priced{{/amount}}" data-region="dimensions-landing-bar">
+            {{#amount}}<p class="dimensions-landing__baramount">{{.}}</p>{{/amount}}
             <a class="btn btn-primary dimensions-landing__btn" href="{{url}}">{{label}}</a>
             {{#note}}<p class="dimensions-landing__barnote">{{.}}</p>{{/note}}
         </div>

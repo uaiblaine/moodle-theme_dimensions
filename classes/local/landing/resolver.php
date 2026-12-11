@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\landing;
 
 use local_unlistedcourses\access;
+use theme_dimensions\local\category\price;
 use theme_dimensions\local\programlock;
 
 /**
@@ -97,7 +98,8 @@ final class resolver {
                 resolution::STATE_VISITOR,
                 self::visitor_methods($instances, $plugins),
                 offers: self::visitor_offers($instances, $plugins),
-                loginwayin: self::login_way_in($instances, $plugins)
+                loginwayin: self::login_way_in($instances, $plugins),
+                prices: self::visitor_prices($instances, $plugins)
             );
         }
 
@@ -145,8 +147,9 @@ final class resolver {
 
                 case 'paypal':
                     // Its own hook draws the payment button, so it stays a fallback; listed only where the hook would offer one.
-                    if (self::payable_cost($instance, $plugin) !== null) {
-                        $methods[] = method::for_fallback($instance);
+                    $cost = self::payable_cost($instance, $plugin);
+                    if ($cost !== null) {
+                        $methods[] = method::for_fallback($instance, $cost, (string) $instance->currency);
                     }
                     break;
 
@@ -492,7 +495,7 @@ final class resolver {
      * things there (enrol/fee/classes/plugin.php and enrol/paypal/lib.php): no row of the user
      * on this instance, the enrolment window, and a cost above zero on the instance or in the
      * plugin's own default. An instance with no cost is misconfigured: core shows an error there,
-     * and this hides it.
+     * and this hides it. The last two are {@see instance_cost()}, which a visitor's price reads alone.
      *
      * @param \stdClass $instance The {enrol} instance record.
      * @param \enrol_plugin $plugin The fee or paypal plugin, whose default cost fills in.
@@ -501,22 +504,70 @@ final class resolver {
     private static function payable_cost(\stdClass $instance, \enrol_plugin $plugin): ?float {
         global $DB, $USER;
 
-        $now = time();
+        $cost = self::instance_cost($instance, $plugin, time());
+        if ($cost === null) {
+            return null;
+        }
+        if ($DB->record_exists('user_enrolments', ['enrolid' => $instance->id, 'userid' => $USER->id])) {
+            return null;
+        }
+        return $cost;
+    }
+
+    /**
+     * What an enrol_fee or enrol_paypal instance costs while its window is open, whoever asks: the instance's half of
+     * {@see payable_cost()}.
+     *
+     * The window as both plugins' hooks read it (a start still to come or an end already past closes it), and the cost
+     * by the showcase's one rule, {@see price::cost()}: the instance's own, else the plugin's default, null below a cent.
+     * A visitor is told this price: user id 0 holds no row, so the account's third check has nothing to ask, and the
+     * enabled instance of an enabled plugin is already what the caller read.
+     *
+     * @param \stdClass $instance The {enrol} instance record.
+     * @param \enrol_plugin $plugin The fee or paypal plugin, whose default cost fills in.
+     * @param int $now The time the window is judged against.
+     * @return float|null The cost, or null where the instance takes no payment now.
+     */
+    private static function instance_cost(\stdClass $instance, \enrol_plugin $plugin, int $now): ?float {
         if ($instance->enrolstartdate != 0 && $instance->enrolstartdate > $now) {
             return null;
         }
         if ($instance->enrolenddate != 0 && $instance->enrolenddate < $now) {
             return null;
         }
-        if ($DB->record_exists('user_enrolments', ['userid' => $USER->id, 'enrolid' => $instance->id])) {
-            return null;
-        }
+        return price::cost($instance, [$instance->enrol => (float) $plugin->get_config('cost')]);
+    }
 
-        $cost = (float) $instance->cost;
-        if ($cost <= 0) {
-            $cost = (float) $plugin->get_config('cost');
+    /**
+     * The paid instances a visitor is told the price of: what an account without a row would be offered.
+     *
+     * Every enabled enrol_fee or enrol_paypal instance whose {@see instance_cost()} is a price, in the course's order of
+     * methods. They are prices, never methods: the visitor's page arms no payment for them (core's own fee page shows a
+     * visitor a login button, never its payment one), and the login it offers instead is {@see login_way_in()}'s, which
+     * an open fee or paypal window already counts.
+     *
+     * @param \stdClass[] $instances The course's enabled instances of enabled plugins, enrol_get_instances($id, true).
+     * @param \enrol_plugin[] $plugins The enabled plugins, enrol_get_plugins(true).
+     * @return method[] TYPE_FEE for enrol_fee, TYPE_FALLBACK for enrol_paypal, each with its cost and currency.
+     */
+    private static function visitor_prices(array $instances, array $plugins): array {
+        $now = time();
+        $prices = [];
+        foreach ($instances as $instance) {
+            $type = $instance->enrol;
+            if (!in_array($type, price::PLUGINS, true) || !isset($plugins[$type])) {
+                continue;
+            }
+            $cost = self::instance_cost($instance, $plugins[$type], $now);
+            if ($cost === null) {
+                continue;
+            }
+            $currency = (string) $instance->currency;
+            $prices[] = $type === 'fee'
+                ? method::for_fee($instance, $cost, $currency)
+                : method::for_fallback($instance, $cost, $currency);
         }
-        return (abs($cost) < 0.01) ? null : $cost;
+        return $prices;
     }
 
     /**
