@@ -184,6 +184,32 @@ final class stripe_price_test extends \advanced_testcase {
     }
 
     /**
+     * The phone and visitor bar states the period only where every instance at the lowest cost is a subscription alone.
+     */
+    public function test_the_bar_states_no_period_for_a_tie_with_another_gateway(): void {
+        global $DB;
+        $subscription = ['stripe' => ['config' => stripefixture::config()]];
+        [$course, $instance] = $this->sold($subscription);
+        $second = stripefixture::account($subscription);
+        stripefixture::settle($second);
+        $add = function (int $accountid) use ($course, $instance): void {
+            enrol_get_plugin('fee')->add_instance($course, ['status' => ENROL_INSTANCE_ENABLED, 'roleid' => $instance->roleid,
+                'cost' => '49.00', 'currency' => 'BRL', 'customint1' => $accountid]);
+        };
+        $add($second);
+        $amount = \core_payment\helper::get_cost_as_string(49.0, 'BRL');
+        $this->setUser(null);
+        [, , $context] = $this->serve($course);
+        $this->assertSame($amount . ' per month', $context->bar['amount'], 'Control: both subscription alone.');
+
+        $paypal = stripefixture::account(['paypal' => []]);
+        stripefixture::settle($paypal);
+        $add($paypal);
+        [, , $context] = $this->serve($course);
+        $this->assertSame($amount, $context->bar['amount'], 'A tie with PayPal reads plain.');
+    }
+
+    /**
      * Beside PayPal the amount is plain, each of Stripe's facts names Stripe, and the button keeps "Enrol and pay".
      */
     public function test_beside_another_gateway_the_amount_is_plain_and_the_facts_are_stripes(): void {

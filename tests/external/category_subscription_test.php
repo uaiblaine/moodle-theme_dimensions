@@ -265,6 +265,29 @@ final class category_subscription_test extends \advanced_testcase {
     }
 
     /**
+     * Two tied subscription-only accounts state the period only when their periods are the same.
+     */
+    public function test_tied_subscriptions_of_different_periods_state_no_period(): void {
+        $categoryid = $this->site();
+        $monthly = ['stripe' => ['config' => stripefixture::config()]];
+        $yearly = ['stripe' => ['config' => stripefixture::config(['subscriptioninterval' => 'yearly'])]];
+        $sold = function (string $name, array $accounts) use ($categoryid): int {
+            $course = self::getDataGenerator()->create_course(['category' => $categoryid, 'fullname' => $name]);
+            foreach ($accounts as $accountid) {
+                enrol_get_plugin('fee')->add_instance($course, ['cost' => 49, 'currency' => 'BRL', 'roleid' => 5,
+                    'customint1' => $accountid]);
+            }
+            return (int) $course->id;
+        };
+        $samepid = $sold('Alpha', [self::account($monthly), self::account($monthly)]);
+        $differid = $sold('Bravo', [self::account($monthly), self::account($yearly)]);
+        $this->become(self::getDataGenerator()->create_user());
+        $cards = self::cards($this->rows($categoryid));
+        $this->assertTrue($cards[$samepid]['price']['hasperiod'], 'Control: the same period is stated.');
+        $this->assertFalse($cards[$differid]['price']['hasperiod'], 'Different periods state none.');
+    }
+
+    /**
      * A visitor's card states the period as an account's does (the wording is public, the payment is not).
      */
     public function test_a_visitor_reads_the_period_on_a_public_card(): void {

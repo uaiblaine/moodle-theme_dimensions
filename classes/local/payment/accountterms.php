@@ -39,6 +39,9 @@ namespace theme_dimensions\local\payment;
  * its next page, a cold node pays one rebuild, and nothing is node-local or left to cron. An entry whose newest change is
  * younger than {@see SETTLE} seconds is served but not stored: two edits in the same second leave the same stamp.
  *
+ * The stamp starts with {@see REVISION}, which moves when the rules that build an entry change: every node, through the
+ * shared cache alone, then reads the entries stored by older code as stale and rebuilds them, with no purge to run.
+ *
  * Nothing is read while paygw_stripe is absent or disabled ({@see stripeterms::enabled()}): the only use of these
  * entries is the Stripe wording, so the budget of a site without it does not move.
  *
@@ -53,6 +56,9 @@ namespace theme_dimensions\local\payment;
 final class accountterms {
     /** @var string The cache definition (db/caches.php). */
     public const CACHE = 'paymentterms';
+
+    /** @var int The revision of what an entry holds; part of the stamp, so a node reads an older entry as stale at once. */
+    public const REVISION = 2;
 
     /** @var int Seconds an entry's newest change must be old before the entry is stored. */
     public const SETTLE = 2;
@@ -173,7 +179,7 @@ final class accountterms {
         $account = (int) ($row->timemodified ?? 0);
         $gateway = (int) ($row->gatewaytime ?? 0);
         $count = (int) ($row->gatewaycount ?? 0);
-        return ['key' => $account . ':' . $gateway . ':' . $count, 'newest' => max($account, $gateway)];
+        return ['key' => self::REVISION . ':' . $account . ':' . $gateway . ':' . $count, 'newest' => max($account, $gateway)];
     }
 
     /**
@@ -181,8 +187,9 @@ final class accountterms {
      *
      * A disabled gateway is left out, as core leaves it out; only Stripe's configuration is read (the statement selects
      * `config` for Stripe's rows alone, so no other gateway's keys reach memory), and only through the adapter. Where an
-     * account has two rows for one gateway (nothing in the schema forbids it), the first, the lowest id, is the one: it
-     * is what {@see \core_payment\account::get_gateways()} reads, so a later row, enabled or not, never overwrites it.
+     * account has two rows for one gateway (nothing in the schema forbids it) no row is picked: core's
+     * {@see \core_payment\account::get_gateways()} reads whichever the database returns first, with no ORDER BY, so the
+     * gateway is listed (when any of its rows is enabled) with no terms, and the subscription rule states nothing.
      *
      * @param int[] $ids Account ids.
      * @return array accountid => ['enabled' => bool, 'gateways' => [gateway => terms|null]].
@@ -202,21 +209,28 @@ final class accountterms {
             $params + ['stripe' => stripeterms::GATEWAY]
         );
         $entries = [];
-        $seen = [];
+        $bygateway = [];
         foreach ($rows as $row) {
             $id = (int) $row->accountid;
             $entries[$id] = $entries[$id] ?? ['enabled' => !empty($row->enabled), 'gateways' => []];
             $gateway = (string) ($row->gateway ?? '');
-            if (isset($seen[$id][$gateway])) {
-                continue;
+            if (preg_match('/^[a-z][a-z0-9_]*$/', $gateway) === 1) {
+                $bygateway[$id][$gateway][] = $row;
             }
-            $seen[$id][$gateway] = true;
-            if (empty($row->gatewayenabled) || preg_match('/^[a-z][a-z0-9_]*$/', $gateway) !== 1) {
-                continue;
+        }
+        foreach ($bygateway as $id => $gateways) {
+            foreach ($gateways as $gateway => $list) {
+                $enabled = array_filter($list, static fn(\stdClass $row): bool => !empty($row->gatewayenabled));
+                if (!$enabled) {
+                    continue;
+                }
+                // Two rows for one gateway (nothing in the schema forbids it): core reads an unordered first one, so
+                // which is unknowable here; the gateway is listed with no terms, and no period or subscription is stated.
+                $row = reset($enabled);
+                $entries[$id]['gateways'][$gateway] = $gateway === stripeterms::GATEWAY && count($list) === 1
+                    ? stripeterms::terms($row->config === null ? null : (string) $row->config)
+                    : null;
             }
-            $entries[$id]['gateways'][$gateway] = $gateway === stripeterms::GATEWAY
-                ? stripeterms::terms($row->config === null ? null : (string) $row->config)
-                : null;
         }
         return $entries;
     }

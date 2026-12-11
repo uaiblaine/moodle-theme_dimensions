@@ -1829,8 +1829,12 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   `get_subscription_config_price_details()`); a custom interval has no default there, so a bad unit or count stays no
   terms. **The one known disagreement with paygw_stripe**: its `pay.php` sends any type but missing or `onetime` to the
   subscription service, so an unknown type would be charged monthly; the adapter cannot tell a typo from a future type
-  and states nothing. `accountterms::build()` selects `config` for Stripe's rows only and keeps the FIRST row (lowest id)
-  per account and gateway, as core's `get_gateways()` reads it. A price's `accountids` holds the account of EVERY instance
+  and states nothing. paygw also compares the type and the interval LOOSELY (`pay.php:140` uses `==`, the interval
+  `switch` is loose, so a JSON `true` interval matches 'daily'); the adapter is strict, so a hand-edited non-string
+  interval reads monthly here where paygw might charge daily (accepted: it needs a hand-edited config).
+  `accountterms::build()` selects `config` for Stripe's rows only and FAILS CLOSED on two rows for one
+  gateway on an account (core reads an unordered first row, so none is picked: no terms, no period). The cache stamp starts
+  with `accountterms::REVISION`, so entries from older code are stale on every node at once. A price's `accountids` holds the account of EVERY instance
   tied at the stated amount, and `price::subscriptions()` states a period only when all of them are the same Stripe
   subscription. Never a key, a secret or a webhook
   secret, in the result, the cache or a log; `enableautomatictax` is read only as the condition of the tax fact (without

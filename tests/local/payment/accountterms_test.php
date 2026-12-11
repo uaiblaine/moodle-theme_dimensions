@@ -256,58 +256,67 @@ final class accountterms_test extends \advanced_testcase {
     }
 
     /**
-     * Two rows for one gateway on an account (the schema allows it): the first, as core reads it, decides; a later row
-     * never overwrites it, enabled or not.
+     * Two rows for one gateway on an account (the schema allows it) fail closed: core reads whichever its unordered
+     * query returns first, so no row is picked and no period or subscription is stated.
      */
-    public function test_the_first_of_two_rows_for_a_gateway_is_the_one_core_reads(): void {
+    public function test_two_rows_for_one_gateway_state_no_period(): void {
         global $DB;
         $this->setAdminUser();
-        $course = $this->getDataGenerator()->create_course();
         $subscription = stripefixture::config();
         $onetime = stripefixture::config(['type' => 'onetime']);
-        // Each account: the first row is the one stripefixture writes, the second is added beside it.
+        $single = stripefixture::account(['stripe' => ['config' => $subscription]]);
         $cases = [
-            'first on, second off' => [['config' => $subscription], ['enabled' => 0, 'config' => $subscription]],
-            'first off, second on' => [['enabled' => 0, 'config' => $subscription], ['enabled' => 1, 'config' => $subscription]],
-            'first subscription, second one-time' => [['config' => $subscription], ['enabled' => 1, 'config' => $onetime]],
-            'first one-time, second subscription' => [['config' => $onetime], ['enabled' => 1, 'config' => $subscription]],
+            'subscription then one-time' => [$subscription, 1, $onetime, 1],
+            'one-time then subscription' => [$onetime, 1, $subscription, 1],
+            'enabled then disabled' => [$subscription, 1, $subscription, 0],
+            'disabled then enabled' => [$subscription, 0, $subscription, 1],
         ];
         $accounts = [];
-        $instances = [];
-        foreach ($cases as $name => [$first, $second]) {
-            $accountid = stripefixture::account(['stripe' => $first]);
-            $DB->insert_record('payment_gateways', (object) ['accountid' => $accountid, 'gateway' => 'stripe',
-                'enabled' => $second['enabled'] ?? 1, 'config' => $second['config'], 'timecreated' => time(),
-                'timemodified' => time()]);
-            $this->assertSame(2, $DB->count_records('payment_gateways', ['accountid' => $accountid]), 'The premise.');
-            $accounts[$name] = $accountid;
-            $instances[$name] = (int) enrol_get_plugin('fee')->add_instance($course, ['cost' => 10, 'currency' => 'BRL',
-                'customint1' => $accountid, 'roleid' => 5, 'name' => $name]);
+        foreach ($cases as $name => [$first, $firstenabled, $second, $secondenabled]) {
+            $accounts[$name] = stripefixture::account(['stripe' => ['enabled' => $firstenabled, 'config' => $first]]);
+            $DB->insert_record('payment_gateways', (object) ['accountid' => $accounts[$name], 'gateway' => 'stripe',
+                'enabled' => $secondenabled, 'config' => $second, 'timecreated' => time(), 'timemodified' => time()]);
+            $this->assertSame(2, $DB->count_records('payment_gateways', ['accountid' => $accounts[$name]]), 'The premise.');
         }
-        $entries = accountterms::read(array_values($accounts));
+        $entries = accountterms::read(array_merge([$single], array_values($accounts)));
+        // Control: the same account with one row states the period.
+        $this->assertSame('monthly', accountterms::subscription($entries[$single], 'BRL')['subscriptioninterval']);
         foreach ($accounts as $name => $accountid) {
-            $core = \core_payment\helper::get_available_gateways('enrol_fee', 'fee', $instances[$name]);
-            $account = new \core_payment\account($accountid);
-            $coretype = json_decode((string) $account->get_gateways()['stripe']->get('config'), true)['type'] ?? null;
-            $this->resetDebugging();
-            $mirror = accountterms::available($entries[$accountid], 'BRL');
-            $this->assertSame(array_values($core), array_keys($mirror), $name);
-            if ($core) {
-                $this->assertSame($coretype, $mirror['stripe']['type'], "{$name}: the terms are the first row's.");
-            }
+            $this->assertNull(accountterms::subscription($entries[$accountid], 'BRL'), $name);
+            $this->assertNull($entries[$accountid]['gateways']['stripe'] ?? null, "{$name}: no terms are kept.");
         }
-        // Control: the first-wins answers differ between the cases, so no case passes by accident.
-        $this->assertSame([], array_keys(accountterms::available($entries[$accounts['first off, second on']], 'BRL')));
-        $this->assertSame(['stripe'], array_keys(accountterms::available($entries[$accounts['first on, second off']], 'BRL')));
-        $this->assertSame(
-            'onetime',
-            accountterms::available($entries[$accounts['first one-time, second subscription']], 'BRL')['stripe']['type']
+    }
+
+    /**
+     * An entry stored by older code (a stamp without the revision) is read as stale and rebuilt, with no purge.
+     */
+    public function test_an_entry_stored_under_an_older_stamp_is_rebuilt(): void {
+        global $DB;
+        $accountid = stripefixture::account(['stripe' => ['config' => stripefixture::config()]]);
+        stripefixture::settle($accountid);
+        $account = $DB->get_record('payment_accounts', ['id' => $accountid], 'timemodified', MUST_EXIST);
+        $gateway = $DB->get_record_sql(
+            'SELECT MAX(timemodified) AS t, COUNT(id) AS c FROM {payment_gateways} WHERE accountid = ?',
+            [$accountid]
         );
+        // The stamp of the previous revision, holding a wrong answer an older build would have kept.
+        $old = ['stamp' => $account->timemodified . ':' . $gateway->t . ':' . $gateway->c, 'enabled' => true,
+            'gateways' => ['stripe' => ['type' => 'onetime']]];
+        $cache = \cache::make('theme_dimensions', accountterms::CACHE);
+        $cache->set($accountid, $old);
+        $this->assertSame('subscription', accountterms::read([$accountid])[$accountid]['gateways']['stripe']['type']);
+        // Control: an entry under the current stamp is served as stored.
+        $stored = $cache->get($accountid);
+        $this->assertStringStartsWith(accountterms::REVISION . ':', $stored['stamp']);
+        $stored['gateways']['stripe'] = ['type' => 'onetime'];
+        $cache->set($accountid, $stored);
+        $this->assertSame('onetime', accountterms::read([$accountid])[$accountid]['gateways']['stripe']['type']);
     }
 
     /**
      * Another gateway's configuration is never selected: its keys do not reach memory, only Stripe's row carries one.
-     * The rows are private to the build, so the statement's text is pinned with the control that Stripe's is read.
+     * The rows are private to the build, so the statement's text is pinned with the control that Stripe's is read. The
+     * behavioural half cannot redden: non-Stripe terms are null whatever the statement selects.
      */
     public function test_only_stripes_configuration_is_selected(): void {
         $source = file_get_contents((new \ReflectionClass(accountterms::class))->getFileName());
