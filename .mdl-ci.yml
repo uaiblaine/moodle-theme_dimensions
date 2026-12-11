@@ -16,6 +16,8 @@
 #   mod_googlemeet        the Guide's Meet live status (local\calendar\live\googlemeet) and the Meet lenses against
 #                         the real table; GitHub's ci.yml does not install it
 #   tool_certificate      the learner's program page links a program certificate (tests/local/programs/certificate_test)
+#   paygw_stripe          the Stripe terms of a paid way in (classes/local/payment/, the price notes, the facet's
+#                         subscription option); the theme asks it at run time and GitHub's ci.yml does not install it
 #   enrol_conditional     the resolver's conditional tests and the superset test's conditional shapes (the
 #                         enrolconditional block of mutations/gates.conf); its engine, local_enrolconditions,
 #                         arrives through the method's own $plugin->dependencies
@@ -74,3 +76,8 @@ extra-plugins:
     path: admin/tool/certificate
     branches: [MOODLE_503_STABLE]
     ref: 6aeb42dcf7827afe4fa080bf088aa9e833f6735e
+  # paygw_stripe is the fleet's fork of the upstream gateway (vendored Stripe library, requires 4.5); the Stripe
+  # tests of the paid showcase skip without it, as do the p4_* gates of mutations/gates.conf.
+  - repo: moodle-paygw_stripe
+    path: payment/gateway/stripe
+    branches: [MOODLE_503_STABLE]
