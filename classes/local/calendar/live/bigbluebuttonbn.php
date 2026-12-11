@@ -38,9 +38,13 @@ use theme_dimensions\local\calendar\rooms;
  * meeting per FRESH seconds. Of the answer only the running flag, the participant count and the start are kept
  * ({@see fact_of_info()}): the join addresses and passwords it also carries never leave this class.
  *
- * A room in group mode runs one meeting per group: group 0 and each group of the activity's grouping the viewer may join
- * are asked, at most {@see GROUPS} groups; above that the room has no answer. A recording-only activity has no meeting
- * and is never asked.
+ * A room in group mode runs one meeting per group: each meeting of the activity's grouping the viewer may join is asked
+ * ({@see keys()}), at most {@see GROUPS} groups; above that the room has no answer. A recording-only activity has no
+ * meeting and is never asked.
+ *
+ * A server found not available holds every read of this provider for {@see BACKOFF} seconds, on every node: the shared
+ * `livestatus` cache keeps the instant it was found ({@see UNAVAILABLE_KEY}), so a down server costs one hanging call
+ * per window, not one per cold key.
  *
  * Not final: the tests replace the two seams of a read, the server's answer ({@see meeting_info()}) and the clock
  * ({@see clock()}).
@@ -62,6 +66,19 @@ class bigbluebuttonbn implements provider {
      * one, not how long that one takes.
      */
     public const DEADLINE = 4;
+
+    /**
+     * @var int Seconds every read of this provider gives no evidence after a server_not_available_exception, read from the
+     * shared cache by the instant stored with it. The keys it leaves unanswered are not kept ({@see live::facts()}), so the
+     * first read after it asks a server back up again.
+     */
+    public const BACKOFF = 60;
+
+    /**
+     * @var string The shared cache key of the instant the server was last found not available: no fact key is spelt so
+     * (theirs end in an instance and a group).
+     */
+    public const UNAVAILABLE_KEY = 'bigbluebuttonbn_unavailable';
 
     /**
      * The kind of evidence.
@@ -118,31 +135,42 @@ class bigbluebuttonbn implements provider {
     }
 
     /**
-     * One key per meeting the viewer may join: group 0, and in group mode each group of the room's grouping, under
-     * separate groups only the viewer's own unless they hold moodle/site:accessallgroups in the activity (the groups
-     * {@see instance::user_has_group_access()} admits). The keys are the viewer's: the facts behind them are shared.
+     * One key per meeting the viewer may join, as core's join endpoints admit a meeting (mod_bigbluebuttonbn's external
+     * meeting_info, can_join and get_join_url ask groups_group_visible()): without groups, group 0; under visible groups
+     * or with moodle/site:accessallgroups in the activity, group 0 and each participation group of the room's grouping;
+     * under separate groups without that capability the viewer's own participation groups alone, since
+     * groups_group_visible() refuses them group 0. The groups are the ones groups_get_activity_allowed_groups() lists
+     * (participation only). The keys are the viewer's: the facts behind them are shared.
      *
      * @param \cm_info $cm The course module.
-     * @return array|null Key => group id; null above {@see GROUPS} groups.
+     * @return array|null Key => group id; null when the room has no answer for the viewer: above {@see GROUPS} groups, or
+     *     no meeting they may join (a viewer in no group under separate groups), which reads as unknown, never idle.
      */
     public function keys(\cm_info $cm): ?array {
         global $USER;
 
         $prefix = 'bigbluebuttonbn_' . (int) $cm->instance . '_';
-        $keys = [$prefix . '0' => 0];
         $mode = (int) $cm->effectivegroupmode;
         if ($mode === NOGROUPS) {
-            return $keys;
+            return [$prefix . '0' => 0];
         }
         $member = $mode === SEPARATEGROUPS && !has_capability('moodle/site:accessallgroups', $cm->context);
-        $groups = groups_get_all_groups((int) $cm->course, $member ? (int) $USER->id : 0, (int) $cm->groupingid, 'g.id');
+        $groups = groups_get_all_groups(
+            (int) $cm->course,
+            $member ? (int) $USER->id : 0,
+            (int) $cm->groupingid,
+            'g.id',
+            false,
+            true
+        );
         if (count($groups) > self::GROUPS) {
             return null;
         }
+        $keys = $member ? [] : [$prefix . '0' => 0];
         foreach ($groups as $group) {
             $keys[$prefix . (int) $group->id] = (int) $group->id;
         }
-        return $keys;
+        return $keys ?: null;
     }
 
     /**
@@ -153,16 +181,23 @@ class bigbluebuttonbn implements provider {
      *
      * The read stops at the first server_not_available_exception (no answer, or a checksum refusal: the next meeting
      * would wait as long for the same) and begins no call past {@see DEADLINE}; the keys left are no evidence, which
-     * the shared cache stores like the others, so the next polls within its freshness do not call again.
+     * the shared cache stores like the others, so the next polls within its freshness do not call again. That exception
+     * also holds every read of every key, on any node, for {@see BACKOFF} seconds ({@see held()}): no call is made then,
+     * and every key is no evidence.
      *
      * @param array $requests Key => request.
      * @param int $now The instant.
      * @return array Key => fact; a meeting that gave no answer is left out.
      */
     public function read(array $requests, int $now): array {
+        $cache = \cache::make('theme_dimensions', 'livestatus');
+        if (self::held($cache->get(self::UNAVAILABLE_KEY), $now)) {
+            return [];
+        }
         $facts = [];
         $instances = [];
-        $deadline = $this->clock() + self::DEADLINE;
+        $started = $this->clock();
+        $deadline = $started + self::DEADLINE;
         foreach ($requests as $key => $request) {
             if ($this->clock() >= $deadline) {
                 break;
@@ -179,6 +214,10 @@ class bigbluebuttonbn implements provider {
                 $instance->set_group_id((int) $request['group']);
                 $facts[$key] = self::fact_of_info($this->meeting_info($instance));
             } catch (server_not_available_exception $e) {
+                // Stamped when the call failed, not when the read began: core's curl waits up to 30 seconds to connect
+                // and sets no total timeout, so a stamp of $now would spend the backoff on the wait itself.
+                $elapsed = max(0, (int) floor($this->clock() - $started));
+                $cache->set(self::UNAVAILABLE_KEY, ['at' => $now + $elapsed]);
                 break;
             } catch (\Exception $e) {
                 $fact = self::fact_of_error($e);
@@ -188,6 +227,22 @@ class bigbluebuttonbn implements provider {
             }
         }
         return $facts;
+    }
+
+    /**
+     * Whether a stored mark of the server found not available still holds, by its own stamp ({@see BACKOFF} seconds
+     * either side of now, as {@see \theme_dimensions\local\calendar\live} judges a fact's freshness).
+     *
+     * @param mixed $stored What the cache held under {@see UNAVAILABLE_KEY}.
+     * @param int $now The instant.
+     * @return bool
+     */
+    private static function held($stored, int $now): bool {
+        if (!is_array($stored) || !isset($stored['at']) || !is_int($stored['at'])) {
+            return false;
+        }
+        $age = $now - $stored['at'];
+        return $age < self::BACKOFF && $age > -self::BACKOFF;
     }
 
     /**

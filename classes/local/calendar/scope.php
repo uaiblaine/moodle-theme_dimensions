@@ -453,20 +453,24 @@ final class scope {
      * A course of this scope as the Guide reads it, the one predicate the live and the room services judge a course
      * module's course by: one of the viewer's calendar courses (after the narrowing) that {@see own_shown()} keeps, one the
      * Guide added, or, in a holder's scope ({@see $widens}), a course inside the narrowing that {@see eligible()} admits,
-     * read live.
+     * read live. Never the site course, for anybody: it hosts no Guide room, though core's calendar list holds it for a
+     * reader under calendar_adminseesall.
      *
      * @param int $courseid The course.
      * @param array $memo The category answers of this request, by id.
      * @return \stdClass|null Its row of COURSE_FIELDS (context preloaded for an eligible one), or null when it is not here.
      */
     public function guide_course(int $courseid, array &$memo): ?\stdClass {
+        if ($courseid === (int) SITEID) {
+            return null;
+        }
         if (isset($this->courses[$courseid])) {
             return $this->own_shown($this->courses[$courseid], $memo) ? $this->courses[$courseid] : null;
         }
         if (isset($this->added[$courseid])) {
             return $this->added[$courseid];
         }
-        if (!$this->widens || $courseid === (int) SITEID || ($this->courseid !== 0 && $this->courseid !== $courseid)) {
+        if (!$this->widens || ($this->courseid !== 0 && $this->courseid !== $courseid)) {
             return null;
         }
         $row = self::course_row($courseid);
@@ -492,9 +496,7 @@ final class scope {
      * @return bool
      */
     private function own_shown(\stdClass $row, array &$memo): bool {
-        if ((int) $row->id === (int) SITEID) {
-            return true;
-        }
+        // No site course reaches here: it never hosts a Guide room ({@see guide_course()}).
         $context = \core\context\course::instance((int) $row->id);
         if (!$row->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
             return false;

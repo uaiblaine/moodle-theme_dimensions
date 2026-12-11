@@ -70,15 +70,16 @@ final class muprog_contract_test extends \advanced_testcase {
      *      and lib.php, and the fields of the rows muprog's API hands it.
      */
     private const SCHEMA = [
-        'tool_certificate_issues' => ['id', 'code', 'userid', 'component'],
+        'tool_certificate_issues' => ['id', 'code', 'userid', 'component', 'archived', 'templateid'],
+        'tool_certificate_templates' => ['id'],
         'tool_muprog_allocation' => ['id', 'programid', 'userid', 'sourceid', 'timestart', 'timedue', 'timeend',
-            'timecompleted'],
+            'timecompleted', 'archived'],
         'tool_muprog_attendance' => ['id', 'itemid', 'userid', 'status'],
         'tool_muprog_cert' => ['programid'],
         'tool_muprog_cert_issue' => ['id', 'programid', 'allocationid', 'issueid'],
         'tool_muprog_completion' => ['id', 'allocationid', 'itemid', 'timecompleted'],
         'tool_muprog_item' => ['id', 'programid', 'type', 'topitem', 'courseid', 'previtemid', 'fullname', 'sequencejson',
-            'minprerequisites', 'minpoints'],
+            'minprerequisites', 'minpoints', 'points'],
         'tool_muprog_program' => ['id', 'contextid', 'fullname', 'draft', 'presentationjson', 'description',
             'descriptionformat'],
         'tool_muprog_source' => ['id', 'type'],
@@ -252,7 +253,7 @@ final class muprog_contract_test extends \advanced_testcase {
         $this->contract_or_skip();
         $missing = [];
         foreach (self::SCHEMA as $table => $columns) {
-            if ($table === 'tool_certificate_issues' && !certificate::available()) {
+            if (str_starts_with($table, 'tool_certificate_') && !certificate::available()) {
                 continue;
             }
             $have = $DB->get_columns($table, false);

@@ -600,7 +600,8 @@ final class programs_test extends \advanced_testcase {
     }
 
     /**
-     * Done needs a completion row whose time has come; a delayed one is not done yet and says when it will be.
+     * Done needs a completion row whose time has come; a delayed one is not done yet and says when it will be, is not
+     * the step the learner is on, and dates the step after it (audit BUG7-M4).
      *
      * @return void
      */
@@ -616,11 +617,14 @@ final class programs_test extends \advanced_testcase {
 
         $drawn = $this->program_named($this->answer($user), 'Delay');
         $steps = $drawn['steps'];
-        $this->assertSame([states::CURRENT, states::LOCKED], array_column($steps, 'state'));
+        // Completed and waiting for its delay: nothing left to take, so not the step the learner is on.
+        $this->assertSame([states::UPCOMING, states::LOCKED], array_column($steps, 'state'));
+        $this->assertSame([false, false], array_column($steps, 'next'));
         $this->assertSame(0, $steps[0]['completed']);
         $this->assertGreaterThan(time(), $steps[0]['pending']);
         $this->assertSame(0, $drawn['done']);
-        $this->assertSame('step', $steps[1]['reason']);
+        // The next course opens once that completion takes effect.
+        $this->assertSame(['step', $steps[0]['pending']], [$steps[1]['reason'], $steps[1]['opens']]);
 
         // The delay elapses and the sync has not run yet: done, and the next course still waits for it.
         $item = $steps[0]['id'];
@@ -632,6 +636,31 @@ final class programs_test extends \advanced_testcase {
         $this->assertSame([$when, 0], [$steps[0]['completed'], $steps[0]['pending']]);
         $this->assertSame(1, $drawn['done']);
         $this->assertSame('waiting', $steps[1]['reason']);
+    }
+
+    /**
+     * Words of a dependency are said only of a locked step: a step after a withheld one says it waits while it is
+     * locked, and nothing once it is done. Audit R7-B1.
+     *
+     * @return void
+     */
+    public function test_only_a_locked_step_says_what_it_waits_on(): void {
+        $user = self::getDataGenerator()->create_user();
+        $first = $this->course('First');
+        $hidden = $this->course('Hidden', ['visible' => 0]);
+        $last = $this->course('Last');
+        $program = $this->shaped('Chain', [['course' => $first], ['course' => $hidden], ['course' => $last]]);
+        $this->allocate($program, $user, ['timestart' => time() - DAYSECS]);
+
+        $steps = array_column($this->program_named($this->answer($user), 'Chain')['steps'], null, 'name');
+        $this->assertSame(['First', 'Last'], array_keys($steps));
+        $this->assertSame(states::LOCKED, $steps['Last']['state'], 'Precondition: it waits on the withheld course.');
+        $this->assertSame(['step', ''], [$steps['Last']['waits'], $steps['Last']['waitsname']], 'The control.');
+
+        $this->complete_item($program, $user, 'Last', time() - HOURSECS);
+        $steps = array_column($this->program_named($this->answer($user), 'Chain')['steps'], null, 'name');
+        $this->assertSame(states::DONE, $steps['Last']['state']);
+        $this->assertSame(['', ''], [$steps['Last']['waits'], $steps['Last']['waitsname']]);
     }
 
     /**
@@ -824,8 +853,8 @@ final class programs_test extends \advanced_testcase {
         );
         $this->assertSame(['id', 'label', 'depth', 'rule'], array_keys($drawn['groups'][0]));
         $this->assertSame(
-            ['id', 'type', 'courseid', 'name', 'position', 'group', 'start', 'end', 'completed', 'pending', 'state',
-                'reason', 'reasonname', 'opens', 'next', 'after', 'waits', 'waitsname'],
+            ['id', 'type', 'courseid', 'name', 'position', 'group', 'points', 'start', 'end', 'completed', 'pending',
+                'state', 'reason', 'reasonname', 'opens', 'next', 'after', 'waits', 'waitsname'],
             array_keys($drawn['steps'][0])
         );
         $this->assertStringNotContainsString('Secret', json_encode($answer['programs']));

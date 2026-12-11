@@ -29,6 +29,7 @@ use theme_dimensions\local\category\fixture;
 use theme_dimensions\local\hook\output\program_page_arm;
 use theme_dimensions\local\programfixture;
 use theme_dimensions\local\programs\learnerlist;
+use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\programs\programshapes;
 
 defined('MOODLE_INTERNAL') || die();
@@ -102,7 +103,8 @@ final class myprograms_test extends \advanced_testcase {
     /**
      * The learner's own list: armed with its body class; the header keeps muprog's catalogue button and draws the cards
      * (each name escaped once, linked to the program page, no percentage); muprog's heading becomes "All my programs",
-     * the anchor of "All", once. Another user's list, the control, is muprog's whole page.
+     * the anchor of "All", once, and only in the body: the same words printed before or while the header is (a block's
+     * heading; audit BUG7-B4) stay core's. Another user's list, the control, is muprog's whole page.
      *
      * @return void
      */
@@ -128,7 +130,15 @@ final class myprograms_test extends \advanced_testcase {
         $this->assertStringNotContainsString('Alpha &amp;amp; Omega', $header);
         $programurl = (new \core\url('/admin/tool/muprog/my/program.php', ['id' => $program->id]))->out();
         $this->assertStringContainsString('href="' . $programurl . '"', $header);
+        // One tab stop per card, named by the program: the title's link; the action repeats it for the pointer alone.
+        $this->assertMatchesRegularExpression('~<a class="dim-myprograms__link" href="[^"]+">~', $header);
+        $this->assertMatchesRegularExpression('~dim-myprograms__action" href="[^"]+" tabindex="-1" aria-hidden="true">~', $header);
         $this->assertStringNotContainsString('%', $header, 'No percentage of a program (D3).');
+        // A heading printed while the header is (a block's, with muprog's words) is core's and claims nothing.
+        $this->assertStringNotContainsString(myprograms_page::ALL_ANCHOR, $core->heading($title), 'Before the header.');
+        $this->page_state(\moodle_page::STATE_PRINTING_HEADER);
+        $this->assertStringNotContainsString(myprograms_page::ALL_ANCHOR, $core->heading($title), 'While the header is.');
+        $this->page_state(\moodle_page::STATE_IN_BODY);
         $this->assertStringNotContainsString(myprograms_page::ALL_ANCHOR, $core->heading('Something else'));
         $this->assertStringNotContainsString(myprograms_page::ALL_ANCHOR, $core->heading($title, 3));
         $all = $core->heading($title);
@@ -154,7 +164,7 @@ final class myprograms_test extends \advanced_testcase {
      * @return void
      */
     public function test_the_filter_line_is_links_with_the_servers_counts(): void {
-        global $DB;
+        global $DB, $PAGE;
 
         $learner = self::getDataGenerator()->create_user();
         $open = $this->shaped('Open', [['attendance' => 'Aula']]);
@@ -189,6 +199,13 @@ final class myprograms_test extends \advanced_testcase {
         $this->assertSame(['Done'], array_column($context->cards, 'name'));
         $this->assertTrue($context->cells[1]['current']);
         $this->assertFalse($context->cells[0]['current']);
+
+        // An address that already names the parameter still links the default list without it (audit BUG7-B6 (c)).
+        $named = new \core\url($base, [learnerlist::PARAM => learnerlist::COMPLETED]);
+        $page = new myprograms_page(programs::mine(true, time()), $named);
+        [$inprogress, $completed] = $page->export_for_template($PAGE->get_renderer('core'))->cells;
+        $this->assertSame($base->out(false), $inprogress['url']);
+        $this->assertSame($named->out(false), $completed['url']);
     }
 
     /**
@@ -239,6 +256,33 @@ final class myprograms_test extends \advanced_testcase {
     }
 
     /**
+     * A card that withholds items says how many, in the program page's words, after its count; the control is the
+     * same card with every item drawn, which says nothing more. Audit R8-B4 (2).
+     *
+     * @return void
+     */
+    public function test_a_card_says_how_many_items_it_does_not_show(): void {
+        global $DB;
+
+        $learner = self::getDataGenerator()->create_user();
+        $course = $this->course('Secret course');
+        $program = $this->shaped('Alpha', [['attendance' => 'One'], ['course' => $course]]);
+        $this->allocate($program, $learner, ['timestart' => time() - DAYSECS]);
+
+        $this->become($learner);
+        $this->start_page($learner);
+        $this->assertNull($this->context()->cards[0]['hiddenlabel'], 'The control: every item is drawn.');
+
+        $DB->set_field('course', 'visible', 0, ['id' => $course->id]);
+        self::forget();
+        $renderer = $this->start_page($learner);
+        $card = $this->context()->cards[0];
+        $this->assertSame(get_string('programpage_hidden_one', 'theme_dimensions'), $card['hiddenlabel']);
+        $html = $renderer->render_from_template('theme_dimensions/myprograms_card', $card);
+        $this->assertStringContainsString($card['items'] . ' · ' . $card['hiddenlabel'], $html);
+    }
+
+    /**
      * A program's image is the card's cover as muprog serves it, in an img; a program without one has none.
      *
      * @return void
@@ -262,7 +306,20 @@ final class myprograms_test extends \advanced_testcase {
     }
 
     /**
-     * The armed page's context.
+     * Puts the test's page in a state of core's output, as the header and the body do.
+     *
+     * @param int $state One of \moodle_page's STATE_ constants.
+     * @return void
+     */
+    private function page_state(int $state): void {
+        global $PAGE;
+
+        // Core's set_state() starts the page's output, which a test page whose theme is set up cannot do again.
+        (new \ReflectionProperty(\moodle_page::class, '_state'))->setValue($PAGE, $state);
+    }
+
+    /**
+     * The armed page's export.
      *
      * @return \stdClass
      */

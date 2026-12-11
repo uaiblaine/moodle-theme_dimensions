@@ -503,6 +503,40 @@ final class trails_programs_test extends \advanced_testcase {
     }
 
     /**
+     * A step after one whose completion waits for its delay says the date it opens, as the program page does, and
+     * names the previous step while that one is not complete. Audit R7 (BUG7-M4, the trails' twin).
+     *
+     * @return void
+     */
+    public function test_a_step_after_a_pending_completion_says_when_it_opens(): void {
+        $user = self::getDataGenerator()->create_user();
+        $slow = $this->course('Slow');
+        $then = $this->course('Then');
+        $program = $this->shaped('Delay', [['course' => $slow, 'delay' => DAYSECS], ['course' => $then]]);
+        $this->allocate($program, $user, ['timestart' => time() - DAYSECS]);
+
+        $second = fn(): array => array_column($this->row($this->view($user), 'Delay')['steps'], null, 'name')['Then'];
+        $this->assertSame(
+            ['locked', get_string('calendar_programreason_step', 'theme_dimensions')],
+            [$second()['state'], $second()['reason']],
+            'The control: the previous step is not complete.'
+        );
+
+        $this->complete($slow, $user);
+        $this->as_viewer($user);
+        $pending = (int) programs::page((int) $program->id, time())['steps'][0]['pending'];
+        $this->assertGreaterThan(time(), $pending);
+        $this->assertSame(
+            ['locked', get_string(
+                'calendar_programreason_start',
+                'theme_dimensions',
+                userdate($pending, get_string('strftimedatefullshort', 'langconfig'))
+            )],
+            [$second()['state'], $second()['reason']]
+        );
+    }
+
+    /**
      * The step states the study adds, notrequired and closed, are on the wire as the reader decides them.
      *
      * @return void

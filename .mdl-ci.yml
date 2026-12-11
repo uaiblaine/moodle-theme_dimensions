@@ -68,7 +68,9 @@ extra-plugins:
     branches: [MOODLE_503_STABLE]
     ref: bb729e5bab1382c6c7cefc07007c51c8adaa38b6
   # tool_certificate issues the program certificates tool_muprog records in tool_muprog_cert_issue: the learner's program
-  # page links the session user's issue (local\programs\certificate), and certificate_test skips without it.
+  # page links the session user's issue (local\programs\certificate), and certificate_test skips without it. The ref is
+  # the fork's MOODLE_503_STABLE head the certificate tests were written against (upstream 5.0.13).
   - repo: moodle-tool_certificate
     path: admin/tool/certificate
     branches: [MOODLE_503_STABLE]
+    ref: 6aeb42dcf7827afe4fa080bf088aa9e833f6735e

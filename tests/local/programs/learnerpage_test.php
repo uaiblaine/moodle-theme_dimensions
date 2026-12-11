@@ -64,18 +64,21 @@ final class learnerpage_test extends \advanced_testcase {
      * @param int $pageuserid The user muprog set the page's context to.
      * @param string $theme The page's theme.
      * @param string $pagetype The page type.
+     * @param string $layout The page layout muprog sets.
      * @return \moodle_page
      */
     private function page(
         int $programid,
         int $pageuserid,
         string $theme = learnerpage::THEME,
-        string $pagetype = learnerpage::PAGETYPE
+        string $pagetype = learnerpage::PAGETYPE,
+        string $layout = 'report'
     ): \moodle_page {
         $page = new \moodle_page();
         $page->set_context(\core\context\user::instance($pageuserid));
         $page->set_url('/admin/tool/muprog/my/program.php', ['id' => $programid]);
         $page->set_pagetype($pagetype);
+        $page->set_pagelayout($layout);
         $page->force_theme($theme);
         return $page;
     }
@@ -170,6 +173,100 @@ final class learnerpage_test extends \advanced_testcase {
         $this->assertNull(learnerpage::decide($this->page($id, $userid), time()));
         $this->become(guest_user());
         $this->assertNull(learnerpage::decide($this->page($id, $userid), time()));
+    }
+
+    /**
+     * A page that is no longer muprog's program page keeps its own drawing: the error page core prints after an
+     * exception (its address replaced, the page type kept; here another script's address that still names the
+     * program, so only the address can refuse it) and a redirect page (layout `redirect`). The control is muprog's own
+     * page, which is drawn.
+     *
+     * Audit R7-A2.
+     *
+     * @return void
+     */
+    public function test_an_error_or_redirect_page_is_never_drawn(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [['attendance' => 'Aula']]);
+        $this->allocate($program, $learner);
+        $id = (int) $program->id;
+        $userid = (int) $learner->id;
+
+        $this->become($learner);
+        $this->assertNotNull(learnerpage::decide($this->page($id, $userid), time()), 'The control: muprog\'s page is drawn.');
+
+        $error = $this->page($id, $userid);
+        $error->set_url('/');
+        $this->assertSame(learnerpage::PAGETYPE, $error->pagetype, 'Precondition: the page type survives the new address.');
+        $this->assertNull(learnerpage::decide($error, time()));
+
+        $other = $this->page($id, $userid);
+        $other->set_url('/admin/tool/muprog/my/index.php', ['id' => $id]);
+        $this->assertNull(learnerpage::decide($other, time()), 'Another script\'s address naming the program.');
+
+        $page = $this->page($id, $userid, learnerpage::THEME, learnerpage::PAGETYPE, 'redirect');
+        $this->assertNull(learnerpage::decide($page, time()), 'Layout redirect.');
+        $page = $this->page($id, $userid, learnerpage::THEME, learnerpage::PAGETYPE, 'popup');
+        $this->assertNull(learnerpage::decide($page, time()), 'Layout popup.');
+    }
+
+    /**
+     * A course-scoped "log in as" session keeps muprog's page: the theme's page would show progress of courses
+     * outside the course the session is confined to, and the certificate's address. The reader and the certificate
+     * refuse on their own too. The control is the same learner in their own session, in the same test.
+     *
+     * Audit R7-A1.
+     *
+     * @return void
+     */
+    public function test_a_course_scoped_login_as_session_keeps_muprogs_page(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $program = $this->shaped('Alpha', [['attendance' => 'Aula']]);
+        $this->allocate($program, $learner);
+        $course = self::getDataGenerator()->create_course();
+        $id = (int) $program->id;
+        $userid = (int) $learner->id;
+
+        $this->become($learner);
+        $answer = null;
+        $reads = $this->muprog_reads(function () use (&$answer, $id, $userid): void {
+            $answer = learnerpage::decide($this->page($id, $userid), time());
+        });
+        $this->assertNotNull($answer, 'The control: the learner\'s own session.');
+        $this->assertNotEmpty($reads, 'The control reads tool_muprog\'s tables.');
+        $this->assertNotNull(programs::page($id, time()));
+
+        $this->setAdminUser();
+        \core\session\manager::loginas($userid, \core\context\course::instance($course->id));
+        self::forget();
+        $this->assertSame((int) $course->id, \theme_dimensions\local\calendar\scope::loginas_course(), 'Precondition.');
+        $answer = false;
+        $reads = $this->muprog_reads(function () use (&$answer, $id, $userid): void {
+            $answer = learnerpage::decide($this->page($id, $userid), time());
+        });
+        $this->assertNull($answer);
+        $this->assertSame([], $reads, 'The decision refuses before it reads a program.');
+        $this->assertNull(programs::page($id, time()), 'The reader refuses on its own too.');
+    }
+
+    /**
+     * The statements a call makes against tool_muprog's tables, captured from the database's debug output.
+     *
+     * @param callable $run The call.
+     * @return array The statements' table names, one per read.
+     */
+    private function muprog_reads(callable $run): array {
+        global $DB;
+        $DB->set_debug(true);
+        ob_start();
+        try {
+            $run();
+        } finally {
+            $output = (string) ob_get_clean();
+            $DB->set_debug(false);
+        }
+        preg_match_all('/\b' . preg_quote($DB->get_prefix(), '/') . 'tool_muprog_\w+/', $output, $found);
+        return $found[0];
     }
 
     /**

@@ -582,9 +582,12 @@ googlemeet gets the same check.
 - **The schedule comes from the server.** BBB and Jitsi use `rooms::windows()`, Meet uses the current
   `{googlemeet_events}` session (`room_entry::current_session()` logic, early window 30 min), quiz uses `timeopen` and
   `timeclose`. The client never posts a span.
-- **BBB groups.** A group-mode BBB runs one meeting per group. The service asks group 0 and the course module's
-  groups, up to 20. Above that the answer is "unknown" and there is no alert. The count of a separate-groups BBB goes
-  only to holders of `moodle/site:accessallgroups`.
+- **BBB groups.** A group-mode BBB runs one meeting per group. The service asks the meetings the viewer could join,
+  by the rule of BigBlueButton's join endpoints (`groups_group_visible()`): group 0 only without separate groups or
+  with `moodle/site:accessallgroups`, and participation groups only, up to 20. A separate-groups viewer in no group,
+  and any set above 20, reads "unknown", with no alert. The count of a separate-groups BBB goes only to holders of
+  `moodle/site:accessallgroups`. A server found unavailable holds every BBB read for 60 s, on every node (the
+  `livestatus` cache).
 - **WS `theme_dimensions_get_guide_live`**: read, ajax, `readonlysession`, login required.
   - Parameters: `cmids` (int list, at most 50: 51 is refused before any read) and the range's scope filters
     (`categoryid`, `recursive`, `courseid`, `all`).

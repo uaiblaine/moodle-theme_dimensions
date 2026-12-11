@@ -19,7 +19,8 @@
 
     One item of a learner's program (theme_dimensions\output\program_page::step()): the landing page's step card,
     its cover (the course's, else the item type's glyph), the name (a link only to a course the person enters
-    now), the status label, the course's own dates, the course's own progress (only for a course the person
+    now), the status label, the course's own dates, the points it counts where its set needs a minimum of points,
+    the course's own progress (only for a course the person
     enters and has still to take; a whole number from 0 to 100, printed into a style attribute), and for a locked
     item why it has not opened, with the explaining popover drawn without JavaScript (a details element).
 
@@ -37,6 +38,7 @@
         "icon": "fa-graduation-cap",
         "typelabel": null,
         "when": "1 Mar – 30 Apr",
+        "pointslabel": "3 points",
         "hasprogress": true,
         "progress": 40,
         "progresslabel": "40% complete",
@@ -61,6 +63,9 @@
             {{#when}}
                 <span class="dimensions-landing__stepwhen">{{#pix}} i/calendar, core {{/pix}}{{.}}</span>
             {{/when}}
+            {{#pointslabel}}
+                <span class="dimensions-landing__stepwhen">{{.}}</span>
+            {{/pointslabel}}
         </div>
         {{#hasprogress}}
             <div class="dim-program__progress">

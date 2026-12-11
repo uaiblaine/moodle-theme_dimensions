@@ -131,11 +131,14 @@ final class programs {
      *      those held), truncated (more than {@see STEPS} steps), groups (id, label, depth, rule; '' where withheld) and
      *      steps; 'courses', the rows of {@see display::rows()} of the courses the steps name, by course id, as stored
      *      (their names are not formatted: print the step's). A step is:
-     *      id, type, courseid (0 outside a course step), name, position, group (a set's id, 0 for none), start and end
-     *      (its bar, 0 for none or open), completed, pending (a completion not yet in effect), state, reason ('start',
-     *      'step', 'set', 'waiting' or '' when not locked), reasonname (the set's, for 'set'), opens (the date, for
-     *      'start'), next (the step the learner is on), after (the id of the step above that it waits on, 0 otherwise),
-     *      waits ('step', 'set' or '': a dependency a line cannot draw) and waitsname ('' when it is withheld).
+     *      id, type, courseid (0 outside a course step), name, position, group (a set's id, 0 for none), points (what it
+     *      counts towards its set's minimum points), start and end (its bar, 0 for none or open), completed, pending (a
+     *      completion recorded and not yet in effect: its time), state, reason ('start', 'step', 'set', 'waiting' or ''
+     *      when not locked), reasonname (the set's, for 'set'), opens (the date, for 'start'; for 'step' and 'set', the
+     *      date the completion of what it waits on takes effect, 0 when that is not recorded), next (the step the
+     *      learner is on: never one whose completion is pending), after (the id of the step above that it waits on, 0
+     *      otherwise), waits ('step', 'set' or '': a dependency of a locked step that a line cannot draw) and waitsname
+     *      ('' when it is withheld).
      */
     public static function answer(window $window, scope $scope, int $now, ?int $only = null): array {
         global $USER;
@@ -243,19 +246,25 @@ final class programs {
      *
      * @param int $programid The program.
      * @param int $now The instant the states are decided for.
-     * @return array|null Null for a visitor or the guest, a site without programs, no live allocation, a draft program
-     *      or a program with no step to draw. Otherwise one entry of {@see answer()}'s `programs` (its `groups` each with
-     *      `completed` too, the set's own completion in effect, and the set's own `type`, `min`, `minpoints` and `total`,
-     *      how many children it lists), and: `top` (the top set: type, min, minpoints,
-     *      total, and `printable`, false where a child of it is withheld, so its rule would tell of it), `courses` (the
-     *      rows of {@see display::rows()} of the courses the steps name, by id), `allocation` (the allocation row),
-     *      `program` (the program row) and `attendance` (item id => muprog's attendance status, 0 for none recorded, for
-     *      each attendance step).
+     * @return array|null Null for a visitor or the guest, a "log in as" session confined to a course, a site without
+     *      programs, no live allocation, a draft program or a program with no step to draw. Otherwise one entry of
+     *      {@see answer()}'s `programs` (its `groups` each with `completed` too, the set's own completion in effect or
+     *      that of a set above it, and the set's own `type`, `min`, `minpoints` and `total`, how many children it
+     *      lists), and: `top` (the top set: type, min, minpoints, total, and `printable`, false where a child of it is
+     *      withheld, so its rule would tell of it), `courses` (the rows of {@see display::rows()} of the courses the
+     *      steps name, by id), `allocation` (the allocation row),
+     *      `program` (the program row), `attendance` (item id => muprog's attendance status, 0 for none recorded, for
+     *      each attendance step) and `hidden` (how many items of the program are not drawn: the course steps the showcase
+     *      withholds, counted and never named).
      */
     public static function page(int $programid, int $now): ?array {
         global $DB, $USER;
 
         if (display::visitor() || $programid <= 0 || !self::available()) {
+            return null;
+        }
+        // A session confined to a course is answered nothing, as by answer(): the program reaches beyond that course.
+        if (scope::loginas_course() > 0) {
             return null;
         }
         $allocation = null;
@@ -284,11 +293,25 @@ final class programs {
         $completions = self::completions([(int) $allocation->id])[(int) $allocation->id] ?? [];
         $program = self::program($heads[$programid], $allocation, $structure, $leaves, $courses, $completions, $now);
 
+        // The sets above each set: a set is complete once it or any of them is, as a step is not required once a set
+        // above it is.
+        $above = [];
+        foreach ($leaves as $leaf) {
+            foreach ($leaf['ancestors'] as $depth => $setid) {
+                $above[$setid] ??= array_slice($leaf['ancestors'], 0, $depth);
+            }
+        }
         // The page words a set's rule itself, so its groups carry the set's own terms beside the calendar's four keys.
+        // A program completed as a whole (an override included) completes every set, as it makes every step not
+        // required in program().
+        $programdone = (bool) $allocation->timecompleted;
         foreach ($program['groups'] as $index => $group) {
             $set = $structure->sets[(int) $group['id']];
             $program['groups'][$index] += [
-                'completed' => self::in_effect($completions, (int) $group['id'], $now),
+                'completed' => $programdone || (bool) array_filter(
+                    array_merge($above[(int) $group['id']] ?? [], [(int) $group['id']]),
+                    static fn(int $setid): bool => self::in_effect($completions, $setid, $now)
+                ),
                 'type' => $set['type'],
                 'min' => $set['min'],
                 'minpoints' => $set['minpoints'],
@@ -334,9 +357,17 @@ final class programs {
             }
         }
 
+        $first = (int) $allocation->timestart;
+        $last = (int) ($allocation->timecompleted ?: $allocation->timeend);
+        // A completion or an end set before the start (muprog checks neither) is a period that starts there, as in
+        // answer().
+        if ($last > 0 && $last < $first) {
+            $first = $last;
+        }
+
         return ['id' => $programid, 'name' => $heads[$programid]['name'],
             'categoryid' => $heads[$programid]['categoryid'], 'state' => states::program($allocation, $now),
-            'first' => (int) $allocation->timestart, 'last' => (int) ($allocation->timecompleted ?: $allocation->timeend),
+            'first' => $first, 'last' => $last,
             'due' => (int) $allocation->timedue, 'completed' => (int) $allocation->timecompleted] + $program + [
             'top' => [
                 'type' => $topset['type'],
@@ -349,6 +380,7 @@ final class programs {
             'allocation' => $allocation,
             'program' => $DB->get_record('tool_muprog_program', ['id' => $programid], '*', MUST_EXIST),
             'attendance' => $attendance,
+            'hidden' => count($structure->leaves) - count($leaves),
         ];
     }
 
@@ -371,17 +403,23 @@ final class programs {
      *
      * @param bool $completed The completed programs, else those in progress.
      * @param int $now The instant the states are decided for.
-     * @return array|null Null for a visitor or the guest, a site without programs, or no program to draw a card for in
-     *      either list. Otherwise: `completed` (the list asked for), `counts` (`inprogress`, `completed`, and `all`: every
-     *      live allocation muprog lists, the report's rows), `truncated` (more than {@see CARDS} in the list asked for)
-     *      and `programs`, at most {@see CARDS}, each: id, name (plain), categoryid (0 for a system program), state
-     *      ({@see states::program()}), first, last (0 when open), due, completed (0 for none), done, total (the items
-     *      drawn), allocation (the allocation row) and program (id, contextid, presentationjson: muprog's image).
+     * @return array|null Null for a visitor or the guest, a "log in as" session confined to a course, a site without
+     *      programs, or no program to draw a card for in either list. Otherwise: `completed` (the list asked for),
+     *      `counts` (`inprogress`, `completed`, and `all`: every live allocation muprog lists, the report's rows),
+     *      `truncated` (more than {@see CARDS} in the list asked for) and `programs`, at most {@see CARDS}, each: id,
+     *      name (plain), categoryid (0 for a system program), state ({@see states::program()}), first, last (0 when
+     *      open), due, completed (0 for none), done, total (the items drawn), hidden (the items not drawn, as the
+     *      program page's answer counts them), allocation (the allocation row) and program (id, contextid,
+     *      presentationjson: muprog's image).
      */
     public static function mine(bool $completed, int $now): ?array {
         global $DB;
 
         if (display::visitor() || !self::available()) {
+            return null;
+        }
+        // A session confined to a course is answered nothing, as by answer(): the programs reach beyond that course.
+        if (scope::loginas_course() > 0) {
             return null;
         }
         $allocations = [];
@@ -426,6 +464,7 @@ final class programs {
                 'id' => $programid,
                 'state' => $state,
                 'leaves' => array_column($leaves, 'id'),
+                'hidden' => count($structures[$programid]->leaves) - count($leaves),
             ];
         }
         if (!$lists['inprogress'] && !$lists['completed']) {
@@ -444,6 +483,10 @@ final class programs {
             $records = $DB->get_records_list('tool_muprog_program', 'id', $ids, '', 'id, contextid, presentationjson');
             foreach ($rows as $row) {
                 $programid = $row['id'];
+                // A program deleted since heads() read it in this request has no row: it is no card.
+                if (!isset($records[$programid])) {
+                    continue;
+                }
                 $allocation = $allocations[$programid];
                 $done = $completions[(int) $allocation->id] ?? [];
                 $programs[] = [
@@ -460,6 +503,7 @@ final class programs {
                         static fn(int $itemid): bool => self::in_effect($done, $itemid, $now)
                     )),
                     'total' => count($row['leaves']),
+                    'hidden' => $row['hidden'],
                     'allocation' => $allocation,
                     'program' => $records[$programid],
                 ];
@@ -530,7 +574,7 @@ final class programs {
             "programid {$insql}",
             $params,
             'id',
-            'id, programid, type, topitem, courseid, previtemid, fullname, sequencejson, minprerequisites, minpoints'
+            'id, programid, type, topitem, courseid, previtemid, fullname, sequencejson, minprerequisites, minpoints, points'
         );
         $items = array_fill_keys($programids, []);
         foreach ($records as $record) {
@@ -666,6 +710,8 @@ final class programs {
             $courseid = $leaf['courseid'];
             $when = $completions[$id] ?? 0;
             $done = $effective($id);
+            // Completed, the completion taking effect later (the item's completion delay): nothing is left to take.
+            $pending = !$done && $when > 0;
             $notrequired = $programdone || (bool) array_filter($leaf['ancestors'], $effective);
             $previous = $leaf['previtemid'];
             // A course step is locked while muprog keeps its enrolment suspended. A step without a course has no
@@ -676,7 +722,7 @@ final class programs {
                 ? states::bar((int) $courses[$courseid]->startdate, (int) $courses[$courseid]->enddate, $start, $end)
                 : [0, 0];
 
-            $next = !$taken && $started && !$done && !$notrequired && !$closed && !$locked;
+            $next = !$taken && $started && !$done && !$pending && !$notrequired && !$closed && !$locked;
             $taken = $taken || $next;
             $state = states::step(
                 $done,
@@ -711,8 +757,12 @@ final class programs {
                     $reason = $kind;
                     // The wording for a step names none: it is "the previous step".
                     $reasonname = $kind === 'set' ? $name : '';
+                    // What it waits on is complete and its completion takes effect later: it opens from then.
+                    $opens = $completions[$previous] ?? 0;
                 }
             }
+            // Words of a dependency only where it holds the step back: a step done or open waits on nothing.
+            $waits = $state === states::LOCKED && !$connected;
 
             $steps[] = [
                 'id' => $id,
@@ -721,6 +771,7 @@ final class programs {
                 'name' => $names[$id],
                 'position' => $index + 1,
                 'group' => count($leaf['ancestors']) > 1 ? (int) end($leaf['ancestors']) : 0,
+                'points' => $leaf['points'],
                 'start' => $barstart,
                 'end' => $barend,
                 'completed' => $done ? $when : 0,
@@ -731,8 +782,8 @@ final class programs {
                 'opens' => $opens,
                 'next' => $next,
                 'after' => $connected ? $previous : 0,
-                'waits' => $connected ? '' : $kind,
-                'waitsname' => $connected ? '' : $name,
+                'waits' => $waits ? $kind : '',
+                'waitsname' => $waits ? $name : '',
             ];
             $above = $id;
         }

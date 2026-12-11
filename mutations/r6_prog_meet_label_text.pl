@@ -1,2 +1,2 @@
 # The room label is no longer cleaned as plain text.
-s/PARAM_TEXT\)\]/PARAM_RAW)]/;
+s/self::place\(clean_param\(\$part, PARAM_TEXT\)\)/self::place(clean_param(\$part, PARAM_RAW))/;

@@ -261,6 +261,18 @@ body.dim-program-page {
             }
         }
     }
+
+    // The landing page clips its stacked step card on a phone, which would clip the explaining popover opened under
+    // the card's text: the card lets it out, and the cover, full width at the top, takes the card's corners itself.
+    @include media-breakpoint-down(md) {
+        .dim-program__stepcard {
+            overflow: visible;
+
+            .dimensions-landing__stepcover {
+                border-radius: var(--dim-ds-radius-lg) var(--dim-ds-radius-lg) 0 0;
+            }
+        }
+    }
 }
 
 // The status label (status-label.md) of both pages: a 6px rectangle with its edge, the tone's triple, an icon at the
@@ -454,7 +466,7 @@ body.dim-myprograms-page {
     .dim-myprograms__watermark {
         position: absolute;
         bottom: 0.75rem;
-        left: 0.75rem;
+        inset-inline-start: 0.75rem;
         color: var(--dimensions-card-watermark);
         font-size: 2.5rem;
         line-height: 1;
@@ -464,7 +476,7 @@ body.dim-myprograms-page {
     .dim-myprograms__kind {
         position: absolute;
         top: 0.75rem;
-        left: 0.75rem;
+        inset-inline-start: 0.75rem;
         display: inline-flex;
         align-items: center;
         gap: 0.375rem;

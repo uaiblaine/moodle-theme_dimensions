@@ -60,7 +60,7 @@ final class learnerlist_test extends \advanced_testcase {
 
     #[\Override]
     protected function tearDown(): void {
-        unset($_GET[learnerlist::PARAM]);
+        unset($_GET[learnerlist::PARAM], $_POST[learnerlist::PARAM]);
         parent::tearDown();
     }
 
@@ -72,18 +72,21 @@ final class learnerlist_test extends \advanced_testcase {
      * @param bool $withuserid Whether the address names the user.
      * @param string $theme The page's theme.
      * @param string $pagetype The page type.
+     * @param string $layout The page layout muprog sets.
      * @return \moodle_page
      */
     private function page(
         int $pageuserid,
         bool $withuserid = false,
         string $theme = learnerlist::THEME,
-        string $pagetype = learnerlist::PAGETYPE
+        string $pagetype = learnerlist::PAGETYPE,
+        string $layout = 'report'
     ): \moodle_page {
         $page = new \moodle_page();
         $page->set_context(\core\context\user::instance($pageuserid));
         $page->set_url('/admin/tool/muprog/my/index.php', $withuserid ? ['userid' => $pageuserid] : []);
         $page->set_pagetype($pagetype);
+        $page->set_pagelayout($layout);
         $page->force_theme($theme);
         return $page;
     }
@@ -201,6 +204,157 @@ final class learnerlist_test extends \advanced_testcase {
             $this->assertFalse($answer['completed'], "'{$raw}' reads as the default.");
             $this->assertSame([(int) $open->id], array_column($answer['programs'], 'id'));
         }
+    }
+
+    /**
+     * The theme's parameter is read as one scalar, where core reads it first: an array (`?dimprograms[]=completed`),
+     * which core's optional_param() refuses with an exception, reads as the default list and throws nothing, and a
+     * posted value wins over the address's. The control is the string `completed`, which chooses the completed list.
+     *
+     * Audit R7-A2.
+     *
+     * @return void
+     */
+    public function test_the_filter_parameter_is_read_as_a_scalar_only(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $open = $this->shaped('Open', [['attendance' => 'Aula']]);
+        $this->allocate($open, $learner);
+        $done = $this->shaped('Done', [['attendance' => 'Aula']]);
+        $this->dated($this->allocate($done, $learner), ['timecompleted' => time() - DAYSECS]);
+
+        $this->become($learner);
+        $page = $this->page((int) $learner->id);
+        $_GET[learnerlist::PARAM] = learnerlist::COMPLETED;
+        $this->assertTrue(learnerlist::decide($page, time())['completed'], 'The control: the string chooses.');
+
+        $_GET[learnerlist::PARAM] = [learnerlist::COMPLETED];
+        $answer = learnerlist::decide($page, time());
+        $this->assertFalse($answer['completed'], 'An array reads as the default list.');
+        $this->assertSame([(int) $open->id], array_column($answer['programs'], 'id'));
+
+        $_GET[learnerlist::PARAM] = learnerlist::COMPLETED;
+        $_POST[learnerlist::PARAM] = ['x' => learnerlist::COMPLETED];
+        $this->assertFalse(learnerlist::decide($page, time())['completed'], 'A posted array is read first, as core does.');
+        $_POST[learnerlist::PARAM] = 'inprogress';
+        $this->assertFalse(learnerlist::decide($page, time())['completed'], 'A posted string wins over the address.');
+        $_GET[learnerlist::PARAM] = 'inprogress';
+        $_POST[learnerlist::PARAM] = learnerlist::COMPLETED;
+        $this->assertTrue(learnerlist::decide($page, time())['completed'], 'The control: posted, it chooses.');
+    }
+
+    /**
+     * A page that is no longer muprog's list keeps its own drawing: the error page core prints after an exception
+     * (its address replaced by the site's root, the page type kept) and a redirect page (layout `redirect`). The
+     * control is the same page object as muprog's script leaves it, which is drawn.
+     *
+     * Audit R7-A2.
+     *
+     * @return void
+     */
+    public function test_an_error_or_redirect_page_is_never_drawn(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $this->allocate($this->shaped('Alpha', [['attendance' => 'Aula']]), $learner);
+        $userid = (int) $learner->id;
+
+        $this->become($learner);
+        $this->assertNotNull(learnerlist::decide($this->page($userid), time()), 'The control: muprog\'s list is drawn.');
+
+        $error = $this->page($userid);
+        $error->set_url('/');
+        $this->assertSame(learnerlist::PAGETYPE, $error->pagetype, 'Precondition: the page type survives the new address.');
+        $this->assertNull(learnerlist::decide($error, time()));
+
+        $other = $this->page($userid);
+        $other->set_url('/admin/tool/muprog/my/program.php', ['id' => 1]);
+        $this->assertNull(learnerlist::decide($other, time()), 'Another script\'s address.');
+
+        $page = $this->page($userid, false, learnerlist::THEME, learnerlist::PAGETYPE, 'redirect');
+        $this->assertNull(learnerlist::decide($page, time()), 'Layout redirect.');
+        $page = $this->page($userid, false, learnerlist::THEME, learnerlist::PAGETYPE, 'embedded');
+        $this->assertNull(learnerlist::decide($page, time()), 'Layout embedded.');
+
+        $nourl = new \moodle_page();
+        $nourl->set_context(\core\context\user::instance($userid));
+        $nourl->set_pagetype(learnerlist::PAGETYPE);
+        $nourl->set_pagelayout('report');
+        $nourl->force_theme(learnerlist::THEME);
+        $this->assertNull(learnerlist::decide($nourl, time()), 'A page with no address of its own.');
+    }
+
+    /**
+     * A course-scoped "log in as" session keeps muprog's list: the learner's programs reach beyond the course the
+     * session is confined to. The control is the same learner in their own session; a site-wide "log in as" is not
+     * confined and keeps the theme's list.
+     *
+     * Audit R7-A1.
+     *
+     * @return void
+     */
+    public function test_a_course_scoped_login_as_session_keeps_muprogs_list(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $this->allocate($this->shaped('Alpha', [['attendance' => 'Aula']]), $learner);
+        $course = self::getDataGenerator()->create_course();
+        $userid = (int) $learner->id;
+
+        $this->become($learner);
+        $answer = null;
+        $reads = $this->muprog_reads(function () use (&$answer, $userid): void {
+            $answer = learnerlist::decide($this->page($userid), time());
+        });
+        $this->assertNotNull($answer, 'The control: the learner\'s own session.');
+        $this->assertNotEmpty($reads, 'The control reads tool_muprog\'s tables.');
+        $this->assertNotNull(programs::mine(false, time()));
+
+        $this->setAdminUser();
+        \core\session\manager::loginas($userid, \core\context\course::instance($course->id));
+        self::forget();
+        $this->assertSame((int) $course->id, \theme_dimensions\local\calendar\scope::loginas_course(), 'Precondition.');
+        $answer = false;
+        $reads = $this->muprog_reads(function () use (&$answer, $userid): void {
+            $answer = learnerlist::decide($this->page($userid), time());
+        });
+        $this->assertNull($answer);
+        $this->assertSame([], $reads, 'The decision refuses before it reads a program.');
+        $this->assertNull(programs::mine(false, time()), 'The reader refuses on its own too.');
+    }
+
+    /**
+     * The statements a call makes against tool_muprog's tables, captured from the database's debug output.
+     *
+     * @param callable $run The call.
+     * @return array The statements' table names, one per read.
+     */
+    private function muprog_reads(callable $run): array {
+        global $DB;
+        $DB->set_debug(true);
+        ob_start();
+        try {
+            $run();
+        } finally {
+            $output = (string) ob_get_clean();
+            $DB->set_debug(false);
+        }
+        preg_match_all('/\b' . preg_quote($DB->get_prefix(), '/') . 'tool_muprog_\w+/', $output, $found);
+        return $found[0];
+    }
+
+    /**
+     * A site-wide "log in as" session is not confined to a course: the theme's list is drawn, as for the learner.
+     *
+     * Audit R7-A1 (its scope).
+     *
+     * @return void
+     */
+    public function test_a_site_wide_login_as_session_keeps_the_themes_list(): void {
+        $learner = self::getDataGenerator()->create_user();
+        $this->allocate($this->shaped('Alpha', [['attendance' => 'Aula']]), $learner);
+        $userid = (int) $learner->id;
+
+        $this->setAdminUser();
+        \core\session\manager::loginas($userid, \core\context\system::instance());
+        self::forget();
+        $this->assertSame(0, \theme_dimensions\local\calendar\scope::loginas_course(), 'Precondition.');
+        $this->assertNotNull(learnerlist::decide($this->page($userid), time()));
     }
 
     /**
