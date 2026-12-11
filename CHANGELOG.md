@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Stripe's terms, security read of P4** (2026100699). A course states a subscription only when EVERY instance tied at
+  its lowest cost is Stripe's subscription alone (a tie with PayPal or a one-time gateway reads plain); a subscription
+  whose interval is missing or unknown reads "per month", as paygw_stripe charges it (an unknown type and an unreadable
+  custom interval stay no terms); the first of two rows for one gateway decides, as core reads it; only Stripe's gateway
+  configuration is selected.
 - **Stripe's terms on the price** (2026100699; tier 3: a new cache, another plugin's configuration read, both rows web
   services). Where paygw_stripe is installed and enabled, a course whose payment account offers, in its currency,
   nothing but a Stripe subscription states its period after the amount on its card, in the list, in the course dialogue

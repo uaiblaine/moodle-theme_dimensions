@@ -202,12 +202,11 @@ final class stripe_price_test extends \advanced_testcase {
     }
 
     /**
-     * A Stripe gateway disabled on the account, an unknown interval or Stripe off on the site: no Stripe wording at all.
+     * A Stripe gateway disabled on the account, an unknown type or Stripe off on the site: no Stripe wording at all.
      */
     public function test_no_terms_where_stripe_is_not_offered_or_not_understood(): void {
         $cases = [
             'a disabled gateway' => ['stripe' => ['enabled' => 0, 'config' => stripefixture::config()], 'paypal' => []],
-            'an unknown interval' => ['stripe' => ['config' => stripefixture::config(['subscriptioninterval' => 'lunar'])]],
             'an unknown type' => ['stripe' => ['config' => stripefixture::config(['type' => 'lifetime'])]],
         ];
         foreach ($cases as $why => $gateways) {

@@ -32,10 +32,16 @@ namespace theme_dimensions\local\payment;
  * (the options of paygw_stripe's own gateway form, `classes/gateway.php`):
  *
  * - `type`: onetime, subscription or invoice. Missing or unknown, the gateway has no terms at all, so every caller
- *   falls back to the plain one-time wording, never a wrong period;
+ *   falls back to the plain one-time wording, never a wrong period. This is the ONE known disagreement with
+ *   paygw_stripe: its `pay.php` sends any type other than missing or `onetime` to the subscription service, so an
+ *   unknown type would be charged monthly; the adapter cannot tell a typo from a type a later release adds, so it
+ *   states nothing;
  * - for a subscription, `subscriptioninterval` (daily, weekly, monthly, every3months, every6months, yearly, custom) and,
  *   for custom, `customsubscriptioninterval` (day, week, month, year) with `customsubscriptionintervalcount` (an integer
- *   from 1 to {@see MAX_COUNT}). A subscription whose period cannot be read has no terms either;
+ *   from 1 to {@see MAX_COUNT}). A subscription whose interval is missing or unknown is MONTHLY, once: the default arm
+ *   of paygw_stripe's `get_subscription_config_price_details()`, the period the gateway charges. A custom interval has
+ *   no default there (the unit and count go to Stripe as stored), so one whose unit or count does not read has no
+ *   terms;
  * - `firstintervalfree` (a subscription's first period free);
  * - `defaulttaxbehavior` (inclusive or exclusive), held only while the gateway's `enableautomatictax` is on: paygw_stripe
  *   sends the behaviour to Stripe only then, so with automatic tax off the price is charged as it is and saying "taxes
@@ -86,6 +92,9 @@ final class stripeterms {
         'every6months' => ['month', 6],
         'yearly' => ['year', 1],
     ];
+
+    /** @var array The period of a subscription whose interval is missing or unknown: paygw_stripe's own default arm. */
+    private const DEFAULT_PERIOD = ['subscriptioninterval' => 'monthly'];
 
     /** @var string[] The units of a custom interval. */
     public const UNITS = ['day', 'week', 'month', 'year'];
@@ -204,13 +213,13 @@ final class stripeterms {
     private static function period(array $data): ?array {
         $interval = $data['subscriptioninterval'] ?? null;
         if (!is_string($interval)) {
-            return null;
+            return self::DEFAULT_PERIOD;
         }
         if (isset(self::INTERVALS[$interval])) {
             return ['subscriptioninterval' => $interval];
         }
         if ($interval !== self::INTERVAL_CUSTOM) {
-            return null;
+            return self::DEFAULT_PERIOD;
         }
         $unit = $data['customsubscriptioninterval'] ?? null;
         $count = self::count($data['customsubscriptionintervalcount'] ?? null);

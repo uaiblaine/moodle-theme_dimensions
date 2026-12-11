@@ -179,8 +179,10 @@ final class accountterms {
     /**
      * Build the entries of these accounts from core's records, in one statement.
      *
-     * A disabled gateway is left out, as core leaves it out; only Stripe's configuration is read, and only through the
-     * adapter.
+     * A disabled gateway is left out, as core leaves it out; only Stripe's configuration is read (the statement selects
+     * `config` for Stripe's rows alone, so no other gateway's keys reach memory), and only through the adapter. Where an
+     * account has two rows for one gateway (nothing in the schema forbids it), the first, the lowest id, is the one: it
+     * is what {@see \core_payment\account::get_gateways()} reads, so a later row, enabled or not, never overwrites it.
      *
      * @param int[] $ids Account ids.
      * @return array accountid => ['enabled' => bool, 'gateways' => [gateway => terms|null]].
@@ -192,18 +194,23 @@ final class accountterms {
         // The first column is unique per row: the gateway's id, or the account's negated where it has no gateway.
         $rows = $DB->get_records_sql(
             "SELECT COALESCE(g.id, -a.id) AS rowkey, a.id AS accountid, a.enabled, g.gateway, g.enabled AS gatewayenabled,
-                    g.config
+                    CASE WHEN g.gateway = :stripe THEN g.config ELSE NULL END AS config
                FROM {payment_accounts} a
           LEFT JOIN {payment_gateways} g ON g.accountid = a.id
               WHERE a.id {$insql}
            ORDER BY a.id, g.id",
-            $params
+            $params + ['stripe' => stripeterms::GATEWAY]
         );
         $entries = [];
+        $seen = [];
         foreach ($rows as $row) {
             $id = (int) $row->accountid;
             $entries[$id] = $entries[$id] ?? ['enabled' => !empty($row->enabled), 'gateways' => []];
             $gateway = (string) ($row->gateway ?? '');
+            if (isset($seen[$id][$gateway])) {
+                continue;
+            }
+            $seen[$id][$gateway] = true;
             if (empty($row->gatewayenabled) || preg_match('/^[a-z][a-z0-9_]*$/', $gateway) !== 1) {
                 continue;
             }

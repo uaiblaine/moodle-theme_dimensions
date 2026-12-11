@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\category;
 
 use theme_dimensions\local\payment\accountterms;
+use theme_dimensions\local\payment\stripeterms;
 use theme_dimensions\local\payment\wording;
 
 /**
@@ -126,9 +127,10 @@ final class price {
      * @param string $sitecurrency enrol_fee's default currency, '' for none.
      * @param int $now The time the windows are judged against.
      * @return array|null ['cost' => float, 'currency' => string, 'from' => bool, 'enrolid' => int, 'enrolperiod' => int,
-     *   'accountid' => int]: the lowest cost in the chosen currency, whether another instance in it costs more, and the
-     *   instance the amount came from with its enrolment period in seconds and its payment account (enrol_fee's
-     *   customint1; 0 for enrol_paypal, which pays outside core's accounts).
+     *   'accountid' => int, 'accountids' => int[]]: the lowest cost in the chosen currency, whether another instance in
+     *   it costs more, and the instance the amount came from with its enrolment period in seconds and its payment
+     *   account (enrol_fee's customint1; 0 for enrol_paypal, which pays outside core's accounts); 'accountids' holds the
+     *   accounts of EVERY instance at that cost, so a tie is judged by all of them.
      */
     public static function fact(array $instances, array $held, array $defaultcosts, string $sitecurrency, int $now): ?array {
         $paid = [];
@@ -165,6 +167,13 @@ final class price {
                 $lowest = $candidate;
             }
         }
+        // Every instance at the stated amount, whichever account it is on: a buyer may pay through any of them.
+        $accountids = [];
+        foreach ($paid as $candidate) {
+            if ($candidate['currency'] === $currency && round($candidate['cost'], 2) === round($lowest['cost'], 2)) {
+                $accountids[] = $candidate['accountid'];
+            }
+        }
         return [
             'cost' => $lowest['cost'],
             'currency' => $currency,
@@ -172,6 +181,7 @@ final class price {
             'enrolid' => $lowest['id'],
             'enrolperiod' => $lowest['enrolperiod'],
             'accountid' => $lowest['accountid'],
+            'accountids' => array_values(array_unique($accountids)),
         ];
     }
 
@@ -189,8 +199,8 @@ final class price {
     public static function subscriptions(array $facts): array {
         $accounts = [];
         foreach ($facts as $fact) {
-            if (is_array($fact) && empty($fact['free']) && (int) ($fact['accountid'] ?? 0) > 0) {
-                $accounts[] = (int) $fact['accountid'];
+            if (is_array($fact) && empty($fact['free'])) {
+                $accounts = array_merge($accounts, self::tied_accounts($fact));
             }
         }
         $entries = accountterms::read($accounts);
@@ -202,13 +212,46 @@ final class price {
             if (!is_array($fact) || !empty($fact['free'])) {
                 continue;
             }
-            $subscription = accountterms::subscription(
-                $entries[(int) ($fact['accountid'] ?? 0)] ?? null,
-                (string) ($fact['currency'] ?? '')
-            );
+            $subscription = self::tied_subscription($fact, $entries);
             if ($subscription !== null) {
                 $terms[$key] = $subscription;
             }
+        }
+        return $terms;
+    }
+
+    /**
+     * The payment accounts of every instance at a fact's stated amount; 0 stands for a way that pays outside accounts.
+     *
+     * @param array $fact A fact of {@see fact()}.
+     * @return int[]
+     */
+    private static function tied_accounts(array $fact): array {
+        return array_map('intval', $fact['accountids'] ?? [(int) ($fact['accountid'] ?? 0)]);
+    }
+
+    /**
+     * The subscription terms of a fact, stated only when EVERY instance at its amount is a subscription alone.
+     *
+     * Two instances at one cost on two accounts are two ways to pay the same amount: a buyer may pick the one that
+     * charges once, so the period is stated only where every one of them is Stripe's subscription, and the same period.
+     *
+     * @param array $fact A fact of {@see fact()}.
+     * @param array $entries {@see accountterms::read()}.
+     * @return array|null The terms, null where any instance at the amount lets a buyer pay once.
+     */
+    private static function tied_subscription(array $fact, array $entries): ?array {
+        $accounts = self::tied_accounts($fact);
+        $terms = null;
+        foreach ($accounts as $accountid) {
+            $subscription = $accountid > 0
+                ? accountterms::subscription($entries[$accountid] ?? null, (string) ($fact['currency'] ?? ''))
+                : null;
+            $same = $terms === null || stripeterms::unit_count($terms) === stripeterms::unit_count($subscription ?? []);
+            if ($subscription === null || !$same) {
+                return null;
+            }
+            $terms = $terms ?? $subscription;
         }
         return $terms;
     }

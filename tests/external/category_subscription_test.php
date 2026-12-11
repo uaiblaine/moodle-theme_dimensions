@@ -185,9 +185,9 @@ final class category_subscription_test extends \advanced_testcase {
         $cards = self::cards($answer);
         $amount = \core_payment\helper::get_cost_as_string(49.0, 'BRL');
         $this->assertSame(
-            [criteria::PRICE_PAID => 5, criteria::PRICE_SUBSCRIPTION => 1],
+            [criteria::PRICE_PAID => 5, criteria::PRICE_SUBSCRIPTION => 2],
             self::pricecounts($answer),
-            'The option counts the one course whose card says a period.'
+            'The option counts the courses whose card says a period, an unknown interval (monthly, as paygw charges it) too.'
         );
         // Control: Stripe alone states the period after the amount.
         $this->assertSame(
@@ -197,7 +197,6 @@ final class category_subscription_test extends \advanced_testcase {
         $plain = [
             'beside PayPal' => $mixedid,
             'one-time' => $onetimeid,
-            'an unknown interval' => $unknownid,
             'a disabled Stripe gateway' => $disabledid,
         ];
         foreach ($plain as $why => $courseid) {
@@ -206,9 +205,63 @@ final class category_subscription_test extends \advanced_testcase {
             $this->assertSame('', $cards[$courseid]['price']['period'], $why);
         }
 
+        $this->assertSame(
+            ['amount' => $amount, 'hasperiod' => true, 'period' => 'per month'],
+            array_intersect_key($cards[$unknownid]['price'], array_flip(['amount', 'hasperiod', 'period'])),
+            'An unknown interval is paygw_stripe\'s default, monthly.'
+        );
+
         // The dialogue's tile reads the same rule: "per month" after the subscription's amount alone.
         $this->assertSame($amount . ' per month', $cards[$aloneid]['modal']['pricetile']['value']);
         $this->assertSame($amount, $cards[$mixedid]['modal']['pricetile']['value'], 'Control: the plain amount beside PayPal.');
+    }
+
+    /**
+     * Two instances at the lowest cost on two accounts are two ways to pay the same amount: the period is stated only
+     * where every one of them is Stripe's subscription, on every surface that reads it.
+     */
+    public function test_a_tie_on_the_lowest_cost_states_the_period_only_if_every_instance_is_a_subscription(): void {
+        $categoryid = $this->site();
+        $subscription = ['stripe' => ['config' => stripefixture::config()]];
+        $paypal = ['paypal' => []];
+        $onetime = ['stripe' => ['config' => stripefixture::config(['type' => 'onetime'])]];
+        $sold = function (string $name, array $accounts) use ($categoryid): int {
+            $course = self::getDataGenerator()->create_course(['category' => $categoryid, 'fullname' => $name]);
+            foreach ($accounts as $accountid) {
+                enrol_get_plugin('fee')->add_instance($course, ['cost' => 49, 'currency' => 'BRL', 'roleid' => 5,
+                    'customint1' => $accountid]);
+            }
+            return (int) $course->id;
+        };
+        $suba = self::account($subscription);
+        $subb = self::account($subscription);
+        // Control: both instances are a subscription alone, so the period is stated and counted.
+        $bothid = $sold('Alpha', [$suba, $subb]);
+        // The refusals: the same amount, one of the two lets a buyer pay once (PayPal, or Stripe one-time), in either order.
+        $paypalid = $sold('Bravo', [$suba, self::account($paypal)]);
+        $reverseid = $sold('Charlie', [self::account($paypal), $suba]);
+        $onetimeid = $sold('Delta', [$suba, self::account($onetime)]);
+        $this->become(self::getDataGenerator()->create_user());
+
+        $answer = $this->rows($categoryid);
+        $cards = self::cards($answer);
+        $amount = \core_payment\helper::get_cost_as_string(49.0, 'BRL');
+        $this->assertSame(
+            [criteria::PRICE_PAID => 4, criteria::PRICE_SUBSCRIPTION => 1],
+            self::pricecounts($answer),
+            'Only the course whose every instance is a subscription is counted under the option.'
+        );
+        $this->assertSame(
+            ['amount' => $amount, 'hasperiod' => true, 'period' => 'per month'],
+            array_intersect_key($cards[$bothid]['price'], array_flip(['amount', 'hasperiod', 'period'])),
+            'Control: every tied instance a subscription states the period.'
+        );
+        $this->assertSame($amount . ' per month', $cards[$bothid]['modal']['pricetile']['value']);
+        foreach (['PayPal second' => $paypalid, 'PayPal first' => $reverseid, 'Stripe one-time' => $onetimeid] as $why => $id) {
+            $this->assertFalse($cards[$id]['price']['hasperiod'], $why);
+            $this->assertSame('', $cards[$id]['price']['period'], $why);
+            $this->assertSame($amount, $cards[$id]['modal']['pricetile']['value'], $why);
+        }
     }
 
     /**

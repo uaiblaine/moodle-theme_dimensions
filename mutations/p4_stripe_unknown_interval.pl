@@ -1,2 +1,2 @@
-# An unreadable period falls to Stripe's own default, monthly, instead of no terms.
-s/            if \(\$period === null\) \{\n                return null;/            if (\$period === null) {\n                \$period = ['subscriptioninterval' => 'monthly'];/;
+# A missing or unknown interval is no terms again, instead of paygw_stripe's own default, monthly.
+s/return self::DEFAULT_PERIOD;/return null;/g;

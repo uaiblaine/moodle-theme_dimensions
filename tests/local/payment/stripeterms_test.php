@@ -88,8 +88,6 @@ final class stripeterms_test extends \advanced_testcase {
             'no type' => [json_encode(['subscriptioninterval' => 'monthly'])],
             'an unknown type' => [stripefixture::config(['type' => 'lifetime'])],
             'a type of another kind' => [stripefixture::config(['type' => ['subscription']])],
-            'an unknown interval' => [stripefixture::config(['subscriptioninterval' => 'fortnightly'])],
-            'no interval' => [json_encode(['type' => 'subscription'])],
             'a custom unit outside the vocabulary' => [stripefixture::config(['subscriptioninterval' => 'custom',
                 'customsubscriptioninterval' => 'decade'])],
             'a custom count of zero' => [stripefixture::config(['subscriptioninterval' => 'custom',
@@ -121,6 +119,30 @@ final class stripeterms_test extends \advanced_testcase {
             'customsubscriptionintervalcount' => '2',
         ]));
         $this->assertSame(['week', 2], stripeterms::unit_count($custom));
+    }
+
+    /**
+     * A subscription whose interval is missing or unknown is monthly, once, as paygw_stripe charges it; a custom
+     * interval has no default there, and an unknown type stays no terms.
+     */
+    public function test_a_missing_or_unknown_interval_is_monthly(): void {
+        $cases = [
+            'unknown' => stripefixture::config(['subscriptioninterval' => 'fortnightly']),
+            'missing' => json_encode(['type' => 'subscription']),
+            'not a string' => stripefixture::config(['subscriptioninterval' => ['month']]),
+        ];
+        foreach ($cases as $why => $config) {
+            $terms = stripeterms::terms($config);
+            $this->assertNotNull($terms, $why);
+            $this->assertSame(['month', 1], stripeterms::unit_count($terms), $why);
+            $this->assertSame('per month', wording::period($terms), $why);
+        }
+        // Control: a named interval keeps its own period, and the unknown TYPE is still no terms.
+        $this->assertSame(['week', 1], stripeterms::unit_count(stripeterms::terms(stripefixture::config([
+            'subscriptioninterval' => 'weekly',
+        ]))));
+        $unknowntype = stripefixture::config(['type' => 'lifetime', 'subscriptioninterval' => 'fortnightly']);
+        $this->assertNull(stripeterms::terms($unknowntype));
     }
 
     /**

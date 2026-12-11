@@ -244,10 +244,83 @@ final class accountterms_test extends \advanced_testcase {
         $this->assertSame('monthly', accountterms::subscription($entries[$alone], 'BRL')['subscriptioninterval'], 'Control.');
         $this->assertNull(accountterms::subscription($entries[$withpaypal], 'BRL'), 'PayPal lets a buyer pay once.');
         $this->assertNull(accountterms::subscription($entries[$onetime], 'BRL'));
-        $this->assertNull(accountterms::subscription($entries[$unknown], 'BRL'), 'An unknown period is no subscription.');
+        $this->assertSame(
+            'monthly',
+            accountterms::subscription($entries[$unknown], 'BRL')['subscriptioninterval'] ?? null,
+            'An unknown interval is paygw_stripe\'s own default, monthly.'
+        );
         // PayPal does not take KES: there, Stripe is alone again.
         $this->assertNotContains('KES', \paygw_paypal\gateway::get_supported_currencies(), 'The premise.');
         $this->assertContains('KES', \paygw_stripe\gateway::get_supported_currencies(), 'The premise.');
         $this->assertNotNull(accountterms::subscription($entries[$withpaypal], 'KES'));
+    }
+
+    /**
+     * Two rows for one gateway on an account (the schema allows it): the first, as core reads it, decides; a later row
+     * never overwrites it, enabled or not.
+     */
+    public function test_the_first_of_two_rows_for_a_gateway_is_the_one_core_reads(): void {
+        global $DB;
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $subscription = stripefixture::config();
+        $onetime = stripefixture::config(['type' => 'onetime']);
+        // Each account: the first row is the one stripefixture writes, the second is added beside it.
+        $cases = [
+            'first on, second off' => [['config' => $subscription], ['enabled' => 0, 'config' => $subscription]],
+            'first off, second on' => [['enabled' => 0, 'config' => $subscription], ['enabled' => 1, 'config' => $subscription]],
+            'first subscription, second one-time' => [['config' => $subscription], ['enabled' => 1, 'config' => $onetime]],
+            'first one-time, second subscription' => [['config' => $onetime], ['enabled' => 1, 'config' => $subscription]],
+        ];
+        $accounts = [];
+        $instances = [];
+        foreach ($cases as $name => [$first, $second]) {
+            $accountid = stripefixture::account(['stripe' => $first]);
+            $DB->insert_record('payment_gateways', (object) ['accountid' => $accountid, 'gateway' => 'stripe',
+                'enabled' => $second['enabled'] ?? 1, 'config' => $second['config'], 'timecreated' => time(),
+                'timemodified' => time()]);
+            $this->assertSame(2, $DB->count_records('payment_gateways', ['accountid' => $accountid]), 'The premise.');
+            $accounts[$name] = $accountid;
+            $instances[$name] = (int) enrol_get_plugin('fee')->add_instance($course, ['cost' => 10, 'currency' => 'BRL',
+                'customint1' => $accountid, 'roleid' => 5, 'name' => $name]);
+        }
+        $entries = accountterms::read(array_values($accounts));
+        foreach ($accounts as $name => $accountid) {
+            $core = \core_payment\helper::get_available_gateways('enrol_fee', 'fee', $instances[$name]);
+            $account = new \core_payment\account($accountid);
+            $coretype = json_decode((string) $account->get_gateways()['stripe']->get('config'), true)['type'] ?? null;
+            $this->resetDebugging();
+            $mirror = accountterms::available($entries[$accountid], 'BRL');
+            $this->assertSame(array_values($core), array_keys($mirror), $name);
+            if ($core) {
+                $this->assertSame($coretype, $mirror['stripe']['type'], "{$name}: the terms are the first row's.");
+            }
+        }
+        // Control: the first-wins answers differ between the cases, so no case passes by accident.
+        $this->assertSame([], array_keys(accountterms::available($entries[$accounts['first off, second on']], 'BRL')));
+        $this->assertSame(['stripe'], array_keys(accountterms::available($entries[$accounts['first on, second off']], 'BRL')));
+        $this->assertSame(
+            'onetime',
+            accountterms::available($entries[$accounts['first one-time, second subscription']], 'BRL')['stripe']['type']
+        );
+    }
+
+    /**
+     * Another gateway's configuration is never selected: its keys do not reach memory, only Stripe's row carries one.
+     * The rows are private to the build, so the statement's text is pinned with the control that Stripe's is read.
+     */
+    public function test_only_stripes_configuration_is_selected(): void {
+        $source = file_get_contents((new \ReflectionClass(accountterms::class))->getFileName());
+        $this->assertMatchesRegularExpression('/CASE WHEN g\.gateway = :stripe THEN g\.config ELSE NULL END AS config/', $source);
+        $this->assertDoesNotMatchRegularExpression('/^\s*g\.config\s*$/m', $source, 'No bare column.');
+        // Control: Stripe's terms still come from its configuration, and a PayPal row with a secret leaves no trace.
+        $accountid = stripefixture::account([
+            'stripe' => ['config' => stripefixture::config()],
+            'paypal' => ['config' => json_encode(['secret' => 'paypal-client-secret'])],
+        ]);
+        $entry = accountterms::read([$accountid])[$accountid];
+        $this->assertSame('subscription', $entry['gateways']['stripe']['type']);
+        $this->assertNull($entry['gateways']['paypal']);
+        $this->assertStringNotContainsString('paypal-client-secret', serialize($entry));
     }
 }

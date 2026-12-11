@@ -1823,8 +1823,16 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
 - **paygw_stripe's terms (P4 of `docs/paid-showcase/`) come through ONE adapter, `local\payment\stripeterms`**, the theme's
   only reader of paygw_stripe (swapped for a hook the day the fork joins the fleet): it decodes a gateway row's config
   and keeps an ALLOWLIST (`ALLOWED`: type, period, custom unit and count, first period free, tax behaviour, the type's
-  own discount-code setting), each checked against its vocabulary; an unknown type, an unreadable period or a JSON it
-  cannot parse is NO terms, and a secondary fact outside its vocabulary is not stated. Never a key, a secret or a webhook
+  own discount-code setting), each checked against its vocabulary; an unknown type, an unreadable custom period or a JSON
+  it cannot parse is NO terms, and a secondary fact outside its vocabulary is not stated. A subscription whose interval is
+  missing or unknown is MONTHLY x1, paygw_stripe's own default arm (`subscription_service.php`
+  `get_subscription_config_price_details()`); a custom interval has no default there, so a bad unit or count stays no
+  terms. **The one known disagreement with paygw_stripe**: its `pay.php` sends any type but missing or `onetime` to the
+  subscription service, so an unknown type would be charged monthly; the adapter cannot tell a typo from a future type
+  and states nothing. `accountterms::build()` selects `config` for Stripe's rows only and keeps the FIRST row (lowest id)
+  per account and gateway, as core's `get_gateways()` reads it. A price's `accountids` holds the account of EVERY instance
+  tied at the stated amount, and `price::subscriptions()` states a period only when all of them are the same Stripe
+  subscription. Never a key, a secret or a webhook
   secret, in the result, the cache or a log; `enableautomatictax` is read only as the condition of the tax fact (without
   it paygw_stripe sends Stripe no behaviour). Anchored billing is not worded. `local\payment\accountterms` caches the
   terms per payment account (MUC application `paymentterms`, simpledata off): every read checks the stamps of the
