@@ -80,6 +80,9 @@ class bigbluebuttonbn implements provider {
      */
     public const UNAVAILABLE_KEY = 'bigbluebuttonbn_unavailable';
 
+    /** @var array The fact of a key the read reached that says nothing: a room whose instance is gone, another failure. */
+    private const NO_EVIDENCE = ['running' => null, 'count' => null, 'since' => null];
+
     /**
      * The kind of evidence.
      *
@@ -180,14 +183,18 @@ class bigbluebuttonbn implements provider {
      * ({@see fact_of_info()}, {@see fact_of_error()}) and the shared cache of {@see live} bounds the calls.
      *
      * The read stops at the first server_not_available_exception (no answer, or a checksum refusal: the next meeting
-     * would wait as long for the same) and begins no call past {@see DEADLINE}; the keys left are no evidence, which
-     * the shared cache stores like the others, so the next polls within its freshness do not call again. That exception
-     * also holds every read of every key, on any node, for {@see BACKOFF} seconds ({@see held()}): no call is made then,
-     * and every key is no evidence.
+     * would wait as long for the same) and begins no call past {@see DEADLINE}; the keys left are left out of the answer,
+     * which {@see \theme_dimensions\local\calendar\live} reads as no evidence for this read only, so the first read
+     * after the backoff asks for them. That exception also holds every read of every key, on any node, for
+     * {@see BACKOFF} seconds ({@see held()}): no call is made then, and every key is left out. Every other key gets a
+     * fact, no evidence included: a room whose instance is gone and a meeting the server refused with another error
+     * answer the same at the next poll, and kept for the cache's freshness they are not asked again at every request. A
+     * failure that is not the server's answer (the database, a bug) leaves its key out.
      *
      * @param array $requests Key => request.
      * @param int $now The instant.
-     * @return array Key => fact; a meeting that gave no answer is left out.
+     * @return array Key => fact; a key the backoff, the deadline, an unavailable server or a local failure left unread is
+     *     left out.
      */
     public function read(array $requests, int $now): array {
         $cache = \cache::make('theme_dimensions', 'livestatus');
@@ -208,6 +215,7 @@ class bigbluebuttonbn implements provider {
                     $instances[$cmid] = instance::get_from_cmid($cmid);
                 }
                 if ($instances[$cmid] === null) {
+                    $facts[$key] = self::NO_EVIDENCE;
                     continue;
                 }
                 $instance = clone $instances[$cmid];
@@ -220,9 +228,10 @@ class bigbluebuttonbn implements provider {
                 $cache->set(self::UNAVAILABLE_KEY, ['at' => $now + $elapsed]);
                 break;
             } catch (\Exception $e) {
-                $fact = self::fact_of_error($e);
-                if ($fact !== null) {
-                    $facts[$key] = $fact;
+                // The server's own refusal is an answer it would give again; any other failure (the database, a bug)
+                // is none, and is left out so the next request tries again.
+                if ($e instanceof bigbluebutton_exception) {
+                    $facts[$key] = self::fact_of_error($e) ?? self::NO_EVIDENCE;
                 }
             }
         }

@@ -31,11 +31,11 @@ use theme_dimensions\output\opengraph;
  * Renders the head tags of the theme's public pages into the document head, and the section name the
  * tertiary navigation selector shows above its page.
  *
- * The hook is dispatched from core_renderer::standard_head_html(), so it runs
- * for every page this theme renders. The section name is printed for any page that draws the secondary
- * navigation with a current item ({@see tertiarylabel::style()}); the head tags only when the
- * request of a public page (the landing page, a category page or the calendar) registered them
- * through {@see opengraph::set()}.
+ * The hook is dispatched from core_renderer::standard_head_html() for every page, whatever theme draws it (core
+ * loads the hooks of every installed theme), and the page is the renderer's. The section name is printed for any page
+ * this theme draws with the secondary navigation and a current item ({@see tertiarylabel::style()}); the head tags only
+ * when the request of a public page (the landing page, a category page or the calendar) registered them through
+ * {@see opengraph::set()}.
  *
  * It uses this hook rather than before_http_headers, which core_renderer::header() also
  * dispatches, because only this one takes head HTML (add_html()). Neither runs for a
@@ -60,9 +60,9 @@ class before_standard_head_html_generation {
      * @return void
      */
     public static function callback(\core\hook\output\before_standard_head_html_generation $hook): void {
-        global $CFG, $PAGE;
+        global $CFG;
 
-        $hook->add_html(tertiarylabel::style($PAGE));
+        $hook->add_html(tertiarylabel::style($hook->renderer->get_page()));
 
         $tags = opengraph::current();
         if ($tags === null) {
