@@ -18,21 +18,26 @@
     @template theme_dimensions/landing_price
 
     The price of one paid way in on the landing page (theme_dimensions\local\landing\pricenotes): the amount in
-    figures that line up, then the notes core's facts allow - the access period a
-    payment buys, the gateways core's payment dialogue would list, and that a surcharge may apply at checkout. Never a
-    total with a surcharge: that is the gateway's to compute. Every value is plain text; the icons are decoration.
+    figures that line up, followed by its period where it is a Stripe subscription's only (hasperiod), then the notes
+    core's facts allow - the access period a payment buys, the gateways core's payment dialogue would list, that a
+    surcharge may apply at checkout - and the notes of Stripe's terms (terms: the first period free, taxes, discount
+    codes, payment by invoice, each naming Stripe beside another gateway). Never a total with a surcharge: that is the
+    gateway's to compute. Every value is plain text; the icons are decoration.
 
     Example context (json):
     {
-        "amount": "R$ 290.00",
+        "amount": "R$ 49.00",
+        "hasperiod": true,
+        "period": "per month",
         "hasnotes": true,
         "access": "Access for 365 days after payment",
         "gateways": "Pay with PayPal or Stripe",
-        "surcharge": true
+        "surcharge": true,
+        "terms": ["First month free (with Stripe)", "Discount codes accepted (with Stripe)"]
     }
 }}
 <div class="dimensions-landing__price" data-region="dimensions-landing-price">
-    <p class="dimensions-landing__amount">{{amount}}</p>
+    <p class="dimensions-landing__amount">{{amount}}{{#hasperiod}} <span class="dimensions-landing__period">{{period}}</span>{{/hasperiod}}</p>
     {{#hasnotes}}
         <ul class="dimensions-landing__pricenotes list-unstyled">
             {{#access}}
@@ -44,6 +49,9 @@
             {{#surcharge}}
                 <li class="dimensions-landing__pricenote">{{#pix}} i/info, core {{/pix}}<span>{{#str}} landing_price_surcharge, theme_dimensions {{/str}}</span></li>
             {{/surcharge}}
+            {{#terms}}
+                <li class="dimensions-landing__pricenote">{{#pix}} i/info, core {{/pix}}<span>{{.}}</span></li>
+            {{/terms}}
         </ul>
     {{/hasnotes}}
 </div>

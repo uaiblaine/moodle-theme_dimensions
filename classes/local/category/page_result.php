@@ -81,8 +81,9 @@ final class page_result {
     public array $facets = [];
 
     /**
-     * @var array|null The price facet's counts, criteria::PRICE_FREE and PRICE_PAID => int, each counted with every
-     *   other criterion applied; null where the page offers neither the facet nor the two price orders
+     * @var array|null The price facet's counts, criteria::PRICE_FREE and PRICE_PAID => int, and PRICE_SUBSCRIPTION where
+     *   that option is offered, each counted with every other criterion applied; null where the page offers neither the
+     *   facet nor the two price orders
      *   ({@see population::resolve()}: a logged-in, flat page cut in PHP whose population shows a price).
      */
     public ?array $prices = null;

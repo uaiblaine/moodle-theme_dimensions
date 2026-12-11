@@ -5,6 +5,25 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Stripe's terms, security read of P4** (2026100699). A course states a subscription only when EVERY instance tied at
+  its lowest cost is Stripe's subscription alone (a tie with PayPal or a one-time gateway reads plain); a subscription
+  whose interval is missing or unknown reads "per month", as paygw_stripe charges it (an unknown type and an unreadable
+  custom interval stay no terms); the first of two rows for one gateway decides, as core reads it; only Stripe's gateway
+  configuration is selected.
+- **Stripe's terms on the price** (2026100699; tier 3: a new cache, another plugin's configuration read, both rows web
+  services). Where paygw_stripe is installed and enabled, a course whose payment account offers, in its currency,
+  nothing but a Stripe subscription states its period after the amount on its card, in the list, in the course dialogue
+  and on its landing page ("R$ 49,00 por mês"); beside PayPal or a one-time Stripe gateway the amount stays plain. The
+  landing page's price block adds Stripe's own facts: the first period free, taxes included or not (only with Stripe's
+  automatic tax on), discount codes accepted, payment by invoice, each named as Stripe's when another gateway is offered
+  beside it; the payment button of a subscription-only price reads "Subscribe". The Filters panel's "Price" group adds
+  "Subscription" while a course in sight states a subscription price, dropped elsewhere; the price orders still order by
+  the amount. Visitors read the same wording and still get no payment button. The theme reads, from core's payment
+  accounts, only Stripe's type, period, first-period-free, tax behaviour and discount-code settings, never its keys or
+  webhook secrets, through one adapter, and keeps them per payment account in the new application cache `paymentterms`,
+  stamped with the account's and its gateways' modification times and rebuilt on any node when they move; nothing is
+  read while paygw_stripe is absent or disabled. A setting the theme does not recognise yields the plain amount. Payment
+  itself stays core's.
 - **A price filter and two price orders on the showcase** (2026100698; tier 3: SQL selection, both rows web services). The
   Filters panel gains a "Price" group with "Free" and "Paid": "Paid" keeps the courses whose card states a price to the
   reader, "Free" those whose card says "Free"; a course with neither (a closed one, one the reader is already in or may

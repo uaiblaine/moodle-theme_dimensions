@@ -435,8 +435,8 @@ final class amd_source_test extends \basic_testcase {
         $this->assertSame(['', 'category', 'name', 'recent'], criteria::SORTS, 'The client\'s copy of the vocabulary drifted.');
         $this->assertStringContainsString("export const PRICE_ORDERS = ['lowprice', 'highprice'];", $this->shared());
         $this->assertSame(['lowprice', 'highprice'], criteria::PRICE_ORDERS, 'The client\'s copy of the price orders drifted.');
-        $this->assertStringContainsString("const PRICES = ['free', 'paid'];", $this->shared());
-        $this->assertSame(['free', 'paid'], criteria::PRICES, 'The client\'s copy of the price facet drifted.');
+        $this->assertStringContainsString("const PRICES = ['free', 'paid', 'subscription'];", $this->shared());
+        $this->assertSame(['free', 'paid', 'subscription'], criteria::PRICES, 'The client\'s copy of the price facet drifted.');
         $this->assertMatchesRegularExpression(
             '~const period = periodOf\(params\);\s*state\.datefrom = period\.from;\s*state\.dateto = period\.to;~',
             $read,

@@ -33,7 +33,7 @@ import {SELECTORS} from './events';
  * A listing client's state, which may carry fields of its own. `remembered`: every address names its
  * organisation; `viewchosen`: the view is written back; `defaultsort`: what a bare address gets here; `sort`:
  * the organisation (criteria::SORTS); `psort`: the grouped order, '' (the newest first) or name, always ''
- * under a flat organisation, which carries its order in `sort`; `price`: the price facet, '' (both), free or paid,
+ * under a flat organisation, which carries its order in `sort`; `price`: the price facet, '' (all), free, paid or subscription,
  * always '' under the grouped organisation (criteria::$price).
  */
 export type ListingState = {
@@ -114,7 +114,7 @@ export const ORDERS = ['name', 'recent'];
 export const PRICE_ORDERS = ['lowprice', 'highprice'];
 
 /** The server's criteria::PRICES: the price facet's options. */
-const PRICES = ['free', 'paid'];
+const PRICES = ['free', 'paid', 'subscription'];
 
 /**
  * Whether a value is an order of "Sort by": one of ORDERS or PRICE_ORDERS.

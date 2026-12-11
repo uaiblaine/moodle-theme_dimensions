@@ -454,12 +454,21 @@ final class population {
            are asked next, and nothing is offered where none of them states a price. */
         $kinds = $haspaid === true ? self::price_kinds($scope, $kept, $verdicts) : [];
         $offered = false;
+        $subscribed = false;
         foreach ($kinds as $kind) {
             $offered = $offered || $kind['kind'] === criteria::PRICE_PAID;
+            $subscribed = $subscribed || !empty($kind['subscription']);
         }
         if (!$offered) {
             $kinds = [];
+            $subscribed = false;
             $criteria->drop_price();
+        }
+        /* "Subscription", one more option of the same group, by the same rule: offered only where a course of the
+           population in hand, before the price filter, states a subscription price on its card; the option alone is
+           dropped elsewhere, the rest of the facet and the price orders kept. */
+        if (!$subscribed) {
+            $criteria->drop_subscription();
         }
 
         // The facets read one map for the whole population; the filter and the counts derive from it.
@@ -471,7 +480,7 @@ final class population {
         $unpriced = $ids;
         if ($criteria->price !== '') {
             $ids = array_values(array_filter($ids, static function (int $courseid) use ($kinds, $criteria): bool {
-                return ($kinds[$courseid]['kind'] ?? '') === $criteria->price;
+                return self::in_price_option($kinds[$courseid] ?? null, $criteria->price);
             }));
         }
 
@@ -516,7 +525,7 @@ final class population {
         $result->counts = $counts;
         $result->facets = facets::groups($fields, $values, $ids, $criteria->fields);
         if ($offered) {
-            $result->prices = self::price_counts($unpriced, $kinds, $verdicts, $criteria);
+            $result->prices = self::price_counts($unpriced, $kinds, $verdicts, $criteria, $subscribed);
         }
 
         /* The organisation the request asked for. The grouped default sorts the state group
@@ -591,7 +600,9 @@ final class population {
             $pricing = classifier::prices(array_keys($result->rows), $scope);
             $whole = $whole && count($result->rows) === count($kept);
         }
-        self::price_rows($scope, $result->rows, $pricing, $whole, $kept, $haspaid);
+        // The subscriptions the facet already read are the page's too: no second read of the accounts.
+        $known = $offered ? array_filter(array_map(static fn(array $kind): ?array => $kind['subscription'], $kinds)) : null;
+        self::price_rows($scope, $result->rows, $pricing, $whole, $kept, $haspaid, $known);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).
@@ -2022,6 +2033,8 @@ final class population {
      * @param \stdClass[] $records The classified courses' rows (visible, context columns), keyed by course id: a paid
      *   course counts only where this viewer would be shown its price ({@see shows_price()}).
      * @param bool|null $haspaid The answer of {@see has_paid()} when the request already holds it, null to ask.
+     * @param array|null $known courseid => Stripe subscription terms when the request already read them for every course
+     *   whose card states a price ({@see price_kinds()}), null to read them for the page's rows.
      * @return void
      */
     private static function price_rows(
@@ -2030,7 +2043,8 @@ final class population {
         array $verdicts,
         bool $whole,
         array $records,
-        ?bool $haspaid = null
+        ?bool $haspaid = null,
+        ?array $known = null
     ): void {
         if ($haspaid === null) {
             $free = false;
@@ -2040,8 +2054,17 @@ final class population {
             // The probe past the classified courses only where a row would say "Free".
             $haspaid = self::has_paid($scope, $verdicts, $whole, $records, $free);
         }
+        $facts = [];
         foreach ($rows as $courseid => $row) {
             $row->price = price::shown($verdicts[(int) $courseid] ?? null, $haspaid);
+            $facts[(int) $courseid] = $row->price;
+        }
+        // The period of a subscription's amount: one read of the page's payment accounts ({@see price::subscriptions()}).
+        $subscriptions = $known ?? price::subscriptions($facts);
+        foreach ($rows as $courseid => $row) {
+            if (is_array($row->price) && isset($subscriptions[(int) $courseid])) {
+                $row->price['subscription'] = $subscriptions[(int) $courseid];
+            }
         }
     }
 
@@ -2093,8 +2116,10 @@ final class population {
      * @param scope $scope The admitted subtree.
      * @param \stdClass[] $kept The population rows, keyed by course id (visible, enddate, context columns).
      * @param array $verdicts courseid => the classifier's verdict, for every course of the population.
-     * @return array courseid => ['kind' => criteria::PRICE_FREE or PRICE_PAID, 'cost' => float, 'currency' => string]
-     *   (0 and '' for "Free"); a course in neither option is absent.
+     * @return array courseid => ['kind' => criteria::PRICE_FREE or PRICE_PAID, 'cost' => float, 'currency' => string,
+     *   'subscription' => terms|null] (0, '' and null for "Free"); a course in neither option is absent. A paid course's
+     *   subscription terms are those its card states the period of ({@see price::subscriptions()}), read once for the
+     *   payment accounts of the population's prices, never per course.
      */
     private static function price_kinds(scope $scope, array $kept, array $verdicts): array {
         $now = time();
@@ -2125,10 +2150,40 @@ final class population {
                 continue;
             }
             $kinds[$courseid] = !empty($stated['free'])
-                ? ['kind' => criteria::PRICE_FREE, 'cost' => 0.0, 'currency' => '']
-                : ['kind' => criteria::PRICE_PAID, 'cost' => (float) $stated['cost'], 'currency' => (string) $stated['currency']];
+                ? ['kind' => criteria::PRICE_FREE, 'cost' => 0.0, 'currency' => '', 'fact' => null]
+                : ['kind' => criteria::PRICE_PAID, 'cost' => (float) $stated['cost'], 'currency' => (string) $stated['currency'],
+                    'fact' => $stated];
+        }
+        $facts = [];
+        foreach ($kinds as $courseid => $kind) {
+            $facts[$courseid] = $kind['fact'];
+        }
+        $subscriptions = price::subscriptions($facts);
+        foreach ($kinds as $courseid => $kind) {
+            unset($kinds[$courseid]['fact']);
+            $kinds[$courseid]['subscription'] = $subscriptions[$courseid] ?? null;
         }
         return $kinds;
+    }
+
+    /**
+     * Whether a course is in an option of the price facet: "Free", "Paid", or "Subscription", a part of "Paid".
+     *
+     * The price orders keep ordering by the amount alone ({@see price_key()}): a subscription's amount is per period,
+     * and it is compared with one-time amounts as it stands.
+     *
+     * @param array|null $kind The course's entry of {@see price_kinds()}, null for neither option.
+     * @param string $option One of {@see criteria::PRICES}.
+     * @return bool
+     */
+    private static function in_price_option(?array $kind, string $option): bool {
+        if ($kind === null) {
+            return false;
+        }
+        if ($option === criteria::PRICE_SUBSCRIPTION) {
+            return $kind['kind'] === criteria::PRICE_PAID && !empty($kind['subscription']);
+        }
+        return $kind['kind'] === $option;
     }
 
     /**
@@ -2141,10 +2196,12 @@ final class population {
      * @param array $kinds {@see price_kinds()}.
      * @param array $verdicts courseid => the classifier's verdict (state, favourite).
      * @param criteria $criteria The request.
-     * @return array criteria::PRICE_* => int, in {@see criteria::PRICES}' order.
+     * @param bool $subscribed Whether "Subscription" is offered: counted only then.
+     * @return array criteria::PRICE_* => int, in {@see criteria::PRICES}' order, "Subscription" only where offered.
      */
-    private static function price_counts(array $ids, array $kinds, array $verdicts, criteria $criteria): array {
-        $counts = array_fill_keys(criteria::PRICES, 0);
+    private static function price_counts(array $ids, array $kinds, array $verdicts, criteria $criteria, bool $subscribed): array {
+        $options = $subscribed ? criteria::PRICES : array_diff(criteria::PRICES, [criteria::PRICE_SUBSCRIPTION]);
+        $counts = array_fill_keys($options, 0);
         foreach ($ids as $courseid) {
             $kind = $kinds[$courseid]['kind'] ?? null;
             if ($kind === null) {
@@ -2157,6 +2214,9 @@ final class population {
                 continue;
             }
             $counts[$kind]++;
+            if ($subscribed && !empty($kinds[$courseid]['subscription'])) {
+                $counts[criteria::PRICE_SUBSCRIPTION]++;
+            }
         }
         return $counts;
     }

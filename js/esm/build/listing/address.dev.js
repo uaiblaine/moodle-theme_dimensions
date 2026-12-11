@@ -51,7 +51,7 @@ const SORTS = ["", "category", "name", "recent"];
 const GROUPS = ["category", "none"];
 const ORDERS = ["name", "recent"];
 const PRICE_ORDERS = ["lowprice", "highprice"];
-const PRICES = ["free", "paid"];
+const PRICES = ["free", "paid", "subscription"];
 const isOrder = /* @__PURE__ */ __name((value) => ORDERS.indexOf(value) >= 0 || PRICE_ORDERS.indexOf(value) >= 0, "isOrder");
 const isPriceOrder = /* @__PURE__ */ __name((value) => PRICE_ORDERS.indexOf(value) >= 0, "isPriceOrder");
 const ORDER_NAME = "name";

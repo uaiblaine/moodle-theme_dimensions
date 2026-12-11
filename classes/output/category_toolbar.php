@@ -145,6 +145,7 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
     private const PRICE_OPTIONS = [
         criteria::PRICE_FREE => 'category_pricefacet_free',
         criteria::PRICE_PAID => 'category_pricefacet_paid',
+        criteria::PRICE_SUBSCRIPTION => 'category_pricefacet_subscription',
     ];
 
     /**

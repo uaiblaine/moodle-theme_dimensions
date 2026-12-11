@@ -25,6 +25,9 @@
 namespace theme_dimensions\local\landing;
 
 use theme_dimensions\local\category\price;
+use theme_dimensions\local\payment\accountterms;
+use theme_dimensions\local\payment\stripeterms;
+use theme_dimensions\local\payment\wording;
 
 /**
  * What the landing page says about the price of one paid way in, from facts core and the instance hold.
@@ -41,6 +44,14 @@ use theme_dimensions\local\category\price;
  * The amount and the "From" of several prices mirror the showcase card's ({@see price::fact()},
  * {@see price::tiles()}): keep the two in step.
  *
+ * Stripe's terms (P4 of docs/paid-showcase) come from the account's cached entry ({@see accountterms}, through the
+ * adapter {@see stripeterms}): the period after the amount and "Subscribe" on the button where the instance's account
+ * offers, in its currency, nothing but a Stripe subscription ({@see accountterms::subscription()}, the card's own rule);
+ * and, where core's list holds Stripe, its notes (the first period free, taxes, discount codes, invoice), each naming
+ * Stripe when another gateway is offered beside it ({@see wording::notes()}). The gateways named are still core's own
+ * list: the cache does not replace {@see \core_payment\helper::get_available_gateways()} here, it only answers what
+ * Stripe's configuration means. Anchored billing is not worded ({@see stripeterms}).
+ *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -54,21 +65,48 @@ final class pricenotes {
      *
      * @param method $method An enrol_fee method, or an enrol_paypal fallback carrying its cost.
      * @param \core\context\course $context The course context.
-     * @return array ['amount' => plain, 'access' => plain|null, 'gateways' => plain|null, 'surcharge' => bool,
-     *   'hasnotes' => bool]; every text in its plain spelling, for a double stash.
+     * @return array ['amount' => plain, 'hasperiod' => bool, 'period' => plain, 'subscription' => bool,
+     *   'access' => plain|null, 'gateways' => plain|null, 'surcharge' => bool, 'terms' => plain[], 'hasnotes' => bool];
+     *   every text in its plain spelling, for a double stash.
      */
     public static function export(method $method, \core\context\course $context): array {
         $instance = $method->instance;
-        [$names, $surcharge] = self::gateways($instance);
+        [$names, $surcharge, $keys] = self::gateways($instance);
         $access = self::access((int) ($instance->enrolperiod ?? 0));
         $gateways = $names ? get_string('landing_price_gateways', self::COMPONENT, self::join($names)) : null;
+        [$subscription, $stripe] = self::stripe($instance, (string) $method->currency, $keys);
+        $period = $subscription !== null ? wording::period($subscription) : null;
+        $terms = $stripe !== null ? wording::notes($stripe, count($keys) > 1) : [];
         return [
             'amount' => \core_payment\helper::get_cost_as_string((float) $method->cost, (string) $method->currency),
+            'hasperiod' => $period !== null,
+            'period' => (string) $period,
+            'subscription' => $subscription !== null,
             'access' => $access,
             'gateways' => $gateways,
             'surcharge' => $surcharge,
-            'hasnotes' => $access !== null || $gateways !== null || $surcharge,
+            'terms' => $terms,
+            'hasnotes' => $access !== null || $gateways !== null || $surcharge || $terms,
         ];
+    }
+
+    /**
+     * The Stripe terms of an enrol_fee instance: its subscription, and the terms of Stripe where core's list holds it.
+     *
+     * @param \stdClass $instance The {enrol} record.
+     * @param string $currency The currency the amount is stated in.
+     * @param string[] $gateways The gateways core's list offers for the instance ({@see gateways()}).
+     * @return array Two values: the subscription terms where the amount is a subscription's only, else null; and
+     *   Stripe's terms where core's list holds Stripe and they can be read, else null.
+     */
+    private static function stripe(\stdClass $instance, string $currency, array $gateways): array {
+        $accountid = $instance->enrol === 'fee' ? (int) ($instance->customint1 ?? 0) : 0;
+        $entry = accountterms::read([$accountid])[$accountid] ?? null;
+        if ($entry === null) {
+            return [null, null];
+        }
+        $stripe = in_array(stripeterms::GATEWAY, $gateways, true) ? ($entry['gateways'][stripeterms::GATEWAY] ?? null) : null;
+        return [accountterms::subscription($entry, $currency), is_array($stripe) ? $stripe : null];
     }
 
     /**
@@ -87,7 +125,11 @@ final class pricenotes {
             return null;
         }
         $amount = \core_payment\helper::get_cost_as_string((float) $fact['cost'], (string) $fact['currency']);
-        return $fact['from'] ? get_string('category_price_fromamount', self::COMPONENT, $amount) : $amount;
+        $fact['subscription'] = price::subscriptions([$fact])[0] ?? null;
+        return wording::amount(
+            $fact['from'] ? get_string('category_price_fromamount', self::COMPONENT, $amount) : $amount,
+            price::period($fact)
+        );
     }
 
     /**
@@ -116,19 +158,22 @@ final class pricenotes {
      * enrol_paypal instance pays through PayPal's own form, outside core's payment accounts: it is named nothing here.
      *
      * @param \stdClass $instance The {enrol} record.
-     * @return array Two values: the gateways' names as the dialogue spells them (plain), and whether one has a surcharge.
+     * @return array Three values: the gateways' names as the dialogue spells them (plain), whether one has a surcharge,
+     *   and the gateways' plugin names.
      */
     public static function gateways(\stdClass $instance): array {
         if ($instance->enrol !== 'fee') {
-            return [[], false];
+            return [[], false, []];
         }
         $names = [];
         $surcharge = false;
+        $keys = [];
         foreach (\core_payment\helper::get_available_gateways('enrol_fee', 'fee', (int) $instance->id) as $gateway) {
             $names[] = get_string('gatewayname', 'paygw_' . $gateway);
             $surcharge = $surcharge || \core_payment\helper::get_gateway_surcharge($gateway) > 0;
+            $keys[] = (string) $gateway;
         }
-        return [$names, $surcharge];
+        return [$names, $surcharge, $keys];
     }
 
     /**

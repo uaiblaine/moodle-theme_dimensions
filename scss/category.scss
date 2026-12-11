@@ -2841,8 +2841,8 @@ body.dim-category {
 
     // The price row, between the state and the actions (the card contract's slot 9a): the amount where the eye goes
     // before the button, in the strong ink and tabular figures, never broken; "From" before it in the meta line's ink
-    // when another way in costs more; "Free" smaller, in the open state's ink. It takes the actions' place at the foot,
-    // so they close up under it.
+    // when another way in costs more, and a subscription's period ("per month") after it in the same ink and size;
+    // "Free" smaller, in the open state's ink. It takes the actions' place at the foot, so they close up under it.
     .dim-card__price {
         display: flex;
         flex-wrap: wrap;
@@ -2858,7 +2858,8 @@ body.dim-category {
         margin-top: 0;
     }
 
-    .dim-card__pricefrom {
+    .dim-card__pricefrom,
+    .dim-card__priceperiod {
         font-size: .875rem;
     }
 
@@ -3224,7 +3225,8 @@ body.dim-category {
         padding-top: 0;
     }
 
-    // In list view the price is a column at the right, beside the cluster: "From" over the amount, never cut.
+    // In list view the price is a column at the right, beside the cluster: "From" over the amount, the period under it,
+    // never cut.
     .dim-vitrine--list .dim-card__price {
         flex: none;
         flex-direction: column;
@@ -3236,7 +3238,8 @@ body.dim-category {
         text-align: right;
     }
 
-    .dim-vitrine--list .dim-card__pricefrom {
+    .dim-vitrine--list .dim-card__pricefrom,
+    .dim-vitrine--list .dim-card__priceperiod {
         font-size: .75rem;
     }
 

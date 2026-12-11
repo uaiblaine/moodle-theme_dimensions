@@ -167,7 +167,7 @@ final class criteria {
      */
     public const PRICE_ORDERS = [self::SORT_LOWPRICE, self::SORT_HIGHPRICE];
 
-    /** @var string Query parameter: the price facet, {@see PRICE_FREE} or {@see PRICE_PAID}, absent for both. */
+    /** @var string Query parameter: the price facet, one of {@see PRICES}, absent for all. */
     public const PARAM_PRICE = 'price';
 
     /** @var string The price facet's option of the courses whose card says "Free". */
@@ -176,8 +176,14 @@ final class criteria {
     /** @var string The price facet's option of the courses whose card states a price. */
     public const PRICE_PAID = 'paid';
 
-    /** @var string[] The price facet's options, in the panel's order. */
-    public const PRICES = [self::PRICE_FREE, self::PRICE_PAID];
+    /**
+     * @var string The price facet's option of the courses whose card states a subscription's price, "per month": a part
+     *   of {@see PRICE_PAID}, offered only where the population holds one ({@see population::resolve()}).
+     */
+    public const PRICE_SUBSCRIPTION = 'subscription';
+
+    /** @var string[] The price facet's options, in the panel's order. Mirrored as PRICES in js/esm/src/listing/address.ts. */
+    public const PRICES = [self::PRICE_FREE, self::PRICE_PAID, self::PRICE_SUBSCRIPTION];
 
     /** @var string The grouped organisation: the posters of this category's children. */
     public const SORT_CATEGORY = 'category';
@@ -875,6 +881,18 @@ final class criteria {
      */
     public function is_price_order(): bool {
         return in_array($this->sort, self::PRICE_ORDERS, true);
+    }
+
+    /**
+     * Take the price facet's "Subscription" option off this request, the rest of the facet and the price orders kept:
+     * what {@see population::resolve()} does wherever no course of the population states a subscription's price.
+     *
+     * @return void
+     */
+    public function drop_subscription(): void {
+        if ($this->price === self::PRICE_SUBSCRIPTION) {
+            $this->price = '';
+        }
     }
 
     /**

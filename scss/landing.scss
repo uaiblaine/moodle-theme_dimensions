@@ -1168,6 +1168,13 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
         white-space: nowrap;
     }
 
+    // A subscription's period after its amount, in the notes' size and ink, so the figure stays the large one.
+    .dimensions-landing__period {
+        font-size: 1rem;
+        font-weight: 400;
+        color: var(--dim-ds-text-muted);
+    }
+
     .dimensions-landing__pricenotes {
         display: flex;
         flex-direction: column;

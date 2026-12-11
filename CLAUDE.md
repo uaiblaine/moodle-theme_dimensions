@@ -255,7 +255,10 @@ classes/local/landing/guestaccess.php  The guest entry: who is offered it (enabl
 classes/output/landing_guestentry.php  The entry's interstitial: the landing page's head tags and one POST form.
 classes/local/guesthome.php    The guest account's home page: an in-memory defaulthomepage, from after_config.
 classes/local/landing/request.php The whole landing page decision, once, for both entries: a redirect or a page.
-classes/local/landing/pricenotes.php  The price block of a paid way in: amount, access period, core's gateways, surcharge note.
+classes/local/landing/pricenotes.php  The price block of a paid way in: amount, access period, core's gateways, surcharge note,
+                               Stripe's terms.
+classes/local/payment/         paygw_stripe's adapter (stripeterms), the per-account cache of terms (accountterms), the
+                               words of a period and of Stripe's notes (wording). See "The category showcase".
 classes/local/blockless.php    A page of the theme's own without blocks (the landing page, the calendar page).
 classes/route/controller/landing.php  The route /theme_dimensions/landing/{course}: request → response.
 landing.php                       The script entry: 303 to the route while the router is configured, else serves.
@@ -1817,6 +1820,43 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   `facets` shape after the custom fields, and the rows answer carries the same key; the client keeps `price` in
   `ListingState` and the address only on a flat page (`priceOf()`), and draws the payload's organisation when the
   address named a price order the server dropped (`drawnOrganisation()`). The `price_*` gates.
+- **paygw_stripe's terms (P4 of `docs/paid-showcase/`) come through ONE adapter, `local\payment\stripeterms`**, the theme's
+  only reader of paygw_stripe (swapped for a hook the day the fork joins the fleet): it decodes a gateway row's config
+  and keeps an ALLOWLIST (`ALLOWED`: type, period, custom unit and count, first period free, tax behaviour, the type's
+  own discount-code setting), each checked against its vocabulary; an unknown type, an unreadable custom period or a JSON
+  it cannot parse is NO terms, and a secondary fact outside its vocabulary is not stated. A subscription whose interval is
+  missing or unknown is MONTHLY x1, paygw_stripe's own default arm (`subscription_service.php`
+  `get_subscription_config_price_details()`); a custom interval has no default there, so a bad unit or count stays no
+  terms. **The one known disagreement with paygw_stripe**: its `pay.php` sends any type but missing or `onetime` to the
+  subscription service, so an unknown type would be charged monthly; the adapter cannot tell a typo from a future type
+  and states nothing. paygw also compares the type and the interval LOOSELY (`pay.php:140` uses `==`, the interval
+  `switch` is loose, so a JSON `true` interval matches 'daily'); the adapter is strict, so a hand-edited non-string
+  interval reads monthly here where paygw might charge daily (accepted: it needs a hand-edited config).
+  `accountterms::build()` selects `config` for Stripe's rows only and FAILS CLOSED on two rows for one
+  gateway on an account (core reads an unordered first row, so none is picked: no terms, no period). The cache stamp starts
+  with `accountterms::REVISION`, so entries from older code are stale on every node at once. A price's `accountids` holds the account of EVERY instance
+  tied at the stated amount, and `price::subscriptions()` states a period only when all of them are the same Stripe
+  subscription. Never a key, a secret or a webhook
+  secret, in the result, the cache or a log; `enableautomatictax` is read only as the condition of the tax fact (without
+  it paygw_stripe sends Stripe no behaviour). Anchored billing is not worded. `local\payment\accountterms` caches the
+  terms per payment account (MUC application `paymentterms`, simpledata off): every read checks the stamps of the
+  accounts in hand in ONE statement (account `timemodified`, the newest gateway `timemodified`, the count of gateway
+  rows; core's helper stamps both on every save) and rebuilds a stale or missing entry in one more; an entry whose
+  newest stamp is within `SETTLE` seconds is served but not stored, so two edits in one second are both seen. Shared
+  state only: a cold node or a fresh cron reads the stamps and the shared cache like any node, nothing is node-local,
+  nothing waits for cron. While paygw_stripe is absent or disabled, and for a fee instance with no account, no
+  statement at all (the existing budget tests did not move; `budget_test`'s subscription test pins one statement for
+  any population with Stripe on). `accountterms::available()` mirrors core's `get_available_gateways()` (account
+  enabled, gateway row enabled, plugin enabled, currency) for the one rule `subscription()`: a period only where the
+  account offers, in the instance's currency, Stripe's subscription and nothing else (beside PayPal or Stripe one-time,
+  the plain amount); `test_available_mirrors_core` compares the mirror with core over every condition. The landing
+  page's named gateways stay core's own list (gate `landing_gateways_core`); only what Stripe's configuration means is
+  read from the cache. The card (`price::card()` `hasperiod`/`period`, slot 9a: "R$ 49,00 por mês", the period in the
+  "A partir de" span's size and ink, never "/ mês"), the dialogue tile, the landing amount, the phone bar
+  (`pricenotes::lowest()`) and the button ("Assinar" / "Inscrever-se e pagar") all read `subscription()`.
+  "Subscription" is one more option of the price facet, offered by the same one decision (`resolve()`'s `$subscribed`
+  from `price_kinds()`, read by `price_counts()` and so the toolbar) and dropped elsewhere
+  (`criteria::drop_subscription()`); the price orders still order by the amount alone. The `p4_*` gates.
 
 ### Gotchas that still bite
 

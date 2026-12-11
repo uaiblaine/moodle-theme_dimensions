@@ -716,6 +716,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                 'isfallback' => $entry['isfallback'],
                 'offer' => $entry['offer'],
                 'price' => $entry['price'],
+                'subscribe' => $entry['subscribe'],
                 'applyurl' => $entry['applyurl'] ?? null,
                 'dataform' => $entry['dataform'] ?? null,
                 'datatitle' => $entry['datatitle'] ?? null,
@@ -1322,6 +1323,8 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                 // A way in that takes a payment: an enrol_fee method, or an enrol_paypal fallback carrying its cost.
                 'ispaid' => false,
                 'price' => null,
+                // Whether the payment button reads "Subscribe" (an enrol_fee method whose amount is a subscription's).
+                'subscribe' => false,
                 // Two to four applications or paid ways in become one chooser afterwards (choose_ways()).
                 'ischooser' => false,
                 'choices' => [],
@@ -1353,6 +1356,8 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                     $entry['isfee'] = true;
                     $entry['ispaid'] = true;
                     $entry['price'] = pricenotes::export($enrolmethod, $context);
+                    // The word "Subscribe" where the amount is a Stripe subscription's only, else P2's "Enrol and pay".
+                    $entry['subscribe'] = $entry['price']['subscription'];
                     // As enrol_fee's own hook sets it: core's dialogue shows it until a gateway is chosen.
                     $entry['datacost'] = $enrolmethod->cost;
                     $entry['successurl'] = \enrol_fee\payment\service_provider::get_success_url('fee', (int) $instance->id)
