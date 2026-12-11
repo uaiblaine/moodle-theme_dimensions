@@ -35,6 +35,16 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   dialogue opens its facts with an "Investment" tile and, where the paid method grants a period, ends them with
   "Access: N days". No new table; the classifier reads one more column of the instances it already read, and a page
   with a free card and no priced one in sight asks one bounded statement more (50 courses, fail-closed).
+- **Audit round R9 on the tertiary selector's section name and the Guide's BigBlueButton read** (2026100695; tier 2:
+  a head hook on every page, a cache contract, no SQL). The section name above a tertiary navigation selector is
+  printed only on a page this theme (or a child of it) draws: core runs the hook of every installed theme, so a site on
+  Boost or Boost Union, or a course forcing another theme, got the theme's style element in its head. The hook reads
+  the page its renderer draws, not the global one. A character written as a CSS escape no longer swallows the space
+  after it ("Reports / Grades" showed as "Reports /Grades"), and an item whose text is not valid UTF-8 names nothing
+  instead of raising a deprecation. A BigBlueButton meeting the server refused with an error other than "not found",
+  and a room whose instance is gone, are kept as no evidence for the cache's freshness instead of being asked at every
+  request; what the backoff, the deadline or an unavailable server left unread, and a failure that is not the server's
+  answer (a database error), are not kept, so the next request asks again.
 - **Security and robustness rounds R7 and R8 on the learner's program pages and the Guide's live status** (2026100694, 694
   because main holds 693; tier 3: a course-scoped "log in as", a request parameter read in a header hook, SQL, the group rule of a remote read). A
   course-scoped "log in as" no longer gets the theme's program pages, list, course progress or certificate link (core's
