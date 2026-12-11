@@ -939,6 +939,75 @@ final class live_test extends \advanced_testcase {
     }
 
     /**
+     * A meeting the server refused with an error other than "not found" is no evidence, and that answer is kept for the
+     * cache's freshness like any other: the server would answer the same, so the next polls do not ask it again. The
+     * controls: an unavailable server's keys, and a failure that is not the server's answer, are kept nowhere.
+     *
+     * @return void
+     */
+    public function test_a_meeting_the_server_refused_is_kept_as_no_evidence(): void {
+        $now = time();
+        $requests = $this->bigbluebutton_requests(3);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+        $unknown = ['running' => null, 'count' => null, 'since' => null];
+
+        $provider = self::scripted();
+        $provider->throws[2] = new bigbluebutton_exception('general_error_no_answer');
+        $facts = $this->facts($requests, $now, $provider);
+        $this->assertCount(3, $provider->asked, 'Every meeting asked.');
+        $this->assertSame($unknown, $facts[$keys[1]], 'No evidence.');
+        $stored = self::stored([$keys[1]])[$keys[1]];
+        $this->assertIsArray($stored, 'Kept.');
+        $this->assertSame($unknown, array_diff_key($stored, ['at' => true]));
+        $again = self::scripted();
+        $this->facts($requests, $now + 1, $again);
+        $this->assertSame([], $again->asked, 'Not asked again within the freshness.');
+
+        \cache::make('theme_dimensions', 'livestatus')->purge();
+        $control = self::scripted();
+        $control->throws[1] = new server_not_available_exception('general_error_no_answer', 'mod_bigbluebuttonbn');
+        $this->facts($requests, $now, $control);
+        $this->assertFalse(self::stored([$keys[0]])[$keys[0]], 'The control: an unavailable server is kept nowhere.');
+
+        \cache::make('theme_dimensions', 'livestatus')->purge();
+        $local = self::scripted();
+        $local->throws[2] = new \dml_read_exception('dmlreadexception');
+        $facts = $this->facts($requests, $now, $local);
+        $this->assertCount(3, $local->asked, 'One meeting failing locally is no stop.');
+        $this->assertSame($unknown, $facts[$keys[1]], 'No evidence now.');
+        $this->assertFalse(self::stored([$keys[1]])[$keys[1]], 'The control: a local failure is kept nowhere.');
+        $this->assertIsArray(self::stored([$keys[0]])[$keys[0]], 'The keys read are kept.');
+    }
+
+    /**
+     * A room whose instance is gone (its course module left behind) is no evidence, kept for the cache's freshness, and
+     * the server is never asked for it. The control: with the instance there, the server is asked.
+     *
+     * @return void
+     */
+    public function test_a_room_whose_instance_is_gone_is_kept_as_no_evidence(): void {
+        global $DB;
+        $now = time();
+        $requests = $this->bigbluebutton_requests(2);
+        $keys = array_keys($requests['bigbluebuttonbn']);
+
+        $control = self::scripted();
+        $this->facts($requests, $now, $control);
+        $this->assertCount(2, $control->asked, 'The control: the server is asked.');
+
+        \cache::make('theme_dimensions', 'livestatus')->purge();
+        $DB->delete_records('bigbluebuttonbn', ['id' => $requests['bigbluebuttonbn'][$keys[0]]['cm']->instance]);
+        $provider = self::scripted();
+        $facts = $this->facts($requests, $now, $provider);
+        $this->assertSame([], $provider->asked, 'No call for a room with no instance.');
+        foreach (self::stored($keys) as $key => $stored) {
+            $this->assertNull($facts[$key]['running'], 'No evidence.');
+            $this->assertIsArray($stored, 'Kept.');
+            $this->assertNull($stored['running']);
+        }
+    }
+
+    /**
      * A key the backoff left unanswered is not kept as no evidence: kept, it would read as fresh for FRESH seconds and
      * show a server back up as unknown well past the backoff. The first read after the backoff asks the server for the
      * same key; the control is that an answered read is kept.
