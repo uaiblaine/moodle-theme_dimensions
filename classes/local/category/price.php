@@ -34,7 +34,8 @@ namespace theme_dimensions\local\category;
  *   code, whose enrolment window has not ended (a window that opens later still counts: the card states the price
  *   and, as before, no main action), and on which the viewer holds no {user_enrolments} row of any status. That is
  *   what the landing page's {@see \theme_dimensions\local\landing\resolver} asks of the same two plugins
- *   (payable_cost()), with the window's start left out.
+ *   (payable_cost() and instance_cost(), which read {@see cost()} itself), with the window's start left out. The landing
+ *   page's amount and "From" ({@see \theme_dimensions\local\landing\pricenotes}) are this class's: keep them in step.
  * - **One amount** ({@see fact()}): the instances in one currency only, never converted - enrol_fee's default
  *   currency when any instance is in it, else the currency of the first instance in the course's own order of
  *   methods - and the lowest cost among them, flagged "from" when their costs differ.
@@ -173,7 +174,7 @@ final class price {
      * @param \stdClass $instance The {enrol} row (currency).
      * @return string|null
      */
-    private static function currency(\stdClass $instance): ?string {
+    public static function currency(\stdClass $instance): ?string {
         $currency = trim((string) ($instance->currency ?? ''));
         return preg_match('/^[A-Z]{3}$/', $currency) === 1 ? $currency : null;
     }

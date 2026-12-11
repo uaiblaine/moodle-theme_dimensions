@@ -180,7 +180,14 @@ opts in by choosing a page model (*Course* or *Event*) in the *Course landing pa
 settings, which also hold the modality, workload, audience, programme, certification, venue, a
 reviewed public description, a presentation video address, up to four badges and a share picture.
 The page shows only the enrolment methods the current user can actually use, and
-`/enrol/index.php?id=N` forwards to it for a course with a model. Each page gets a short public
+`/enrol/index.php?id=N` forwards to it for a course with a model. A course sold through enrol_fee shows its
+price in large figures with the instance's description and what core knows about the payment: the access
+period it buys, the gateways core's payment dialogue would offer for its currency, and a note when one of
+them adds a surcharge; its button, *Enrol and pay*, opens core's own payment dialogue. Two to four paid
+methods (enrol_fee, enrol_paypal) are one *Choose how to take part* choice, each named with its amount, and
+applications join it. A visitor of a public course sees the same prices with *Log in to enrol*, never a
+payment button. On a phone the bottom bar keeps the amount beside its button when that button leads to a
+payment. Each page gets a short public
 address that can be dictated over the phone (`https://<site>/p/batepo`) once Moodle's router is
 configured. The theme's *Course landing page* settings can give new courses a page model, a modality and a
 study format to start with; a course that already exists never changes when they do. They also choose how the

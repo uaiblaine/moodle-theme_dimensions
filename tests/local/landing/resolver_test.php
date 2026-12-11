@@ -805,6 +805,76 @@ final class resolver_test extends \advanced_testcase {
     }
 
     /**
+     * A visitor and the guest account are told the price an account without a row would be offered, and offered no payment.
+     *
+     * The instance rule is the account's (an enabled instance of an enabled plugin, its window open, a cost on the
+     * instance or by default), with no row condition: another user's row on the instance changes nothing for a visitor,
+     * while the same row held by an account hides the method from that account (the control of the row rule). Each
+     * closed case is put back in the same method and states the price again. An enrol_paypal instance is priced too, and
+     * an account's paypal fallback carries its cost.
+     */
+    public function test_a_visitor_is_told_the_price_an_account_would_be_offered(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->enable_enrol('fee');
+        $this->enable_enrol('paypal');
+        $course = self::getDataGenerator()->create_course();
+        $studentrole = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $fee = enrol_get_plugin('fee')->add_instance($course, [
+            'status' => ENROL_INSTANCE_ENABLED, 'roleid' => $studentrole, 'cost' => '290.00', 'currency' => 'BRL',
+        ]);
+        $paypal = enrol_get_plugin('paypal')->add_instance($course, [
+            'status' => ENROL_INSTANCE_ENABLED, 'roleid' => $studentrole, 'cost' => 0, 'currency' => 'BRL',
+        ]);
+        enrol_get_plugin('paypal')->set_config('cost', 0);
+        $holder = self::getDataGenerator()->create_user();
+        $feerecord = $DB->get_record('enrol', ['id' => $fee], '*', MUST_EXIST);
+        enrol_get_plugin('fee')->enrol_user($feerecord, $holder->id, null, 0, 0, ENROL_USER_SUSPENDED);
+
+        $priced = function () use ($course): array {
+            \local_unlistedcourses\access::reset_caches();
+            $resolution = resolver::resolve($course);
+            $this->assertSame(resolution::STATE_VISITOR, $resolution->state);
+            $this->assertNotContains(method::TYPE_FEE, array_map(fn($m) => $m->type, $resolution->methods), 'Never a method.');
+            return array_map(fn(method $m): array => [(int) $m->instance->id, $m->type, $m->cost], $resolution->prices);
+        };
+        foreach (['a visitor' => null, 'the guest account' => guest_user()] as $who => $user) {
+            $this->setUser($user);
+            $this->assertSame([[$fee, method::TYPE_FEE, 290.0]], $priced(), "{$who}: another user's row changes nothing.");
+        }
+
+        $this->setUser(null);
+        $cases = [
+            'an ended window' => ['enrolenddate', time() - DAYSECS, 0],
+            'a window still to open' => ['enrolstartdate', time() + DAYSECS, 0],
+            'a disabled instance' => ['status', ENROL_INSTANCE_DISABLED, ENROL_INSTANCE_ENABLED],
+        ];
+        foreach ($cases as $case => [$field, $closed, $open]) {
+            $DB->set_field('enrol', $field, $closed, ['id' => $fee]);
+            $this->assertSame([], $priced(), "{$case}: no price.");
+            $DB->set_field('enrol', $field, $open, ['id' => $fee]);
+            $this->assertCount(1, $priced(), "The control of {$case}.");
+        }
+        \core\plugininfo\enrol::enable_plugin('fee', false);
+        $this->assertSame([], $priced(), 'A disabled plugin: no price.');
+        $this->enable_enrol('fee');
+
+        // The paypal instance has no cost and no default: no price; its plugin's default makes one.
+        enrol_get_plugin('paypal')->set_config('cost', '30.00');
+        $this->assertSame([[$fee, method::TYPE_FEE, 290.0], [$paypal, method::TYPE_FALLBACK, 30.0]], $priced());
+
+        // The control of the row rule: the holder, logged in, is offered neither the fee method nor its price.
+        $this->setUser($holder);
+        \local_unlistedcourses\access::reset_caches();
+        $resolution = resolver::resolve($course);
+        $this->assertSame([], $resolution->prices, 'Prices are a visitor\'s.');
+        $this->assertSame([[$paypal, 30.0, 'BRL']], array_map(
+            fn(method $m): array => [(int) $m->instance->id, $m->cost, $m->currency],
+            $resolution->methods
+        ), 'The holder\'s fee instance is gone; the paypal fallback carries its cost.');
+    }
+
+    /**
      * enrol_autoenrol is listed, through its own hook, only while the plugin's own check lets the user in.
      *
      * The check is enrol_allowed(), which the hook asks first; when it says no the hook draws nothing. Resolving

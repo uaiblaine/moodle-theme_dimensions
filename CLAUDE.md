@@ -255,6 +255,7 @@ classes/local/landing/guestaccess.php  The guest entry: who is offered it (enabl
 classes/output/landing_guestentry.php  The entry's interstitial: the landing page's head tags and one POST form.
 classes/local/guesthome.php    The guest account's home page: an in-memory defaulthomepage, from after_config.
 classes/local/landing/request.php The whole landing page decision, once, for both entries: a redirect or a page.
+classes/local/landing/pricenotes.php  The price block of a paid way in: amount, access period, core's gateways, surcharge note.
 classes/local/blockless.php    A page of the theme's own without blocks (the landing page, the calendar page).
 classes/route/controller/landing.php  The route /theme_dimensions/landing/{course}: request → response.
 landing.php                       The script entry: 303 to the route while the router is configured, else serves.
@@ -1214,6 +1215,20 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   draws it in place, which is what this rule protects.) The first review of stage 2 found the summary fixed
   and the sections not, 190 lines apart on the same page: fix this class of defect by the
   SINK (every triple stash on the public page), not by the field.
+- **A visitor is told a price and never offered a payment** (P2 of `docs/paid-showcase/`). `resolver::visitor_prices()`
+  answers `resolution::$prices`, a list apart from `$methods`, so `request::handle()`, which arms
+  `core_payment/gateways_modal` per method, never arms it for a visitor or the guest account (gate
+  `landing_price_visitor_methods`). Its instance rule is the account's, `resolver::instance_cost()` (window, then
+  `category\price::cost()`), with no row to ask about. The notes under an amount are core's facts only
+  (`landing\pricenotes`): the gateways are `core_payment\helper::get_available_gateways()`'s (gate
+  `landing_gateways_core`), never the site's enabled gateways, and a surcharge is a note, never a total. The block never
+  shows enrol_fee's "Instance description" (`customchar1`): core keeps it to the enrolment methods page, and the landing
+  page reaches anonymous visitors (`request_price_test` pins the absence). A currency that is not `^[A-Z]{3}$` yields no
+  price anywhere (`price::currency()`, read by `resolver::instance_cost()`; gate `landing_currency_rule`), and the phone
+  bar draws an amount only when every choice of a chooser is paid (gate `landing_bar_free_choice`).
+- **The chooser holds applications and paid ways in** (`landing_page::choose_ways()`, P5): drawn for two or more of
+  either, every application and paid way in inside it. Its radios are a form posting to `apply.php` only while every
+  choice is an application (`choicesform`, gate `landing_choicesform`): `apply.php` refuses any other instance.
 - **The registry of head tags is armed last, right before `$OUTPUT->header()`.** The head
   hook fires from the fatal-error page too, and a throw in the enrol hooks would otherwise
   put the course's `og:` tags on an error page.

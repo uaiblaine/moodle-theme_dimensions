@@ -82,6 +82,8 @@ final class resolution {
      *   prerequisite (STATE_VISITOR only; true elsewhere, where nobody is asked to log in).
      * @param int|null $unlocksat For a viewer who has the course locked in a program, when the program releases it: a
      *   timestamp, or 0 for "after the previous step"; null for anybody else.
+     * @param method[] $prices The paid instances a visitor is told the price of (STATE_VISITOR only): enrol_fee ones as
+     *   TYPE_FEE, enrol_paypal ones as TYPE_FALLBACK, each with its cost. Never a way in: nothing arms a payment for them.
      */
     public function __construct(
         /** @var string One of the STATE_* constants. */
@@ -104,6 +106,8 @@ final class resolution {
         public readonly bool $loginwayin = true,
         /** @var int|null When a program releases the course to a viewer who has it locked there; null when not locked. */
         public readonly ?int $unlocksat = null,
+        /** @var method[] The paid instances a visitor is told the price of (STATE_VISITOR only), never offered. */
+        public readonly array $prices = [],
     ) {
     }
 }

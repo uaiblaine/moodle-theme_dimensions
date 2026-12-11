@@ -158,7 +158,6 @@ final class scale_ratchet_test extends \basic_testcase {
             '0.9375rem' => 3,
             '1.0625rem' => 2,
             '1.125rem' => 2,
-            '1.375rem' => 1,
             '1.3rem' => 1,
             '2.25rem' => 1,
         ],
@@ -183,7 +182,7 @@ final class scale_ratchet_test extends \basic_testcase {
             800 => 5,
         ],
         'landing.scss' => [
-            800 => 4,
+            800 => 3,
         ],
     ];
 

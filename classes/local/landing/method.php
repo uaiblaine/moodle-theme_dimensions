@@ -59,8 +59,8 @@ final class method {
      * @param string $type One of the TYPE_* constants.
      * @param \stdClass $instance The {enrol} instance record.
      * @param bool $requirespassword Whether the method asks for a key/password (self, guest).
-     * @param float|null $cost The enrolment cost (fee only).
-     * @param string|null $currency The cost currency (fee only).
+     * @param float|null $cost The enrolment cost (fee, and a paypal fallback).
+     * @param string|null $currency The cost currency (fee, and a paypal fallback).
      */
     private function __construct(
         /** @var string One of the TYPE_* constants. */
@@ -69,9 +69,9 @@ final class method {
         public readonly \stdClass $instance,
         /** @var bool Whether the method asks for a key/password (self, guest). */
         public readonly bool $requirespassword = false,
-        /** @var float|null The enrolment cost (fee only). */
+        /** @var float|null The enrolment cost (fee, and a paypal fallback). */
         public readonly ?float $cost = null,
-        /** @var string|null The cost currency (fee only). */
+        /** @var string|null The cost currency (fee, and a paypal fallback). */
         public readonly ?string $currency = null,
     ) {
     }
@@ -123,10 +123,15 @@ final class method {
     /**
      * An instance of an enrol plugin this theme has no adapter for.
      *
+     * An enrol_paypal instance is one too (its own hook draws its payment form), and carries the cost its hook would
+     * ask for, so the page can state it beside the other paid ways in.
+     *
      * @param \stdClass $instance The {enrol} instance record.
+     * @param float|null $cost The resolved cost of a paid plugin's instance, null for any other.
+     * @param string|null $currency Its currency code, null for any other.
      * @return self The method.
      */
-    public static function for_fallback(\stdClass $instance): self {
-        return new self(self::TYPE_FALLBACK, $instance);
+    public static function for_fallback(\stdClass $instance, ?float $cost = null, ?string $currency = null): self {
+        return new self(self::TYPE_FALLBACK, $instance, false, $cost, $currency);
     }
 }

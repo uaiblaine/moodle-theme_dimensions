@@ -30,6 +30,7 @@ use theme_dimensions\local\landing\guestaccess;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\method;
 use theme_dimensions\local\landing\offer;
+use theme_dimensions\local\landing\pricenotes;
 use theme_dimensions\local\landing\publicfiles;
 use theme_dimensions\local\landing\redirector;
 use theme_dimensions\local\hook\course\after_form_validation;
@@ -62,7 +63,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
     /** @var string Component name for get_string calls. */
     private const COMPONENT = 'theme_dimensions';
 
-    /** @var int The most applications drawn as one choice: the cells a segmented control holds, and the stylesheet's rules. */
+    /** @var int The most ways in drawn as one choice: the cells a segmented control holds, and the stylesheet's rules. */
     private const CHOICES_MAX = 4;
 
     /** @var int The most choices drawn side by side; more are stacked. */
@@ -192,10 +193,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         if ($istracks) {
             $methods = $this->name_tracks($methods);
         }
-        // Anywhere else, several applications are one choice above one button; a hybrid event's tracks already name each.
+        // Anywhere else, several applications or paid ways in are one choice; a hybrid event's tracks already name each.
         $choicenames = false;
         if ($state === resolution::STATE_OPEN && !$istracks) {
-            [$methods, $choicenames] = $this->choose_applications($methods, $context);
+            [$methods, $choicenames] = $this->choose_ways($methods, $context);
         }
 
         $badges = $this->badges();
@@ -262,11 +263,14 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             'methods' => $methods,
             'hasmethods' => !empty($methods),
             'offers' => $state === resolution::STATE_VISITOR ? $this->visitor_offers() : [],
+            // What an account would pay, told to a visitor beside the login and never armed (owner, Q2 of docs/paid-showcase).
+            'prices' => $state === resolution::STATE_VISITOR ? $this->visitor_prices($context) : [],
             'manage' => $this->manage($state),
             'related' => $related['band'],
             'relatednotice' => $related['notice'],
         ];
         $exported->hasoffers = !empty($exported->offers);
+        $exported->hasprices = !empty($exported->prices);
         /* A visitor no login would take anywhere, on a course without guest access, has nothing to press:
            the closed sentence, as a closed course says it, and no bar. */
         if ($exported->isvisitor && !$exported->showlogin && !$exported->hasmethods) {
@@ -608,6 +612,27 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
     }
 
     /**
+     * The prices a visitor is told: one price block per paid instance an account without a row would be offered.
+     *
+     * The resolver's {@see resolution::$prices}, drawn as an account's price block is drawn and named after its instance
+     * when there are several, as {@see visitor_offers()} names its offers. A visitor has one action, the login, so
+     * several prices are listed rather than chosen between; none carries a payment button.
+     *
+     * @param \core\context\course $context The course context.
+     * @return array The price contexts of {@see pricenotes::export()}, each with its 'name' (null for a single price).
+     */
+    private function visitor_prices(\core\context\course $context): array {
+        $several = count($this->resolution->prices) > 1;
+        $prices = [];
+        foreach ($this->resolution->prices as $enrolmethod) {
+            $instance = $enrolmethod->instance;
+            $name = $several ? $this->instance_title($instance, 'enrol_' . $instance->enrol) : null;
+            $prices[] = ['name' => $name] + pricenotes::export($enrolmethod, $context);
+        }
+        return $prices;
+    }
+
+    /**
      * Name each method of a hybrid event as one of its tracks.
      *
      * The track's label is the instance's custom name, or the plugin's own name when it has none: no
@@ -630,31 +655,44 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
     }
 
     /**
-     * Draw two to four applications the viewer may send as one choice, each with its own button below it.
+     * Draw two to four ways in as one choice, each with its own button below it: applications, paid ways in, or both.
+     *
+     * The chooser is drawn where the open card holds two or more applications, or two or more paid ways in (enrol_fee
+     * methods and enrol_paypal fallbacks carrying a cost), and then holds every application and every paid way in, in
+     * the card's order. Self enrolment, guest access and other fallbacks stay beside it. More than CHOICES_MAX such ways
+     * are drawn apart, as before.
      *
      * A choice is named by the instance's custom name, or else by the role its method grants in this course
-     * ({@see choice_label()}). The name enrol_apply makes up for an unnamed method (get_instance_name(), "Enrolment
-     * with group key and review") is a label for the enrolment methods page and never shown here. Names that repeat
-     * tell an applicant nothing: the applications are then drawn apart as before, and the second value says whether
-     * the viewer may configure the course's enrolment methods and so should be told to name them.
+     * ({@see choice_label()}). The name a plugin makes up for an unnamed method (enrol_apply's get_instance_name(),
+     * "Enrolment with group key and review"; enrol_fee's "Payment required") is a label for the enrolment methods page and
+     * never shown here. Names that repeat tell a reader nothing: the ways are then drawn apart as before, and the second
+     * value says whether the viewer may configure the course's enrolment methods and so should be told to name them.
+     * A paid choice carries its amount in its cell (P5 of docs/paid-showcase).
      *
      * The page cannot measure a name before drawing it and runs no script, so the form is decided here: side by side,
      * the chosen method's offer above its button, while there are at most CHOICES_SIDE_BY_SIDE choices and every name
      * has at most CHOICE_SHORT_LABEL characters; stacked otherwise, the chosen row opening on its offer.
      *
-     * Each choice keeps the form and the button an application has without the chooser, because
-     * enrol_apply/enrol_page binds that button by its instance id when the page loads (request::handle() arms it once
-     * per method): the template shows the chosen one by a stylesheet rule on the checked radio, and needs no script.
-     * The radios' own form has no submit button, so Enter on a radio sends the chosen instance to apply.php.
+     * Each choice keeps the form and the button its way in has without the chooser, because enrol_apply/enrol_page binds
+     * an application's button by its instance id when the page loads (request::handle() arms it once per method) and
+     * core_payment/gateways_modal binds every [data-action=core_payment/triggerPayment] on the page: the template shows
+     * the chosen one by a stylesheet rule on the checked radio, and needs no script. The radios' own form has no submit
+     * button, so Enter on a radio sends the chosen instance to apply.php; it is a form only while every choice is an
+     * application (choicesform), since apply.php refuses any other instance.
      *
      * @param array $methods The method contexts, as method_contexts() built them.
      * @param \core\context\course $context The course context.
-     * @return array Two values: the method contexts, with the chooser in place of the first application and the other
-     *   applications gone; and whether the names repeat for a viewer who may configure the enrolment methods.
+     * @return array Two values: the method contexts, with the chooser in place of the first way it holds and the other
+     *   ways gone; and whether the names repeat for a viewer who may configure the enrolment methods.
      */
-    private function choose_applications(array $methods, \core\context\course $context): array {
-        $positions = array_keys(array_filter($methods, fn(array $entry): bool => $entry['isapply']));
-        if (count($positions) < 2 || count($positions) > self::CHOICES_MAX) {
+    private function choose_ways(array $methods, \core\context\course $context): array {
+        $applications = array_filter($methods, fn(array $entry): bool => $entry['isapply']);
+        $paid = array_filter($methods, fn(array $entry): bool => $entry['ispaid']);
+        if (count($applications) < 2 && count($paid) < 2) {
+            return [$methods, false];
+        }
+        $positions = array_keys(array_filter($methods, fn(array $entry): bool => $entry['isapply'] || $entry['ispaid']));
+        if (count($positions) > self::CHOICES_MAX) {
             return [$methods, false];
         }
         $instances = [];
@@ -667,15 +705,25 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         foreach ($positions as $i => $position) {
             $entry = $methods[$position];
             $primary = $primary || $entry['primary'];
+            // Every key the choice's markup reads is set here, null where it does not apply, so none is read from the chooser.
             $choices[] = [
                 'position' => $i + 1,
                 'instanceid' => $entry['instanceid'],
                 'label' => $this->choice_label($instances[$entry['instanceid']], $roles, $context),
                 'checked' => $i === 0,
+                'isapply' => $entry['isapply'],
+                'isfee' => $entry['isfee'],
+                'isfallback' => $entry['isfallback'],
                 'offer' => $entry['offer'],
-                'applyurl' => $entry['applyurl'],
-                'dataform' => $entry['dataform'],
-                'datatitle' => $entry['datatitle'],
+                'price' => $entry['price'],
+                'applyurl' => $entry['applyurl'] ?? null,
+                'dataform' => $entry['dataform'] ?? null,
+                'datatitle' => $entry['datatitle'] ?? null,
+                'datacost' => $entry['datacost'] ?? null,
+                'successurl' => $entry['successurl'] ?? null,
+                'description' => $entry['description'] ?? null,
+                'pageurl' => $entry['pageurl'] ?? null,
+                'widgethtml' => $entry['widgethtml'] ?? null,
             ];
         }
         $labels = array_column($choices, 'label');
@@ -688,13 +736,17 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             || max(array_map(fn(string $label): int => \core_text::strlen($label), $labels)) > self::CHOICE_SHORT_LABEL;
 
         $chooser = $methods[$positions[0]];
-        $chooser['isapply'] = false;
+        foreach (['isapply', 'isfee', 'isfallback', 'ispaid'] as $flag) {
+            $chooser[$flag] = false;
+        }
         $chooser['ischooser'] = true;
+        $chooser['choicesform'] = count($applications) === count($choices);
         $chooser['primary'] = $primary;
         $chooser['stacked'] = $stacked;
         $chooser['choicecount'] = count($choices);
-        // Each choice carries its own offer; the bar names no deadline for a choice not yet made.
+        // Each choice carries its own offer and price; the bar names no deadline for a choice not yet made.
         $chooser['offer'] = null;
+        $chooser['price'] = null;
         $chooser['choices'] = array_map(
             fn(array $choice): array => ['primary' => $primary, 'stacked' => $stacked] + $choice,
             $choices
@@ -713,7 +765,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * for the template's double stash, as {@see \enrol_apply\local\preset::moderator_role_name()} reads it: an alias or
      * a name an administrator typed comes out of role_get_name() escaped, a stock role's localised name plain.
      *
-     * @param \stdClass $instance The {enrol} record of the application method.
+     * @param \stdClass $instance The {enrol} record of the way in.
      * @param \stdClass[] $roles Every role, keyed by id, with its alias in the course (get_all_roles()).
      * @param \core\context\course $context The course context.
      * @return string|null The plain name, or null when the method grants a role that no longer exists.
@@ -802,7 +854,46 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         }
         if ($exported->bar !== null) {
             $exported->bar['note'] = $exported->isenrolled ? null : $note;
+            $exported->bar['amount'] = $this->bar_amount($exported, $primary);
         }
+    }
+
+    /**
+     * The price the phone bar keeps in sight beside its action, or null.
+     *
+     * Only where the bar's action leads to a payment: a visitor's login, with the lowest of the prices the card lists; an
+     * open card whose primary action is an enrol_fee method, with its amount, or a chooser whose every choice is paid, with
+     * the lowest of them ("From" when they differ, {@see pricenotes::lowest()}). Never beside guest access or a free method,
+     * which the bar would otherwise seem to sell.
+     *
+     * @param \stdClass $exported The context being built, its bar set.
+     * @param array|null $primary The card's primary method context, if any.
+     * @return string|null The plain amount.
+     */
+    private function bar_amount(\stdClass $exported, ?array $primary): ?string {
+        if ($exported->isvisitor) {
+            return $exported->showlogin ? pricenotes::lowest($this->resolution->prices) : null;
+        }
+        if (!$exported->isopen || $primary === null || $exported->bar['url'] !== '#dimensions-landing-card') {
+            return null;
+        }
+        $ids = [];
+        if ($primary['isfee']) {
+            $ids[] = $primary['instanceid'];
+        } else if ($primary['ischooser']) {
+            foreach ($primary['choices'] as $choice) {
+                if ($choice['price'] === null) {
+                    // A free choice: the bar would seem to sell what costs nothing.
+                    return null;
+                }
+                $ids[] = $choice['instanceid'];
+            }
+        }
+        $paid = array_filter(
+            $this->resolution->methods,
+            fn(method $enrolmethod): bool => $enrolmethod->cost !== null && in_array((int) $enrolmethod->instance->id, $ids, true)
+        );
+        return $paid ? pricenotes::lowest(array_values($paid)) : null;
     }
 
     /**
@@ -1206,7 +1297,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * data-form/data-id/data-title; enrol_apply/enrol_page binds
      * [data-instance][data-form] with apply.php as the no-JS transport; and
      * core_payment/gateways_modal binds [data-action=core_payment/triggerPayment]
-     * carrying component/paymentarea/itemid/cost/successurl/description.
+     * carrying component/paymentarea/itemid/cost/successurl/description. Only an account's
+     * enrol_fee method carries that trigger: a visitor's prices are drawn apart
+     * ({@see visitor_prices()}) and never reach this list.
      *
      * @return array The method contexts.
      */
@@ -1226,7 +1319,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                 'isfee' => false,
                 'isguest' => false,
                 'isfallback' => false,
-                // Two to four applications become one chooser afterwards (choose_applications()).
+                // A way in that takes a payment: an enrol_fee method, or an enrol_paypal fallback carrying its cost.
+                'ispaid' => false,
+                'price' => null,
+                // Two to four applications or paid ways in become one chooser afterwards (choose_ways()).
                 'ischooser' => false,
                 'choices' => [],
                 'primary' => false,
@@ -1255,7 +1351,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                     break;
                 case method::TYPE_FEE:
                     $entry['isfee'] = true;
-                    $entry['costdisplay'] = \core_payment\helper::get_cost_as_string($enrolmethod->cost, $enrolmethod->currency);
+                    $entry['ispaid'] = true;
+                    $entry['price'] = pricenotes::export($enrolmethod, $context);
+                    // As enrol_fee's own hook sets it: core's dialogue shows it until a gateway is chosen.
                     $entry['datacost'] = $enrolmethod->cost;
                     $entry['successurl'] = \enrol_fee\payment\service_provider::get_success_url('fee', (int) $instance->id)
                         ->out(false);
@@ -1276,6 +1374,11 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                     }
                     $entry['isfallback'] = true;
                     $entry['widgethtml'] = $this->fallbackhtml[$instance->id];
+                    if ($enrolmethod->cost !== null) {
+                        // An enrol_paypal instance: its own widget states the price; the chooser's cell and the bar read it here.
+                        $entry['ispaid'] = true;
+                        $entry['price'] = pricenotes::export($enrolmethod, $context);
+                    }
                     break;
             }
             // What the instance declares about its seats and its deadline, above its own button.
