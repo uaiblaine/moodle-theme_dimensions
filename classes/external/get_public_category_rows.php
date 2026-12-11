@@ -182,6 +182,13 @@ class get_public_category_rows extends external_api {
                 VALUE_DEFAULT,
                 ''
             ),
+            // After group. Accepted and dropped, as on every page a visitor reads: a visitor is offered no price facet.
+            'price' => new external_value(
+                PARAM_ALPHA,
+                'The price facet of the account\'s listing: always dropped here.',
+                VALUE_DEFAULT,
+                ''
+            ),
         ]);
     }
 
@@ -201,6 +208,7 @@ class get_public_category_rows extends external_api {
      * @param int $slice The merely listed child whose slice of the listing is the panel, 0 for none.
      * @param string $lang The language of the page that asks, '' for the request's own.
      * @param string $group The grouping, one of criteria::GROUPS, '' when sort names the organisation alone.
+     * @param string $price The price facet, dropped by the population for a visitor.
      * @return array The page, in {@see get_category_rows::execute_returns()}'s shape.
      * @throws \invalid_parameter_exception On a malformed request, whatever the id.
      * @throws \moodle_exception The one refusal, for every request that may not be answered.
@@ -218,7 +226,8 @@ class get_public_category_rows extends external_api {
         bool $withcategories = false,
         int $slice = 0,
         string $lang = '',
-        string $group = ''
+        string $group = '',
+        string $price = ''
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'categoryid' => $categoryid,
@@ -234,6 +243,7 @@ class get_public_category_rows extends external_api {
             'slice' => $slice,
             'lang' => $lang,
             'group' => $group,
+            'price' => $price,
         ]);
 
         // Counted before anything can refuse, so a batch of refused calls is cut to one too.
@@ -333,6 +343,8 @@ class get_public_category_rows extends external_api {
             'cat' => (int) $params['cat'],
             'withcategories' => (bool) $params['withcategories'],
             'slice' => (int) $params['slice'],
+            // The population drops it for a visitor (population::resolve()), whatever it names.
+            'price' => (string) $params['price'],
             'anonymous' => true,
         ];
         if ($args['slice'] !== 0) {

@@ -495,7 +495,13 @@ final class listing_account_source_test extends \basic_testcase {
         $this->assertStringContainsString('const {sort, psort} = drawnOrganisation(payload, params, defaultsort);', $init);
         $this->assertMatchesRegularExpression(
             "~if \\(payload\\.remembered !== true \\|\\| typeof payload\\.sort !== 'string'\\) \\{\\s*"
-                . 'return Listing\.organisationOf\(params, defaultsort\);~',
+                . 'const named = Listing\.organisationOf\(params, defaultsort\);~',
+            $this->body('drawnOrganisation', self::STORE)
+        );
+        // A price order the server dropped (no price in sight) is drawn as the payload says, not as the address named it.
+        $this->assertMatchesRegularExpression(
+            "~if \\(Listing\\.isPriceOrder\\(named\\.sort\\) && typeof payload\\.sort === 'string' "
+                . "&& payload\\.sort !== named\\.sort\\) \\{\\s*return \\{sort: payload\\.sort, psort: ''\\};~",
             $this->body('drawnOrganisation', self::STORE)
         );
         $this->assertMatchesRegularExpression(
@@ -555,7 +561,8 @@ final class listing_account_source_test extends \basic_testcase {
         // The posters hold their numbers while a request is out, told whether it narrows: a period by either bound.
         $this->assertMatchesRegularExpression(
             "~export const narrows = \\(state: ListingState\\): boolean => state\\.query !== ''\\s*\\|\\| state\\.chip !== ''\\s*"
-                . "\\|\\| Boolean\\(state\\.fav\\)\\s*\\|\\| Object\\.keys\\(state\\.filters\\)\\.length > 0\\s*"
+                . "\\|\\| Boolean\\(state\\.fav\\)\\s*\\|\\| Boolean\\(state\\.price\\)\\s*"
+                . "\\|\\| Object\\.keys\\(state\\.filters\\)\\.length > 0\\s*"
                 . "\\|\\| state\\.datefrom !== ''\\s*\\|\\| state\\.dateto !== '';~",
             $this->read('js/esm/src/listing/address.ts')
         );

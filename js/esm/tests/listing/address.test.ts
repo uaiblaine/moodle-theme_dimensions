@@ -21,8 +21,8 @@
  */
 
 import {
-    buildUrl, catOf, dropCriterion, favOf, filterArgs, groupOf, narrows, orderOf, organise, organisationOf, pageSizeOf,
-    periodOf, readUrl, rootOnly, sortOf, syncFold, withPanel,
+    buildUrl, catOf, dropCriterion, favOf, filterArgs, groupOf, isOrder, narrows, orderOf, organise, organisationOf,
+    pageSizeOf, periodOf, priceOf, readUrl, rootOnly, sortOf, syncFold, withPanel,
 } from '../../src/listing/address';
 import type {ListingState} from '../../src/listing/address';
 
@@ -183,6 +183,32 @@ describe('theme_dimensions/listing/address', () => {
         expect(filterArgs(state)).toEqual([]);
         expect(dropCriterion(state, 'sort')).toBe(false);
         expect(filterArgs(stateOf({filters: {5: 2}}))).toEqual([{fieldid: 5, value: 2}]);
+    });
+
+    it('reads, writes and drops the price facet and the two price orders as the server does', () => {
+        const read = (search: string): object => organisationOf(new URLSearchParams(search), '');
+        expect(read('sort=lowprice')).toEqual({sort: 'lowprice', psort: ''});
+        expect(read('group=none&sort=highprice')).toEqual({sort: 'highprice', psort: ''});
+        // Under the grouping by area a price order is no grouped order: the newest first, as any order but A-Z.
+        expect(read('group=category&sort=lowprice')).toEqual({sort: 'category', psort: ''});
+        expect(read('sort=cheapest')).toEqual({sort: '', psort: ''});
+        expect([isOrder('lowprice'), isOrder('highprice'), isOrder('name'), isOrder('category')])
+            .toEqual([true, true, true, false]);
+        expect(priceOf(new URLSearchParams('price=paid'), 'name')).toBe('paid');
+        expect(priceOf(new URLSearchParams('price=paid'), '')).toBe('');
+        expect(priceOf(new URLSearchParams('price=gold'), 'name')).toBe('');
+        expect(searchOf(stateOf({sort: 'lowprice', price: 'free'}))).toBe('?categoryid=7&sort=lowprice&price=free');
+        expect(searchOf(stateOf({price: 'free'}))).toBe('?categoryid=7');
+        at('?categoryid=7&sort=highprice&price=paid');
+        const state = stateOf();
+        readUrl(state);
+        expect([state.sort, state.price, narrows(state)]).toEqual(['highprice', 'paid', true]);
+        expect(dropCriterion(state, 'price')).toBe(true);
+        expect([state.price, narrows(state)]).toEqual(['', false]);
+        at('?q=a&price=paid');
+        const root = stateOf({categoryid: 0});
+        readUrl(root);
+        expect(root.price).toBe('');
     });
 
     it('carries the address bar\'s open panel into an address the server built, and drops one it does not have', () => {

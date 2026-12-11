@@ -151,6 +151,34 @@ final class criteria {
     /** @var string[] Every order "Sort by" offers, in its order: the flat organisations of {@see SORTS}. */
     public const ORDERS = [self::SORT_NAME, self::SORT_RECENT];
 
+    /** @var string The flat organisation by the amount a card states, free first, then the lowest, then no price. */
+    public const SORT_LOWPRICE = 'lowprice';
+
+    /** @var string The flat organisation by the amount a card states, the highest first, then free, then no price. */
+    public const SORT_HIGHPRICE = 'highprice';
+
+    /**
+     * @var string[] The two price orders, after {@see ORDERS} in "Sort by": flat organisations a request may name.
+     *
+     * Not in {@see SORTS} nor {@see ORDERS}, which are what a category may be given as its default organisation and
+     * what every listing offers: a price order is offered only where {@see population::resolve()} finds a price this
+     * viewer is shown, on a flat page cut in PHP, and dropped on the request object (to {@see SORT_NAME}, the order
+     * its ties break by) everywhere else. Mirrored as PRICE_ORDERS in js/esm/src/listing/address.ts.
+     */
+    public const PRICE_ORDERS = [self::SORT_LOWPRICE, self::SORT_HIGHPRICE];
+
+    /** @var string Query parameter: the price facet, {@see PRICE_FREE} or {@see PRICE_PAID}, absent for both. */
+    public const PARAM_PRICE = 'price';
+
+    /** @var string The price facet's option of the courses whose card says "Free". */
+    public const PRICE_FREE = 'free';
+
+    /** @var string The price facet's option of the courses whose card states a price. */
+    public const PRICE_PAID = 'paid';
+
+    /** @var string[] The price facet's options, in the panel's order. */
+    public const PRICES = [self::PRICE_FREE, self::PRICE_PAID];
+
     /** @var string The grouped organisation: the posters of this category's children. */
     public const SORT_CATEGORY = 'category';
 
@@ -212,6 +240,15 @@ final class criteria {
 
     /** @var array The custom field filters, fieldid => option value (int). */
     public array $fields = [];
+
+    /**
+     * @var string The price facet: {@see PRICE_FREE}, {@see PRICE_PAID}, or '' for both.
+     *
+     * One of the filters in every respect, the Filters badge included (the panel holds it). Not a relationship
+     * state: a group of its own beside the custom fields. Dropped at construction under the grouped organisation and
+     * by {@see population::resolve()} wherever the page offers no price facet, never refused.
+     */
+    public string $price = '';
 
     /**
      * @var string How the listing is organised: one of {@see SORTS}, '' for the grouped default.
@@ -323,8 +360,8 @@ final class criteria {
      *   anonymous (bool), open (int, the child whose panel is drawn), psort (string, the grouped
      *   order), withposters (bool), defaultsort (string, the organisation in force when sort is ''
      *   or unknown), remembered (bool, see {@see $remembered}), group (string, one of {@see GROUPS},
-     *   which makes sort the order: {@see organisation()}). Unknown keys are refused; an
-     *   unknown state, an unknown sort or default, an unknown panel order, a field that is not one of
+     *   which makes sort the order: {@see organisation()}), price (string, one of {@see PRICES}). Unknown keys are
+     *   refused; an unknown price, an unknown state, an unknown sort or default, an unknown panel order, a field that is not one of
      *   the site's filter fields ({@see facets::fields()}) or a value none of its options has, and a
      *   malformed date are dropped, and a pair of dates given backwards is put in order, because they arrive from a
      *   query string. The booleans arrive from a web service or from the page, never from an
@@ -351,6 +388,7 @@ final class criteria {
             'defaultsort',
             'remembered',
             'group',
+            'price',
         ];
         $unknown = array_diff(array_keys($options), $known);
         if ($unknown) {
@@ -413,6 +451,12 @@ final class criteria {
            summary's count, the clear link, the pager's parameters and the statement all agree. */
         $this->cat = $this->is_grouped() ? 0 : max(0, (int) ($options['cat'] ?? 0));
 
+        /* The price facet, dropped under the grouped organisation as the tree's criterion is: each panel of that page
+           is an area's own population, whose "Free" is its own, so a filter counted over the page would disagree with
+           the panel it opens. A value outside the vocabulary is no filter at all. */
+        $price = (string) ($options['price'] ?? '');
+        $this->price = !$this->is_grouped() && in_array($price, self::PRICES, true) ? $price : '';
+
         /* A panel's switch. It is not read from the query string: the page has no address that
            asks for it, and a reader who typed one would get a listing whose count line, pager and
            hero disagree with every other address of the same category. */
@@ -449,20 +493,22 @@ final class criteria {
      * | none     | ''             | p     | p, else recent    | -                         |
      *
      * A group outside the vocabulary is no group at all, so the older reading applies, exactly as
-     * an unknown sort is no sort; a sort outside its vocabulary is none. The order travels across a
+     * an unknown sort is no sort; a sort outside its vocabulary is none. A price order ({@see PRICE_ORDERS}) reads as
+     * a flat order does; under the grouping by area it is the newest first, as any order but A-Z is. The order travels across a
      * change of grouping, because choosing in one section never changes the other.
      *
      * @param string $group The grouping named, '' for none.
      * @param string $sort The organisation (no grouping named) or the order (a grouping named).
      * @param string $psort The grouped order the request names, '' for the newest first.
-     * @return array [sort, psort]: sort one of {@see SORTS} ('' when nothing names one), psort one of {@see PSORTS}.
+     * @return array [sort, psort]: sort one of {@see SORTS} or {@see PRICE_ORDERS} ('' when nothing names one), psort one
+     *   of {@see PSORTS}.
      */
     public static function organisation(string $group, string $sort, string $psort): array {
         $psort = in_array($psort, self::PSORTS, true) ? $psort : '';
         if (!in_array($group, self::GROUPS, true)) {
-            return [in_array($sort, self::SORTS, true) ? $sort : '', $psort];
+            return [in_array($sort, self::SORTS, true) || in_array($sort, self::PRICE_ORDERS, true) ? $sort : '', $psort];
         }
-        $order = in_array($sort, self::ORDERS, true)
+        $order = in_array($sort, self::ORDERS, true) || in_array($sort, self::PRICE_ORDERS, true)
             ? $sort
             : ($psort === self::SORT_NAME ? self::SORT_NAME : self::SORT_RECENT);
         if ($group === self::GROUP_NONE) {
@@ -486,7 +532,7 @@ final class criteria {
      * The grouped order while grouped ({@see $psort}, the newest first by default), the flat
      * organisation itself otherwise.
      *
-     * @return string One of {@see ORDERS}.
+     * @return string One of {@see ORDERS} or {@see PRICE_ORDERS}.
      */
     public function order(): string {
         if ($this->is_grouped()) {
@@ -603,6 +649,8 @@ final class criteria {
             'datefrom' => optional_param(self::PARAM_DATEFROM, '', PARAM_RAW_TRIMMED),
             'dateto' => optional_param(self::PARAM_DATETO, '', PARAM_RAW_TRIMMED),
             'cat' => optional_param(self::PARAM_CAT, 0, PARAM_INT),
+            // Read for everybody and dropped by the population wherever it is not offered (a visitor's page included).
+            'price' => optional_param(self::PARAM_PRICE, '', PARAM_ALPHA),
             'anonymous' => $anonymous,
             // The page draws its posters, and a panel may be open under one of them.
             'withposters' => true,
@@ -648,7 +696,7 @@ final class criteria {
     public static function with_remembered(array $options, array $entry): array {
         $options['remembered'] = true;
         $sort = (string) ($options['sort'] ?? '');
-        $named = ($sort !== '' && in_array($sort, self::SORTS, true))
+        $named = ($sort !== '' && (in_array($sort, self::SORTS, true) || in_array($sort, self::PRICE_ORDERS, true)))
             || in_array((string) ($options['group'] ?? ''), self::GROUPS, true)
             || (string) ($options['psort'] ?? '') === self::SORT_NAME
             || (int) ($options['open'] ?? 0) > 0
@@ -656,6 +704,7 @@ final class criteria {
             || ($options['state'] ?? null) !== null
             || !empty($options['favourites'])
             || !empty($options['fields'])
+            || in_array((string) ($options['price'] ?? ''), self::PRICES, true)
             || trim((string) ($options['datefrom'] ?? '')) !== ''
             || trim((string) ($options['dateto'] ?? '')) !== ''
             || (int) ($options['cat'] ?? 0) > 0;
@@ -691,6 +740,9 @@ final class criteria {
         }
         foreach ($this->fields as $fieldid => $value) {
             $params[self::PARAM_FIELD_PREFIX . $fieldid] = $value;
+        }
+        if ($this->price !== '') {
+            $params[self::PARAM_PRICE] = $this->price;
         }
         if ($this->datefrom !== '') {
             $params[self::PARAM_DATEFROM] = $this->datefrom;
@@ -737,7 +789,8 @@ final class criteria {
     }
 
     /**
-     * The query parameters that narrow the listing: the search, the state chip, the favourites, the field filters, the period.
+     * The query parameters that narrow the listing: the search, the state chip, the favourites, the field filters, the
+     * price facet, the period.
      *
      * What a panel's call to action carries to the area's own page, so that page opens on the
      * same question. Never the tree's category (it names a category of this page's tree, which the
@@ -759,6 +812,9 @@ final class criteria {
         }
         foreach ($this->fields as $fieldid => $value) {
             $params[self::PARAM_FIELD_PREFIX . $fieldid] = $value;
+        }
+        if ($this->price !== '') {
+            $params[self::PARAM_PRICE] = $this->price;
         }
         if ($this->datefrom !== '') {
             $params[self::PARAM_DATEFROM] = $this->datefrom;
@@ -813,6 +869,28 @@ final class criteria {
     }
 
     /**
+     * Whether the organisation is one of the two price orders ({@see PRICE_ORDERS}).
+     *
+     * @return bool
+     */
+    public function is_price_order(): bool {
+        return in_array($this->sort, self::PRICE_ORDERS, true);
+    }
+
+    /**
+     * Take the price facet and a price order off this request: what {@see population::resolve()} does wherever the
+     * page offers neither. The order falls back to the name order, which is what a price order's ties break by.
+     *
+     * @return void
+     */
+    public function drop_price(): void {
+        $this->price = '';
+        if ($this->is_price_order()) {
+            $this->sort = self::SORT_NAME;
+        }
+    }
+
+    /**
      * Whether the listing is the grouped one: the posters of this category's children.
      *
      * '' and 'category' are the same request. The empty value is what an
@@ -826,7 +904,7 @@ final class criteria {
     }
 
     /**
-     * Whether anything narrows the listing: a search, a chip, the favourites, a field filter, a date bound or the tree.
+     * Whether anything narrows the listing: a search, a chip, the favourites, a field filter, the price, a date bound or the tree.
      *
      * The organisation is not one of them: reordering a listing hides nothing,
      * so "clear filters" leaves it alone and the count line it sits beside
@@ -839,6 +917,7 @@ final class criteria {
             || $this->state !== null
             || $this->favourites
             || !empty($this->fields)
+            || $this->price !== ''
             || $this->datefrom !== ''
             || $this->dateto !== ''
             || $this->cat > 0;
@@ -857,8 +936,8 @@ final class criteria {
     /**
      * How many filters the panel holds, for the number the Filters control prints on itself.
      *
-     * The badge counts what is behind it and nothing the line already shows: each custom field
-     * and a state chosen among "More statuses". The search (in its own field), the scope (its
+     * The badge counts what is behind it and nothing the line already shows: each custom field,
+     * the price facet and a state chosen among "More statuses". The search (in its own field), the scope (its
      * cells), the favourites (the star), the period (the date button's dot, and its chip) and the
      * tree's category (the tree, and its chip) are all visible where they are set, so counting them
      * here would announce twice what the reader can already see. {@see narrowing_count()} counts
@@ -868,13 +947,14 @@ final class criteria {
      */
     public function filter_count(): int {
         return count($this->fields)
+            + ($this->price !== '' ? 1 : 0)
             + ($this->state !== null && !self::is_scope($this->state) ? 1 : 0);
     }
 
     /**
      * How many criteria narrow the listing, wherever they are drawn: what "Clear all" undoes.
      *
-     * A term, a state chip, the favourites, each custom field, the period as one and the tree's
+     * A term, a state chip, the favourites, each custom field, the price facet, the period as one and the tree's
      * category as one: one control and one press to undo each. "Clear all" is offered from two of
      * them up ({@see \theme_dimensions\output\category_toolbar}); a single criterion is undone by
      * its own control.
@@ -886,6 +966,7 @@ final class criteria {
             + ($this->state !== null ? 1 : 0)
             + ($this->favourites ? 1 : 0)
             + ($this->cat > 0 ? 1 : 0)
+            + ($this->price !== '' ? 1 : 0)
             + count($this->fields);
         if ($this->datefrom !== '' || $this->dateto !== '') {
             $count++;

@@ -235,7 +235,9 @@
                     "first": false,
                     "items": [
                         {"name": "sort", "value": "name", "label": "Name", "icon": "fa-arrow-down-a-z", "checked": true},
-                        {"name": "sort", "value": "recent", "label": "Most recent", "icon": "fa-clock-rotate-left", "checked": false}
+                        {"name": "sort", "value": "recent", "label": "Most recent", "icon": "fa-clock-rotate-left", "checked": false},
+                        {"name": "sort", "value": "lowprice", "label": "Lowest price", "icon": "fa-arrow-down-1-9", "checked": false},
+                        {"name": "sort", "value": "highprice", "label": "Highest price", "icon": "fa-arrow-down-9-1", "checked": false}
                     ]
                 }
             ]
@@ -270,6 +272,19 @@
                 "options": [
                     {"id": "dim-cf-12-1", "value": 1, "label": "Online", "count": 9, "hascount": true, "checked": true},
                     {"id": "dim-cf-12-2", "value": 2, "label": "In-person", "count": 5, "hascount": true, "checked": false}
+                ]
+            }
+        ],
+        "pricefacets": [
+            {
+                "legend": "Price",
+                "name": "price",
+                "anyid": "dim-price-7-any",
+                "anylabel": "All",
+                "anychecked": true,
+                "options": [
+                    {"id": "dim-price-7-free", "value": "free", "label": "Free", "count": 11, "hascount": true, "checked": false},
+                    {"id": "dim-price-7-paid", "value": "paid", "label": "Paid", "count": 9, "hascount": true, "checked": false}
                 ]
             }
         ],
@@ -394,6 +409,19 @@
                             </div>
                         </fieldset>
                         {{/facets}}
+                        {{#pricefacets}}
+                        <fieldset class="dim-toolbar__group" data-region="dim-vitrine-group" data-name="{{name}}">
+                            <legend class="dim-toolbar__grouplabel">{{legend}}</legend>
+                            <div class="dim-toolbar__pills" data-region="dim-pill-track">
+                                <input class="dim-pill__input visually-hidden" type="radio" name="{{name}}" id="{{anyid}}" value="0"{{#anychecked}} checked{{/anychecked}}>
+                                <label class="dim-pill" for="{{anyid}}">{{anylabel}}</label>
+                                {{#options}}
+                                <input class="dim-pill__input visually-hidden" type="radio" name="{{name}}" id="{{id}}" value="{{value}}"{{#checked}} checked{{/checked}}>
+                                <label class="dim-pill" for="{{id}}">{{label}} <span class="dim-pill__count" data-region="dim-pill-count"{{^hascount}} hidden{{/hascount}}>{{count}}</span></label>
+                                {{/options}}
+                            </div>
+                        </fieldset>
+                        {{/pricefacets}}
                         <div class="dim-toolbar__actions dim-toolbar__foot" data-region="dim-filters-foot">
                             <a class="btn btn-sm btn-outline-secondary dim-toolbar__footclear" href="{{clearurl}}" data-region="dim-filters-clear" data-action="dim-clear"{{^hasfilters}} hidden{{/hasfilters}}>{{clearfilterslabel}}</a>
                             <button type="button" class="btn btn-sm btn-primary dim-toolbar__footshow dim-live-only" data-action="dim-filters-show" data-dim-template="{{showtemplate}}">{{showlabel}}</button>

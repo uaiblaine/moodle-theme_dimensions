@@ -29,12 +29,14 @@ namespace theme_dimensions\local\category;
  *
  * One user preference holds a JSON object keyed by category id, the least recently written entry
  * first. An entry has up to six keys, each optional: `s` the organisation (one of
- * {@see criteria::SORTS} but the empty one, which is stored as the grouped organisation it means),
+ * {@see criteria::SORTS} but the empty one, which is stored as the grouped organisation it means, or one of
+ * {@see criteria::PRICE_ORDERS}, which a page that offers no price order drops as it reads it),
  * `p` the grouped order (A-Z, stored as name, or absent for the newest first; {@see criteria::$psort}),
  * `v` the view (cards or list), `t` the state chip ({@see classifier::filters()}), `fav` the
  * favourites toggle (true, or absent for off) and `f` the custom field filters (field id => option
  * value, over the site's filter fields, {@see facets::fields()}). The search term, the period and the
- * tree's category are not remembered: what is remembered is the organisation, the view and the filters
+ * tree's category are not remembered, nor the price facet (a filter of the page's own prices, offered only where
+ * one is shown): what is remembered is the organisation, the view and the filters
  * (the custom fields, the state and the favourites), and a period such as "this week" is a different
  * period the next time. An entry written while the favourites were a value of the state chip
  * (`t` = favourites) is read as the toggle with no state ({@see entry()}).
@@ -234,7 +236,11 @@ final class remembered {
     public static function entry(array $raw, array $options): ?array {
         $entry = [];
         $sort = $raw[self::KEY_SORT] ?? null;
-        if (is_string($sort) && $sort !== '' && in_array($sort, criteria::SORTS, true)) {
+        if (
+            is_string($sort)
+            && $sort !== ''
+            && (in_array($sort, criteria::SORTS, true) || in_array($sort, criteria::PRICE_ORDERS, true))
+        ) {
             $entry[self::KEY_SORT] = $sort;
         }
         // The newest first is the grouped default and is stored as no key; A-Z is the one value kept.

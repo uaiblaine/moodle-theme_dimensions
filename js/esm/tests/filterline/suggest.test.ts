@@ -84,10 +84,12 @@ describe('theme_dimensions/filterline/suggest', () => {
         expect(found.map((offer) => [offer.label, offer.group, offer.count])).toEqual([
             ['My courses', 'Status', 3],
             ['In-person', 'Modality', 5],
+            ['Free', 'Price', 11],
+            ['Paid', 'Price', 9],
             ['Favourites', '', 2],
             ['Today', 'Start date', null],
         ]);
-        expect(found[2].control.dataset.region).toBe('dim-line-star');
+        expect(found[4].control.dataset.region).toBe('dim-line-star');
     });
 
     it('offers the counts of the last answer given while the field held no term', () => {

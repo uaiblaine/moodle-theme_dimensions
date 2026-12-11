@@ -208,6 +208,45 @@ final class price {
     }
 
     /**
+     * Whether a logged-in viewer may enter a course without enrolling: enrolled, free to walk in, or {@see walks_in()}.
+     *
+     * The card's own door ({@see \theme_dimensions\output\category_card}, which answers false for a visitor first),
+     * and the one {@see stated()} reads for the price facet's options.
+     *
+     * @param string|null $state The classifier state.
+     * @param bool $visible The course's own visible flag.
+     * @param \core\context\course $context The course context.
+     * @return bool
+     */
+    public static function may_enter(?string $state, bool $visible, \core\context\course $context): bool {
+        if ($state === classifier::STATE_ENROLLED || $state === classifier::STATE_FREE) {
+            return true;
+        }
+        return self::walks_in($visible, $context);
+    }
+
+    /**
+     * What a card states about the price, once the card's own facts are known: the one rule of the card's price row
+     * and of the showcase's price facet and sorts ({@see \theme_dimensions\local\category\population}).
+     *
+     * Only while enrolment is the viewer's next step: never on an event already held, which enrols nobody, and never
+     * for a viewer who may walk in already ({@see may_enter()}), except through guest access with no password, where
+     * the course still says "Free".
+     *
+     * @param array|null $shown What {@see shown()} answered for the row.
+     * @param bool $held Whether the course is an event already held ({@see \theme_dimensions\local\landingfields::is_held()}).
+     * @param bool $mayenter Whether the viewer may enter without enrolling ({@see may_enter()}).
+     * @param string|null $state The classifier state.
+     * @return array|null The fact of {@see shown()}, or null where the card states nothing.
+     */
+    public static function stated(?array $shown, bool $held, bool $mayenter, ?string $state): ?array {
+        if (!is_array($shown) || $held || ($mayenter && $state !== classifier::STATE_FREE)) {
+            return null;
+        }
+        return $shown;
+    }
+
+    /**
      * Whether a verdict is one whose card states a price: a paid way in and no free one.
      *
      * @param array|null $verdict ['price' => array|null, 'freeway' => bool], the classifier's.

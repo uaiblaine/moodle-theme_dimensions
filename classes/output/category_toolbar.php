@@ -133,6 +133,21 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
     ];
 
     /**
+     * @var array The two price orders, after {@see ORDERINGS} in "Sort by", in {@see criteria::PRICE_ORDERS}' order;
+     *   items only where the page offers them ({@see page_result::$prices}).
+     */
+    private const PRICE_ORDERINGS = [
+        criteria::SORT_LOWPRICE => ['category_sortby_lowprice', 'fa-arrow-down-1-9'],
+        criteria::SORT_HIGHPRICE => ['category_sortby_highprice', 'fa-arrow-down-9-1'],
+    ];
+
+    /** @var array The price facet's options, in {@see criteria::PRICES}' order: option => label string key. */
+    private const PRICE_OPTIONS = [
+        criteria::PRICE_FREE => 'category_pricefacet_free',
+        criteria::PRICE_PAID => 'category_pricefacet_paid',
+    ];
+
+    /**
      * @var array The state chips in display order, chip value => label string key: the scope's
      *   ({@see criteria::SCOPE}) first, in the line's order, then the panel's "More statuses".
      *
@@ -197,6 +212,7 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
         $scope = $this->scope_cells($scope);
         $favourites = $this->favourites_toggle();
         $facets = $this->facet_groups();
+        $pricefacets = $this->price_groups();
         $chips = $this->chips();
         /* "Clear all" keeps the organisation and the open panel, and drops everything that
            narrows: reordering hides no course and neither does a panel, and a control that
@@ -243,9 +259,11 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
             'hasfavourites' => $favourites !== null,
             'facets' => $facets,
             'hasfacets' => !empty($facets),
-            /* The Filters control is drawn only while its panel would show a group: a facet, or "More statuses"
-               with an option. The client applies the same rule after every answer (listing/mounts.ts). */
-            'hasfiltergroups' => !empty($facets) || ($more !== null && $more['hasoptions']),
+            /* The price facet: a group of its own after the custom fields, none or one (price_groups()). */
+            'pricefacets' => $pricefacets,
+            /* The Filters control is drawn only while its panel would show a group: a facet, the price, or "More
+               statuses" with an option. The client applies the same rule after every answer (listing/mounts.ts). */
+            'hasfiltergroups' => !empty($facets) || !empty($pricefacets) || ($more !== null && $more['hasoptions']),
             'pagesizename' => criteria::PARAM_PAGESIZE,
             'pagesize' => $this->criteria->pagesize,
             'haspagesize' => $this->criteria->pagesize !== null,
@@ -455,6 +473,14 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
             $name = criteria::PARAM_FIELD_PREFIX . $fieldid;
             $chips[] = $this->chip($name, (string) $label, [$name]);
         }
+        // The price facet's picked option, kept on the request only where the page offers the facet.
+        if ($this->criteria->price !== '' && isset(self::PRICE_OPTIONS[$this->criteria->price])) {
+            $chips[] = $this->chip(
+                criteria::PARAM_PRICE,
+                get_string(self::PRICE_OPTIONS[$this->criteria->price], self::COMPONENT),
+                [criteria::PARAM_PRICE]
+            );
+        }
         if ($this->criteria->datefrom !== '' || $this->criteria->dateto !== '') {
             $chips[] = $this->chip(
                 self::CHIP_PERIOD,
@@ -647,7 +673,9 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
             ];
         };
         $groupby = $section(criteria::PARAM_GROUP, 'category_groupby', self::GROUPINGS, $this->criteria->group());
-        $sortby = $section(criteria::PARAM_SORT, 'category_sortby', self::ORDERINGS, $this->criteria->order());
+        // The price orders are items only where the population offers them, as the price facet is a group.
+        $orderings = $this->result->prices !== null ? self::ORDERINGS + self::PRICE_ORDERINGS : self::ORDERINGS;
+        $sortby = $section(criteria::PARAM_SORT, 'category_sortby', $orderings, $this->criteria->order());
         return ['sections' => [$groupby + ['first' => true], $sortby + ['first' => false]]];
     }
 
@@ -778,6 +806,51 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
             'name' => criteria::PARAM_STATE,
             'options' => $options,
         ];
+    }
+
+    /**
+     * The price facet as one radio group of the Filters panel, "Free" and "Paid", or none where it is not offered.
+     *
+     * A group of its own after the custom fields, never one of them: its options are what the cards state
+     * ({@see \theme_dimensions\local\category\population::resolve()}), counted with every other criterion
+     * applied, and an option holding nothing is left out unless it is the one picked, as a field's is. Value "0" is
+     * the panel's "All" for every group.
+     *
+     * @return array None or one group of ['legend', 'name', 'anyid', 'anylabel', 'anychecked', 'options' => [...]].
+     */
+    private function price_groups(): array {
+        $counts = $this->result->prices;
+        if ($counts === null) {
+            return [];
+        }
+        $picked = $this->criteria->price;
+        $options = [];
+        foreach (self::PRICE_OPTIONS as $value => $key) {
+            $count = (int) ($counts[$value] ?? 0);
+            // As a field facet: an option no course would be left under is not offered, unless it is the one picked.
+            if ($count === 0 && $picked !== $value) {
+                continue;
+            }
+            $options[] = [
+                'id' => 'dim-price-' . $this->categoryid . '-' . $value,
+                'value' => $value,
+                'label' => get_string($key, self::COMPONENT),
+                'count' => $count,
+                'hascount' => true,
+                'checked' => $picked === $value,
+            ];
+        }
+        if (!$options) {
+            return [];
+        }
+        return [[
+            'legend' => get_string('category_pricefacet', self::COMPONENT),
+            'name' => criteria::PARAM_PRICE,
+            'anyid' => 'dim-price-' . $this->categoryid . '-any',
+            'anylabel' => get_string('category_chip_all', self::COMPONENT),
+            'anychecked' => $picked === '',
+            'options' => $options,
+        ]];
     }
 
     /**

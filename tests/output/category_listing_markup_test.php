@@ -543,7 +543,8 @@ final class category_listing_markup_test extends \advanced_testcase {
            Organise holds two headed sections split by a separator, "Group by" then "Sort by"; View one, "Show as".
            Every item is a menu radio with its icon, its word and the tick, one chosen per section. */
         $menus = [
-            'dim-organise' => ['Organise', [['Group by', 'group', 2], ['Sort by', 'sort', 2]]],
+            // The example's "Sort by" offers the two price orders too (a page whose population shows a price).
+            'dim-organise' => ['Organise', [['Group by', 'group', 2], ['Sort by', 'sort', 4]]],
             'dim-view' => ['View', [['Show as', 'view', 2]]],
         ];
         foreach ($menus as $region => [$name, $sections]) {
@@ -967,7 +968,8 @@ final class category_listing_markup_test extends \advanced_testcase {
      * Without JavaScript every control of the line submits the form, and the default submit is still first.
      *
      * Enter in the search box presses the form's first submit, which is the name-less one; then the
-     * star, the panel's "Filter", the four items of Organise and the two of View each post the form.
+     * star, the panel's "Filter", the six items of Organise (the example offers the price orders) and the two of View
+     * each post the form.
      *
      * Changes that must make it fail: a named submit moved before the default one; a control of the
      * line turned into a plain button.
@@ -991,6 +993,8 @@ final class category_listing_markup_test extends \advanced_testcase {
                 'dim-line-star',
                 'dim-toolbar__submit',
                 'dim-toolbar__submit',
+                'dim-organise',
+                'dim-organise',
                 'dim-organise',
                 'dim-organise',
                 'dim-organise',

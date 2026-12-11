@@ -303,7 +303,7 @@ const onSearchInput = (search: HTMLInputElement): void => {
 const onOrganise = (name: string, value: string): void => {
     const group = name === Listing.PARAM.group ? value : Listing.groupOf(state);
     const order = name === Listing.PARAM.sort ? value : Listing.orderOf(state);
-    if (Listing.GROUPS.indexOf(group) < 0 || Listing.ORDERS.indexOf(order) < 0
+    if (Listing.GROUPS.indexOf(group) < 0 || !Listing.isOrder(order)
         || (group === Listing.groupOf(state) && order === Listing.orderOf(state))) {
         return;
     }
@@ -388,6 +388,9 @@ const onChoose = (input: HTMLInputElement): void => {
     const name = group && group.dataset.name ? group.dataset.name : input.name;
     if (name === Listing.PARAM.chip) {
         state.chip = input.value;
+    } else if (name === Listing.PARAM.price) {
+        // Its "all" is value 0, as a field's is.
+        state.price = input.value === '0' ? '' : input.value;
     } else if (name && name.startsWith(Listing.PARAM.fieldprefix)) {
         const fieldid = name.slice(Listing.PARAM.fieldprefix.length);
         if (Number(input.value) > 0) {
@@ -452,6 +455,7 @@ const onClear = (): void => {
     state.chip = '';
     state.fav = false;
     state.filters = {};
+    state.price = '';
     state.datefrom = '';
     state.dateto = '';
     state.cat = 0;
@@ -623,7 +627,7 @@ const listen = (): void => {
 /**
  * The organisation and the grouped order the page was drawn in: the address's, or, for a reader who left a state
  * on this category and may have arrived on its bare address, the payload's, which the server drew that state with.
- * The grouped order is never kept under a flat organisation (criteria::$psort).
+ * The grouped order is never kept under a flat organisation (criteria::$psort), nor a price order the server dropped.
  *
  * @param {object} payload The listing's data-vitrine.
  * @param {URLSearchParams} params The address's query string.
@@ -632,7 +636,12 @@ const listen = (): void => {
  */
 const drawnOrganisation = (payload: Record<string, unknown>, params: URLSearchParams, defaultsort: string): Organisation => {
     if (payload.remembered !== true || typeof payload.sort !== 'string') {
-        return Listing.organisationOf(params, defaultsort);
+        const named = Listing.organisationOf(params, defaultsort);
+        // A price order the page does not offer was dropped by the server (to name): the page is drawn in the payload's.
+        if (Listing.isPriceOrder(named.sort) && typeof payload.sort === 'string' && payload.sort !== named.sort) {
+            return {sort: payload.sort, psort: ''};
+        }
+        return named;
     }
     return {sort: payload.sort, psort: Listing.isGrouped(payload.sort) && payload.psort === 'name' ? 'name' : ''};
 };
@@ -683,6 +692,8 @@ export const init = (given: Shell, categoryid: number): boolean => {
         fav: payload.fav === true,
         filters: payload.filters && typeof payload.filters === 'object'
             ? Object.assign({}, payload.filters) as Record<string, number> : {},
+        // The price facet as the server kept it: '' wherever the page does not offer it, whatever the address said.
+        price: typeof payload.price === 'string' ? payload.price : '',
         // The organisation, the period and the tree's category are the address's: the toolbar is a GET form.
         defaultsort: defaultsort,
         sort: sort,

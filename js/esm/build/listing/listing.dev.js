@@ -9,7 +9,6 @@
  */
 import {
   GROUPS,
-  ORDERS,
   PARAM,
   buildUrl,
   catOf,
@@ -17,6 +16,8 @@ import {
   filterArgs,
   groupOf,
   isGrouped,
+  isOrder,
+  isPriceOrder,
   isRoot,
   narrows,
   orderOf,
@@ -55,7 +56,6 @@ import {
 } from "./paint";
 export {
   GROUPS,
-  ORDERS,
   PARAM,
   armTreebox,
   buildUrl,
@@ -66,6 +66,8 @@ export {
   focusTarget,
   groupOf,
   isGrouped,
+  isOrder,
+  isPriceOrder,
   isRoot,
   markTree,
   mountAreas,

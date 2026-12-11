@@ -157,7 +157,7 @@ const onSearchInput = /* @__PURE__ */ __name((search) => {
 const onOrganise = /* @__PURE__ */ __name((name, value) => {
   const group = name === Listing.PARAM.group ? value : Listing.groupOf(state);
   const order = name === Listing.PARAM.sort ? value : Listing.orderOf(state);
-  if (Listing.GROUPS.indexOf(group) < 0 || Listing.ORDERS.indexOf(order) < 0 || group === Listing.groupOf(state) && order === Listing.orderOf(state)) {
+  if (Listing.GROUPS.indexOf(group) < 0 || !Listing.isOrder(order) || group === Listing.groupOf(state) && order === Listing.orderOf(state)) {
     return;
   }
   const was = Listing.isGrouped(state.sort);
@@ -211,6 +211,8 @@ const onChoose = /* @__PURE__ */ __name((input) => {
   const name = group && group.dataset.name ? group.dataset.name : input.name;
   if (name === Listing.PARAM.chip) {
     state.chip = input.value;
+  } else if (name === Listing.PARAM.price) {
+    state.price = input.value === "0" ? "" : input.value;
   } else if (name && name.startsWith(Listing.PARAM.fieldprefix)) {
     const fieldid = name.slice(Listing.PARAM.fieldprefix.length);
     if (Number(input.value) > 0) {
@@ -248,6 +250,7 @@ const onClear = /* @__PURE__ */ __name(() => {
   state.chip = "";
   state.fav = false;
   state.filters = {};
+  state.price = "";
   state.datefrom = "";
   state.dateto = "";
   state.cat = 0;
@@ -376,7 +379,11 @@ const listen = /* @__PURE__ */ __name(() => {
 }, "listen");
 const drawnOrganisation = /* @__PURE__ */ __name((payload, params, defaultsort) => {
   if (payload.remembered !== true || typeof payload.sort !== "string") {
-    return Listing.organisationOf(params, defaultsort);
+    const named = Listing.organisationOf(params, defaultsort);
+    if (Listing.isPriceOrder(named.sort) && typeof payload.sort === "string" && payload.sort !== named.sort) {
+      return { sort: payload.sort, psort: "" };
+    }
+    return named;
   }
   return { sort: payload.sort, psort: Listing.isGrouped(payload.sort) && payload.psort === "name" ? "name" : "" };
 }, "drawnOrganisation");
@@ -408,6 +415,8 @@ const init = /* @__PURE__ */ __name((given, categoryid) => {
     // The server read an older address's favourites chip as the toggle already.
     fav: payload.fav === true,
     filters: payload.filters && typeof payload.filters === "object" ? Object.assign({}, payload.filters) : {},
+    // The price facet as the server kept it: '' wherever the page does not offer it, whatever the address said.
+    price: typeof payload.price === "string" ? payload.price : "",
     // The organisation, the period and the tree's category are the address's: the toolbar is a GET form.
     defaultsort,
     sort,

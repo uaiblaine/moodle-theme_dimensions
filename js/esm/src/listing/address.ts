@@ -33,7 +33,8 @@ import {SELECTORS} from './events';
  * A listing client's state, which may carry fields of its own. `remembered`: every address names its
  * organisation; `viewchosen`: the view is written back; `defaultsort`: what a bare address gets here; `sort`:
  * the organisation (criteria::SORTS); `psort`: the grouped order, '' (the newest first) or name, always ''
- * under a flat organisation, which carries its order in `sort`.
+ * under a flat organisation, which carries its order in `sort`; `price`: the price facet, '' (both), free or paid,
+ * always '' under the grouped organisation (criteria::$price).
  */
 export type ListingState = {
     categoryid: number,
@@ -44,6 +45,7 @@ export type ListingState = {
     chip: string,
     fav: boolean,
     filters: Record<string, number>,
+    price?: string,
     sort: string,
     psort: string,
     defaultsort: string,
@@ -72,11 +74,12 @@ export const PARAM = {
     fieldprefix: 'cf_',
     open: 'open',
     psort: 'psort',
+    price: 'price',
 };
 
 /** The parameters the hero's fold form carries: criteria::query_params(), never the page or the view. */
 const FOLD_PARAMS = [PARAM.query, PARAM.chip, PARAM.fav, PARAM.from, PARAM.to, PARAM.cat, PARAM.sort, PARAM.perpage,
-    PARAM.open, PARAM.psort];
+    PARAM.open, PARAM.psort, PARAM.price];
 
 /**
  * The state chip's values the filter line draws as its scope, "all" first: criteria::SCOPE, held equal by
@@ -104,6 +107,31 @@ export const GROUPS = ['category', 'none'];
 /** The server's criteria::ORDERS, "Sort by" in its order. */
 export const ORDERS = ['name', 'recent'];
 
+/**
+ * The server's criteria::PRICE_ORDERS: two flat orders "Sort by" offers after ORDERS only where the page shows a
+ * price, and the server drops (to name) wherever it does not.
+ */
+export const PRICE_ORDERS = ['lowprice', 'highprice'];
+
+/** The server's criteria::PRICES: the price facet's options. */
+const PRICES = ['free', 'paid'];
+
+/**
+ * Whether a value is an order of "Sort by": one of ORDERS or PRICE_ORDERS.
+ *
+ * @param {string} value The value.
+ * @returns {boolean}
+ */
+export const isOrder = (value: string): boolean => ORDERS.indexOf(value) >= 0 || PRICE_ORDERS.indexOf(value) >= 0;
+
+/**
+ * Whether a value is one of the two price orders, which the server drops (to name) where the page shows no price.
+ *
+ * @param {string} value The value.
+ * @returns {boolean}
+ */
+export const isPriceOrder = (value: string): boolean => PRICE_ORDERS.indexOf(value) >= 0;
+
 /** The grouped order A-Z, the one value the grouped order is ever written with: criteria::SORT_NAME. */
 const ORDER_NAME = 'name';
 
@@ -120,10 +148,10 @@ export const organisationOf = (params: URLSearchParams, defaultsort: string): {s
     const group = params.get(PARAM.group) || '';
     const named = params.get(PARAM.sort) || '';
     let psort = params.get(PARAM.psort) === ORDER_NAME ? ORDER_NAME : '';
-    let sort = SORTS.indexOf(named) > 0 ? named : '';
+    let sort = SORTS.indexOf(named) > 0 || PRICE_ORDERS.indexOf(named) >= 0 ? named : '';
     if (GROUPS.indexOf(group) >= 0) {
         let order = psort === ORDER_NAME ? ORDER_NAME : 'recent';
-        if (ORDERS.indexOf(named) >= 0) {
+        if (isOrder(named)) {
             order = named;
         }
         sort = group === 'none' ? order : 'category';
@@ -145,7 +173,7 @@ export const groupOf = (state: ListingState): string => (GROUPED_SORTS.indexOf(s
  * The order in force, whatever the grouping: what "Sort by" shows chosen, criteria::order().
  *
  * @param {object} state The calling client's state.
- * @returns {string} One of ORDERS.
+ * @returns {string} One of ORDERS or PRICE_ORDERS.
  */
 export const orderOf = (state: ListingState): string => {
     if (GROUPED_SORTS.indexOf(state.sort) >= 0) {
@@ -159,7 +187,7 @@ export const orderOf = (state: ListingState): string => {
  *
  * @param {object} state The calling client's state.
  * @param {string} group One of GROUPS.
- * @param {string} order One of ORDERS.
+ * @param {string} order One of ORDERS or PRICE_ORDERS.
  * @returns {void}
  */
 export const organise = (state: ListingState, group: string, order: string): void => {
@@ -195,6 +223,7 @@ export const rootOnly = (state: ListingState): void => {
     state.chip = '';
     state.fav = false;
     state.filters = {};
+    state.price = '';
     state.sort = '';
     state.datefrom = '';
     state.dateto = '';
@@ -274,6 +303,19 @@ export const favOf = (params: URLSearchParams): boolean =>
     params.get(PARAM.fav) === '1' || params.get(PARAM.chip) === LEGACY_FAVOURITES;
 
 /**
+ * The price facet as the address states it, and '' whenever the page cannot use it (the grouped organisation, an
+ * unknown value): criteria's reading. Whether the page offers it at all is the server's to say, which drops it.
+ *
+ * @param {URLSearchParams} params The query string to read.
+ * @param {string} sort The organisation that query string names.
+ * @returns {string} free, paid, or the empty string.
+ */
+export const priceOf = (params: URLSearchParams, sort: string): string => {
+    const price = params.get(PARAM.price) || '';
+    return isGrouped(sort) || PRICES.indexOf(price) < 0 ? '' : price;
+};
+
+/**
  * The address a state is at: the same parameter names the form posts.
  *
  * @param {object} state The calling client's state.
@@ -286,8 +328,8 @@ export const buildUrl = (state: ListingState): URL => {
         .filter((key) => key.startsWith(PARAM.fieldprefix))
         .forEach((key) => params.delete(key));
     // The grouping by name is what the form posts without JavaScript; the addresses spell the older way (criteria).
-    [PARAM.query, PARAM.chip, PARAM.fav, PARAM.page, PARAM.view, PARAM.sort, PARAM.group, PARAM.from, PARAM.to, PARAM.cat]
-        .forEach((key) => params.delete(key));
+    [PARAM.query, PARAM.chip, PARAM.fav, PARAM.page, PARAM.view, PARAM.sort, PARAM.group, PARAM.from, PARAM.to, PARAM.cat,
+        PARAM.price].forEach((key) => params.delete(key));
     if (state.query !== '') {
         params.set(PARAM.query, state.query);
     }
@@ -316,6 +358,10 @@ export const buildUrl = (state: ListingState): URL => {
     // The tree's category, never under the grouped organisation, which draws no tree (the server drops it).
     if (state.cat > 0 && !isGrouped(state.sort)) {
         params.set(PARAM.cat, String(state.cat));
+    }
+    // The price facet, never under the grouped organisation either (the server drops it).
+    if (state.price && !isGrouped(state.sort)) {
+        params.set(PARAM.price, state.price);
     }
     Object.keys(state.filters).forEach((fieldid) => {
         if (state.filters[fieldid]) {
@@ -419,6 +465,7 @@ export const readUrl = (state: ListingState): void => {
     state.datefrom = period.from;
     state.dateto = period.to;
     state.cat = catOf(params, state.sort);
+    state.price = priceOf(params, state.sort);
     state.filters = {};
     params.forEach((value, key) => {
         if (key.startsWith(PARAM.fieldprefix) && Number(value) > 0) {
@@ -445,6 +492,7 @@ export const readUrl = (state: ListingState): void => {
 export const narrows = (state: ListingState): boolean => state.query !== ''
     || state.chip !== ''
     || Boolean(state.fav)
+    || Boolean(state.price)
     || Object.keys(state.filters).length > 0
     || state.datefrom !== ''
     || state.dateto !== '';
@@ -466,7 +514,7 @@ export const filterArgs = (state: ListingState): Array<{fieldid: number, value: 
  *
  * @param {object} state The calling client's state.
  * @param {string} param The chip's data-param: q (the search's, shown where the field is folded away), a
- *   field's parameter, chip, cat, or period.
+ *   field's parameter, chip, cat, price, or period.
  * @returns {boolean} Whether the chip named a criterion this state can drop.
  */
 export const dropCriterion = (state: ListingState, param: string): boolean => {
@@ -476,6 +524,8 @@ export const dropCriterion = (state: ListingState, param: string): boolean => {
         state.chip = '';
     } else if (param === PARAM.cat) {
         state.cat = 0;
+    } else if (param === PARAM.price) {
+        state.price = '';
     } else if (param === CHIP_PERIOD) {
         state.datefrom = '';
         state.dateto = '';

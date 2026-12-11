@@ -318,6 +318,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                 'fav' => $this->criteria->favourites,
                 'query' => $this->criteria->search,
                 'filters' => (object) $this->criteria->fields,
+                // The price facet as the request holds it, '' where the page does not offer it.
+                'price' => $this->criteria->price,
                 /* The organisation an address naming none gets here: the client reads the
                    address's own sort against it, as criteria does, and leaves it out of the
                    addresses it writes exactly when the server's sort_params() would. */

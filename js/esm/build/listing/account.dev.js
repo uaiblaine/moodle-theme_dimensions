@@ -87,7 +87,9 @@ const rowsArgs = /* @__PURE__ */ __name((page) => {
     sort: Listing.orderOf(state),
     datefrom: state.datefrom,
     dateto: state.dateto,
-    cat: state.cat
+    cat: state.cat,
+    // Dropped by the server wherever the page does not offer it.
+    price: state.price || ""
   };
 }, "rowsArgs");
 const rows = /* @__PURE__ */ __name((page) => {

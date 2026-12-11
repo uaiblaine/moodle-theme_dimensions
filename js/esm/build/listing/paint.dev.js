@@ -121,7 +121,12 @@ const paintControls = /* @__PURE__ */ __name((root, state) => {
       return;
     }
     const name = fieldset.dataset.name || "";
-    const current = name === PARAM.chip ? state.chip : String(state.filters[name.slice(PARAM.fieldprefix.length)] || 0);
+    let current = String(state.filters[name.slice(PARAM.fieldprefix.length)] || 0);
+    if (name === PARAM.chip) {
+      current = state.chip;
+    } else if (name === PARAM.price) {
+      current = state.price || "0";
+    }
     fieldset.querySelectorAll('input[type="radio"]').forEach((input) => {
       input.checked = input.value === current;
     });
@@ -314,7 +319,7 @@ const paintGroups = /* @__PURE__ */ __name((root, response) => {
       response.statusgroup.options || []
     );
   }
-  (response.facets || []).forEach((facet) => {
+  (response.facets || []).concat(response.pricefacets || []).forEach((facet) => {
     const any = {
       id: facet.anyid,
       value: 0,

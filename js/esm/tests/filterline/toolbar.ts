@@ -73,6 +73,17 @@ export const TOOLBAR = `<form class="dim-toolbar" id="dim-vitrine-form-7" method
                                 <label class="dim-pill" for="dim-cf-12-2">In-person <span class="dim-pill__count" data-region="dim-pill-count">5</span></label>
                             </div>
                         </fieldset>
+                        <fieldset class="dim-toolbar__group" data-region="dim-vitrine-group" data-name="price">
+                            <legend class="dim-toolbar__grouplabel">Price</legend>
+                            <div class="dim-toolbar__pills" data-region="dim-pill-track">
+                                <input class="dim-pill__input visually-hidden" type="radio" name="price" id="dim-price-7-any" value="0" checked>
+                                <label class="dim-pill" for="dim-price-7-any">All</label>
+                                <input class="dim-pill__input visually-hidden" type="radio" name="price" id="dim-price-7-free" value="free">
+                                <label class="dim-pill" for="dim-price-7-free">Free <span class="dim-pill__count" data-region="dim-pill-count">11</span></label>
+                                <input class="dim-pill__input visually-hidden" type="radio" name="price" id="dim-price-7-paid" value="paid">
+                                <label class="dim-pill" for="dim-price-7-paid">Paid <span class="dim-pill__count" data-region="dim-pill-count">9</span></label>
+                            </div>
+                        </fieldset>
                         <div class="dim-toolbar__actions dim-toolbar__foot" data-region="dim-filters-foot">
                             <a class="btn btn-sm btn-outline-secondary dim-toolbar__footclear" href="https://example.com/course/index.php?categoryid=7" data-region="dim-filters-clear" data-action="dim-clear">Clear filters</a>
                             <button type="button" class="btn btn-sm btn-primary dim-toolbar__footshow dim-live-only" data-action="dim-filters-show" data-dim-template="Show {n}">Show 16</button>
@@ -121,6 +132,8 @@ export const TOOLBAR = `<form class="dim-toolbar" id="dim-vitrine-form-7" method
                         <div role="group" aria-labelledby="dim-organise-7-sort" data-region="dim-organise-group" data-name="sort">
                             <button type="submit" class="dim-menu__item" role="menuitemradio" data-action="dim-organise" name="sort" value="name" aria-checked="true"><i class="fa fa-arrow-down-a-z dim-menu__icon" aria-hidden="true"></i><span class="dim-menu__label">Name</span><i class="fa fa-check dim-menu__tick" aria-hidden="true"></i></button>
                             <button type="submit" class="dim-menu__item" role="menuitemradio" data-action="dim-organise" name="sort" value="recent" aria-checked="false"><i class="fa fa-clock-rotate-left dim-menu__icon" aria-hidden="true"></i><span class="dim-menu__label">Most recent</span><i class="fa fa-check dim-menu__tick" aria-hidden="true"></i></button>
+                            <button type="submit" class="dim-menu__item" role="menuitemradio" data-action="dim-organise" name="sort" value="lowprice" aria-checked="false"><i class="fa fa-arrow-down-1-9 dim-menu__icon" aria-hidden="true"></i><span class="dim-menu__label">Lowest price</span><i class="fa fa-check dim-menu__tick" aria-hidden="true"></i></button>
+                            <button type="submit" class="dim-menu__item" role="menuitemradio" data-action="dim-organise" name="sort" value="highprice" aria-checked="false"><i class="fa fa-arrow-down-9-1 dim-menu__icon" aria-hidden="true"></i><span class="dim-menu__label">Highest price</span><i class="fa fa-check dim-menu__tick" aria-hidden="true"></i></button>
                         </div>
                     </div>
                 </details>
