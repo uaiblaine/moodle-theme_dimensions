@@ -285,6 +285,18 @@ final class accountterms_test extends \advanced_testcase {
             $this->assertNull(accountterms::subscription($entries[$accountid], 'BRL'), $name);
             $this->assertNull($entries[$accountid]['gateways']['stripe'] ?? null, "{$name}: no terms are kept.");
         }
+        // A pair whose rows are both disabled is left out, as core's helper leaves a disabled gateway out.
+        $off = stripefixture::account(['stripe' => ['enabled' => 0, 'config' => $subscription]]);
+        $DB->insert_record('payment_gateways', (object) ['accountid' => $off, 'gateway' => 'stripe',
+            'enabled' => 0, 'config' => $subscription, 'timecreated' => time(), 'timemodified' => time()]);
+        $entry = accountterms::read([$off])[$off];
+        $this->assertArrayNotHasKey('stripe', $entry['gateways'], 'both rows disabled: the gateway is not listed.');
+        // Control: one of the pair enabled lists the gateway, with no terms.
+        $DB->set_field('payment_gateways', 'enabled', 1, ['accountid' => $off, 'gateway' => 'stripe']);
+        $DB->set_field('payment_accounts', 'timemodified', time() + 5, ['id' => $off]);
+        $entry = accountterms::read([$off])[$off];
+        $this->assertArrayHasKey('stripe', $entry['gateways']);
+        $this->assertNull($entry['gateways']['stripe']);
     }
 
     /**
