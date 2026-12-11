@@ -1563,4 +1563,78 @@ final class budget_test extends \advanced_testcase {
             "{$onecontexts} single-row context reads for one unlisted course against {$thirteencontexts} for thirteen."
         );
     }
+
+    /**
+     * A public root with one free guest-access course named "Alpha open" and the given number of paid ones.
+     *
+     * Every paid course holds an enrol_fee instance, so the price path has instances to read in the whole subtree and
+     * none of them on the page of a search for the free course.
+     *
+     * @param int $paid How many paid courses.
+     * @return array [root id, free course id].
+     */
+    private function seed_priced(int $paid): array {
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $this->set_category_state((int) $root->id, \local_unlistedcourses\category_discoverability::STATE_PUBLIC);
+        $free = $generator->create_course(['category' => $root->id, 'fullname' => 'Alpha open']);
+        $this->enable_instance((int) $free->id, 'guest', ['password' => '']);
+        $this->set_course_state((int) $free->id, \local_unlistedcourses\discoverability::STATE_PUBLIC);
+        $fee = enrol_get_plugin('fee');
+        for ($i = 0; $i < $paid; $i++) {
+            $course = $generator->create_course(['category' => $root->id, 'fullname' => "Paid {$i}"]);
+            $fee->add_instance($course, ['cost' => 100 + $i, 'currency' => 'BRL', 'roleid' => 5]);
+            $this->set_course_state((int) $course->id, \local_unlistedcourses\discoverability::STATE_PUBLIC);
+        }
+        return [(int) $root->id, (int) $free->id];
+    }
+
+    /**
+     * The price path costs the same statements for a population of two courses and of two hundred, for a person and a visitor.
+     *
+     * With enrol_fee on and a search for the one free course, "Free" is decided by what the page's statements and the
+     * capped probe read, so the population's size must not show: the page holds one course, the other courses (their
+     * fee instances included) are outside it. The control is that the free card does say "Free" in both populations, so
+     * the probe really ran and found a paid course. The ceiling is the existing one: the price path adds no statement
+     * to a page that reads none of it.
+     *
+     * @param bool $statesort The mode.
+     */
+    #[DataProvider('modes_provider')]
+    public function test_the_price_path_costs_the_same_statements_for_two_courses_and_for_two_hundred(bool $statesort): void {
+        $viewer = $this->prepare();
+        $this->enable_enrol('fee');
+        $this->enable_enrol('guest');
+        set_config('currency', 'BRL', 'enrol_fee');
+        set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
+        [$small, $smallfree] = $this->seed_priced(1);
+        [$large, $largefree] = $this->seed_priced(200);
+
+        $measure = function (int $rootid, int $freeid, bool $anonymous): int {
+            $request = static fn(): criteria => new criteria($rootid, array_filter([
+                'anonymous' => $anonymous,
+                'search' => 'Alpha',
+                'sort' => criteria::SORT_NAME,
+            ]));
+            population::resolve($request());
+            return $this->reads(function () use ($request, $freeid): void {
+                $result = population::resolve($request());
+                $this->assertSame([$freeid], array_keys($result->rows), 'The page holds the free course alone.');
+                $this->assertTrue($result->rows[$freeid]->price['free'] ?? false, 'Control: it says "Free" beside a paid course.');
+            });
+        };
+        foreach ([false, true] as $anonymous) {
+            $this->become($anonymous ? null : $viewer);
+            $smallreads = $measure($small, $smallfree, $anonymous);
+            $largereads = $measure($large, $largefree, $anonymous);
+            $who = $anonymous ? 'visitor' : 'person';
+            $this->record("price path ({$who}, " . ($statesort ? 'state sort on' : 'state sort off') . ')', [
+                'reads at N=2' => $smallreads,
+                'reads at N=201' => $largereads,
+            ]);
+            $this->assertGreaterThan(0, $smallreads, 'A real measurement.');
+            $this->assertSame($smallreads, $largereads, "{$who}: {$smallreads} reads at N=2 against {$largereads} at N=201.");
+            $this->assertLessThanOrEqual($statesort ? self::WARM_CEILING : self::WARM_CEILING_SQL, $largereads);
+        }
+    }
 }

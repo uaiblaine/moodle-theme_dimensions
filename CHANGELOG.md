@@ -5,6 +5,22 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Prices on the showcase's cards** (2026100696; tier 3: SQL, both rows web services). A course sold through
+  enrol_fee or enrol_paypal states its price on its card, in a row of its own above the actions (a right-hand column in
+  the list view), formatted by core's payment helper; with several paid methods in one currency the lowest after
+  "From"; with several currencies, only those in enrol_fee's default currency when a method has it, else the first
+  method's, never converted. The price is stated only while enrolment is the reader's next step: never to somebody
+  enrolled, pending, waitlisted, suspended, ended or locked, to staff who may enter, on an event already held, for a
+  method the reader already holds a row on, or for a window that ended (one that opens later still states it). A
+  course with a free way in (self enrolment and the like, or guest access without a password) says "Free" instead,
+  and only when the page's courses, as the reader may see them and before their own filters, include a priced one:
+  a hidden or non-public paid course never makes "Free" appear, and neither does one whose price this reader would not be
+  shown (an administrator, anybody who may enter it already): a list with no price in sight draws no "Free". An
+  instance without a currency of its own states no price (the plugin's default currency is no longer assumed, as core
+  formats the instance's own). Visitors get the same price, read from the instances of the page's own courses alone. The "More information"
+  dialogue opens its facts with an "Investment" tile and, where the paid method grants a period, ends them with
+  "Access: N days". No new table; the classifier reads one more column of the instances it already read, and a page
+  with a free card and no priced one in sight asks one bounded statement more (50 courses, fail-closed).
 - **Audit round R9 on the tertiary selector's section name and the Guide's BigBlueButton read** (2026100695; tier 2:
   a head hook on every page, a cache contract, no SQL). The section name above a tertiary navigation selector is
   printed only on a page this theme (or a child of it) draws: core runs the hook of every installed theme, so a site on

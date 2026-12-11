@@ -487,14 +487,18 @@ final class classifier {
      *
      * @param int[] $courseids The courses to classify - the population, before any page is cut.
      * @param scope $scope The admitted subtree, carrying the viewer and their enrolments.
+     * @param bool $bycourse Whether the instances statement reads only these courses' instances instead of the whole
+     *   admitted subtree's: for a caller handing a bounded list (a page's rows), where the subtree is not.
      * @return array courseid => ['state' => STATE_*, 'favourite' => bool, 'startsat' => int, 'endsat' => int,
-     *         'prerequisiteid' => int, 'opening' => bool, 'unlocksat' => int], for every id given; the two dates
+     *         'prerequisiteid' => int, 'opening' => bool, 'unlocksat' => int, 'price' => array|null,
+     *         'freeway' => bool], for every id given; the two dates
      *         are the scheduled enrolment's, endsat alone the end of an expired one, 0 for any other state;
      *         prerequisiteid is the course a conditional one waits for, 0 for any other state; opening is false on
      *         any state but none; unlocksat is when a locked course is released, 0 for "after the previous step"
-     *         and for any other state.
+     *         and for any other state; price is {@see price::fact()} and freeway whether a method would take the viewer
+     *         in for nothing, both null and false on every relationship state.
      */
-    public static function classify(array $courseids, scope $scope): array {
+    public static function classify(array $courseids, scope $scope, bool $bycourse = false): array {
         global $CFG, $DB;
 
         $courseids = array_map('intval', $courseids);
@@ -510,17 +514,24 @@ final class classifier {
         $instances = [];
         $capped = false;
         if ($plugins) {
-            [$catsql, $catparams] = $DB->get_in_or_equal($scope->population_categories(), SQL_PARAMS_NAMED, 'cat');
             [$plsql, $plparams] = $DB->get_in_or_equal($plugins, SQL_PARAMS_NAMED, 'pl');
+            if ($bycourse) {
+                [$catsql, $catparams] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED, 'cid');
+                $scopewhere = "e.courseid {$catsql}";
+            } else {
+                [$catsql, $catparams] = $DB->get_in_or_equal($scope->population_categories(), SQL_PARAMS_NAMED, 'cat');
+                $scopewhere = "c.category {$catsql}";
+            }
             /* Rides the courseid foreign key of {enrol} through the category index of {course}. In the
                course's own order of methods, so the conditional instance reported is the first one, as
                the plugin's summary reports it. */
             $rows = $DB->get_records_sql(
                 "SELECT e.id, e.courseid, e.enrol, e.enrolstartdate, e.enrolenddate, e.password,
-                        e.customint1, e.customint3, e.customint4, e.customint5, e.customint6, e.cost, e.currency
+                        e.customint1, e.customint3, e.customint4, e.customint5, e.customint6, e.cost, e.currency,
+                        e.enrolperiod
                    FROM {enrol} e
                    JOIN {course} c ON c.id = e.courseid
-                  WHERE c.category {$catsql} AND e.status = :enabled AND e.enrol {$plsql}
+                  WHERE {$scopewhere} AND e.status = :enabled AND e.enrol {$plsql}
                ORDER BY e.sortorder, e.id",
                 $catparams + $plparams + ['enabled' => ENROL_INSTANCE_ENABLED]
             );
@@ -534,7 +545,7 @@ final class classifier {
 
         // 3. The places taken on every capped instance, one grouped count (enrol_apply's shape, see the class docblock).
         $taken = [];
-        if ($capped) {
+        if ($capped && $canenrol) {
             [$catsql, $catparams] = $DB->get_in_or_equal($scope->population_categories(), SQL_PARAMS_NAMED, 'cap');
             $taken = $DB->get_records_sql_menu(
                 "SELECT ue.enrolid, COUNT(ue.id) AS n
@@ -574,10 +585,8 @@ final class classifier {
         $locked = self::locked_courses($courseids, $scope);
 
         // The site-wide default each paying plugin falls back to when an instance carries no cost of its own.
-        $defaultcosts = [
-            'fee' => (float) get_config('enrol_fee', 'cost'),
-            'paypal' => (float) get_config('enrol_paypal', 'cost'),
-        ];
+        $defaultcosts = price::default_costs();
+        $sitecurrency = price::site_currency();
         $now = time();
         foreach ($courseids as $courseid) {
             $mine = $scope->enrolments[$courseid] ?? null;
@@ -587,6 +596,8 @@ final class classifier {
             $prerequisiteid = 0;
             $opening = false;
             $unlocksat = 0;
+            $fact = null;
+            $freeway = false;
             /* The relationship is decided before the instance loop (see the method's docblock), in
                the plugin's own rank, access::get_enrolment_state(): enrolled, scheduled, pending,
                waitlisted, suspended, expired. */
@@ -625,8 +636,17 @@ final class classifier {
                     if ($canenrol && (int) $instance->enrolstartdate > $now) {
                         $opening = true;
                     }
+                    // A free way in: guest access with no password, or a method of a plugin that does not sell the place.
+                    if (
+                        $offer === self::STATE_FREE
+                        || ($offer === self::STATE_OPEN && !in_array($instance->enrol, price::PLUGINS, true))
+                    ) {
+                        $freeway = true;
+                    }
                     $state = self::better($state, $offer);
                 }
+                // The price is a fact of this branch alone: a viewer with any relationship is stated none (see price).
+                $fact = price::fact($instances[$courseid] ?? [], $mine->instances ?? [], $defaultcosts, $sitecurrency, $now);
                 if ($state !== self::STATE_CONDITIONAL) {
                     $prerequisiteid = 0;
                 }
@@ -641,9 +661,33 @@ final class classifier {
                 'prerequisiteid' => $prerequisiteid,
                 'opening' => $opening,
                 'unlocksat' => $unlocksat,
+                'price' => $fact,
+                'freeway' => $freeway,
             ];
         }
         return $verdicts;
+    }
+
+    /**
+     * The price facts of these courses for the scope's viewer, a visitor's included, or nothing where no plugin sells.
+     *
+     * The page's classification is asked for a logged-in viewer anyway; a visitor's page classifies nothing else, so
+     * it asks this. For a visitor it costs the instances statement alone (no cohorts, no favourites, no places taken).
+     *
+     * @param int[] $courseids The courses: a bounded list (a page's rows), since only their own instances are read.
+     * @param scope $scope The admitted subtree, carrying the viewer.
+     * @return array courseid => ['price' => array|null, 'freeway' => bool] ({@see classify()}); [] while neither
+     *   enrol_fee nor enrol_paypal is enabled.
+     */
+    public static function prices(array $courseids, scope $scope): array {
+        if (!$courseids || !price::enabled()) {
+            return [];
+        }
+        $prices = [];
+        foreach (self::classify($courseids, $scope, true) as $courseid => $verdict) {
+            $prices[(int) $courseid] = ['price' => $verdict['price'], 'freeway' => $verdict['freeway']];
+        }
+        return $prices;
     }
 
     /**
@@ -755,11 +799,7 @@ final class classifier {
 
             case 'fee':
             case 'paypal':
-                $cost = (float) $instance->cost;
-                if ($cost <= 0) {
-                    $cost = (float) ($defaultcosts[$instance->enrol] ?? 0);
-                }
-                return (abs($cost) < 0.01) ? self::STATE_NONE : self::STATE_OPEN;
+                return (price::cost($instance, $defaultcosts) === null) ? self::STATE_NONE : self::STATE_OPEN;
 
             case 'autoenrol':
                 // The plugin's own test is a plain "!customint4": any value other than zero allows new enrolments.

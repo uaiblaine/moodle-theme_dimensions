@@ -1235,7 +1235,14 @@ final class card_markup_test extends \advanced_testcase {
         foreach ($parts->query('//i') as $icon) {
             $this->assertSame('true', $icon->getAttribute('aria-hidden'), 'Every icon is decoration.');
         }
-        $this->assertSame(3, $parts->query('//ul[@aria-label]/li[' . self::has_class('dim-cmodal__fact') . ']')->length);
+        // The example's three fetched facts, with a priced card's amount first and its access period last.
+        $this->assertSame(5, $parts->query('//ul[@aria-label]/li[' . self::has_class('dim-cmodal__fact') . ']')->length);
+        $this->assertSame(
+            1,
+            $parts->query('//ul[@aria-label]/li[1][' . self::has_class('dim-cmodal__fact--pay') . ']')->length,
+            'The amount opens the tiles, in the brand\'s tone.'
+        );
+        $this->assertSame(1, $parts->query('//li[' . self::has_class('dim-cmodal__fact--pay') . ']')->length);
         $this->assertSame(0, $parts->query('//*[@aria-busy]')->length, 'Control: the content is painted, nothing pending.');
         $this->assertSame(
             1,

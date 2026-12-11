@@ -2839,6 +2839,42 @@ body.dim-category {
         padding-top: 4px;
     }
 
+    // The price row, between the state and the actions (the card contract's slot 9a): the amount where the eye goes
+    // before the button, in the strong ink and tabular figures, never broken; "From" before it in the meta line's ink
+    // when another way in costs more; "Free" smaller, in the open state's ink. It takes the actions' place at the foot,
+    // so they close up under it.
+    .dim-card__price {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 6px;
+        margin: auto 0 0;
+        padding-top: 4px;
+        color: var(--dim-card-ink-muted);
+        line-height: 1.2;
+    }
+
+    .dim-card__price + .dim-card__actions {
+        margin-top: 0;
+    }
+
+    .dim-card__pricefrom {
+        font-size: .875rem;
+    }
+
+    .dim-card__amount {
+        color: var(--dimensions-ink-strong, var(--dim-card-ink));
+        font-size: 1.25rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .dim-card__price--free .dim-card__amount {
+        color: var(--dimensions-state-open-ink, var(--dim-card-ink));
+        font-size: 1rem;
+    }
+
     // The buttons are Bootstrap's own variants at btn-sm: the call to action btn-primary or btn-outline-primary,
     // "More information" btn-outline-secondary. Their hover, pressed and disabled states are the theme's --bs-btn-*;
     // the card restyles no button, it only lifts them over the stretched link (above).
@@ -3188,11 +3224,38 @@ body.dim-category {
         padding-top: 0;
     }
 
+    // In list view the price is a column at the right, beside the cluster: "From" over the amount, never cut.
+    .dim-vitrine--list .dim-card__price {
+        flex: none;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0;
+        margin: 0;
+        margin-inline-start: auto;
+        padding-top: 0;
+        text-align: right;
+    }
+
+    .dim-vitrine--list .dim-card__pricefrom {
+        font-size: .75rem;
+    }
+
+    .dim-vitrine--list .dim-card__amount {
+        font-size: 1rem;
+    }
+
     // In list view the progress, route and opening lines take a row of their own under the title and the cluster.
+    // They and the actions come after the price in the flow, so the price stays on the cluster's line when an
+    // opening line is drawn (a scheduled course) instead of wrapping under it.
     .dim-vitrine--list .dim-card__progress,
     .dim-vitrine--list .dim-card__route,
     .dim-vitrine--list .dim-card__opens {
         flex: 1 1 100%;
+        order: 1;
+    }
+
+    .dim-vitrine--list .dim-card__actions {
+        order: 1;
     }
 
     // In list view the crests leave the image entirely and join the right-hand cluster beside
@@ -5994,6 +6057,12 @@ body.dim-category {
         border: 1px solid var(--dim-line);
         border-radius: 10px;
         background: var(--dim-cmodal-tile);
+    }
+
+    // The amount's tile, first among the facts, in the brand's tone.
+    .dim-cmodal__fact--pay {
+        border-color: var(--dim-brand-edge);
+        background: var(--dim-brand-tint);
     }
 
     .dim-cmodal__facticon {

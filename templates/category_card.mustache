@@ -42,7 +42,10 @@
     (the sentence beside the call to action
     that goes there); in the same place, the opening line, only on a card whose
     way in is refused until an enrolment window opens, with that date (plain
-    text, its icon decorative); then the trailing action cluster - the call to action, the "More information"
+    text, its icon decorative); then the price row (hasprice: the amount as core's payment helper formats it,
+    after "From" when another way in costs more, or "Free" in the open state's ink), drawn only while
+    enrolment is the viewer's next step and a column at the right of a row in list view; then the
+    trailing action cluster - the call to action, the "More information"
     link (a signed-in viewer's only: hasdetails), and last the favourite star, so that in
     list view it falls into the cluster's flow beside the button instead of over
     the kind glyph. The star is drawn only for a logged-in viewer and stays
@@ -121,7 +124,9 @@
     (data-kicker), the primary button (data-primary with its icon, and either
     data-primary-url or, for an enrolment that opens later, data-primary-closed
     carrying what a screen reader is told) and the secondary one (data-secondary,
-    data-secondary-url) - then fills it with the content it fetches.
+    data-secondary-url), and on a priced card the dialogue's two facts the page decided: the amount
+    (data-price-label, data-price-value) and the access period (data-access-label, data-access-value) -
+    then fills it with the content it fetches.
 
     Example context (json):
     {
@@ -171,6 +176,8 @@
         "hiddenbadge": {"label": "Hidden from students", "classes": "dim-badge dim-badge--hidden"},
         "ismuted": false,
         "cta": {"label": "Enrol now", "url": "https://example.com/enrol/index.php?id=42", "primary": false},
+        "price": {"amount": "R$ 290,00", "hasfrom": true, "from": "From", "isfree": false},
+        "hasprice": true,
         "showstar": true,
         "favourite": false,
         "starlabel": "Add to favourites: Pre-hospital Care & Rescue",
@@ -183,7 +190,11 @@
             "kicker": "Brigade",
             "haskicker": true,
             "primary": {"label": "Enrol now", "url": "https://example.com/enrol/index.php?id=42", "disabled": false, "note": "", "icon": "fa-arrow-right"},
-            "secondary": {"label": "Course page", "url": "https://example.com/theme/dimensions/landing.php?id=42"}
+            "secondary": {"label": "Course page", "url": "https://example.com/theme/dimensions/landing.php?id=42"},
+            "pricetile": {"label": "Investment", "value": "From R$ 290,00"},
+            "haspricetile": true,
+            "accesstile": {"label": "Access", "value": "365 days"},
+            "hasaccesstile": true
         }
     }
 }}
@@ -245,12 +256,17 @@
         {{#hasopens}}
         <p class="dim-card__opens"><i class="fa fa-calendar-plus" aria-hidden="true"></i> {{openslabel}}</p>
         {{/hasopens}}
+        {{#hasprice}}
+        {{#price}}
+        <p class="dim-card__price{{#isfree}} dim-card__price--free{{/isfree}}" data-region="dim-card-price">{{#hasfrom}}<span class="dim-card__pricefrom">{{from}}</span> {{/hasfrom}}<span class="dim-card__amount">{{amount}}</span></p>
+        {{/price}}
+        {{/hasprice}}
         <div class="dim-card__actions">
             {{#cta}}
             <a class="btn btn-sm dim-card__cta {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-primary{{/primary}}" href="{{url}}" data-region="dim-card-cta">{{label}}</a>
             {{/cta}}
             {{#hasdetails}}
-            <a class="btn btn-sm btn-outline-secondary dim-card__summary" href="{{url}}" data-region="dim-card-more"{{#modal}}{{#haskicker}} data-kicker="{{kicker}}"{{/haskicker}}{{#primary}} data-primary="{{label}}" data-primary-icon="{{icon}}"{{#disabled}} data-primary-closed="{{note}}"{{/disabled}}{{^disabled}} data-primary-url="{{url}}"{{/disabled}}{{/primary}}{{#secondary}} data-secondary="{{label}}" data-secondary-url="{{url}}"{{/secondary}}{{/modal}}>{{detailslabel}}</a>
+            <a class="btn btn-sm btn-outline-secondary dim-card__summary" href="{{url}}" data-region="dim-card-more"{{#modal}}{{#haskicker}} data-kicker="{{kicker}}"{{/haskicker}}{{#primary}} data-primary="{{label}}" data-primary-icon="{{icon}}"{{#disabled}} data-primary-closed="{{note}}"{{/disabled}}{{^disabled}} data-primary-url="{{url}}"{{/disabled}}{{/primary}}{{#secondary}} data-secondary="{{label}}" data-secondary-url="{{url}}"{{/secondary}}{{#haspricetile}}{{#pricetile}} data-price-label="{{label}}" data-price-value="{{value}}"{{/pricetile}}{{/haspricetile}}{{#hasaccesstile}}{{#accesstile}} data-access-label="{{label}}" data-access-value="{{value}}"{{/accesstile}}{{/hasaccesstile}}{{/modal}}>{{detailslabel}}</a>
             {{/hasdetails}}
             {{#showstar}}
             <button type="button" class="dim-card__star dim-js-only" aria-pressed="{{#favourite}}true{{/favourite}}{{^favourite}}false{{/favourite}}" data-action="dim-star" data-courseid="{{id}}" data-star-add="{{starlabeladd}}" data-star-remove="{{starlabelremove}}"><i class="{{#favourite}}fa-solid{{/favourite}}{{^favourite}}fa-regular{{/favourite}} fa-star" aria-hidden="true"></i><span class="visually-hidden" data-region="dim-star-label">{{starlabel}}</span></button>

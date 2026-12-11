@@ -30,6 +30,7 @@ use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\dialogue;
+use theme_dimensions\local\category\price;
 use theme_dimensions\local\landing\badgeurls;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicfiles;
@@ -315,6 +316,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
         // The release line of a course locked in a program, in the opening line's place: a card prints one or the other.
         $releaselabel = $this->release_label($state, $mayenter, $heldonly);
         $cta = ($held && !$mayenter) ? null : $this->cta($state, $url, $mayenter, $hasroute);
+        $shown = $this->price($held, $mayenter, $state);
         $favourite = !$this->anonymous && !empty($this->row->favourite);
         $kindkey = match ($this->values->model) {
             landingfields::MODEL_COURSE => 'landingfield_model_course',
@@ -394,6 +396,8 @@ class category_card implements \core\output\renderable, \core\output\templatable
             ],
             'ismuted' => $muted,
             'cta' => $cta,
+            'price' => $shown === null ? null : price::card($shown),
+            'hasprice' => $shown !== null,
             'hascta' => $cta !== null,
             'showstar' => $this->showstar,
             'favourite' => $favourite,
@@ -411,7 +415,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
                 'label' => self::text('category_state_completed'),
                 'review' => self::text('category_cta_review'),
             ] : null,
-            'modal' => $this->modal($state, $url, $held, $openslabel, $isevent, $cta),
+            'modal' => $this->modal($state, $url, $held, $openslabel, $isevent, $cta, $shown),
         ];
     }
 
@@ -461,9 +465,19 @@ class category_card implements \core\output\renderable, \core\output\templatable
      * @param string $openslabel The card's opening line ({@see opens_label()}), '' where it prints none.
      * @param bool $isevent Whether the course chose the event model.
      * @param array|null $cta The card's call to action ({@see cta()}).
+     * @param array|null $shown What the card states about the price ({@see price()}); a priced card's dialogue opens its facts
+     *   with the amount and ends them with the access period ({@see price::tiles()}).
      * @return array The `modal` keys of the card context.
      */
-    private function modal(?string $state, ?\moodle_url $url, bool $held, string $openslabel, bool $isevent, ?array $cta): array {
+    private function modal(
+        ?string $state,
+        ?\moodle_url $url,
+        bool $held,
+        string $openslabel,
+        bool $isevent,
+        ?array $cta,
+        ?array $shown
+    ): array {
         $primary = $this->modal_primary($state, $url, $held, $openslabel, $cta);
         $secondary = $url === null ? null : [
             'label' => self::text($isevent ? 'category_modal_eventpage' : 'category_modal_coursepage'),
@@ -473,6 +487,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
             $secondary = null;
         }
         $kicker = $this->kicker ?? '';
+        $tiles = $shown === null ? ['price' => null, 'access' => null] : price::tiles($shown);
         return [
             'kicker' => $kicker,
             'haskicker' => $kicker !== '',
@@ -480,7 +495,31 @@ class category_card implements \core\output\renderable, \core\output\templatable
             'hasprimary' => $primary !== null,
             'secondary' => $secondary,
             'hassecondary' => $secondary !== null,
+            'pricetile' => $tiles['price'],
+            'haspricetile' => $tiles['price'] !== null,
+            'accesstile' => $tiles['access'],
+            'hasaccesstile' => $tiles['access'] !== null,
         ];
+    }
+
+    /**
+     * What the card states about the price, or null where it states nothing ({@see price::shown()}, decided by the population).
+     *
+     * Only while enrolment is the viewer's next step: never on an event already held, which enrols nobody, and never for
+     * a viewer who may walk in already ({@see may_enter()}), except through guest access with no password, where the
+     * card says the course is free. The classifier states no price on any relationship state.
+     *
+     * @param bool $held Whether this is an event already held.
+     * @param bool $mayenter Whether this viewer may enter the course without enrolling ({@see may_enter()}).
+     * @param string|null $state The classifier state, null on the anonymous shell.
+     * @return array|null
+     */
+    private function price(bool $held, bool $mayenter, ?string $state): ?array {
+        $shown = $this->row->price ?? null;
+        if (!is_array($shown) || $held || ($mayenter && $state !== classifier::STATE_FREE)) {
+            return null;
+        }
+        return $shown;
     }
 
     /**
@@ -755,10 +794,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
         if ($state === classifier::STATE_ENROLLED || $state === classifier::STATE_FREE) {
             return true;
         }
-        if (empty($this->row->visible) && !has_capability('moodle/course:viewhiddencourses', $context)) {
-            return false;
-        }
-        return is_viewing($context);
+        return price::walks_in(!empty($this->row->visible), $context);
     }
 
     /**

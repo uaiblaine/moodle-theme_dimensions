@@ -246,8 +246,9 @@ const onFocusOut = (event) => {
 /**
  * What the dialogue takes from the card, the page's decision about the course: never asked of the service.
  *
- * The cover, the pill and the title are read from the card's markup; the kicker and the buttons from the
- * attributes the server wrote onto the link from the card's modal keys. The pill's classes are copied, not
+ * The cover, the pill and the title are read from the card's markup; the kicker, the buttons and a priced card's
+ * two facts (the amount and the access period) from the attributes the server wrote onto the link from the card's
+ * modal keys. The pill's classes are copied, not
  * hooked: they are the design system's pair the dialogue's pill wears too.
  *
  * @param {HTMLElement} link The card's link.
@@ -268,6 +269,8 @@ const fromCard = (link) => {
         icon: data.primaryIcon || '',
     } : null;
     const secondary = data.secondary ? {label: data.secondary, url: data.secondaryUrl || ''} : null;
+    const price = data.priceValue ? {label: data.priceLabel || '', value: data.priceValue, icon: 'fa-tag', pay: true} : null;
+    const access = data.accessValue ? {label: data.accessLabel || '', value: data.accessValue, icon: 'fa-calendar-check'} : null;
     return {
         fullname: title ? title.textContent.trim() : '',
         imageurl: cover ? cover.getAttribute('src') : '',
@@ -283,7 +286,21 @@ const fromCard = (link) => {
         hasprimary: primary !== null,
         secondary: secondary,
         hassecondary: secondary !== null,
+        price: price,
+        access: access,
     };
+};
+
+/**
+ * The fact tiles of the answer with the card's own around them: the amount first, the access period last.
+ *
+ * @param {Object} head What the dialogue took from the card.
+ * @param {Object} answer The service's answer.
+ * @return {Object} The facts' keys of the sheet's context.
+ */
+const facts = (head, answer) => {
+    const list = [head.price, ...(answer.facts || []), head.access].filter((fact) => Boolean(fact));
+    return {facts: list, hasfacts: list.length > 0};
 };
 
 /**
@@ -341,7 +358,8 @@ const raise = (scroller, footer) => {
 const fill = async(body, head, request, link) => {
     let context;
     try {
-        context = Object.assign({}, head, await request, {loading: false, failed: false});
+        const answer = await request;
+        context = Object.assign({}, head, answer, facts(head, answer), {loading: false, failed: false});
     } catch (error) {
         context = Object.assign({}, head, {loading: false}, await failure(link));
     }
