@@ -50,11 +50,17 @@ final class tertiarylabel {
     /**
      * The secondary navigation's current item, as plain text.
      *
+     * Only a page this theme (or a child of it) draws: the hook that asks runs whatever theme draws the page, and
+     * another theme's drawers.php shows the selector without scss/tertiarynav.scss to read the property.
+     *
      * @param \moodle_page $page The page being rendered.
-     * @return string|null The item's text, or null when the page draws no secondary navigation or none of its
-     *     items is current.
+     * @return string|null The item's text, or null when another theme draws the page, the page draws no secondary
+     *     navigation or none of its items is current.
      */
     public static function text(\moodle_page $page): ?string {
+        if (!flavourchoice::drawn_by_this_theme($page)) {
+            return null;
+        }
         $layout = $page->theme->layouts[$page->pagelayout]['file'] ?? '';
         if ($layout !== self::LAYOUT || !$page->has_secondary_navigation()) {
             return null;
@@ -65,7 +71,8 @@ final class tertiarylabel {
         }
         // The item as the navigation prints it (filtered and HTML-escaped), back to the text a CSS string shows.
         $text = html_entity_decode(strip_tags($node->get_content()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = trim(preg_replace('/\s+/u', ' ', $text));
+        // The function answers null for a text that is not valid UTF-8, which format_string() lets through: no name then.
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
         return $text === '' ? null : $text;
     }
 
@@ -73,7 +80,9 @@ final class tertiarylabel {
      * A text as a quoted CSS string that nothing in it can close.
      *
      * Letters, digits and spaces are kept; every other character, the quote, the backslash, a line break and the
-     * '<' of a closing style tag among them, is written as a six-digit CSS escape, which needs no terminating space.
+     * '<' of a closing style tag among them, is written as a six-digit CSS escape followed by a space. A CSS parser
+     * takes one white space after an escape as part of it, six digits or not, so the escape's own space is the one
+     * taken and a real space after the character ("Reports / Grades") stays.
      *
      * @param string $text The text, in UTF-8.
      * @return string The text between double quotes.
@@ -81,7 +90,7 @@ final class tertiarylabel {
     public static function css_string(string $text): string {
         $out = '';
         foreach (mb_str_split($text, 1, 'UTF-8') as $char) {
-            $out .= preg_match('/^[\p{L}\p{N} ]$/u', $char) ? $char : sprintf('\\%06x', (int) mb_ord($char, 'UTF-8'));
+            $out .= preg_match('/^[\p{L}\p{N} ]$/u', $char) ? $char : sprintf('\\%06x ', (int) mb_ord($char, 'UTF-8'));
         }
         return '"' . $out . '"';
     }
