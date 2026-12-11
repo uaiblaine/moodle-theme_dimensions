@@ -1637,4 +1637,76 @@ final class budget_test extends \advanced_testcase {
             $this->assertLessThanOrEqual($statesort ? self::WARM_CEILING : self::WARM_CEILING_SQL, $largereads);
         }
     }
+
+    /**
+     * A category of paid courses and courses with a free way in, for the price facet and the price orders.
+     *
+     * @param int $courses How many courses, half of them paid.
+     * @return int The category.
+     */
+    private function seed_price_facet(int $courses): int {
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $fee = enrol_get_plugin('fee');
+        for ($i = 0; $i < $courses; $i++) {
+            $course = $generator->create_course(['category' => $category->id, 'fullname' => "Course {$i}"]);
+            if ($i % 2 === 0) {
+                $fee->add_instance($course, ['cost' => 100 + $i, 'currency' => 'BRL', 'roleid' => 5]);
+            } else {
+                $this->enable_instance((int) $course->id, 'self', ['customint6' => 1]);
+            }
+        }
+        return (int) $category->id;
+    }
+
+    /**
+     * The price facet and the price orders read the same statements for a population of N courses and of many times N.
+     *
+     * Logged in as a plain authenticated user, every course states its price or "Free" and the facet is picked, so
+     * {@see population::price_kinds()} classifies the whole population: whether the viewer may walk in must cost no
+     * read per course. The control is that the offer is drawn and the paid and free counts are the population's.
+     *
+     * @param bool $lowest Whether the order is the lowest price first, else the highest.
+     */
+    #[DataProvider('price_orders_provider')]
+    public function test_the_price_facet_and_the_price_orders_cost_the_same_statements_for_any_population(bool $lowest): void {
+        $viewer = $this->prepare();
+        $this->enable_enrol('fee');
+        $this->enable_enrol('self');
+        set_config('currency', 'BRL', 'enrol_fee');
+        set_config('cost', 0, 'enrol_fee');
+        set_config(population::SETTING_STATESORT, '1', 'theme_dimensions');
+        $small = $this->seed_price_facet(20);
+        $large = $this->seed_price_facet(120);
+        $this->become($viewer);
+
+        $measure = function (int $categoryid, int $courses) use ($lowest): int {
+            $request = static fn(): criteria => new criteria($categoryid, [
+                'sort' => $lowest ? criteria::SORT_LOWPRICE : criteria::SORT_HIGHPRICE,
+                'price' => criteria::PRICE_PAID,
+            ]);
+            population::resolve($request());
+            return $this->reads(function () use ($request, $courses): void {
+                $result = population::resolve($request());
+                $this->assertSame(
+                    [criteria::PRICE_FREE => $courses / 2, criteria::PRICE_PAID => $courses / 2],
+                    $result->prices,
+                    'Control: the facet is offered and counts the whole population.'
+                );
+            });
+        };
+        $smallreads = $measure($small, 20);
+        $largereads = $measure($large, 120);
+        $this->assertGreaterThan(0, $smallreads, 'A real measurement.');
+        $this->assertSame($smallreads, $largereads, "{$smallreads} reads at N=20 against {$largereads} at N=120.");
+    }
+
+    /**
+     * The two price orders.
+     *
+     * @return array
+     */
+    public static function price_orders_provider(): array {
+        return ['lowest price' => [true], 'highest price' => [false]];
+    }
 }

@@ -24,8 +24,8 @@
  */
 
 export {
-    GROUPS, ORDERS, PARAM, buildUrl, catOf, dropCriterion, filterArgs, groupOf, isGrouped, isRoot, narrows, orderOf, organise,
-    organisationOf, pageSizeOf, periodOf, readUrl, rootOnly, syncFold, withPanel,
+    GROUPS, PARAM, buildUrl, catOf, dropCriterion, filterArgs, groupOf, isGrouped, isOrder, isPriceOrder, isRoot,
+    narrows, orderOf, organise, organisationOf, pageSizeOf, periodOf, readUrl, rootOnly, syncFold, withPanel,
 } from './address';
 export {writeUrl} from './history';
 export {focusTarget, mountAreas, mountCalendar, mountLine, tellAnswer} from './mounts';

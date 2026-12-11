@@ -293,7 +293,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
             $state = classifier::STATE_NONE;
         }
         $isevent = $this->values->model === landingfields::MODEL_EVENT;
-        $held = $isevent && (int) $this->course->enddate > 0 && (int) $this->course->enddate < time();
+        $held = landingfields::is_held((int) $this->values->model, (int) $this->course->enddate, time());
         $enrolled = $state === classifier::STATE_ENROLLED;
         $heldonly = !$this->anonymous && $held && !$enrolled;
 
@@ -515,11 +515,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
      * @return array|null
      */
     private function price(bool $held, bool $mayenter, ?string $state): ?array {
-        $shown = $this->row->price ?? null;
-        if (!is_array($shown) || $held || ($mayenter && $state !== classifier::STATE_FREE)) {
-            return null;
-        }
-        return $shown;
+        return price::stated($this->row->price ?? null, $held, $mayenter, $state);
     }
 
     /**
@@ -791,10 +787,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
         if ($this->anonymous) {
             return false;
         }
-        if ($state === classifier::STATE_ENROLLED || $state === classifier::STATE_FREE) {
-            return true;
-        }
-        return price::walks_in(!empty($this->row->visible), $context);
+        return price::may_enter($state, !empty($this->row->visible), $context);
     }
 
     /**

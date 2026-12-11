@@ -293,7 +293,8 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(listbox(page.line).hidden).toBe(false);
         expect(page.field.getAttribute('aria-expanded')).toBe('true');
         expect(listbox(page.line).querySelector('.dim-line__suggesthead')?.textContent).toBe('Start with a filter');
-        expect(options(page.line)).toEqual(['In-person', 'My courses', 'Favourites', 'Today']);
+        // The most narrowing first, five at most: the example's price options lead.
+        expect(options(page.line)).toEqual(['Free', 'Paid', 'In-person', 'My courses', 'Favourites']);
 
         fireEvent.keyDown(page.field, {key: 'Escape'});
         expect(listbox(page.line).hidden).toBe(true);
@@ -396,19 +397,19 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         fireEvent.keyDown(summary, {key: 'ArrowDown'});
         expect(organise.open).toBe(true);
         expect(document.activeElement).toBe(items[0]);
-        expect(items.map((item) => item.tabIndex)).toEqual([0, -1, -1, -1]);
-        // Through both sections, wrapping, and to the ends.
+        expect(items.map((item) => item.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+        // Through both sections (the example's "Sort by" holds the two price orders), wrapping, and to the ends.
         fireEvent.keyDown(items[0], {key: 'ArrowDown'});
         fireEvent.keyDown(items[1], {key: 'ArrowDown'});
         expect(document.activeElement).toBe(items[2]);
-        expect(items.map((item) => item.tabIndex)).toEqual([-1, -1, 0, -1]);
+        expect(items.map((item) => item.tabIndex)).toEqual([-1, -1, 0, -1, -1, -1]);
         fireEvent.keyDown(items[2], {key: 'End'});
-        expect(document.activeElement).toBe(items[3]);
-        fireEvent.keyDown(items[3], {key: 'ArrowDown'});
+        expect(document.activeElement).toBe(items[5]);
+        fireEvent.keyDown(items[5], {key: 'ArrowDown'});
         expect(document.activeElement).toBe(items[0]);
         fireEvent.keyDown(items[0], {key: 'ArrowUp'});
-        expect(document.activeElement).toBe(items[3]);
-        fireEvent.keyDown(items[3], {key: 'Home'});
+        expect(document.activeElement).toBe(items[5]);
+        fireEvent.keyDown(items[5], {key: 'Home'});
         expect(document.activeElement).toBe(items[0]);
         // The control: a key the menu does not move by changes nothing.
         fireEvent.keyDown(items[0], {key: 'a'});

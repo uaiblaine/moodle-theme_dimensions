@@ -81,6 +81,13 @@ final class page_result {
     public array $facets = [];
 
     /**
+     * @var array|null The price facet's counts, criteria::PRICE_FREE and PRICE_PAID => int, each counted with every
+     *   other criterion applied; null where the page offers neither the facet nor the two price orders
+     *   ({@see population::resolve()}: a logged-in, flat page cut in PHP whose population shows a price).
+     */
+    public ?array $prices = null;
+
+    /**
      * @var array The subcategories this viewer may be offered, depth-first, each entry followed by
      *   its own descendants: [['id' => int, 'name' => string, 'depth' => int, 'linkable' => bool], ...].
      *   'depth' is 1 for a direct child of the root and is what the navigation tree indents by; the

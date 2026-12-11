@@ -375,7 +375,7 @@ final class amd_source_test extends \basic_testcase {
         $build = $this->body('buildUrl');
         $this->assertMatchesRegularExpression(
             '~\[PARAM\.query, PARAM\.chip, PARAM\.fav, PARAM\.page, PARAM\.view, PARAM\.sort, PARAM\.group, PARAM\.from, '
-                . 'PARAM\.to, PARAM\.cat\]~',
+                . 'PARAM\.to, PARAM\.cat,\s*PARAM\.price\]~',
             $build,
             'Every parameter the listing owns is cleared before it is written, the tree\'s category included.'
         );
@@ -417,7 +417,7 @@ final class amd_source_test extends \basic_testcase {
         );
         $organisation = $this->body('organisationOf');
         $this->assertStringContainsString(
-            "let sort = SORTS.indexOf(named) > 0 ? named : '';",
+            "let sort = SORTS.indexOf(named) > 0 || PRICE_ORDERS.indexOf(named) >= 0 ? named : '';",
             $organisation,
             'An address naming no organisation, or an unknown one, is not read as the category\'s default.'
         );
@@ -433,6 +433,10 @@ final class amd_source_test extends \basic_testcase {
         $this->assertSame(['name', 'recent'], criteria::ORDERS, 'The client\'s copy of the orders drifted.');
         $this->assertStringContainsString("const SORTS = ['', 'category', 'name', 'recent'];", $this->shared());
         $this->assertSame(['', 'category', 'name', 'recent'], criteria::SORTS, 'The client\'s copy of the vocabulary drifted.');
+        $this->assertStringContainsString("export const PRICE_ORDERS = ['lowprice', 'highprice'];", $this->shared());
+        $this->assertSame(['lowprice', 'highprice'], criteria::PRICE_ORDERS, 'The client\'s copy of the price orders drifted.');
+        $this->assertStringContainsString("const PRICES = ['free', 'paid'];", $this->shared());
+        $this->assertSame(['free', 'paid'], criteria::PRICES, 'The client\'s copy of the price facet drifted.');
         $this->assertMatchesRegularExpression(
             '~const period = periodOf\(params\);\s*state\.datefrom = period\.from;\s*state\.dateto = period\.to;~',
             $read,
@@ -754,7 +758,7 @@ final class amd_source_test extends \basic_testcase {
             'The criterion is written for a flat organisation and for no other.'
         );
         $this->assertMatchesRegularExpression(
-            '~PARAM\.to, PARAM\.cat\]\s*\.forEach\(\(key\) => params\.delete\(key\)\);~',
+            '~PARAM\.to, PARAM\.cat,\s*PARAM\.price\]\.forEach\(\(key\) => params\.delete\(key\)\);~',
             $build,
             'And it is cleared first, like every other parameter the listing owns.'
         );

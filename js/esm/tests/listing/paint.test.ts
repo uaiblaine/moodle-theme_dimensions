@@ -145,6 +145,21 @@ describe('theme_dimensions/listing/paint', () => {
         expect(group.querySelector('label[for="p-cf_3-2"] [data-region="dim-pill-count"]')?.textContent).toBe('4');
     });
 
+    it('paints the price facet as a group of the same shape, after the fields, and hides an option the answer drops', () => {
+        const root = page('<fieldset data-region="dim-vitrine-group" data-name="price">' + pill('price', '0')
+            + pill('price', 'free') + pill('price', 'paid') + '</fieldset>');
+        paintGroups(root, {pricefacets: [{name: 'price', anyid: 'p-price-0', anylabel: 'All', anychecked: false,
+            options: [{...option('paid', 9), checked: true}]}]});
+        const group = root.querySelector('fieldset') as HTMLElement;
+        expect(order(group)).toEqual(['0', 'paid']);
+        expect(group.querySelector<HTMLInputElement>('input[value="paid"]')?.checked).toBe(true);
+        expect(group.querySelector('label[for="p-price-paid"] [data-region="dim-pill-count"]')?.textContent).toBe('9');
+        // Put back from a state: "All" is value 0 for the price as for a field.
+        paintControls(root, stateOf({sort: 'name', price: ''}));
+        expect(group.querySelector<HTMLInputElement>('input[value="0"]')?.checked).toBe(true);
+        expect(group.querySelector<HTMLInputElement>('input[value="paid"]')?.checked).toBe(false);
+    });
+
     it('paints the chips where the server draws them, with the open panel carried, and "Clear all" from the answer', () => {
         window.history.replaceState(null, '', '/course/index.php?categoryid=7&open=9');
         const root = page('<div data-region="dim-line-chips" class="dim-line__chips--rest"><p data-region="dim-vitrine-count" class="visually-hidden"></p>'

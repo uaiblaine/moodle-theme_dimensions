@@ -1150,6 +1150,22 @@ class landingfields {
     }
 
     /**
+     * Whether a course is an event already held: the event model and an end date in the past.
+     *
+     * The one rule of the card's held badge, the price it hides ({@see \theme_dimensions\output\category_card}) and
+     * the courses the showcase's price facet leaves out of both its options
+     * ({@see \theme_dimensions\local\category\population}).
+     *
+     * @param int $model The course's model ({@see MODEL_COURSE}, {@see MODEL_EVENT}, ...), 0 for none.
+     * @param int $enddate The course's end date, 0 for none.
+     * @param int $now The time it is judged against.
+     * @return bool
+     */
+    public static function is_held(int $model, int $enddate, int $now): bool {
+        return $model === self::MODEL_EVENT && $enddate > 0 && $enddate < $now;
+    }
+
+    /**
      * A workload number field's value: a positive number of hours, or null.
      *
      * Read raw through get_value(), because export_value() returns the displaywhenzero text.

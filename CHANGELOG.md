@@ -5,6 +5,23 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A price filter and two price orders on the showcase** (2026100698; tier 3: SQL selection, both rows web services). The
+  Filters panel gains a "Price" group with "Free" and "Paid": "Paid" keeps the courses whose card states a price to the
+  reader, "Free" those whose card says "Free"; a course with neither (a closed one, one the reader is already in or may
+  walk into, an event already held) is in neither. Each option is counted over the courses every other filter leaves,
+  as the custom field groups are, and a picked option shows its chip in the filter line. "Sort by" gains "Lowest price"
+  (free first, then the prices from the lowest, then the courses with no price) and "Highest price" (the prices from the
+  highest, then free, then no price); amounts are compared within one currency only, the currencies by code, ties by
+  name. Both are offered only on an account's flat listing whose courses, as the reader may see them, include one whose
+  price the reader is shown, and only when the page is sorted with the relationship states (the default); elsewhere
+  (the grouped listing, the course index root, a visitor's listing, a site that sells no place) nothing changes, and a
+  price filter or order in an address is ignored rather than refused. The price order is remembered with the rest of a
+  category's state; the price filter, like the search, is not. Works without JavaScript. No new table; the population
+  query reads one more course column, and the model field once only when a course with a price has ended. The facet and
+  the orders are offered only where some course's card states a price (an event already held, whose card hides it, offers
+  nothing, though it still makes the free cards say "Free"); a price order the page does not offer falls to the
+  category's default organisation, not to the name order; the course index root's rows service refuses a price filter
+  as it refuses every other narrowing parameter, the visitor's too.
 - **Prices on the landing page** (2026100697; tier 3: the payment door, what a visitor is shown). An enrol_fee method's
   card states its price in large figures, then notes from core's facts only (never the instance's own description, which core
   keeps to the enrolment methods page): the

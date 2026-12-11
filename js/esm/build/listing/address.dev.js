@@ -27,7 +27,8 @@ const PARAM = {
   cat: "cat",
   fieldprefix: "cf_",
   open: "open",
-  psort: "psort"
+  psort: "psort",
+  price: "price"
 };
 const FOLD_PARAMS = [
   PARAM.query,
@@ -39,7 +40,8 @@ const FOLD_PARAMS = [
   PARAM.sort,
   PARAM.perpage,
   PARAM.open,
-  PARAM.psort
+  PARAM.psort,
+  PARAM.price
 ];
 const SCOPE = ["", "enrolled", "open", "scheduled"];
 const CHIP_PERIOD = "period";
@@ -48,15 +50,19 @@ const GROUPED_SORTS = ["", "category"];
 const SORTS = ["", "category", "name", "recent"];
 const GROUPS = ["category", "none"];
 const ORDERS = ["name", "recent"];
+const PRICE_ORDERS = ["lowprice", "highprice"];
+const PRICES = ["free", "paid"];
+const isOrder = /* @__PURE__ */ __name((value) => ORDERS.indexOf(value) >= 0 || PRICE_ORDERS.indexOf(value) >= 0, "isOrder");
+const isPriceOrder = /* @__PURE__ */ __name((value) => PRICE_ORDERS.indexOf(value) >= 0, "isPriceOrder");
 const ORDER_NAME = "name";
 const organisationOf = /* @__PURE__ */ __name((params, defaultsort) => {
   const group = params.get(PARAM.group) || "";
   const named = params.get(PARAM.sort) || "";
   let psort = params.get(PARAM.psort) === ORDER_NAME ? ORDER_NAME : "";
-  let sort = SORTS.indexOf(named) > 0 ? named : "";
+  let sort = SORTS.indexOf(named) > 0 || PRICE_ORDERS.indexOf(named) >= 0 ? named : "";
   if (GROUPS.indexOf(group) >= 0) {
     let order = psort === ORDER_NAME ? ORDER_NAME : "recent";
-    if (ORDERS.indexOf(named) >= 0) {
+    if (isOrder(named)) {
       order = named;
     }
     sort = group === "none" ? order : "category";
@@ -89,6 +95,7 @@ const rootOnly = /* @__PURE__ */ __name((state) => {
   state.chip = "";
   state.fav = false;
   state.filters = {};
+  state.price = "";
   state.sort = "";
   state.datefrom = "";
   state.dateto = "";
@@ -112,11 +119,27 @@ const chipOf = /* @__PURE__ */ __name((params) => {
   return chip === LEGACY_FAVOURITES ? "" : chip;
 }, "chipOf");
 const favOf = /* @__PURE__ */ __name((params) => params.get(PARAM.fav) === "1" || params.get(PARAM.chip) === LEGACY_FAVOURITES, "favOf");
+const priceOf = /* @__PURE__ */ __name((params, sort) => {
+  const price = params.get(PARAM.price) || "";
+  return isGrouped(sort) || PRICES.indexOf(price) < 0 ? "" : price;
+}, "priceOf");
 const buildUrl = /* @__PURE__ */ __name((state) => {
   const url = new URL(window.location.href);
   const params = url.searchParams;
   Array.from(params.keys()).filter((key) => key.startsWith(PARAM.fieldprefix)).forEach((key) => params.delete(key));
-  [PARAM.query, PARAM.chip, PARAM.fav, PARAM.page, PARAM.view, PARAM.sort, PARAM.group, PARAM.from, PARAM.to, PARAM.cat].forEach((key) => params.delete(key));
+  [
+    PARAM.query,
+    PARAM.chip,
+    PARAM.fav,
+    PARAM.page,
+    PARAM.view,
+    PARAM.sort,
+    PARAM.group,
+    PARAM.from,
+    PARAM.to,
+    PARAM.cat,
+    PARAM.price
+  ].forEach((key) => params.delete(key));
   if (state.query !== "") {
     params.set(PARAM.query, state.query);
   }
@@ -140,6 +163,9 @@ const buildUrl = /* @__PURE__ */ __name((state) => {
   }
   if (state.cat > 0 && !isGrouped(state.sort)) {
     params.set(PARAM.cat, String(state.cat));
+  }
+  if (state.price && !isGrouped(state.sort)) {
+    params.set(PARAM.price, state.price);
   }
   Object.keys(state.filters).forEach((fieldid) => {
     if (state.filters[fieldid]) {
@@ -214,6 +240,7 @@ const readUrl = /* @__PURE__ */ __name((state) => {
   state.datefrom = period.from;
   state.dateto = period.to;
   state.cat = catOf(params, state.sort);
+  state.price = priceOf(params, state.sort);
   state.filters = {};
   params.forEach((value, key) => {
     if (key.startsWith(PARAM.fieldprefix) && Number(value) > 0) {
@@ -229,7 +256,7 @@ const readUrl = /* @__PURE__ */ __name((state) => {
   state.pagesize = pageSizeOf(params);
   rootOnly(state);
 }, "readUrl");
-const narrows = /* @__PURE__ */ __name((state) => state.query !== "" || state.chip !== "" || Boolean(state.fav) || Object.keys(state.filters).length > 0 || state.datefrom !== "" || state.dateto !== "", "narrows");
+const narrows = /* @__PURE__ */ __name((state) => state.query !== "" || state.chip !== "" || Boolean(state.fav) || Boolean(state.price) || Object.keys(state.filters).length > 0 || state.datefrom !== "" || state.dateto !== "", "narrows");
 const filterArgs = /* @__PURE__ */ __name((state) => Object.keys(state.filters).map((fieldid) => ({
   fieldid: Number(fieldid),
   value: Number(state.filters[fieldid])
@@ -241,6 +268,8 @@ const dropCriterion = /* @__PURE__ */ __name((state, param) => {
     state.chip = "";
   } else if (param === PARAM.cat) {
     state.cat = 0;
+  } else if (param === PARAM.price) {
+    state.price = "";
   } else if (param === CHIP_PERIOD) {
     state.datefrom = "";
     state.dateto = "";
@@ -258,6 +287,7 @@ export {
   GROUPS,
   ORDERS,
   PARAM,
+  PRICE_ORDERS,
   SCOPE,
   buildUrl,
   catOf,
@@ -267,6 +297,8 @@ export {
   filterArgs,
   groupOf,
   isGrouped,
+  isOrder,
+  isPriceOrder,
   isRoot,
   narrows,
   orderOf,
@@ -274,6 +306,7 @@ export {
   organise,
   pageSizeOf,
   periodOf,
+  priceOf,
   readUrl,
   rootOnly,
   sortOf,

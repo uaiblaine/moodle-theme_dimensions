@@ -31,6 +31,7 @@ use local_unlistedcourses\category_access;
 use local_unlistedcourses\category_discoverability;
 use local_unlistedcourses\discoverability;
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\landingfields;
 use theme_dimensions\local\styleurl;
 
 /**
@@ -411,8 +412,13 @@ final class population {
         if ($scope->anonymous || !self::state_sort()) {
             $criteria->state = null;
             $criteria->favourites = false;
+            /* The price facet and the two price orders, for the same reason: they read the classified population,
+               which neither of these pages has (a visitor's prices are its page rows' alone). */
+            $criteria->drop_price();
         }
         if ($scope->rootid === 0) {
+            // The root offers a search alone.
+            $criteria->drop_price();
             return self::resolve_root($scope, $criteria);
         }
         $statesort = self::state_sort();
@@ -431,10 +437,43 @@ final class population {
 
         $verdicts = $scope->anonymous ? [] : classifier::classify(array_keys($kept), $scope);
 
+        // The classified population is the whole one unless the request's own statement narrowed it (records()).
+        $whole = $criteria->search === '' && self::date_sql($criteria)[0] === '' && $criteria->cat === 0;
+        /* The price facet and the two price orders: offered on a flat page whose population, as this viewer sees it
+           and before their filters, holds a course whose price they are shown - the fact "Free" needs, asked once
+           for both (has_paid()) - and dropped on the request object everywhere else, as an unoffered cat is. The
+           grouped page never carries them (criteria drops them there), and nothing of it is read while no plugin
+           sells a place. */
+        $haspaid = null;
+        if (!$scope->anonymous && !$criteria->is_grouped() && price::enabled()) {
+            $haspaid = self::has_paid($scope, $verdicts, $whole, $kept, true);
+        }
+        /* The offer is one decision, read by the toolbar (page_result::$prices) and by this request: some course of the
+           population, before the price filter, whose card states a price. has_paid() is only its cheap first half (it
+           also counts a held event, whose card hides its price, which "Free" still needs), so the courses' own cards
+           are asked next, and nothing is offered where none of them states a price. */
+        $kinds = $haspaid === true ? self::price_kinds($scope, $kept, $verdicts) : [];
+        $offered = false;
+        foreach ($kinds as $kind) {
+            $offered = $offered || $kind['kind'] === criteria::PRICE_PAID;
+        }
+        if (!$offered) {
+            $kinds = [];
+            $criteria->drop_price();
+        }
+
         // The facets read one map for the whole population; the filter and the counts derive from it.
         $fields = facets::fields();
         $values = facets::values(array_keys($fields), $scope->population_categories());
         $ids = facets::apply($values, array_keys($kept), $criteria->fields);
+        // The price facet narrows as a field facet does, before the chips are counted; its own group is counted
+        // over the ids before it (price_counts()).
+        $unpriced = $ids;
+        if ($criteria->price !== '') {
+            $ids = array_values(array_filter($ids, static function (int $courseid) use ($kinds, $criteria): bool {
+                return ($kinds[$courseid]['kind'] ?? '') === $criteria->price;
+            }));
+        }
 
         /* The state chip and the favourites are two criteria that combine, and each is counted with
            the other applied, as the facets are: a chip's number is what pressing it would leave under
@@ -476,6 +515,9 @@ final class population {
         }
         $result->counts = $counts;
         $result->facets = facets::groups($fields, $values, $ids, $criteria->fields);
+        if ($offered) {
+            $result->prices = self::price_counts($unpriced, $kinds, $verdicts, $criteria);
+        }
 
         /* The organisation the request asked for. The grouped default sorts the state group
            first and keeps core's own order inside it, because the accordion organises that page
@@ -483,7 +525,7 @@ final class population {
            the state group rather than sorting within it: "A-Z" that put the reader's own courses
            first would not be A-Z. */
         if (!$criteria->is_grouped()) {
-            self::sort_flat($ids, $kept, $criteria);
+            self::sort_flat($ids, $kept, $criteria, $kinds);
         } else if (!$scope->anonymous) {
             // Group by state, keeping core's order inside each group (usort is stable on PHP 8).
             usort($ids, static function (int $a, int $b) use ($verdicts): int {
@@ -543,15 +585,13 @@ final class population {
         if ($scope->anonymous) {
             $result->rows = self::replay_public($result->rows);
         }
-        // The classified population is the whole one unless the request's own statement narrowed it (records()).
-        $whole = $criteria->search === '' && self::date_sql($criteria)[0] === '' && $criteria->cat === 0;
         $pricing = $verdicts;
         if ($scope->anonymous) {
             // A visitor's page is classified for its own rows' prices alone (a bounded list), never the population.
             $pricing = classifier::prices(array_keys($result->rows), $scope);
             $whole = $whole && count($result->rows) === count($kept);
         }
-        self::price_rows($scope, $result->rows, $pricing, $whole, $kept);
+        self::price_rows($scope, $result->rows, $pricing, $whole, $kept, $haspaid);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).
@@ -580,12 +620,23 @@ final class population {
      * about "Á" against "B" on some collations - the same cross-database
      * caveat the search LIKE carries.
      *
+     * The two price orders ({@see criteria::PRICE_ORDERS}) sort by {@see price_key()}.
+     *
      * @param int[] $ids The ids to order, in place.
      * @param \stdClass[] $kept The population rows, keyed by course id.
      * @param criteria $criteria The request.
+     * @param array $kinds What each course's card states about the price ({@see price_kinds()}), for a price order.
      * @return void
      */
-    private static function sort_flat(array &$ids, array $kept, criteria $criteria): void {
+    private static function sort_flat(array &$ids, array $kept, criteria $criteria, array $kinds = []): void {
+        if ($criteria->is_price_order()) {
+            $low = $criteria->sort === criteria::SORT_LOWPRICE;
+            usort($ids, static function (int $a, int $b) use ($kept, $kinds, $low): int {
+                return self::price_key($kinds[$a] ?? null, $kept[$a], $low)
+                    <=> self::price_key($kinds[$b] ?? null, $kept[$b], $low);
+            });
+            return;
+        }
         if ($criteria->sort === criteria::SORT_NAME) {
             usort($ids, static function (int $a, int $b) use ($kept): int {
                 $first = \core_text::strtolower((string) $kept[$a]->fullname);
@@ -1151,7 +1202,7 @@ final class population {
      *
      * @param scope $scope The admitted subtree.
      * @param criteria $criteria The request: its search term, its date range and the tree's own.
-     * @return \stdClass[] courseid => row (id, category, sortorder, visible, fullname, startdate, liststate,
+     * @return \stdClass[] courseid => row (id, category, sortorder, visible, fullname, startdate, enddate, liststate,
      *   ctx columns), in the order the request asked for. The two sort columns are selected whichever
      *   organisation is asked for, so that the PHP-cut page can reorder the population it already holds
      *   without a second statement and the two modes read the same columns.
@@ -1189,7 +1240,7 @@ final class population {
         }
         $ctxselect = context_helper::get_preload_record_columns_sql('ctx');
         return $DB->get_records_sql(
-            "SELECT c.id, c.category, c.sortorder, c.visible, c.fullname, c.startdate,
+            "SELECT c.id, c.category, c.sortorder, c.visible, c.fullname, c.startdate, c.enddate,
                     {$state['column']} AS liststate, {$ctxselect}
                FROM {course} c
                JOIN {context} ctx ON c.id = ctx.instanceid AND ctx.contextlevel = :contextcourse
@@ -1961,8 +2012,8 @@ final class population {
      * Write on each row what its card states about the price: the amount, "Free", or nothing ({@see price::shown()}).
      *
      * "Free" is drawn only when the page's population, as this viewer sees it and before the reader's own filters,
-     * holds a course whose card states a price. The verdicts in hand answer that first; when none of them is paid,
-     * a row would say "Free" and they are not the whole population, {@see paid_elsewhere()} looks further.
+     * holds a course whose card states a price ({@see has_paid()}), asked here unless the request already asked it
+     * for the price facet.
      *
      * @param scope $scope The admitted subtree.
      * @param \stdClass[] $rows The page's rows, keyed by course id; each gains `price`.
@@ -1970,35 +2021,174 @@ final class population {
      * @param bool $whole Whether those courses are the viewer's whole population.
      * @param \stdClass[] $records The classified courses' rows (visible, context columns), keyed by course id: a paid
      *   course counts only where this viewer would be shown its price ({@see shows_price()}).
+     * @param bool|null $haspaid The answer of {@see has_paid()} when the request already holds it, null to ask.
+     * @return void
      */
-    private static function price_rows(scope $scope, array $rows, array $verdicts, bool $whole, array $records): void {
-        $haspaid = false;
-        $free = false;
-        if (price::enabled()) {
-            $looked = 0;
-            foreach ($verdicts as $courseid => $verdict) {
-                if (!price::is_paid($verdict)) {
-                    continue;
-                }
-                // Fail-closed past the sample: the capabilities of a course are read one by one.
-                if (++$looked > price::SAMPLE) {
-                    break;
-                }
-                if (isset($records[$courseid]) && self::shows_price($scope, $records[$courseid])) {
-                    $haspaid = true;
-                    break;
-                }
-            }
+    private static function price_rows(
+        scope $scope,
+        array $rows,
+        array $verdicts,
+        bool $whole,
+        array $records,
+        ?bool $haspaid = null
+    ): void {
+        if ($haspaid === null) {
+            $free = false;
             foreach (array_keys($rows) as $courseid) {
                 $free = $free || !empty($verdicts[(int) $courseid]['freeway']);
             }
-            if (!$haspaid && $free && !$whole) {
-                $haspaid = self::paid_elsewhere($scope, array_keys($verdicts));
-            }
+            // The probe past the classified courses only where a row would say "Free".
+            $haspaid = self::has_paid($scope, $verdicts, $whole, $records, $free);
         }
         foreach ($rows as $courseid => $row) {
             $row->price = price::shown($verdicts[(int) $courseid] ?? null, $haspaid);
         }
+    }
+
+    /**
+     * Whether the viewer's population, as they see it and before their filters, holds a course whose card states a price.
+     *
+     * The one predicate behind "Free" ({@see price::shown()}) and behind the offer of the price facet and the two
+     * price orders ({@see resolve()}). The verdicts in hand answer it first; when none of them is paid and shown and
+     * they are not the whole population, {@see paid_elsewhere()} looks further, if the caller asks it to.
+     *
+     * @param scope $scope The admitted subtree.
+     * @param array $verdicts courseid => the classifier's verdict (price, freeway) for every course already classified.
+     * @param bool $whole Whether those courses are the viewer's whole population.
+     * @param \stdClass[] $records The classified courses' rows (visible, context columns), keyed by course id: a paid
+     *   course counts only where this viewer would be shown its price ({@see shows_price()}).
+     * @param bool $probe Whether to look past the classified courses when they do not answer.
+     * @return bool
+     */
+    private static function has_paid(scope $scope, array $verdicts, bool $whole, array $records, bool $probe): bool {
+        if (!price::enabled()) {
+            return false;
+        }
+        $looked = 0;
+        foreach ($verdicts as $courseid => $verdict) {
+            if (!price::is_paid($verdict)) {
+                continue;
+            }
+            // Fail-closed past the sample: the capabilities of a course are read one by one.
+            if (++$looked > price::SAMPLE) {
+                break;
+            }
+            if (isset($records[$courseid]) && self::shows_price($scope, $records[$courseid])) {
+                return true;
+            }
+        }
+        return $probe && !$whole && self::paid_elsewhere($scope, array_keys($verdicts));
+    }
+
+    /**
+     * Which option of the price facet each course of the population is in, and the amount the price orders sort it by.
+     *
+     * What the course's card states ({@see price::stated()}), the card's own rule: "Paid" where it states a price,
+     * "Free" where it says "Free" (a free way in wins), neither where it states nothing - a viewer already related,
+     * one who may walk in, an event already held. Asked only where the facet is offered, so "Free" is drawn
+     * ({@see price::shown()} with a price in sight). The population is the gated one, so a course the viewer cannot
+     * see is in neither. Whether an event is held needs the model field, read in one statement over the population's
+     * categories ({@see facets::values()}) and only when a course with a price or "Free" has ended.
+     *
+     * @param scope $scope The admitted subtree.
+     * @param \stdClass[] $kept The population rows, keyed by course id (visible, enddate, context columns).
+     * @param array $verdicts courseid => the classifier's verdict, for every course of the population.
+     * @return array courseid => ['kind' => criteria::PRICE_FREE or PRICE_PAID, 'cost' => float, 'currency' => string]
+     *   (0 and '' for "Free"); a course in neither option is absent.
+     */
+    private static function price_kinds(scope $scope, array $kept, array $verdicts): array {
+        $now = time();
+        $shown = [];
+        $ended = false;
+        foreach ($verdicts as $courseid => $verdict) {
+            $fact = price::shown($verdict, true);
+            if ($fact !== null && isset($kept[$courseid])) {
+                $shown[(int) $courseid] = $fact;
+                $end = (int) $kept[$courseid]->enddate;
+                $ended = $ended || ($end > 0 && $end < $now);
+            }
+        }
+        $models = [];
+        $field = $ended ? landingfields::get_field(landingfields::SHORTNAME_MODEL) : null;
+        if ($field !== null) {
+            $fieldid = (int) $field->get('id');
+            $models = facets::values([$fieldid], $scope->population_categories())[$fieldid] ?? [];
+        }
+        $kinds = [];
+        foreach ($shown as $courseid => $fact) {
+            $row = $kept[$courseid];
+            $state = $verdicts[$courseid]['state'] ?? null;
+            $held = landingfields::is_held((int) ($models[$courseid] ?? 0), (int) $row->enddate, $now);
+            $mayenter = price::may_enter($state, !empty($row->visible), self::course_context($row));
+            $stated = price::stated($fact, $held, $mayenter, $state);
+            if ($stated === null) {
+                continue;
+            }
+            $kinds[$courseid] = !empty($stated['free'])
+                ? ['kind' => criteria::PRICE_FREE, 'cost' => 0.0, 'currency' => '']
+                : ['kind' => criteria::PRICE_PAID, 'cost' => (float) $stated['cost'], 'currency' => (string) $stated['currency']];
+        }
+        return $kinds;
+    }
+
+    /**
+     * The price facet's two numbers: each option counted over the courses every other criterion leaves.
+     *
+     * The facets' convention for a group of its own: the custom fields, the state chip and the favourites applied,
+     * the price facet itself not, so "Free" keeps its number while "Paid" is picked.
+     *
+     * @param int[] $ids The post-gate ids with the custom field filters applied, the price facet not.
+     * @param array $kinds {@see price_kinds()}.
+     * @param array $verdicts courseid => the classifier's verdict (state, favourite).
+     * @param criteria $criteria The request.
+     * @return array criteria::PRICE_* => int, in {@see criteria::PRICES}' order.
+     */
+    private static function price_counts(array $ids, array $kinds, array $verdicts, criteria $criteria): array {
+        $counts = array_fill_keys(criteria::PRICES, 0);
+        foreach ($ids as $courseid) {
+            $kind = $kinds[$courseid]['kind'] ?? null;
+            if ($kind === null) {
+                continue;
+            }
+            if ($criteria->state !== null && classifier::chip($verdicts[$courseid]['state']) !== $criteria->state) {
+                continue;
+            }
+            if ($criteria->favourites && empty($verdicts[$courseid]['favourite'])) {
+                continue;
+            }
+            $counts[$kind]++;
+        }
+        return $counts;
+    }
+
+    /**
+     * The key a price order sorts a course by: its band, its currency, its amount, then its name, as the name order.
+     *
+     * "Lowest price": "Free" first, then the prices from the lowest, then the courses with neither. "Highest price":
+     * the prices from the highest, then "Free", then neither. An amount is compared only within its currency, the
+     * currencies by code in both orders, never converted. Ties break by the name order's own key ({@see sort_flat()}).
+     *
+     * @param array|null $kind The course's entry of {@see price_kinds()}, null for neither option.
+     * @param \stdClass $row The course's row (id, fullname).
+     * @param bool $low Whether the order is the lowest price first.
+     * @return array The key, compared element by element.
+     */
+    private static function price_key(?array $kind, \stdClass $row, bool $low): array {
+        if ($kind === null) {
+            $band = 2;
+        } else if ($kind['kind'] === criteria::PRICE_FREE) {
+            $band = $low ? 0 : 1;
+        } else {
+            $band = $low ? 1 : 0;
+        }
+        $cost = (float) ($kind['cost'] ?? 0);
+        return [
+            $band,
+            (string) ($kind['currency'] ?? ''),
+            $low ? $cost : -$cost,
+            \core_text::strtolower((string) $row->fullname),
+            (int) $row->id,
+        ];
     }
 
     /**

@@ -54,6 +54,7 @@ type Chip = {param: string, label: string, url: string, removelabel?: string};
 export type Answer = {
     statusgroup?: {options?: Option[]} | null,
     facets?: Facet[],
+    pricefacets?: Facet[],
     favourites?: {available?: boolean, pressed?: boolean, count?: number | string} | null,
     filtercount?: number | string,
     filtercountlabel?: string,
@@ -247,9 +248,12 @@ export const paintControls = (root: HTMLElement, state: ListingState): void => {
             return;
         }
         const name = fieldset.dataset.name || '';
-        const current = name === PARAM.chip
-            ? state.chip
-            : String(state.filters[name.slice(PARAM.fieldprefix.length)] || 0);
+        let current = String(state.filters[name.slice(PARAM.fieldprefix.length)] || 0);
+        if (name === PARAM.chip) {
+            current = state.chip;
+        } else if (name === PARAM.price) {
+            current = state.price || '0';
+        }
         fieldset.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((input) => {
             input.checked = input.value === current;
         });
@@ -527,7 +531,8 @@ export const paintGroups = (root: HTMLElement, response: Answer): void => {
         paintStatus(groups.get(PARAM.chip + ':scope') || null, groups.get(PARAM.chip + ':more') || null,
             response.statusgroup.options || []);
     }
-    (response.facets || []).forEach((facet) => {
+    // The price facet is one more group of the same shape, after the fields (category_toolbar::price_groups()).
+    (response.facets || []).concat(response.pricefacets || []).forEach((facet) => {
         // A facet's "all" is the any* triple beside its options, put back at their head or the pass hides it.
         const any: Option = {
             id: facet.anyid,

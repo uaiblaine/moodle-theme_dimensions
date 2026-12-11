@@ -1777,12 +1777,13 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
 - **One refusal for every miss.** A nonexistent id, one core hides, one the plugin withholds and one in another
   tenant answer the same exception with the same message: `guard` looks contexts up with `IGNORE_MISSING`, validates
   a course's CATEGORY context (the course's `require_login()` throws for anyone not enrolled, whom the showcase
-  exists for) and refuses `SITEID` explicitly. A `cat`, `chip` or `fav` the page does not offer is DROPPED on the
-  request object (`population::resolve()`), never refused [stage 6, D3].
+  exists for) and refuses `SITEID` explicitly. A `cat`, `chip`, `fav`, `price` or price order the page does not offer
+  is DROPPED on the request object (`population::resolve()`, `criteria::drop_price()`), never refused [stage 6, D3].
 - **The price is one rule, `local\category\price`, computed by the classifier in its no-relationship branch alone**
   (`price::fact()` over the instances statement it already reads, `e.enrolperiod` included), so no relationship state
   is ever stated a price; the card adds `may_enter()` (guest access without a password excepted: it says "Free") and
-  the held event (`category_card::price()`). "Free" needs a priced course in the reader's population as they see it
+  the held event, through `price::stated()` and `price::may_enter()`, which the price facet and the price orders ask
+  too (`category_card::price()`, `population::price_kinds()`; `landingfields::is_held()` is the held event's one rule). "Free" needs a priced course in the reader's population as they see it
   and before their filters: `population::price_rows()` answers it from the verdicts in hand and, on a narrowed page,
   from `paid_elsewhere()`, one statement capped at `price::SAMPLE` through `gate()`, unlisted courses left out
   (fail-closed). A paid course counts for "Free" only where this viewer would be shown its price
@@ -1792,6 +1793,30 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   A held event's price is still counted by `is_paid()` (the card hides it). Nothing of it is read while neither enrol_fee nor enrol_paypal is enabled, which is why the budget
   tests did not move. The price never charges: core re-reads the cost at payment (`docs/paid-showcase/`; the
   `paid_*` gates).
+- **The price facet ("Price": "Free", "Paid") and the two price orders ("Lowest price", "Highest price") are offered by
+  the predicate of "Free" and one more** (`population::has_paid()`, the P1 sample and probe, asked once per request, then
+  a card stating a price; P3 of `docs/paid-showcase/`): on an account's flat page cut in PHP whose population, before the reader's filters, holds a
+  course whose price this reader is shown. Everywhere else - the SQL cut (`statesort` off, no state sort), the grouped
+  organisation (each panel is its own population; `criteria` drops the facet at construction), the root, a visitor's
+  service (which declares `price` so a value is dropped, not refused by core), a site with neither enrol_fee nor
+  enrol_paypal enabled (no statement) - `criteria::drop_price()` takes both off the request object, a price order
+  falling to the category's default organisation, as every other order a page does not offer does (a default is never a
+  price order: `branding::save()` refuses one; the root's is ''). The offer is ONE decision, read by the toolbar
+  (`page_result::$prices` non-null) and by `resolve()` (`$offered`): `has_paid()` is only its cheap first half (it still
+  counts a held event, for "Free"), and the offer needs a course of the population in hand whose card states a price
+  (`price_kinds()` holding a "Paid" kind); a held event alone offers nothing. On a page narrowed by a search the
+  population in hand is the narrowed one. The root's rows services (account and visitor) refuse a `price`, as every
+  other narrowing parameter. `price_kinds()` asks `price::may_enter()` per course: that is a capability read over
+  access data already loaded, no statement per course (`budget_test`'s price facet test pins the reads flat). A course is in "Paid" where its card states a price, in "Free" where it says "Free",
+  in neither otherwise (`price_kinds()`, the card's `price::stated()`); the model field is read only when a shown
+  course has ended. The counts (`page_result::$prices`, `price_counts()`) apply every criterion but the price facet,
+  as a field facet's do; an option at zero is drawn only while picked. The orders sort by `price_key()`: band (free
+  first under "Lowest", after the paid under "Highest", no price last in both), currency code ascending, the amount
+  within it, then the name order's key; never converted. The facet is a filter (badge, chip, `has_filters()`) but is
+  not remembered; a price order is (`remembered::entry()`). The toolbar draws it as `pricefacets`, a group of the
+  `facets` shape after the custom fields, and the rows answer carries the same key; the client keeps `price` in
+  `ListingState` and the address only on a flat page (`priceOf()`), and draws the payload's organisation when the
+  address named a price order the server dropped (`drawnOrganisation()`). The `price_*` gates.
 
 ### Gotchas that still bite
 

@@ -794,6 +794,7 @@ final class get_public_category_rows_test extends \advanced_testcase {
             'a tree criterion' => ['cat' => $root],
             'a panel request' => ['withcategories' => true],
             'a slice' => ['slice' => $root],
+            'the price facet' => ['price' => 'paid'],
         ];
         foreach ($rootonly as $case => $args) {
             $reads = $this->reads_of(['categoryid' => 0, 'query' => 'Curso'] + $args, $errorcode);

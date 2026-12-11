@@ -193,6 +193,14 @@ class get_category_rows extends external_api {
                 VALUE_DEFAULT,
                 ''
             ),
+            // After group, for the same reason.
+            'price' => new external_value(
+                PARAM_ALPHA,
+                'The price facet: free, paid, or empty for both. Dropped, never refused, wherever the listing '
+                    . 'offers no price facet, and so is a value outside the vocabulary.',
+                VALUE_DEFAULT,
+                ''
+            ),
         ]);
     }
 
@@ -212,6 +220,7 @@ class get_category_rows extends external_api {
      * @param bool $withcategories Whether this is a panel's request, answered with the panel's context.
      * @param bool $fav Whether only the reader's favourite courses are kept.
      * @param string $group The grouping, one of criteria::GROUPS, '' when sort names the organisation alone.
+     * @param string $price The price facet, one of criteria::PRICES, '' for both.
      * @return array The page: its numbers, its cards and the option lists of its toolbar.
      * @throws \invalid_parameter_exception On a malformed request.
      * @throws \moodle_exception The one refusal, for every category this viewer may not list.
@@ -229,7 +238,8 @@ class get_category_rows extends external_api {
         int $cat = 0,
         bool $withcategories = false,
         bool $fav = false,
-        string $group = ''
+        string $group = '',
+        string $price = ''
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'categoryid' => $categoryid,
@@ -245,6 +255,7 @@ class get_category_rows extends external_api {
             'withcategories' => $withcategories,
             'fav' => $fav,
             'group' => $group,
+            'price' => $price,
         ]);
 
         /* The cheap checks, before login: a malformed request is malformed for anybody, and
@@ -283,6 +294,7 @@ class get_category_rows extends external_api {
                 || $params['dateto'] !== ''
                 || $params['cat'] !== 0
                 || $params['withcategories']
+                || $params['price'] !== ''
                 || $params['fav'];
             if ($unused) {
                 throw new \invalid_parameter_exception('The root of the course index reads its search alone.');
@@ -331,6 +343,7 @@ class get_category_rows extends external_api {
             'cat' => (int) $params['cat'],
             'withcategories' => (bool) $params['withcategories'],
             'fav' => (bool) $params['fav'],
+            'price' => (string) $params['price'],
         ]);
     }
 
@@ -400,6 +413,20 @@ class get_category_rows extends external_api {
                     ),
                 ]),
                 'One group per allowlisted custom field, in the configured order.'
+            ),
+            'pricefacets' => new external_multiple_structure(
+                new external_single_structure([
+                    'name' => new external_value(PARAM_ALPHA, 'The form name of the group, price.'),
+                    'legend' => new external_value(PARAM_TEXT, 'The group\'s name.'),
+                    'anyid' => new external_value(PARAM_ALPHANUMEXT, 'The element id of the group\'s "all" option.'),
+                    'anylabel' => new external_value(PARAM_TEXT, 'The label of that option.'),
+                    'anychecked' => new external_value(PARAM_BOOL, 'Whether no option of this group is picked.'),
+                    'options' => new external_multiple_structure(
+                        self::option_structure(PARAM_ALPHA, 'the price option'),
+                        'The option pills of this group: free and paid, each where a course is left under it.'
+                    ),
+                ]),
+                'The price facet, after the custom fields: none where the listing does not offer it, else one group.'
             ),
             'accordion' => new external_multiple_structure(
                 new external_single_structure([

@@ -129,6 +129,8 @@ final class rows {
             'datefrom' => (string) ($args['datefrom'] ?? ''),
             'dateto' => (string) ($args['dateto'] ?? ''),
             'cat' => (int) ($args['cat'] ?? 0),
+            // Dropped by the population wherever it is not offered (a visitor's page, the SQL cut, no price in sight).
+            'price' => (string) ($args['price'] ?? ''),
             'withcategories' => (bool) ($args['withcategories'] ?? false),
             'anonymous' => $anonymous,
             /* The reader's own listing on a category they left a state in: every address this
@@ -195,7 +197,8 @@ final class rows {
         if ($group !== '' && !in_array($group, criteria::GROUPS, true)) {
             throw new \invalid_parameter_exception('Unknown group: ' . $group);
         }
-        $vocabulary = $group === '' ? criteria::SORTS : array_merge([''], criteria::ORDERS);
+        // A price order is a known word wherever a flat order is; the population drops it where it is not offered.
+        $vocabulary = array_merge($group === '' ? criteria::SORTS : array_merge([''], criteria::ORDERS), criteria::PRICE_ORDERS);
         if (!in_array($sort, $vocabulary, true)) {
             throw new \invalid_parameter_exception('Unknown sort: ' . $sort);
         }
@@ -270,6 +273,7 @@ final class rows {
                available, and then neither pressed nor counted. */
             'favourites' => self::favourites($toolbar->favourites),
             'facets' => $toolbar->facets,
+            'pricefacets' => $toolbar->pricefacets,
             /* The accordion's entries, so a client that has just narrowed the page can repaint
                what each poster knows before its panel is opened - its number, its pill, whether
                it opens at all, and the shell a panel draws while its rows are on their way -
@@ -386,6 +390,7 @@ final class rows {
             'statusgroup' => ['options' => []],
             'favourites' => self::favourites(null),
             'facets' => [],
+            'pricefacets' => [],
             'accordion' => self::accordion($criteria, $result, true),
             'areas' => category_listing::results($result, $criteria, 0),
         ];
