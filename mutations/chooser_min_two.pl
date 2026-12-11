@@ -1,2 +1,2 @@
 # One application alone becomes a chooser.
-s/count\(\$positions\) < 2 \|\|/count(\$positions) < 1 ||/;
+s/if \(count\(\$applications\) < 2 && count\(\$paid\) < 2\) \{/if (count(\$applications) < 1 && count(\$paid) < 2) {/;
