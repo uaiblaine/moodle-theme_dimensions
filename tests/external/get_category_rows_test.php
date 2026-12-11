@@ -281,6 +281,7 @@ final class get_category_rows_test extends \advanced_testcase {
             'a page size' => ['perpage' => 6],
             'a panel\'s request' => ['withcategories' => true],
             'the favourites' => ['fav' => true],
+            'the price facet' => ['price' => criteria::PRICE_PAID],
         ];
         foreach ($unread as $case => $args) {
             $this->assertSame(

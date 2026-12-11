@@ -322,6 +322,7 @@ class get_public_category_rows extends external_api {
                 || $params['datefrom'] !== ''
                 || $params['dateto'] !== ''
                 || $params['cat'] !== 0
+                || $params['price'] !== ''
                 || $params['withcategories']
                 || $params['slice'] !== 0;
             if ($unused) {

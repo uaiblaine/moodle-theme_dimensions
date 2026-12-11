@@ -294,6 +294,7 @@ class get_category_rows extends external_api {
                 || $params['dateto'] !== ''
                 || $params['cat'] !== 0
                 || $params['withcategories']
+                || $params['price'] !== ''
                 || $params['fav'];
             if ($unused) {
                 throw new \invalid_parameter_exception('The root of the course index reads its search alone.');

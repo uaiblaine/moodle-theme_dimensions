@@ -17,7 +17,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   (the grouped listing, the course index root, a visitor's listing, a site that sells no place) nothing changes, and a
   price filter or order in an address is ignored rather than refused. The price order is remembered with the rest of a
   category's state; the price filter, like the search, is not. Works without JavaScript. No new table; the population
-  query reads one more course column, and the model field once only when a course with a price has ended.
+  query reads one more course column, and the model field once only when a course with a price has ended. The facet and
+  the orders are offered only where some course's card states a price (an event already held, whose card hides it, offers
+  nothing, though it still makes the free cards say "Free"); a price order the page does not offer falls to the
+  category's default organisation, not to the name order; the course index root's rows service refuses a price filter
+  as it refuses every other narrowing parameter, the visitor's too.
 - **Prices on the landing page** (2026100697; tier 3: the payment door, what a visitor is shown). An enrol_fee method's
   card states its price in large figures, then notes from core's facts only (never the instance's own description, which core
   keeps to the enrolment methods page): the

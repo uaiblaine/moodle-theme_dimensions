@@ -1794,13 +1794,20 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   tests did not move. The price never charges: core re-reads the cost at payment (`docs/paid-showcase/`; the
   `paid_*` gates).
 - **The price facet ("Price": "Free", "Paid") and the two price orders ("Lowest price", "Highest price") are offered by
-  the same predicate as "Free"** (`population::has_paid()`, the P1 sample and probe, asked once per request; P3 of
-  `docs/paid-showcase/`): on an account's flat page cut in PHP whose population, before the reader's filters, holds a
+  the predicate of "Free" and one more** (`population::has_paid()`, the P1 sample and probe, asked once per request, then
+  a card stating a price; P3 of `docs/paid-showcase/`): on an account's flat page cut in PHP whose population, before the reader's filters, holds a
   course whose price this reader is shown. Everywhere else - the SQL cut (`statesort` off, no state sort), the grouped
   organisation (each panel is its own population; `criteria` drops the facet at construction), the root, a visitor's
   service (which declares `price` so a value is dropped, not refused by core), a site with neither enrol_fee nor
   enrol_paypal enabled (no statement) - `criteria::drop_price()` takes both off the request object, a price order
-  falling back to the name order. A course is in "Paid" where its card states a price, in "Free" where it says "Free",
+  falling to the category's default organisation, as every other order a page does not offer does (a default is never a
+  price order: `branding::save()` refuses one; the root's is ''). The offer is ONE decision, read by the toolbar
+  (`page_result::$prices` non-null) and by `resolve()` (`$offered`): `has_paid()` is only its cheap first half (it still
+  counts a held event, for "Free"), and the offer needs a course of the population in hand whose card states a price
+  (`price_kinds()` holding a "Paid" kind); a held event alone offers nothing. On a page narrowed by a search the
+  population in hand is the narrowed one. The root's rows services (account and visitor) refuse a `price`, as every
+  other narrowing parameter. `price_kinds()` asks `price::may_enter()` per course: that is a capability read over
+  access data already loaded, no statement per course (`budget_test`'s price facet test pins the reads flat). A course is in "Paid" where its card states a price, in "Free" where it says "Free",
   in neither otherwise (`price_kinds()`, the card's `price::stated()`); the model field is read only when a shown
   course has ended. The counts (`page_result::$prices`, `price_counts()`) apply every criterion but the price facet,
   as a field facet's do; an option at zero is drawn only while picked. The orders sort by `price_key()`: band (free

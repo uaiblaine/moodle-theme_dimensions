@@ -30,6 +30,7 @@ use local_unlistedcourses\category_discoverability;
 use local_unlistedcourses\discoverability;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
@@ -92,7 +93,10 @@ final class category_price_facet_test extends \advanced_testcase {
         set_config('currency', 'BRL', 'enrol_fee');
         set_config('cost', 0, 'enrol_fee');
         set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
-        return (int) self::getDataGenerator()->create_category()->id;
+        $categoryid = (int) self::getDataGenerator()->create_category()->id;
+        // A dropped price order falls to the category's default organisation: name here, so the flat order stays in sight.
+        branding::save($categoryid, (object) ['defaultsort' => criteria::SORT_NAME]);
+        return $categoryid;
     }
 
     /**
@@ -490,7 +494,7 @@ final class category_price_facet_test extends \advanced_testcase {
 
         $root = new criteria(0, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_LOWPRICE]);
         population::resolve($root);
-        $this->assertSame(['', criteria::SORT_NAME], [$root->price, $root->sort]);
+        $this->assertSame(['', ''], [$root->price, $root->sort], 'The root has no default organisation of its own.');
         $this->assertFalse($root->has_filters(), 'So the root names no filter in its links.');
 
         // Control: the category below offers both, and keeps them on the same request.
@@ -594,5 +598,107 @@ final class category_price_facet_test extends \advanced_testcase {
             'Control: the facet is a radio group of the panel.'
         );
         $this->assertSame(criteria::PRICE_PAID, $criteria->price);
+    }
+
+    /**
+     * A price order the page does not offer falls to the category's default organisation, as any other order does, and
+     * never to the name order; a category cannot be given a price order as its default.
+     */
+    public function test_a_dropped_price_order_falls_to_the_categorys_default_organisation(): void {
+        global $DB;
+        $categoryid = $this->site();
+        branding::save($categoryid, (object) ['defaultsort' => criteria::SORT_RECENT]);
+        $this->assertSame(criteria::SORT_RECENT, branding::for_category($categoryid)['defaultsort'], 'The precondition.');
+        $this->free($categoryid, 'Bravo free');
+        $paidid = $this->paid($categoryid, 'Charlie paid', 290, 'BRL', ['visible' => 0]);
+        $this->become(self::getDataGenerator()->create_user());
+        $options = ['sort' => criteria::SORT_LOWPRICE, 'defaultsort' => criteria::default_sort($categoryid)];
+
+        $asked = new criteria($categoryid, $options);
+        population::resolve($asked);
+        $this->assertSame(criteria::SORT_RECENT, $asked->sort, 'No price in sight: the default order, not the name order.');
+
+        // Control: with the paid course in sight the same request keeps its order.
+        $DB->set_field('course', 'visible', 1, ['id' => $paidid]);
+        self::forget();
+        $kept = new criteria($categoryid, $options);
+        population::resolve($kept);
+        $this->assertSame(criteria::SORT_LOWPRICE, $kept->sort);
+
+        // A category cannot be given a price order as its default, so the fall never lands on one.
+        try {
+            branding::save($categoryid, (object) ['defaultsort' => criteria::SORT_LOWPRICE]);
+            $this->fail('A price order was stored as a category default.');
+        } catch (\core\exception\invalid_parameter_exception $e) {
+            $this->assertSame(criteria::SORT_RECENT, branding::for_category($categoryid)['defaultsort']);
+        }
+        $this->assertNotContains(criteria::SORT_LOWPRICE, criteria::SORTS);
+        $this->assertNotContains(criteria::SORT_HIGHPRICE, criteria::SORTS);
+    }
+
+    /**
+     * A price order the reader remembered, read where the page offers none, is the category's default organisation.
+     */
+    public function test_a_remembered_price_order_falls_to_the_default_where_no_price_is_offered(): void {
+        $categoryid = $this->site();
+        branding::save($categoryid, (object) ['defaultsort' => criteria::SORT_RECENT]);
+        $this->free($categoryid, 'Free');
+        $this->become(self::getDataGenerator()->create_user());
+        remembered::record($categoryid, [remembered::KEY_SORT => criteria::SORT_LOWPRICE]);
+        $this->assertSame(criteria::SORT_LOWPRICE, remembered::for_category($categoryid)[remembered::KEY_SORT], 'Precondition.');
+
+        $options = criteria::with_remembered(
+            ['defaultsort' => criteria::default_sort($categoryid)],
+            remembered::for_category($categoryid)
+        );
+        $criteria = new criteria($categoryid, $options);
+        $this->assertSame(criteria::SORT_LOWPRICE, $criteria->sort, 'Read as remembered.');
+        population::resolve($criteria);
+        $this->assertSame(criteria::SORT_RECENT, $criteria->sort);
+    }
+
+    /**
+     * An event already held hides its price, so a population whose only paid course is one offers neither the facet nor
+     * the sorts and a request naming them is answered without; the same event still ahead offers both.
+     */
+    public function test_a_held_event_alone_offers_no_price_facet_or_order(): void {
+        global $DB;
+        $categoryid = $this->site();
+        $this->setAdminUser();
+        course_handler::reset_caches();
+        landingfields::reset_field_cache();
+        landingfields::ensure_fields();
+        landingfields::reset_field_cache();
+        $past = ['startdate' => time() - 3 * DAYSECS, 'enddate' => time() - DAYSECS];
+        $eventid = $this->paid($categoryid, 'Event', 50, 'BRL', $past);
+        course_handler::create()->instance_form_save((object) [
+            'id' => $eventid,
+            'customfield_' . landingfields::SHORTNAME_MODEL => landingfields::MODEL_EVENT,
+        ]);
+        $freeid = $this->free($categoryid, 'Alpha free');
+        $this->become(self::getDataGenerator()->create_user());
+
+        $plain = $this->rows($categoryid);
+        $asked = $this->rows($categoryid, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_HIGHPRICE]);
+        $this->assertSame([], $asked['pricefacets'], 'No card states a price: no facet.');
+        $this->assertSame(self::order($plain), self::order($asked), 'Both dropped, the course list is the plain one.');
+        $this->assertSame([$freeid, $eventid], self::order($asked));
+        $criteria = new criteria($categoryid, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_HIGHPRICE]);
+        $result = population::resolve($criteria);
+        $this->assertNull($result->prices, 'The toolbar reads the same decision.');
+        $this->assertSame(['', ''], [$criteria->price, $criteria->sort]);
+        $this->assertTrue(
+            array_column($asked['cards'], null, 'id')[$freeid]['price']['isfree'] ?? false,
+            'The held event still counts for "Free" (P1): the free card says so.'
+        );
+
+        // Control: the same event, still ahead.
+        $DB->set_field('course', 'enddate', time() + DAYSECS, ['id' => $eventid]);
+        $asked = $this->rows($categoryid, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_HIGHPRICE]);
+        $this->assertSame([criteria::PRICE_FREE => 1, criteria::PRICE_PAID => 1], self::pricecounts($asked));
+        $this->assertSame([$eventid], self::order($asked));
+        $kept = new criteria($categoryid, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_HIGHPRICE]);
+        $this->assertNotNull(population::resolve($kept)->prices);
+        $this->assertSame([criteria::PRICE_PAID, criteria::SORT_HIGHPRICE], [$kept->price, $kept->sort]);
     }
 }

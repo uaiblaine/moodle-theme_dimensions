@@ -162,8 +162,8 @@ final class criteria {
      *
      * Not in {@see SORTS} nor {@see ORDERS}, which are what a category may be given as its default organisation and
      * what every listing offers: a price order is offered only where {@see population::resolve()} finds a price this
-     * viewer is shown, on a flat page cut in PHP, and dropped on the request object (to {@see SORT_NAME}, the order
-     * its ties break by) everywhere else. Mirrored as PRICE_ORDERS in js/esm/src/listing/address.ts.
+     * viewer is shown, on a flat page cut in PHP, and dropped on the request object (to the category's default
+     * organisation, as any order a page does not offer) everywhere else. Mirrored as PRICE_ORDERS in js/esm/src/listing/address.ts.
      */
     public const PRICE_ORDERS = [self::SORT_LOWPRICE, self::SORT_HIGHPRICE];
 
@@ -879,14 +879,15 @@ final class criteria {
 
     /**
      * Take the price facet and a price order off this request: what {@see population::resolve()} does wherever the
-     * page offers neither. The order falls back to the name order, which is what a price order's ties break by.
+     * page offers neither. A price order falls to the category's default organisation, as every other order a page
+     * does not offer does ({@see $defaultsort}, never a price order: {@see __construct()} reads it from {@see SORTS}).
      *
      * @return void
      */
     public function drop_price(): void {
         $this->price = '';
         if ($this->is_price_order()) {
-            $this->sort = self::SORT_NAME;
+            $this->sort = $this->defaultsort;
         }
     }
 

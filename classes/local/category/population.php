@@ -448,10 +448,19 @@ final class population {
         if (!$scope->anonymous && !$criteria->is_grouped() && price::enabled()) {
             $haspaid = self::has_paid($scope, $verdicts, $whole, $kept, true);
         }
-        if ($haspaid !== true) {
+        /* The offer is one decision, read by the toolbar (page_result::$prices) and by this request: some course of the
+           population, before the price filter, whose card states a price. has_paid() is only its cheap first half (it
+           also counts a held event, whose card hides its price, which "Free" still needs), so the courses' own cards
+           are asked next, and nothing is offered where none of them states a price. */
+        $kinds = $haspaid === true ? self::price_kinds($scope, $kept, $verdicts) : [];
+        $offered = false;
+        foreach ($kinds as $kind) {
+            $offered = $offered || $kind['kind'] === criteria::PRICE_PAID;
+        }
+        if (!$offered) {
+            $kinds = [];
             $criteria->drop_price();
         }
-        $kinds = $haspaid === true ? self::price_kinds($scope, $kept, $verdicts) : [];
 
         // The facets read one map for the whole population; the filter and the counts derive from it.
         $fields = facets::fields();
@@ -506,7 +515,7 @@ final class population {
         }
         $result->counts = $counts;
         $result->facets = facets::groups($fields, $values, $ids, $criteria->fields);
-        if ($haspaid === true) {
+        if ($offered) {
             $result->prices = self::price_counts($unpriced, $kinds, $verdicts, $criteria);
         }
 
