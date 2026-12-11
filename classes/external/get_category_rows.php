@@ -196,8 +196,8 @@ class get_category_rows extends external_api {
             // After group, for the same reason.
             'price' => new external_value(
                 PARAM_ALPHA,
-                'The price facet: free, paid, or empty for both. Dropped, never refused, wherever the listing '
-                    . 'offers no price facet, and so is a value outside the vocabulary.',
+                'The price facet: free, paid, subscription, or empty for all. Dropped, never refused, wherever the '
+                    . 'listing offers no price facet or not that option, and so is a value outside the vocabulary.',
                 VALUE_DEFAULT,
                 ''
             ),
@@ -423,7 +423,7 @@ class get_category_rows extends external_api {
                     'anychecked' => new external_value(PARAM_BOOL, 'Whether no option of this group is picked.'),
                     'options' => new external_multiple_structure(
                         self::option_structure(PARAM_ALPHA, 'the price option'),
-                        'The option pills of this group: free and paid, each where a course is left under it.'
+                        'The option pills of this group: free, paid and subscription, each where a course is left under it.'
                     ),
                 ]),
                 'The price facet, after the custom fields: none where the listing does not offer it, else one group.'
@@ -729,6 +729,8 @@ class get_category_rows extends external_api {
                 'hasfrom' => new external_value(PARAM_BOOL, 'Whether another way in costs more, so the amount is a lowest one.'),
                 'from' => new external_value(PARAM_TEXT, 'The word before such an amount, empty otherwise.'),
                 'isfree' => new external_value(PARAM_BOOL, 'Whether the row says the course is free rather than a price.'),
+                'hasperiod' => new external_value(PARAM_BOOL, 'Whether the amount is a subscription\'s, per period.'),
+                'period' => new external_value(PARAM_TEXT, 'The period after a subscription\'s amount, empty otherwise.'),
             ], 'The price row, null where the card states none.', VALUE_REQUIRED, null, NULL_ALLOWED),
             'hasprice' => new external_value(PARAM_BOOL, 'Whether the card draws the price row.'),
             'hascta' => new external_value(PARAM_BOOL, 'Whether there is a call to action.'),

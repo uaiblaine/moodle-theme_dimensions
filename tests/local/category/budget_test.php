@@ -28,12 +28,14 @@ use core_course\customfield\course_handler;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\payment\stripefixture;
 use theme_dimensions\output\category_card;
 use theme_dimensions\output\category_listing;
 
 defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/fixture.php');
+require_once(__DIR__ . '/../payment/stripefixture.php');
 
 /**
  * The statement and cost budgets of the category showcase: zero slopes, ceilings and a cost bound.
@@ -1699,6 +1701,100 @@ final class budget_test extends \advanced_testcase {
         $largereads = $measure($large, 120);
         $this->assertGreaterThan(0, $smallreads, 'A real measurement.');
         $this->assertSame($smallreads, $largereads, "{$smallreads} reads at N=20 against {$largereads} at N=120.");
+    }
+
+    /**
+     * A category of courses sold through three payment accounts: a Stripe subscription alone, the same beside PayPal, and
+     * PayPal alone, one course in three on each.
+     *
+     * @param int $courses How many courses, a multiple of three.
+     * @param int[] $accounts The three accounts, in that order.
+     * @return int The category.
+     */
+    private function seed_subscriptions(int $courses, array $accounts): int {
+        $generator = self::getDataGenerator();
+        $category = $generator->create_category();
+        $fee = enrol_get_plugin('fee');
+        for ($i = 0; $i < $courses; $i++) {
+            $course = $generator->create_course(['category' => $category->id, 'fullname' => "Course {$i}"]);
+            $fee->add_instance($course, ['cost' => 100 + $i, 'currency' => 'BRL', 'roleid' => 5,
+                'customint1' => $accounts[$i % 3]]);
+        }
+        return (int) $category->id;
+    }
+
+    /**
+     * With Stripe enabled the subscription wording, the "Subscription" option and the price orders cost the same
+     * statements for a population of N courses and of many times N: the accounts' terms are read for the accounts in
+     * hand, one stamp statement, never per course.
+     *
+     * The control is that the option is offered and counts the subscription-only third of the population, and that the
+     * page's subscription cards say their period. The cache is warm (the first resolve stored the settled entries), as
+     * on every page after the first.
+     */
+    public function test_the_subscription_option_costs_the_same_statements_for_any_population(): void {
+        if (!\core_component::get_component_directory('paygw_stripe')) {
+            $this->markTestSkipped('paygw_stripe is not installed.');
+        }
+        $viewer = $this->prepare();
+        $this->enable_enrol('fee');
+        set_config('currency', 'BRL', 'enrol_fee');
+        set_config(population::SETTING_STATESORT, '1', 'theme_dimensions');
+        \core\plugininfo\paygw::enable_plugin('paypal', 1);
+        \core\plugininfo\paygw::enable_plugin('stripe', 1);
+        $config = stripefixture::config();
+        $accounts = [
+            stripefixture::account(['stripe' => ['config' => $config]]),
+            stripefixture::account(['stripe' => ['config' => $config], 'paypal' => []]),
+            stripefixture::account(['paypal' => []]),
+        ];
+        array_map(static fn(int $accountid) => stripefixture::settle($accountid), $accounts);
+        $small = $this->seed_subscriptions(21, $accounts);
+        $large = $this->seed_subscriptions(120, $accounts);
+        $this->become($viewer);
+
+        $measure = function (int $categoryid, int $courses): int {
+            $request = static fn(): criteria => new criteria($categoryid, [
+                'sort' => criteria::SORT_LOWPRICE,
+                'price' => criteria::PRICE_SUBSCRIPTION,
+            ]);
+            population::resolve($request());
+            return $this->reads(function () use ($request, $courses): void {
+                $result = population::resolve($request());
+                $this->assertSame(
+                    [criteria::PRICE_FREE => 0, criteria::PRICE_PAID => $courses, criteria::PRICE_SUBSCRIPTION => $courses / 3],
+                    $result->prices,
+                    'Control: the option is offered and counts the subscription-only courses.'
+                );
+                foreach ($result->rows as $row) {
+                    $this->assertNotEmpty($row->price['subscription'], 'Control: every course on the page is a subscription.');
+                }
+            });
+        };
+        $smallreads = $measure($small, 21);
+        $largereads = $measure($large, 120);
+        $this->record('subscription option (Stripe enabled)', ['reads at N=21' => $smallreads, 'reads at N=120' => $largereads]);
+        $this->assertGreaterThan(0, $smallreads, 'A real measurement.');
+        $this->assertSame($smallreads, $largereads, "{$smallreads} reads at N=21 against {$largereads} at N=120.");
+
+        // With Stripe off on the site the accounts are not read at all: the same request costs one statement less.
+        \core\plugininfo\paygw::enable_plugin('stripe', 0);
+        $request = static fn(): criteria => new criteria($large, ['sort' => criteria::SORT_LOWPRICE]);
+        population::resolve($request());
+        $offreads = $this->reads(function () use ($request): void {
+            $this->assertSame(
+                [criteria::PRICE_FREE => 0, criteria::PRICE_PAID => 120],
+                population::resolve($request())->prices,
+                'No subscription offered.'
+            );
+        });
+        \core\plugininfo\paygw::enable_plugin('stripe', 1);
+        population::resolve($request());
+        $onreads = $this->reads(function () use ($request): void {
+            $this->assertSame(40, population::resolve($request())->prices[criteria::PRICE_SUBSCRIPTION] ?? 0, 'Control.');
+        });
+        $this->record('subscription option (Stripe off, then on)', ['reads off' => $offreads, 'reads on' => $onreads]);
+        $this->assertSame($onreads - 1, $offreads, 'Stripe off: no stamp statement.');
     }
 
     /**

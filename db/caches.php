@@ -132,6 +132,17 @@ $definitions = [
         'simplekeys' => true,
         'simpledata' => true,
     ],
+    // The terms of payment accounts (local\payment\accountterms): per account id, whether the account is enabled, its
+    // enabled gateways and paygw_stripe's display terms (type, period, first period free, tax behaviour, discount codes),
+    // read through the adapter local\payment\stripeterms and stamped with the newest timemodified of the account and its
+    // gateway rows. No key, no secret, no person: the same for everybody. Every read checks the stamps of the accounts in
+    // hand in one statement and rebuilds a stale entry, so an edit on any node is seen by every node and nothing is
+    // node-local or left to cron. Nothing is read or stored while paygw_stripe is not enabled.
+    'paymentterms' => [
+        'mode' => \core_cache\store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => false,
+    ],
     // The public calendar's two halves (local\calendar\publiccache::half()): what a visitor is shown, the same for
     // everybody, keyed by the half, its token, the language and the window. A bump of a token makes the entries under
     // the old one unreachable and purges them.

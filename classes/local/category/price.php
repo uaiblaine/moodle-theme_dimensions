@@ -24,6 +24,9 @@
 
 namespace theme_dimensions\local\category;
 
+use theme_dimensions\local\payment\accountterms;
+use theme_dimensions\local\payment\wording;
+
 /**
  * One price fact per course and viewer, from the enrolment instances the classifier already read.
  *
@@ -47,6 +50,10 @@ namespace theme_dimensions\local\category;
  *   of another plugin that would take them now) says "Free" and never its price, the free way winning, and says it only
  *   when the page's population, as this viewer sees it, holds a course whose card states a price
  *   ({@see \theme_dimensions\local\category\population}): a course the viewer cannot see never changes the word.
+ *
+ * - **Per period** ({@see subscriptions()}): the amount's own instance, when its payment account offers, in its
+ *   currency, nothing but a Stripe subscription ({@see accountterms::subscription()}), is followed by the period ("per
+ *   month"). Any other way to pay there lets a buyer pay once, so the amount is then stated plain.
  *
  * The price never drives a charge: core reads the cost again on the server when the payment is made
  * (\enrol_fee\payment\service_provider::get_payable()), so a stale card can mislead and never undercharge.
@@ -118,9 +125,10 @@ final class price {
      * @param array $defaultcosts {@see default_costs()}.
      * @param string $sitecurrency enrol_fee's default currency, '' for none.
      * @param int $now The time the windows are judged against.
-     * @return array|null ['cost' => float, 'currency' => string, 'from' => bool, 'enrolid' => int, 'enrolperiod' => int]:
-     *   the lowest cost in the chosen currency, whether another instance in it costs more, and the instance the amount
-     *   came from with its enrolment period in seconds.
+     * @return array|null ['cost' => float, 'currency' => string, 'from' => bool, 'enrolid' => int, 'enrolperiod' => int,
+     *   'accountid' => int]: the lowest cost in the chosen currency, whether another instance in it costs more, and the
+     *   instance the amount came from with its enrolment period in seconds and its payment account (enrol_fee's
+     *   customint1; 0 for enrol_paypal, which pays outside core's accounts).
      */
     public static function fact(array $instances, array $held, array $defaultcosts, string $sitecurrency, int $now): ?array {
         $paid = [];
@@ -138,7 +146,8 @@ final class price {
                 continue;
             }
             $paid[] = ['cost' => $cost, 'currency' => $currency, 'id' => (int) $instance->id,
-                'enrolperiod' => (int) ($instance->enrolperiod ?? 0)];
+                'enrolperiod' => (int) ($instance->enrolperiod ?? 0),
+                'accountid' => $instance->enrol === 'fee' ? (int) ($instance->customint1 ?? 0) : 0];
         }
         if (!$paid) {
             return null;
@@ -162,7 +171,46 @@ final class price {
             'from' => count($costs) > 1,
             'enrolid' => $lowest['id'],
             'enrolperiod' => $lowest['enrolperiod'],
+            'accountid' => $lowest['accountid'],
         ];
+    }
+
+    /**
+     * The Stripe subscription terms of each priced fact: the one place the card's facts meet the accounts' terms.
+     *
+     * One read of the payment accounts the facts name ({@see accountterms::read()}: one statement, one more for an entry
+     * to rebuild), never one per course, and none at all while paygw_stripe is not enabled or no fact names an account.
+     * The rule per fact is {@see accountterms::subscription()} over the account and currency of the amount's own
+     * instance.
+     *
+     * @param array $facts key => a fact of {@see fact()} or of {@see shown()}; a "Free" one is skipped.
+     * @return array key => terms, for the facts whose amount is a subscription's only.
+     */
+    public static function subscriptions(array $facts): array {
+        $accounts = [];
+        foreach ($facts as $fact) {
+            if (is_array($fact) && empty($fact['free']) && (int) ($fact['accountid'] ?? 0) > 0) {
+                $accounts[] = (int) $fact['accountid'];
+            }
+        }
+        $entries = accountterms::read($accounts);
+        if (!$entries) {
+            return [];
+        }
+        $terms = [];
+        foreach ($facts as $key => $fact) {
+            if (!is_array($fact) || !empty($fact['free'])) {
+                continue;
+            }
+            $subscription = accountterms::subscription(
+                $entries[(int) ($fact['accountid'] ?? 0)] ?? null,
+                (string) ($fact['currency'] ?? '')
+            );
+            if ($subscription !== null) {
+                $terms[$key] = $subscription;
+            }
+        }
+        return $terms;
     }
 
     /**
@@ -276,8 +324,12 @@ final class price {
     /**
      * The card's price keys: the amount as core's payment helper formats it, the "from" word and the free flag.
      *
-     * @param array $shown What {@see shown()} answered.
-     * @return array ['amount' => plain, 'hasfrom' => bool, 'from' => plain, 'isfree' => bool].
+     * The period follows the amount in words of its own ("R$ 49,00 per month"), never a slash a screen reader reads
+     * aloud as a slash; it is drawn as the "From" word is, smaller and in the meta ink.
+     *
+     * @param array $shown What {@see shown()} answered, with 'subscription' => terms where {@see subscriptions()} found it.
+     * @return array ['amount' => plain, 'hasfrom' => bool, 'from' => plain, 'isfree' => bool, 'hasperiod' => bool,
+     *   'period' => plain].
      */
     public static function card(array $shown): array {
         if (!empty($shown['free'])) {
@@ -286,14 +338,30 @@ final class price {
                 'hasfrom' => false,
                 'from' => '',
                 'isfree' => true,
+                'hasperiod' => false,
+                'period' => '',
             ];
         }
+        $period = self::period($shown);
         return [
             'amount' => self::amount($shown),
             'hasfrom' => (bool) $shown['from'],
             'from' => $shown['from'] ? get_string('category_price_from', self::COMPONENT) : '',
             'isfree' => false,
+            'hasperiod' => $period !== null,
+            'period' => (string) $period,
         ];
+    }
+
+    /**
+     * The period a priced fact's amount is per, or null where it is not a subscription's.
+     *
+     * @param array $shown A fact of {@see shown()}, with its 'subscription' terms where it has them.
+     * @return string|null
+     */
+    public static function period(array $shown): ?string {
+        $terms = $shown['subscription'] ?? null;
+        return is_array($terms) ? wording::period($terms) : null;
     }
 
     /**
@@ -312,7 +380,10 @@ final class price {
         return [
             'price' => [
                 'label' => get_string('category_modal_price', self::COMPONENT),
-                'value' => $shown['from'] ? get_string('category_price_fromamount', self::COMPONENT, $amount) : $amount,
+                'value' => wording::amount(
+                    $shown['from'] ? get_string('category_price_fromamount', self::COMPONENT, $amount) : $amount,
+                    self::period($shown)
+                ),
             ],
             'access' => $days < 1 ? null : [
                 'label' => get_string('category_modal_access', self::COMPONENT),

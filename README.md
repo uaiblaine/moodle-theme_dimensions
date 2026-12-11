@@ -69,6 +69,9 @@ in place.
   A course sold through enrol_fee or enrol_paypal states its price while enrolment is the reader's next step (the
   lowest after "From" when its paid methods differ), and a course with a free way in says "Free" when the page also
   holds a priced course the reader can see; the dialogue adds the price and the paid method's access period.
+  Where the course's payment account offers, in its currency, nothing but a paygw_stripe subscription, the amount is
+  followed by its period ("R$ 49.00 per month"), and the Filters panel's *Price* group adds *Subscription* while such a
+  course is in sight (see [paygw_stripe](#optional-plugins)).
   A course the reader waits for in a program (enrol_muprog, as local_unlistedcourses reports it) says when the
   program releases it, counts under *Scheduled*, and leads to the program page instead of the enrolment page, as
   does its enrolment page while nothing else would enrol the reader, and its landing page offers *See program*.
@@ -187,7 +190,10 @@ them adds a surcharge; its button, *Enrol and pay*, opens core's own payment dia
 methods (enrol_fee, enrol_paypal) are one *Choose how to take part* choice, each named with its amount, and
 applications join it. A visitor of a public course sees the same prices with *Log in to enrol*, never a
 payment button. On a phone the bottom bar keeps the amount beside its button when that button leads to a
-payment. Each page gets a short public
+payment. Where paygw_stripe is one of the gateways, the block also says what its configuration means for the
+buyer: the subscription's period after the amount and *Subscribe* on the button when it is the only way to pay,
+the first period free, whether taxes are included, that discount codes are accepted and payment by invoice, each
+named as Stripe's when another gateway is offered beside it. Each page gets a short public
 address that can be dictated over the phone (`https://<site>/p/batepo`) once Moodle's router is
 configured. The theme's *Course landing page* settings can give new courses a page model, a modality and a
 study format to start with; a course that already exists never changes when they do. They also choose how the
@@ -729,6 +735,7 @@ Requirements
 | [tool_imagepicker](https://github.com/uaiblaine/moodle-tool_imagepicker) | A crop dialog in every image field of the theme: the landing page's share picture and badges, and the category editor's background image, card cover and badges. The share picture is cropped to the 1200 x 630 shape of a link preview and stored at that size; the other images are stored at most at the size they are shown at, and their crop dialog offers a choice of aspect ratios with the ideal one for the place recommended (1:1 for a badge, 16:9 for the background image and the card cover, each with a free crop). Core's course image in the course settings is the picker too (2:1 recommended), while the site allows one course image of web image types, as it does by default. Without it, those fields are core's file manager, as before, and the link preview image is still made by the theme (1200 x 630, a JPEG under the 600 KB WhatsApp accepts). The theme asks it by class name and never requires it. |
 | [tool_courserating](https://github.com/marinaglancy/moodle-tool_courserating) | The course ratings on the showcase's cards and in its course dialogue (*Course ratings* above). Without it, or where it rates no course, nothing is drawn or read. The theme asks it by class name and never requires it. |
 | tool_muprog (with tool_certificate for certificates) | The learner's own program page (*My programs* > a program) drawn by the theme: a hero with the items complete and the due date, a side card with the status, dates and next step, and the program's content by set. A manager's view of another person's program, and any program over 60 items, keep tool_muprog's own page. Where tool_certificate issues the program's certificate, the page says so and links the certificate issued to that person for that allocation. The theme asks both by class name and never requires them. |
+| [paygw_stripe](https://moodle.org/plugins/paygw_stripe) | The wording of a Stripe price on the showcase's cards, in the course dialogue and on the landing page: a subscription's period after the amount, the first period free, taxes included or not, discount codes accepted, payment by invoice, and the *Subscription* option of the *Price* filter. The theme reads, from core's payment accounts, the gateway's type, period, first-period-free, tax behaviour and discount-code settings and nothing else of its configuration (never its keys or webhook secrets), keeps them per payment account in the cache `paymentterms`, and reads nothing while paygw_stripe is not installed or not enabled. A setting it does not recognise yields the plain amount. Payment itself stays core's and the gateway's. The theme never requires it. |
 | [mod_jitsi](https://github.com/SergioComeron/moodle-mod_jitsi) | A Jitsi room's opening drawn in the calendar for as long as the room is open, as BigBlueButton's: when the room closes at most 12 hours after it opens, the opening is a bar to its closing in every view; a longer window, or none, stays a point. The Guide view's room popover answers for its rooms too, with the room's opening, closing and the course's contacts, never its tokens. Without it, only BigBlueButton's rooms are read. The theme reads its table only where it exists and never requires it. |
 
 
@@ -808,7 +815,10 @@ services last reported (running or not, a count, a start: a BigBlueButton meetin
 the people who entered a Google Meet session, a quiz's attempts in progress) in the cache `livestatus`, stamped with the
 instant it was read and read again after a minute; no user id or name is in it, and who may see a count is decided on
 every request. To know who entered a Google Meet session it reads the standard log store's `room_entered` rows, and
-nothing when that store is off.
+nothing when that store is off. Where paygw_stripe is enabled, the cache `paymentterms` keeps, per payment account,
+whether the account and its gateways are enabled and Stripe's display settings (type, period, first period free, tax
+behaviour, discount codes), stamped with the times core last saved the account and its gateways and rebuilt when
+they move; no key, secret or person is in it.
 
 The theme also stores seven user preferences: the focus mode reading width, the category view
 (cards or list), how a person left each of their most recent category pages (organisation, view

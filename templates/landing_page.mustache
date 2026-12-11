@@ -667,7 +667,7 @@
                                                     <div class="dimensions-landing__choice">
                                                         <label class="dimensions-landing__choicelabel">
                                                             <input type="radio" class="dimensions-landing__choiceinput dimensions-landing__choiceinput--{{position}}" name="instance" value="{{instanceid}}"{{#checked}} checked{{/checked}}{{#stacked}} aria-describedby="dimensions-landing-choicemore-{{instanceid}}"{{/stacked}}>
-                                                            <span class="dimensions-landing__choicename">{{label}}{{#price}}<span class="dimensions-landing__choiceamount">{{amount}}</span>{{/price}}</span>
+                                                            <span class="dimensions-landing__choicename">{{label}}{{#price}}<span class="dimensions-landing__choiceamount">{{amount}}{{#hasperiod}} {{period}}{{/hasperiod}}</span>{{/price}}</span>
                                                             {{#stacked}}
                                                                 <span class="dimensions-landing__choicetick">{{#pix}} i/checked, core {{/pix}}</span>
                                                             {{/stacked}}
@@ -733,7 +733,7 @@
                                                     data-cost="{{datacost}}"
                                                     data-successurl="{{successurl}}"
                                                     data-description="{{description}}">
-                                                {{#str}} landing_enrolpaybutton, theme_dimensions {{/str}}
+                                                {{#subscribe}}{{#str}} landing_subscribebutton, theme_dimensions {{/str}}{{/subscribe}}{{^subscribe}}{{#str}} landing_enrolpaybutton, theme_dimensions {{/str}}{{/subscribe}}
                                             </button>
                                         </form>
                                         {{/isfee}}
@@ -768,7 +768,7 @@
                                             data-cost="{{datacost}}"
                                             data-successurl="{{successurl}}"
                                             data-description="{{description}}">
-                                        {{#str}} landing_enrolpaybutton, theme_dimensions {{/str}}
+                                        {{#subscribe}}{{#str}} landing_subscribebutton, theme_dimensions {{/str}}{{/subscribe}}{{^subscribe}}{{#str}} landing_enrolpaybutton, theme_dimensions {{/str}}{{/subscribe}}
                                     </button>
                                 </form>
                             {{/isfee}}

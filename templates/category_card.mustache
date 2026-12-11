@@ -43,7 +43,8 @@
     that goes there); in the same place, the opening line, only on a card whose
     way in is refused until an enrolment window opens, with that date (plain
     text, its icon decorative); then the price row (hasprice: the amount as core's payment helper formats it,
-    after "From" when another way in costs more, or "Free" in the open state's ink), drawn only while
+    after "From" when another way in costs more and followed by its period, "per month", when it is a
+    subscription's (hasperiod), or "Free" in the open state's ink), drawn only while
     enrolment is the viewer's next step and a column at the right of a row in list view; then the
     trailing action cluster - the call to action, the "More information"
     link (a signed-in viewer's only: hasdetails), and last the favourite star, so that in
@@ -176,7 +177,8 @@
         "hiddenbadge": {"label": "Hidden from students", "classes": "dim-badge dim-badge--hidden"},
         "ismuted": false,
         "cta": {"label": "Enrol now", "url": "https://example.com/enrol/index.php?id=42", "primary": false},
-        "price": {"amount": "R$ 290,00", "hasfrom": true, "from": "From", "isfree": false},
+        "price": {"amount": "R$ 290,00", "hasfrom": true, "from": "From", "isfree": false, "hasperiod": true,
+            "period": "per month"},
         "hasprice": true,
         "showstar": true,
         "favourite": false,
@@ -258,7 +260,7 @@
         {{/hasopens}}
         {{#hasprice}}
         {{#price}}
-        <p class="dim-card__price{{#isfree}} dim-card__price--free{{/isfree}}" data-region="dim-card-price">{{#hasfrom}}<span class="dim-card__pricefrom">{{from}}</span> {{/hasfrom}}<span class="dim-card__amount">{{amount}}</span></p>
+        <p class="dim-card__price{{#isfree}} dim-card__price--free{{/isfree}}" data-region="dim-card-price">{{#hasfrom}}<span class="dim-card__pricefrom">{{from}}</span> {{/hasfrom}}<span class="dim-card__amount">{{amount}}</span>{{#hasperiod}} <span class="dim-card__priceperiod">{{period}}</span>{{/hasperiod}}</p>
         {{/price}}
         {{/hasprice}}
         <div class="dim-card__actions">
