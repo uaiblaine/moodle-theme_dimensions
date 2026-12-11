@@ -66,6 +66,9 @@ in place.
 - **Cards that answer "can I get in?".** Each card shows the enrolment state for the reader
   (enrolled, open for enrolment, application under review, access from a date, not yet released
   by the reader's program, no enrolment available and more), a favourite star and a "More information" dialogue.
+  A course sold through enrol_fee or enrol_paypal states its price while enrolment is the reader's next step (the
+  lowest after "From" when its paid methods differ), and a course with a free way in says "Free" when the page also
+  holds a priced course the reader can see; the dialogue adds the price and the paid method's access period.
   A course the reader waits for in a program (enrol_muprog, as local_unlistedcourses reports it) says when the
   program releases it, counts under *Scheduled*, and leads to the program page instead of the enrolment page, as
   does its enrolment page while nothing else would enrol the reader, and its landing page offers *See program*.

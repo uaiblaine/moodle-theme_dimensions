@@ -697,6 +697,13 @@ class get_category_rows extends external_api {
                 'url' => new external_value(PARAM_URL, 'Where the button goes.'),
                 'primary' => new external_value(PARAM_BOOL, 'Whether it is the filled button or the outline one.'),
             ], 'The call to action, null where the card draws none.', VALUE_REQUIRED, null, NULL_ALLOWED),
+            'price' => new external_single_structure([
+                'amount' => new external_value(PARAM_TEXT, 'The amount as core formats it, or the word "Free".'),
+                'hasfrom' => new external_value(PARAM_BOOL, 'Whether another way in costs more, so the amount is a lowest one.'),
+                'from' => new external_value(PARAM_TEXT, 'The word before such an amount, empty otherwise.'),
+                'isfree' => new external_value(PARAM_BOOL, 'Whether the row says the course is free rather than a price.'),
+            ], 'The price row, null where the card states none.', VALUE_REQUIRED, null, NULL_ALLOWED),
+            'hasprice' => new external_value(PARAM_BOOL, 'Whether the card draws the price row.'),
             'hascta' => new external_value(PARAM_BOOL, 'Whether there is a call to action.'),
             'showstar' => new external_value(PARAM_BOOL, 'Whether the favourite star is drawn.'),
             'favourite' => new external_value(PARAM_BOOL, 'Whether the course is in this person\'s favourites.'),
@@ -731,6 +738,16 @@ class get_category_rows extends external_api {
                     'url' => new external_value(PARAM_URL, 'The card\'s own link.'),
                 ], 'The secondary button, null where it goes nowhere or repeats the primary.', VALUE_REQUIRED, null, NULL_ALLOWED),
                 'hassecondary' => new external_value(PARAM_BOOL, 'Whether there is a secondary button.'),
+                'pricetile' => new external_single_structure([
+                    'label' => new external_value(PARAM_TEXT, 'The tile\'s label.'),
+                    'value' => new external_value(PARAM_TEXT, 'The tile\'s value.'),
+                ], 'The amount\'s fact tile, on a card stating a price alone; null otherwise.', VALUE_REQUIRED, null, NULL_ALLOWED),
+                'haspricetile' => new external_value(PARAM_BOOL, 'Whether the dialogue opens its facts with the amount.'),
+                'accesstile' => new external_single_structure([
+                    'label' => new external_value(PARAM_TEXT, 'The tile\'s label.'),
+                    'value' => new external_value(PARAM_TEXT, 'The tile\'s value.'),
+                ], 'The access period\'s tile where the method grants one; null otherwise.', VALUE_REQUIRED, null, NULL_ALLOWED),
+                'hasaccesstile' => new external_value(PARAM_BOOL, 'Whether the dialogue states the access period.'),
             ], 'The course dialogue\'s keys the page decides, written onto the card\'s link; its content is fetched.'),
         ], 'One card, the context its own template renders.');
     }

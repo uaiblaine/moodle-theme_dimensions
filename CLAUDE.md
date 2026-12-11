@@ -1764,6 +1764,19 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   a course's CATEGORY context (the course's `require_login()` throws for anyone not enrolled, whom the showcase
   exists for) and refuses `SITEID` explicitly. A `cat`, `chip` or `fav` the page does not offer is DROPPED on the
   request object (`population::resolve()`), never refused [stage 6, D3].
+- **The price is one rule, `local\category\price`, computed by the classifier in its no-relationship branch alone**
+  (`price::fact()` over the instances statement it already reads, `e.enrolperiod` included), so no relationship state
+  is ever stated a price; the card adds `may_enter()` (guest access without a password excepted: it says "Free") and
+  the held event (`category_card::price()`). "Free" needs a priced course in the reader's population as they see it
+  and before their filters: `population::price_rows()` answers it from the verdicts in hand and, on a narrowed page,
+  from `paid_elsewhere()`, one statement capped at `price::SAMPLE` through `gate()`, unlisted courses left out
+  (fail-closed). A paid course counts for "Free" only where this viewer would be shown its price
+  (`population::shows_price()`, the card's own `price::walks_in()` rule, at most `SAMPLE` looked at). A visitor's
+  prices come from `classifier::prices()` over the page's rows alone, whose instances statement is keyed by course id
+  (`classify(..., $bycourse)`), never the subtree's; an instance's currency is its own and never the plugin's default.
+  A held event's price is still counted by `is_paid()` (the card hides it). Nothing of it is read while neither enrol_fee nor enrol_paypal is enabled, which is why the budget
+  tests did not move. The price never charges: core re-reads the cost at payment (`docs/paid-showcase/`; the
+  `paid_*` gates).
 
 ### Gotchas that still bite
 

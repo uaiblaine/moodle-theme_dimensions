@@ -543,6 +543,15 @@ final class population {
         if ($scope->anonymous) {
             $result->rows = self::replay_public($result->rows);
         }
+        // The classified population is the whole one unless the request's own statement narrowed it (records()).
+        $whole = $criteria->search === '' && self::date_sql($criteria)[0] === '' && $criteria->cat === 0;
+        $pricing = $verdicts;
+        if ($scope->anonymous) {
+            // A visitor's page is classified for its own rows' prices alone (a bounded list), never the population.
+            $pricing = classifier::prices(array_keys($result->rows), $scope);
+            $whole = $whole && count($result->rows) === count($kept);
+        }
+        self::price_rows($scope, $result->rows, $pricing, $whole, $kept);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).
@@ -1949,6 +1958,137 @@ final class population {
     }
 
     /**
+     * Write on each row what its card states about the price: the amount, "Free", or nothing ({@see price::shown()}).
+     *
+     * "Free" is drawn only when the page's population, as this viewer sees it and before the reader's own filters,
+     * holds a course whose card states a price. The verdicts in hand answer that first; when none of them is paid,
+     * a row would say "Free" and they are not the whole population, {@see paid_elsewhere()} looks further.
+     *
+     * @param scope $scope The admitted subtree.
+     * @param \stdClass[] $rows The page's rows, keyed by course id; each gains `price`.
+     * @param array $verdicts courseid => the classifier's verdict (price, freeway) for every course already classified.
+     * @param bool $whole Whether those courses are the viewer's whole population.
+     * @param \stdClass[] $records The classified courses' rows (visible, context columns), keyed by course id: a paid
+     *   course counts only where this viewer would be shown its price ({@see shows_price()}).
+     */
+    private static function price_rows(scope $scope, array $rows, array $verdicts, bool $whole, array $records): void {
+        $haspaid = false;
+        $free = false;
+        if (price::enabled()) {
+            $looked = 0;
+            foreach ($verdicts as $courseid => $verdict) {
+                if (!price::is_paid($verdict)) {
+                    continue;
+                }
+                // Fail-closed past the sample: the capabilities of a course are read one by one.
+                if (++$looked > price::SAMPLE) {
+                    break;
+                }
+                if (isset($records[$courseid]) && self::shows_price($scope, $records[$courseid])) {
+                    $haspaid = true;
+                    break;
+                }
+            }
+            foreach (array_keys($rows) as $courseid) {
+                $free = $free || !empty($verdicts[(int) $courseid]['freeway']);
+            }
+            if (!$haspaid && $free && !$whole) {
+                $haspaid = self::paid_elsewhere($scope, array_keys($verdicts));
+            }
+        }
+        foreach ($rows as $courseid => $row) {
+            $row->price = price::shown($verdicts[(int) $courseid] ?? null, $haspaid);
+        }
+    }
+
+    /**
+     * Whether a course of the viewer's population outside those already classified states a price to them.
+     *
+     * One statement over the population's categories for the courses with an enabled method of a plugin that sells a
+     * place and a window not ended, in core's order and capped at {@see price::SAMPLE}; for a logged-in viewer the
+     * rows go through {@see gate()}, and an unlisted course is left out rather than probed; then the classifier
+     * decides. Fail-closed: a paid course past the cap, or unlisted, leaves "Free" undrawn - a course the viewer
+     * cannot see never draws it.
+     *
+     * @param scope $scope The admitted subtree.
+     * @param int[] $examined The courses already classified, left out.
+     * @return bool
+     */
+    private static function paid_elsewhere(scope $scope, array $examined): bool {
+        global $CFG, $DB;
+
+        $categories = $scope->population_categories();
+        $enabled = array_filter(explode(',', (string) ($CFG->enrol_plugins_enabled ?? '')));
+        $plugins = array_values(array_intersect(price::PLUGINS, $enabled));
+        if (!$categories || !$plugins) {
+            return false;
+        }
+        [$insql, $params] = $DB->get_in_or_equal($categories, SQL_PARAMS_NAMED, 'pcat');
+        [$plsql, $plparams] = $DB->get_in_or_equal($plugins, SQL_PARAMS_NAMED, 'ppl');
+        $params += $plparams + [
+            'psiteid' => SITEID,
+            'penabled' => ENROL_INSTANCE_ENABLED,
+            'pnow' => time(),
+            'pcontext' => CONTEXT_COURSE,
+        ];
+        $state = discoverability::state_sql('c');
+        $where = "c.category {$insql} AND c.id <> :psiteid";
+        // A visitor's candidates are records()' own: visible and public. gate() passes a visitor's rows through.
+        $visitor = $scope->anonymous;
+        if ($visitor) {
+            $where .= " AND c.visible = 1 AND {$state['column']} = :pstate";
+            $params['pstate'] = discoverability::STATE_PUBLIC;
+        } else {
+            $where .= " AND {$state['column']} <> :pstate";
+            $params['pstate'] = discoverability::STATE_UNLISTED;
+        }
+        if ($examined) {
+            [$exsql, $exparams] = $DB->get_in_or_equal(array_map('intval', $examined), SQL_PARAMS_NAMED, 'pex', false);
+            $where .= " AND c.id {$exsql}";
+            $params += $exparams;
+        }
+        $ctxselect = context_helper::get_preload_record_columns_sql('ctx');
+        $rows = $DB->get_records_sql(
+            "SELECT c.id, c.category, c.sortorder, c.visible, {$state['column']} AS liststate, {$ctxselect}
+               FROM {course} c
+               JOIN {context} ctx ON c.id = ctx.instanceid AND ctx.contextlevel = :pcontext
+                    {$state['join']}
+              WHERE {$where}
+                    AND EXISTS (
+                        SELECT 1
+                          FROM {enrol} e
+                         WHERE e.courseid = c.id AND e.status = :penabled AND e.enrol {$plsql}
+                               AND (e.enrolenddate = 0 OR e.enrolenddate >= :pnow)
+                    )
+           ORDER BY c.sortorder, c.id",
+            $params,
+            0,
+            price::SAMPLE
+        );
+        $rows = self::gate($scope, $rows);
+        foreach (classifier::classify(array_keys($rows), $scope) as $courseid => $verdict) {
+            if (price::is_paid($verdict) && self::shows_price($scope, $rows[$courseid])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether this viewer would be shown the price of a course whose verdict is paid: not when they may walk in already.
+     *
+     * The card hides the price from such a viewer ({@see \theme_dimensions\output\category_card}), by the same rule
+     * ({@see price::walks_in()}); a visitor never walks in.
+     *
+     * @param scope $scope The admitted subtree.
+     * @param \stdClass $row The course's row (visible and the context columns).
+     * @return bool
+     */
+    private static function shows_price(scope $scope, \stdClass $row): bool {
+        return $scope->anonymous || !price::walks_in(!empty($row->visible), self::course_context($row));
+    }
+
+    /**
      * Run the plugin's own anonymous predicate over a page of rows the statement already admitted.
      *
      * Belt and braces, bounded by the page: {@see access::filter_courses_public()}
@@ -2139,6 +2279,7 @@ final class population {
 
         if ($scope->anonymous) {
             $rows = self::replay_public($rows);
+            $verdicts = classifier::prices(array_keys($rows), $scope);
         } else {
             $verdicts = classifier::classify(array_keys($rows), $scope);
             foreach ($rows as $courseid => $row) {
@@ -2154,6 +2295,9 @@ final class population {
         foreach ($rows as $courseid => $row) {
             $result->rows[(int) $courseid] = $row;
         }
+        // The slice is the whole population only on an unfiltered, unpartitioned first and last page.
+        $whole = !$criteria->has_filters() && !self::partitions($criteria) && $result->page === 0 && !$result->hasmore;
+        self::price_rows($scope, $result->rows, $verdicts, $whole, $rows);
 
         $fields = facets::fields();
         if ($fields) {

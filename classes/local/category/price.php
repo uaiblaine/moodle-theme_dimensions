@@ -1,0 +1,295 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Theme Dimensions - The price a showcase card states for one course and viewer
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local\category;
+
+/**
+ * One price fact per course and viewer, from the enrolment instances the classifier already read.
+ *
+ * The rule, the one place it is written:
+ *
+ * - **The paid ways in** of a course for a viewer are its enabled enrol_fee and enrol_paypal instances whose cost, the
+ *   instance's own or else the plugin's default ({@see cost()}), is above zero, whose own currency is a three-letter
+ *   code, whose enrolment window has not ended (a window that opens later still counts: the card states the price
+ *   and, as before, no main action), and on which the viewer holds no {user_enrolments} row of any status. That is
+ *   what the landing page's {@see \theme_dimensions\local\landing\resolver} asks of the same two plugins
+ *   (payable_cost()), with the window's start left out.
+ * - **One amount** ({@see fact()}): the instances in one currency only, never converted - enrol_fee's default
+ *   currency when any instance is in it, else the currency of the first instance in the course's own order of
+ *   methods - and the lowest cost among them, flagged "from" when their costs differ.
+ * - **Only while enrolment is the viewer's next step**: the classifier computes it in its no-relationship branch
+ *   alone, so an enrolled, scheduled, pending, waitlisted, locked, suspended or ended viewer is stated no price; the
+ *   card adds the viewer who may walk in without enrolling and the event already held
+ *   ({@see \theme_dimensions\output\category_card}).
+ * - **Free** ({@see shown()}): a course with a free way in for the viewer (guest access with no password, or a method
+ *   of another plugin that would take them now) says "Free" and never its price, the free way winning, and says it only
+ *   when the page's population, as this viewer sees it, holds a course whose card states a price
+ *   ({@see \theme_dimensions\local\category\population}): a course the viewer cannot see never changes the word.
+ *
+ * The price never drives a charge: core reads the cost again on the server when the payment is made
+ * (\enrol_fee\payment\service_provider::get_payable()), so a stale card can mislead and never undercharge.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+final class price {
+    /** @var string The component of the strings. */
+    private const COMPONENT = 'theme_dimensions';
+
+    /** @var string[] The enrol plugins that sell a place. */
+    public const PLUGINS = ['fee', 'paypal'];
+
+    /**
+     * @var int The most courses of a category with a paid method {@see population} looks at, outside what it has
+     *   already classified, to decide whether "Free" is drawn. Fail-closed: past it the word is not drawn.
+     */
+    public const SAMPLE = 50;
+
+    /** @var float The smallest cost that is a price: what enrol_fee and the resolver read as no cost. */
+    private const MIN_COST = 0.01;
+
+    /**
+     * Whether a site-enabled plugin sells a place: when none does, no price is read anywhere.
+     *
+     * @return bool
+     */
+    public static function enabled(): bool {
+        global $CFG;
+        $enabled = array_filter(explode(',', (string) ($CFG->enrol_plugins_enabled ?? '')));
+        return (bool) array_intersect(self::PLUGINS, $enabled);
+    }
+
+    /**
+     * The site-wide default cost of each paying plugin, which an instance with no cost of its own falls back to.
+     *
+     * @return array plugin name => float.
+     */
+    public static function default_costs(): array {
+        return [
+            'fee' => (float) get_config('enrol_fee', 'cost'),
+            'paypal' => (float) get_config('enrol_paypal', 'cost'),
+        ];
+    }
+
+    /**
+     * What one fee or paypal instance costs: its own cost, else its plugin's default, as both plugins' pages read it.
+     *
+     * @param \stdClass $instance The {enrol} row (enrol, cost).
+     * @param array $defaultcosts {@see default_costs()}.
+     * @return float|null The cost, null where it is no price (below a cent either way, as both plugins' pages read it).
+     */
+    public static function cost(\stdClass $instance, array $defaultcosts): ?float {
+        $cost = (float) $instance->cost;
+        if ($cost <= 0) {
+            $cost = (float) ($defaultcosts[$instance->enrol] ?? 0);
+        }
+        return (abs($cost) < self::MIN_COST) ? null : $cost;
+    }
+
+    /**
+     * The price fact of one course for one viewer, or null where it has no paid way in for them.
+     *
+     * @param \stdClass[] $instances The course's enabled instances of the site-enabled plugins, in its own order of
+     *   methods (enrol, id, cost, currency, enrolenddate, enrolperiod); instances of other plugins are skipped.
+     * @param array $held The instance ids the viewer holds a row on, as keys.
+     * @param array $defaultcosts {@see default_costs()}.
+     * @param string $sitecurrency enrol_fee's default currency, '' for none.
+     * @param int $now The time the windows are judged against.
+     * @return array|null ['cost' => float, 'currency' => string, 'from' => bool, 'enrolid' => int, 'enrolperiod' => int]:
+     *   the lowest cost in the chosen currency, whether another instance in it costs more, and the instance the amount
+     *   came from with its enrolment period in seconds.
+     */
+    public static function fact(array $instances, array $held, array $defaultcosts, string $sitecurrency, int $now): ?array {
+        $paid = [];
+        foreach ($instances as $instance) {
+            if (!in_array($instance->enrol, self::PLUGINS, true) || isset($held[(int) $instance->id])) {
+                continue;
+            }
+            $end = (int) $instance->enrolenddate;
+            if ($end > 0 && $end < $now) {
+                continue;
+            }
+            $cost = self::cost($instance, $defaultcosts);
+            $currency = self::currency($instance);
+            if ($cost === null || $currency === null) {
+                continue;
+            }
+            $paid[] = ['cost' => $cost, 'currency' => $currency, 'id' => (int) $instance->id,
+                'enrolperiod' => (int) ($instance->enrolperiod ?? 0)];
+        }
+        if (!$paid) {
+            return null;
+        }
+        $currencies = array_column($paid, 'currency');
+        $currency = in_array($sitecurrency, $currencies, true) ? $sitecurrency : $currencies[0];
+        $lowest = null;
+        $costs = [];
+        foreach ($paid as $candidate) {
+            if ($candidate['currency'] !== $currency) {
+                continue;
+            }
+            $costs[(string) round($candidate['cost'], 2)] = true;
+            if ($lowest === null || $candidate['cost'] < $lowest['cost']) {
+                $lowest = $candidate;
+            }
+        }
+        return [
+            'cost' => $lowest['cost'],
+            'currency' => $currency,
+            'from' => count($costs) > 1,
+            'enrolid' => $lowest['id'],
+            'enrolperiod' => $lowest['enrolperiod'],
+        ];
+    }
+
+    /**
+     * The currency an instance charges in: its own; null where it is not a three-letter currency code (fail closed).
+     *
+     * Core formats the instance's own currency raw ({@see \core_payment\helper::get_cost_as_string()} is handed only an
+     * ISO 4217 code), so an instance without one states no price, never its plugin's default.
+     *
+     * @param \stdClass $instance The {enrol} row (currency).
+     * @return string|null
+     */
+    private static function currency(\stdClass $instance): ?string {
+        $currency = trim((string) ($instance->currency ?? ''));
+        return preg_match('/^[A-Z]{3}$/', $currency) === 1 ? $currency : null;
+    }
+
+    /**
+     * enrol_fee's default currency, the one a course with prices in several currencies is stated in when it has it.
+     *
+     * @return string
+     */
+    public static function site_currency(): string {
+        return (string) get_config('enrol_fee', 'currency');
+    }
+
+    /**
+     * Whether a viewer may walk into a course without enrolling: the one rule of the card's call to action and of the
+     * price it hides from such a viewer, which {@see \theme_dimensions\local\category\population} reads again to decide
+     * whether "Free" has a price beside it.
+     *
+     * A hidden course needs viewhiddencourses; then the viewer must be inspecting the course ({@see is_viewing()}).
+     * The relationship and guest-access states, and the anonymous shell, are the caller's to answer first.
+     *
+     * @param bool $visible The course's own visible flag.
+     * @param \core\context\course $context The course context.
+     * @return bool
+     */
+    public static function walks_in(bool $visible, \core\context\course $context): bool {
+        if (!$visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
+            return false;
+        }
+        return is_viewing($context);
+    }
+
+    /**
+     * Whether a verdict is one whose card states a price: a paid way in and no free one.
+     *
+     * @param array|null $verdict ['price' => array|null, 'freeway' => bool], the classifier's.
+     * @return bool
+     */
+    public static function is_paid(?array $verdict): bool {
+        return $verdict !== null && empty($verdict['freeway']) && !empty($verdict['price']);
+    }
+
+    /**
+     * What one card states: its price, "Free", or nothing.
+     *
+     * @param array|null $verdict ['price' => array|null, 'freeway' => bool], the classifier's.
+     * @param bool $haspaid Whether the page's population, as this viewer sees it, holds a card that states a price.
+     * @return array|null The fact of {@see fact()} with 'free' => false, ['free' => true], or null.
+     */
+    public static function shown(?array $verdict, bool $haspaid): ?array {
+        if ($verdict === null) {
+            return null;
+        }
+        if (!empty($verdict['freeway'])) {
+            return $haspaid ? ['free' => true] : null;
+        }
+        return empty($verdict['price']) ? null : ['free' => false] + $verdict['price'];
+    }
+
+    /**
+     * The card's price keys: the amount as core's payment helper formats it, the "from" word and the free flag.
+     *
+     * @param array $shown What {@see shown()} answered.
+     * @return array ['amount' => plain, 'hasfrom' => bool, 'from' => plain, 'isfree' => bool].
+     */
+    public static function card(array $shown): array {
+        if (!empty($shown['free'])) {
+            return [
+                'amount' => get_string('category_price_free', self::COMPONENT),
+                'hasfrom' => false,
+                'from' => '',
+                'isfree' => true,
+            ];
+        }
+        return [
+            'amount' => self::amount($shown),
+            'hasfrom' => (bool) $shown['from'],
+            'from' => $shown['from'] ? get_string('category_price_from', self::COMPONENT) : '',
+            'isfree' => false,
+        ];
+    }
+
+    /**
+     * The course dialogue's two tiles of a priced card: the amount, and the access period where the instance has one.
+     *
+     * @param array $shown What {@see shown()} answered; a free one has no tiles.
+     * @return array ['price' => tile|null, 'access' => tile|null], a tile being ['label' => plain, 'value' => plain]; the
+     *   dialogue gives them their icons.
+     */
+    public static function tiles(array $shown): array {
+        if (!empty($shown['free'])) {
+            return ['price' => null, 'access' => null];
+        }
+        $amount = self::amount($shown);
+        $days = intdiv(max(0, (int) $shown['enrolperiod']), DAYSECS);
+        return [
+            'price' => [
+                'label' => get_string('category_modal_price', self::COMPONENT),
+                'value' => $shown['from'] ? get_string('category_price_fromamount', self::COMPONENT, $amount) : $amount,
+            ],
+            'access' => $days < 1 ? null : [
+                'label' => get_string('category_modal_access', self::COMPONENT),
+                'value' => $days === 1
+                    ? get_string('category_modal_accessday', self::COMPONENT)
+                    : get_string('category_modal_accessdays', self::COMPONENT, $days),
+            ],
+        ];
+    }
+
+    /**
+     * The amount in the reader's locale, by core's own formatter.
+     *
+     * @param array $fact A fact of {@see fact()}.
+     * @return string
+     */
+    private static function amount(array $fact): string {
+        return \core_payment\helper::get_cost_as_string((float) $fact['cost'], (string) $fact['currency']);
+    }
+}
