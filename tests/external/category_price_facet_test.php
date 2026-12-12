@@ -504,45 +504,130 @@ final class category_price_facet_test extends \advanced_testcase {
     }
 
     /**
-     * The visitor's service offers neither and drops both when it is sent them, as the account's SQL cut does.
+     * Ask the visitor's service, logged out, as the visitor's client does.
+     *
+     * @param int $categoryid The category.
+     * @param array $args Other arguments; the listing is flat by name unless they say otherwise.
+     * @return array The answer.
      */
-    public function test_the_visitor_service_drops_the_price_sort(): void {
-        $categoryid = $this->site();
+    private function visitor_rows(int $categoryid, array $args = []): array {
+        global $PAGE;
+        $this->become(null);
+        $PAGE = new \moodle_page();
+        $response = external_api::call_external_function(
+            self::PUBLIC_ROWS,
+            ['categoryid' => $categoryid] + $args + ['group' => criteria::GROUP_NONE, 'sort' => criteria::SORT_NAME],
+            true
+        );
+        $this->assertFalse($response['error'], 'The service refused: ' . ($response['exception']->message ?? ''));
+        return $response['data'];
+    }
+
+    /**
+     * A public category holding two public paid courses, a public one open to guests (a visitor's "Free"), a public one
+     * open to self enrolment (free to an account, nothing a visitor may take) and a paid course that is not public.
+     *
+     * @param bool $statesort Whether the page is cut in PHP or in SQL.
+     * @return array [categoryid, dearid, cheapid, guestid, selfid, secretid].
+     */
+    private function public_site(bool $statesort = true): array {
+        $categoryid = $this->site($statesort);
         $this->setAdminUser();
         $adminid = (int) get_admin()->id;
         set_config(publicaccess::SETTING_ROOT, '1', 'theme_dimensions');
         set_config(publicaccess::SETTING_CLIENT, '1', 'theme_dimensions');
         category_discoverability::set_state($categoryid, category_discoverability::STATE_PUBLIC, $adminid);
-        $dearid = $this->paid($categoryid, 'Alpha', 290);
-        $cheapid = $this->paid($categoryid, 'Bravo', 100);
-        discoverability::set_state($dearid, discoverability::STATE_PUBLIC, $adminid);
-        discoverability::set_state($cheapid, discoverability::STATE_PUBLIC, $adminid);
-        $ask = function (array $args) use ($categoryid): array {
-            global $PAGE;
-            $this->become(null);
-            $PAGE = new \moodle_page();
-            get_public_category_rows::reset();
-            return external_api::call_external_function(
-                self::PUBLIC_ROWS,
-                ['categoryid' => $categoryid, 'group' => criteria::GROUP_NONE] + $args,
-                true
+        $dearid = $this->paid($categoryid, 'Alpha dear', 290);
+        $cheapid = $this->paid($categoryid, 'Bravo cheap', 100);
+        $this->enable_enrol('guest');
+        $guestid = (int) self::getDataGenerator()->create_course(['category' => $categoryid, 'fullname' => 'Charlie guest'])->id;
+        $this->enable_instance($guestid, 'guest', ['password' => '']);
+        $selfid = $this->free($categoryid, 'Delta self');
+        $secretid = $this->paid($categoryid, 'Echo secret', 50);
+        foreach ([$dearid, $cheapid, $guestid, $selfid] as $courseid) {
+            discoverability::set_state($courseid, discoverability::STATE_PUBLIC, $adminid);
+        }
+        return [$categoryid, $dearid, $cheapid, $guestid, $selfid, $secretid];
+    }
+
+    /**
+     * A visitor's flat page cut in PHP offers the facet and the sorts over the public population, as an account's does;
+     * the page cut in SQL, which prices its page's rows alone, drops both.
+     *
+     * @param bool $statesort Whether the page is cut in PHP or in SQL.
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_the_visitor_service_offers_the_facet_where_the_page_is_cut_in_php(bool $statesort): void {
+        [$categoryid, $dearid, $cheapid, $guestid, $selfid] = $this->public_site($statesort);
+
+        $answer = $this->visitor_rows($categoryid, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_LOWPRICE]);
+        if ($statesort) {
+            $this->assertSame([$cheapid, $dearid], self::order($answer), 'The facet and the lowest price first.');
+            $this->assertSame([criteria::PRICE_FREE => 1, criteria::PRICE_PAID => 2], self::pricecounts($answer));
+            $this->assertSame(
+                [$dearid, $cheapid, $guestid, $selfid],
+                self::order($this->visitor_rows($categoryid, ['sort' => criteria::SORT_HIGHPRICE])),
+                'And the sort alone: the highest price first, then free, then no price.'
             );
-        };
+            $free = $this->visitor_rows($categoryid, ['price' => criteria::PRICE_FREE]);
+            $this->assertSame([$guestid], self::order($free), 'Free to a visitor: guest access, not self enrolment.');
+        } else {
+            $this->assertSame([], $answer['pricefacets'], 'The page cut in SQL offers no facet.');
+            $this->assertSame([$dearid, $cheapid, $guestid, $selfid], self::order($answer), 'Both dropped: the name order.');
+        }
+    }
 
-        $answer = $ask(['sort' => criteria::SORT_LOWPRICE]);
-        $this->assertFalse($answer['error'], 'Dropped, not refused.');
-        $this->assertSame([], $answer['data']['pricefacets']);
-        $this->assertSame([$dearid, $cheapid], self::order($answer['data']), 'The name order, not the price.');
+    /**
+     * A course a visitor cannot list is never counted under "Paid" nor kept by it, and the grouped page offers nothing.
+     */
+    public function test_a_visitor_counts_only_the_public_population(): void {
+        [$categoryid, $dearid, $cheapid, , , $secretid] = $this->public_site();
 
-        // Control: an account asking the same is answered in the price order.
-        $this->become(self::getDataGenerator()->create_user());
-        $this->assertSame([$cheapid, $dearid], self::order($this->rows($categoryid, ['sort' => criteria::SORT_LOWPRICE])));
+        $answer = $this->visitor_rows($categoryid, ['price' => criteria::PRICE_PAID]);
+        $this->assertSame([criteria::PRICE_FREE => 1, criteria::PRICE_PAID => 2], self::pricecounts($answer));
+        $this->assertSame([$dearid, $cheapid], self::order($answer), 'Not the course that is not public.');
 
-        $answer = $ask(['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_HIGHPRICE]);
-        $this->assertFalse($answer['error'], 'The facet is dropped, not refused.');
-        $this->assertSame([$dearid, $cheapid], self::order($answer['data']), 'Both courses, in the name order.');
-        $this->assertSame([], $answer['data']['chips']);
-        $this->assertSame([], $answer['data']['pricefacets']);
+        $grouped = $this->visitor_rows($categoryid, ['group' => criteria::GROUP_CATEGORY, 'sort' => '', 'price' => 'paid']);
+        $this->assertSame([], $grouped['pricefacets'], 'The grouped organisation offers no facet to a visitor either.');
+
+        // Control: made public, it counts and is kept, the cheapest first.
+        $this->setAdminUser();
+        discoverability::set_state($secretid, discoverability::STATE_PUBLIC, (int) get_admin()->id);
+        $answer = $this->visitor_rows($categoryid, ['price' => criteria::PRICE_PAID, 'sort' => criteria::SORT_LOWPRICE]);
+        $this->assertSame([criteria::PRICE_FREE => 1, criteria::PRICE_PAID => 3], self::pricecounts($answer));
+        $this->assertSame([$secretid, $cheapid, $dearid], self::order($answer));
+    }
+
+    /**
+     * A visitor's option is what the visitor's card states, which an account's may not: a course an account may walk
+     * into states no price to it, while the visitor's card, which never lets anybody in, states it and is in "Paid".
+     */
+    public function test_a_visitors_option_is_what_the_visitors_card_states(): void {
+        [$categoryid, $dearid, $cheapid, , , $secretid] = $this->public_site();
+        $viewer = $this->user_with('moodle/course:view', \core\context\course::instance($dearid));
+        $this->become($viewer);
+        $this->assertTrue(is_viewing(\core\context\course::instance($dearid)), 'The precondition: the account walks in.');
+        $account = $this->rows($categoryid, ['price' => criteria::PRICE_PAID]);
+        $this->assertSame([$cheapid, $secretid], self::order($account), 'Not the price of the course it walks into.');
+
+        $answer = $this->visitor_rows($categoryid, ['price' => criteria::PRICE_PAID]);
+        $this->assertSame([$dearid, $cheapid], self::order($answer));
+        foreach ($answer['cards'] as $card) {
+            $this->assertTrue($card['hasprice'], 'Each card in "Paid" states its price to the visitor.');
+        }
+
+        /* An open site whose visitors' role may view the course (forced login denies user 0 every capability): the
+           visitor's card still never lets them in, nor does its option. */
+        global $CFG;
+        set_config('forcelogin', 0);
+        $context = \core\context\course::instance($dearid);
+        assign_capability('moodle/course:view', CAP_ALLOW, (int) $CFG->notloggedinroleid, $context->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->become(null);
+        $this->assertTrue(is_viewing($context), 'The precondition: the visitor would walk in by capability.');
+        $answer = $this->visitor_rows($categoryid, ['price' => criteria::PRICE_PAID]);
+        $this->assertSame([$dearid, $cheapid], self::order($answer));
+        $this->assertTrue(array_column($answer['cards'], null, 'id')[$dearid]['hasprice'], 'Its card states the price.');
     }
 
     /**

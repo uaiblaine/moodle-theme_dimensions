@@ -303,19 +303,24 @@ final class category_subscription_test extends \advanced_testcase {
         discoverability::set_state($aloneid, discoverability::STATE_PUBLIC, $adminid);
         discoverability::set_state($mixedid, discoverability::STATE_PUBLIC, $adminid);
 
-        global $PAGE;
-        $this->become(null);
-        $PAGE = new \moodle_page();
-        get_public_category_rows::reset();
-        $answer = external_api::call_external_function(
-            self::PUBLIC_ROWS,
-            ['categoryid' => $categoryid, 'group' => criteria::GROUP_NONE, 'price' => criteria::PRICE_SUBSCRIPTION],
-            true
-        );
-        $this->assertFalse($answer['error']);
-        $cards = self::cards($answer['data']);
-        $this->assertEqualsCanonicalizing([$aloneid, $mixedid], array_keys($cards), 'The facet is dropped for a visitor: both.');
-        $this->assertSame([], $answer['data']['pricefacets']);
+        $ask = function (array $args): array {
+            global $PAGE;
+            $this->become(null);
+            $PAGE = new \moodle_page();
+            get_public_category_rows::reset();
+            $answer = external_api::call_external_function(self::PUBLIC_ROWS, $args, true);
+            $this->assertFalse($answer['error']);
+            return $answer['data'];
+        };
+        $base = ['categoryid' => $categoryid, 'group' => criteria::GROUP_NONE];
+        // The visitor's flat page offers "Subscription" as an account's does, over what the visitor's cards state.
+        $subscribed = $ask($base + ['price' => criteria::PRICE_SUBSCRIPTION]);
+        $this->assertSame([$aloneid], array_keys(self::cards($subscribed)), 'Only the course whose card states a period.');
+        $options = array_column($subscribed['pricefacets'][0]['options'] ?? [], 'count', 'value');
+        $this->assertSame(1, (int) ($options[criteria::PRICE_SUBSCRIPTION] ?? 0));
+
+        $cards = self::cards($ask($base));
+        $this->assertEqualsCanonicalizing([$aloneid, $mixedid], array_keys($cards), 'Control: unfiltered, both.');
         $this->assertTrue($cards[$aloneid]['price']['hasperiod']);
         $this->assertSame('per month', $cards[$aloneid]['price']['period']);
         $this->assertFalse($cards[$mixedid]['price']['hasperiod'], 'Beside PayPal, the plain amount.');

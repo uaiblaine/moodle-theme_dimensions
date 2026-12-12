@@ -1791,17 +1791,19 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   from `paid_elsewhere()`, one statement capped at `price::SAMPLE` through `gate()`, unlisted courses left out
   (fail-closed). A paid course counts for "Free" only where this viewer would be shown its price
   (`population::shows_price()`, the card's own `price::walks_in()` rule, at most `SAMPLE` looked at). A visitor's
-  prices come from `classifier::prices()` over the page's rows alone, whose instances statement is keyed by course id
-  (`classify(..., $bycourse)`), never the subtree's; an instance's currency is its own and never the plugin's default.
+  prices come from `classifier::prices()`: on a flat page cut in PHP with a selling plugin, over the gated public
+  population, whose instances statement reads the admitted categories as an account's does (the facet needs every
+  course's price, and a population is never an IN list of course ids); everywhere else over the page's rows alone,
+  keyed by course id (`classify(..., $bycourse)`); an instance's currency is its own and never the plugin's default.
   A held event's price is still counted by `is_paid()` (the card hides it). Nothing of it is read while neither enrol_fee nor enrol_paypal is enabled, which is why the budget
   tests did not move. The price never charges: core re-reads the cost at payment (`docs/paid-showcase/`; the
   `paid_*` gates).
 - **The price facet ("Price": "Free", "Paid") and the two price orders ("Lowest price", "Highest price") are offered by
   the predicate of "Free" and one more** (`population::has_paid()`, the P1 sample and probe, asked once per request, then
-  a card stating a price; P3 of `docs/paid-showcase/`): on an account's flat page cut in PHP whose population, before the reader's filters, holds a
+  a card stating a price; P3 of `docs/paid-showcase/`): on a flat page cut in PHP, an account's or a visitor's (never a panel: `criteria::$panel`, set by
+  `population::panel_criteria()`, or `$withcategories`, pays for no offer), whose population, before the reader's filters, holds a
   course whose price this reader is shown. Everywhere else - the SQL cut (`statesort` off, no state sort), the grouped
-  organisation (each panel is its own population; `criteria` drops the facet at construction), the root, a visitor's
-  service (which declares `price` so a value is dropped, not refused by core), a site with neither enrol_fee nor
+  organisation (each panel is its own population; `criteria` drops the facet at construction), the root, a site with neither enrol_fee nor
   enrol_paypal enabled (no statement) - `criteria::drop_price()` takes both off the request object, a price order
   falling to the category's default organisation, as every other order a page does not offer does (a default is never a
   price order: `branding::save()` refuses one; the root's is ''). The offer is ONE decision, read by the toolbar
@@ -1809,7 +1811,7 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   counts a held event, for "Free"), and the offer needs a course of the population in hand whose card states a price
   (`price_kinds()` holding a "Paid" kind); a held event alone offers nothing. On a page narrowed by a search the
   population in hand is the narrowed one. The root's rows services (account and visitor) refuse a `price`, as every
-  other narrowing parameter. `price_kinds()` asks `price::may_enter()` per course: that is a capability read over
+  other narrowing parameter. `price_kinds()` asks `price::may_enter()` per course (a visitor never may enter: the card's own first answer): that is a capability read over
   access data already loaded, no statement per course (`budget_test`'s price facet test pins the reads flat). A course is in "Paid" where its card states a price, in "Free" where it says "Free",
   in neither otherwise (`price_kinds()`, the card's `price::stated()`); the model field is read only when a shown
   course has ended. The counts (`page_result::$prices`, `price_counts()`) apply every criterion but the price facet,

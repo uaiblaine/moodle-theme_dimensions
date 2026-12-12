@@ -325,6 +325,14 @@ final class criteria {
     public bool $anonymous = false;
 
     /**
+     * @var bool Whether this is a panel's request built by the population ({@see population::panel_criteria()}).
+     *
+     * A panel draws no toolbar, so it is offered no price facet and pays for no price offer; a panel the
+     * client fetches says so by {@see $withcategories}. Never read from the query string.
+     */
+    public bool $panel = false;
+
+    /**
      * @var int The child category whose panel is drawn between the rows of posters, 0 for none.
      *
      * Not a filter: opening a panel hides no course, so {@see has_filters()} and
@@ -388,6 +396,7 @@ final class criteria {
             'cat',
             'withcategories',
             'anonymous',
+            'panel',
             'open',
             'psort',
             'withposters',
@@ -469,6 +478,7 @@ final class criteria {
         $this->withcategories = (bool) ($options['withcategories'] ?? false);
 
         $this->anonymous = (bool) ($options['anonymous'] ?? false);
+        $this->panel = (bool) ($options['panel'] ?? false);
 
         /* The panel, dropped exactly as the tree's criterion is dropped above: a flat organisation
            draws no poster, so an open arriving with it names nothing on the page. The grouped order

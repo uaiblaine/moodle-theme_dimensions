@@ -412,8 +412,10 @@ final class population {
         if ($scope->anonymous || !self::state_sort()) {
             $criteria->state = null;
             $criteria->favourites = false;
-            /* The price facet and the two price orders, for the same reason: they read the classified population,
-               which neither of these pages has (a visitor's prices are its page rows' alone). */
+        }
+        /* The price facet and the two price orders read the priced population, which the SQL cut never has: it prices
+           its page's rows alone. A visitor's page cut in PHP prices its population (below) and is offered them. */
+        if (!self::state_sort()) {
             $criteria->drop_price();
         }
         if ($scope->rootid === 0) {
@@ -444,15 +446,27 @@ final class population {
            for both (has_paid()) - and dropped on the request object everywhere else, as an unoffered cat is. The
            grouped page never carries them (criteria drops them there), and nothing of it is read while no plugin
            sells a place. */
+        /* A visitor's population is classified for its prices alone, and only where the facet may be offered: by
+           the admitted categories, as an account's is, never by the population's course ids (the class docblock),
+           with a verdict for the gated, public courses alone. Elsewhere a visitor's page prices its own rows. */
+        /* Offered only on a page's own flat listing: a panel (an area's, or a visitor's slice) draws no toolbar, so it
+           pays for no offer, which a visitor would otherwise make every logged-out panel request pay. */
+        $offerable = !$criteria->is_grouped() && !$criteria->withcategories && !$criteria->panel && price::enabled();
+        $pricing = $verdicts;
+        $populationpriced = !$scope->anonymous;
+        if ($scope->anonymous && $offerable) {
+            $pricing = classifier::prices(array_keys($kept), $scope, false);
+            $populationpriced = true;
+        }
         $haspaid = null;
-        if (!$scope->anonymous && !$criteria->is_grouped() && price::enabled()) {
-            $haspaid = self::has_paid($scope, $verdicts, $whole, $kept, true);
+        if ($offerable) {
+            $haspaid = self::has_paid($scope, $pricing, $whole, $kept, true);
         }
         /* The offer is one decision, read by the toolbar (page_result::$prices) and by this request: some course of the
            population, before the price filter, whose card states a price. has_paid() is only its cheap first half (it
            also counts a held event, whose card hides its price, which "Free" still needs), so the courses' own cards
            are asked next, and nothing is offered where none of them states a price. */
-        $kinds = $haspaid === true ? self::price_kinds($scope, $kept, $verdicts) : [];
+        $kinds = $haspaid === true ? self::price_kinds($scope, $kept, $pricing) : [];
         $offered = false;
         $subscribed = false;
         foreach ($kinds as $kind) {
@@ -594,9 +608,8 @@ final class population {
         if ($scope->anonymous) {
             $result->rows = self::replay_public($result->rows);
         }
-        $pricing = $verdicts;
-        if ($scope->anonymous) {
-            // A visitor's page is classified for its own rows' prices alone (a bounded list), never the population.
+        if (!$populationpriced) {
+            // A visitor's page the facet is not offered on is classified for its own rows' prices alone (a bounded list).
             $pricing = classifier::prices(array_keys($result->rows), $scope);
             $whole = $whole && count($result->rows) === count($kept);
         }
@@ -1862,6 +1875,7 @@ final class population {
             'sort' => $page->psort === criteria::SORT_NAME ? criteria::SORT_NAME : criteria::SORT_RECENT,
             'pagesize' => self::PANEL_SIZE,
             'anonymous' => $page->anonymous,
+            'panel' => true,
         ];
         if ($d20) {
             $options['cat'] = $childid;
@@ -2144,7 +2158,8 @@ final class population {
             $row = $kept[$courseid];
             $state = $verdicts[$courseid]['state'] ?? null;
             $held = landingfields::is_held((int) ($models[$courseid] ?? 0), (int) $row->enddate, $now);
-            $mayenter = price::may_enter($state, !empty($row->visible), self::course_context($row));
+            // A visitor never enters without enrolling, the card's own first answer (category_card::may_enter()).
+            $mayenter = !$scope->anonymous && price::may_enter($state, !empty($row->visible), self::course_context($row));
             $stated = price::stated($fact, $held, $mayenter, $state);
             if ($stated === null) {
                 continue;

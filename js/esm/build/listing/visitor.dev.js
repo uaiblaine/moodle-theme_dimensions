@@ -79,6 +79,8 @@ const rowsArgs = /* @__PURE__ */ __name((page) => {
     datefrom: state.datefrom,
     dateto: state.dateto,
     cat: state.cat,
+    // Dropped by the server wherever the page does not offer it (population::resolve()).
+    price: state.price || "",
     lang: Config.language
   };
 }, "rowsArgs");

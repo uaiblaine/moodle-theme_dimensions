@@ -116,6 +116,14 @@ describe('theme_dimensions/listing/visitor', () => {
         expect(linkOf(8)).toContain('cat=9&open=8');
     });
 
+    it('sends the price facet of a flat page, which the server drops where the page does not offer it', () => {
+        page('?id=7&sort=name&price=paid', '{"page":0,"price":"paid"}');
+        start(7);
+        (document.querySelector('[data-region="dim-tree-link"]') as HTMLElement).click();
+        expect(fetched).toHaveBeenCalledTimes(1);
+        expect(fetched.mock.calls[0][0].args).toMatchObject({categoryid: 7, sort: 'name', price: 'paid'});
+    });
+
     it('drops the state chip and the favourites an address names, and asks the root for its term alone', () => {
         page('?q=fire&chip=open&fav=1&cat=4', '{"page":0,"query":"fire"}');
         start(0);
