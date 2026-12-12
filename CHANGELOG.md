@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The price filter for visitors** (2026100700; tier 3: SQL selection, the visitor's rows web service). A visitor on a
+  public category's flat page cut in PHP gets the Filters panel's "Price" group and the two price orders, as an account
+  does, offered by the same rule: only while a public course in sight states a price. "Paid" and "Free" are what the
+  visitor's own card states: a course open to guests without a password is "Free", one open to self enrolment states
+  nothing to a visitor, and a course a site lets its visitors' role view still states its price, as the visitor's card
+  does. The counts and orders read the public courses alone. The grouped organisation and the page cut in SQL still
+  offer neither. The visitor's prices are read in one statement over the public category's subtree, as an account's.
 - **Stripe's terms, security read of P4** (2026100699). A course states a subscription only when EVERY instance tied at
   its lowest cost is Stripe's subscription alone (a tie with PayPal or a one-time gateway reads plain); a subscription
   whose interval is missing or unknown reads "per month", as paygw_stripe charges it (an unknown type and an unreadable

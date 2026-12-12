@@ -182,10 +182,10 @@ class get_public_category_rows extends external_api {
                 VALUE_DEFAULT,
                 ''
             ),
-            // After group. Accepted and dropped, as on every page a visitor reads: a visitor is offered no price facet.
+            // After group. Dropped by the population wherever the page does not offer the facet, as for an account.
             'price' => new external_value(
                 PARAM_ALPHA,
-                'The price facet of the account\'s listing: always dropped here.',
+                'The price facet: free, paid or subscription, \'\' for all; dropped where the page does not offer it.',
                 VALUE_DEFAULT,
                 ''
             ),
@@ -208,7 +208,7 @@ class get_public_category_rows extends external_api {
      * @param int $slice The merely listed child whose slice of the listing is the panel, 0 for none.
      * @param string $lang The language of the page that asks, '' for the request's own.
      * @param string $group The grouping, one of criteria::GROUPS, '' when sort names the organisation alone.
-     * @param string $price The price facet, dropped by the population for a visitor.
+     * @param string $price The price facet, dropped by the population where the page does not offer it.
      * @return array The page, in {@see get_category_rows::execute_returns()}'s shape.
      * @throws \invalid_parameter_exception On a malformed request, whatever the id.
      * @throws \moodle_exception The one refusal, for every request that may not be answered.
@@ -344,7 +344,7 @@ class get_public_category_rows extends external_api {
             'cat' => (int) $params['cat'],
             'withcategories' => (bool) $params['withcategories'],
             'slice' => (int) $params['slice'],
-            // The population drops it for a visitor (population::resolve()), whatever it names.
+            // The population drops it wherever the page does not offer it (population::resolve()), whatever it names.
             'price' => (string) $params['price'],
             'anonymous' => true,
         ];

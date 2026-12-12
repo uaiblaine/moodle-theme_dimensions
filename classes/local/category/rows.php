@@ -129,7 +129,7 @@ final class rows {
             'datefrom' => (string) ($args['datefrom'] ?? ''),
             'dateto' => (string) ($args['dateto'] ?? ''),
             'cat' => (int) ($args['cat'] ?? 0),
-            // Dropped by the population wherever it is not offered (a visitor's page, the SQL cut, no price in sight).
+            // Dropped by the population wherever it is not offered (the SQL cut, the grouped page, no price in sight).
             'price' => (string) ($args['price'] ?? ''),
             'withcategories' => (bool) ($args['withcategories'] ?? false),
             'anonymous' => $anonymous,

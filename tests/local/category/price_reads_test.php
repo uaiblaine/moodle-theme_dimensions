@@ -82,22 +82,75 @@ final class price_reads_test extends \advanced_testcase {
         }
         $rootid = (int) $root->id;
         $instances = '/FROM\s+\S*enrol\s+e\s+JOIN\s+\S*course\s+c\s+ON[^;]*?WHERE\s+(e\.courseid|c\.category)\s+(IN|=)/is';
-        $statement = function (bool $anonymous) use ($DB, $rootid, $instances): string {
+        $statement = function (bool $anonymous, string $sort = '', array $more = []) use ($DB, $rootid, $instances): string {
             ob_start();
             $DB->set_debug(true);
             try {
-                $result = population::resolve(new criteria($rootid, ['anonymous' => $anonymous, 'pagesize' => 2]));
+                $args = ['anonymous' => $anonymous, 'pagesize' => 2] + ($sort === '' ? [] : ['sort' => $sort]) + $more;
+                $result = population::resolve(new criteria($rootid, $args));
             } finally {
                 $DB->set_debug(false);
                 $log = (string) ob_get_clean();
             }
             $this->assertCount(2, $result->rows, 'A page of two of the six courses.');
-            $this->assertSame(1, preg_match($instances, $log, $found), 'The instances statement was read.');
+            $this->assertSame(1, preg_match_all($instances, $log, $found), 'The instances statement, read once.');
+            $found = [$found[0][0], $found[1][0]];
             return strtolower($found[1]);
         };
         $this->become(null);
         $this->assertSame('e.courseid', $statement(true), 'The visitor reads the page\'s courses only.');
+        /* A flat page cut in PHP prices the visitor's whole population for the price facet: by the admitted categories,
+           never by a population-sized list of course ids. The page cut in SQL offers no facet and keeps the page's. */
+        $this->assertSame($statesort ? 'c.category' : 'e.courseid', $statement(true, criteria::SORT_NAME));
+        // A panel draws no toolbar, so it is offered no facet and reads its page's instances alone, by either switch.
+        $this->assertSame('e.courseid', $statement(true, criteria::SORT_NAME, ['panel' => true]), 'A panel built by the page.');
+        $this->assertSame('e.courseid', $statement(true, criteria::SORT_NAME, ['withcategories' => true]), 'A fetched panel.');
         $this->become($viewer);
         $this->assertSame('c.category', $statement(false), 'Control: the account reads the subtree, as before.');
+    }
+
+    /**
+     * A visitor's panel, as the population builds it for a poster or a slice, reads its own page's instances alone.
+     */
+    public function test_a_visitors_panel_reads_only_its_own_instances(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->enable_enrol('fee');
+        set_config('currency', 'BRL', 'enrol_fee');
+        set_config(population::SETTING_STATESORT, '1', 'theme_dimensions');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $child = $generator->create_category(['parent' => $root->id]);
+        foreach ([$root, $child] as $category) {
+            $this->set_category_state((int) $category->id, \local_unlistedcourses\category_discoverability::STATE_PUBLIC);
+        }
+        for ($i = 0; $i < 3; $i++) {
+            $course = $generator->create_course(['category' => $child->id, 'fullname' => "Paid {$i}"]);
+            enrol_get_plugin('fee')->add_instance($course, ['cost' => 100 + $i, 'currency' => 'BRL', 'roleid' => 5]);
+            $this->set_course_state((int) $course->id, \local_unlistedcourses\discoverability::STATE_PUBLIC);
+        }
+        $this->become(null);
+        $page = new criteria((int) $root->id, ['anonymous' => true, 'sort' => criteria::SORT_NAME]);
+        foreach ([false, true] as $d20) {
+            $panel = population::panel_criteria($page, (int) $child->id, $d20);
+            $this->assertTrue($panel->panel, 'The population marks its panel.');
+            $this->assertFalse($panel->is_grouped(), 'The precondition: a panel is a flat listing.');
+        }
+
+        $panel = population::panel_criteria($page, (int) $child->id, false);
+        ob_start();
+        $DB->set_debug(true);
+        try {
+            $result = population::resolve($panel);
+        } finally {
+            $DB->set_debug(false);
+            $log = (string) ob_get_clean();
+        }
+        $this->assertCount(3, $result->rows);
+        $this->assertNull($result->prices, 'No facet on a panel.');
+        $instances = '/FROM\s+\S*enrol\s+e\s+JOIN\s+\S*course\s+c\s+ON[^;]*?WHERE\s+(e\.courseid|c\.category)\s+(IN|=)/is';
+        $this->assertSame(1, preg_match_all($instances, $log, $found));
+        $this->assertSame('e.courseid', strtolower($found[1][0]), 'The panel\'s own rows, not its subtree.');
     }
 }

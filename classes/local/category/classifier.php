@@ -674,17 +674,19 @@ final class classifier {
      * The page's classification is asked for a logged-in viewer anyway; a visitor's page classifies nothing else, so
      * it asks this. For a visitor it costs the instances statement alone (no cohorts, no favourites, no places taken).
      *
-     * @param int[] $courseids The courses: a bounded list (a page's rows), since only their own instances are read.
+     * @param int[] $courseids The courses: a page's rows, or the visitor's whole population for the price facet.
      * @param scope $scope The admitted subtree, carrying the viewer.
+     * @param bool $bycourse Whether only these courses' own instances are read, for a bounded list (a page's rows);
+     *   false for a population, whose instances are read by the admitted categories ({@see classify()}).
      * @return array courseid => ['price' => array|null, 'freeway' => bool] ({@see classify()}); [] while neither
      *   enrol_fee nor enrol_paypal is enabled.
      */
-    public static function prices(array $courseids, scope $scope): array {
+    public static function prices(array $courseids, scope $scope, bool $bycourse = true): array {
         if (!$courseids || !price::enabled()) {
             return [];
         }
         $prices = [];
-        foreach (self::classify($courseids, $scope, true) as $courseid => $verdict) {
+        foreach (self::classify($courseids, $scope, $bycourse) as $courseid => $verdict) {
             $prices[(int) $courseid] = ['price' => $verdict['price'], 'freeway' => $verdict['freeway']];
         }
         return $prices;

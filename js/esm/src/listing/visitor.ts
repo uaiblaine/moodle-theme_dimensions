@@ -141,6 +141,8 @@ const rowsArgs = (page: number): Record<string, unknown> => {
         datefrom: state.datefrom,
         dateto: state.dateto,
         cat: state.cat,
+        // Dropped by the server wherever the page does not offer it (population::resolve()).
+        price: state.price || '',
         lang: Config.language,
     };
 };
