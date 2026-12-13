@@ -880,7 +880,8 @@ final class amd_source_test extends \basic_testcase {
         );
         $remove = $this->body('onChipRemove');
         $this->assertMatchesRegularExpression(
-            "~shell\\.normalise\\(state\\);\\s*Listing\\.paintControls\\(root, state\\);\\s*apply\\('filter'\\);~",
+            "~shell\\.normalise\\(state\\);\\s*Listing\\.paintControls\\(root, state\\);\\s*"
+                . "apply\\(Listing\\.criterionKind\\(param\\)\\);~",
             $remove
         );
         $erase = $this->body('onErase');

@@ -269,6 +269,16 @@ export const sortOf = (params: URLSearchParams, defaultsort: string): string => 
 export const isGrouped = (sort: string): boolean => GROUPED_SORTS.indexOf(sort) >= 0;
 
 /**
+ * The order the server falls to when it drops a price order from a flat listing's request (criteria::drop_price()): the
+ * category's default organisation, or the name order where that default is the grouped page, because a flat listing
+ * names its organisation and never falls onto the posters. The answer names no organisation, so keep the two in step.
+ *
+ * @param {string} defaultsort The category's default organisation, never a price order.
+ * @returns {string} The flat order now in force.
+ */
+export const droppedOrder = (defaultsort: string): string => (isGrouped(defaultsort) ? 'name' : defaultsort);
+
+/**
  * The tree's category as the address states it, and zero whenever the page cannot use it.
  *
  * @param {URLSearchParams} params The query string to read.
@@ -516,6 +526,30 @@ export const filterArgs = (state: ListingState): Array<{fieldid: number, value: 
         fieldid: Number(fieldid),
         value: Number(state.filters[fieldid]),
     }));
+
+/**
+ * The kind of change dropping a chip's criterion is, as the control that sets the criterion reports it (apply()): the
+ * term, the tree, the period and the price are not remembered, so taking one of them off must not remember the state
+ * either. A status chip and a field filter are.
+ *
+ * @param {string} param The chip's data-param, as dropCriterion() reads it.
+ * @returns {string} The change's kind.
+ */
+export const criterionKind = (param: string): string => {
+    if (param === PARAM.query) {
+        return 'term';
+    }
+    if (param === PARAM.cat) {
+        return 'tree';
+    }
+    if (param === CHIP_PERIOD) {
+        return 'period';
+    }
+    if (param === PARAM.price) {
+        return 'price';
+    }
+    return 'filter';
+};
 
 /**
  * Drop from a state the one criterion a chip names, as the server's address for that chip drops it.

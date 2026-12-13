@@ -605,6 +605,11 @@ final class filterline_component_source_test extends \advanced_testcase {
             "add(star, star.getAttribute(TIP) || '', '', known.count);",
             $this->read('js/esm/src/filterline/suggest.ts')
         );
+        $this->assertStringContainsString(
+            'const known = rest.get(input) || {count: countOf(label), hidden: fieldset.hidden || input.hidden || label.hidden};',
+            $this->read('js/esm/src/filterline/suggest.ts'),
+            'A group the answer hid is offered by no suggestion, with or without the counts kept from before a term.'
+        );
         $this->assertStringContainsString("export const TIP = 'data-dim-tip';", $this->read('js/esm/src/filterline/model.ts'));
     }
 

@@ -575,15 +575,24 @@ final class criteria_test extends \advanced_testcase {
      * Changes that must make it fail: a grouping by name read as an organisation; "No grouping" losing its order;
      * the A-Z order of a grouped page lost; the grouping by area reading as a flat order.
      *
+     * The one fact the spellings do not share is whether the request named "No grouping" itself
+     * ({@see criteria::$flatnamed}), which only decides where a dropped price order falls: it is asserted, then set
+     * aside for the comparison.
+     *
      * @param array $named The options in the grouping's spelling.
      * @param array $older The same request in the older spelling.
      */
     #[DataProvider('organisation_spellings_provider')]
     public function test_a_grouping_by_name_is_the_older_spelling_of_the_same_request(array $named, array $older): void {
         $this->resetAfterTest();
-        $this->assertEquals(new criteria(7, $older), new criteria(7, $named));
-        $flat = ['defaultsort' => criteria::SORT_NAME];
-        $this->assertEquals(new criteria(7, $older + $flat), new criteria(7, $named + $flat), 'And on a flat-default category.');
+        foreach ([[], ['defaultsort' => criteria::SORT_NAME]] as $default) {
+            $spelled = new criteria(7, $named + $default);
+            $plain = new criteria(7, $older + $default);
+            $this->assertSame(($named['group'] ?? '') === criteria::GROUP_NONE, $spelled->flatnamed);
+            $this->assertFalse($plain->flatnamed, 'The older spelling names no grouping.');
+            $spelled->flatnamed = false;
+            $this->assertEquals($plain, $spelled, $default ? 'And on a flat-default category.' : '');
+        }
     }
 
     /**

@@ -1204,6 +1204,51 @@ final class categorypublic_source_test extends \basic_testcase {
     }
 
     /**
+     * An answer that drops the price orders takes the dropped order off the state before "Sort by" is painted, falling as
+     * criteria::drop_price() does, and corrects the address in place; a removed chip reports the kind of change its own
+     * control makes, so the term, the tree, the period and the price are not remembered on the way out either.
+     */
+    public function test_a_dropped_price_order_and_a_removed_chip_follow_the_server(): void {
+        $this->assertMatchesRegularExpression(
+            "~^    if \(!Array\.isArray\(response\.pricefacets\) \|\| response\.pricefacets\.length > 0 "
+                . "\|\| !Listing\.isPriceOrder\(state\.sort\)\) \{\s*return false;\s*\}\s*"
+                . "state\.sort = Listing\.droppedOrder\(state\.defaultsort\);\s*return true;$~",
+            $this->body('keepOrder')
+        );
+        $this->assertMatchesRegularExpression(
+            "~export const droppedOrder = \(defaultsort: string\): string => "
+                . "\(isGrouped\(defaultsort\) \? 'name' : defaultsort\);~",
+            $this->source(self::ESM . 'listing/address'),
+            'The fall of criteria::drop_price() for a request that named the flat organisation.'
+        );
+        $apply = $this->body('applyResponse');
+        $this->assertMatchesRegularExpression(
+            "~\n    const reordered = !append && keepOrder\(response\);\n    if \(reordered\) \{\n"
+                . "        Listing\.paintOrganise\(root, state\);\n    \}\n"
+                . "    Listing\.paintPriceOrders\(root, state, response\);\n~",
+            $apply,
+            'The order is taken, and "Sort by" painted from it, before the price orders are shelved.'
+        );
+        $this->assertStringContainsString("\n        keepPrice(response, reordered);\n", $apply);
+        $this->assertMatchesRegularExpression(
+            "~\n    if \(!repriced && !reordered\) \{\n        return;\n    \}\n(?:    //[^\n]*\n)?"
+                . "    Listing\.writeUrl\(state, false\);\n    shell\.written\(\);$~",
+            $this->body('keepPrice'),
+            'A correction of the entry on screen, for the order as for the price.'
+        );
+        $this->assertStringContainsString(
+            "\n    apply(Listing.criterionKind(param));\n",
+            $this->body('onChipRemove')
+        );
+        $this->assertMatchesRegularExpression(
+            "~^    if \(param === PARAM\.query\) \{\s*return 'term';\s*\}\s*if \(param === PARAM\.cat\) \{\s*return 'tree';\s*\}"
+                . "\s*if \(param === CHIP_PERIOD\) \{\s*return 'period';\s*\}\s*if \(param === PARAM\.price\) \{\s*"
+                . "return 'price';\s*\}\s*return 'filter';$~",
+            $this->body('criterionKind', self::ESM . 'listing/address')
+        );
+    }
+
+    /**
      * The committed build of the module was made from the source beside it, and loads the TypeScript listing.
      *
      * The listing's and the components' builds are esm_source_test's. The entry's build loads its shell alone.
@@ -1303,9 +1348,13 @@ final class categorypublic_source_test extends \basic_testcase {
             $listen
         );
         $remove = $this->body('onChipRemove');
-        $this->assertStringContainsString("if (!Listing.dropCriterion(state, chip.dataset.param || '')) {", $remove);
         $this->assertMatchesRegularExpression(
-            "~shell\\.normalise\\(state\\);\\s*Listing\\.paintControls\\(root, state\\);\\s*apply\\('filter'\\);~",
+            "~^    const param = chip\\.dataset\\.param \\|\\| '';\\n    if \\(!Listing\\.dropCriterion\\(state, param\\)\\) \\{~",
+            $remove
+        );
+        $this->assertMatchesRegularExpression(
+            "~shell\\.normalise\\(state\\);\\s*Listing\\.paintControls\\(root, state\\);\\s*"
+                . "apply\\(Listing\\.criterionKind\\(param\\)\\);~",
             $remove
         );
         $this->assertStringContainsString("await onSearch('');", $this->body('onErase'));

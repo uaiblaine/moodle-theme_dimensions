@@ -468,12 +468,75 @@ describe('theme_dimensions/listing/store', () => {
         expect(shown()).toEqual(['name', 'recent']);
         // Back on the shelf, never hidden in the menu, where it would still be an arrow stop.
         expect(menu.querySelectorAll('[data-action="dim-organise"][value="lowprice"]')).toHaveLength(0);
+        // The dropped order is the state's no longer: the fall the server took is chosen in its place.
+        expect(current().sort).toBe('name');
+        expect(menu.querySelector('[value="name"]')?.getAttribute('aria-checked')).toBe('true');
         tree.dataset.categoryid = '8';
         tree.click();
         answers[2].resolve({...rowsOf(1), pricefacets: priceFacets('')});
         await settle();
         expect(shown()).toEqual(['name', 'recent', 'lowprice', 'highprice']);
-        expect(menu.querySelector('[value="lowprice"]')?.getAttribute('aria-checked')).toBe('true');
+        expect(menu.querySelector('[value="lowprice"]')?.getAttribute('aria-checked')).toBe('false');
+        expect(menu.querySelector('[value="name"]')?.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it.each([
+        ['the grouped page', '', 'name'],
+        ['a flat order', 'recent', 'recent'],
+    ])('takes a price order the server dropped off the state, "Sort by", the field and the address (default %s)',
+        async(_, defaultsort, fall) => {
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=lowprice');
+        page(true, `{"page":0,"total":3,"hasmore":true,"sort":"lowprice","defaultsort":"${defaultsort}"}`);
+        const menu = document.querySelector('[data-region="dim-organise-menu"]') as HTMLElement;
+        menu.insertAdjacentHTML('beforeend', '<button type="submit" data-action="dim-organise" name="sort" value="lowprice" '
+            + 'aria-checked="true"></button><input type="hidden" data-region="dim-order-field" name="sort" value="lowprice">');
+        const field = menu.querySelector('[data-region="dim-order-field"]') as HTMLInputElement;
+        priceGroup(['0', 'free', 'paid']);
+        start(shellOf(), 7);
+        expect(current().sort).toBe('lowprice');
+        const tree = document.querySelector('[data-region="dim-tree-link"]') as HTMLElement;
+        // The control: an answer that still offers the price keeps the order the reader chose.
+        tree.click();
+        answers[0].resolve({...rowsOf(1), pricefacets: priceFacets('')});
+        await settle();
+        expect(current().sort).toBe('lowprice');
+        expect(field.value).toBe('lowprice');
+        expect(window.location.search).toBe('?categoryid=7&sort=lowprice&cat=9');
+        // A branch with no price in sight: the server ordered it by its fall and answers with no price group.
+        tree.dataset.categoryid = '8';
+        tree.click();
+        answers[1].resolve({...rowsOf(1), pricefacets: []});
+        await settle();
+        expect(current().sort).toBe(fall);
+        expect(menu.querySelector(`[name="sort"][value="${fall}"]`)?.getAttribute('aria-checked')).toBe('true');
+        expect(field.value).toBe(fall);
+        expect(window.location.search).not.toContain('lowprice');
+        expect(new URLSearchParams(window.location.search).get('cat')).toBe('8');
+        // Corrected in place: each press made one entry, the correction none.
+        expect(push).toHaveBeenCalledTimes(2);
+        // The next request asks for the order in force.
+        (document.querySelector('[data-action="dim-loadmore"]') as HTMLButtonElement).click();
+        expect(current().sort).toBe(fall);
+    });
+
+    it.each([
+        ['q', 'term'],
+        ['cat', 'tree'],
+        ['period', 'period'],
+        ['price', 'price'],
+        ['chip', 'filter'],
+        ['cf_12', 'filter'],
+    ])('tells the shell a removed %s chip as the change its own control makes (%s)', (param, kind) => {
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=name&q=fire&cat=9&price=paid'
+            + '&chip=enrolled&cf_12=1&datefrom=2026-12-01');
+        page();
+        priceGroup(['0', 'free', 'paid']);
+        document.querySelector('section')?.insertAdjacentHTML('afterbegin',
+            `<a href="#" data-action="dim-chip-remove" data-param="${param}">x</a>`);
+        start(shellOf(), 7);
+        told = [];
+        (document.querySelector('[data-action="dim-chip-remove"]') as HTMLElement).click();
+        expect(told.filter((line) => line.startsWith('changed')).map((line) => line.split(' ')[1])).toEqual([kind]);
     });
 
     it('takes no price outside the facet\'s vocabulary from a radio', () => {

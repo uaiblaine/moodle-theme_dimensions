@@ -276,6 +276,15 @@ final class criteria {
     public string $defaultsort = '';
 
     /**
+     * @var bool Whether the request named the flat organisation itself ({@see GROUP_NONE}), as every rows request of a
+     *   flat listing does.
+     *
+     * Read by {@see drop_price()} alone: a price order dropped from such a request keeps the listing flat, because the
+     * page that asked draws no poster and cannot paint the grouped page's answer.
+     */
+    public bool $flatnamed = false;
+
+    /**
      * @var bool Whether the reader has a remembered state on this category ({@see remembered}).
      *
      * Set by the page's entry ({@see from_request()}) and by the listing's web service for the
@@ -449,6 +458,7 @@ final class criteria {
             (string) ($options['psort'] ?? '')
         );
         $this->sort = $sort !== '' ? $sort : $this->defaultsort;
+        $this->flatnamed = (string) ($options['group'] ?? '') === self::GROUP_NONE;
         $datefrom = self::parse_date((string) ($options['datefrom'] ?? ''));
         $dateto = self::parse_date((string) ($options['dateto'] ?? ''));
         // A pair given backwards is the same period in order (see the class note); ISO dates sort as strings.
@@ -931,9 +941,13 @@ final class criteria {
      * Take the price facet and a price order off this request: what {@see population::resolve()} does wherever the
      * page offers neither. A price order falls to the category's default organisation ({@see $defaultsort}, never a
      * price order: {@see __construct()} reads it from {@see SORTS}), as every other order a page does not offer does,
-     * except onto the grouped page from a narrowed request: a search, a date bound or a tree branch has narrowed the
-     * whole subtree by then (read as the flat request it was), and the grouped page would keep only the root's own
-     * courses of it, emptying the flat listing the reader is looking at. That request falls to the name order.
+     * except onto the grouped page from a request that must stay flat. One that named the flat organisation
+     * ({@see $flatnamed}, every rows request of a flat listing) asks from a page that draws no poster. One that any
+     * criterion narrows ({@see has_filters()}, the price facet already dropped) has narrowed the whole subtree by then,
+     * read as the flat request it was, and the grouped page would keep only the root's own courses of it, emptying the
+     * flat listing the reader is looking at. Either falls to the name order. The rows answer names no organisation, so
+     * the listing's client applies this same fall to its own state when an answer drops the price orders: keep the two
+     * in step (`droppedOrder()` in js/esm/src/listing/address.ts).
      *
      * @return void
      */
@@ -943,8 +957,8 @@ final class criteria {
             return;
         }
         $grouped = $this->defaultsort === '' || $this->defaultsort === self::SORT_CATEGORY;
-        $narrowed = $this->search !== '' || $this->datefrom !== '' || $this->dateto !== '' || $this->cat > 0;
-        $this->sort = $grouped && $narrowed ? self::SORT_NAME : $this->defaultsort;
+        $staysflat = $this->flatnamed || $this->has_filters();
+        $this->sort = $grouped && $staysflat ? self::SORT_NAME : $this->defaultsort;
     }
 
     /**

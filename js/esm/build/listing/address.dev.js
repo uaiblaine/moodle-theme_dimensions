@@ -110,6 +110,7 @@ const pageSizeOf = /* @__PURE__ */ __name((params) => {
 }, "pageSizeOf");
 const sortOf = /* @__PURE__ */ __name((params, defaultsort) => organisationOf(params, defaultsort).sort, "sortOf");
 const isGrouped = /* @__PURE__ */ __name((sort) => GROUPED_SORTS.indexOf(sort) >= 0, "isGrouped");
+const droppedOrder = /* @__PURE__ */ __name((defaultsort) => isGrouped(defaultsort) ? "name" : defaultsort, "droppedOrder");
 const catOf = /* @__PURE__ */ __name((params, sort) => {
   const cat = Number(params.get(PARAM.cat));
   return isGrouped(sort) || !Number.isInteger(cat) || cat <= 0 ? 0 : cat;
@@ -262,6 +263,21 @@ const filterArgs = /* @__PURE__ */ __name((state) => Object.keys(state.filters).
   fieldid: Number(fieldid),
   value: Number(state.filters[fieldid])
 })), "filterArgs");
+const criterionKind = /* @__PURE__ */ __name((param) => {
+  if (param === PARAM.query) {
+    return "term";
+  }
+  if (param === PARAM.cat) {
+    return "tree";
+  }
+  if (param === CHIP_PERIOD) {
+    return "period";
+  }
+  if (param === PARAM.price) {
+    return "price";
+  }
+  return "filter";
+}, "criterionKind");
 const dropCriterion = /* @__PURE__ */ __name((state, param) => {
   if (param === PARAM.query) {
     state.query = "";
@@ -293,7 +309,9 @@ export {
   buildUrl,
   catOf,
   chipOf,
+  criterionKind,
   dropCriterion,
+  droppedOrder,
   favOf,
   filterArgs,
   groupOf,
