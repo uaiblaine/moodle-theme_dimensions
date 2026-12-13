@@ -29,12 +29,22 @@ let lastpage = 0;
 let searchtimer;
 let searchpending = null;
 const current = /* @__PURE__ */ __name(() => state, "current");
-const keepPrice = /* @__PURE__ */ __name((response) => {
+const keepOrder = /* @__PURE__ */ __name((response) => {
+  if (!Array.isArray(response.pricefacets) || response.pricefacets.length > 0 || !Listing.isPriceOrder(state.sort)) {
+    return false;
+  }
+  state.sort = Listing.droppedOrder(state.defaultsort);
+  return true;
+}, "keepOrder");
+const keepPrice = /* @__PURE__ */ __name((response, reordered) => {
   const kept = Listing.priceAnswered(response);
-  if (kept === null || kept === state.price) {
+  const repriced = kept !== null && kept !== state.price;
+  if (kept !== null && repriced) {
+    state.price = kept;
+  }
+  if (!repriced && !reordered) {
     return;
   }
-  state.price = kept;
   Listing.writeUrl(state, false);
   shell.written();
 }, "keepPrice");
@@ -66,12 +76,16 @@ const applyResponse = /* @__PURE__ */ __name(async (response, append, ticket) =>
   Listing.paintChips(root, response);
   Listing.paintGroups(root, response);
   Listing.paintFiltersControl(root);
+  const reordered = !append && keepOrder(response);
+  if (reordered) {
+    Listing.paintOrganise(root, state);
+  }
   Listing.paintPriceOrders(root, state, response);
   Listing.paintFavourites(root, response);
   shell.painted(items);
   Listing.paintPager(root, response, append, items.length ? items[0] : null);
   if (!append) {
-    keepPrice(response);
+    keepPrice(response, reordered);
     Listing.paintDirect(root, response);
     paintAreas(response);
   }
@@ -281,12 +295,13 @@ const onClear = /* @__PURE__ */ __name(() => {
   focusSearch();
 }, "onClear");
 const onChipRemove = /* @__PURE__ */ __name((chip) => {
-  if (!Listing.dropCriterion(state, chip.dataset.param || "")) {
+  const param = chip.dataset.param || "";
+  if (!Listing.dropCriterion(state, param)) {
     return false;
   }
   shell.normalise(state);
   Listing.paintControls(root, state);
-  apply("filter");
+  apply(Listing.criterionKind(param));
   focusSearch();
   return true;
 }, "onChipRemove");

@@ -5,6 +5,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R11 of the showcase's price orders** (2026100702; tier 3: the organisation a rows web service orders by).
+  Confirmed and fixed:
+  - M1: a dropped price order fell onto the grouped page from a request nothing but the favourites, a status chip or a
+    field filter narrowed, and from a flat listing's own rows request, whose page then received the grouped answer
+    with the subcategories' courses missing. A request that names the flat organisation, or that any criterion
+    narrows, now falls to the name order.
+  - M2: an answer that dropped the price orders left the dropped order on the client: "Sort by" showed nothing
+    chosen, the order field and the address kept it, and later requests asked for it again. The client now takes the
+    server's fall and corrects the address in place.
+  - L1: with no counts kept from before a term, a suggestion offered the options of a price group the answer hid.
+  - L2: removing the search, tree, period or price chip remembered the showcase state, which choosing them never does.
+
 - **Audit R10 of the paid showcase and the landing page** (2026100701; tier 3: SQL selection, a web service's reads,
   the landing page's payment reads). Confirmed and fixed:
   - S1: the probe for a paid course outside a narrowed population listed that population in a `NOT IN` and scanned

@@ -256,7 +256,7 @@ export const offers = (form: HTMLElement, rest: WeakMap<Element, Rest>): Offer[]
         if (input.checked || input.value === '' || input.value === '0') {
             return;
         }
-        const known = rest.get(input) || {count: countOf(label), hidden: input.hidden || label.hidden};
+        const known = rest.get(input) || {count: countOf(label), hidden: fieldset.hidden || input.hidden || label.hidden};
         if (!known.hidden) {
             add(input, wordsOf(label), legendOf(fieldset), known.count);
         }

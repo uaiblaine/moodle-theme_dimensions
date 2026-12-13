@@ -729,6 +729,55 @@ final class category_price_facet_test extends \advanced_testcase {
     }
 
     /**
+     * A flat listing's rows request whose price order is dropped stays flat on a category whose default is the grouped
+     * page, though nothing narrows it: the page that asked draws no poster, and the grouped answer keeps the root's own
+     * courses alone. A request any criterion narrows (here the favourites) stays flat too, whether or not it names the
+     * grouping.
+     */
+    public function test_a_dropped_price_order_keeps_a_flat_request_flat(): void {
+        global $DB;
+        $categoryid = $this->site();
+        branding::save($categoryid, (object) ['defaultsort' => '']);
+        $this->assertSame('', criteria::default_sort($categoryid), 'The precondition: the grouped page is the default.');
+        $childid = (int) self::getDataGenerator()->create_category(['parent' => $categoryid])->id;
+        $paidid = $this->paid($categoryid, 'Charlie paid', 290, 'BRL', ['visible' => 0]);
+        $deltaid = $this->free($childid, 'Delta free');
+        $user = self::getDataGenerator()->create_user();
+        $this->become($user);
+        $flat = ['group' => criteria::GROUP_NONE, 'sort' => criteria::SORT_LOWPRICE];
+
+        // No price in sight: the order falls to the name order and the subcategory's course stays listed.
+        $answer = $this->rows($categoryid, $flat);
+        $this->assertSame([], $answer['pricefacets'], 'The precondition: the server dropped the price.');
+        $this->assertSame([$deltaid], self::order($answer));
+        $asked = new criteria($categoryid, $flat + ['defaultsort' => criteria::default_sort($categoryid)]);
+        population::resolve($asked);
+        $this->assertSame(criteria::SORT_NAME, $asked->sort);
+        $this->assertFalse($asked->is_grouped());
+
+        // Narrowed by the favourites alone, an address that names no grouping stays flat as well.
+        $context = \core\context\course::instance($deltaid);
+        \core_favourites\service_factory::get_service_for_user_context(\core\context\user::instance($user->id))
+            ->create_favourite('core_course', 'courses', $deltaid, $context);
+        self::forget();
+        $starred = new criteria($categoryid, [
+            'sort' => criteria::SORT_LOWPRICE,
+            'favourites' => true,
+            'defaultsort' => criteria::default_sort($categoryid),
+        ]);
+        $this->assertTrue($starred->favourites, 'The precondition: the favourites narrow the request.');
+        $result = population::resolve($starred);
+        $this->assertSame(criteria::SORT_NAME, $starred->sort);
+        $this->assertSame([$deltaid], array_keys($result->rows));
+
+        // The control: with the paid course in sight the same request keeps its order and lists both courses.
+        $DB->set_field('course', 'visible', 1, ['id' => $paidid]);
+        $kept = $this->rows($categoryid, $flat);
+        $this->assertNotSame([], $kept['pricefacets']);
+        $this->assertEqualsCanonicalizing([$paidid, $deltaid], self::order($kept));
+    }
+
+    /**
      * A price order the page does not offer falls to the category's default organisation when that is a flat order, as
      * any other order does, and not to the name order; a category cannot be given a price order as its default.
      */

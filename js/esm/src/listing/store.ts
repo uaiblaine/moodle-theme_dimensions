@@ -105,19 +105,41 @@ let searchpending: Pending | null = null;
 export const current = (): ListingState => state;
 
 /**
- * Take the price facet the server kept onto the state and its address. The server drops a facet the narrowed page does
- * not offer on its request object (criteria::drop_price(), drop_subscription()) and answers without it: a state that
- * kept it would ask for it again with every request, name it in the address and remember it as picked.
+ * Take a price order the server dropped off the state, before "Sort by" is painted from it. An answer without the price
+ * group (pricefacets: []) was ordered as criteria::drop_price() falls, which the answer does not name, so the state takes
+ * that fall (Listing.droppedOrder()): a state that kept the dropped order would show nothing chosen in "Sort by", leave
+ * it in the order field and the address, and ask for it again with every request.
  *
  * @param {object} response The rows response that replaced the grid.
+ * @returns {boolean} Whether the order changed.
+ */
+const keepOrder = (response: Rows): boolean => {
+    if (!Array.isArray(response.pricefacets) || response.pricefacets.length > 0 || !Listing.isPriceOrder(state.sort)) {
+        return false;
+    }
+    state.sort = Listing.droppedOrder(state.defaultsort);
+    return true;
+};
+
+/**
+ * Take the price facet the server kept onto the state, and correct the address for it and for an order keepOrder() took.
+ * The server drops a facet the narrowed page does not offer on its request object (criteria::drop_price(),
+ * drop_subscription()) and answers without it: a state that kept it would ask for it again with every request, name it
+ * in the address and remember it as picked.
+ *
+ * @param {object} response The rows response that replaced the grid.
+ * @param {boolean} reordered Whether keepOrder() changed the order of this answer.
  * @returns {void}
  */
-const keepPrice = (response: Rows): void => {
+const keepPrice = (response: Rows, reordered: boolean): void => {
     const kept = Listing.priceAnswered(response);
-    if (kept === null || kept === state.price) {
+    const repriced = kept !== null && kept !== state.price;
+    if (kept !== null && repriced) {
+        state.price = kept;
+    }
+    if (!repriced && !reordered) {
         return;
     }
-    state.price = kept;
     // A correction of the entry on screen, not a step of the reader's: Back goes to the address they chose.
     Listing.writeUrl(state, false);
     shell.written();
@@ -160,12 +182,16 @@ const applyResponse = async(response: Rows, append: boolean, ticket: number): Pr
     Listing.paintChips(root, response);
     Listing.paintGroups(root, response);
     Listing.paintFiltersControl(root);
+    const reordered = !append && keepOrder(response);
+    if (reordered) {
+        Listing.paintOrganise(root, state);
+    }
     Listing.paintPriceOrders(root, state, response);
     Listing.paintFavourites(root, response);
     shell.painted(items);
     Listing.paintPager(root, response, append, items.length ? items[0] : null);
     if (!append) {
-        keepPrice(response);
+        keepPrice(response, reordered);
         Listing.paintDirect(root, response);
         paintAreas(response);
     }
@@ -505,12 +531,13 @@ const onClear = (): void => {
  * @returns {boolean} Whether the chip was handled; a chip naming nothing this state holds is left to its link.
  */
 const onChipRemove = (chip: HTMLElement): boolean => {
-    if (!Listing.dropCriterion(state, chip.dataset.param || '')) {
+    const param = chip.dataset.param || '';
+    if (!Listing.dropCriterion(state, param)) {
         return false;
     }
     shell.normalise(state);
     Listing.paintControls(root, state);
-    apply('filter');
+    apply(Listing.criterionKind(param));
     focusSearch();
     return true;
 };

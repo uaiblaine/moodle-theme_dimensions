@@ -92,6 +92,20 @@ describe('theme_dimensions/filterline/suggest', () => {
         expect(found[4].control.dataset.region).toBe('dim-line-star');
     });
 
+    it('offers nothing of a group the page hid, with no counts kept from before a term', () => {
+        const {form} = drawPage();
+        const price = form.querySelector<HTMLFieldSetElement>('fieldset[data-name="price"]') as HTMLFieldSetElement;
+        const labels = (): string[] => offers(form, new WeakMap()).map((offer) => offer.label);
+        // The control: the group in sight is offered.
+        expect(labels()).toContain('Paid');
+        // The answer's painter hides the fieldset alone, never its radios or their labels.
+        price.hidden = true;
+        expect(price.querySelector<HTMLInputElement>('input[value="paid"]')?.hidden).toBe(false);
+        expect(labels()).not.toContain('Free');
+        expect(labels()).not.toContain('Paid');
+        expect(labels()).toContain('In-person');
+    });
+
     it('offers the counts of the last answer given while the field held no term', () => {
         const {form} = drawPage();
         const field = form.querySelector<HTMLInputElement>('input[type="search"]') as HTMLInputElement;
