@@ -139,11 +139,11 @@ class course_renderer extends \theme_boost_union\output\core\course_renderer {
            (category_listing::view()). The root reads its term and its open panel and no filter (criteria::root_from_request()):
            a hand-typed filter would otherwise change every poster's number and ride along in the
            hero's fold form. */
-        $view = category_listing::view(optional_param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA), $categoryid);
+        $view = category_listing::view(criteria::param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA), $categoryid);
         $criteria = $isroot
             ? criteria::root_from_request()
             : criteria::from_request($categoryid, array_keys($fields));
-        $requestedfold = optional_param(category_hero::PARAM_FOLD, null, PARAM_BOOL);
+        $requestedfold = criteria::param(category_hero::PARAM_FOLD, null, PARAM_BOOL);
         if (category_hero::keep_fold($requestedfold)) {
             // Post, redirect, get: the address the fold form carried, whose page reads the stored fold.
             redirect(links::showcase($categoryid, $criteria->query_params(), false));
@@ -764,10 +764,10 @@ class course_renderer extends \theme_boost_union\output\core\course_renderer {
         }
 
         $displayoptions = ['sort' => ['displayname' => 1]];
-        $perpage = optional_param('perpage', 0, PARAM_RAW);
+        $perpage = criteria::param('perpage', 0, PARAM_RAW);
         if ($perpage !== 'all') {
             $displayoptions['limit'] = ((int) $perpage <= 0) ? $CFG->coursesperpage : (int) $perpage;
-            $page = optional_param('page', 0, PARAM_INT);
+            $page = criteria::param('page', 0, PARAM_INT);
             $displayoptions['offset'] = $displayoptions['limit'] * $page;
         }
         // Used by coursecat_courses() only.

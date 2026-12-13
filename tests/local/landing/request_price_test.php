@@ -78,9 +78,10 @@ final class request_price_test extends \advanced_testcase {
      * A public course with a landing page model.
      *
      * @param string $fullname The course's full name.
+     * @param array $fields Landing page fields over the course model, shortname => value.
      * @return \stdClass The course.
      */
-    private function make_course(string $fullname = 'Gestão de Riscos & Barragens'): \stdClass {
+    private function make_course(string $fullname = 'Gestão de Riscos & Barragens', array $fields = []): \stdClass {
         \core_course\customfield\course_handler::reset_caches();
         landingfields::reset_field_cache();
         landingfields::ensure_fields();
@@ -88,10 +89,11 @@ final class request_price_test extends \advanced_testcase {
 
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course(['fullname' => $fullname]);
-        \core_course\customfield\course_handler::create()->instance_form_save((object) [
-            'id' => $course->id,
-            'customfield_' . landingfields::SHORTNAME_MODEL => landingfields::MODEL_COURSE,
-        ]);
+        $values = ['id' => $course->id, 'customfield_' . landingfields::SHORTNAME_MODEL => landingfields::MODEL_COURSE];
+        foreach ($fields as $shortname => $value) {
+            $values['customfield_' . $shortname] = $value;
+        }
+        \core_course\customfield\course_handler::create()->instance_form_save((object) $values);
         \local_unlistedcourses\discoverability::set_state(
             (int) $course->id,
             \local_unlistedcourses\discoverability::STATE_PUBLIC,
@@ -439,5 +441,251 @@ final class request_price_test extends \advanced_testcase {
         $this->assertStringContainsString('dimensions-landing-price', $html, 'The price is still stated.');
         $this->assertStringNotContainsString($named, $html, 'A currency the gateway does not take: not named.');
         $this->assertStringNotContainsString($surcharge, $html);
+    }
+
+    /**
+     * An enrol_fee instance whose payment account core cannot read still serves the page: the price, no gateway named.
+     *
+     * Core builds the instance's payable from its raw row ({@see \enrol_fee\payment\service_provider::get_payable()}) and
+     * reads its account with MUST_EXIST, so an account deleted after the instance was saved (core deletes an unused
+     * account without asking the enrolment methods), an instance with no account, or one with no cost of its own (its
+     * price then the plugin's default) would end the request in a dml_missing_record_exception or a TypeError. Each case
+     * is served to a visitor and to an account, and put back in the same method as its control, which names PayPal again.
+     * The checks answer without a developer message: the one the catch behind them gives belongs to a race.
+     */
+    public function test_a_payment_account_core_cannot_read_leaves_the_price_and_names_no_gateway(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->make_course();
+        $accountid = $this->make_account();
+        $fee = $this->add_fee($course, $accountid);
+        enrol_get_plugin('fee')->set_config('cost', '120.00');
+        $named = s(get_string('landing_price_gateways', 'theme_dimensions', 'PayPal'));
+
+        $deleted = $this->make_account();
+        \core_payment\helper::delete_payment_account(new \core_payment\account($deleted));
+        $this->assertFalse(\core_payment\account::record_exists($deleted), 'The premise: core deleted the unused account.');
+
+        $cases = [
+            'a deleted account' => ['customint1', $deleted, $accountid, 290.0],
+            'no account' => ['customint1', null, $accountid, 290.0],
+            'no cost of its own' => ['cost', null, '290.00', 120.0],
+            'an empty cost' => ['cost', '', '290.00', 120.0],
+        ];
+        foreach ($cases as $case => [$field, $broken, $sound, $cost]) {
+            $amount = \core_payment\helper::get_cost_as_string($cost, 'BRL');
+            $DB->set_field('enrol', $field, $broken, ['id' => $fee->id]);
+            foreach (['a visitor' => null, 'an account' => $this->getDataGenerator()->create_user()] as $who => $user) {
+                $this->setUser($user);
+                [$html, , $context] = $this->serve($course);
+                $this->assertStringContainsString('data-region="dimensions-landing-price"', $html, "{$case}, {$who}: the price.");
+                $this->assertStringContainsString(s($amount), $html, "{$case}, {$who}: the amount.");
+                $this->assertStringNotContainsString($named, $html, "{$case}, {$who}: no gateway is named.");
+                $this->assertSame($amount, $context->bar['amount'], "{$case}, {$who}: the bar.");
+                // The checks decide it quietly: the catch behind them, which tells a developer, is for a race only.
+                $this->assertDebuggingNotCalled();
+            }
+            $DB->set_field('enrol', $field, $sound, ['id' => $fee->id]);
+            [$html] = $this->serve($course);
+            $this->assertStringContainsString($named, $html, "The control of {$case}: core's list names PayPal again.");
+        }
+    }
+
+    /**
+     * A row that changes between the page's read and core's own is caught: no gateway named, and a developer is told.
+     *
+     * The page asks core about the row it read; core reads the row again. An account deleted, or a cost cleared, in
+     * between passes the page's checks and fails in core's: the answer is then no gateway, as for a broken row, with a
+     * developer message, which every check passing the row it was handed makes unexpected. The control is the same call
+     * once the row in the database agrees with the one in hand.
+     */
+    public function test_a_row_changed_under_the_page_is_caught_with_a_developer_message(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->make_course();
+        $accountid = $this->make_account();
+        $fee = $this->add_fee($course, $accountid);
+        $deleted = $this->make_account();
+        \core_payment\helper::delete_payment_account(new \core_payment\account($deleted));
+
+        $races = [
+            'the account deleted' => ['customint1', $deleted, $accountid, \dml_missing_record_exception::class],
+            'the cost cleared' => ['cost', null, '290.00', \TypeError::class],
+        ];
+        foreach ($races as $race => [$field, $broken, $sound, $thrown]) {
+            $inhand = $DB->get_record('enrol', ['id' => $fee->id], '*', MUST_EXIST);
+            $DB->set_field('enrol', $field, $broken, ['id' => $fee->id]);
+            $this->assertSame([[], false, []], pricenotes::gateways($inhand), "{$race}: no gateway.");
+            $messages = $this->getDebuggingMessages();
+            $this->resetDebugging();
+            $this->assertCount(1, $messages, "{$race}: a developer is told, once.");
+            $this->assertSame(DEBUG_DEVELOPER, $messages[0]->level);
+            $this->assertStringContainsString($thrown, $messages[0]->message, "{$race}: core's own exception was caught.");
+            $DB->set_field('enrol', $field, $sound, ['id' => $fee->id]);
+            $this->assertSame([['PayPal'], false, ['paypal']], pricenotes::gateways($inhand), "The control of {$race}.");
+        }
+    }
+
+    /**
+     * A visitor's bar states no price where the course also lets anybody in for free: guest access with no password, or
+     * a free method open to anybody who logs in.
+     *
+     * The login leads to the free way as much as to the payment, so a price beside it would seem to be the cost of
+     * entering. Each free way is switched on beside an enrol_fee instance, and switched off again as the control, whose
+     * bar keeps the fee's amount beside the login. Guest access behind a password lets nobody in for free: the price stays.
+     */
+    public function test_the_visitor_bar_states_no_price_beside_a_free_way_in(): void {
+        global $DB;
+        $this->resetAfterTest();
+        \core\plugininfo\enrol::enable_plugin('self', true);
+        \core\plugininfo\enrol::enable_plugin('guest', true);
+        $course = $this->make_course();
+        $this->add_fee($course, $this->make_account());
+        $amount = \core_payment\helper::get_cost_as_string(290.0, 'BRL');
+        $component = 'theme_dimensions';
+
+        foreach (['guest', 'self'] as $free) {
+            $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => $free], '*', MUST_EXIST);
+            enrol_get_plugin($free)->update_status($instance, ENROL_INSTANCE_ENABLED);
+            foreach (['a visitor' => null, 'the guest account' => guest_user()] as $who => $user) {
+                $this->setUser($user);
+                [$html, , $context] = $this->serve($course);
+                $this->assertSame(get_string('landing_loginbutton', $component), $context->bar['label'], "{$free}, {$who}.");
+                $this->assertStringContainsString(s($amount), $html, "{$free}, {$who}: the card still states the price.");
+                $this->assertNull($context->bar['amount'], "{$free}, {$who}: no price in the bar.");
+            }
+            enrol_get_plugin($free)->update_status($instance, ENROL_INSTANCE_DISABLED);
+            $this->setUser(null);
+            [, , $context] = $this->serve($course);
+            $this->assertSame($amount, $context->bar['amount'], "The control of {$free}: the fee alone.");
+        }
+
+        $guest = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'guest'], '*', MUST_EXIST);
+        enrol_get_plugin('guest')->update_status($guest, ENROL_INSTANCE_ENABLED);
+        $DB->set_field('enrol', 'password', 'secret', ['id' => $guest->id]);
+        [, , $context] = $this->serve($course);
+        $this->assertSame($amount, $context->bar['amount'], 'Guest access behind a password: the price stays.');
+    }
+
+    /**
+     * An account's bar states the lowest price of every paid way the card draws apart, and nothing beside a free one.
+     *
+     * Three ways the card draws paid ways apart, outside a chooser: names that repeat (two unnamed enrol_fee instances
+     * granting the same role), a hybrid event's tracks, and enrol_paypal alone, which is never the card's primary action.
+     * Each bar says "From" the lowest of the drawn prices, or the one price, never only the first way's. The control is
+     * a free way beside them: no amount at all.
+     */
+    public function test_the_bar_states_the_lowest_of_every_paid_way_drawn_apart(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $component = 'theme_dimensions';
+        $low = get_string('category_price_fromamount', $component, \core_payment\helper::get_cost_as_string(100.0, 'BRL'));
+        $accountid = $this->make_account();
+
+        $course = $this->make_course();
+        $this->add_fee($course, $accountid, ['cost' => '250.00']);
+        $this->add_fee($course, $accountid, ['cost' => '100.00']);
+        $this->setUser($this->getDataGenerator()->create_user());
+        [, , $context] = $this->serve($course);
+        $this->assertSame([false, false], array_column($context->methods, 'ischooser'), 'The premise: names repeat, no chooser.');
+        $this->assertSame([true, false], array_column($context->methods, 'primary'), 'The premise: the first, R$ 250, leads.');
+        $this->assertSame($low, $context->bar['amount'], 'Names that repeat: "From" the lowest.');
+
+        $event = $this->make_course('Encontro híbrido', [
+            landingfields::SHORTNAME_MODEL => landingfields::MODEL_EVENT,
+            landingfields::SHORTNAME_MODALITY => landingfields::MODALITY_HYBRID,
+        ]);
+        $this->add_fee($event, $accountid, ['name' => 'Presencial', 'cost' => '250.00']);
+        $this->add_fee($event, $accountid, ['name' => 'Online', 'cost' => '100.00']);
+        $this->setUser($this->getDataGenerator()->create_user());
+        [, , $context] = $this->serve($event);
+        $this->assertSame(['Presencial', 'Online'], array_column($context->methods, 'trackname'), 'The premise: two tracks.');
+        $this->assertSame($low, $context->bar['amount'], 'A hybrid event\'s tracks: "From" the lowest.');
+
+        // The control: a free way beside the tracks.
+        \core\plugininfo\enrol::enable_plugin('self', true);
+        $self = $DB->get_record('enrol', ['courseid' => $event->id, 'enrol' => 'self'], '*', MUST_EXIST);
+        enrol_get_plugin('self')->update_status($self, ENROL_INSTANCE_ENABLED);
+        [, , $context] = $this->serve($event);
+        $this->assertContains(true, array_column($context->methods, 'isself'), 'The premise: the free way is drawn.');
+        $this->assertNull($context->bar['amount'], 'Beside a free way: no amount.');
+
+        \core\plugininfo\enrol::enable_plugin('paypal', true);
+        enrol_get_plugin('paypal')->set_config('cost', 0);
+        $paypal = $this->make_course('Curso PayPal');
+        enrol_get_plugin('paypal')->add_instance($paypal, [
+            'status' => ENROL_INSTANCE_ENABLED,
+            'roleid' => (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST),
+            'cost' => '80.00',
+            'currency' => 'BRL',
+        ]);
+        $this->setUser($this->getDataGenerator()->create_user());
+        [, , $context] = $this->serve($paypal);
+        $this->assertSame([true], array_column($context->methods, 'isfallback'), 'The premise: PayPal\'s own widget.');
+        $this->assertSame([false], array_column($context->methods, 'primary'), 'The premise: no primary action.');
+        $this->assertSame(\core_payment\helper::get_cost_as_string(80.0, 'BRL'), $context->bar['amount'], 'PayPal alone.');
+    }
+
+    /**
+     * Two paid ways beside an enrolment that starts later are each named, as a visitor's prices are.
+     *
+     * The chooser is drawn only on an open card, so a reader enrolled from a later date gets the price blocks one under
+     * the other: each carries its instance's name. The control is the same reader with one of the two switched off, whose
+     * single block is not named.
+     */
+    public function test_paid_ways_beside_a_dated_enrolment_are_named(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->make_course();
+        $accountid = $this->make_account();
+        $this->add_fee($course, $accountid, ['name' => 'Estudante & co']);
+        $auditor = $this->add_fee($course, $accountid, ['name' => 'Ouvinte', 'cost' => '90.00']);
+        $user = $this->getDataGenerator()->create_user();
+        $this->getDataGenerator()->enrol_user($user->id, $course->id, 'student', 'manual', time() + 10 * DAYSECS);
+        $this->setUser($user);
+        $name = '<span class="dimensions-landing__offername">';
+
+        [$html, , $context] = $this->serve($course);
+        $this->assertTrue($context->isscheduled, 'The premise: an enrolment that starts later.');
+        $this->assertSame([false, false], array_column($context->methods, 'ischooser'), 'The premise: no chooser.');
+        $this->assertSame(['Estudante & co', 'Ouvinte'], array_column(array_column($context->methods, 'price'), 'name'));
+        $this->assertStringContainsString($name . 'Estudante &amp; co</span>', $html);
+        $this->assertStringContainsString($name . 'Ouvinte</span>', $html);
+
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_DISABLED, ['id' => $auditor->id]);
+        [$html, , $context] = $this->serve($course);
+        $this->assertSame([null], array_column(array_column($context->methods, 'price'), 'name'), 'The control: one block.');
+        $this->assertStringNotContainsString($name, $html);
+    }
+
+    /**
+     * A paid choice of a stacked chooser is never told it has "no closing date or limit of places": a payment has no
+     * places to fill. An application beside it, with neither, is still told so: the control in the same chooser.
+     */
+    public function test_a_paid_choice_is_not_told_it_has_no_limit_of_places(): void {
+        global $DB;
+        $this->resetAfterTest();
+        if (enrol_get_plugin('apply') === null) {
+            $this->markTestSkipped('enrol_apply is not installed.');
+        }
+        \core\plugininfo\enrol::enable_plugin('apply', true);
+        $course = $this->make_course();
+        $accountid = $this->make_account();
+        enrol_get_plugin('apply')->add_instance($course, [
+            'status' => ENROL_INSTANCE_ENABLED,
+            'customint6' => 1,
+            'name' => 'Inscrição com análise',
+            'roleid' => (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST),
+        ]);
+        $this->add_fee($course, $accountid, ['name' => 'Estudante com certificado']);
+        $this->add_fee($course, $accountid, ['name' => 'Ouvinte sem certificado', 'cost' => '90.00']);
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        [$html, , $context] = $this->serve($course);
+        $this->assertSame([true], array_column($context->methods, 'ischooser'), 'The premise: one chooser.');
+        $this->assertTrue($context->methods[0]['stacked'], 'The premise: long names stack.');
+        $this->assertSame([null, null, null], array_column($context->methods[0]['choices'], 'offer'), 'The premise: no offer.');
+        $nooffer = get_string('landing_choicenooffer', 'theme_dimensions');
+        $this->assertSame(1, substr_count($html, $nooffer), 'The application alone is told it has no limit.');
     }
 }

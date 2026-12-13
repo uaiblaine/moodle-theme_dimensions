@@ -35,8 +35,10 @@ use theme_dimensions\local\payment\wording;
  *
  * - **The paid ways in** of a course for a viewer are its enabled enrol_fee and enrol_paypal instances whose cost, the
  *   instance's own or else the plugin's default ({@see cost()}), is above zero, whose own currency is a three-letter
- *   code, whose enrolment window has not ended (a window that opens later still counts: the card states the price
- *   and, as before, no main action), and on which the viewer holds no {user_enrolments} row of any status. That is
+ *   code, whose enrolment window has not ended, and on which the viewer holds no {user_enrolments} row of any status.
+ *   A window that opens later counts only while no paid way is open now: a course whose paid ways all open later
+ *   states their price (and, as before, no main action), one with a paid way open now states the open ones alone, as
+ *   the landing page does. That is
  *   what the landing page's {@see \theme_dimensions\local\landing\resolver} asks of the same two plugins
  *   (payable_cost() and instance_cost(), which read {@see cost()} itself), with the window's start left out. The landing
  *   page's amount and "From" ({@see \theme_dimensions\local\landing\pricenotes}) are this class's: keep them in step.
@@ -107,21 +109,23 @@ final class price {
      *
      * @param \stdClass $instance The {enrol} row (enrol, cost).
      * @param array $defaultcosts {@see default_costs()}.
-     * @return float|null The cost, null where it is no price (below a cent either way, as both plugins' pages read it).
+     * @return float|null The cost, null where it is no price (below a cent, or negative: a default the settings accept).
      */
     public static function cost(\stdClass $instance, array $defaultcosts): ?float {
         $cost = (float) $instance->cost;
         if ($cost <= 0) {
             $cost = (float) ($defaultcosts[$instance->enrol] ?? 0);
         }
-        return (abs($cost) < self::MIN_COST) ? null : $cost;
+        // Both plugins' pages read abs(): a negative default, which their settings accept, is no price here either.
+        return ($cost < self::MIN_COST) ? null : $cost;
     }
 
     /**
      * The price fact of one course for one viewer, or null where it has no paid way in for them.
      *
      * @param \stdClass[] $instances The course's enabled instances of the site-enabled plugins, in its own order of
-     *   methods (enrol, id, cost, currency, enrolenddate, enrolperiod); instances of other plugins are skipped.
+     *   methods (enrol, id, cost, currency, enrolstartdate, enrolenddate, enrolperiod); instances of other plugins are
+     *   skipped.
      * @param array $held The instance ids the viewer holds a row on, as keys.
      * @param array $defaultcosts {@see default_costs()}.
      * @param string $sitecurrency enrol_fee's default currency, '' for none.
@@ -149,10 +153,16 @@ final class price {
             }
             $paid[] = ['cost' => $cost, 'currency' => $currency, 'id' => (int) $instance->id,
                 'enrolperiod' => (int) ($instance->enrolperiod ?? 0),
-                'accountid' => $instance->enrol === 'fee' ? (int) ($instance->customint1 ?? 0) : 0];
+                'accountid' => $instance->enrol === 'fee' ? (int) ($instance->customint1 ?? 0) : 0,
+                'open' => (int) ($instance->enrolstartdate ?? 0) <= $now];
         }
         if (!$paid) {
             return null;
+        }
+        // A paid way open now hides the ones that open later, as the landing page states only what it would sell now.
+        $open = array_values(array_filter($paid, fn(array $candidate): bool => $candidate['open']));
+        if ($open) {
+            $paid = $open;
         }
         $currencies = array_column($paid, 'currency');
         $currency = in_array($sitecurrency, $currencies, true) ? $sitecurrency : $currencies[0];
@@ -162,7 +172,7 @@ final class price {
             if ($candidate['currency'] !== $currency) {
                 continue;
             }
-            $costs[(string) round($candidate['cost'], 2)] = true;
+            $costs[(string) self::rounded($candidate['cost'], $currency)] = true;
             if ($lowest === null || $candidate['cost'] < $lowest['cost']) {
                 $lowest = $candidate;
             }
@@ -170,7 +180,10 @@ final class price {
         // Every instance at the stated amount, whichever account it is on: a buyer may pay through any of them.
         $accountids = [];
         foreach ($paid as $candidate) {
-            if ($candidate['currency'] === $currency && round($candidate['cost'], 2) === round($lowest['cost'], 2)) {
+            if (
+                $candidate['currency'] === $currency
+                && self::rounded($candidate['cost'], $currency) === self::rounded($lowest['cost'], $currency)
+            ) {
                 $accountids[] = $candidate['accountid'];
             }
         }
@@ -183,6 +196,25 @@ final class price {
             'accountid' => $lowest['accountid'],
             'accountids' => array_values(array_unique($accountids)),
         ];
+    }
+
+    /**
+     * A cost as the buyer reads it: rounded to its currency's own digits (none for JPY, three for KWD), as core charges it.
+     *
+     * Memoised per currency and amount for the request: core builds a NumberFormatter on every call, and a population's
+     * facts repeat a handful of amounts.
+     *
+     * @param float $cost The cost.
+     * @param string $currency Its three-letter code.
+     * @return float The cost {@see \core_payment\helper::get_rounded_cost()} charges.
+     */
+    private static function rounded(float $cost, string $currency): float {
+        static $memo = [];
+        $key = $currency . '|' . $cost;
+        if (!isset($memo[$key])) {
+            $memo[$key] = \core_payment\helper::get_rounded_cost($cost, $currency);
+        }
+        return $memo[$key];
     }
 
     /**
@@ -200,7 +232,7 @@ final class price {
         $accounts = [];
         foreach ($facts as $fact) {
             if (is_array($fact) && empty($fact['free'])) {
-                $accounts = array_merge($accounts, self::tied_accounts($fact));
+                array_push($accounts, ...self::tied_accounts($fact));
             }
         }
         $entries = accountterms::read($accounts);

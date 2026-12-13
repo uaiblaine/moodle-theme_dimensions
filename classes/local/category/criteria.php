@@ -568,8 +568,8 @@ final class criteria {
      */
     public static function panel_options_from_request(): array {
         return [
-            'open' => optional_param(self::PARAM_OPEN, 0, PARAM_INT),
-            'psort' => optional_param(self::PARAM_PSORT, '', PARAM_ALPHA),
+            'open' => self::param(self::PARAM_OPEN, 0, PARAM_INT),
+            'psort' => self::param(self::PARAM_PSORT, '', PARAM_ALPHA),
         ];
     }
 
@@ -587,7 +587,7 @@ final class criteria {
      */
     public static function root_from_request(bool $anonymous = false): self {
         return new self(0, [
-            'search' => optional_param(self::PARAM_SEARCH, '', PARAM_RAW_TRIMMED),
+            'search' => self::param(self::PARAM_SEARCH, '', PARAM_RAW_TRIMMED),
             'anonymous' => $anonymous,
             // The root draws its posters, and a panel may be open under one of them.
             'withposters' => true,
@@ -617,6 +617,28 @@ final class criteria {
     }
 
     /**
+     * One request parameter as optional_param() reads it, or its default when the request sends a list.
+     *
+     * core\param::clean() throws for a list, so ?price[]=paid would turn every page that reads it into an error page
+     * for anybody, visitors included; a list is no value of any parameter the theme reads, so it is dropped like any
+     * other malformed one. Every reader of a page a visitor reaches calls this, not optional_param(), where core's own
+     * script does not already read the parameter (tests/local/request_param_scan_test.php holds it);
+     * {@see \theme_dimensions\local\calendar\page::scalar_param()} does the same for the calendar.
+     *
+     * @param string $name The parameter.
+     * @param mixed $default Its default.
+     * @param string $type Its PARAM_* type.
+     * @return mixed The cleaned value, or the default.
+     */
+    public static function param(string $name, $default, string $type) {
+        // The order core reads it in (core\param::get_request_parameter()): the body first, then the address.
+        if (is_array($_POST[$name] ?? $_GET[$name] ?? null)) {
+            return $default;
+        }
+        return optional_param($name, $default, $type);
+    }
+
+    /**
      * Build a request from the query string of the current page.
      *
      * Reads the parameters named by this class's own PARAM_* address constants
@@ -633,14 +655,14 @@ final class criteria {
         $fields = [];
         // A value no option has is dropped by the constructor, as the remembered path drops it.
         foreach ($fieldids as $fieldid) {
-            $value = optional_param(self::PARAM_FIELD_PREFIX . (int) $fieldid, 0, PARAM_INT);
+            $value = self::param(self::PARAM_FIELD_PREFIX . (int) $fieldid, 0, PARAM_INT);
             if ($value > 0) {
                 $fields[(int) $fieldid] = $value;
             }
         }
-        $pagesize = optional_param(self::PARAM_PAGESIZE, 0, PARAM_INT);
-        $state = optional_param(self::PARAM_STATE, '', PARAM_ALPHA);
-        $favourites = (bool) optional_param(self::PARAM_FAVOURITES, 0, PARAM_BOOL);
+        $pagesize = self::param(self::PARAM_PAGESIZE, 0, PARAM_INT);
+        $state = self::param(self::PARAM_STATE, '', PARAM_ALPHA);
+        $favourites = (bool) self::param(self::PARAM_FAVOURITES, 0, PARAM_BOOL);
         /* An address written while the favourites were a value of the state chip - a bookmark, a
            shared link - still opens on the reader's favourites, with no state chip. */
         if ($state === classifier::CHIP_FAVOURITES) {
@@ -648,25 +670,25 @@ final class criteria {
             $favourites = true;
         }
         $options = [
-            'page' => optional_param(self::PARAM_PAGE, 0, PARAM_INT),
+            'page' => self::param(self::PARAM_PAGE, 0, PARAM_INT),
             'pagesize' => $pagesize > 0 ? min($pagesize, population::MAX_PAGESIZE) : null,
-            'search' => optional_param(self::PARAM_SEARCH, '', PARAM_RAW_TRIMMED),
+            'search' => self::param(self::PARAM_SEARCH, '', PARAM_RAW_TRIMMED),
             'state' => $state === '' ? null : $state,
             // A reader's own rows: never a visitor's nor the guest account's, whatever the address says.
             'favourites' => $favourites && self::can_favourite($anonymous),
             'fields' => $fields,
-            'sort' => optional_param(self::PARAM_SORT, '', PARAM_ALPHA),
+            'sort' => self::param(self::PARAM_SORT, '', PARAM_ALPHA),
             // What the toolbar's "Group by" posts without JavaScript; the addresses the page mints never carry it.
-            'group' => optional_param(self::PARAM_GROUP, '', PARAM_ALPHA),
+            'group' => self::param(self::PARAM_GROUP, '', PARAM_ALPHA),
             'defaultsort' => self::default_sort($categoryid),
             /* PARAM_RAW_TRIMMED and then the strict shape below, rather than a cleaner that would
                turn a typed date into a different, plausible date: what is not YYYY-MM-DD is no
                bound at all. */
-            'datefrom' => optional_param(self::PARAM_DATEFROM, '', PARAM_RAW_TRIMMED),
-            'dateto' => optional_param(self::PARAM_DATETO, '', PARAM_RAW_TRIMMED),
-            'cat' => optional_param(self::PARAM_CAT, 0, PARAM_INT),
+            'datefrom' => self::param(self::PARAM_DATEFROM, '', PARAM_RAW_TRIMMED),
+            'dateto' => self::param(self::PARAM_DATETO, '', PARAM_RAW_TRIMMED),
+            'cat' => self::param(self::PARAM_CAT, 0, PARAM_INT),
             // Read for everybody and dropped by the population wherever it is not offered (a visitor's page included).
-            'price' => optional_param(self::PARAM_PRICE, '', PARAM_ALPHA),
+            'price' => self::param(self::PARAM_PRICE, '', PARAM_ALPHA),
             'anonymous' => $anonymous,
             // The page draws its posters, and a panel may be open under one of them.
             'withposters' => true,
@@ -907,16 +929,22 @@ final class criteria {
 
     /**
      * Take the price facet and a price order off this request: what {@see population::resolve()} does wherever the
-     * page offers neither. A price order falls to the category's default organisation, as every other order a page
-     * does not offer does ({@see $defaultsort}, never a price order: {@see __construct()} reads it from {@see SORTS}).
+     * page offers neither. A price order falls to the category's default organisation ({@see $defaultsort}, never a
+     * price order: {@see __construct()} reads it from {@see SORTS}), as every other order a page does not offer does,
+     * except onto the grouped page from a narrowed request: a search, a date bound or a tree branch has narrowed the
+     * whole subtree by then (read as the flat request it was), and the grouped page would keep only the root's own
+     * courses of it, emptying the flat listing the reader is looking at. That request falls to the name order.
      *
      * @return void
      */
     public function drop_price(): void {
         $this->price = '';
-        if ($this->is_price_order()) {
-            $this->sort = $this->defaultsort;
+        if (!$this->is_price_order()) {
+            return;
         }
+        $grouped = $this->defaultsort === '' || $this->defaultsort === self::SORT_CATEGORY;
+        $narrowed = $this->search !== '' || $this->datefrom !== '' || $this->dateto !== '' || $this->cat > 0;
+        $this->sort = $grouped && $narrowed ? self::SORT_NAME : $this->defaultsort;
     }
 
     /**

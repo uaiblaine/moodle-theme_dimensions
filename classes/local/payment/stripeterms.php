@@ -38,8 +38,9 @@ namespace theme_dimensions\local\payment;
  *   states nothing;
  * - for a subscription, `subscriptioninterval` (daily, weekly, monthly, every3months, every6months, yearly, custom) and,
  *   for custom, `customsubscriptioninterval` (day, week, month, year) with `customsubscriptionintervalcount` (an integer
- *   from 1 to {@see MAX_COUNT}). A subscription whose interval is missing or unknown is MONTHLY, once: the default arm
- *   of paygw_stripe's `get_subscription_config_price_details()`, the period the gateway charges. A custom interval has
+ *   from 1 to its unit's three years, {@see MAX_COUNTS}). A subscription whose interval is missing or unknown is
+ *   MONTHLY, once: the default arm of paygw_stripe's `get_subscription_config_price_details()`, the period the gateway
+ *   charges. A custom interval has
  *   no default there (the unit and count go to Stripe as stored), so one whose unit or count does not read has no
  *   terms;
  * - `firstintervalfree` (a subscription's first period free);
@@ -99,8 +100,8 @@ final class stripeterms {
     /** @var string[] The units of a custom interval. */
     public const UNITS = ['day', 'week', 'month', 'year'];
 
-    /** @var int The longest custom count read: Stripe's own ceiling is three years, 1095 days. */
-    public const MAX_COUNT = 1095;
+    /** @var array The longest custom count read per unit: Stripe's own ceiling, three years in each unit. */
+    public const MAX_COUNTS = ['day' => 1095, 'week' => 156, 'month' => 36, 'year' => 3];
 
     /** @var string[] The tax behaviours of paygw_stripe's form. */
     public const TAXES = ['inclusive', 'exclusive'];
@@ -222,8 +223,11 @@ final class stripeterms {
             return self::DEFAULT_PERIOD;
         }
         $unit = $data['customsubscriptioninterval'] ?? null;
-        $count = self::count($data['customsubscriptionintervalcount'] ?? null);
-        if (!is_string($unit) || !in_array($unit, self::UNITS, true) || $count === null) {
+        if (!is_string($unit) || !in_array($unit, self::UNITS, true)) {
+            return null;
+        }
+        $count = self::count($data['customsubscriptionintervalcount'] ?? null, self::MAX_COUNTS[$unit]);
+        if ($count === null) {
             return null;
         }
         return [
@@ -234,16 +238,17 @@ final class stripeterms {
     }
 
     /**
-     * A custom count: a whole number from 1 to {@see MAX_COUNT}, as the form's integer or its digits.
+     * A custom count: a whole number from 1 to its unit's ceiling ({@see MAX_COUNTS}), as the form's integer or its digits.
      *
      * @param mixed $value The stored value.
+     * @param int $max The unit's ceiling.
      * @return int|null
      */
-    private static function count($value): ?int {
+    private static function count($value, int $max): ?int {
         if (is_string($value) && preg_match('/^[0-9]{1,4}$/', $value) === 1) {
             $value = (int) $value;
         }
-        if (!is_int($value) || $value < 1 || $value > self::MAX_COUNT) {
+        if (!is_int($value) || $value < 1 || $value > $max) {
             return null;
         }
         return $value;

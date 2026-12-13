@@ -110,6 +110,64 @@ final class price_reads_test extends \advanced_testcase {
     }
 
     /**
+     * The probe for a paid course outside a narrowed population names no course of it in a list and reads its sample's
+     * instances by course id; it still finds the paid course, so "Free" is drawn.
+     *
+     * @param bool $anonymous Whether the viewer is a visitor.
+     */
+    #[DataProvider('viewers_provider')]
+    public function test_the_paid_elsewhere_probe_lists_no_population(bool $anonymous): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $this->enable_enrol('fee');
+        $this->enable_enrol('guest');
+        set_config('currency', 'BRL', 'enrol_fee');
+        set_config(population::SETTING_STATESORT, '1', 'theme_dimensions');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $this->set_category_state((int) $root->id, \local_unlistedcourses\category_discoverability::STATE_PUBLIC);
+        $free = [];
+        for ($i = 0; $i < 3; $i++) {
+            $course = $generator->create_course(['category' => $root->id, 'fullname' => "Alpha {$i}"]);
+            $this->enable_instance((int) $course->id, 'guest', ['password' => '']);
+            $this->set_course_state((int) $course->id, \local_unlistedcourses\discoverability::STATE_PUBLIC);
+            $free[] = (int) $course->id;
+        }
+        $paid = $generator->create_course(['category' => $root->id, 'fullname' => 'Zulu paid']);
+        enrol_get_plugin('fee')->add_instance($paid, ['cost' => 190, 'currency' => 'BRL', 'roleid' => 5]);
+        $this->set_course_state((int) $paid->id, \local_unlistedcourses\discoverability::STATE_PUBLIC);
+        $this->become($anonymous ? null : self::getDataGenerator()->create_user());
+
+        ob_start();
+        $DB->set_debug(true);
+        try {
+            $result = population::resolve(new criteria((int) $root->id, ['anonymous' => $anonymous,
+                'sort' => criteria::SORT_NAME, 'search' => 'Alpha']));
+        } finally {
+            $DB->set_debug(false);
+            $log = (string) ob_get_clean();
+        }
+        $this->assertSame($free, array_keys($result->rows), 'The precondition: the search narrows to the free courses.');
+        foreach ($free as $courseid) {
+            $this->assertTrue(!empty($result->rows[$courseid]->price['free']), 'The paid course outside is found: "Free".');
+        }
+        $this->assertDoesNotMatchRegularExpression('/c\.id\s+NOT\s+IN/i', $log, 'No course of the population is listed.');
+        $instances = '/FROM\s+\S*enrol\s+e\s+JOIN\s+\S*course\s+c\s+ON[^;]*?WHERE\s+(e\.courseid|c\.category)\s+(IN|=)/is';
+        preg_match_all($instances, $log, $found);
+        $this->assertSame('e.courseid', strtolower((string) end($found[1])), 'The probe classifies its sample by course id.');
+    }
+
+    /**
+     * Both viewers.
+     *
+     * @return array
+     */
+    public static function viewers_provider(): array {
+        return ['a visitor' => [true], 'an account' => [false]];
+    }
+
+    /**
      * A visitor's panel, as the population builds it for a poster or a slice, reads its own page's instances alone.
      */
     public function test_a_visitors_panel_reads_only_its_own_instances(): void {

@@ -24,13 +24,13 @@
  */
 
 export {
-    GROUPS, PARAM, buildUrl, catOf, dropCriterion, filterArgs, groupOf, isGrouped, isOrder, isPriceOrder, isRoot,
-    narrows, orderOf, organise, organisationOf, pageSizeOf, periodOf, readUrl, rootOnly, syncFold, withPanel,
+    GROUPS, PARAM, buildUrl, catOf, dropCriterion, filterArgs, groupOf, isGrouped, isOrder, isPrice, isPriceOrder, isRoot,
+    narrows, orderOf, organise, organisationOf, pageSizeOf, periodOf, priceOf, readUrl, rootOnly, syncFold, withPanel,
 } from './address';
 export {writeUrl} from './history';
 export {focusTarget, mountAreas, mountCalendar, mountLine, tellAnswer} from './mounts';
 export {
     armTreebox, closestOf, markTree, paintChips, paintControls, paintCount, paintDates, paintDirect, paintEraser,
     paintFavToggle, paintFavourites, paintFilterBadge, paintFiltersControl, paintGrid, paintGroups, paintOrganise, paintPager,
-    paintView, renderCards, restoreMore,
+    paintPriceOrders, paintView, priceAnswered, renderCards, restoreMore,
 } from './paint';

@@ -264,7 +264,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             'hasmethods' => !empty($methods),
             'offers' => $state === resolution::STATE_VISITOR ? $this->visitor_offers() : [],
             // What an account would pay, told to a visitor beside the login and never armed (owner, Q2 of docs/paid-showcase).
-            'prices' => $state === resolution::STATE_VISITOR ? $this->visitor_prices($context) : [],
+            'prices' => $state === resolution::STATE_VISITOR ? $this->visitor_prices() : [],
             'manage' => $this->manage($state),
             'related' => $related['band'],
             'relatednotice' => $related['notice'],
@@ -618,16 +618,15 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * when there are several, as {@see visitor_offers()} names its offers. A visitor has one action, the login, so
      * several prices are listed rather than chosen between; none carries a payment button.
      *
-     * @param \core\context\course $context The course context.
      * @return array The price contexts of {@see pricenotes::export()}, each with its 'name' (null for a single price).
      */
-    private function visitor_prices(\core\context\course $context): array {
+    private function visitor_prices(): array {
         $several = count($this->resolution->prices) > 1;
         $prices = [];
         foreach ($this->resolution->prices as $enrolmethod) {
             $instance = $enrolmethod->instance;
             $name = $several ? $this->instance_title($instance, 'enrol_' . $instance->enrol) : null;
-            $prices[] = ['name' => $name] + pricenotes::export($enrolmethod, $context);
+            $prices[] = ['name' => $name] + pricenotes::export($enrolmethod);
         }
         return $prices;
     }
@@ -650,6 +649,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         foreach ($methods as $i => $entry) {
             $instance = $instances[$entry['instanceid']];
             $methods[$i]['trackname'] = $this->instance_title($instance, 'enrol_' . $instance->enrol);
+            if ($entry['price'] !== null) {
+                // The track's heading already names its price block.
+                $methods[$i]['price']['name'] = null;
+            }
         }
         return $methods;
     }
@@ -670,8 +673,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * A paid choice carries its amount in its cell (P5 of docs/paid-showcase).
      *
      * The page cannot measure a name before drawing it and runs no script, so the form is decided here: side by side,
-     * the chosen method's offer above its button, while there are at most CHOICES_SIDE_BY_SIDE choices and every name
-     * has at most CHOICE_SHORT_LABEL characters; stacked otherwise, the chosen row opening on its offer.
+     * the chosen method's offer above its button, while there are at most CHOICES_SIDE_BY_SIDE choices, every name
+     * has at most CHOICE_SHORT_LABEL characters and no amount carries a subscription's period (an amount and its period
+     * are wider than a cell); stacked otherwise, the chosen row opening on its offer.
      *
      * Each choice keeps the form and the button its way in has without the chooser, because enrol_apply/enrol_page binds
      * an application's button by its instance id when the page loads (request::handle() arms it once per method) and
@@ -734,6 +738,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
 
         // Side by side while every name fits a cell, stacked otherwise (fleet Design System D172, D173).
         $stacked = count($choices) > self::CHOICES_SIDE_BY_SIDE
+            || array_filter($choices, fn(array $choice): bool => !empty($choice['price']['hasperiod']))
             || max(array_map(fn(string $label): int => \core_text::strlen($label), $labels)) > self::CHOICE_SHORT_LABEL;
 
         $chooser = $methods[$positions[0]];
@@ -855,46 +860,50 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         }
         if ($exported->bar !== null) {
             $exported->bar['note'] = $exported->isenrolled ? null : $note;
-            $exported->bar['amount'] = $this->bar_amount($exported, $primary);
+            $exported->bar['amount'] = $this->bar_amount($exported);
         }
     }
 
     /**
      * The price the phone bar keeps in sight beside its action, or null.
      *
-     * Only where the bar's action leads to a payment: a visitor's login, with the lowest of the prices the card lists; an
-     * open card whose primary action is an enrol_fee method, with its amount, or a chooser whose every choice is paid, with
-     * the lowest of them ("From" when they differ, {@see pricenotes::lowest()}). Never beside guest access or a free method,
-     * which the bar would otherwise seem to sell.
+     * Only where the bar's action leads to a payment and nothing free stands beside it, which the bar would otherwise
+     * seem to sell. A visitor's login, with the lowest of the prices the card lists, unless the course lets anybody in
+     * for free ({@see resolution::$freewayin}). An open card whose every way in is paid, with the lowest of them ("From"
+     * when they differ, {@see pricenotes::lowest()}), whether a chooser holds them or they are drawn apart (names that
+     * repeat, a hybrid event's tracks, more than CHOICES_MAX ways), and where the only way is enrol_paypal's own
+     * widget, which is never the card's primary action. Guest access behind a password lets nobody in for free and is
+     * not counted, on either side.
      *
      * @param \stdClass $exported The context being built, its bar set.
-     * @param array|null $primary The card's primary method context, if any.
      * @return string|null The plain amount.
      */
-    private function bar_amount(\stdClass $exported, ?array $primary): ?string {
+    private function bar_amount(\stdClass $exported): ?string {
         if ($exported->isvisitor) {
-            return $exported->showlogin ? pricenotes::lowest($this->resolution->prices) : null;
+            return $exported->showlogin && !$this->resolution->freewayin ? pricenotes::lowest($this->resolution->prices) : null;
         }
-        if (!$exported->isopen || $primary === null || $exported->bar['url'] !== '#dimensions-landing-card') {
+        if (!$exported->isopen || $exported->bar['url'] !== '#dimensions-landing-card') {
             return null;
         }
-        $ids = [];
-        if ($primary['isfee']) {
-            $ids[] = $primary['instanceid'];
-        } else if ($primary['ischooser']) {
-            foreach ($primary['choices'] as $choice) {
+        $methods = [];
+        foreach ($this->resolution->methods as $enrolmethod) {
+            $methods[(int) $enrolmethod->instance->id] = $enrolmethod;
+        }
+        // Every way the card draws, a chooser's choices included; each must be paid.
+        $paid = [];
+        foreach ($exported->methods as $drawn) {
+            foreach ($drawn['ischooser'] ? $drawn['choices'] : [$drawn] as $choice) {
+                if (!empty($choice['isguest']) && !empty($choice['requirespassword'])) {
+                    continue;
+                }
                 if ($choice['price'] === null) {
-                    // A free choice: the bar would seem to sell what costs nothing.
+                    // A free way in: the bar would seem to sell what costs nothing.
                     return null;
                 }
-                $ids[] = $choice['instanceid'];
+                $paid[] = $methods[$choice['instanceid']];
             }
         }
-        $paid = array_filter(
-            $this->resolution->methods,
-            fn(method $enrolmethod): bool => $enrolmethod->cost !== null && in_array((int) $enrolmethod->instance->id, $ids, true)
-        );
-        return $paid ? pricenotes::lowest(array_values($paid)) : null;
+        return $paid ? pricenotes::lowest($paid) : null;
     }
 
     /**
@@ -1311,6 +1320,9 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         $isvisitor = $this->resolution->state === resolution::STATE_VISITOR;
         // The visitor's login button is the card's primary action wherever a login could lead somewhere.
         $loginprimary = $isvisitor && $this->resolution->loginwayin;
+        /* Two or more paid ways are told apart by their instances' names, as a visitor's prices are: outside an open card
+           (a dated enrolment, an application awaiting a decision) no chooser names them. */
+        $severalpaid = count(array_filter($this->resolution->methods, fn(method $paid): bool => $paid->cost !== null)) > 1;
         foreach ($this->resolution->methods as $enrolmethod) {
             $instance = $enrolmethod->instance;
             $entry = [
@@ -1355,7 +1367,8 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                 case method::TYPE_FEE:
                     $entry['isfee'] = true;
                     $entry['ispaid'] = true;
-                    $entry['price'] = pricenotes::export($enrolmethod, $context);
+                    $entry['price'] = ['name' => $severalpaid ? $this->instance_title($instance, 'enrol_fee') : null]
+                        + pricenotes::export($enrolmethod);
                     // The word "Subscribe" where the amount is a Stripe subscription's only, else P2's "Enrol and pay".
                     $entry['subscribe'] = $entry['price']['subscription'];
                     // As enrol_fee's own hook sets it: core's dialogue shows it until a gateway is chosen.
@@ -1368,6 +1381,8 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                     break;
                 case method::TYPE_GUEST:
                     $entry['isguest'] = true;
+                    // Guest access behind a password is no free way in: the bar still states a price beside it.
+                    $entry['requirespassword'] = $enrolmethod->requirespassword;
                     // Guest access is the only way in for this visitor: say that nothing is enrolled.
                     $entry['guestnote'] = $isvisitor && !$this->resolution->loginwayin;
                     $entry['guesturl'] = $this->guest_url($enrolmethod)->out(false);
@@ -1382,7 +1397,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                     if ($enrolmethod->cost !== null) {
                         // An enrol_paypal instance: its own widget states the price; the chooser's cell and the bar read it here.
                         $entry['ispaid'] = true;
-                        $entry['price'] = pricenotes::export($enrolmethod, $context);
+                        $entry['price'] = ['name' => null] + pricenotes::export($enrolmethod);
                     }
                     break;
             }

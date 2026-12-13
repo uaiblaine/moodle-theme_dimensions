@@ -477,4 +477,30 @@ final class landing_scss_test extends \advanced_testcase {
             $this->assertGreaterThan($motion, $at, "{$moving} is inside the no-preference block.");
         }
     }
+
+    /**
+     * A long amount wraps between its figure and its period, never past the card's clipped edge or the phone's width.
+     *
+     * The card is 300 pixels wide and clipped, and "R$ 1.290,00 a cada 3 meses" is wider: only the figure itself stays on
+     * one line (the template wraps it, theme_dimensions/landing_price, in a span of its own), while the amount in the card,
+     * a chooser cell's amount and the phone bar's amount may wrap (a cell's at the space inside the figure, too: a cell
+     * of a three-way chooser is narrower than a long figure, and a chooser holding a period is stacked). The bar's
+     * amount shares its row with the button, so it may also shrink. The figure's own rule is the control: the one place
+     * nowrap stays.
+     */
+    public function test_a_long_amount_wraps_between_its_figure_and_its_period(): void {
+        $css = $this->compile('#0f6cbf');
+        $root = '.theme_dimensions-landing ';
+        $this->assertStringContainsString('white-space: nowrap', $this->rule($css, $root . '.dimensions-landing__figure'));
+        foreach (['amount', 'choiceamount', 'baramount'] as $amount) {
+            $block = $this->rule($css, $root . '.dimensions-landing__' . $amount);
+            $this->assertStringNotContainsString('nowrap', $block, "{$amount} wraps.");
+        }
+        $bar = $this->rule($css, $root . '.dimensions-landing__baramount');
+        $this->assertStringContainsString('min-width: 0', $bar, 'The bar\'s amount may shrink beside the button.');
+        $this->assertStringContainsString('overflow-wrap: anywhere', $bar);
+
+        $template = file_get_contents(dirname(__DIR__, 2) . '/templates/landing_price.mustache');
+        $this->assertStringContainsString('<span class="dimensions-landing__figure">{{amount}}</span>', $template);
+    }
 }

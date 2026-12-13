@@ -29,6 +29,15 @@ let lastpage = 0;
 let searchtimer;
 let searchpending = null;
 const current = /* @__PURE__ */ __name(() => state, "current");
+const keepPrice = /* @__PURE__ */ __name((response) => {
+  const kept = Listing.priceAnswered(response);
+  if (kept === null || kept === state.price) {
+    return;
+  }
+  state.price = kept;
+  Listing.writeUrl(state, false);
+  shell.written();
+}, "keepPrice");
 const applyResponse = /* @__PURE__ */ __name(async (response, append, ticket) => {
   const items = await Listing.renderCards(response.cards || []);
   if (ticket !== seq) {
@@ -57,10 +66,12 @@ const applyResponse = /* @__PURE__ */ __name(async (response, append, ticket) =>
   Listing.paintChips(root, response);
   Listing.paintGroups(root, response);
   Listing.paintFiltersControl(root);
+  Listing.paintPriceOrders(root, state, response);
   Listing.paintFavourites(root, response);
   shell.painted(items);
   Listing.paintPager(root, response, append, items.length ? items[0] : null);
   if (!append) {
+    keepPrice(response);
     Listing.paintDirect(root, response);
     paintAreas(response);
   }
@@ -106,8 +117,8 @@ const requestRows = /* @__PURE__ */ __name(async (page, append) => {
   } finally {
     if (ticket === seq) {
       root.removeAttribute("aria-busy");
+      Listing.restoreMore(more);
     }
-    Listing.restoreMore(more);
     pending.resolve();
   }
 }, "requestRows");
@@ -209,10 +220,17 @@ const setRange = /* @__PURE__ */ __name((datefrom, dateto) => {
 const onChoose = /* @__PURE__ */ __name((input) => {
   const group = input.closest(SELECTORS.group);
   const name = group && group.dataset.name ? group.dataset.name : input.name;
+  if (name === Listing.PARAM.price) {
+    const price = input.value === "0" ? "" : input.value;
+    if (price !== "" && !Listing.isPrice(price)) {
+      return;
+    }
+    state.price = price;
+    apply("price");
+    return;
+  }
   if (name === Listing.PARAM.chip) {
     state.chip = input.value;
-  } else if (name === Listing.PARAM.price) {
-    state.price = input.value === "0" ? "" : input.value;
   } else if (name && name.startsWith(Listing.PARAM.fieldprefix)) {
     const fieldid = name.slice(Listing.PARAM.fieldprefix.length);
     if (Number(input.value) > 0) {
@@ -292,6 +310,7 @@ const onErase = /* @__PURE__ */ __name(async () => {
   await onSearch("");
 }, "onErase");
 const onPopState = /* @__PURE__ */ __name(() => {
+  cancelSearch();
   Listing.readUrl(state);
   shell.normalise(state);
   Listing.paintControls(root, state);
@@ -387,6 +406,12 @@ const drawnOrganisation = /* @__PURE__ */ __name((payload, params, defaultsort) 
   }
   return { sort: payload.sort, psort: Listing.isGrouped(payload.sort) && payload.psort === "name" ? "name" : "" };
 }, "drawnOrganisation");
+const correctDropped = /* @__PURE__ */ __name((params, defaultsort) => {
+  const named = Listing.organisationOf(params, defaultsort);
+  if (Listing.isPriceOrder(named.sort) && named.sort !== state.sort || Listing.priceOf(params, named.sort) !== state.price) {
+    Listing.writeUrl(state, false);
+  }
+}, "correctDropped");
 const init = /* @__PURE__ */ __name((given, categoryid) => {
   const found = document.querySelector(SELECTORS.root);
   if (!found || !Number.isInteger(categoryid) || categoryid < 0) {
@@ -432,6 +457,7 @@ const init = /* @__PURE__ */ __name((given, categoryid) => {
   };
   lastpage = state.page;
   shell.normalise(state);
+  correctDropped(params, defaultsort);
   areas = root.querySelector(SELECTORS.areas);
   const live = !(Listing.isRoot(state) && !root.querySelector(SELECTORS.toolbar));
   if (live) {

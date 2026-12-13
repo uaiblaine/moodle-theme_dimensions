@@ -94,4 +94,46 @@ final class price_test extends \advanced_testcase {
             'Control: the same instance with its own currency is stated.'
         );
     }
+
+    /**
+     * A negative default, which both plugins' settings accept, is no price: never a negative amount on a card.
+     */
+    public function test_a_negative_default_cost_is_no_price(): void {
+        $instance = self::instance(1, 0);
+        $this->assertSame(50.0, price::cost($instance, ['fee' => 50.0]), 'Control: a positive default is the cost.');
+        $this->assertNull(price::cost($instance, ['fee' => -50.0]));
+        $this->assertNull(price::fact([$instance], [], ['fee' => -50.0], 'BRL', time()));
+    }
+
+    /**
+     * A paid way open now hides the ones that open later (the landing page sells only what is open); with none open,
+     * the later ones still state their price.
+     */
+    public function test_a_paid_way_that_opens_later_counts_only_while_none_is_open(): void {
+        $now = time();
+        $open = self::instance(1, 50);
+        $later = self::instance(2, 10);
+        $later->enrolstartdate = $now + DAYSECS;
+
+        $fact = price::fact([$open, $later], [], ['fee' => 0.0], 'BRL', $now);
+        $this->assertSame([50.0, false, 1], [$fact['cost'], $fact['from'], $fact['enrolid']]);
+
+        $alsolater = self::instance(1, 50);
+        $alsolater->enrolstartdate = $now + DAYSECS;
+        $fact = price::fact([$alsolater, $later], [], ['fee' => 0.0], 'BRL', $now);
+        $this->assertSame([10.0, true, 2], [$fact['cost'], $fact['from'], $fact['enrolid']], 'Control: none open now.');
+    }
+
+    /**
+     * "From" and a tie read the amounts as the buyer does, in the currency's own digits.
+     */
+    public function test_from_reads_the_amounts_in_the_currencys_own_digits(): void {
+        $from = static function (float $first, float $second, string $currency): bool {
+            $instances = [self::instance(1, $first, $currency), self::instance(2, $second, $currency)];
+            return price::fact($instances, [], ['fee' => 0.0], $currency, time())['from'];
+        };
+        $this->assertFalse($from(100.0, 100.4, 'JPY'), 'Both read as 100 yen.');
+        $this->assertTrue($from(10.001, 10.004, 'KWD'), 'Three digits tell them apart.');
+        $this->assertTrue($from(100.0, 100.4, 'BRL'), 'Control: two digits tell 100.00 from 100.40.');
+    }
 }

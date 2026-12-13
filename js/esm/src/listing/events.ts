@@ -130,6 +130,8 @@ export const SELECTORS = {
     viewicon: '[data-region="dim-view-icon"]',
     organiseitem: '[data-action="dim-organise"]',
     organisefield: '[data-region="dim-group-field"], [data-region="dim-order-field"]',
+    organisegroup: '[data-region="dim-organise-group"]',
+    priceorders: 'template[data-region="dim-price-orders"]',
     date: '[data-region="dim-date"]',
     daterange: '[data-region="dim-daterange"]',
     dateinputs: '[data-region="dim-dateinputs"]',

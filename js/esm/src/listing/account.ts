@@ -112,8 +112,11 @@ const SORT = {
     name: 'name',
 };
 
-/** What changes leave the remembered state alone: the search, the tree and the period are not part of it. */
-const UNREMEMBERED = ['term', 'tree', 'period'];
+/**
+ * What changes leave the remembered state alone: the search, the tree, the period and the price facet are not part of
+ * it (remembered::entry() keeps no price facet, only a price order).
+ */
+const UNREMEMBERED = ['term', 'tree', 'period', 'price'];
 
 /** The listing section. */
 let root: HTMLElement;
@@ -290,7 +293,7 @@ const leave = async(): Promise<void> => {
 /**
  * Hear a change before the store writes the address: remember it, and the view as the person's preference too.
  *
- * @param {string} kind What changed: term, tree, period, filter, view or history.
+ * @param {string} kind What changed: term, tree, period, price, filter, view or history.
  * @returns {void}
  */
 const changed = (kind: string): void => {

@@ -145,7 +145,7 @@ final class focusmode {
         if (!self::master_enabled()) {
             return 'master';
         }
-        if ((bool) optional_param(self::PARAM_OFF, 0, PARAM_BOOL)) {
+        if ((bool) \theme_dimensions\local\category\criteria::param(self::PARAM_OFF, 0, PARAM_BOOL)) {
             return 'focusoff';
         }
         /* require_login() and require_course_login() set the 'incourse' layout when

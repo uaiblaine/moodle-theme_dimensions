@@ -18,8 +18,8 @@
     @template theme_dimensions/landing_price
 
     The price of one paid way in on the landing page (theme_dimensions\local\landing\pricenotes): the amount in
-    figures that line up, followed by its period where it is a Stripe subscription's only (hasperiod), then the notes
-    core's facts allow - the access period a payment buys, the gateways core's payment dialogue would list, that a
+    figures that line up, kept on one line while the line may break before its period (hasperiod, a Stripe
+    subscription's only), then the notes core's facts allow - the access period a payment buys, the gateways core's payment dialogue would list, that a
     surcharge may apply at checkout - and the notes of Stripe's terms (terms: the first period free, taxes, discount
     codes, payment by invoice, each naming Stripe beside another gateway). Never a total with a surcharge: that is the
     gateway's to compute. Every value is plain text; the icons are decoration.
@@ -37,7 +37,7 @@
     }
 }}
 <div class="dimensions-landing__price" data-region="dimensions-landing-price">
-    <p class="dimensions-landing__amount">{{amount}}{{#hasperiod}} <span class="dimensions-landing__period">{{period}}</span>{{/hasperiod}}</p>
+    <p class="dimensions-landing__amount"><span class="dimensions-landing__figure">{{amount}}</span>{{#hasperiod}} <span class="dimensions-landing__period">{{period}}</span>{{/hasperiod}}</p>
     {{#hasnotes}}
         <ul class="dimensions-landing__pricenotes list-unstyled">
             {{#access}}

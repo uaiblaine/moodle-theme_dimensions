@@ -225,8 +225,9 @@ final class live {
 
     /**
      * The facts of some keys, from the shared cache when fresh, else read from their provider in one batch per provider
-     * and stored with the instant the read ended. A key the provider gave no fact for is stored as no evidence, so a
-     * provider that cannot answer is not asked again within FRESH seconds either.
+     * and stored with the instant the read ended. A key the provider answered with no fact is stored as no evidence,
+     * so a provider that cannot answer is not asked again within FRESH seconds either; a key it left out of its answer
+     * (a backoff, a deadline) is no evidence for this request only and is not stored, so the next request reads it.
      *
      * A miss is read under a core lock of its own key ({@see LOCK_TYPE}), the cache read again once it is held, so many
      * viewers on any node with the same cold key cost one provider read, not one each; a key whose lock is not obtained

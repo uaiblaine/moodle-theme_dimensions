@@ -69,8 +69,8 @@
     transport); the payment button carries the data attributes read by
     core_payment/gateways_modal (action, component, paymentarea, itemid, cost,
     successurl, description), under the price block of theme_dimensions/landing_price
-    (the amount, the instance's description, the access period, the gateways and a
-    surcharge note, all from core's facts). Two to four applications, or two to four
+    (the amount, the access period, the gateways and a surcharge note, all from core's
+    facts), named after its instance where several paid ways are drawn apart. Two to four applications, or two to four
     paid ways in, are one chooser holding every application and paid way in
     (landing_page::choose_ways()): radios named instance with no button - a form
     whose Enter sends the chosen instance to apply.php while every choice is an
@@ -245,7 +245,6 @@
             {
                 "name": "Student",
                 "amount": "R$ 290.00",
-                "description": "With certificate & workbook",
                 "access": "Access for 365 days after payment",
                 "gateways": "Pay with PayPal or Stripe",
                 "surcharge": true,
@@ -367,7 +366,7 @@
                         "isapply": false,
                         "isfee": true,
                         "isfallback": false,
-                        "price": {"amount": "R$ 90.00", "description": null, "access": null, "gateways": "Pay with PayPal",
+                        "price": {"name": null, "amount": "R$ 90.00", "access": null, "gateways": "Pay with PayPal",
                             "surcharge": false, "hasnotes": true},
                         "offer": null,
                         "pageurl": "https://example.com/theme/dimensions/landing.php?id=42",
@@ -386,7 +385,7 @@
                 "isfallback": false,
                 "primary": false,
                 "pageurl": "https://example.com/theme/dimensions/landing.php?id=42",
-                "price": {"amount": "R$ 120.00", "description": "With certificate", "access": "Access for 1 day after payment",
+                "price": {"name": "Student", "amount": "R$ 120.00", "access": "Access for 1 day after payment",
                     "gateways": "Pay with PayPal", "surcharge": false, "hasnotes": true},
                 "datacost": "120.00",
                 "successurl": "https://example.com/course/view.php?id=42",
@@ -678,9 +677,7 @@
                                                                     {{#offer}}
                                                                         {{> theme_dimensions/landing_offer }}
                                                                     {{/offer}}
-                                                                    {{^offer}}
-                                                                        <p class="dimensions-landing__choicenooffer">{{#str}} landing_choicenooffer, theme_dimensions {{/str}}</p>
-                                                                    {{/offer}}
+                                                                    {{^price}}{{^offer}}<p class="dimensions-landing__choicenooffer">{{#str}} landing_choicenooffer, theme_dimensions {{/str}}</p>{{/offer}}{{/price}}
                                                                 </div>
                                                             </div>
                                                         {{/stacked}}
@@ -757,6 +754,7 @@
                             {{#isfee}}
                                 <form method="post" action="{{pageurl}}" class="dimensions-landing__method">
                                     {{#price}}
+                                        {{#name}}<span class="dimensions-landing__offername">{{.}}</span>{{/name}}
                                         {{> theme_dimensions/landing_price }}
                                     {{/price}}
                                     <button type="submit"

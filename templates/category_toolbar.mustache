@@ -106,7 +106,11 @@
     custom field. The control carries the hidden attribute while no group is
     drawn (hasfiltergroups false: no facet and no "More statuses" option), so a
     panel of nothing but its foot has no button; it stays in the document, and
-    the client moves the attribute with the same rule after every answer. Its
+    the client moves the attribute with the same rule after every answer. On a
+    flat page that could offer a price but does not for this request, the price
+    group is drawn as a hidden shell (priceshell: its legend and an empty pill
+    track, no radio), which the client fills and shows when an answer brings the
+    price facet, and hides again when one drops it. Its
     foot (dim-filters-foot): "Clear filters"
     (dim-filters-clear), a link carrying the clear link's own address and
     action, drawn while something narrows; "Show"; and the no-JavaScript
@@ -149,7 +153,10 @@
     organisation are independent, so the grouping and the order in force are
     hidden fields first in the form (organisefields: dim-group-field,
     dim-order-field), and an item's own value, later in the form, is the one the
-    server reads.
+    server reads. Where the page could offer the two price orders but this
+    request does not, their items wait in an inert template after the sections
+    (dim-price-orders, organise.shelf), never as hidden items of the menu, and
+    the client moves them into "Sort by" when an answer offers a price.
 
     The second row (dim-line-chips) is in the document at every moment and
     carries dim-line__chips--rest while nothing narrows, which takes everything
@@ -422,6 +429,12 @@
                             </div>
                         </fieldset>
                         {{/pricefacets}}
+                        {{#priceshell}}
+                        <fieldset class="dim-toolbar__group" data-region="dim-vitrine-group" data-name="{{name}}" hidden>
+                            <legend class="dim-toolbar__grouplabel">{{legend}}</legend>
+                            <div class="dim-toolbar__pills" data-region="dim-pill-track"></div>
+                        </fieldset>
+                        {{/priceshell}}
                         <div class="dim-toolbar__actions dim-toolbar__foot" data-region="dim-filters-foot">
                             <a class="btn btn-sm btn-outline-secondary dim-toolbar__footclear" href="{{clearurl}}" data-region="dim-filters-clear" data-action="dim-clear"{{^hasfilters}} hidden{{/hasfilters}}>{{clearfilterslabel}}</a>
                             <button type="button" class="btn btn-sm btn-primary dim-toolbar__footshow dim-live-only" data-action="dim-filters-show" data-dim-template="{{showtemplate}}">{{showlabel}}</button>
@@ -472,6 +485,13 @@
                         <div class="dim-menu__sep" role="separator"></div>
                         {{/first}}
                         {{/organise.sections}}
+                        {{#organise.hasshelf}}
+                        <template data-region="dim-price-orders">
+                            {{#organise.shelf}}
+                            <button type="submit" class="dim-menu__item" role="menuitemradio" data-action="dim-organise" name="{{name}}" value="{{value}}" aria-checked="{{#checked}}true{{/checked}}{{^checked}}false{{/checked}}"><i class="fa {{icon}} dim-menu__icon" aria-hidden="true"></i><span class="dim-menu__label">{{label}}</span><i class="fa fa-check dim-menu__tick" aria-hidden="true"></i></button>
+                            {{/organise.shelf}}
+                        </template>
+                        {{/organise.hasshelf}}
                     </div>
                 </details>
                 <details class="dim-line__viewmenu" data-region="dim-view">

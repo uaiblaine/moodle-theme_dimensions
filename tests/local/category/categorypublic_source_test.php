@@ -1172,7 +1172,7 @@ final class categorypublic_source_test extends \basic_testcase {
         );
         $this->assertStringNotContainsString("'popstate'", $this->body('listen'));
         $this->assertMatchesRegularExpression(
-            "~^    Listing\.readUrl\(state\);\s*shell\.normalise\(state\);\s*"
+            "~^    //[^\n]*\n    cancelSearch\(\);\s*Listing\.readUrl\(state\);\s*shell\.normalise\(state\);\s*"
                 . 'Listing\.paintControls\(root, state\);\s*Listing\.syncFold\(\);\s*shell\.written\(\);'
                 . '\s*shell\.changed\(\'history\'\);\s*requestRows\(0, false\);$~',
             $this->body('onPopState')
@@ -1186,8 +1186,8 @@ final class categorypublic_source_test extends \basic_testcase {
             'The token is taken with the ticket, before anything is asked.'
         );
         $this->assertMatchesRegularExpression(
-            '~\} finally \{\s*if \(ticket === seq\) \{\s*root\.removeAttribute\(\'aria-busy\'\);\s*\}\s*'
-                . 'Listing\.restoreMore\(more\);\s*pending\.resolve\(\);\s*\}$~',
+            '~\} finally \{\s*//[^\n]*\n\s*if \(ticket === seq\) \{\s*root\.removeAttribute\(\'aria-busy\'\);\s*'
+                . 'Listing\.restoreMore\(more\);\s*\}\s*pending\.resolve\(\);\s*\}$~',
             $request,
             'And released once, whatever happened: painted, failed or overtaken.'
         );
@@ -1198,7 +1198,7 @@ final class categorypublic_source_test extends \basic_testcase {
             'The posters\' component holds their numbers until the answer.'
         );
         $this->assertMatchesRegularExpression(
-            "~finally \{\s*if \(ticket === seq\) \{\s*root\.removeAttribute\('aria-busy'\);~",
+            "~finally \{\s*//[^\n]*\n\s*if \(ticket === seq\) \{\s*root\.removeAttribute\('aria-busy'\);~",
             $request
         );
     }

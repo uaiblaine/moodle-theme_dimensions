@@ -58,10 +58,11 @@ const shellOf = (): Shell => ({
  * A listing section as the server draws it: a toolbar, a flat tree, a grid of two cards and the pager.
  *
  * @param {boolean} toolbar Whether the page draws its toolbar.
+ * @param {string} payload The listing's data-vitrine.
  * @returns {void}
  */
-const page = (toolbar = true): void => {
-    document.body.innerHTML = `<section data-region="dim-vitrine" data-vitrine='{"page":0,"total":3,"hasmore":true}'>`
+const page = (toolbar = true, payload = '{"page":0,"total":3,"hasmore":true}'): void => {
+    document.body.innerHTML = `<section data-region="dim-vitrine" data-vitrine='${payload}'>`
         + (toolbar ? '<form data-region="dim-vitrine-toolbar" id="t"><input type="search" name="q">'
             + '<div data-region="dim-organise-menu" role="menu">'
             + '<button type="submit" data-action="dim-organise" name="group" value="category" aria-checked="false"></button>'
@@ -107,6 +108,46 @@ const grid = (): string[] => Array.from(document.querySelectorAll('[data-region=
     .map((article) => article.textContent || '');
 
 const push = jest.spyOn(window.history, 'pushState');
+
+/**
+ * Add the price group to the toolbar: the server's hidden shell, or the group with its radios.
+ *
+ * @param {string[]} values The radios' values, none for the shell.
+ * @returns {HTMLElement} The group.
+ */
+const priceGroup = (values: string[] = []): HTMLElement => {
+    const form = document.querySelector('[data-region="dim-vitrine-toolbar"]') as HTMLElement;
+    form.insertAdjacentHTML('beforeend', '<div data-region="dim-filters-panel">'
+        + `<fieldset data-region="dim-vitrine-group" data-name="price"${values.length ? '' : ' hidden'}>`
+        + '<legend>Price</legend><div data-region="dim-pill-track">'
+        + values.map((value) => `<input type="radio" name="price" id="p-${value}" value="${value}">`
+            + `<label for="p-${value}">${value} <span data-region="dim-pill-count"></span></label>`).join('')
+        + '</div></fieldset></div>');
+    return form.querySelector('[data-name="price"]') as HTMLElement;
+};
+
+/**
+ * An answer's price group, as the rows services send it, with one option picked or none.
+ *
+ * @param {string} picked The option picked, '' for "All".
+ * @returns {Array}
+ */
+const priceFacets = (picked: string): object[] => [{name: 'price', anyid: 'p-0', anylabel: 'All', anychecked: picked === '',
+    options: ['free', 'paid'].map((value) => ({id: 'p-' + value, value: value, label: value, count: 2, hascount: true,
+        checked: value === picked}))}];
+
+/**
+ * Choose a radio of the toolbar, as a reader does.
+ *
+ * @param {string} name The radio's name.
+ * @param {string} value Its value.
+ * @returns {void}
+ */
+const pick = (name: string, value: string): void => {
+    const input = document.querySelector(`input[name="${name}"][value="${value}"]`) as HTMLInputElement;
+    input.checked = true;
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+};
 
 /**
  * Press an item of the Organise menu, as a reader does.
@@ -368,5 +409,152 @@ describe('theme_dimensions/listing/store', () => {
         expect(told.filter((line) => line.startsWith('rows'))).toEqual(['rows 0']);
         expect(current().query).toBe('fire');
         jest.useRealTimers();
+    });
+    it('takes a price facet the server dropped off the state and the address, and hides its group', async() => {
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=name&price=paid');
+        page(true, '{"page":0,"total":3,"hasmore":true,"price":"paid"}');
+        const group = priceGroup(['0', 'free', 'paid']);
+        start(shellOf(), 7);
+        expect(current().price).toBe('paid');
+        const tree = document.querySelector('[data-region="dim-tree-link"]') as HTMLElement;
+        // The control: an answer that kept the facet leaves the state, the address and the group alone.
+        tree.click();
+        answers[0].resolve({...rowsOf(1), pricefacets: priceFacets('paid')});
+        await settle();
+        expect(current().price).toBe('paid');
+        expect(window.location.search).toBe('?categoryid=7&sort=name&cat=9&price=paid');
+        expect(group.hidden).toBe(false);
+        // A branch with no price on offer: the server dropped the facet and answers with no price group.
+        tree.dataset.categoryid = '8';
+        tree.click();
+        answers[1].resolve({...rowsOf(1), pricefacets: []});
+        await settle();
+        expect(current().price).toBe('');
+        expect(window.location.search).toBe('?categoryid=7&sort=name&cat=8');
+        // Corrected in place: the press made one entry each, the drop none.
+        expect(push).toHaveBeenCalledTimes(2);
+        expect(group.hidden).toBe(true);
+        expect(group.querySelector<HTMLInputElement>('input[value="paid"]')?.checked).toBe(false);
+        expect(group.querySelector<HTMLInputElement>('input[value="0"]')?.checked).toBe(true);
+    });
+
+    it('offers the two price orders in "Sort by" exactly while the answer offers the price', async() => {
+        page();
+        const menu = document.querySelector('[data-region="dim-organise-menu"]') as HTMLElement;
+        menu.insertAdjacentHTML('beforeend', '<div data-region="dim-organise-group" data-name="sort"></div>'
+            + '<template data-region="dim-price-orders">'
+            + '<button type="submit" data-action="dim-organise" name="sort" value="lowprice" aria-checked="false"></button>'
+            + '<button type="submit" data-action="dim-organise" name="sort" value="highprice" aria-checked="false"></button>'
+            + '</template>');
+        const sortgroup = menu.querySelector('[data-region="dim-organise-group"]') as HTMLElement;
+        menu.querySelectorAll('[name="sort"][value="name"], [name="sort"][value="recent"]').forEach((item) => sortgroup.append(item));
+        const shown = (): string[] => Array.from(menu.querySelectorAll<HTMLButtonElement>('[data-action="dim-organise"]'))
+            .filter((item) => item.name === 'sort').map((item) => item.value);
+        priceGroup();
+        start(shellOf(), 7);
+        expect(shown()).toEqual(['name', 'recent']);
+        const tree = document.querySelector('[data-region="dim-tree-link"]') as HTMLElement;
+        tree.click();
+        answers[0].resolve({...rowsOf(1), pricefacets: priceFacets('')});
+        await settle();
+        expect(shown()).toEqual(['name', 'recent', 'lowprice', 'highprice']);
+        expect(document.querySelector<HTMLElement>('[data-name="price"]')?.hidden).toBe(false);
+        expect(menu.querySelector('[value="lowprice"]')?.getAttribute('aria-checked')).toBe('false');
+        // Pressed, it is an order of the flat list like the others.
+        choose('sort', 'lowprice');
+        expect(current().sort).toBe('lowprice');
+        answers[1].resolve({...rowsOf(1), pricefacets: []});
+        await settle();
+        expect(shown()).toEqual(['name', 'recent']);
+        // Back on the shelf, never hidden in the menu, where it would still be an arrow stop.
+        expect(menu.querySelectorAll('[data-action="dim-organise"][value="lowprice"]')).toHaveLength(0);
+        tree.dataset.categoryid = '8';
+        tree.click();
+        answers[2].resolve({...rowsOf(1), pricefacets: priceFacets('')});
+        await settle();
+        expect(shown()).toEqual(['name', 'recent', 'lowprice', 'highprice']);
+        expect(menu.querySelector('[value="lowprice"]')?.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('takes no price outside the facet\'s vocabulary from a radio', () => {
+        page();
+        priceGroup(['0', 'gold', 'paid']);
+        start(shellOf(), 7);
+        pick('price', 'gold');
+        expect(current().price).toBe('');
+        expect(told.filter((line) => line.startsWith('rows'))).toEqual([]);
+        // The control: an option of the facet is applied, and told as the price, which no shell remembers.
+        pick('price', 'paid');
+        expect(current().price).toBe('paid');
+        expect(told.slice(2)).toEqual([
+            'changed price ?categoryid=7&sort=name', 'written ?categoryid=7&sort=name&price=paid', 'rows 0',
+        ]);
+    });
+
+    it('gives "Load more" back only for the latest request, never for one a newer request overtook', async() => {
+        page();
+        start(shellOf(), 7);
+        const more = document.querySelector('[data-action="dim-loadmore"]') as HTMLButtonElement;
+        more.click();
+        expect(more.disabled).toBe(true);
+        (document.querySelector('[data-region="dim-tree-link"]') as HTMLElement).click();
+        answers[1].resolve({...rowsOf(1), hasmore: true});
+        await settle();
+        expect(more.disabled).toBe(false);
+        more.click();
+        expect(more.disabled).toBe(true);
+        // The first "Load more" settles while the second is out: the button stays taken.
+        answers[0].resolve(rowsOf(1, 1));
+        await settle();
+        expect(more.disabled).toBe(true);
+        // The control: the latest one gives it back.
+        answers[2].resolve({...rowsOf(1, 1), hasmore: true});
+        await settle();
+        expect(more.disabled).toBe(false);
+    });
+
+    it('drops a term still waiting for its quiet when the reader goes Back', () => {
+        jest.useFakeTimers();
+        page();
+        start(shellOf(), 7);
+        const search = document.querySelector<HTMLInputElement>('input[type="search"]') as HTMLInputElement;
+        search.value = 'fire';
+        search.dispatchEvent(new Event('input', {bubbles: true}));
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=name&q=water');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        jest.advanceTimersByTime(300);
+        expect(push).not.toHaveBeenCalled();
+        expect(told.filter((line) => line.startsWith('rows'))).toEqual(['rows 0']);
+        expect(current().query).toBe('water');
+        // The control: a term typed after Back is sent after its quiet, as a new entry.
+        search.value = 'earth';
+        search.dispatchEvent(new Event('input', {bubbles: true}));
+        jest.advanceTimersByTime(300);
+        expect(push).toHaveBeenCalledTimes(1);
+        jest.useRealTimers();
+    });
+
+    it('corrects an address naming a price order or a price facet the server dropped, and keeps one it drew', () => {
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=lowprice');
+        page(true, '{"page":0,"total":3,"hasmore":true,"sort":"","defaultsort":"","price":""}');
+        start(shellOf(), 7);
+        expect(current().sort).toBe('');
+        expect(window.location.search).toBe('?categoryid=7');
+        expect(push).not.toHaveBeenCalled();
+        // Back to it now reads the grouped page drawn, not the dropped order.
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        expect(current().sort).toBe('');
+
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=name&price=paid');
+        page(true, '{"page":0,"total":3,"hasmore":true,"sort":"name","defaultsort":"","price":""}');
+        start(shellOf(), 7);
+        expect(window.location.search).toBe('?categoryid=7&sort=name');
+
+        // The control: an order and a facet the server drew stay in the address as written.
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=lowprice&price=paid');
+        page(true, '{"page":0,"total":3,"hasmore":true,"sort":"lowprice","defaultsort":"","price":"paid"}');
+        start(shellOf(), 7);
+        expect([current().sort, current().price]).toEqual(['lowprice', 'paid']);
+        expect(window.location.search).toBe('?categoryid=7&sort=lowprice&price=paid');
     });
 });

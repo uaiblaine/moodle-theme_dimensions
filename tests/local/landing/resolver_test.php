@@ -175,6 +175,87 @@ final class resolver_test extends \advanced_testcase {
     }
 
     /**
+     * An enrol_fee or enrol_paypal instance that states no price is no login way in, and declares no deadline either.
+     *
+     * Its window is open, so the shared predicate would admit it, but no account would be offered a payment there: no
+     * cost of its own and no default, or a currency that is not a three-letter code ({@see resolver::instance_cost()}, the
+     * account's own rule). A visitor would log in for nothing. The control, in the same method, is the instance with a
+     * cost and a valid currency: a way in, an offer with its deadline, and a price.
+     */
+    public function test_a_fee_or_paypal_instance_without_a_price_is_no_login_way_in(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $studentrole = (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        foreach (['fee', 'paypal'] as $type) {
+            $this->enable_enrol($type);
+            enrol_get_plugin($type)->set_config('cost', 0);
+            $course = self::getDataGenerator()->create_course();
+            $id = enrol_get_plugin($type)->add_instance($course, [
+                'status' => ENROL_INSTANCE_ENABLED, 'roleid' => $studentrole, 'cost' => 0, 'currency' => 'BRL',
+                'enrolenddate' => time() + 10 * DAYSECS,
+            ]);
+            $this->setUser(null);
+            $cases = [
+                'no cost and no default' => ['cost', 0, '290.00'],
+                'a currency that is no code' => ['currency', 'brl', 'BRL'],
+            ];
+            foreach ($cases as $case => [$field, $broken, $sound]) {
+                if ($field === 'currency') {
+                    $DB->set_field('enrol', 'cost', '290.00', ['id' => $id]);
+                }
+                $DB->set_field('enrol', $field, $broken, ['id' => $id]);
+                $resolution = resolver::resolve($course);
+                $this->assertFalse($resolution->loginwayin, "{$type}, {$case}: no way in through a login.");
+                $this->assertSame([], $resolution->offers, "{$type}, {$case}: no deadline declared.");
+                $this->assertSame([], $resolution->prices, "{$type}, {$case}: no price.");
+
+                $DB->set_field('enrol', $field, $sound, ['id' => $id]);
+                $resolution = resolver::resolve($course);
+                $this->assertTrue($resolution->loginwayin, "The control of {$type}, {$case}: a way in.");
+                $this->assertSame([$id], array_map(fn(\stdClass $i): int => (int) $i->id, $resolution->offers), 'Its offer.');
+                $this->assertCount(1, $resolution->prices, 'Its price.');
+            }
+            \core\plugininfo\enrol::enable_plugin($type, false);
+        }
+    }
+
+    /**
+     * Whether a visitor has a free way in: guest access with no password, or a free method open to anybody who logs in.
+     *
+     * Read by the phone bar, which states no price beside a free way ({@see resolution::$freewayin}). A paid instance is
+     * none, a guest access behind a password is none, a self instance whose window has closed is none; each is the
+     * control of the case beside it. An account is never asked.
+     */
+    public function test_a_visitor_has_a_free_way_in_only_where_nothing_is_paid_for(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->enable_enrol('fee');
+        $this->enable_enrol('self');
+        $this->enable_enrol('guest');
+        $course = self::getDataGenerator()->create_course();
+        enrol_get_plugin('fee')->add_instance($course, [
+            'status' => ENROL_INSTANCE_ENABLED, 'cost' => '290.00', 'currency' => 'BRL',
+            'roleid' => (int) $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST),
+        ]);
+        $this->setUser(null);
+        $this->assertFalse(resolver::resolve($course)->freewayin, 'A paid instance alone: no free way.');
+
+        $guest = $this->enabled_instance($course->id, 'guest');
+        $this->assertTrue(resolver::resolve($course)->freewayin, 'Guest access with no password.');
+        $DB->set_field('enrol', 'password', 'secret', ['id' => $guest->id]);
+        $this->assertFalse(resolver::resolve($course)->freewayin, 'Guest access behind a password.');
+
+        $self = $this->enabled_instance($course->id, 'self');
+        $this->assertTrue(resolver::resolve($course)->freewayin, 'An open self instance.');
+        $DB->set_field('enrol', 'enrolenddate', time() - DAYSECS, ['id' => $self->id]);
+        $this->assertFalse(resolver::resolve($course)->freewayin, 'Its window has closed.');
+
+        $DB->set_field('enrol', 'enrolenddate', 0, ['id' => $self->id]);
+        $this->setUser(self::getDataGenerator()->create_user());
+        $this->assertFalse(resolver::resolve($course)->freewayin, 'An account is never asked.');
+    }
+
+    /**
      * An enabled enrol_coursecompleted instance is a login way in: after the login it names its prerequisite.
      *
      * It is carried by the fallback rule (the plugin overrides enrol_page_hook()), so this runs only where the

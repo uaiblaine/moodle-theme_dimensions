@@ -1046,4 +1046,38 @@ final class criteria_test extends \advanced_testcase {
         $_GET = [$name => '3'];
         $this->assertSame([$fieldid => 3], criteria::from_request(7, [$fieldid])->fields, 'Control: the last option is kept.');
     }
+
+    /**
+     * Every parameter the showcase reads, sent as a list, is dropped as a malformed value: core's clean() throws for a
+     * list, which would turn the page into an error page for anybody.
+     */
+    public function test_a_parameter_sent_as_a_list_is_dropped(): void {
+        $this->resetAfterTest();
+        $categoryid = (int) self::getDataGenerator()->create_category()->id;
+        $names = [criteria::PARAM_PAGE, criteria::PARAM_PAGESIZE, criteria::PARAM_SEARCH, criteria::PARAM_STATE,
+            criteria::PARAM_FAVOURITES, criteria::PARAM_SORT, criteria::PARAM_DATEFROM, criteria::PARAM_DATETO,
+            criteria::PARAM_CAT, criteria::PARAM_OPEN, criteria::PARAM_PSORT, criteria::PARAM_GROUP, criteria::PARAM_PRICE,
+            criteria::PARAM_FIELD_PREFIX . '5', \theme_dimensions\output\category_toolbar::PARAM_VIEW,
+            \theme_dimensions\output\category_hero::PARAM_FOLD];
+        try {
+            // Control: the same parameters as plain values are read.
+            $_GET = [criteria::PARAM_SORT => criteria::SORT_NAME, criteria::PARAM_SEARCH => 'alpha'];
+            $read = criteria::from_request($categoryid, [5]);
+            $this->assertSame([criteria::SORT_NAME, 'alpha'], [$read->sort, $read->search]);
+
+            foreach (['GET', 'POST'] as $method) {
+                $list = array_fill_keys($names, ['paid']);
+                [$_GET, $_POST] = $method === 'GET' ? [$list, []] : [[], $list];
+                $criteria = criteria::from_request($categoryid, [5], true);
+                $read = [$criteria->sort, $criteria->search, $criteria->cat, $criteria->price];
+                $this->assertSame(['', '', 0, ''], $read, "$method: the defaults.");
+                $this->assertSame('', criteria::root_from_request(true)->search, "$method: the root's search.");
+                $this->assertSame(['open' => 0, 'psort' => ''], criteria::panel_options_from_request(), "$method: a panel.");
+                $this->assertSame([], request::forwarded_params($categoryid), "$method: nothing is forwarded.");
+            }
+        } finally {
+            $_GET = [];
+            $_POST = [];
+        }
+    }
 }

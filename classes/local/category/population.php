@@ -655,18 +655,20 @@ final class population {
     private static function sort_flat(array &$ids, array $kept, criteria $criteria, array $kinds = []): void {
         if ($criteria->is_price_order()) {
             $low = $criteria->sort === criteria::SORT_LOWPRICE;
-            usort($ids, static function (int $a, int $b) use ($kept, $kinds, $low): int {
-                return self::price_key($kinds[$a] ?? null, $kept[$a], $low)
-                    <=> self::price_key($kinds[$b] ?? null, $kept[$b], $low);
-            });
+            // Each key once per course, not once per comparison: the keys lower-case the names.
+            $keys = [];
+            foreach ($ids as $id) {
+                $keys[$id] = self::price_key($kinds[$id] ?? null, $kept[$id], $low);
+            }
+            usort($ids, static fn(int $a, int $b): int => $keys[$a] <=> $keys[$b]);
             return;
         }
         if ($criteria->sort === criteria::SORT_NAME) {
-            usort($ids, static function (int $a, int $b) use ($kept): int {
-                $first = \core_text::strtolower((string) $kept[$a]->fullname);
-                $second = \core_text::strtolower((string) $kept[$b]->fullname);
-                return [$first, $a] <=> [$second, $b];
-            });
+            $keys = [];
+            foreach ($ids as $id) {
+                $keys[$id] = [\core_text::strtolower((string) $kept[$id]->fullname), $id];
+            }
+            usort($ids, static fn(int $a, int $b): int => $keys[$a] <=> $keys[$b]);
             return;
         }
         if ($criteria->sort === criteria::SORT_RECENT) {
@@ -2270,10 +2272,15 @@ final class population {
      * Whether a course of the viewer's population outside those already classified states a price to them.
      *
      * One statement over the population's categories for the courses with an enabled method of a plugin that sells a
-     * place and a window not ended, in core's order and capped at {@see price::SAMPLE}; for a logged-in viewer the
-     * rows go through {@see gate()}, and an unlisted course is left out rather than probed; then the classifier
-     * decides. Fail-closed: a paid course past the cap, or unlisted, leaves "Free" undrawn - a course the viewer
-     * cannot see never draws it.
+     * place and a window not ended, in core's order and capped at {@see price::SAMPLE} candidates the request has not
+     * classified yet; for a logged-in viewer the rows go through {@see gate()}, and an unlisted course is left out
+     * rather than probed; then the classifier decides, by those candidates' own ids. Fail-closed: a paid course past
+     * the cap, or unlisted, leaves "Free" undrawn - a course the viewer cannot see never draws it.
+     *
+     * The courses already classified are left out in PHP, never by a NOT IN list: they can be a whole narrowed
+     * population, which no statement of this class takes as a list (the class docblock), and a visitor can ask for one.
+     * The statement reads at most {@see price::SAMPLE} rows past as many of them, so a sample crowded by classified
+     * courses is cut short: fail-closed again.
      *
      * @param scope $scope The admitted subtree.
      * @param int[] $examined The courses already classified, left out.
@@ -2307,11 +2314,7 @@ final class population {
             $where .= " AND {$state['column']} <> :pstate";
             $params['pstate'] = discoverability::STATE_UNLISTED;
         }
-        if ($examined) {
-            [$exsql, $exparams] = $DB->get_in_or_equal(array_map('intval', $examined), SQL_PARAMS_NAMED, 'pex', false);
-            $where .= " AND c.id {$exsql}";
-            $params += $exparams;
-        }
+        $examined = array_flip(array_map('intval', $examined));
         $ctxselect = context_helper::get_preload_record_columns_sql('ctx');
         $rows = $DB->get_records_sql(
             "SELECT c.id, c.category, c.sortorder, c.visible, {$state['column']} AS liststate, {$ctxselect}
@@ -2328,10 +2331,11 @@ final class population {
            ORDER BY c.sortorder, c.id",
             $params,
             0,
-            price::SAMPLE
+            price::SAMPLE + min(count($examined), price::SAMPLE)
         );
+        $rows = array_slice(array_diff_key($rows, $examined), 0, price::SAMPLE, true);
         $rows = self::gate($scope, $rows);
-        foreach (classifier::classify(array_keys($rows), $scope) as $courseid => $verdict) {
+        foreach (classifier::classify(array_keys($rows), $scope, true) as $courseid => $verdict) {
             if (price::is_paid($verdict) && self::shows_price($scope, $rows[$courseid])) {
                 return true;
             }

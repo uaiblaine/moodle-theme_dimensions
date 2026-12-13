@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\landing;
 
 use theme_dimensions\local\blockless;
+use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\related\shortcode;
 use theme_dimensions\output\landing_guestentry;
@@ -181,9 +182,9 @@ final class request {
            pages lands on the landing page, where the guest button starts again. Only a POST counts: a GET
            carrying the field and a valid key (a pasted or prefetched address) falls through to the
            page. */
-        $sesskey = optional_param('sesskey', '', PARAM_RAW);
+        $sesskey = criteria::param('sesskey', '', PARAM_RAW);
         $enter = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
-            && optional_param(guestaccess::ENTER_PARAM, 0, PARAM_BOOL)
+            && criteria::param(guestaccess::ENTER_PARAM, 0, PARAM_BOOL)
             && $sesskey !== ''
             && confirm_sesskey($sesskey);
         if (($guest || $enter) && guestaccess::available($course)) {

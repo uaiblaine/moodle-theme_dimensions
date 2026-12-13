@@ -471,7 +471,7 @@ final class listing_account_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString('methodname: REMEMBER_METHOD', $remember);
         $this->assertStringContainsString('if (key === rememberedsent) {', $remember, 'An unchanged state is not sent again.');
-        $this->assertStringContainsString("const UNREMEMBERED = ['term', 'tree', 'period'];", $this->read(self::SHELL));
+        $this->assertStringContainsString("const UNREMEMBERED = ['term', 'tree', 'period', 'price'];", $this->read(self::SHELL));
         $this->assertMatchesRegularExpression(
             '~^    if \(UNREMEMBERED\.indexOf\(kind\) >= 0\) \{\s*return;\s*\}\s*remember\(false\);~',
             $this->body('changed')
