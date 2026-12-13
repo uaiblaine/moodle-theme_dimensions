@@ -51,7 +51,7 @@ const SORT = {
   recent: "recent",
   name: "name"
 };
-const UNREMEMBERED = ["term", "tree", "period"];
+const UNREMEMBERED = ["term", "tree", "period", "price"];
 let root;
 let canpersist = false;
 let autoopenlabel = "";

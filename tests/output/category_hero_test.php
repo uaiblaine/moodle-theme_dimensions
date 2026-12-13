@@ -405,6 +405,10 @@ final class category_hero_test extends \advanced_testcase {
             $this->assertFalse(category_hero::keep_fold(true), 'Nor one with another key.');
             $this->assertNull($stored());
 
+            $_POST['sesskey'] = [sesskey()];
+            $this->assertFalse(category_hero::keep_fold(true), 'Nor one with the key sent as a list, and no error.');
+            $this->assertNull($stored());
+
             $_POST['sesskey'] = sesskey();
             $this->assertTrue(category_hero::keep_fold(true), 'Control: the form\'s POST with the key.');
             $this->assertSame('1', $stored());

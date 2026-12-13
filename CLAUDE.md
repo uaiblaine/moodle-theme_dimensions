@@ -1782,14 +1782,19 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   a course's CATEGORY context (the course's `require_login()` throws for anyone not enrolled, whom the showcase
   exists for) and refuses `SITEID` explicitly. A `cat`, `chip`, `fav`, `price` or price order the page does not offer
   is DROPPED on the request object (`population::resolve()`, `criteria::drop_price()`), never refused [stage 6, D3].
+  Every address read of a page a visitor reaches (the showcase, the landing page, the hero's fold, focus mode, the
+  enrolment page's forward) goes through `criteria::param()`, which drops a list as a malformed value: core's
+  `clean()` throws for one (`?price[]=paid` was an error page; audit R10-S3). `request_param_scan_test` lists every
+  `optional_param()` left in the tree with its reason; a new reader goes through the helper or into that list.
 - **The price is one rule, `local\category\price`, computed by the classifier in its no-relationship branch alone**
   (`price::fact()` over the instances statement it already reads, `e.enrolperiod` included), so no relationship state
   is ever stated a price; the card adds `may_enter()` (guest access without a password excepted: it says "Free") and
   the held event, through `price::stated()` and `price::may_enter()`, which the price facet and the price orders ask
   too (`category_card::price()`, `population::price_kinds()`; `landingfields::is_held()` is the held event's one rule). "Free" needs a priced course in the reader's population as they see it
   and before their filters: `population::price_rows()` answers it from the verdicts in hand and, on a narrowed page,
-  from `paid_elsewhere()`, one statement capped at `price::SAMPLE` through `gate()`, unlisted courses left out
-  (fail-closed). A paid course counts for "Free" only where this viewer would be shown its price
+  from `paid_elsewhere()`, one statement capped at `price::SAMPLE` candidates through `gate()`, unlisted courses left out
+  (fail-closed); the courses already classified are left out in PHP, never by a `NOT IN` list (they can be a whole
+  narrowed population, asked by a visitor too), and the sample is classified by its own ids (audit R10-S1). A paid course counts for "Free" only where this viewer would be shown its price
   (`population::shows_price()`, the card's own `price::walks_in()` rule, at most `SAMPLE` looked at). A visitor's
   prices come from `classifier::prices()`: on a flat page cut in PHP with a selling plugin, over the gated public
   population, whose instances statement reads the admitted categories as an account's does (the facet needs every
@@ -1806,7 +1811,9 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   organisation (each panel is its own population; `criteria` drops the facet at construction), the root, a site with neither enrol_fee nor
   enrol_paypal enabled (no statement) - `criteria::drop_price()` takes both off the request object, a price order
   falling to the category's default organisation, as every other order a page does not offer does (a default is never a
-  price order: `branding::save()` refuses one; the root's is ''). The offer is ONE decision, read by the toolbar
+  price order: `branding::save()` refuses one; the root's is ''), except onto the grouped page from a request narrowed
+  by a search, a date or a tree branch: that one falls to the name order, since the population was already narrowed
+  over the whole subtree and the grouped page would keep the root's own courses alone (audit R10-B1). The offer is ONE decision, read by the toolbar
   (`page_result::$prices` non-null) and by `resolve()` (`$offered`): `has_paid()` is only its cheap first half (it still
   counts a held event, for "Free"), and the offer needs a course of the population in hand whose card states a price
   (`price_kinds()` holding a "Paid" kind); a held event alone offers nothing. On a page narrowed by a search the

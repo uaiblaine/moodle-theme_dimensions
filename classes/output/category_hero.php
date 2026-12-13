@@ -214,7 +214,7 @@ class category_hero implements renderable, templatable {
         if ($requested === null || !self::remembers() || !data_submitted()) {
             return false;
         }
-        $key = optional_param('sesskey', '', PARAM_RAW);
+        $key = criteria::param('sesskey', '', PARAM_RAW);
         if ($key === '' || !confirm_sesskey($key)) {
             return false;
         }

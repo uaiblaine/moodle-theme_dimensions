@@ -28,6 +28,7 @@ use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\facets;
 use theme_dimensions\local\category\page_result;
+use theme_dimensions\local\category\price;
 use theme_dimensions\local\landing\links;
 
 /**
@@ -262,6 +263,8 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
             'hasfacets' => !empty($facets),
             /* The price facet: a group of its own after the custom fields, none or one (price_groups()). */
             'pricefacets' => $pricefacets,
+            // Its hidden shell where the page could offer it and this request does not, for the client to fill.
+            'priceshell' => $pricefacets ? null : $this->price_shell(),
             /* The Filters control is drawn only while its panel would show a group: a facet, the price, or "More
                statuses" with an option. The client applies the same rule after every answer (listing/mounts.ts). */
             'hasfiltergroups' => !empty($facets) || !empty($pricefacets) || ($more !== null && $more['hasoptions']),
@@ -651,8 +654,9 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
      * button posting its section's parameter, `group` or `sort`, which {@see criteria::organisation()}
      * reads as the pair; the addresses the page mints spell the same pair the older way.
      *
-     * @return array ['sections' => [...]]: two sections of ['id', 'label', 'name', 'items' => [...]], the
-     *   first one carrying 'first' so the separator is drawn between them.
+     * @return array ['sections' => [...], 'shelf' => [...], 'hasshelf' => bool]: two sections of ['id', 'label', 'name',
+     *   'items' => [...]], the first one carrying 'first' so the separator is drawn between them; the shelf, the two
+     *   price orders' items where the page could offer them and this request does not ({@see may_offer_price()}).
      */
     private function organise_menu(): array {
         $section = function (string $name, string $label, array $items, string $chosen): array {
@@ -675,9 +679,49 @@ class category_toolbar implements \core\output\renderable, \core\output\templata
         };
         $groupby = $section(criteria::PARAM_GROUP, 'category_groupby', self::GROUPINGS, $this->criteria->group());
         // The price orders are items only where the population offers them, as the price facet is a group.
-        $orderings = $this->result->prices !== null ? self::ORDERINGS + self::PRICE_ORDERINGS : self::ORDERINGS;
+        $offered = $this->result->prices !== null;
+        $orderings = $offered ? self::ORDERINGS + self::PRICE_ORDERINGS : self::ORDERINGS;
         $sortby = $section(criteria::PARAM_SORT, 'category_sortby', $orderings, $this->criteria->order());
-        return ['sections' => [$groupby + ['first' => true], $sortby + ['first' => false]]];
+        /* Elsewhere on a page that could offer them, they wait outside the menu in an inert <template>, never as hidden
+           items (a hidden item would still be an arrow stop of the menu): the client moves them into "Sort by" when an
+           answer offers the price (listing/paint.ts paintPriceOrders()). */
+        $shelf = !$offered && $this->may_offer_price()
+            ? $section(criteria::PARAM_SORT, 'category_sortby', self::PRICE_ORDERINGS, $this->criteria->order())['items']
+            : [];
+        return [
+            'sections' => [$groupby + ['first' => true], $sortby + ['first' => false]],
+            'shelf' => $shelf,
+            'hasshelf' => $shelf !== [],
+        ];
+    }
+
+    /**
+     * Whether this page could ever offer the price facet and the price orders: a category's flat page on a site with a
+     * selling plugin enabled. The offer itself is the population's ({@see page_result::$prices}); this only decides
+     * where the client is handed the hidden shell an answer that offers a price fills, so a page drawn without the
+     * offer (a search over free courses) shows it once a later answer brings it, with no reload.
+     *
+     * @return bool
+     */
+    private function may_offer_price(): bool {
+        return $this->categoryid > 0 && !$this->criteria->is_grouped() && price::enabled();
+    }
+
+    /**
+     * The price group's hidden shell: its fieldset and legend with an empty pill track, drawn where the page could offer
+     * the facet and this request does not. It holds no radio, so the form posts no price; the client builds the
+     * options of the answer that brings the facet (listing/paint.ts paintGroups()) and hides it again when one drops it.
+     *
+     * @return array|null ['legend', 'name'], or null where no shell is drawn.
+     */
+    private function price_shell(): ?array {
+        if (!$this->may_offer_price()) {
+            return null;
+        }
+        return [
+            'legend' => get_string('category_pricefacet', self::COMPONENT),
+            'name' => criteria::PARAM_PRICE,
+        ];
     }
 
     /**

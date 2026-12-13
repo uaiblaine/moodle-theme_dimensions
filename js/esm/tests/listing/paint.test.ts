@@ -23,7 +23,7 @@
 import {LINE, LINE_DRAWN, LISTING} from '../../src/listing/events';
 import {
     markTree, paintChips, paintControls, paintCount, paintFavToggle, paintFiltersControl, paintGrid, paintGroups, paintPager,
-    paintView, renderCards, shareCrests,
+    paintView, priceAnswered, renderCards, shareCrests,
 } from '../../src/listing/paint';
 import type {ListingState} from '../../src/listing/address';
 
@@ -158,6 +158,45 @@ describe('theme_dimensions/listing/paint', () => {
         paintControls(root, stateOf({sort: 'name', price: ''}));
         expect(group.querySelector<HTMLInputElement>('input[value="0"]')?.checked).toBe(true);
         expect(group.querySelector<HTMLInputElement>('input[value="paid"]')?.checked).toBe(false);
+    });
+
+    it('fills the price group\'s hidden shell when an answer brings the facet, and hides it when one drops it', () => {
+        const root = page('<details data-region="dim-filters" hidden><summary>Filters</summary>'
+            + '<div data-region="dim-filters-panel"><fieldset data-region="dim-vitrine-group" data-name="price" hidden>'
+            + '<legend>Price</legend><div data-region="dim-pill-track"></div></fieldset></div></details>');
+        const group = root.querySelector('fieldset') as HTMLElement;
+        const control = root.querySelector<HTMLDetailsElement>('[data-region="dim-filters"]') as HTMLDetailsElement;
+        const facet = {name: 'price', anyid: 'p-price-0', anylabel: 'All', anychecked: true,
+            options: [{...option('free', 4), id: 'p-price-free'}, {...option('paid', 2), id: 'p-price-paid'}]};
+        // An answer that speaks of no price at all changes nothing.
+        paintGroups(root, {});
+        expect(group.hidden).toBe(true);
+        paintGroups(root, {pricefacets: [facet]});
+        paintFiltersControl(root);
+        expect(group.hidden).toBe(false);
+        expect(control.hidden).toBe(false);
+        expect(order(group)).toEqual(['0', 'free', 'paid']);
+        expect(group.querySelector<HTMLInputElement>('input[value="0"]')?.checked).toBe(true);
+        expect(group.querySelector('label[for="p-price-paid"] [data-region="dim-pill-count"]')?.textContent).toBe('2');
+        // The reader picks "Paid"; the next answer drops the facet: the group goes, "All" picked, and the control with it.
+        (group.querySelector('input[value="paid"]') as HTMLInputElement).checked = true;
+        paintGroups(root, {pricefacets: []});
+        paintFiltersControl(root);
+        expect(group.hidden).toBe(true);
+        expect(group.querySelector<HTMLInputElement>('input[value="paid"]')?.checked).toBe(false);
+        expect(group.querySelector<HTMLInputElement>('input[value="0"]')?.checked).toBe(true);
+        expect(control.hidden).toBe(true);
+    });
+
+    it('reads the price an answer kept: its picked option, nothing for no group, and null for no word of it', () => {
+        const facet = (picked: string): object => ({name: 'price', anyid: 'a', anylabel: 'All', anychecked: picked === '',
+            options: [{...option('free'), checked: picked === 'free'}, {...option('subscription'), checked: picked === 'subscription'}]});
+        expect(priceAnswered({pricefacets: [facet('subscription')] as never})).toBe('subscription');
+        expect(priceAnswered({pricefacets: [facet('')] as never})).toBe('');
+        expect(priceAnswered({pricefacets: []})).toBe('');
+        expect(priceAnswered({})).toBeNull();
+        // An option outside the facet's vocabulary is no price.
+        expect(priceAnswered({pricefacets: [{...facet(''), options: [{...option('gold'), checked: true}]}] as never})).toBe('');
     });
 
     it('paints the chips where the server draws them, with the open panel carried, and "Clear all" from the answer', () => {

@@ -3096,7 +3096,10 @@ body.dim-category {
     .dim-vitrine--previewing .dim-card--dim .dim-card__meta,
     .dim-vitrine--previewing .dim-card--dim .dim-card__pct,
     .dim-vitrine--previewing .dim-card--dim .dim-card__route,
-    .dim-vitrine--previewing .dim-card--dim .dim-card__opens {
+    .dim-vitrine--previewing .dim-card--dim .dim-card__opens,
+    .dim-vitrine--previewing .dim-card--dim .dim-card__price,
+    .dim-vitrine--previewing .dim-card--dim .dim-card__amount,
+    .dim-vitrine--previewing .dim-card--dim .dim-card__price--free .dim-card__amount {
         color: var(--dim-recede-ink);
     }
 

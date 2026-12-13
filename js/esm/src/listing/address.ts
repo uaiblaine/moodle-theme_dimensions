@@ -132,6 +132,14 @@ export const isOrder = (value: string): boolean => ORDERS.indexOf(value) >= 0 ||
  */
 export const isPriceOrder = (value: string): boolean => PRICE_ORDERS.indexOf(value) >= 0;
 
+/**
+ * Whether a value is an option of the price facet ({@see PRICES}): what a radio of the facet may put on the state.
+ *
+ * @param {string} value The value.
+ * @returns {boolean}
+ */
+export const isPrice = (value: string): boolean => PRICES.indexOf(value) >= 0;
+
 /** The grouped order A-Z, the one value the grouped order is ever written with: criteria::SORT_NAME. */
 const ORDER_NAME = 'name';
 

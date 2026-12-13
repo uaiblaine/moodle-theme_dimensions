@@ -26,6 +26,7 @@ namespace theme_dimensions\local\hook;
 
 use theme_dimensions\local\calendar\coreview;
 use theme_dimensions\local\calendar\ical;
+use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\request;
 use theme_dimensions\local\competency\ownerredirect;
 use theme_dimensions\local\guesthome;
@@ -220,8 +221,9 @@ class after_config {
             return;
         }
 
-        $action = (string) optional_param('action', '', PARAM_ALPHANUMEXT);
-        $bypass = optional_param(redirector::BYPASS_PARAM, 1, PARAM_INT) === 0;
+        // Core's enrol/index.php reads neither: a list in them must leave its page to core, not end it.
+        $action = (string) criteria::param('action', '', PARAM_ALPHANUMEXT);
+        $bypass = criteria::param(redirector::BYPASS_PARAM, 1, PARAM_INT) === 0;
 
         try {
             $target = redirector::enrol_page_target($courseid, $action, $bypass);

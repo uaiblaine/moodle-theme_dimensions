@@ -29,7 +29,7 @@
 import Pending from '@moodle/lms/core/pending';
 import {load} from '../amd';
 import {markTitles} from '../areas/mark';
-import {CHIP_PERIOD, PARAM, SCOPE, groupOf, orderOf, withPanel} from './address';
+import {CHIP_PERIOD, PARAM, SCOPE, groupOf, isPrice, isPriceOrder, orderOf, withPanel} from './address';
 import type {ListingState} from './address';
 import {LINE, LISTING, SELECTORS} from './events';
 import {drawnByLine, filterGroupsShown, tellCalendar, tellLine} from './mounts';
@@ -227,6 +227,58 @@ export const paintOrganise = (root: HTMLElement, state: ListingState): void => {
     root.querySelectorAll<HTMLInputElement>(SELECTORS.organisefield).forEach((field) => {
         field.value = chosen[field.name] || '';
     });
+};
+
+/**
+ * Offer the two price orders in "Sort by" exactly while the answer offers the price facet, the one decision the server
+ * takes for both (page_result::$prices): an answer carrying the price group offers them.
+ *
+ * Items the page does not offer are kept in the toolbar's inert shelf (`<template>`, priceorders), never hidden in the
+ * menu: a hidden item would still be one of the menu's arrow stops. They are MOVED between the shelf and the end of
+ * "Sort by", never cloned, so a page drawn with them and a page drawn without them work alike.
+ *
+ * @param {HTMLElement} root The listing section.
+ * @param {object} state The calling client's state, whose order the items are checked against.
+ * @param {object} response The rows response.
+ * @returns {void}
+ */
+export const paintPriceOrders = (root: HTMLElement, state: ListingState, response: Answer): void => {
+    const group = root.querySelector<HTMLElement>(`${SELECTORS.organisegroup}[data-name="${PARAM.sort}"]`);
+    if (!group || !Array.isArray(response.pricefacets)) {
+        return;
+    }
+    const offered = response.pricefacets.length > 0;
+    const shown = Array.from(group.querySelectorAll<HTMLButtonElement>(SELECTORS.organiseitem))
+        .filter((item) => isPriceOrder(item.value));
+    let shelf = root.querySelector<HTMLTemplateElement>(SELECTORS.priceorders);
+    if (offered && !shown.length && shelf) {
+        group.append(...Array.from(shelf.content.childNodes));
+    } else if (!offered && shown.length) {
+        if (!shelf) {
+            shelf = document.createElement('template');
+            shelf.dataset.region = 'dim-price-orders';
+            group.after(shelf);
+        }
+        shelf.content.append(...shown);
+    }
+    paintOrganise(root, state);
+};
+
+/**
+ * The price facet an answer kept: its picked option, '' where it carries the group with "All" picked or no group at all
+ * (the server dropped the facet, or never offered it), and null for an answer that does not speak of the price.
+ *
+ * @param {object} response The rows response.
+ * @returns {string|null}
+ */
+export const priceAnswered = (response: Answer): string | null => {
+    if (!Array.isArray(response.pricefacets)) {
+        return null;
+    }
+    const facet = response.pricefacets[0];
+    const picked = facet ? (facet.options || []).find((option) => option.checked) : undefined;
+    const value = picked ? String(picked.value) : '';
+    return isPrice(value) ? value : '';
 };
 
 /**
@@ -530,6 +582,18 @@ export const paintGroups = (root: HTMLElement, response: Answer): void => {
     if (response.statusgroup) {
         paintStatus(groups.get(PARAM.chip + ':scope') || null, groups.get(PARAM.chip + ':more') || null,
             response.statusgroup.options || []);
+    }
+    /* The price group is drawn on every flat page that could offer it, hidden while the page offers no price (the
+       toolbar's priceshell): it is shown exactly when the answer carries it, and hidden with "All" picked when the
+       server dropped it, so no stale count or picked option stays in sight, in the suggestions or in the Filters count. */
+    const price = groups.get(PARAM.price);
+    if (price && Array.isArray(response.pricefacets)) {
+        price.hidden = response.pricefacets.length === 0;
+        if (price.hidden) {
+            price.querySelectorAll<HTMLInputElement>('input[type="radio"]').forEach((input) => {
+                input.checked = input.value === '0';
+            });
+        }
     }
     // The price facet is one more group of the same shape, after the fields (category_toolbar::price_groups()).
     (response.facets || []).concat(response.pricefacets || []).forEach((facet) => {

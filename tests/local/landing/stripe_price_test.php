@@ -26,6 +26,7 @@ namespace theme_dimensions\local\landing;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\payment\accountterms;
 use theme_dimensions\local\payment\stripefixture;
 use theme_dimensions\local\payment\wording;
 use theme_dimensions\output\landing_page;
@@ -153,13 +154,14 @@ final class stripe_price_test extends \advanced_testcase {
     public function test_a_visitor_reads_the_terms_and_never_gets_the_payment(): void {
         [$course] = $this->sold(['stripe' => ['config' => stripefixture::config()]]);
         $amount = \core_payment\helper::get_cost_as_string(49.0, 'BRL');
+        $figure = '<span class="dimensions-landing__figure">' . s($amount) . '</span>';
         $period = '<span class="dimensions-landing__period">per month</span>';
         $notes = ['First month free', 'Taxes included', 'Discount codes accepted'];
 
         foreach (['a visitor' => null, 'the guest account' => guest_user()] as $who => $user) {
             $this->setUser($user);
             [$html, $calls, $context] = $this->serve($course);
-            $this->assertStringContainsString(s($amount) . ' ' . $period, $html, "{$who}: the period after the amount.");
+            $this->assertStringContainsString($figure . ' ' . $period, $html, "{$who}: the period after the amount.");
             foreach ($notes as $note) {
                 $this->assertStringContainsString('<span>' . $note . '</span>', $html, "{$who}: {$note}.");
             }
@@ -180,7 +182,7 @@ final class stripe_price_test extends \advanced_testcase {
         $this->assertStringContainsString('core_payment/gateways_modal', $calls);
         $this->assertMatchesRegularExpression(self::button('landing_subscribebutton'), $html);
         $this->assertStringNotContainsString(get_string('landing_enrolpaybutton', 'theme_dimensions'), $html);
-        $this->assertStringContainsString(s($amount) . ' ' . $period, $html);
+        $this->assertStringContainsString($figure . ' ' . $period, $html);
     }
 
     /**
@@ -269,5 +271,68 @@ final class stripe_price_test extends \advanced_testcase {
         $this->assertStringContainsString('<span>Discount codes accepted</span>', $html);
         $this->assertStringNotContainsString('dimensions-landing__period', $html, 'An invoice has no period.');
         $this->assertStringContainsString(get_string('landing_enrolpaybutton', 'theme_dimensions'), $html);
+    }
+
+    /**
+     * The period after the amount and "Subscribe" follow core's own list of gateways, not the cached terms of the account.
+     *
+     * The cached entry is checked against a stamp of core's rows, so it lags only behind a write that leaves the stamp
+     * alone; then it can list a gateway core no longer offers. The control: Stripe beside PayPal, both offered, reads a
+     * plain amount and "Enrol and pay". PayPal is then switched off on the account by such a write: core offers Stripe
+     * alone and the cache still lists PayPal, and the page says what core's dialogue will offer, a subscription.
+     */
+    public function test_the_period_and_subscribe_follow_cores_list_when_the_cache_lags(): void {
+        global $DB;
+        [$course, $instance] = $this->sold(['stripe' => ['config' => stripefixture::config()], 'paypal' => []]);
+        $accountid = (int) $instance->customint1;
+        $amount = \core_payment\helper::get_cost_as_string(49.0, 'BRL');
+        $figure = '<span class="dimensions-landing__figure">' . s($amount) . '</span>';
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        [$html] = $this->serve($course);
+        $this->assertStringNotContainsString('dimensions-landing__period', $html, 'The control: two gateways, no period.');
+        $this->assertMatchesRegularExpression(self::button('landing_enrolpaybutton'), $html);
+
+        $DB->set_field('payment_gateways', 'enabled', 0, ['accountid' => $accountid, 'gateway' => 'paypal']);
+        $entry = accountterms::read([$accountid])[$accountid];
+        $this->assertArrayHasKey('paypal', $entry['gateways'], 'The premise: the cached entry still lists PayPal.');
+        $this->assertSame(['stripe'], pricenotes::gateways($instance)[2], 'The premise: core offers Stripe alone.');
+
+        [$html] = $this->serve($course);
+        $this->assertStringContainsString(
+            $figure . ' <span class="dimensions-landing__period">per month</span>',
+            $html,
+            'Core offers a subscription alone: its period.'
+        );
+        $this->assertMatchesRegularExpression(self::button('landing_subscribebutton'), $html);
+        $this->assertStringContainsString('<span>First month free</span>', $html, 'Stripe\'s notes, unnamed: it is alone.');
+    }
+
+    /**
+     * A chooser holding a subscription is stacked whatever the length of the names: the period takes a cell's width.
+     *
+     * Two short names would sit side by side; one of them on an account that sells nothing but Stripe's subscription
+     * carries "per month" after its amount, and the chooser stacks. The control, in the same method, is the same two
+     * choices once that instance is moved to the PayPal account: no period, side by side again.
+     */
+    public function test_a_chooser_holding_a_subscription_is_stacked(): void {
+        global $DB;
+        [$course, $instance] = $this->sold(['stripe' => ['config' => stripefixture::config()]]);
+        $paypal = stripefixture::account(['paypal' => []]);
+        stripefixture::settle($paypal);
+        enrol_get_plugin('fee')->add_instance($course, ['status' => ENROL_INSTANCE_ENABLED, 'roleid' => $instance->roleid,
+            'name' => 'Avulso', 'cost' => '290.00', 'currency' => 'BRL', 'customint1' => $paypal]);
+        $DB->set_field('enrol', 'name', 'Mensal', ['id' => $instance->id]);
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        [, , $context] = $this->serve($course);
+        $this->assertSame([true], array_column($context->methods, 'ischooser'), 'The premise: one chooser.');
+        $this->assertSame([true, false], array_column(array_column($context->methods[0]['choices'], 'price'), 'hasperiod'));
+        $this->assertTrue($context->methods[0]['stacked'], 'A subscription\'s period: stacked.');
+
+        $DB->set_field('enrol', 'customint1', $paypal, ['id' => $instance->id]);
+        [, , $context] = $this->serve($course);
+        $this->assertSame([false, false], array_column(array_column($context->methods[0]['choices'], 'price'), 'hasperiod'));
+        $this->assertFalse($context->methods[0]['stacked'], 'The control: short names, no period, side by side.');
     }
 }

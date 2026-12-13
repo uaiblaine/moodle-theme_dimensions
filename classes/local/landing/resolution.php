@@ -84,6 +84,8 @@ final class resolution {
      *   timestamp, or 0 for "after the previous step"; null for anybody else.
      * @param method[] $prices The paid instances a visitor is told the price of (STATE_VISITOR only): enrol_fee ones as
      *   TYPE_FEE, enrol_paypal ones as TYPE_FALLBACK, each with its cost. Never a way in: nothing arms a payment for them.
+     * @param bool $freewayin Whether a visitor could enter for free, through guest access with no password or a free
+     *   method open to anybody (STATE_VISITOR only; false elsewhere, where the card's own methods say it).
      */
     public function __construct(
         /** @var string One of the STATE_* constants. */
@@ -108,6 +110,8 @@ final class resolution {
         public readonly ?int $unlocksat = null,
         /** @var method[] The paid instances a visitor is told the price of (STATE_VISITOR only), never offered. */
         public readonly array $prices = [],
+        /** @var bool Whether a visitor could enter for free (STATE_VISITOR only), so no price stands beside the login. */
+        public readonly bool $freewayin = false,
     ) {
     }
 }

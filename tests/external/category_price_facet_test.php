@@ -648,7 +648,8 @@ final class category_price_facet_test extends \advanced_testcase {
 
     /**
      * Without JavaScript the toolbar offers the facet as radios of the Filters panel and the sorts as items of "Sort by",
-     * and only where the population shows a price.
+     * and only where the population shows a price. Elsewhere on a flat page the client is handed the group as a hidden
+     * shell with no radio and the two sorts on an inert shelf (category_toolbar_price_shell_test), nothing a form posts.
      */
     public function test_the_toolbar_offers_the_radios_and_the_items_only_beside_a_shown_price(): void {
         global $DB;
@@ -671,12 +672,24 @@ final class category_price_facet_test extends \advanced_testcase {
 
         [$sorts, $html, $criteria] = $draw();
         $this->assertSame(criteria::ORDERS, $sorts);
-        $this->assertStringNotContainsString('name="' . criteria::PARAM_PRICE . '"', $html);
+        $this->assertDoesNotMatchRegularExpression('~<input[^>]+name="' . criteria::PARAM_PRICE . '"~', $html, 'No price radio.');
+        $this->assertMatchesRegularExpression(
+            '~<fieldset[^>]+data-name="' . criteria::PARAM_PRICE . '" hidden>~',
+            $html,
+            'The hidden shell alone.'
+        );
+        $this->assertMatchesRegularExpression(
+            '~<template data-region="dim-price-orders">\s*<button[^>]+name="sort" value="lowprice"~',
+            $html,
+            'The sorts wait on the shelf, out of the menu.'
+        );
         $this->assertSame('', $criteria->price, 'Dropped on the request object.');
 
         $DB->set_field('course', 'visible', 1, ['id' => $paidid]);
         [$sorts, $html, $criteria] = $draw();
         $this->assertSame(array_merge(criteria::ORDERS, criteria::PRICE_ORDERS), $sorts, 'Control: the two sorts are items.');
+        $this->assertStringNotContainsString('dim-price-orders', $html, 'Control: no shelf beside the items.');
+        $this->assertDoesNotMatchRegularExpression('~data-name="' . criteria::PARAM_PRICE . '" hidden~', $html, 'Control: shown.');
         $this->assertMatchesRegularExpression(
             '~<input[^>]+type="radio" name="price" id="[^"]+" value="paid" checked>~',
             $html,
@@ -686,8 +699,38 @@ final class category_price_facet_test extends \advanced_testcase {
     }
 
     /**
-     * A price order the page does not offer falls to the category's default organisation, as any other order does, and
-     * never to the name order; a category cannot be given a price order as its default.
+     * A narrowed request whose price order is dropped on a category whose default is the grouped page falls to the name
+     * order: its search or tree branch narrowed the whole subtree as the flat request it was, and the grouped page would
+     * keep the root's own courses alone, emptying the listing. Unnarrowed, it falls to the grouped default.
+     */
+    public function test_a_dropped_price_order_stays_flat_where_the_default_is_grouped(): void {
+        $categoryid = $this->site();
+        branding::save($categoryid, (object) ['defaultsort' => '']);
+        $this->assertSame('', criteria::default_sort($categoryid), 'The precondition: the grouped page is the default.');
+        $childid = (int) self::getDataGenerator()->create_category(['parent' => $categoryid])->id;
+        $this->paid($categoryid, 'Charlie paid', 290);
+        $deltaid = $this->free($childid, 'Delta free');
+        $this->become(self::getDataGenerator()->create_user());
+        $defaults = ['defaultsort' => criteria::default_sort($categoryid)];
+
+        foreach (['search' => ['search' => 'Delta'], 'branch' => ['cat' => $childid]] as $case => $narrowing) {
+            $control = population::resolve(new criteria($categoryid, ['sort' => criteria::SORT_NAME] + $narrowing + $defaults));
+            $this->assertSame([$deltaid], array_keys($control->rows), "Control ($case): the name order finds the course.");
+
+            $asked = new criteria($categoryid, ['sort' => criteria::SORT_LOWPRICE] + $narrowing + $defaults);
+            $result = population::resolve($asked);
+            $this->assertSame(criteria::SORT_NAME, $asked->sort, "$case: no price in sight, a flat order.");
+            $this->assertFalse($asked->is_grouped());
+            $this->assertSame([$deltaid], array_keys($result->rows), "$case: the subcategory's course stays listed.");
+        }
+        $plain = new criteria($categoryid, ['sort' => criteria::SORT_LOWPRICE] + $defaults);
+        population::resolve($plain);
+        $this->assertSame(criteria::SORT_LOWPRICE, $plain->sort, 'Control: unnarrowed, the paid course is in sight.');
+    }
+
+    /**
+     * A price order the page does not offer falls to the category's default organisation when that is a flat order, as
+     * any other order does, and not to the name order; a category cannot be given a price order as its default.
      */
     public function test_a_dropped_price_order_falls_to_the_categorys_default_organisation(): void {
         global $DB;

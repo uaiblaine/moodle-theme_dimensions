@@ -325,6 +325,36 @@ final class request_guest_test extends \advanced_testcase {
     }
 
     /**
+     * A field of the form sent as a list (a hand-made request) is the plain landing page, never an error page, and logs
+     * nobody in; the same form with scalar fields is the control and logs the visitor in.
+     */
+    public function test_a_field_sent_as_a_list_is_the_plain_landing_page(): void {
+        $this->resetAfterTest();
+        set_config('autologinguests', 1);
+        $course = $this->make_course();
+        $this->setUser(null);
+
+        $this->post_entry(null);
+        $_POST['sesskey'] = [sesskey()];
+        $answer = @request::handle((int) $course->id);
+        $this->assertNull($answer->redirect, 'The key as a list.');
+        $this->assertInstanceOf(landing_page::class, $answer->page);
+        $this->assertFalse(isloggedin());
+
+        $this->post_entry(sesskey());
+        $_POST[guestaccess::ENTER_PARAM] = ['1'];
+        $answer = @request::handle((int) $course->id);
+        $this->assertNull($answer->redirect, 'The entry as a list.');
+        $this->assertInstanceOf(landing_page::class, $answer->page);
+        $this->assertFalse(isloggedin());
+
+        $this->post_entry(sesskey());
+        $answer = @request::handle((int) $course->id);
+        $this->assertSame(guestaccess::target((int) $course->id)->out(false), $answer->redirect->out(false), 'Control.');
+        $this->assertTrue(isguestuser());
+    }
+
+    /**
      * The form without a session key logs nobody in, and the visitor gets the landing page.
      */
     public function test_the_entry_form_without_the_session_key_logs_nobody_in(): void {

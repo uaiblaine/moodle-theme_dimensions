@@ -246,6 +246,25 @@ describe('theme_dimensions/listing/account', () => {
         expect(address().has('sort')).toBe(false);
     });
 
+    it('remembers no price facet and names no organisation for it, where a state chip is remembered', () => {
+        // A category no other test remembers: the shell sends a state only when it differs from the last one sent.
+        page({categoryid: 11});
+        document.querySelector('[data-region="dim-vitrine-toolbar"]')?.insertAdjacentHTML('beforeend',
+            '<fieldset data-region="dim-vitrine-group" data-name="price"><input type="radio" name="price" value="paid"></fieldset>');
+        start();
+        choose('price', 'paid');
+        jest.advanceTimersByTime(1000);
+        expect(address().get('price')).toBe('paid');
+        expect(asked(ROWS)).toHaveLength(1);
+        expect(asked(REMEMBER)).toEqual([]);
+        expect(address().has('sort')).toBe(false);
+        // The control: a state chip is part of the remembered state, and names the organisation from then on.
+        choose('chip', 'open');
+        jest.advanceTimersByTime(1000);
+        expect(asked(REMEMBER)).toHaveLength(1);
+        expect(address().get('sort')).toBe('name');
+    });
+
     it('leaves for the grouped organisation once the state is remembered at once, or a second has passed', async() => {
         const redirected = location.redirect as unknown as jest.Mock;
         redirected.mockImplementation(() => null);

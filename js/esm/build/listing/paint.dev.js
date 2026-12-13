@@ -15,7 +15,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import Pending from "@moodle/lms/core/pending";
 import { load } from "../amd";
 import { markTitles } from "../areas/mark";
-import { CHIP_PERIOD, PARAM, SCOPE, groupOf, orderOf, withPanel } from "./address";
+import { CHIP_PERIOD, PARAM, SCOPE, groupOf, isPrice, isPriceOrder, orderOf, withPanel } from "./address";
 import { LINE, LISTING, SELECTORS } from "./events";
 import { drawnByLine, filterGroupsShown, tellCalendar, tellLine } from "./mounts";
 const CARD_TEMPLATE = "theme_dimensions/category_card";
@@ -109,6 +109,35 @@ const paintOrganise = /* @__PURE__ */ __name((root, state) => {
     field.value = chosen[field.name] || "";
   });
 }, "paintOrganise");
+const paintPriceOrders = /* @__PURE__ */ __name((root, state, response) => {
+  const group = root.querySelector(`${SELECTORS.organisegroup}[data-name="${PARAM.sort}"]`);
+  if (!group || !Array.isArray(response.pricefacets)) {
+    return;
+  }
+  const offered = response.pricefacets.length > 0;
+  const shown = Array.from(group.querySelectorAll(SELECTORS.organiseitem)).filter((item) => isPriceOrder(item.value));
+  let shelf = root.querySelector(SELECTORS.priceorders);
+  if (offered && !shown.length && shelf) {
+    group.append(...Array.from(shelf.content.childNodes));
+  } else if (!offered && shown.length) {
+    if (!shelf) {
+      shelf = document.createElement("template");
+      shelf.dataset.region = "dim-price-orders";
+      group.after(shelf);
+    }
+    shelf.content.append(...shown);
+  }
+  paintOrganise(root, state);
+}, "paintPriceOrders");
+const priceAnswered = /* @__PURE__ */ __name((response) => {
+  if (!Array.isArray(response.pricefacets)) {
+    return null;
+  }
+  const facet = response.pricefacets[0];
+  const picked = facet ? (facet.options || []).find((option) => option.checked) : void 0;
+  const value = picked ? String(picked.value) : "";
+  return isPrice(value) ? value : "";
+}, "priceAnswered");
 const paintControls = /* @__PURE__ */ __name((root, state) => {
   tellLine(root, LINE.state, { query: state.query, chip: state.chip, fav: Boolean(state.fav), view: state.view });
   const search = root.querySelector(SELECTORS.search);
@@ -318,6 +347,15 @@ const paintGroups = /* @__PURE__ */ __name((root, response) => {
       groups.get(PARAM.chip + ":more") || null,
       response.statusgroup.options || []
     );
+  }
+  const price = groups.get(PARAM.price);
+  if (price && Array.isArray(response.pricefacets)) {
+    price.hidden = response.pricefacets.length === 0;
+    if (price.hidden) {
+      price.querySelectorAll('input[type="radio"]').forEach((input) => {
+        input.checked = input.value === "0";
+      });
+    }
   }
   (response.facets || []).concat(response.pricefacets || []).forEach((facet) => {
     const any = {
@@ -555,7 +593,9 @@ export {
   paintGroups,
   paintOrganise,
   paintPager,
+  paintPriceOrders,
   paintView,
+  priceAnswered,
   renderCards,
   restoreMore,
   shareCrests

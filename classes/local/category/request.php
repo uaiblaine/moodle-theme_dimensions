@@ -161,8 +161,8 @@ final class request {
             return self::redirect_to(new \core\url(get_login_url()));
         }
 
-        $view = category_listing::view(optional_param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA));
-        $folded = category_hero::fold(optional_param(category_hero::PARAM_FOLD, null, PARAM_BOOL));
+        $view = category_listing::view(criteria::param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA));
+        $folded = category_hero::fold(criteria::param(category_hero::PARAM_FOLD, null, PARAM_BOOL));
 
         /* The public description, never the category's own description field: that one is
            written for the staff who manage the category, and this page is the open internet.
@@ -248,16 +248,16 @@ final class request {
     public static function forwarded_params(int $categoryid): array {
         $criteria = criteria::from_request($categoryid, array_keys(facets::fields()), true);
         $params = $criteria->query_params();
-        $page = optional_param(criteria::PARAM_PAGE, 0, PARAM_INT);
+        $page = criteria::param(criteria::PARAM_PAGE, 0, PARAM_INT);
         if ($page > 0) {
             $params[criteria::PARAM_PAGE] = $page;
         }
         // The two the page itself mints: the view toggle and the hero's fold, when they were asked for.
-        $view = optional_param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA);
+        $view = criteria::param(category_toolbar::PARAM_VIEW, '', PARAM_ALPHA);
         if ($view !== '') {
             $params[category_toolbar::PARAM_VIEW] = $view;
         }
-        $fold = optional_param(category_hero::PARAM_FOLD, null, PARAM_BOOL);
+        $fold = criteria::param(category_hero::PARAM_FOLD, null, PARAM_BOOL);
         if ($fold !== null) {
             $params[category_hero::PARAM_FOLD] = $fold ? 1 : 0;
         }

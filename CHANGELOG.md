@@ -5,6 +5,38 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R10 of the paid showcase and the landing page** (2026100701; tier 3: SQL selection, a web service's reads,
+  the landing page's payment reads). Confirmed and fixed:
+  - S1: the probe for a paid course outside a narrowed population listed that population in a `NOT IN` and scanned
+    the subtree's enrolment instances a second time; it now leaves the classified courses out in PHP and classifies
+    its sample of at most 50 by course id (a visitor reached it through the public rows service).
+  - S2: the landing page asked core for the payment gateways of an enrol_fee instance whose account core cannot read
+    (deleted, restored from another site) or whose cost core cannot type, and answered an error page to anybody; the
+    price is now stated with no gateway named.
+  - S3: a showcase parameter sent as a list (`?price[]=paid`) was an error page; every showcase read drops it
+    (`criteria::param()`), and so do the landing page's guest entry and session key, the hero's fold, focus mode's
+    switch and the enrolment page's forward, which the security read of the fix found with the same shape; a test
+    lists every `optional_param()` left in the tree, each with why a list there costs no visitor a page.
+  - B1: a dropped price order on a category whose default is the grouped page emptied a narrowed listing; such a
+    request now falls to the name order.
+  - B2 (client): a price filter the server dropped stayed checked and in the address; the price group and the two
+    price orders now appear and disappear with the answer, without a reload.
+  - B3, B5, L1: a negative default cost is no price; a paid way that opens later counts only while none is open now,
+    as the landing page sells; "From" and ties read the amounts in the currency's own digits.
+  - B4, B6, B7: the landing page's period follows core's live gateway list; a fee or PayPal method with no price is
+    no "Log in to enrol"; the phone bar states no price beside a free way in, states the lowest of every paid way
+    drawn, and paid ways are named beside a dated enrolment; a paid choice is no longer told it has no limit of places.
+  - B8, L5: long amounts with a period wrap between the figure and the period; prices recede on a dimmed card.
+  - B9: an overtaken "Load more" no longer frees the button, Back cancels a pending search, a dropped price order is
+    taken off the starting address, and a price filter is never remembered.
+  - L2, L3, L6: Stripe custom periods are capped at three years in each unit; the flat orders compute their keys once
+    per course; stale docblocks and an unused parameter removed.
+  Refuted or left as designed: S4 (the public service changes `$SESSION->forcelang`, so it is not read-only), S5
+  (disabled gateways' configuration is already dropped; the settle window cannot be fixed by an earlier clock read;
+  `.mdl-ci.yml`'s `ref` is no supply-chain pin), B2 part 1 (the offer over the narrowed population is the recorded
+  design: an owner decision), B10 (a visitor and the guest account see a self plus fee course as Paid by the stated
+  rule), L4 (cosmetic).
+
 - **The price filter for visitors** (2026100700; tier 3: SQL selection, the visitor's rows web service). A visitor on a
   public category's flat page cut in PHP gets the Filters panel's "Price" group and the two price orders, as an account
   does, offered by the same rule: only while a public course in sight states a price. "Paid" and "Free" are what the

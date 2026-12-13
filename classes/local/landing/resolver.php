@@ -99,7 +99,8 @@ final class resolver {
                 self::visitor_methods($instances, $plugins),
                 offers: self::visitor_offers($instances, $plugins),
                 loginwayin: self::login_way_in($instances, $plugins),
-                prices: self::visitor_prices($instances, $plugins)
+                prices: self::visitor_prices($instances, $plugins),
+                freewayin: self::free_way_in($instances, $plugins)
             );
         }
 
@@ -413,7 +414,9 @@ final class resolver {
      * Whether an instance of one of {@see offer::DEADLINE_PLUGINS}, or of enrol_conditional, is open to anybody who logs in.
      *
      * Its window is open, it takes new enrolments, its cap is not reached (an enrol_conditional
-     * instance reads its customint6 and customint3 as an enrol_self one does) and, for an apply method,
+     * instance reads its customint6 and customint3 as an enrol_self one does), for an enrol_fee or
+     * enrol_paypal method it states a price ({@see instance_cost()}: an account would be offered no payment
+     * otherwise, and the login would lead nowhere) and, for an apply method,
      * its card is not hidden from visitors ({@see apply_hides_card_from_visitors()}); who logs in may still
      * be refused (a cohort, an application already sent), which a visitor cannot be told. Shared by
      * {@see visitor_offers()} and {@see login_way_in()} so the two cannot drift.
@@ -436,6 +439,9 @@ final class resolver {
             return false;
         }
         if (isset($newenrols[$type]) && empty($instance->{$newenrols[$type]})) {
+            return false;
+        }
+        if (in_array($type, price::PLUGINS, true) && self::instance_cost($instance, $plugin, $now) === null) {
             return false;
         }
         if (isset($caps[$type]) && (int) $instance->{$caps[$type]} > 0) {
@@ -524,6 +530,10 @@ final class resolver {
      * A visitor is told this price: user id 0 holds no row, so the account's third check has nothing to ask, and the
      * enabled instance of an enabled plugin is already what the caller read.
      *
+     * Like both plugins' hooks, this does not ask the payment account: an enrol_fee instance whose account is disabled,
+     * deleted, or offers no gateway in its currency is still a price and an open way in, as core's own enrolment page
+     * still shows it ({@see \enrol_fee_plugin::enrol_page_hook()}); {@see pricenotes::gateways()} then names no gateway.
+     *
      * @param \stdClass $instance The {enrol} instance record.
      * @param \enrol_plugin $plugin The fee or paypal plugin, whose default cost fills in.
      * @param int $now The time the window is judged against.
@@ -572,6 +582,38 @@ final class resolver {
                 : method::for_fallback($instance, $cost, $currency);
         }
         return $prices;
+    }
+
+    /**
+     * Whether a visitor could enter this course for free: guest access with no password, or a free method open to anybody.
+     *
+     * A free method is an enabled instance of an enabled plugin among {@see offer::DEADLINE_PLUGINS}, or an
+     * enrol_conditional one, that is not a price ({@see price::PLUGINS}) and passes {@see open_to_anybody()}, the
+     * predicate of the login and the offers. Guest access behind a password lets in only who holds it, and a plugin
+     * with no adapter (inheriting or overriding the hook) says nothing a visitor can rely on: neither counts. The phone
+     * bar reads it, so a price never stands beside a way in that costs nothing ({@see \theme_dimensions\output\landing_page}).
+     *
+     * @param \stdClass[] $instances The course's enabled instances of enabled plugins, enrol_get_instances($id, true).
+     * @param \enrol_plugin[] $plugins The enabled plugins, enrol_get_plugins(true).
+     * @return bool Whether a free way in is open to a visitor.
+     */
+    private static function free_way_in(array $instances, array $plugins): bool {
+        $now = time();
+        $free = array_merge(array_diff(offer::DEADLINE_PLUGINS, price::PLUGINS), ['conditional']);
+        foreach ($instances as $instance) {
+            $type = $instance->enrol;
+            if (!isset($plugins[$type])) {
+                continue;
+            }
+            if ($type === 'guest' && (string) $instance->password === '') {
+                return true;
+            }
+            $open = in_array($type, $free, true) && self::open_to_anybody($instance, $plugins[$type], $now);
+            if ($open) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -54,6 +54,7 @@ const PRICE_ORDERS = ["lowprice", "highprice"];
 const PRICES = ["free", "paid", "subscription"];
 const isOrder = /* @__PURE__ */ __name((value) => ORDERS.indexOf(value) >= 0 || PRICE_ORDERS.indexOf(value) >= 0, "isOrder");
 const isPriceOrder = /* @__PURE__ */ __name((value) => PRICE_ORDERS.indexOf(value) >= 0, "isPriceOrder");
+const isPrice = /* @__PURE__ */ __name((value) => PRICES.indexOf(value) >= 0, "isPrice");
 const ORDER_NAME = "name";
 const organisationOf = /* @__PURE__ */ __name((params, defaultsort) => {
   const group = params.get(PARAM.group) || "";
@@ -298,6 +299,7 @@ export {
   groupOf,
   isGrouped,
   isOrder,
+  isPrice,
   isPriceOrder,
   isRoot,
   narrows,

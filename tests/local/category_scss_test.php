@@ -2579,7 +2579,8 @@ final class category_scss_test extends \basic_testcase {
      *
      * Changes that must make it fail: the ring 3px or outside the card; an opacity or a filter on a dim card; a
      * pill's fill remapped without its ink; the film drawn outside the preview or over the pointer; the easing
-     * outside the no-preference query; a token without its dark value.
+     * outside the no-preference query; a token without its dark value; the price, the amount or "Free" left at
+     * full contrast on a dim card.
      */
     public function test_the_preview_lights_with_a_ring_and_recedes_by_its_own_tokens(): void {
         $scss = $this->stylesheet('category.scss');
@@ -2647,6 +2648,26 @@ final class category_scss_test extends \basic_testcase {
                 '.dim-vitrine--previewing .dim-card--dim .dim-card__' . $ink,
                 $scss,
                 "The {$ink} line recedes with the card."
+            );
+        }
+        /* The price row recedes too: its own ink, the amount's strong ink and "Free"'s open-state ink, each a selector
+           of the rule that paints the receding ink; "Free" spelt with its own two classes, so it outweighs their rule. */
+        $this->assertSame(
+            1,
+            preg_match(
+                '~\n    ((?:\.dim-vitrine--previewing \.dim-card--dim [^{},]+,\s*)*'
+                    . '\.dim-vitrine--previewing \.dim-card--dim [^{},]+)\{\s*color:\s*var\(--dim-recede-ink\);\s*\}~',
+                $scss,
+                $inks
+            ),
+            'One rule paints the receding inks of a dim card.'
+        );
+        $selectors = array_map('trim', explode(',', $inks[1]));
+        foreach (['price', 'amount', 'price--free .dim-card__amount'] as $ink) {
+            $this->assertContains(
+                '.dim-vitrine--previewing .dim-card--dim .dim-card__' . $ink,
+                $selectors,
+                "The price's {$ink} recedes with the card."
             );
         }
 

@@ -94,8 +94,14 @@ final class stripeterms_test extends \advanced_testcase {
                 'customsubscriptionintervalcount' => 0])],
             'a negative custom count' => [stripefixture::config(['subscriptioninterval' => 'custom',
                 'customsubscriptionintervalcount' => -3])],
-            'a custom count past Stripe\'s ceiling' => [stripefixture::config(['subscriptioninterval' => 'custom',
-                'customsubscriptionintervalcount' => stripeterms::MAX_COUNT + 1])],
+            'a custom count of days past Stripe\'s three years' => [stripefixture::config(['subscriptioninterval' => 'custom',
+                'customsubscriptioninterval' => 'day', 'customsubscriptionintervalcount' => 1096])],
+            'a custom count of weeks past Stripe\'s three years' => [stripefixture::config(['subscriptioninterval' => 'custom',
+                'customsubscriptioninterval' => 'week', 'customsubscriptionintervalcount' => 157])],
+            'a custom count of months past Stripe\'s three years' => [stripefixture::config(['subscriptioninterval' => 'custom',
+                'customsubscriptioninterval' => 'month', 'customsubscriptionintervalcount' => 37])],
+            'a custom count of years past Stripe\'s three years' => [stripefixture::config(['subscriptioninterval' => 'custom',
+                'customsubscriptioninterval' => 'year', 'customsubscriptionintervalcount' => 4])],
             'a custom count that is not a number' => [stripefixture::config(['subscriptioninterval' => 'custom',
                 'customsubscriptionintervalcount' => '3 months'])],
             'a custom count with no unit' => [json_encode(['type' => 'subscription', 'subscriptioninterval' => 'custom',
@@ -208,6 +214,15 @@ final class stripeterms_test extends \advanced_testcase {
                 'First 3 months free'],
             ['custom', ['customsubscriptioninterval' => 'year', 'customsubscriptionintervalcount' => 2], 'every 2 years',
                 'First 2 years free'],
+            // Each unit's ceiling is Stripe's three years, and is still read.
+            ['custom', ['customsubscriptioninterval' => 'year', 'customsubscriptionintervalcount' => 3], 'every 3 years',
+                'First 3 years free'],
+            ['custom', ['customsubscriptioninterval' => 'month', 'customsubscriptionintervalcount' => 36], 'every 36 months',
+                'First 36 months free'],
+            ['custom', ['customsubscriptioninterval' => 'week', 'customsubscriptionintervalcount' => 156], 'every 156 weeks',
+                'First 156 weeks free'],
+            ['custom', ['customsubscriptioninterval' => 'day', 'customsubscriptionintervalcount' => 1095], 'every 1095 days',
+                'First 1095 days free'],
         ];
         foreach ($cases as [$interval, $custom, $period, $free]) {
             $terms = stripeterms::terms(stripefixture::config(['subscriptioninterval' => $interval] + $custom));

@@ -45,7 +45,7 @@ export type Rows = Answer & {cards?: object[], page?: number | string, searchtoo
 
 /**
  * What a shell gives the store. `rows` asks its service for a page; `failed` takes over the latest request
- * that could not be answered; `changed` hears what changed (term, tree, period, filter, view, history) BEFORE the
+ * that could not be answered; `changed` hears what changed (term, tree, period, price, filter, view, history) BEFORE the
  * address is written, so a shell that remembers can mark the state first; `written` runs after every address the
  * store writes; `leave` loads the address of a change of shell; `normalise` drops what the shell never honours;
  * `discard` is handed every card a replaced grid drops; `painted` the cards an answer just drew; `answered` sees
@@ -105,6 +105,25 @@ let searchpending: Pending | null = null;
 export const current = (): ListingState => state;
 
 /**
+ * Take the price facet the server kept onto the state and its address. The server drops a facet the narrowed page does
+ * not offer on its request object (criteria::drop_price(), drop_subscription()) and answers without it: a state that
+ * kept it would ask for it again with every request, name it in the address and remember it as picked.
+ *
+ * @param {object} response The rows response that replaced the grid.
+ * @returns {void}
+ */
+const keepPrice = (response: Rows): void => {
+    const kept = Listing.priceAnswered(response);
+    if (kept === null || kept === state.price) {
+        return;
+    }
+    state.price = kept;
+    // A correction of the entry on screen, not a step of the reader's: Back goes to the address they chose.
+    Listing.writeUrl(state, false);
+    shell.written();
+};
+
+/**
  * Put one response onto the page, unless a newer request has gone out while its cards were rendering.
  *
  * @param {object} response The rows response.
@@ -141,10 +160,12 @@ const applyResponse = async(response: Rows, append: boolean, ticket: number): Pr
     Listing.paintChips(root, response);
     Listing.paintGroups(root, response);
     Listing.paintFiltersControl(root);
+    Listing.paintPriceOrders(root, state, response);
     Listing.paintFavourites(root, response);
     shell.painted(items);
     Listing.paintPager(root, response, append, items.length ? items[0] : null);
     if (!append) {
+        keepPrice(response);
         Listing.paintDirect(root, response);
         paintAreas(response);
     }
@@ -210,10 +231,11 @@ const requestRows = async(page: number, append: boolean): Promise<void> => {
             shell.failed(page, append, error);
         }
     } finally {
+        // Only the latest request gives the button back: an overtaken "Load more" must not free it while a newer one is out.
         if (ticket === seq) {
             root.removeAttribute('aria-busy');
+            Listing.restoreMore(more);
         }
-        Listing.restoreMore(more);
         pending.resolve();
     }
 };
@@ -222,7 +244,7 @@ const requestRows = async(page: number, append: boolean): Promise<void> => {
  * Apply a changed criterion: the shell told, a new history entry, then the request. An open panel stays open and
  * is asked again with the answer.
  *
- * @param {string} kind What changed: term, tree, period or filter.
+ * @param {string} kind What changed: term, tree, period, price or filter.
  * @returns {Promise} Resolving when the request has been dealt with.
  */
 const apply = (kind: string): Promise<void> => {
@@ -386,11 +408,19 @@ const setRange = (datefrom: string, dateto: string): void => {
 const onChoose = (input: HTMLInputElement): void => {
     const group = input.closest<HTMLElement>(SELECTORS.group);
     const name = group && group.dataset.name ? group.dataset.name : input.name;
+    if (name === Listing.PARAM.price) {
+        // Its "all" is value 0, as a field's is; anything outside the facet's vocabulary is no choice at all.
+        const price = input.value === '0' ? '' : input.value;
+        if (price !== '' && !Listing.isPrice(price)) {
+            return;
+        }
+        state.price = price;
+        // A filter of the page's own prices, not part of the remembered state (remembered.php).
+        apply('price');
+        return;
+    }
     if (name === Listing.PARAM.chip) {
         state.chip = input.value;
-    } else if (name === Listing.PARAM.price) {
-        // Its "all" is value 0, as a field's is.
-        state.price = input.value === '0' ? '' : input.value;
     } else if (name && name.startsWith(Listing.PARAM.fieldprefix)) {
         const fieldid = name.slice(Listing.PARAM.fieldprefix.length);
         if (Number(input.value) > 0) {
@@ -524,6 +554,8 @@ const onErase = async(): Promise<void> => {
  * @returns {void}
  */
 const onPopState = (): void => {
+    // A term still waiting for its quiet belongs to the entry the reader left: sent now, it would push over Forward.
+    cancelSearch();
     Listing.readUrl(state);
     shell.normalise(state);
     Listing.paintControls(root, state);
@@ -647,6 +679,22 @@ const drawnOrganisation = (payload: Record<string, unknown>, params: URLSearchPa
 };
 
 /**
+ * Correct an address naming a price order or a price facet the server dropped (criteria::drop_price()) to the page
+ * drawn, in place: kept, Back would read the dropped value into the state again (readUrl()) and the account would
+ * remember it.
+ *
+ * @param {URLSearchParams} params The address's query string.
+ * @param {string} defaultsort The category's default organisation.
+ * @returns {void}
+ */
+const correctDropped = (params: URLSearchParams, defaultsort: string): void => {
+    const named = Listing.organisationOf(params, defaultsort);
+    if ((Listing.isPriceOrder(named.sort) && named.sort !== state.sort) || Listing.priceOf(params, named.sort) !== state.price) {
+        Listing.writeUrl(state, false);
+    }
+};
+
+/**
  * Arm the listing on its page for a shell. Nothing is fetched: the page on screen is the server's answer to its
  * own address, so a failure later can only ever load a page, and never loop.
  *
@@ -709,6 +757,7 @@ export const init = (given: Shell, categoryid: number): boolean => {
     };
     lastpage = state.page;
     shell.normalise(state);
+    correctDropped(params, defaultsort);
     areas = root.querySelector<HTMLElement>(SELECTORS.areas);
     // The root is armed for its search line; a root with nothing to search draws none.
     const live = !(Listing.isRoot(state) && !root.querySelector(SELECTORS.toolbar));
