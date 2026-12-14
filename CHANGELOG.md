@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R12: a next page that drops the price, and two chevrons on right-to-left pages** (2026100703; tier 2: the
+  showcase's client and two stylesheets). Confirmed and fixed:
+  - A "Load more" answered without the price order or the price facet the pages above it follow (the last paid course
+    gone between two pages) was appended under them, and the state kept the order and the facet until the grid was
+    next replaced. Such an answer is now dropped and the first page asked again, whose answer corrects the state and
+    the address as any replacement does.
+  - R9-B3, refuted in round R9 without compiling the right-to-left sheet: core_rtlcss mirrors a border and leaves a
+    rotation as written, so the tertiary selector's chevron pointed left and the calendar guide's folded chevron
+    right. The chevron's borders are now kept (`rtl:ignore`), and the folded one turns the other way on a
+    right-to-left page, as core's collapsed chevrons do.
+
 - **Audit R11 of the showcase's price orders** (2026100702; tier 3: the organisation a rows web service orders by).
   Confirmed and fixed:
   - M1: a dropped price order fell onto the grouped page from a request nothing but the favourites, a status chip or a

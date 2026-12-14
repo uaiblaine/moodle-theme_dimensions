@@ -29,8 +29,15 @@ let lastpage = 0;
 let searchtimer;
 let searchpending = null;
 const current = /* @__PURE__ */ __name(() => state, "current");
+const dropsOrder = /* @__PURE__ */ __name((response) => {
+  return Array.isArray(response.pricefacets) && response.pricefacets.length === 0 && Listing.isPriceOrder(state.sort);
+}, "dropsOrder");
+const dropsState = /* @__PURE__ */ __name((response) => {
+  const kept = Listing.priceAnswered(response);
+  return dropsOrder(response) || kept !== null && kept !== state.price;
+}, "dropsState");
 const keepOrder = /* @__PURE__ */ __name((response) => {
-  if (!Array.isArray(response.pricefacets) || response.pricefacets.length > 0 || !Listing.isPriceOrder(state.sort)) {
+  if (!dropsOrder(response)) {
     return false;
   }
   state.sort = Listing.droppedOrder(state.defaultsort);
@@ -49,6 +56,10 @@ const keepPrice = /* @__PURE__ */ __name((response, reordered) => {
   shell.written();
 }, "keepPrice");
 const applyResponse = /* @__PURE__ */ __name(async (response, append, ticket) => {
+  if (append && dropsState(response)) {
+    await requestRows(0, false);
+    return;
+  }
   const items = await Listing.renderCards(response.cards || []);
   if (ticket !== seq) {
     return;

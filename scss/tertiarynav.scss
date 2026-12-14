@@ -88,6 +88,8 @@ nav.tertiary-navigation-selector {
             height: 0.5rem;
             margin: 0 0.25rem 0.25rem 0;
             border-style: solid;
+            // The glyph's two strokes, not the reading side's: the right-to-left flip would turn the chevron to the left.
+            /* rtl:ignore */
             border-width: 0 2px 2px 0;
             border-color: currentcolor;
             color: var(--dim-tn-ink-muted);

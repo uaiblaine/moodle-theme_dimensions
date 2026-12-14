@@ -105,6 +105,29 @@ let searchpending: Pending | null = null;
 export const current = (): ListingState => state;
 
 /**
+ * Whether an answer was ordered without the price order the state holds: it came without the price group.
+ *
+ * @param {object} response A rows response.
+ * @returns {boolean}
+ */
+const dropsOrder = (response: Rows): boolean => {
+    return Array.isArray(response.pricefacets) && response.pricefacets.length === 0 && Listing.isPriceOrder(state.sort);
+};
+
+/**
+ * Whether an answer was ordered or narrowed otherwise than the state says: a price order or a price facet the server
+ * dropped. Only an answer that replaces the grid corrects the state (keepOrder(), keepPrice()); a next page that drops
+ * either (the last paid course gone between two pages) belongs under no page above it.
+ *
+ * @param {object} response A rows response.
+ * @returns {boolean}
+ */
+const dropsState = (response: Rows): boolean => {
+    const kept = Listing.priceAnswered(response);
+    return dropsOrder(response) || (kept !== null && kept !== state.price);
+};
+
+/**
  * Take a price order the server dropped off the state, before "Sort by" is painted from it. An answer without the price
  * group (pricefacets: []) was ordered as criteria::drop_price() falls, which the answer does not name, so the state takes
  * that fall (Listing.droppedOrder()): a state that kept the dropped order would show nothing chosen in "Sort by", leave
@@ -114,7 +137,7 @@ export const current = (): ListingState => state;
  * @returns {boolean} Whether the order changed.
  */
 const keepOrder = (response: Rows): boolean => {
-    if (!Array.isArray(response.pricefacets) || response.pricefacets.length > 0 || !Listing.isPriceOrder(state.sort)) {
+    if (!dropsOrder(response)) {
         return false;
     }
     state.sort = Listing.droppedOrder(state.defaultsort);
@@ -154,6 +177,12 @@ const keepPrice = (response: Rows, reordered: boolean): void => {
  * @returns {Promise} Resolving when the page has been repainted, or at once for an overtaken answer.
  */
 const applyResponse = async(response: Rows, append: boolean, ticket: number): Promise<void> => {
+    if (append && dropsState(response)) {
+        // The first page again, in its place: its answer corrects the state and the address as any replacement does.
+        // That request is the latest, so it gives "Load more" back and this one's leaves it alone.
+        await requestRows(0, false);
+        return;
+    }
     const items = await Listing.renderCards(response.cards || []);
     if (ticket !== seq) {
         return;
