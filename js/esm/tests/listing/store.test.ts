@@ -597,6 +597,39 @@ describe('theme_dimensions/listing/store', () => {
         jest.useRealTimers();
     });
 
+    it.each([
+        ['a price order', '?categoryid=7&sort=lowprice', ''],
+        ['a price facet', '?categoryid=7&sort=name&price=paid', 'paid'],
+    ])('asks the first page again when "Load more" is answered without %s the pages above it hold', async(_, address, price) => {
+        const state = new URLSearchParams(address);
+        window.history.replaceState(null, '', '/course/index.php' + address);
+        page(true, `{"page":0,"total":3,"hasmore":true,"sort":"${state.get('sort')}","defaultsort":"","price":"${price}"}`);
+        priceGroup(['0', 'free', 'paid']);
+        start(shellOf(), 7);
+        const more = document.querySelector('[data-action="dim-loadmore"]') as HTMLButtonElement;
+        // The control: a next page that still offers the price is appended under the same order and facet.
+        more.click();
+        answers[0].resolve({...rowsOf(1, 1), hasmore: true, pricefacets: priceFacets(price)});
+        await settle();
+        expect(grid()).toEqual(['Old', '0']);
+        expect(window.location.search).toBe(address);
+        // The last paid course gone between two pages: the next page was ordered and narrowed as the server falls, so
+        // it is not appended under the pages above it, and the first page is asked again in its place.
+        told = [];
+        more.click();
+        answers[1].resolve({...rowsOf(1, 2), pricefacets: []});
+        await settle();
+        expect(grid()).toEqual(['Old', '0']);
+        expect(told.filter((line) => line.startsWith('rows'))).toEqual(['rows 2', 'rows 0']);
+        answers[2].resolve({...rowsOf(1), pricefacets: []});
+        await settle();
+        expect(grid()).toEqual(['0']);
+        expect([current().sort, current().price]).toEqual(['name', '']);
+        expect(window.location.search).toBe('?categoryid=7&sort=name');
+        expect(more.disabled).toBe(false);
+        expect(push).not.toHaveBeenCalled();
+    });
+
     it('corrects an address naming a price order or a price facet the server dropped, and keeps one it drew', () => {
         window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=lowprice');
         page(true, '{"page":0,"total":3,"hasmore":true,"sort":"","defaultsort":"","price":""}');

@@ -4083,6 +4083,12 @@ body.dim-calendar {
         transform: rotate(-90deg);
     }
 
+    // The folded chevron points to the end of the line, as core's collapsed chevrons do: the right-to-left flip keeps a
+    // rotation as written.
+    &.dir-rtl .dim-cal__guidefold.collapsed > .fa {
+        transform: rotate(90deg);
+    }
+
     // The track: the day's hours as faint lines every hour, under the items.
     .dim-cal__guidetrack {
         position: relative;

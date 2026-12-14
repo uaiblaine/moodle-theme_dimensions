@@ -1210,10 +1210,14 @@ final class categorypublic_source_test extends \basic_testcase {
      */
     public function test_a_dropped_price_order_and_a_removed_chip_follow_the_server(): void {
         $this->assertMatchesRegularExpression(
-            "~^    if \(!Array\.isArray\(response\.pricefacets\) \|\| response\.pricefacets\.length > 0 "
-                . "\|\| !Listing\.isPriceOrder\(state\.sort\)\) \{\s*return false;\s*\}\s*"
+            "~^    if \(!dropsOrder\(response\)\) \{\s*return false;\s*\}\s*"
                 . "state\.sort = Listing\.droppedOrder\(state\.defaultsort\);\s*return true;$~",
             $this->body('keepOrder')
+        );
+        $this->assertMatchesRegularExpression(
+            "~^    return Array\.isArray\(response\.pricefacets\) && response\.pricefacets\.length === 0 "
+                . "&& Listing\.isPriceOrder\(state\.sort\);$~",
+            $this->body('dropsOrder')
         );
         $this->assertMatchesRegularExpression(
             "~export const droppedOrder = \(defaultsort: string\): string => "
@@ -1245,6 +1249,26 @@ final class categorypublic_source_test extends \basic_testcase {
                 . "\s*if \(param === CHIP_PERIOD\) \{\s*return 'period';\s*\}\s*if \(param === PARAM\.price\) \{\s*"
                 . "return 'price';\s*\}\s*return 'filter';$~",
             $this->body('criterionKind', self::ESM . 'listing/address')
+        );
+    }
+
+    /**
+     * A next page answered without the price order or the price facet the state holds is not appended: the server
+     * ordered or narrowed it otherwise than the pages above it, so the first page is asked again in their place, and
+     * that answer corrects the state as any replacement does (audit R12). The behaviour is store.test.ts's.
+     */
+    public function test_a_next_page_that_drops_the_order_or_the_price_asks_the_first_page_again(): void {
+        $this->assertMatchesRegularExpression(
+            "~^    const kept = Listing\.priceAnswered\(response\);\n"
+                . "    return dropsOrder\(response\) \|\| \(kept !== null && kept !== state\.price\);$~",
+            $this->body('dropsState')
+        );
+        $this->assertMatchesRegularExpression(
+            "~^    if \(append && dropsState\(response\)\) \{\n(?:        //[^\n]*\n)*"
+                . "        await requestRows\(0, false\);\n        return;\n    \}\n"
+                . "    const items = await Listing\.renderCards\(~",
+            $this->body('applyResponse'),
+            'Decided before the cards are rendered, and in place of everything an appended answer paints.'
         );
     }
 
