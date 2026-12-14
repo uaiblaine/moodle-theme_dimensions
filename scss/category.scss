@@ -4136,6 +4136,9 @@ body.dim-category {
         height: 16px;
         border-color: var(--dim-line);
         border-style: solid;
+        // The arrow's two strokes, not the reading side's: the right-to-left flip would turn it sideways. Its offset does
+        // flip, as the columns of the grid do.
+        /* rtl:ignore */
         border-width: 1px 0 0 1px;
         background: var(--dim-surface-subtle);
         transform: rotate(45deg);

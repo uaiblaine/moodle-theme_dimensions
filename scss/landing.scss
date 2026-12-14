@@ -688,6 +688,8 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
             width: 0.35rem;
             height: 0.6rem;
             border: solid var(--dim-landing-on-ink);
+            // The tick's two strokes, not the reading side's: the right-to-left flip would mirror the tick.
+            /* rtl:ignore */
             border-width: 0 2px 2px 0;
             transform: rotate(45deg);
         }

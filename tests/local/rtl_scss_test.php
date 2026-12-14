@@ -30,9 +30,10 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 /**
  * The right-to-left sheet is the left-to-right one flipped by core_rtlcss (theme_config::rtlize()), which mirrors the
  * sides of a margin or a border and leaves a transform as written. A chevron drawn as two borders and a rotation is
- * therefore turned by the flip, and a chevron turned by a rotation alone is not: the tertiary selector's must keep its
- * borders, the calendar guide's folded one needs its own right-to-left rotation. Each is compiled and flipped as the
- * theme's sheet is (core_scss, core_cssparser, core_rtlcss), beside a control showing what the flip does without it.
+ * therefore turned by the flip, and a chevron turned by a rotation alone is not: the tertiary selector's chevron, the
+ * landing page's tick and the showcase panel's arrow must keep their borders, the calendar guide's folded chevron needs
+ * its own right-to-left rotation. Each is compiled and flipped as the theme's sheet is (core_scss, core_cssparser,
+ * core_rtlcss), beside a control showing what the flip does without it.
  *
  * @package    theme_dimensions
  * @category   test
@@ -56,6 +57,12 @@ final class rtl_scss_test extends \advanced_testcase {
     /** @var string The same chevron on a right-to-left page, as compiled. */
     private const FOLDED_RTL = 'body.dim-calendar.dir-rtl .dim-cal__guidefold.collapsed > .fa';
 
+    /** @var string The landing page's tick, as written and compiled alone. */
+    private const TICK = 'ul:not(.dimensions-landing__relatedlist) > li::after';
+
+    /** @var string The showcase panel's arrow, as compiled in the page's block. */
+    private const ARROW = 'body.dim-category .dim-panel::before';
+
     /**
      * The tertiary selector's chevron points down on a right-to-left page: its borders are kept, its margin mirrors.
      *
@@ -75,10 +82,48 @@ final class rtl_scss_test extends \advanced_testcase {
         $this->assertSame('0 .25rem .25rem 0', $ltr['margin']);
         $this->assertSame('0 0 .25rem .25rem', $rtl['margin']);
         // The control: without the directive the flip puts the borders on the other side, a chevron pointing left.
-        $bare = preg_replace('~/\*\s*!?rtl:ignore\s*\*/\s*~', '', $scss, -1, $removed);
-        $this->assertSame(1, $removed);
-        $flipped = $this->declarations($this->compile($bare, true), self::TERTIARY);
+        $flipped = $this->declarations($this->compile($this->bare($scss), true), self::TERTIARY);
         $this->assertSame(['0 0 2px 2px', 'rotate(45deg)'], [$flipped['border-width'], $flipped['transform']]);
+    }
+
+    /**
+     * The landing page's tick stays a tick on a right-to-left page, where its place is already the reading side's.
+     *
+     * @return void
+     */
+    public function test_the_landing_tick_keeps_its_borders_on_a_right_to_left_page(): void {
+        $scss = $this->rule('landing.scss', 8, 'ul:not\(\.dimensions-landing__relatedlist\) > li::after');
+        $ltr = $this->declarations($this->compile($scss, false), self::TICK);
+        $rtl = $this->declarations($this->compile($scss, true), self::TICK);
+        $this->assertSame(['0 2px 2px 0', 'rotate(45deg)'], [$ltr['border-width'], $ltr['transform']]);
+        $this->assertSame(['0 2px 2px 0', 'rotate(45deg)'], [$rtl['border-width'], $rtl['transform']]);
+        // Its place is a logical property, which the flip leaves alone and the browser reads from the end.
+        $this->assertSame(['.45rem', '.45rem'], [$ltr['inset-inline-start'], $rtl['inset-inline-start']]);
+        $this->assertSame([], array_intersect(['left', 'right'], array_keys($rtl)));
+        // The control: without the directive the flip mirrors the strokes, and the tick no longer reads as one.
+        $flipped = $this->declarations($this->compile($this->bare($scss), true), self::TICK);
+        $this->assertSame(['0 0 2px 2px', 'rotate(45deg)'], [$flipped['border-width'], $flipped['transform']]);
+    }
+
+    /**
+     * The showcase panel's arrow points up at its poster on a right-to-left page, and follows the poster to the right.
+     *
+     * @return void
+     */
+    public function test_the_panel_arrow_keeps_its_borders_on_a_right_to_left_page(): void {
+        $scss = "body.dim-category {\n" . $this->rule('category.scss', 4, '\.dim-panel::before') . "\n}\n";
+        $ltr = $this->declarations($this->compile($scss, false), self::ARROW);
+        $rtl = $this->declarations($this->compile($scss, true), self::ARROW);
+        $this->assertSame(['1px 0 0 1px', 'rotate(45deg)'], [$ltr['border-width'], $ltr['transform']]);
+        $this->assertSame(['1px 0 0 1px', 'rotate(45deg)'], [$rtl['border-width'], $rtl['transform']]);
+        // Its offset is the reading side's: the columns of the grid run from the right, and the slide follows it.
+        $this->assertArrayHasKey('left', $ltr);
+        $this->assertArrayHasKey('right', $rtl);
+        $this->assertArrayNotHasKey('left', $rtl);
+        $this->assertStringStartsWith('right ', $rtl['transition']);
+        // The control: without the directive the flip moves a stroke to the right edge, an arrow pointing sideways.
+        $flipped = $this->declarations($this->compile($this->bare($scss), true), self::ARROW);
+        $this->assertSame(['1px 1px 0 0', 'rotate(45deg)'], [$flipped['border-width'], $flipped['transform']]);
     }
 
     /**
@@ -115,6 +160,32 @@ final class rtl_scss_test extends \advanced_testcase {
         $scss = file_get_contents(dirname(__DIR__, 2) . '/scss/' . $name);
         $this->assertNotFalse($scss);
         return (string) $scss;
+    }
+
+    /**
+     * One rule of a stylesheet of the theme as written, its comments (and so its directives) included.
+     *
+     * @param string $name Its file name under scss/.
+     * @param int $indent The spaces before its selector.
+     * @param string $selector Its selector, as a regular expression.
+     * @return string
+     */
+    private function rule(string $name, int $indent, string $selector): string {
+        $pattern = '~^' . str_repeat(' ', $indent) . $selector . ' \{[^}]*\}~m';
+        $this->assertSame(1, preg_match_all($pattern, $this->source($name), $found), $selector);
+        return $found[0][0];
+    }
+
+    /**
+     * The SCSS without its one right-to-left directive, to show what the flip does without it.
+     *
+     * @param string $scss The SCSS.
+     * @return string
+     */
+    private function bare(string $scss): string {
+        $bare = (string) preg_replace('~/\*\s*!?rtl:ignore\s*\*/\s*~', '', $scss, -1, $removed);
+        $this->assertSame(1, $removed);
+        return $bare;
     }
 
     /**
