@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R13: the landing page's tick and the showcase panel's arrow on right-to-left pages** (2026100704; tier 1:
+  two stylesheets). The MDL Shield read of #278 named the tick; a scan for the same shape found the arrow. Both are
+  drawn as two borders and a rotation, which core_rtlcss turned as it had the tertiary chevron: the tick's strokes were
+  mirrored and the arrow over the open poster pointed sideways. Their borders are now kept (`rtl:ignore`); the arrow's
+  offset still flips, as the columns of the grid do.
+
 - **Audit R12: a next page that drops the price, and two chevrons on right-to-left pages** (2026100703; tier 2: the
   showcase's client and two stylesheets). Confirmed and fixed:
   - A "Load more" answered without the price order or the price facet the pages above it follow (the last paid course
