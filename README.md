@@ -618,7 +618,7 @@ otherwise. A category nobody branded draws its band in its own dark blue, `#0a4a
 
 ### Dark mode, adaptive
 
-![The showcase in the dark colour mode with the adaptive palette: the hero, the cards and their states keep their hues](docs/screenshots/dark.png)
+![The showcase in the dark colour mode with the adaptive palette: the navbar keeps the brand colour, and the hero, the cards and their states keep their hues](docs/screenshots/dark.png)
 
 Every page follows Moodle's light and dark colour modes. The *Dark palette* setting adds an **adaptive** palette that
 reproduces Safari's Adaptive Dark Mode in every browser: each dark colour is derived from its light one, so brand and
