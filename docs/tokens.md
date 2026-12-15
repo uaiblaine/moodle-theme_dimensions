@@ -55,7 +55,7 @@ why the roots are listed rather than left to inheritance.
 Never declare or read a `--mds-*` name: that is core's design-system namespace (Moodle 5.2 and later
 ship `$mds-*` tokens), and a name there could collide with core.
 
-## Shared tokens (33)
+## Shared tokens (34)
 
 Both plugins read these, from the byte-identical token block they share.
 
@@ -94,6 +94,7 @@ Both plugins read these, from the byte-identical token block they share.
 | `--dimensions-neutral-ink` | Its text. |
 | `--dimensions-shadow` | The colour of a shadow (a colour, not a whole `box-shadow`). |
 | `--dimensions-scrim` | A translucent veil over content, such as a loading cover. |
+| `--dimensions-favourite` | The pressed favourite star: orange, which keeps its hue in the dark (D198). |
 
 ## Local-only tokens (21)
 

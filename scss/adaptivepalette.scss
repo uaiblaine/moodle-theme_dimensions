@@ -1,0 +1,279 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// The adaptive dark palette's main half: what derives from a theme colour, re-pointed after post.scss (and before
+// the sheets that read its tokens) when the setting chooses "Adaptive". Its own file so that post.scss keeps one light
+// and one dark declaration of every family name: this file only re-points names post.scss's dark block declares
+// (family_tokens_test holds that). The pre half, the derivation functions and the surfaces, is scss/adaptivedark.scss.
+//
+// @package    theme_dimensions
+// @copyright  2026 Anderson Blaine
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+/* ---- The adaptive dark palette (scss/adaptivedark.scss, docs/adaptive-dark/STUDY.md) ---- */
+/* Under the setting's "Adaptive" choice, every dark colour above is replaced by the one Safari's Adaptive Dark Mode
+   derives from its light colour: a ground (a surface, a tint, a light line) darkens and keeps its hue, an ink (text,
+   a link, a thin bar, a ring) lightens and keeps its hue, lifted until it reads 4.5:1 on its own ground (3:1 for a
+   line, a ring or an icon). Saturated fills stay as they are, as Safari keeps them: the brand fill, the enrolled pill,
+   the shadows. The surfaces and Bootstrap's body colours were moved in the pre SCSS (core and Bootstrap default them
+   with !default); what derives from a theme colour is re-pointed here, on :root, over core's [data-bs-theme=dark]. */
+@if $dimensions-dark-palette == adaptive {
+    :root[data-bs-theme="dark"] {
+        /* Core's dark grey ramp (theme/boost/scss/moodle/dark.scss): its line steps are grounds, its text steps inks. */
+        --#{$prefix}gray-300: #{dim-adaptive-ground($gray-300)};
+        --#{$prefix}gray-400: #{dim-adaptive-ground($gray-400)};
+        /* Placeholder text and input borders, so 4.5:1, as core lifts it. */
+        --#{$prefix}gray-500: #{dim-adaptive-ink($gray-500, $dark-surface-raised)};
+        --#{$prefix}gray-600: #{dim-adaptive-ink($gray-600, $dark-surface-raised)};
+        --#{$prefix}gray-700: #{dim-adaptive-ink($gray-700, $dark-surface-raised)};
+        --#{$prefix}gray-800: #{dim-adaptive-ink($gray-800, $dark-surface-raised)};
+        --#{$prefix}gray-900: #{dim-adaptive-ink($gray-900, $dark-surface-raised)};
+
+        /* Links: measured on the raised surface, the lightest a link is drawn on. */
+        --#{$prefix}link-color: #{dim-adaptive-ink($link-color, $dark-surface-raised)};
+        --#{$prefix}link-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dark-surface-raised))};
+        --#{$prefix}link-hover-color: #{dim-adaptive-ink($link-color, $dark-surface-raised, 7)};
+        --#{$prefix}link-hover-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dark-surface-raised, 7))};
+
+        /* Each tone's tint, the ink drawn on it and its line, from Bootstrap's light triple. */
+        $tones: (
+            "primary": ($primary-bg-subtle, $primary-text-emphasis, $primary-border-subtle),
+            "secondary": ($secondary-bg-subtle, $secondary-text-emphasis, $secondary-border-subtle),
+            "success": ($success-bg-subtle, $success-text-emphasis, $success-border-subtle),
+            "info": ($info-bg-subtle, $info-text-emphasis, $info-border-subtle),
+            "warning": ($warning-bg-subtle, $warning-text-emphasis, $warning-border-subtle),
+            "danger": ($danger-bg-subtle, $danger-text-emphasis, $danger-border-subtle),
+        );
+        @each $name, $tone in $tones {
+            $tint: dim-adaptive-ground(nth($tone, 1));
+            --#{$prefix}#{$name}-bg-subtle: #{$tint};
+            --#{$prefix}#{$name}-text-emphasis: #{dim-adaptive-ink(nth($tone, 2), $tint)};
+            --#{$prefix}#{$name}-border-subtle: #{dim-adaptive-ground(nth($tone, 3))};
+        }
+
+        /* The focus ring, a line: 3:1 on the raised surface once drawn at its opacity. */
+        --#{$prefix}focus-ring-color: #{rgba(dim-adaptive-ink($primary, $dark-surface-raised, 3), $focus-ring-opacity)};
+    }
+
+    :root[data-bs-theme="dark"],
+    :root[data-bs-theme="dark"] body,
+    :root[data-bs-theme="dark"] .modal {
+        /* The design system's aliases. */
+        --dim-ds-surface-strong: #{dim-adaptive-ground($dim-ds-gray-200)};
+        --dim-ds-text-muted: #{dim-adaptive-ink($dim-ds-gray-700, $dark-surface-raised)};
+        --dim-ds-text-subtle: #{dim-adaptive-ink($dim-ds-gray-500, $dark-surface-raised, 3)};
+        --dim-ds-text-heading: #{dim-adaptive-ink($dim-ds-blue-600, $dark-surface-raised)};
+        --dim-ds-text-link: #{dim-adaptive-ink($dim-ds-blue-600, $dark-surface-raised)};
+        --dim-ds-text-link-hover: #{dim-adaptive-ink($dim-ds-blue-600, $dark-surface-raised, 7)};
+        --dim-ds-text-on-tint: #{dim-adaptive-ink($dim-ds-blue-700, dim-adaptive-ground($dim-ds-blue-050))};
+        --dim-ds-text-success: #{dim-adaptive-ink($dim-ds-green-700, $dark-surface-raised)};
+        --dim-ds-border-strong: #{dim-adaptive-ground($dim-ds-gray-400)};
+        --dim-ds-interactive-primary-tint: #{dim-adaptive-ground($dim-ds-blue-050)};
+        --dim-ds-focus-ring: #{dim-adaptive-ink($dim-ds-blue-400, $dark-surface-raised, 3)};
+        $rating: change-color($dim-ds-yellow-800, $saturation: 75%, $lightness: 40%);
+        --dim-ds-accent-rating: #{dim-adaptive-ink($rating, $dark-surface-raised, 3)};
+
+        /* The family. The course card is a shadowed layer: Safari lifts it and everything on it 6 points of
+           lightness over what the same colours are on the page (R2), its light page-grey ground included; the bar's
+           fill is a small fill (R5), and the card's icon the brand colour's own ink (a line, R6). */
+        $card: dim-adaptive-ground(#f8f9fa, 6%);
+        --dimensions-brand-ink: var(--bs-primary-text-emphasis);
+        --dimensions-focus-ring: var(--dim-ds-focus-ring);
+        /* The favourite star keeps its light orange, as Safari keeps an icon's hue, lifted only to 3:1 (D198). */
+        --dimensions-favourite: #{dark-readable($dim-ds-orange-600, $dark-surface-raised, 3)};
+        --dimensions-card-surface: #{$card};
+        --dimensions-card-extra-bg: #{$card};
+        --dimensions-card-border: #{dim-adaptive-ground(#dee2e6, 6%)};
+        --dimensions-card-track: #{dim-adaptive-ground(#e9ecef, 6%)};
+        --dimensions-card-ink: #{lighten($body-color-dark, 6%)};
+        --dimensions-card-ink-muted: #{lighten(dim-adaptive-ink-raw(mix(#1d2125, #f8f9fa, 75%)), 6%)};
+        --dimensions-card-fill: #{dim-adaptive-fill($primary)};
+        --dimensions-card-extra-icon: #{dim-adaptive-ink($primary, $card, 3)};
+
+        /* The state pills from their light pairs; the enrolled fill is a saturated fill, kept (R4). */
+        --dimensions-state-enrolled-bg: var(--dim-ds-blue-600);
+        $states: (
+            "scheduled": ($dim-ds-blue-050, $dim-ds-blue-700),
+            "pending": ($dim-ds-yellow-100, $dim-ds-yellow-800),
+            "open": ($dim-ds-green-050, $dim-ds-green-800),
+            "guest": ($dim-ds-cyan-100, $dim-ds-cyan-800),
+            "neutral": ($dim-ds-gray-200, $dim-ds-gray-700),
+        );
+        @each $name, $pair in $states {
+            $bg: dim-adaptive-ground(nth($pair, 1));
+            $ink: dim-adaptive-ink(nth($pair, 2), $bg);
+            --dimensions-state-#{$name}-bg: #{$bg};
+            --dimensions-state-#{$name}-ink: #{$ink};
+            --dimensions-state-#{$name}-edge: #{mix($ink, $bg, 30%)};
+        }
+
+        /* The sparkle ground. */
+        --dimensions-ground-warm: #{dim-adaptive-ground(#fdfbf7)};
+        --dimensions-ground-sand: #{dim-adaptive-ink(#8a6420, dim-adaptive-ground(#fdfbf7), 3)};
+    }
+}
+
+/* The adaptive palette's two component rules, both Safari's:
+   - A filled button turns into a light button (R5): its fill is the small fill's inversion (dim-adaptive-fill()), and
+     its label the lifted card's colour, as Safari paints a button on the dashboard's cards; an outline button keeps
+     the surface as its fill, with the colour's ink as label and a softer edge. Through Bootstrap's mixins, so the
+     disabled trio is stated too.
+   - The brand-coloured navbar keeps its colour (R4, a large saturated fill), where Boost Union repaints it with the
+     page in the dark mode; its selected pill is the white surface's ground with the body ink, as Safari draws it.
+     Boost Union paints the bar from --bu-navbar-bg with !important, so the properties are re-pointed under a more
+     specific selector rather than the background beaten. */
+@if $dimensions-dark-palette == adaptive {
+    $label: dim-adaptive-ground(#fff, 6%);
+    @each $name, $value in ("primary": $primary, "success": $success, "danger": $danger) {
+        $fill: dim-adaptive-fill($value);
+        $hover: lighten($fill, 6%);
+        $faded: mix($fill, $dark-surface-raised, 55%);
+        :root[data-bs-theme="dark"] .btn-#{$name} {
+            @include button-variant(
+                $fill,
+                $fill,
+                $label,
+                $hover,
+                $hover,
+                $label,
+                $hover,
+                $hover,
+                $label,
+                $faded,
+                $faded,
+                $label
+            );
+        }
+        :root[data-bs-theme="dark"] .btn-outline-#{$name} {
+            @include button-outline-variant($fill, $dark-surface-raised, $fill, $fill, $dark-surface-raised);
+            --#{$prefix}btn-border-color: #{mix($fill, $dark-surface-raised, 65%)};
+        }
+    }
+
+    /* The design system's switch (the edit switch above all), as Safari draws it: the track a ground (#dee2e6 becomes
+       #35393c), the thumb an ink, the glyph in the track's colour (core masks it with currentColor), the checked track
+       a small fill. Core reads them from --mds-* properties the theme may not declare, so its own selectors are
+       repeated under the dark root, which outranks them; core's edit switch hovers on the input, the others on the
+       control, and both are covered. */
+    $switch-track: dim-adaptive-ground($gray-300);
+    $switch-track-hover: dim-adaptive-ground($gray-400);
+    $switch-thumb: dim-adaptive-ink($gray-700, $switch-track, 3);
+    $switch-on: dim-adaptive-fill($primary);
+    $switch-on-hover: lighten($switch-on, 6%);
+    $switch-on-thumb: dim-adaptive-ground(tint-color($primary, 90%));
+    :root[data-bs-theme="dark"] {
+        .mds-switch-track {
+            background-color: $switch-track;
+            color: $switch-track;
+        }
+        .mds-switch-thumb {
+            background-color: $switch-thumb;
+        }
+        .mds-switch-input:not(:disabled) + .mds-switch-control:hover .mds-switch-track,
+        .mds-switch-input:not(:disabled):hover + .mds-switch-control .mds-switch-track {
+            background-color: $switch-track-hover;
+            color: $switch-track-hover;
+        }
+        .mds-switch-input:not(:disabled) + .mds-switch-control:hover .mds-switch-thumb,
+        .mds-switch-input:not(:disabled):hover + .mds-switch-control .mds-switch-thumb {
+            background-color: $switch-thumb;
+        }
+        .mds-switch-input:checked + .mds-switch-control .mds-switch-track {
+            background-color: $switch-on;
+            color: $switch-on;
+        }
+        .mds-switch-input:checked + .mds-switch-control .mds-switch-thumb,
+        .mds-switch-input:checked:not(:disabled) + .mds-switch-control:hover .mds-switch-thumb,
+        .mds-switch-input:checked:not(:disabled):hover + .mds-switch-control .mds-switch-thumb {
+            background-color: $switch-on-thumb;
+        }
+        .mds-switch-input:checked:not(:disabled) + .mds-switch-control:hover .mds-switch-track,
+        .mds-switch-input:checked:not(:disabled):hover + .mds-switch-control .mds-switch-track {
+            background-color: $switch-on-hover;
+            color: $switch-on-hover;
+        }
+        .mds-switch-input:disabled + .mds-switch-control .mds-switch-track {
+            background-color: dim-adaptive-ground($gray-200);
+            color: dim-adaptive-ground($gray-200);
+        }
+        .mds-switch-input:disabled + .mds-switch-control .mds-switch-thumb {
+            background-color: dim-adaptive-ink($gray-500, dim-adaptive-ground($gray-200), 3);
+        }
+    }
+
+    /* An activity icon keeps its light hue, as Safari leaves an image alone, where core tints it by 30 %: only a hue
+       that would read under 3:1 on the page is tinted, and as little as it takes (core's dark-readable()). Core
+       recolours the icon with an SVG filter, so its selectors are repeated under the dark root, which outranks them. */
+    @each $type, $value in $activity-icon-colors {
+        $icon: dark-readable($value, $body-bg-dark, 3);
+        :root[data-bs-theme="dark"] .activityiconcontainer.#{$type}:not(.isbranded) {
+            .activityicon:not(.nofilter),
+            .icon:not(.nofilter) {
+                @include recolor-icon($icon, 1);
+            }
+        }
+        :root[data-bs-theme="dark"] {
+            --activity#{$type}: #{$icon};
+        }
+    }
+
+    /* A translucent tint keeps its alpha and takes the ground of its colour, as Safari paints it (format_mtube's
+       --subtle-primary, the brand at 10 % and 40 %, declared on the root): the brand itself at 10 % would sink into the
+       dark page. */
+    :root[data-bs-theme="dark"] {
+        --subtle-primary: #{dim-adaptive-ground(rgba($primary, .1))};
+        --subtle-primary-1: #{dim-adaptive-ground(rgba($primary, .4))};
+    }
+
+    /* The course notice's chips are the grounds and inks of their light pairs, as Safari paints them, where the dark
+       half of coursenotice.scss gives them the showcase's saturated dark pairs. */
+    :root[data-bs-theme="dark"] body .dim-coursenotice {
+        @each $tone, $bg, $fg in (ok, $dim-ds-green-050, $dim-ds-green-700),
+            (warn, $dim-ds-yellow-100, $dim-ds-yellow-800),
+            (info, $dim-ds-cyan-100, $dim-ds-cyan-800) {
+            $ground: dim-adaptive-ground($bg);
+            $ink: dim-adaptive-ink($fg, $ground);
+            --dim-notice-#{$tone}-bg: #{$ground};
+            --dim-notice-#{$tone}-fg: #{$ink};
+            --dim-notice-#{$tone}-edge: #{mix($ink, $ground, 30%)};
+        }
+    }
+
+    :root[data-bs-theme="dark"] body .navbar.navbar-dark.bg-primary {
+        --bu-navbar-bg: rgba(var(--#{$prefix}primary-rgb), 1);
+        --bu-navbar-hover-bg: #{$dark-surface-raised};
+        --bu-navbar-hover-color: #{$body-color-dark};
+
+        /* Boost Union rings the edit switch in the bar's text colour; a ring is a shadow to Safari, so it darkens. */
+        .editmode-switch-form .mds-switch-track {
+            box-shadow: 0 0 0 1px $dark-surface-raised;
+        }
+
+        /* The search box is core's gray-200 field, a ground over the bar as Safari paints it. */
+        #usernavigation .search-input-inline .searchform-navbar .input-group-text,
+        #usernavigation .search-input-inline .searchform-navbar .form-control {
+            background-color: $body-secondary-bg-dark;
+        }
+
+        /* Boost Union paints the selected pill from those two only in the light mode, and the design system's pill
+           reads its own dark greys otherwise. */
+        .mds-nav-pill--selected,
+        .mds-nav-pill--selected:visited,
+        .mds-nav-pill--selected:hover {
+            background-color: var(--bu-navbar-hover-bg);
+            color: var(--bu-navbar-hover-color);
+        }
+    }
+}

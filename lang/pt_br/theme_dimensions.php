@@ -1035,6 +1035,22 @@ $string['coursenotice_unlistedcategoryanon'] = 'Uma categoria acima deste curso 
 $string['coursenotice_unlistedcategorytext'] = 'A categoria “{$a}” não está listada. Quem não tem login nunca vê um curso dentro dela, qualquer que seja a configuração do próprio curso, e as listagens de cursos só mostram o curso aos membros das coortes da categoria, a quem tem papel na categoria, à equipe e a quem está inscrito ou se candidatou a este curso.';
 $string['coursenotice_unlistedlead'] = 'Não listado:';
 $string['coursenotice_unlistedtext'] = 'só a equipe e quem está inscrito no curso, tem uma candidatura aguardando decisão ou pode se inscrever agora ficam sabendo que ele existe. Qualquer outra pessoa que abrir o endereço da página de apresentação, com login ou sem, é informada de que ela não está disponível.';
+$string['darkpalette'] = 'Paleta escura';
+$string['darkpalette_adaptive'] = 'Adaptativa';
+$string['darkpalette_core'] = 'Padrão do Moodle';
+$string['darkpalette_desc'] = 'As cores do modo escuro.
+
+* **Padrão do Moodle**: os cinzas escuros do próprio Moodle; a cor da marca e as cores de estado são clareadas em direção ao branco até ficarem legíveis, o que as deixa mais pálidas.
+* **Adaptativa**: cada cor do modo claro vira a sua equivalente escura do jeito que o Modo Escuro Adaptativo do Safari faz. Fundos e painéis coloridos escurecem e mantêm o matiz, textos e links clareiam e mantêm o matiz, e os cartões ficam mais claros que a página. Vale para todos os navegadores.
+
+Quando usar cada uma:
+
+* O site mantém a aparência do Moodle, ou os outros plugins foram estilizados sobre os cinzas escuros do Moodle: **Padrão do Moodle**.
+* A cor da marca, os rótulos de estado e os avisos coloridos devem continuar reconhecíveis no modo escuro: **Adaptativa**.
+
+**Exemplo**: com **Adaptativa**, um link no azul da marca #0f6cbf aparece #67b5fd no modo escuro, e um aviso informativo mantém um fundo azul escuro em vez de quase preto.
+
+Não tem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.';
 $string['dimensions:viewguide'] = 'Ver na visão Ao vivo do calendário todos os cursos de uma categoria';
 $string['drawer_back'] = 'Voltar para {$a}';
 $string['drawer_browse'] = 'Navegar';

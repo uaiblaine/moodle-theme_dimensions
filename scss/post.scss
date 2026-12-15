@@ -55,6 +55,7 @@ $dim-ds-yellow-800: #60451f;
 $dim-ds-red-100: #f4d6d2;
 $dim-ds-red-500: #ca3120;
 $dim-ds-red-800: #51140d;
+$dim-ds-orange-600: #e8590c;
 // The dark half's status pairs (ground, ink), each over the 4.5:1 floor: the course notice (coursenotice.scss) reads them;
 // the showcase's badges (category.scss) and the post's states below keep literal copies of the same values, which
 // family_tokens_test parses per mode.
@@ -102,6 +103,8 @@ $dim-dark-info-fg: #7fd8e4; // 8.8:1.
     --dim-ds-red-100: #{$dim-ds-red-100};
     --dim-ds-red-500: #{$dim-ds-red-500};
     --dim-ds-red-800: #{$dim-ds-red-800};
+    /* Primitives - the pressed favourite star's orange. */
+    --dim-ds-orange-600: #{$dim-ds-orange-600};
 
     /* Semantic aliases - components consume only these. */
     --dim-ds-surface-page: var(--dim-ds-gray-050);
@@ -275,6 +278,8 @@ body,
        veil of the page's own surface. */
     --dimensions-shadow: rgba(var(--dim-ds-shadow-rgb), .1);
     --dimensions-scrim: rgba(var(--bs-body-bg-rgb), .72);
+    /* The pressed favourite star (D198: an icon keeps its hue; the dark page takes Bootstrap's lighter orange). */
+    --dimensions-favourite: var(--dim-ds-orange-600);
     /* The border of an outlined control and of a filter panel's option, darker than the line. */
     --dimensions-control-line: var(--bs-gray-500);
     /* The ring's width, beside its colour above. */
@@ -398,6 +403,7 @@ body,
     --dimensions-neutral-ink: var(--bs-secondary-text-emphasis);
     --dimensions-shadow: rgba(var(--bs-black-rgb), .55);
     --dimensions-scrim: rgba(var(--bs-body-bg-rgb), .72);
+    --dimensions-favourite: var(--bs-orange);
     --dimensions-motion-fast: var(--dim-ds-motion-fast);
     --dimensions-motion-base: var(--dim-ds-motion-base);
     --dimensions-motion-ease: var(--dim-ds-motion-ease);
@@ -494,6 +500,13 @@ body,
     --dimensions-ground-warm: #24211d;
     --dimensions-ground-sand: #e8c67a;
     --dimensions-ground-spark: var(--dimensions-brand-ink);
+}
+
+/* A person who chose the light mode keeps it under a browser that would darken a light page by itself (Safari's
+   Adaptive Dark Mode skips a page declaring "only"); "auto" and "dark" are the theme's own dark mode, which declares
+   color-scheme: dark. Nothing is declared while core's colour modes are off, so the browser's own mode still works. */
+:root[data-colourmode="light"] {
+    color-scheme: light only;
 }
 
 /* ---- Focus: WCAG 2.2 AA, the same ring on white and on navy -------------- */

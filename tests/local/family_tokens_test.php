@@ -48,7 +48,7 @@ final class family_tokens_test extends \basic_testcase {
         'accent-hover', 'brand-fill', 'brand-ink', 'brand-tint', 'brand-edge', 'on-brand-fill', 'focus-ring',
         'success-tint', 'success-edge', 'success-ink', 'warning-tint', 'warning-edge', 'warning-ink', 'danger-tint',
         'danger-edge', 'danger-ink', 'info-tint', 'info-edge', 'info-ink', 'neutral-tint', 'neutral-edge', 'neutral-ink',
-        'shadow', 'scrim',
+        'shadow', 'scrim', 'favourite',
     ];
 
     /**
@@ -383,20 +383,20 @@ final class family_tokens_test extends \basic_testcase {
     }
 
     /**
-     * The list holds 33 shared names, 21 local-only ones, the Design System's 10 and 2 grounds, and the card's 31, none
+     * The list holds 34 shared names, 21 local-only ones, the Design System's 10 and 2 grounds, and the card's 31, none
      * twice.
      *
      * Every other test reads the stylesheet and the document against these constants, so a typo
      * here would be copied into both and pass.
      */
-    public function test_the_contract_is_thirty_three_shared_twenty_one_local_and_thirty_one_card_names(): void {
-        $this->assertCount(33, self::SHARED);
+    public function test_the_contract_is_thirty_four_shared_twenty_one_local_and_thirty_one_card_names(): void {
+        $this->assertCount(34, self::SHARED);
         $this->assertCount(21, self::local_only());
         $this->assertCount(31, array_unique(self::card()));
         $this->assertSame([], array_values(array_diff(self::CARD_COLOURS, self::CARD)), 'Every colour is a card suffix.');
         $this->assertCount(10, self::SYSTEM);
         $this->assertCount(2, self::GROUNDS);
-        $this->assertCount(97, array_unique(self::names()));
+        $this->assertCount(98, array_unique(self::names()));
     }
 
     /**
@@ -404,7 +404,8 @@ final class family_tokens_test extends \basic_testcase {
      *
      * Two declarations in one mode would leave the later winning in silence; none in the dark mode would
      * leave a token at its light value on a dark page, which for the chained tokens still reads right and
-     * for the pills does not. Every other stylesheet of the theme declares no family name at all.
+     * for the pills does not. Every other stylesheet of the theme declares no family name at all, except the adaptive
+     * palette's, which re-points names of the dark block and nothing else.
      */
     public function test_every_name_is_declared_once_for_light_and_once_for_dark(): void {
         $blocks = $this->blocks();
@@ -422,16 +423,25 @@ final class family_tokens_test extends \basic_testcase {
             $this->assertSame([], array_values(array_diff($declared, self::names())), "The {$mode} block declares nothing else.");
         }
 
+        $dark = [];
+        foreach ($blocks['dark'] as $rule) {
+            foreach ($this->family_declarations($rule['body']) as [$name]) {
+                $dark[] = $name;
+            }
+        }
         foreach (glob(dirname(__DIR__, 2) . '/scss/*.scss') as $path) {
             $file = basename($path);
             if ($file === 'post.scss') {
                 continue;
             }
-            $this->assertSame(
-                0,
-                count($this->family_declarations($this->stylesheet($file))),
-                "scss/{$file} declares a family name, which only post.scss does."
-            );
+            $names = array_column($this->family_declarations($this->stylesheet($file)), 0);
+            if ($file === 'adaptivepalette.scss') {
+                // The adaptive dark palette re-points dark values, and only those.
+                $this->assertNotEmpty($names, 'Control: the adaptive palette re-points family names.');
+                $this->assertSame([], array_values(array_diff($names, $dark)), "scss/{$file} re-points only dark names.");
+                continue;
+            }
+            $this->assertSame([], $names, "scss/{$file} declares a family name, which only post.scss does.");
         }
     }
 

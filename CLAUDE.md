@@ -540,6 +540,50 @@ already shaped decisions here:
 - **Focus is a 3px `#4456FF` ring with 2px offset, everywhere.** WCAG 2.2 AA, not
   decoration. Any new chrome must keep showing it.
 
+## The adaptive dark palette
+
+The setting `darkpalette` (`local\darkpalette`, Identity tab) compiles core's dark palette (the default) or the adaptive
+one: every dark colour derived from its light one as Safari 27.3's Adaptive Dark Mode derives it. The measurements, the
+rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibration pages are beside it.
+
+- **The derivation is Sass, `scss/adaptivedark.scss`**: Apple's public lightness inversion (WebKit's
+  `StyleAppleInvertLightnessFunction.cpp`) plus a fitted correction per kind: `dim-adaptive-ground()` for a surface, a
+  tint or a light line; `dim-adaptive-ink()` for text, a link, a thin bar or a ring, lifted in 1 % lightness steps to
+  its contrast on its ground. Sass, not PHP, so every flavour's `$primary` gets its own dark palette with no PHP knowing
+  it; built-ins only (scssphp has no `pow()`), and the floor uses core's `_contrast-reaches()`, so an ink is derived in
+  the main SCSS only. `adaptivedark_scss_test` holds each function within 3 OKLab units (x100) of Safari's colour.
+- **Two places, by when Bootstrap reads them.** The pre SCSS (the file's end) moves core's `$dark-surface-*` and
+  Bootstrap's `$body-*-dark` and `$border-color-dark`, which both default with `!default` later; it uses literals,
+  because post.scss's `$dim-ds-*` do not exist yet (the test holds them equal). Everything derived from a theme colour is
+  re-pointed in `scss/adaptivepalette.scss`, loaded right after post.scss, on `:root[data-bs-theme="dark"]`, over core's
+  `[data-bs-theme=dark]`. Its own file so post.scss keeps one light and one dark declaration of every family name; it
+  re-points only names post.scss's dark block declares (`family_tokens_test`).
+- **The choice is written before the file**, `$dimensions-dark-palette: adaptive !default;`, so the file's own default
+  is a no-op and a flavour's raw initial SCSS can still choose.
+- **Surfaces are Safari's, measured on the dashboard (2026-12-14):** a white surface (the block, a button's ground) is
+  `ground(#fff)`, #1f1f1f, DARKER than the page (#232425); only a shadowed layer stands above it, 6 points of HSL
+  lightness with everything on it (text, track, border), which is how the family's course card tokens are set.
+- **Component rules are Safari's:** a small fill (`.btn-primary`, `-success`, `-danger`, the card's progress fill) is
+  `dim-adaptive-fill()`, the inversion with full saturation, with the lifted white as its label (R5, through Bootstrap's
+  `button-variant()`, disabled trio included); a large fill keeps its colour, so the brand navbar does (R4): Boost Union
+  paints it from `--bu-navbar-bg` with `!important`, so the property is re-pointed under
+  `:root[data-bs-theme="dark"] body .navbar.navbar-dark.bg-primary`, never the background beaten, with its selected pill
+  on the white surface's ground. The design system's switch reads `--mds-bg-switch-*`, which the theme may not
+  declare, so core's switch selectors are repeated under `:root[data-bs-theme="dark"]` (track a ground, thumb an ink,
+  checked track a small fill; Boost Union's ring around the edit switch darkens, as Safari darkens a shadow).
+- **Images and tints, measured on a MooTube course page (2026-12-14):** an activity icon keeps its light hue (Safari
+  leaves an image alone; core tints it 30 %), tinted only below 3:1 by core's `dark-readable()`; a translucent tint
+  keeps its alpha over its colour's ground (format_mtube's `--subtle-primary`); the course notice's chips are their
+  light pairs' grounds and inks; the navbar search field is `$body-secondary-bg-dark`. A white surface is
+  `ground(#fff, -.7%)`, Safari's #1f1f1f, because the gap to the page is what sets a subsection apart.
+- **What the theme cannot follow:** format_mtube's filled tabs and tools button paint `var(--bs-primary)` with a
+  literal `#fff !important` label, so they stay the brand fill: a light fill would leave that label unreadable. The
+  fix is in format_mtube (a label token), not here. Safari's section title band is worse than the palette's: keep it.
+- **Not moved:** core's `--mds-*` steps computed from `$gray-*` (the fleet rule forbids declaring `--mds-*`), the
+  calendar's and the reading bar's own derivations, and Boost Union's branded grey tones.
+- **`:root[data-colourmode="light"] { color-scheme: light only; }`** in both palettes: a person who chose light keeps it
+  under a browser that darkens light pages itself. Nothing is declared while colour modes are off.
+
 ## The name in the navbar
 
 - **The navbar's name is the theme's key, `usermenu.dimensionsnavname`**, written by
@@ -571,7 +615,9 @@ already shaped decisions here:
   `$primary` of its own (it did, the institutional navy, until 2026100503). Boost Union maps every
   element of the bar (pills, user menu toggle, edit switch, divider, dropdown hovers) onto
   `.navbar-dark` through its `--bu-navbar-*` properties, and in the dark colour mode it repaints
-  every dark or coloured navbar with the body background, so the brand colour is a light-mode fact.
+  every dark or coloured navbar with the body background, so the brand colour is a light-mode fact. Under the
+  adaptive dark palette the theme keeps the brand colour on the dark bar too, by re-pointing `--bu-navbar-bg`
+  (section "The adaptive dark palette").
 - **The navbar carries no `data-bs-theme`.** Boost Union's `upgrade-503` dropped the `databstheme`
   key (2026-10-20): a colour mode on the nav switched the dropdowns inside it to dark as well. So the
   theme's rules key on `.navbar.navbar-dark` (the pill tokens, the dark logo), and its navy dropdowns

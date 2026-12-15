@@ -1035,6 +1035,22 @@ $string['coursenotice_unlistedcategoryanon'] = 'A category above this course is 
 $string['coursenotice_unlistedcategorytext'] = 'The category “{$a}” is unlisted. Visitors who are not logged in never see a course inside it, whatever the course\'s own setting, and course listings show the course only to the category\'s cohort members, people with a role in the category, staff, and people enrolled in or applying to this course.';
 $string['coursenotice_unlistedlead'] = 'Unlisted:';
 $string['coursenotice_unlistedtext'] = 'only staff and people who are enrolled in the course, have an application awaiting a decision or could enrol right now learn that it exists. Anybody else who opens the landing page address, logged in or not, is told it is not available.';
+$string['darkpalette'] = 'Dark palette';
+$string['darkpalette_adaptive'] = 'Adaptive';
+$string['darkpalette_core'] = 'Moodle default';
+$string['darkpalette_desc'] = 'The colours of the dark colour mode.
+
+* **Moodle default**: Moodle\'s own dark greys; brand and status colours are lightened towards white until they read, which makes them paler.
+* **Adaptive**: every colour of the light mode is turned into its dark counterpart the way Safari\'s Adaptive Dark Mode does it. Backgrounds and tinted panels darken and keep their hue, text and links lighten and keep their hue, and cards stand lighter than the page. Every browser gets it.
+
+When to use each one:
+
+* The site keeps Moodle\'s own look, or its other plugins were styled against Moodle\'s dark greys: **Moodle default**.
+* The brand colour, the status labels and the tinted notices should stay recognisable in dark mode: **Adaptive**.
+
+**Example**: with **Adaptive**, a link in the brand blue #0f6cbf is drawn #67b5fd in dark mode, and an information notice keeps a dark blue background instead of a near-black one.
+
+It has no effect while "Enable colour modes" is off in the Boost theme\'s settings: the site is then always light.';
 $string['dimensions:viewguide'] = 'See every course of a category in the calendar\'s Live view';
 $string['drawer_back'] = 'Back to {$a}';
 $string['drawer_browse'] = 'Browse';
