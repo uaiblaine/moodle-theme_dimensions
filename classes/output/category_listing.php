@@ -980,7 +980,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
      * @param array $pageparams The page's own address parameters ({@see category_panel::page_params()}).
      * @param bool $filtered Whether the page is in result mode ({@see results()}).
      * @return array The context of category_directory_card.mustache, plus `hidden` (the item leaves
-     *   the grid) and `results` (the pill: has, label, count, iszero).
+     *   the grid), `results` (the pill: has, label, count, iszero) and `coverlabels` (the film controls'
+     *   names, {@see cover_labels()}, null without a film).
      */
     private function poster(array $poster, bool $isroot, bool $isopen, array $pageparams, bool $filtered): array {
         $categoryid = (int) $this->category->id;
@@ -1027,7 +1028,22 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                 'count' => $shell['resultcount'],
                 'iszero' => $filtered && $count === 0,
             ],
+            'coverlabels' => !empty($poster['hasvideo']) ? self::cover_labels((string) $poster['name']) : null,
         ] + $poster;
+    }
+
+    /**
+     * The names of a poster's three film controls, built from the area's plain name: the template escapes each once.
+     *
+     * @param string $name The area's plain name.
+     * @return array ['play' => string, 'mute' => string, 'fullscreen' => string], plain.
+     */
+    public static function cover_labels(string $name): array {
+        return [
+            'play' => get_string('category_cover_play', self::COMPONENT, $name),
+            'mute' => get_string('category_cover_mute', self::COMPONENT, $name),
+            'fullscreen' => get_string('category_cover_fullscreen', self::COMPONENT, $name),
+        ];
     }
 
     /**

@@ -47,7 +47,8 @@
     accessible name says so. On the logged-in shell the posters' component turns
     the first two into buttons; a visitor's stay links announced as buttons.
     The film's controls come after the control in the document, so the area is
-    the first stop and its three controls the next, each naming the area.
+    the first stop and its three controls the next, each naming the area: their
+    names arrive built from the plain name (coverlabels), escaped once here.
 
     The colours travel in one style attribute on the poster: the band, the ink
     and, on a poster with no still, the watermark's opacity and the crest it is
@@ -114,7 +115,8 @@
         "controlurl": "https://example.com/course/index.php?categoryid=3&q=rescue&open=7#dim-panel",
         "hascontrolurl": true,
         "shell": {"titleurl": "https://example.com/course/index.php?categoryid=7", "ctaurl": "https://example.com/course/index.php?categoryid=7&q=rescue&sort=recent", "ctalabel": "Go to Volunteer Brigade & Rescue · 18 more results", "resultlabel": "26 results", "resultcount": "26"},
-        "results": {"has": true, "label": "26 results", "count": "26", "iszero": false}
+        "results": {"has": true, "label": "26 results", "count": "26", "iszero": false},
+        "coverlabels": {"play": "Play the film of Volunteer Brigade & Rescue", "mute": "Mute the film of Volunteer Brigade & Rescue", "fullscreen": "Film of Volunteer Brigade & Rescue in full screen"}
     }
 }}
 <article class="dim-poster dim-poster--{{variant}}{{#hasvideo}} dim-poster--film{{/hasvideo}}{{^expandable}} dim-poster--empty{{/expandable}}{{#isopen}} dim-poster--open{{/isopen}}" id="dim-area-{{id}}" data-region="dim-area" data-categoryid="{{id}}" data-name="{{name}}" data-titleurl="{{shell.titleurl}}" data-ctaurl="{{shell.ctaurl}}" data-ctalabel="{{shell.ctalabel}}" data-expandable="{{#expandable}}1{{/expandable}}{{^expandable}}0{{/expandable}}" data-count="{{count}}" data-resultcount="{{results.count}}" data-resultlabel="{{results.label}}" style="{{style}}">
@@ -165,9 +167,9 @@
         </div>
         {{#hasvideo}}
         <div class="dim-poster__filmctl dim-cover-js-only" data-region="dim-cover-controls">
-            <button type="button" class="dim-poster__filmbtn" data-action="dim-cover-play" aria-pressed="false"><i class="fa-solid fa-play" data-region="dim-cover-glyph" aria-hidden="true"></i><span class="visually-hidden">{{#str}}category_cover_play, theme_dimensions, {{name}}{{/str}}</span></button>
-            <button type="button" class="dim-poster__filmbtn" data-action="dim-cover-mute" aria-pressed="true"><i class="fa-solid fa-volume-xmark" data-region="dim-cover-glyph" aria-hidden="true"></i><span class="visually-hidden">{{#str}}category_cover_mute, theme_dimensions, {{name}}{{/str}}</span></button>
-            <button type="button" class="dim-poster__filmbtn" data-action="dim-cover-fullscreen"><i class="fa-solid fa-expand" data-region="dim-cover-glyph" aria-hidden="true"></i><span class="visually-hidden">{{#str}}category_cover_fullscreen, theme_dimensions, {{name}}{{/str}}</span></button>
+            <button type="button" class="dim-poster__filmbtn" data-action="dim-cover-play" aria-pressed="false"><i class="fa-solid fa-play" data-region="dim-cover-glyph" aria-hidden="true"></i><span class="visually-hidden">{{coverlabels.play}}</span></button>
+            <button type="button" class="dim-poster__filmbtn" data-action="dim-cover-mute" aria-pressed="true"><i class="fa-solid fa-volume-xmark" data-region="dim-cover-glyph" aria-hidden="true"></i><span class="visually-hidden">{{coverlabels.mute}}</span></button>
+            <button type="button" class="dim-poster__filmbtn" data-action="dim-cover-fullscreen"><i class="fa-solid fa-expand" data-region="dim-cover-glyph" aria-hidden="true"></i><span class="visually-hidden">{{coverlabels.fullscreen}}</span></button>
         </div>
         <div class="dim-poster__bar dim-cover-js-only" data-region="dim-cover-progress" aria-hidden="true"><span class="dim-poster__barfill" data-region="dim-cover-bar"></span></div>
         {{/hasvideo}}

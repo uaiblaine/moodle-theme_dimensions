@@ -27,11 +27,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import Pending from "@moodle/lms/core/pending";
+import { getStrings } from "@moodle/lms/core/stringUtils";
 import { load } from "../amd";
 import { markTitles } from "./mark";
 import {
   BODY_CLASS,
   CLASSES,
+  LABELS,
   MOTION,
   MOTION_BASE,
   MOTION_FAST,
@@ -88,6 +90,16 @@ import { dragRail, paintRail, railState, scrollRail } from "./rail";
 import { AREAS, LISTING } from "../listing/events";
 import { replaceKeeping } from "../listing/history";
 const EVENTS = { ...AREAS, ...LISTING };
+const labelled = /* @__PURE__ */ __name(async (context) => {
+  const keys = Object.keys(LABELS);
+  const name = String(context.name ?? "");
+  const words = await getStrings(keys.map((key) => ({ key: LABELS[key], component: "theme_dimensions", param: name })));
+  const labels = {};
+  keys.forEach((key, index) => {
+    labels[key] = words[index];
+  });
+  return { ...context, labels };
+}, "labelled");
 const optionsOf = /* @__PURE__ */ __name((props) => ({
   links: props.links === true,
   quiet: typeof props.quiet === "number" && Number.isInteger(props.quiet) && props.quiet > 0 ? props.quiet : 0,
@@ -262,7 +274,7 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
   }, "announce");
   const renderWhole = /* @__PURE__ */ __name(async (context, turn) => {
     const engine = await renderer();
-    const rendered = await engine.renderForPromise(TEMPLATE, context);
+    const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
     if (turn !== st.turn) {
       return false;
     }
@@ -273,7 +285,7 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
   const transplant = /* @__PURE__ */ __name(async (context, ticket) => {
     const paint = ++st.paint;
     const engine = await renderer();
-    const rendered = await engine.renderForPromise(TEMPLATE, context);
+    const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
     if (ticket !== st.ticket || paint !== st.paint) {
       return false;
     }
@@ -889,6 +901,7 @@ export {
   createPanel,
   drawnOpen,
   elsewhere,
+  labelled,
   optionsOf
 };
 //# sourceMappingURL=panel.dev.js.map

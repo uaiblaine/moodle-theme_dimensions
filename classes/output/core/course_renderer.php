@@ -39,6 +39,7 @@ use theme_dimensions\local\landing\links;
 use theme_dimensions\output\category_actions;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
+use theme_dimensions\output\category_panel;
 use theme_dimensions\output\category_pages;
 use theme_dimensions\output\category_toolbar;
 
@@ -173,6 +174,9 @@ class course_renderer extends \theme_boost_union\output\core\course_renderer {
             /* The root included: its search line and its posters' panels are live as on a category page
                (js/esm/src/listing/account.ts). */
             $this->page->requires->js_call_amd('theme_dimensions/listingaccount', 'init');
+            /* The panel's name labels, which its module builds before every render, travel with the page: its error
+               state names the area when the network is what failed. */
+            $this->page->requires->strings_for_js(array_values(category_panel::LABELS), 'theme_dimensions');
             /* The course dialogue's module, under the same rule: it fetches a course's content from a service
                that refuses the guest. Without it "More information" is the link to the card's own page, which
                is what the guest and the visitor follow. */

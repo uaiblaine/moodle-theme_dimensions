@@ -31,13 +31,16 @@
     competency/classes/external/course_competency_statistics_exporter.php for the context.
     Changed: the block is a card (dim-comp-card dim-comp-stats); the competencies most often not
     proficient are a list of warning chips, each with an icon, where core drew a paragraph per name
-    inside a link.
+    inside a link. The sentence is built by the theme's renderer from the two numbers
+    (dimproficientlabel) and printed escaped once, in a span naming its string and its numbers: core's
+    client re-render (tool_lp/competencies) carries no sentence, and theme_dimensions/labels builds it.
 
     Context variables required for this template:
     * competencycount, proficientcompetencycount, proficientcompetencypercentage,
       proficientcompetencypercentageformatted
     * canbegradedincourse, canmanagecoursecompetencies - booleans
     * leastproficientcount, leastproficient - array of id, shortname, idnumber
+    * dimproficientlabel - the theme's, absent on core's re-render
 
     Example context (json):
     {
@@ -50,7 +53,8 @@
         "leastproficientcount": 1,
         "leastproficient": [
             { "id": 1, "shortname": "Communicate clearly", "idnumber": "COMM-1" }
-        ]
+        ],
+        "dimproficientlabel": "You are proficient in 3 out of 4 competencies in this course."
     }
 }}
 {{#competencycount}}
@@ -58,7 +62,7 @@
     {{#canbegradedincourse}}
         {{< tool_lp/progress_bar}}
             {{$progresstext}}
-                {{#str}}xcompetenciesproficientoutofyincourse, tool_lp, { "x": "{{proficientcompetencycount}}", "y": "{{competencycount}}" } {{/str}}
+                <span data-dim-label="xcompetenciesproficientoutofyincourse" data-dim-label-component="tool_lp" data-dim-label-x="{{proficientcompetencycount}}" data-dim-label-y="{{competencycount}}">{{dimproficientlabel}}</span>
             {{/progresstext}}
             {{$percentage}}{{proficientcompetencypercentage}}{{/percentage}}
             {{$percentlabel}}{{proficientcompetencypercentageformatted}}&nbsp;%{{/percentlabel}}
@@ -80,4 +84,9 @@
     {{/leastproficientcount}}
     {{/canmanagecoursecompetencies}}
 </div>
+{{#js}}
+require(['theme_dimensions/labels'], function(Labels) {
+    Labels.init();
+});
+{{/js}}
 {{/competencycount}}

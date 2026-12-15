@@ -171,6 +171,8 @@ final class settingstransfer_preview implements renderable, templatable {
             $sections[$heading]['rows'][] = [
                 'index' => $index++,
                 'key' => $row['key'],
+                // The manifest's key as the file wrote it, plain: the template escapes the label once.
+                'applylabel' => get_string('settingstransfer_apply_row', 'theme_dimensions', $row['key']),
                 'title' => $row['title'],
                 'hastitle' => $row['title'] !== '',
                 'current' => self::value($row['current']),
@@ -225,7 +227,7 @@ final class settingstransfer_preview implements renderable, templatable {
             'haswarnings' => $warnings !== [],
             'ignored' => array_map(fn(string $name) => ['name' => $name], $this->plan->ignored()),
             'hasignored' => $this->plan->ignored() !== [],
-            'ignoredcount' => count($this->plan->ignored()),
+            'ignorednote' => get_string('settingstransfer_ignored', 'theme_dimensions', count($this->plan->ignored())),
         ];
     }
 }

@@ -42,9 +42,11 @@ use theme_dimensions\local\landing\links;
  * on.
  *
  * Every string that carries a number is composed here, with the number formatted by
- * {@see number()}, and every string that carries only the area's name is a string helper of the
- * template with the name as its parameter, which renders identically on both sides: the client
- * formats no number and composes no sentence.
+ * {@see number()}: the client formats no number and composes no sentence of that kind. The seven
+ * strings that carry only the area's name ({@see LABELS}) are built from the plain name, here by
+ * {@see labels()} for the page and by the panel module from the same keys for its own renders
+ * (js/esm/src/areas/model.ts LABELS), and printed escaped once: core's string helper would print
+ * the lang string unescaped beside a name it escaped.
  *
  * It is built from primitives because its two callers hold different things: the page has the
  * poster entry and its own request; the web service has the area and the panel request, whose
@@ -63,6 +65,22 @@ class category_panel implements \core\output\named_templatable, \core\output\ren
 
     /** @var int The most courses a rail holds and still counts as "few": laid out, not scrolled. */
     public const FEW = 3;
+
+    /**
+     * @var array The strings that carry only the area's name: the template's `labels` key => the lang string.
+     *
+     * Mirrored as LABELS in js/esm/src/areas/model.ts (string_helper_sinks_test pins the two equal), and pre-loaded
+     * on the pages that mount the panel's module, so its error state renders when the network is what failed.
+     */
+    public const LABELS = [
+        'loading' => 'category_panel_loading',
+        'error' => 'category_panel_error',
+        'sort' => 'category_panel_sort',
+        'close' => 'category_panel_closelabel',
+        'also' => 'category_panel_also',
+        'alsoall' => 'category_panel_alsoall',
+        'empty' => 'category_panel_empty',
+    ];
 
     /** @var string The fragment of the panel, where an order link lands. */
     public const ANCHOR_PANEL = 'dim-panel';
@@ -288,7 +306,7 @@ class category_panel implements \core\output\named_templatable, \core\output\ren
     }
 
     /**
-     * The server's context: the whole panel, its cards included, and the zero state's suggestions.
+     * The server's context: the whole panel, its cards included, the zero state's suggestions and the name's labels.
      *
      * The suggestions are page data, like the cards: the page's other posters holding a result,
      * which the web service's copy does not know. The client builds the same list from the posters
@@ -307,7 +325,25 @@ class category_panel implements \core\output\named_templatable, \core\output\ren
         );
         $context['suggestions'] = $context['iszero'] ? $this->suggestions() : [];
         $context['hassuggestions'] = $context['suggestions'] !== [];
+        $context['labels'] = self::labels($this->name);
         return $context;
+    }
+
+    /**
+     * The strings that carry only the area's name, built from its plain spelling: the template escapes each once.
+     *
+     * Page data like the cards: the web service's copy carries none, and the panel module builds the same keys from the
+     * name it renders with.
+     *
+     * @param string $name The area's plain name.
+     * @return array The template's `labels`: one plain string per key of {@see LABELS}.
+     */
+    public static function labels(string $name): array {
+        $labels = [];
+        foreach (self::LABELS as $key => $identifier) {
+            $labels[$key] = get_string($identifier, self::COMPONENT, $name);
+        }
+        return $labels;
     }
 
     /**

@@ -41,11 +41,12 @@
  */
 
 import Pending from '@moodle/lms/core/pending';
+import {getStrings} from '@moodle/lms/core/stringUtils';
 import {load} from '../amd';
 import type {TemplatesModule} from '../amd';
 import {markTitles} from './mark';
 import {
-    BODY_CLASS, CLASSES, MOTION, MOTION_BASE, MOTION_FAST, PHONE, PSORT_NAME, SCROLL_END, SCROLL_GAP, SELECTORS,
+    BODY_CLASS, CLASSES, LABELS, MOTION, MOTION_BASE, MOTION_FAST, PHONE, PSORT_NAME, SCROLL_END, SCROLL_GAP, SELECTORS,
     SETTLE, SKELETON_DELAY, TEMPLATE, WIDE, addressWith, announcement, answerContext, columns, holderHref, lastOfRow,
     placement, readPanel, sameRow, shellContext, suggestions, summaryOf, termOf,
 } from './model';
@@ -64,6 +65,27 @@ import {replaceKeeping} from '../listing/history';
  * which the listing's mountAreas() hears for the page's client, and the listing's on the document.
  */
 export const EVENTS = {...AREAS, ...LISTING};
+
+/**
+ * The context with the strings that carry only the area's name, built from the plain name it holds.
+ *
+ * The server's answer carries none (they are page data, like the cards) and neither does a shell: each render asks
+ * core for them here, from the name the template prints, so the template prints each escaped once. The page
+ * pre-loads them, so they resolve without a request.
+ *
+ * @param {object} context The template context, its name plain.
+ * @returns {Promise} Resolves with the context and its `labels`.
+ */
+export const labelled = async(context: PanelContext): Promise<PanelContext> => {
+    const keys = Object.keys(LABELS) as Array<keyof typeof LABELS>;
+    const name = String(context.name ?? '');
+    const words = await getStrings(keys.map((key) => ({key: LABELS[key], component: 'theme_dimensions', param: name})));
+    const labels: Record<string, string> = {};
+    keys.forEach((key, index) => {
+        labels[key] = words[index];
+    });
+    return {...context, labels};
+};
 
 /** What the component draws from the panel's state, handed in by it. */
 export type Ui = {
@@ -498,7 +520,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
      */
     const renderWhole = async(context: PanelContext, turn: number): Promise<boolean> => {
         const engine = await renderer();
-        const rendered = await engine.renderForPromise(TEMPLATE, context);
+        const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
         if (turn !== st.turn) {
             return false;
         }
@@ -522,7 +544,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
     const transplant = async(context: PanelContext, ticket: number): Promise<boolean> => {
         const paint = ++st.paint;
         const engine = await renderer();
-        const rendered = await engine.renderForPromise(TEMPLATE, context);
+        const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
         if (ticket !== st.ticket || paint !== st.paint) {
             return false;
         }

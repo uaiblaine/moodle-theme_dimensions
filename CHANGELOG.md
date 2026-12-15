@@ -5,6 +5,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Sentences built from a name are escaped once** (2026100707; tier 2: templates, renderers, two modules rebuilt). No
+  template hands a value to core's string helper any more (fleet Design System D200, security shape K41): that helper
+  escapes the value but prints the sentence around it as it is, so a translated or customised string holding a quote,
+  an ampersand or a tag broke an attribute or reached the page as markup. The 34 sentences (the category panel's names
+  and states, the directory card's film controls, the landing page's notes and trail numbers, the settings transfer
+  pages, the competency evidence records, and the four tool_lp copies: the plans' and the evidence's menu labels and the
+  statistics) are built from the plain value by the exporter, the panel's module or the new `theme_dimensions/labels`
+  module (which fills them in after core renders a tool_lp copy again on the client), and printed with a double stash.
+  Nothing changes on the page. `string_helper_arguments_test` refuses a variable in any helper argument, and
+  `string_helper_sinks_test` checks the panel, a plan's label, a template's statistics and a preview row under a
+  customised string.
+
 - **The tertiary selector names the page's group** (2026100706; tier 2: a template copy, a stylesheet). Above the page
   in force the field now shows the group the page belongs to in the menu ("Enrolments" above "Enrolment methods",
   "Groups" above "Groupings") instead of the secondary navigation's item ("Participants"), which stays for a menu

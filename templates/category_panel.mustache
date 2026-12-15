@@ -31,9 +31,10 @@
     (the orders landing on the panel, Close back on the poster); in the client's
     copy they are buttons, the orders a radio group. Only the client reaches the
     loading, skeleton and error states. Every number in a sentence arrives
-    composed and formatted; every sentence carrying only the area's name is a
-    string helper here, with the name as its parameter, so it renders alike on
-    both sides.
+    composed and formatted, and every sentence carrying only the area's name
+    arrives built from the plain name in labels (category_panel::labels() on
+    the server, the module's LABELS on the client), escaped once here: core's
+    string helper would print the lang string unescaped beside the name.
 
     The heading is focusable (the client moves the focus there on open) and is
     described by the line under it. Each control the client may have to put the
@@ -96,6 +97,15 @@
         "hassuggestions": true,
         "cta": {"has": true, "url": "https://example.com/course/index.php?categoryid=8&sort=recent", "label": "Go to Brigade & Rescue · 18 more courses"},
         "seeaslist": {"has": false, "url": ""},
+        "labels": {
+            "loading": "Loading the courses of Brigade & Rescue…",
+            "error": "Could not load the courses of Brigade & Rescue.",
+            "sort": "Sort the courses of Brigade & Rescue",
+            "close": "Close the courses of Brigade & Rescue",
+            "also": "Also in Brigade & Rescue:",
+            "alsoall": "Every subarea of Brigade & Rescue",
+            "empty": "There are no courses in Brigade & Rescue yet."
+        },
         "jsmode": false,
         "isloading": false,
         "isskeleton": false,
@@ -184,34 +194,34 @@
                 <div class="dim-panel__head">
                     <div class="dim-panel__titles">
                         <h3 class="dim-panel__title" id="dim-panel-title" tabindex="-1" aria-describedby="dim-panel-sub" data-region="dim-panel-title" data-focuskey="title">{{#str}}category_panel_title, theme_dimensions{{/str}} {{#haslink}}<a href="{{titleurl}}">{{name}}</a>{{/haslink}}{{^haslink}}{{name}}{{/haslink}}</h3>
-                        <p class="dim-panel__sub" id="dim-panel-sub" data-region="dim-panel-subtitle">{{#isloading}}{{#str}}category_panel_loading, theme_dimensions, {{name}}{{/str}}{{/isloading}}{{#isskeleton}}{{#str}}category_panel_loading, theme_dimensions, {{name}}{{/str}}{{/isskeleton}}{{#iserror}}{{#str}}category_panel_error, theme_dimensions, {{name}}{{/str}}{{/iserror}}{{^isloading}}{{^isskeleton}}{{^iserror}}{{subtitle}}{{/iserror}}{{/isskeleton}}{{/isloading}}</p>
+                        <p class="dim-panel__sub" id="dim-panel-sub" data-region="dim-panel-subtitle">{{#isloading}}{{labels.loading}}{{/isloading}}{{#isskeleton}}{{labels.loading}}{{/isskeleton}}{{#iserror}}{{labels.error}}{{/iserror}}{{^isloading}}{{^isskeleton}}{{^iserror}}{{subtitle}}{{/iserror}}{{/isskeleton}}{{/isloading}}</p>
                     </div>
                     <div class="dim-panel__tools">
                         {{#jsmode}}
-                        <div class="dim-panel__sort" role="radiogroup" aria-label="{{#str}}category_panel_sort, theme_dimensions, {{name}}{{/str}}" data-region="dim-panel-sort">
+                        <div class="dim-panel__sort" role="radiogroup" aria-label="{{labels.sort}}" data-region="dim-panel-sort">
                             <button type="button" class="dim-panel__sortopt" role="radio" data-action="dim-panel-sort" data-psort="recent" data-focuskey="psort-recent" aria-checked="{{#psortname}}false{{/psortname}}{{^psortname}}true{{/psortname}}" tabindex="{{#psortname}}-1{{/psortname}}{{^psortname}}0{{/psortname}}">{{#str}}category_sort_recent, theme_dimensions{{/str}}</button>
                             <button type="button" class="dim-panel__sortopt" role="radio" data-action="dim-panel-sort" data-psort="name" data-focuskey="psort-name" aria-checked="{{#psortname}}true{{/psortname}}{{^psortname}}false{{/psortname}}" tabindex="{{#psortname}}0{{/psortname}}{{^psortname}}-1{{/psortname}}">{{#str}}category_sort_name, theme_dimensions{{/str}}</button>
                         </div>
-                        <button type="button" class="dim-panel__close" data-action="dim-panel-close" data-focuskey="close" aria-label="{{#str}}category_panel_closelabel, theme_dimensions, {{name}}{{/str}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                        <button type="button" class="dim-panel__close" data-action="dim-panel-close" data-focuskey="close" aria-label="{{labels.close}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                         {{/jsmode}}
                         {{^jsmode}}
-                        <div class="dim-panel__sort" role="group" aria-label="{{#str}}category_panel_sort, theme_dimensions, {{name}}{{/str}}" data-region="dim-panel-sort">
+                        <div class="dim-panel__sort" role="group" aria-label="{{labels.sort}}" data-region="dim-panel-sort">
                             <a class="dim-panel__sortopt" href="{{sorturlrecent}}" data-action="dim-panel-sort" data-psort="recent" data-focuskey="psort-recent"{{^psortname}} aria-current="true"{{/psortname}}>{{#str}}category_sort_recent, theme_dimensions{{/str}}</a>
                             <a class="dim-panel__sortopt" href="{{sorturlname}}" data-action="dim-panel-sort" data-psort="name" data-focuskey="psort-name"{{#psortname}} aria-current="true"{{/psortname}}>{{#str}}category_sort_name, theme_dimensions{{/str}}</a>
                         </div>
-                        <a class="dim-panel__close" href="{{closeurl}}" data-action="dim-panel-close" data-focuskey="close" aria-label="{{#str}}category_panel_closelabel, theme_dimensions, {{name}}{{/str}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
+                        <a class="dim-panel__close" href="{{closeurl}}" data-action="dim-panel-close" data-focuskey="close" aria-label="{{labels.close}}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></a>
                         {{/jsmode}}
                     </div>
                 </div>
                 <nav class="dim-panel__also" data-region="dim-panel-also"{{#also.has}} aria-labelledby="dim-panel-also-label"{{/also.has}}{{^also.has}} hidden{{/also.has}}>
                     {{#also.has}}
-                    <span class="dim-panel__alsolabel" id="dim-panel-also-label">{{#str}}category_panel_also, theme_dimensions, {{name}}{{/str}}</span>
+                    <span class="dim-panel__alsolabel" id="dim-panel-also-label">{{labels.also}}</span>
                     {{#also.pills}}
                     {{#haslink}}<a class="dim-panel__alsopill" href="{{url}}" style="{{style}}"><i class="dim-panel__dot" aria-hidden="true"></i>{{name}}</a>{{/haslink}}
                     {{^haslink}}<span class="dim-panel__alsopill" style="{{style}}"><i class="dim-panel__dot" aria-hidden="true"></i>{{name}}</span>{{/haslink}}
                     {{/also.pills}}
                     {{#also.hasmore}}
-                    <a class="dim-panel__alsopill dim-panel__alsopill--more" href="{{also.moreurl}}" aria-label="{{#str}}category_panel_alsoall, theme_dimensions, {{name}}{{/str}}">+{{also.morecount}}</a>
+                    <a class="dim-panel__alsopill dim-panel__alsopill--more" href="{{also.moreurl}}" aria-label="{{labels.alsoall}}">+{{also.morecount}}</a>
                     {{/also.hasmore}}
                     {{/also.has}}
                 </nav>
@@ -245,10 +255,10 @@
                     </div>
                     {{/isskeleton}}
                     {{#iserror}}
-                    <div class="dim-panel__state dim-panel__state--error"><p><b>{{#str}}category_panel_error, theme_dimensions, {{name}}{{/str}}</b> {{#str}}category_panel_errorhint, theme_dimensions{{/str}}</p><button type="button" class="dim-panel__retry" data-action="dim-panel-retry" data-focuskey="retry">{{#str}}category_panel_retry, theme_dimensions{{/str}}</button></div>
+                    <div class="dim-panel__state dim-panel__state--error"><p><b>{{labels.error}}</b> {{#str}}category_panel_errorhint, theme_dimensions{{/str}}</p><button type="button" class="dim-panel__retry" data-action="dim-panel-retry" data-focuskey="retry">{{#str}}category_panel_retry, theme_dimensions{{/str}}</button></div>
                     {{/iserror}}
                     {{#isempty}}
-                    <div class="dim-panel__state"><p><b>{{#str}}category_panel_empty, theme_dimensions, {{name}}{{/str}}</b> {{#str}}category_panel_emptyhint, theme_dimensions{{/str}}</p></div>
+                    <div class="dim-panel__state"><p><b>{{labels.empty}}</b> {{#str}}category_panel_emptyhint, theme_dimensions{{/str}}</p></div>
                     {{/isempty}}
                     {{#iszero}}
                     <div class="dim-panel__state">

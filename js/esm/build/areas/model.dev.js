@@ -67,6 +67,15 @@ const CLASSES = {
   list: "dim-vitrine--list"
 };
 const TEMPLATE = "theme_dimensions/category_panel";
+const LABELS = {
+  loading: "category_panel_loading",
+  error: "category_panel_error",
+  sort: "category_panel_sort",
+  close: "category_panel_closelabel",
+  also: "category_panel_also",
+  alsoall: "category_panel_alsoall",
+  empty: "category_panel_empty"
+};
 const PANEL_ID = "dim-panel";
 const NOMATCH_ID = "dim-nomatch";
 const BODY_CLASS = "dim-panel-js";
@@ -234,6 +243,7 @@ export {
   BODY_CLASS,
   CLASSES,
   DRAG_THRESHOLD,
+  LABELS,
   MOTION,
   MOTION_BASE,
   MOTION_FAST,

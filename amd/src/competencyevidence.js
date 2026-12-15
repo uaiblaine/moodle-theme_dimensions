@@ -43,7 +43,7 @@
 import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import Templates from 'core/templates';
-import {getString} from 'core/str';
+import {getString, getStrings} from 'core/str';
 
 /** The web service of the platform's records. */
 const FEED = 'theme_dimensions_get_user_evidence_feed';
@@ -335,8 +335,15 @@ const fetchPage = async(reset) => {
         if (ticket !== state.ticket) {
             return;
         }
-        const records = answer.records.map((record) => {
-            const flags = {};
+        /* "Feeds <competency>" is built here from the plain name the service answers, and the template prints it
+           escaped once: core's string helper would print the lang string unescaped beside the name. */
+        const feeds = await getStrings(answer.records.map((record) => ({
+            key: 'competency_evidencefeeds',
+            component: 'theme_dimensions',
+            param: record.competency || '',
+        })));
+        const records = answer.records.map((record, index) => {
+            const flags = {feedslabel: record.competency ? feeds[index] : ''};
             KINDS.forEach((kind) => {
                 flags[`is${kind}`] = record.kind === kind;
             });

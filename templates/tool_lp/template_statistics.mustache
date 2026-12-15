@@ -29,7 +29,10 @@
     triple-stashed and the idnumber double-stashed. See
     admin/tool/lp/classes/external/template_statistics_exporter.php for the context.
     Changed: the block is a card (dim-comp-card dim-comp-stats); the competencies most often not
-    proficient are a list of warning chips, each with an icon.
+    proficient are a list of warning chips, each with an icon. The three sentences are built by the
+    theme's renderer from the numbers (dimlinkedlabel, dimcompletedlabel, dimproficiencylabel) and
+    printed escaped once, each in a span naming its string and its numbers: core's client re-render
+    (tool_lp/competencies) carries no sentence, and theme_dimensions/labels builds the empty ones.
 
     Context variables required for this template:
     * competencycount, linkedcompetencycount, linkedcompetencypercentage,
@@ -39,6 +42,7 @@
       proficientusercompetencyplanpercentageformatted
     * leastproficientcount, leastproficient - array of id, shortname, idnumber
     * showcompetencylinks - boolean
+    * dimlinkedlabel, dimcompletedlabel, dimproficiencylabel - the theme's, absent on core's re-render
 
     Example context (json):
     {
@@ -57,14 +61,17 @@
         "leastproficient": [
             { "id": 1, "shortname": "Communicate clearly", "idnumber": "COMM-1" }
         ],
-        "showcompetencylinks": true
+        "showcompetencylinks": true,
+        "dimlinkedlabel": "4 out of 8 competencies linked to courses",
+        "dimcompletedlabel": "30 out of 40 learning plans completed for this template",
+        "dimproficiencylabel": "The average proficiency rate for completed learning plans based on this template is 60.0%."
     }
 }}
 {{#competencycount}}
 <div data-region="templatestatistics" class="dim-comp-card dim-comp-stats">
     {{< tool_lp/progress_bar}}
         {{$progresstext}}
-            {{#str}}xcompetencieslinkedoutofy, tool_lp, { "x": "{{linkedcompetencycount}}", "y": "{{competencycount}}" } {{/str}}
+            <span data-dim-label="xcompetencieslinkedoutofy" data-dim-label-component="tool_lp" data-dim-label-x="{{linkedcompetencycount}}" data-dim-label-y="{{competencycount}}">{{dimlinkedlabel}}</span>
         {{/progresstext}}
         {{$percentage}}{{linkedcompetencypercentage}}{{/percentage}}
         {{$percentlabel}}{{linkedcompetencypercentageformatted}}&nbsp;%{{/percentlabel}}
@@ -72,7 +79,7 @@
     {{#plancount}}
         {{< tool_lp/progress_bar}}
             {{$progresstext}}
-                {{#str}}xplanscompletedoutofy, tool_lp, { "x": "{{completedplancount}}", "y": "{{plancount}}" } {{/str}}
+                <span data-dim-label="xplanscompletedoutofy" data-dim-label-component="tool_lp" data-dim-label-x="{{completedplancount}}" data-dim-label-y="{{plancount}}">{{dimcompletedlabel}}</span>
             {{/progresstext}}
             {{$percentage}}{{completedplanpercentage}}{{/percentage}}
             {{$percentlabel}}{{completedplanpercentageformatted}}&nbsp;%{{/percentlabel}}
@@ -81,7 +88,7 @@
     {{#usercompetencyplancount}}
         {{< tool_lp/progress_bar}}
             {{$progresstext}}
-                {{#str}}averageproficiencyrate, tool_lp, {{proficientusercompetencyplanpercentageformatted}} {{/str}}
+                <span data-dim-label="averageproficiencyrate" data-dim-label-component="tool_lp" data-dim-label-a="{{proficientusercompetencyplanpercentageformatted}}">{{dimproficiencylabel}}</span>
             {{/progresstext}}
             {{$percentage}}{{proficientusercompetencyplanpercentage}}{{/percentage}}
             {{$percentlabel}}{{proficientusercompetencyplanpercentageformatted}}&nbsp;%{{/percentlabel}}
@@ -107,4 +114,9 @@
     </div>
     {{/leastproficientcount}}
 </div>
+{{#js}}
+require(['theme_dimensions/labels'], function(Labels) {
+    Labels.init();
+});
+{{/js}}
 {{/competencycount}}

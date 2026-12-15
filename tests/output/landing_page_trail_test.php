@@ -174,7 +174,11 @@ final class landing_page_trail_test extends \advanced_testcase {
 
         $part = $context->trail;
         $this->assertSame(2, $part['count']);
-        $this->assertSame(['n' => 2, 'isghost' => true], $part['steps'][1], 'A ghost carries its place and nothing else.');
+        $this->assertSame(
+            ['n' => 2, 'numberlabel' => get_string('landing_trail_stepnumber', 'theme_dimensions', 2), 'isghost' => true],
+            $part['steps'][1],
+            'A ghost carries its place, and the sentence built from it, and nothing else.'
+        );
         $full = $part['steps'][0];
         $this->assertSame('Fundamentos & Gestão', $full['name'], 'The activity\'s name, in the plain spelling.');
         $this->assertSame('Gestão & Governo', $full['category']);

@@ -35,7 +35,7 @@
         ],
         "images": {"summary": "None of the 3 images needs attention.", "hasrows": false, "rows": []},
         "importform": "<form class=\"mform\"><button type=\"submit\" class=\"btn btn-primary\">Preview</button></form>",
-        "keep": 10,
+        "snapshotsintro": "Before an import writes, the values it replaces are kept here; the newest 10 are kept. Restoring one opens the same preview.",
         "hassnapshots": true,
         "snapshots": [
             {
@@ -78,7 +78,7 @@
 
     <section class="dim-transfer-block" aria-labelledby="dim-transfer-snapshots-title">
         <h3 id="dim-transfer-snapshots-title">{{#str}} settingstransfer_snapshots, theme_dimensions {{/str}}</h3>
-        <p>{{#str}} settingstransfer_snapshots_intro, theme_dimensions, {{keep}} {{/str}}</p>
+        <p>{{snapshotsintro}}</p>
         {{^hassnapshots}}<p class="dim-transfer-empty">{{#str}} settingstransfer_snapshots_none, theme_dimensions {{/str}}</p>{{/hassnapshots}}
         {{#hassnapshots}}
         <div class="table-responsive">

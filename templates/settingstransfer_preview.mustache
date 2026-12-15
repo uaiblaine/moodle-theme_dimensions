@@ -48,7 +48,7 @@
         "haswarnings": true,
         "warnings": [{"text": "The file's theme_boost_union is version 2026100500; this site has 2026100503."}],
         "hasignored": true,
-        "ignoredcount": 1,
+        "ignorednote": "The zip holds 1 entries its manifest does not list. They were not read and will not be imported:",
         "ignored": [{"name": "files/extra.txt"}],
         "sections": [
             {
@@ -57,6 +57,7 @@
                     {
                         "index": 0,
                         "key": "theme_boost_union/backtotopbutton",
+                        "applylabel": "Apply theme_boost_union/backtotopbutton",
                         "title": "Back to top button",
                         "hastitle": true,
                         "current": {"isnull": false, "long": false, "value": "no"},
@@ -75,6 +76,7 @@
                     {
                         "index": 3,
                         "key": "records/theme_boost_union_menus/0",
+                        "applylabel": "Apply records/theme_boost_union_menus/0",
                         "title": "Staff links",
                         "hastitle": true,
                         "current": {"isnull": true, "long": false, "value": ""},
@@ -93,6 +95,7 @@
                     {
                         "index": 2,
                         "key": "theme_boost_union/logo",
+                        "applylabel": "Apply theme_boost_union/logo",
                         "title": "Logo",
                         "hastitle": true,
                         "current": {"isnull": true, "long": false, "value": ""},
@@ -113,6 +116,7 @@
                     {
                         "index": 1,
                         "key": "theme_boost_union/footnote",
+                        "applylabel": "Apply theme_boost_union/footnote",
                         "title": "Footnote",
                         "hastitle": true,
                         "current": {"isnull": true, "long": false, "value": ""},
@@ -143,7 +147,7 @@
     {{/haswarnings}}
     {{#hasignored}}
     <div class="alert alert-warning" role="alert">
-        <p class="mb-1">{{#str}} settingstransfer_ignored, theme_dimensions, {{ignoredcount}} {{/str}}</p>
+        <p class="mb-1">{{ignorednote}}</p>
         <ul class="mb-0">
             {{#ignored}}<li><code>{{name}}</code></li>{{/ignored}}
         </ul>
@@ -176,7 +180,7 @@
                         <td>
                             {{#selectable}}
                             <input type="checkbox" class="form-check-input" name="keys[]" value="{{key}}" id="dim-transfer-row-{{index}}" checked>
-                            <label class="visually-hidden" for="dim-transfer-row-{{index}}">{{#str}} settingstransfer_apply_row, theme_dimensions, {{key}} {{/str}}</label>
+                            <label class="visually-hidden" for="dim-transfer-row-{{index}}">{{applylabel}}</label>
                             {{/selectable}}
                         </td>
                         <td>
