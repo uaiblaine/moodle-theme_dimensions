@@ -134,7 +134,8 @@ function theme_dimensions_get_main_scss_content($theme) {
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/settingstransfer.scss');
 
     // And core's tertiary navigation selector drawn as a field with its section's name above its page, every rule
-    // under nav.tertiary-navigation-selector; the name is the custom property classes/local/tertiarylabel.php prints.
+    // under nav.tertiary-navigation-selector but one hiding the group names templates/core/select_menu.mustache writes;
+    // the name is the selected option's group, else the custom property classes/local/tertiarylabel.php prints.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/tertiarynav.scss');
 
     return $scss;
