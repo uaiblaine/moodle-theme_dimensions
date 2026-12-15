@@ -14,6 +14,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   on links, headings, tinted notices and status pills, a white block darker than the page and a shadowed course card
   lighter, light buttons and progress bars with a dark label, the brand navbar kept. A person who chose the light mode now
   keeps it under a browser that would darken a light page itself (`color-scheme: light only`).
+  The family gains a 34th shared token, `--dimensions-favourite`, the pressed favourite star (`#e8590c`, Bootstrap's
+  orange in core's dark palette, its own hue in the adaptive one), so a plugin no longer declares a dark-only star colour.
 
 - **Audit R13: the landing page's tick and the showcase panel's arrow on right-to-left pages** (2026100704; tier 1:
   two stylesheets). The MDL Shield read of #278 named the tick; a scan for the same shape found the arrow. Both are
