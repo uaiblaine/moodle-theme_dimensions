@@ -40,5 +40,232 @@
         "wait": 1500
       }
     ]
+  },
+  {
+    "name": "preview",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&group=none",
+    "viewport": "1440x1000",
+    "caption": "Pointing at a filter rings the cards it would keep and recedes the rest",
+    "actions": [
+      {
+        "wait": 1500
+      },
+      {
+        "hover": "label.dim-pill:nth-of-type(3)"
+      },
+      {
+        "wait": 1200
+      }
+    ]
+  },
+  {
+    "name": "dialogue",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&group=none",
+    "viewport": "1440x1000",
+    "caption": "More information opens the course in a dialogue with the reader's way in",
+    "actions": [
+      {
+        "wait": 1500
+      },
+      {
+        "click": "[data-region=\"dim-card-more\"]"
+      },
+      {
+        "wait": 2000
+      }
+    ]
+  },
+  {
+    "name": "plans",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/admin/tool/lp/plans.php?userid=6",
+    "viewport": "1440x1000",
+    "caption": "Learning plans as cards, with status, favourites, tag filters and search"
+  },
+  {
+    "name": "planoverview",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/local/dimensions/view-plan.php?id=2",
+    "viewport": "1440x1000",
+    "caption": "A learner's own plan opens in the plan overview"
+  },
+  {
+    "name": "competency",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/admin/tool/lp/user_competency_in_course.php?courseid=53&competencyid=158&userid=6",
+    "viewport": "1440x1000",
+    "caption": "A competency in a course: the rating, proficiency in words, the evidence and the linked activities"
+  },
+  {
+    "name": "evidence",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/admin/tool/lp/user_evidence_list.php?userid=6",
+    "viewport": "1440x1000",
+    "caption": "The evidence page: prior learning and what the platform recorded, in one dated list"
+  },
+  {
+    "name": "classreport",
+    "user": "admin",
+    "theme": "dimensions",
+    "url": "/report/competency/index.php?id=53",
+    "viewport": "1440x1000",
+    "caption": "The class report: every learner's rating on every course competency, with figures above",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ]
+  },
+  {
+    "name": "coursecompetencies",
+    "user": "admin",
+    "theme": "dimensions",
+    "url": "/admin/tool/lp/coursecompetencies.php?courseid=53",
+    "viewport": "1440x1000",
+    "caption": "The course competencies page with the class's proficiency per competency",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ]
+  },
+  {
+    "name": "calendar",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/theme/dimensions/calendar.php",
+    "viewport": "1440x1000",
+    "caption": "The calendar: a month of courses, activities and sessions in colours of their own",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ]
+  },
+  {
+    "name": "focus",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/mod/assign/view.php?id=152",
+    "viewport": "1440x900",
+    "caption": "Focus mode: the activity in a reduced shell, the course index kept",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "click": "[data-action=\"dimensions-focus-enter\"]"
+      },
+      {
+        "wait": 3000
+      }
+    ]
+  },
+  {
+    "name": "profilelayer",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/my/",
+    "viewport": "1440x900",
+    "caption": "The profile layer: the person, their area, account and display choices in one side layer",
+    "actions": [
+      {
+        "wait": 1500
+      },
+      {
+        "click": "#user-menu-toggle"
+      },
+      {
+        "wait": 1200
+      }
+    ]
+  },
+  {
+    "name": "phone",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&group=none",
+    "viewport": "390x844",
+    "caption": "The showcase on a phone: the filter line folds onto two lines",
+    "actions": [
+      {
+        "wait": 1500
+      }
+    ]
+  },
+  {
+    "name": "paid",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=13&group=none&view=list",
+    "viewport": "1440x1000",
+    "caption": "Paid courses state their price on the card",
+    "actions": [
+      {
+        "wait": 2000
+      }
+    ]
+  },
+  {
+    "name": "landing",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/theme/dimensions/landing.php?id=42",
+    "viewport": "1440x1000",
+    "caption": "A paid course landing page offering two paid ways in",
+    "actions": [
+      {
+        "wait": 2000
+      }
+    ]
+  },
+  {
+    "name": "related",
+    "user": "admin",
+    "theme": "dimensions",
+    "url": "/theme/dimensions/landing.php?id=42",
+    "viewport": "1440x1000",
+    "clip": ".dimensions-landing__related",
+    "pad": 16,
+    "caption": "Related courses chosen by shared competencies",
+    "actions": [
+      {
+        "wait": 2000
+      }
+    ]
+  },
+  {
+    "name": "settingstransfer",
+    "user": "admin",
+    "theme": "dimensions",
+    "url": "/theme/dimensions/settingstransfer.php",
+    "viewport": "1440x1000",
+    "caption": "Export and import of the theme settings",
+    "actions": [
+      {
+        "wait": 1500
+      }
+    ]
+  },
+  {
+    "name": "dark",
+    "user": "demo.student",
+    "theme": "dimensions",
+    "url": "/course/index.php?categoryid=6&group=none",
+    "viewport": "1440x1000",
+    "caption": "The showcase in the dark mode with the adaptive palette",
+    "actions": [
+      {
+        "wait": 2500
+      }
+    ]
   }
 ]
