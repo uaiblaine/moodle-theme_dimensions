@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The tertiary selector names the page's group** (2026100706; tier 2: a template copy, a stylesheet). Above the page
+  in force the field now shows the group the page belongs to in the menu ("Enrolments" above "Enrolment methods",
+  "Groups" above "Groupings") instead of the secondary navigation's item ("Participants"), which stays for a menu
+  without groups and for a page outside them. The theme copies core's `core/select_menu`, with its snapshot, to write
+  every group's name into the toggle, hidden from assistive technology and marked on the selected option's group;
+  `scss/tertiarynav.scss` shows that one name, and every other select menu keeps them hidden.
+
 - **The adaptive dark palette** (2026100705; tier 2: stylesheets and one setting). Safari 27.3's Adaptive Dark Mode
   was measured on calibration pages (`docs/adaptive-dark/STUDY.md`), and its derivation is reproduced in Sass
   (`scss/adaptivedark.scss`): Apple's public lightness inversion, a ground darkened and a little more saturated, an ink

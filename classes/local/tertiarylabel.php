@@ -30,8 +30,10 @@ namespace theme_dimensions\local;
  * Core's selector (core/tertiary_navigation_selector, a core/select_menu) carries the page in force and its
  * options, never the section they belong to, and each page renders it through its own renderer, so no template
  * context or Mustache helper of the theme reaches it. The section is the secondary navigation's current item
- * ("Participants" above "Enrolled users"). The head hook prints it here as {@see self::PROPERTY}, which
+ * ("Participants" above "Groupings"). The head hook prints it here as {@see self::PROPERTY}, which
  * scss/tertiarynav.scss writes above the page's name; a page that prints nothing draws the field with the page alone.
+ * Where the page in force sits in a group of the menu, the group's name takes that place instead ("Groups" above
+ * "Groupings"): the theme's copy of core/select_menu writes it into the toggle.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine

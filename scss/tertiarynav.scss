@@ -20,10 +20,18 @@
 // Awesome caret: it reads as a heading, not as a choice, and while the icon font is missing the caret is a
 // missing-glyph box. Here the toggle is a field (the Design System's control line at radius md): the section's name
 // small above the page in force, and a chevron at the end drawn by two borders, so no icon font is needed. The
-// section's name is the custom property classes/local/tertiarylabel.php prints in the head; a page without one
-// draws the field with the page alone. The open list is the Design System's menu (components/menu.md), its
+// section's name is the group the page in force belongs to in the menu ("Enrolments" above "Enrolment methods"),
+// which templates/core/select_menu.mustache writes into the toggle, hidden; a menu without groups takes the custom
+// property classes/local/tertiarylabel.php prints in the head (the secondary navigation's item), and a page with
+// neither draws the field with the page alone. The open list is the Design System's menu (components/menu.md), its
 // current page marked as the nav pill's is (600 and the dot at its end) instead of core's solid row and its
 // Font Awesome tick. Concatenated into the theme's main SCSS after core's, so a selector of equal weight wins.
+
+// The group names templates/core/select_menu.mustache writes into every select menu's toggle: shown only in a
+// tertiary navigation selector, below.
+.dim-tn-sections {
+    display: none;
+}
 
 nav.tertiary-navigation-selector {
     --dim-tn-surface: var(--dimensions-surface, var(--bs-body-bg, #fff));
@@ -73,11 +81,35 @@ nav.tertiary-navigation-selector {
         // generated and the page's name takes the first row. Its alternative text is empty, so a screen reader is
         // read the combobox's own label and value only.
         &::before {
-            grid-area: label;
             content: var(--dim-tertiary-label) / "";
+        }
+
+        &::before,
+        > .dim-tn-sections {
+            grid-area: label;
             color: var(--dim-tn-ink-muted);
             font-size: 0.75rem;
             font-weight: 500;
+        }
+
+        // The selected option's group, in place of the section the head prints. Only the group holding the marker is
+        // drawn; when no group holds it (a menu without groups, or a page outside them) the section stays.
+        &:has(> .dim-tn-sections .dim-tn-section-current) {
+            &::before {
+                content: none;
+            }
+
+            > .dim-tn-sections {
+                display: block;
+            }
+        }
+
+        > .dim-tn-sections > .dim-tn-section {
+            display: none;
+        }
+
+        > .dim-tn-sections > .dim-tn-section:has(> .dim-tn-section-current) {
+            display: inline;
         }
 
         // The chevron, over core's Font Awesome caret: its glyph, font and box are all put back.
@@ -106,7 +138,8 @@ nav.tertiary-navigation-selector {
 
         &:hover::after,
         &[aria-expanded="true"]::after,
-        &[aria-expanded="true"]::before {
+        &[aria-expanded="true"]::before,
+        &[aria-expanded="true"] > .dim-tn-sections {
             color: var(--dim-tn-brand-ink);
         }
 

@@ -335,6 +335,9 @@ amd/src/helpmodal.js           A help popover too long for its cap opens as a co
 classes/external/set_focus_mode.php  Records a switch made in place, in the session.
 focus.php                      The no-JavaScript fallback of the switch: guards, a state change, a redirect.
 templates/core/user_menu_metadata.mustache  Adds the name beside the avatar, md and up.
+templates/core/select_menu.mustache  Marks the selected option's group in the toggle, hidden; scss/tertiarynav.scss shows
+                               it above the page in a tertiary navigation selector, over classes/local/tertiarylabel.php's
+                               section.
 classes/local/identity.php     Which field identifies a person (navbar name; the profile layer's title and lines),
                                its fallbacks and a custom field's visibility; identitypattern.php is the mask,
                                identitypatterns_setting.php the validated setting. See "The identity fields".
