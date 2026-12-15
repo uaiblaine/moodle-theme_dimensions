@@ -1,0 +1,157 @@
+// Theme Dimensions - the adaptive dark palette.
+//
+// The dark colours Safari 27.3's Adaptive Dark Mode derives from a light page, as functions of the light colour, so the
+// theme's own dark mode gives every browser the same palette (docs/adaptive-dark/STUDY.md has the measurements). Each
+// function starts from Apple's public lightness inversion (WebKit's StyleAppleInvertLightnessFunction.cpp: the HSL hue
+// turned half a circle, then a fixed matrix over the sRGB channels) and adds the small correction measured for its kind
+// of colour: a ground darker and a little more saturated, an ink a little darker in its mid-tones and then lifted until
+// it reads on its ground. Only Sass built-ins are used (no pow(), which scssphp lacks), so a ground can be derived in
+// the pre SCSS, before Bootstrap is compiled; an ink's contrast floor uses core's _contrast-reaches() and so is derived
+// in the main SCSS only.
+//
+// Added by theme_dimensions_get_pre_scss() after pre.scss; adaptivedark_scss_test compiles it alone and holds the
+// functions to what Safari painted. Under the adaptive palette it ends by moving core's dark surfaces and Bootstrap's
+// dark body colours, which Bootstrap and core default with !default after the pre SCSS.
+
+// Which dark palette the theme compiles: 'core' (core's greys and dark-readable()) or 'adaptive' (this file's). The pre
+// SCSS callback writes the setting's value with !default before this line (local\darkpalette::scss()), and a flavour's
+// raw initial SCSS, compiled before both, may choose its own.
+$dimensions-dark-palette: core !default;
+
+// A number held to 0..1.
+@function _dim-unit($value) {
+    @if $value < 0 {
+        @return 0;
+    }
+    @if $value > 1 {
+        @return 1;
+    }
+    @return $value;
+}
+
+// A percentage held to 0%..100%.
+@function _dim-percent($value) {
+    @if $value < 0% {
+        @return 0%;
+    }
+    @if $value > 100% {
+        @return 100%;
+    }
+    @return $value;
+}
+
+// Apple's lightness inversion: hue turned 180 degrees, then the matrix, channel by channel on 0..1.
+//
+// @param {Color} $color
+// @return {Color} The inverted colour, with the colour's own opacity.
+@function dim-adaptive-invert($color) {
+    $turned: adjust-hue($color, 180deg);
+    // 0.00392156862745098 is 1 / 255: scssphp divides slowly, so core's own helpers multiply by the reciprocal too.
+    $r: red($turned) * 0.00392156862745098;
+    $g: green($turned) * 0.00392156862745098;
+    $b: blue($turned) * 0.00392156862745098;
+    @return rgba(
+        _dim-unit(-.770 * $r + .059 * $g - .089 * $b + 1) * 255,
+        _dim-unit(.030 * $r - .741 * $g - .089 * $b + 1) * 255,
+        _dim-unit(.030 * $r + .059 * $g - .890 * $b + 1) * 255,
+        alpha($color)
+    );
+}
+
+// A light ground (a page, a card, a tint, a light line) as the adaptive mode paints it.
+//
+// The inversion, then its HSL lightness scaled by .94 and lowered by 6 points, and its saturation raised by 60 %, so
+// a tint stays a visible tint (#cfe2f2 becomes #2b3b4a; Safari measured #2c3d4b).
+//
+// @param {Color} $color A light colour.
+// @param {Number} $lift Added to the lightness: the elevation of a ground over the page (a shadowed card is 6%).
+// @return {Color}
+@function dim-adaptive-ground($color, $lift: 0%) {
+    $inverted: dim-adaptive-invert($color);
+    @return rgba(
+        hsl(
+            hue($inverted),
+            _dim-percent(saturation($inverted) * 1.6),
+            _dim-percent(lightness($inverted) * .94 - 6% + $lift)
+        ),
+        alpha($color)
+    );
+}
+
+// A small saturated fill (a button, a progress bar's fill) as the adaptive mode paints it: the inversion with its
+// saturation raised by 60 %, its lightness untouched, so a dark brand fill becomes a light one that carries a dark
+// label (#0f6cbf becomes #70bdfd; Safari painted #70c1ff on the dashboard). A large fill (the navbar, a banner) is kept
+// as it is instead (R4).
+//
+// @param {Color} $color A saturated colour.
+// @return {Color}
+@function dim-adaptive-fill($color) {
+    $inverted: dim-adaptive-invert($color);
+    @return rgba(
+        hsl(hue($inverted), _dim-percent(saturation($inverted) * 1.6), lightness($inverted)),
+        alpha($color)
+    );
+}
+
+// One channel of an inverted ink, darkened in its mid-tones (x - .14x(1 - x) on 0..1).
+//
+// @param {Number} $channel 0..255
+// @return {Number} 0..255
+@function _dim-ink-channel($channel) {
+    $x: $channel * 0.00392156862745098;
+    @return ($x - .14 * $x * (1 - $x)) * 255;
+}
+
+// A dark ink (text, a link, a line, an icon) as the adaptive mode paints it, without the contrast floor.
+//
+// Usable in the pre SCSS, where core's contrast helpers do not exist yet. Only for an ink the floor never moves (body
+// text on the page); use dim-adaptive-ink() everywhere else.
+//
+// @param {Color} $color A dark colour.
+// @return {Color}
+@function dim-adaptive-ink-raw($color) {
+    $inverted: dim-adaptive-invert($color);
+    @return rgba(
+        _dim-ink-channel(red($inverted)),
+        _dim-ink-channel(green($inverted)),
+        _dim-ink-channel(blue($inverted)),
+        alpha($color)
+    );
+}
+
+// A dark ink as the adaptive mode paints it, lifted in 1 % steps of HSL lightness until it reaches the contrast on its
+// ground, as Safari does (six measured inks stopped at exactly 4.50 to 4.53).
+//
+// @param {Color} $color A dark colour.
+// @param {Color} $ground The adapted ground it is drawn on.
+// @param {Number} $min The contrast to reach: 4.5 for text, 3 for a line, a ring or an icon.
+// @return {Color}
+@function dim-adaptive-ink($color, $ground, $min: 4.5) {
+    $raw: dim-adaptive-ink-raw($color);
+    $readable: $raw;
+    $step: 0;
+    @while $step < 100 and not _contrast-reaches($ground, $readable, $min) {
+        $step: $step + 1;
+        $readable: rgba(hsl(hue($raw), saturation($raw), _dim-percent(lightness($raw) + $step * 1%)), alpha($color));
+    }
+    @return $readable;
+}
+
+// The adaptive palette's surfaces and body colours, from the light ones the theme draws: the page, a white card, the
+// secondary ground and the line (post.scss's $dim-ds-gray-050, $dim-ds-white, -gray-200 and -gray-300) and Boost's body
+// text. Literals, because neither those nor Bootstrap's $gray-* exist yet here; adaptivedark_scss_test holds them equal
+// to post.scss's. Core's three surfaces feed its dark greys and its design system tokens. A white surface is darker
+// than the page, as Safari paints it (#1f1f1f under #232425): only a shadowed card stands above it, 6 points of
+// lightness with everything on it (R2, the family's card tokens in adaptivepalette.scss). The fitted ground of white
+// is 0.7 points lighter than Safari's #1f1f1f, and the surface takes Safari's own: the gap to the page is what sets a
+// subsection or a block apart from it.
+@if $dimensions-dark-palette == adaptive {
+    $dark-surface-page: dim-adaptive-ground(#f8f9fa) !global;
+    $dark-surface-raised: dim-adaptive-ground(#fff, -.7%) !global;
+    $dark-surface-recessed: mix($dark-surface-raised, $dark-surface-page, 50%) !global;
+    $body-bg-dark: $dark-surface-page !global;
+    $body-secondary-bg-dark: dim-adaptive-ground(#e9ecef) !global;
+    $body-tertiary-bg-dark: mix($body-secondary-bg-dark, $body-bg-dark, 50%) !global;
+    $body-color-dark: dim-adaptive-ink-raw(#1d2125) !global;
+    $border-color-dark: dim-adaptive-ground(#dee2e6) !global;
+}

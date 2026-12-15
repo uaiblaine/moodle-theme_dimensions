@@ -496,6 +496,13 @@ body,
     --dimensions-ground-spark: var(--dimensions-brand-ink);
 }
 
+/* A person who chose the light mode keeps it under a browser that would darken a light page by itself (Safari's
+   Adaptive Dark Mode skips a page declaring "only"); "auto" and "dark" are the theme's own dark mode, which declares
+   color-scheme: dark. Nothing is declared while core's colour modes are off, so the browser's own mode still works. */
+:root[data-colourmode="light"] {
+    color-scheme: light only;
+}
+
 /* ---- Focus: WCAG 2.2 AA, the same ring on white and on navy -------------- */
 a:focus-visible,
 button:focus-visible,

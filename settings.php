@@ -39,6 +39,7 @@ use theme_dimensions\local\compactnav;
 use theme_dimensions\local\competency\ownerredirect;
 use theme_dimensions\local\competency\plancards;
 use theme_dimensions\local\darklogo;
+use theme_dimensions\local\darkpalette;
 use theme_dimensions\local\drawernav;
 use theme_dimensions\local\focusmode;
 use theme_dimensions\local\guesthome;
@@ -317,6 +318,15 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $title = get_string('navbarcompact', 'theme_dimensions', null, true);
         $description = get_string('navbarcompact_desc', 'theme_dimensions', null, true);
         $setting = new admin_setting_configcheckbox($name, $title, $description, 1);
+        $tab->add($setting);
+
+        // Setting: The dark palette, core's or the adaptive one ({@see darkpalette}). Compiled into the stylesheet, so a
+        // change rebuilds it; core's by default, so a site keeps the dark mode it had until somebody chooses.
+        $name = 'theme_dimensions/' . darkpalette::SETTING;
+        $title = get_string('darkpalette', 'theme_dimensions', null, true);
+        $description = get_string('darkpalette_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configselect($name, $title, $description, darkpalette::CORE, darkpalette::choices());
+        $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
 
         // Setting: The full logo's variant for dark surfaces, the partner of Boost Union's logo ({@see darklogo}).

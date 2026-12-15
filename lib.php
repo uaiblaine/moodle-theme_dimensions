@@ -48,6 +48,9 @@ function theme_dimensions_get_main_scss_content($theme) {
     // And add this theme's main SCSS file to the stack.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/post.scss');
 
+    // Then the adaptive dark palette's re-pointing of post.scss's dark tokens, which is empty under core's palette.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/adaptivepalette.scss');
+
     // Then the enrolment landing page styles, which consume the tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/landing.scss');
 
@@ -163,8 +166,15 @@ function theme_dimensions_get_pre_scss($theme) {
         $scss .= theme_boost_union_get_pre_scss(\core\output\theme_config::load('boost_union'));
     }
 
+    // The dark palette, before the file that defaults it (local\darkpalette).
+    $scss .= \theme_dimensions\local\darkpalette::scss();
+
     // And add this theme's pre SCSS file to the stack.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/pre.scss');
+
+    // Then the adaptive dark palette's functions, which the main SCSS calls; under that palette the file also moves
+    // core's dark surfaces and Bootstrap's dark body colours, which must be set before Bootstrap compiles.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/adaptivedark.scss');
 
     // No brand colour is assigned here: $primary is Boost Union's (its brandcolor setting and a
     // flavour's look_brandcolor) and core's otherwise. A settings-driven assignment would belong in

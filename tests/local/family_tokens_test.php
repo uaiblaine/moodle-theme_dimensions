@@ -404,7 +404,8 @@ final class family_tokens_test extends \basic_testcase {
      *
      * Two declarations in one mode would leave the later winning in silence; none in the dark mode would
      * leave a token at its light value on a dark page, which for the chained tokens still reads right and
-     * for the pills does not. Every other stylesheet of the theme declares no family name at all.
+     * for the pills does not. Every other stylesheet of the theme declares no family name at all, except the adaptive
+     * palette's, which re-points names of the dark block and nothing else.
      */
     public function test_every_name_is_declared_once_for_light_and_once_for_dark(): void {
         $blocks = $this->blocks();
@@ -422,16 +423,25 @@ final class family_tokens_test extends \basic_testcase {
             $this->assertSame([], array_values(array_diff($declared, self::names())), "The {$mode} block declares nothing else.");
         }
 
+        $dark = [];
+        foreach ($blocks['dark'] as $rule) {
+            foreach ($this->family_declarations($rule['body']) as [$name]) {
+                $dark[] = $name;
+            }
+        }
         foreach (glob(dirname(__DIR__, 2) . '/scss/*.scss') as $path) {
             $file = basename($path);
             if ($file === 'post.scss') {
                 continue;
             }
-            $this->assertSame(
-                0,
-                count($this->family_declarations($this->stylesheet($file))),
-                "scss/{$file} declares a family name, which only post.scss does."
-            );
+            $names = array_column($this->family_declarations($this->stylesheet($file)), 0);
+            if ($file === 'adaptivepalette.scss') {
+                // The adaptive dark palette re-points dark values, and only those.
+                $this->assertNotEmpty($names, 'Control: the adaptive palette re-points family names.');
+                $this->assertSame([], array_values(array_diff($names, $dark)), "scss/{$file} re-points only dark names.");
+                continue;
+            }
+            $this->assertSame([], $names, "scss/{$file} declares a family name, which only post.scss does.");
         }
     }
 

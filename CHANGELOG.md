@@ -5,6 +5,16 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The adaptive dark palette** (2026100705; tier 2: stylesheets and one setting). Safari 27.3's Adaptive Dark Mode
+  was measured on calibration pages (`docs/adaptive-dark/STUDY.md`), and its derivation is reproduced in Sass
+  (`scss/adaptivedark.scss`): Apple's public lightness inversion, a ground darkened and a little more saturated, an ink
+  darkened in its mid-tones and lifted until it reads 4.5:1 (3:1 for a line) on its ground, within about 0.5 OKLab units
+  (x100) of what Safari painted. The new setting "Dark palette" (Identity tab) chooses core's palette, the default, or
+  the adaptive one, which every browser then gets, checked against Safari's own rendering of the dashboard: hues kept
+  on links, headings, tinted notices and status pills, a white block darker than the page and a shadowed course card
+  lighter, light buttons and progress bars with a dark label, the brand navbar kept. A person who chose the light mode now
+  keeps it under a browser that would darken a light page itself (`color-scheme: light only`).
+
 - **Audit R13: the landing page's tick and the showcase panel's arrow on right-to-left pages** (2026100704; tier 1:
   two stylesheets). The MDL Shield read of #278 named the tick; a scan for the same shape found the arrow. Both are
   drawn as two borders and a rotation, which core_rtlcss turned as it had the tertiary chevron: the tick's strokes were

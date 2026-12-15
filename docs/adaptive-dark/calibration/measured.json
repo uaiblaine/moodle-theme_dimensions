@@ -1,0 +1,1012 @@
+[
+ {
+  "id": "000",
+  "kind": "bg",
+  "name": "grey bg #ffffff",
+  "bg": "#ffffff",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#1f1f1f"
+ },
+ {
+  "id": "001",
+  "kind": "bg",
+  "name": "grey bg #fdfbf7",
+  "bg": "#fdfbf7",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#262320"
+ },
+ {
+  "id": "002",
+  "kind": "bg",
+  "name": "grey bg #f8f9fa",
+  "bg": "#f8f9fa",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#232425"
+ },
+ {
+  "id": "003",
+  "kind": "bg",
+  "name": "grey bg #f2f3f5",
+  "bg": "#f2f3f5",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#28282a"
+ },
+ {
+  "id": "004",
+  "kind": "bg",
+  "name": "grey bg #e9ecef",
+  "bg": "#e9ecef",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#2e3032"
+ },
+ {
+  "id": "005",
+  "kind": "bg",
+  "name": "grey bg #dee2e6",
+  "bg": "#dee2e6",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#35393c"
+ },
+ {
+  "id": "006",
+  "kind": "bg",
+  "name": "grey bg #ced4da",
+  "bg": "#ced4da",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#40454a"
+ },
+ {
+  "id": "007",
+  "kind": "bg",
+  "name": "grey bg #adb5bd",
+  "bg": "#adb5bd",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#5a6168"
+ },
+ {
+  "id": "008",
+  "kind": "bg",
+  "name": "grey bg #8f959e",
+  "bg": "#8f959e",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#8f959e"
+ },
+ {
+  "id": "009",
+  "kind": "bg",
+  "name": "grey bg #6c757d",
+  "bg": "#6c757d",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#6c757d"
+ },
+ {
+  "id": "010",
+  "kind": "bg",
+  "name": "grey bg #495057",
+  "bg": "#495057",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#485057"
+ },
+ {
+  "id": "011",
+  "kind": "bg",
+  "name": "grey bg #343a40",
+  "bg": "#343a40",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#343a40"
+ },
+ {
+  "id": "012",
+  "kind": "bg",
+  "name": "grey bg #212529",
+  "bg": "#212529",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#222529"
+ },
+ {
+  "id": "013",
+  "kind": "bg",
+  "name": "grey bg #1d2125",
+  "bg": "#1d2125",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#1d2125"
+ },
+ {
+  "id": "014",
+  "kind": "bg",
+  "name": "grey bg #000000",
+  "bg": "#000000",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#000000"
+ },
+ {
+  "id": "015",
+  "kind": "ink",
+  "name": "grey ink #f8f9fa",
+  "bg": "#ffffff",
+  "ink": "#f8f9fa",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#232425"
+ },
+ {
+  "id": "016",
+  "kind": "ink",
+  "name": "grey ink #f2f3f5",
+  "bg": "#ffffff",
+  "ink": "#f2f3f5",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#28282a"
+ },
+ {
+  "id": "017",
+  "kind": "ink",
+  "name": "grey ink #e9ecef",
+  "bg": "#ffffff",
+  "ink": "#e9ecef",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#2e3032"
+ },
+ {
+  "id": "018",
+  "kind": "ink",
+  "name": "grey ink #dee2e6",
+  "bg": "#ffffff",
+  "ink": "#dee2e6",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#35393c"
+ },
+ {
+  "id": "019",
+  "kind": "ink",
+  "name": "grey ink #ced4da",
+  "bg": "#ffffff",
+  "ink": "#ced4da",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#40454a"
+ },
+ {
+  "id": "020",
+  "kind": "ink",
+  "name": "grey ink #adb5bd",
+  "bg": "#ffffff",
+  "ink": "#adb5bd",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#7e878f"
+ },
+ {
+  "id": "021",
+  "kind": "ink",
+  "name": "grey ink #8f959e",
+  "bg": "#ffffff",
+  "ink": "#8f959e",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#81868e"
+ },
+ {
+  "id": "022",
+  "kind": "ink",
+  "name": "grey ink #6c757d",
+  "bg": "#ffffff",
+  "ink": "#6c757d",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#929aa0"
+ },
+ {
+  "id": "023",
+  "kind": "ink",
+  "name": "grey ink #495057",
+  "bg": "#ffffff",
+  "ink": "#495057",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#b3b9bf"
+ },
+ {
+  "id": "024",
+  "kind": "ink",
+  "name": "grey ink #343a40",
+  "bg": "#ffffff",
+  "ink": "#343a40",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#c7cdd2"
+ },
+ {
+  "id": "025",
+  "kind": "ink",
+  "name": "grey ink #212529",
+  "bg": "#ffffff",
+  "ink": "#212529",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#dbdfe2"
+ },
+ {
+  "id": "026",
+  "kind": "ink",
+  "name": "grey ink #1d2125",
+  "bg": "#ffffff",
+  "ink": "#1d2125",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#dfe2e6"
+ },
+ {
+  "id": "027",
+  "kind": "ink",
+  "name": "grey ink #000000",
+  "bg": "#ffffff",
+  "ink": "#000000",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#ffffff"
+ },
+ {
+  "id": "028",
+  "kind": "pair",
+  "name": "body",
+  "bg": "#f8f9fa",
+  "ink": "#1d2125",
+  "extra": null,
+  "bg_out": "#232425",
+  "ink_out": "#dfe2e6"
+ },
+ {
+  "id": "029",
+  "kind": "pair",
+  "name": "card",
+  "bg": "#ffffff",
+  "ink": "#1d2125",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#dfe2e6"
+ },
+ {
+  "id": "030",
+  "kind": "pair",
+  "name": "tertiary",
+  "bg": "#f8f9fa",
+  "ink": "#525557",
+  "extra": null,
+  "bg_out": "#232425",
+  "ink_out": "#b2b5b7"
+ },
+ {
+  "id": "031",
+  "kind": "pair",
+  "name": "primary fill",
+  "bg": "#0f6cbf",
+  "ink": "#ffffff",
+  "extra": null,
+  "bg_out": "#0d6cbf",
+  "ink_out": "#ffffff"
+ },
+ {
+  "id": "032",
+  "kind": "pair",
+  "name": "primary subtle",
+  "bg": "#cfe2f2",
+  "ink": "#062b4c",
+  "extra": null,
+  "bg_out": "#2c3d4b",
+  "ink_out": "#c0e1fe"
+ },
+ {
+  "id": "033",
+  "kind": "pair",
+  "name": "success",
+  "bg": "#d7e4d6",
+  "ink": "#153114",
+  "extra": null,
+  "bg_out": "#374236",
+  "ink_out": "#d3ecd1"
+ },
+ {
+  "id": "034",
+  "kind": "pair",
+  "name": "warning",
+  "bg": "#fcefdc",
+  "ink": "#60451f",
+  "extra": null,
+  "bg_out": "#3b301f",
+  "ink_out": "#e0c8a6"
+ },
+ {
+  "id": "035",
+  "kind": "pair",
+  "name": "danger",
+  "bg": "#f4d6d2",
+  "ink": "#51140d",
+  "extra": null,
+  "bg_out": "#452b27",
+  "ink_out": "#f1bbb5"
+ },
+ {
+  "id": "036",
+  "kind": "pair",
+  "name": "info",
+  "bg": "#cce6ea",
+  "ink": "#00343c",
+  "extra": null,
+  "bg_out": "#32494d",
+  "ink_out": "#ccfbff"
+ },
+ {
+  "id": "037",
+  "kind": "pair",
+  "name": "secondary subtle",
+  "bg": "#f5f6f8",
+  "ink": "#525557",
+  "extra": null,
+  "bg_out": "#252628",
+  "ink_out": "#b2b5b7"
+ },
+ {
+  "id": "038",
+  "kind": "pair",
+  "name": "scheduled",
+  "bg": "#edeefb",
+  "ink": "#050073",
+  "extra": null,
+  "bg_out": "#232430",
+  "ink_out": "#a8a4ff"
+ },
+ {
+  "id": "039",
+  "kind": "pair",
+  "name": "pending",
+  "bg": "#fcefdc",
+  "ink": "#60451f",
+  "extra": null,
+  "bg_out": "#3b301f",
+  "ink_out": "#e0c8a6"
+ },
+ {
+  "id": "040",
+  "kind": "pair",
+  "name": "open",
+  "bg": "#f0fbe0",
+  "ink": "#1e4500",
+  "extra": null,
+  "bg_out": "#2e3820",
+  "ink_out": "#d8fabd"
+ },
+ {
+  "id": "041",
+  "kind": "pair",
+  "name": "guest",
+  "bg": "#cce6ea",
+  "ink": "#00343c",
+  "extra": null,
+  "bg_out": "#32494d",
+  "ink_out": "#ccfbff"
+ },
+ {
+  "id": "042",
+  "kind": "pair",
+  "name": "neutral",
+  "bg": "#e9ecef",
+  "ink": "#505050",
+  "extra": null,
+  "bg_out": "#2e3032",
+  "ink_out": "#b9b9b9"
+ },
+ {
+  "id": "043",
+  "kind": "pair",
+  "name": "enrolled",
+  "bg": "#070093",
+  "ink": "#ffffff",
+  "extra": null,
+  "bg_out": "#060293",
+  "ink_out": "#ffffff"
+ },
+ {
+  "id": "044",
+  "kind": "pair",
+  "name": "warm sand",
+  "bg": "#fdfbf7",
+  "ink": "#8a6420",
+  "extra": null,
+  "bg_out": "#262320",
+  "ink_out": "#dcba7e"
+ },
+ {
+  "id": "045",
+  "kind": "pair",
+  "name": "navy chrome",
+  "bg": "#030050",
+  "ink": "#ffffff",
+  "extra": null,
+  "bg_out": "#020150",
+  "ink_out": "#ffffff"
+ },
+ {
+  "id": "046",
+  "kind": "ink",
+  "name": "ink link",
+  "bg": "#ffffff",
+  "ink": "#0f6cbf",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#60b3fc"
+ },
+ {
+  "id": "047",
+  "kind": "ink",
+  "name": "ink link hover",
+  "bg": "#ffffff",
+  "ink": "#0c5699",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#80c2fd"
+ },
+ {
+  "id": "048",
+  "kind": "ink",
+  "name": "ink heading navy",
+  "bg": "#ffffff",
+  "ink": "#070093",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#918bff"
+ },
+ {
+  "id": "049",
+  "kind": "ink",
+  "name": "ink highlight",
+  "bg": "#ffffff",
+  "ink": "#4456ff",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#727de1"
+ },
+ {
+  "id": "050",
+  "kind": "ink",
+  "name": "ink muted",
+  "bg": "#ffffff",
+  "ink": "#505050",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#b9b9b9"
+ },
+ {
+  "id": "051",
+  "kind": "ink",
+  "name": "ink secondary 75%",
+  "bg": "#ffffff",
+  "ink": "rgba(29,33,37,.75)",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#afb1b4"
+ },
+ {
+  "id": "052",
+  "kind": "bg",
+  "name": "hue 0 tint",
+  "bg": "#fae5e5",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#352222"
+ },
+ {
+  "id": "053",
+  "kind": "bg",
+  "name": "hue 0 mid",
+  "bg": "#d92626",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#d92526"
+ },
+ {
+  "id": "054",
+  "kind": "bg",
+  "name": "hue 0 deep",
+  "bg": "#6c1313",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#6c1313"
+ },
+ {
+  "id": "055",
+  "kind": "bg",
+  "name": "hue 30 tint",
+  "bg": "#faf0e5",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#342b22"
+ },
+ {
+  "id": "056",
+  "kind": "bg",
+  "name": "hue 30 mid",
+  "bg": "#d98026",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#d98026"
+ },
+ {
+  "id": "057",
+  "kind": "bg",
+  "name": "hue 30 deep",
+  "bg": "#6c4013",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#6c4013"
+ },
+ {
+  "id": "058",
+  "kind": "bg",
+  "name": "hue 60 tint",
+  "bg": "#fafae5",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#343422"
+ },
+ {
+  "id": "059",
+  "kind": "bg",
+  "name": "hue 60 mid",
+  "bg": "#d9d926",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#cece30"
+ },
+ {
+  "id": "060",
+  "kind": "bg",
+  "name": "hue 60 deep",
+  "bg": "#6c6c13",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#6c6c13"
+ },
+ {
+  "id": "061",
+  "kind": "bg",
+  "name": "hue 90 tint",
+  "bg": "#f0fae5",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#2b3421"
+ },
+ {
+  "id": "062",
+  "kind": "bg",
+  "name": "hue 90 mid",
+  "bg": "#80d926",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#82d033"
+ },
+ {
+  "id": "063",
+  "kind": "bg",
+  "name": "hue 90 deep",
+  "bg": "#406c13",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#406c13"
+ },
+ {
+  "id": "064",
+  "kind": "bg",
+  "name": "hue 120 tint",
+  "bg": "#e5fae5",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#223422"
+ },
+ {
+  "id": "065",
+  "kind": "bg",
+  "name": "hue 120 mid",
+  "bg": "#26d926",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#35d336"
+ },
+ {
+  "id": "066",
+  "kind": "bg",
+  "name": "hue 120 deep",
+  "bg": "#136c13",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#156c12"
+ },
+ {
+  "id": "067",
+  "kind": "bg",
+  "name": "hue 150 tint",
+  "bg": "#e5faf0",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#23352c"
+ },
+ {
+  "id": "068",
+  "kind": "bg",
+  "name": "hue 150 mid",
+  "bg": "#26d980",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#3bdb8d"
+ },
+ {
+  "id": "069",
+  "kind": "bg",
+  "name": "hue 150 deep",
+  "bg": "#136c40",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#156c40"
+ },
+ {
+  "id": "070",
+  "kind": "bg",
+  "name": "hue 180 tint",
+  "bg": "#e5fafa",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#243636"
+ },
+ {
+  "id": "071",
+  "kind": "bg",
+  "name": "hue 180 mid",
+  "bg": "#26d9d9",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#46e2e3"
+ },
+ {
+  "id": "072",
+  "kind": "bg",
+  "name": "hue 180 deep",
+  "bg": "#136c6c",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#156c6c"
+ },
+ {
+  "id": "073",
+  "kind": "bg",
+  "name": "hue 210 tint",
+  "bg": "#e5f0fa",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#242e37"
+ },
+ {
+  "id": "074",
+  "kind": "bg",
+  "name": "hue 210 mid",
+  "bg": "#267fd9",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#267fd9"
+ },
+ {
+  "id": "075",
+  "kind": "bg",
+  "name": "hue 210 deep",
+  "bg": "#13406c",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#13406c"
+ },
+ {
+  "id": "076",
+  "kind": "bg",
+  "name": "hue 240 tint",
+  "bg": "#e5e5fa",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#252537"
+ },
+ {
+  "id": "077",
+  "kind": "bg",
+  "name": "hue 240 mid",
+  "bg": "#2626d9",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#2626d9"
+ },
+ {
+  "id": "078",
+  "kind": "bg",
+  "name": "hue 240 deep",
+  "bg": "#13136c",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#13136c"
+ },
+ {
+  "id": "079",
+  "kind": "bg",
+  "name": "hue 270 tint",
+  "bg": "#f0e5fa",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#2e2537"
+ },
+ {
+  "id": "080",
+  "kind": "bg",
+  "name": "hue 270 mid",
+  "bg": "#7f26d9",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#7f26d9"
+ },
+ {
+  "id": "081",
+  "kind": "bg",
+  "name": "hue 270 deep",
+  "bg": "#40136c",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#40146c"
+ },
+ {
+  "id": "082",
+  "kind": "bg",
+  "name": "hue 300 tint",
+  "bg": "#fae5fa",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#372437"
+ },
+ {
+  "id": "083",
+  "kind": "bg",
+  "name": "hue 300 mid",
+  "bg": "#d926d9",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#d926d9"
+ },
+ {
+  "id": "084",
+  "kind": "bg",
+  "name": "hue 300 deep",
+  "bg": "#6c136c",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#6c146c"
+ },
+ {
+  "id": "085",
+  "kind": "bg",
+  "name": "hue 330 tint",
+  "bg": "#fae5f0",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#36232d"
+ },
+ {
+  "id": "086",
+  "kind": "bg",
+  "name": "hue 330 mid",
+  "bg": "#d92680",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#d92680"
+ },
+ {
+  "id": "087",
+  "kind": "bg",
+  "name": "hue 330 deep",
+  "bg": "#6c1340",
+  "ink": null,
+  "extra": null,
+  "bg_out": "#6c1340"
+ },
+ {
+  "id": "088",
+  "kind": "ink",
+  "name": "hue 0 mid ink",
+  "bg": "#ffffff",
+  "ink": "#c91d1d",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#e25757"
+ },
+ {
+  "id": "089",
+  "kind": "ink",
+  "name": "hue 30 mid ink",
+  "bg": "#ffffff",
+  "ink": "#c9731d",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#db9043"
+ },
+ {
+  "id": "090",
+  "kind": "ink",
+  "name": "hue 60 mid ink",
+  "bg": "#ffffff",
+  "ink": "#c9c91d",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#d6d63f"
+ },
+ {
+  "id": "091",
+  "kind": "ink",
+  "name": "hue 90 mid ink",
+  "bg": "#ffffff",
+  "ink": "#73c91d",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#8dd940"
+ },
+ {
+  "id": "092",
+  "kind": "ink",
+  "name": "hue 120 mid ink",
+  "bg": "#ffffff",
+  "ink": "#1dc91d",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#43db43"
+ },
+ {
+  "id": "093",
+  "kind": "ink",
+  "name": "hue 150 mid ink",
+  "bg": "#ffffff",
+  "ink": "#1dc973",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#4ce396"
+ },
+ {
+  "id": "094",
+  "kind": "ink",
+  "name": "hue 180 mid ink",
+  "bg": "#ffffff",
+  "ink": "#1dc9c9",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#53eaeb"
+ },
+ {
+  "id": "095",
+  "kind": "ink",
+  "name": "hue 210 mid ink",
+  "bg": "#ffffff",
+  "ink": "#1d73c9",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#58a4f0"
+ },
+ {
+  "id": "096",
+  "kind": "ink",
+  "name": "hue 240 mid ink",
+  "bg": "#ffffff",
+  "ink": "#1d1dc9",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#7777f7"
+ },
+ {
+  "id": "097",
+  "kind": "ink",
+  "name": "hue 270 mid ink",
+  "bg": "#ffffff",
+  "ink": "#731dc9",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#ab62f3"
+ },
+ {
+  "id": "098",
+  "kind": "ink",
+  "name": "hue 300 mid ink",
+  "bg": "#ffffff",
+  "ink": "#c91dc9",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#f058f0"
+ },
+ {
+  "id": "099",
+  "kind": "ink",
+  "name": "hue 330 mid ink",
+  "bg": "#ffffff",
+  "ink": "#c91d73",
+  "extra": null,
+  "bg_out": "#1f1f1f",
+  "ink_out": "#e9519c"
+ },
+ {
+  "id": "100",
+  "kind": "border",
+  "name": "border #dee2e6 12px",
+  "bg": "#ffffff",
+  "ink": null,
+  "extra": "border:12px solid #dee2e6",
+  "bg_out": "#1f1f1f",
+  "border_out": "#35393c"
+ },
+ {
+  "id": "101",
+  "kind": "border",
+  "name": "border #0f6cbf 12px",
+  "bg": "#ffffff",
+  "ink": null,
+  "extra": "border:12px solid #0f6cbf",
+  "bg_out": "#1f1f1f",
+  "border_out": "#60b3fc"
+ },
+ {
+  "id": "102",
+  "kind": "grad",
+  "name": "gradient white\u2192#0f6cbf",
+  "bg": "#ffffff",
+  "ink": null,
+  "extra": "background:linear-gradient(90deg,#ffffff,#0f6cbf)",
+  "bg_out": "#222629",
+  "grad_out": [
+   "#212324",
+   "#304455",
+   "#41688c",
+   "#518dc3",
+   "#5eadf4"
+  ]
+ },
+ {
+  "id": "103",
+  "kind": "grad",
+  "name": "gradient #cfe2f2\u2192#ffffff",
+  "bg": "#ffffff",
+  "ink": null,
+  "extra": "background:linear-gradient(90deg,#cfe2f2,#ffffff)",
+  "bg_out": "#2b3b49",
+  "grad_out": [
+   "#2b3c4a",
+   "#293540",
+   "#262e36",
+   "#22262a",
+   "#1f1f21"
+  ]
+ },
+ {
+  "id": "104",
+  "kind": "shadow",
+  "name": "shadow navy .1",
+  "bg": "#ffffff",
+  "ink": null,
+  "extra": "box-shadow:0 8px 24px rgba(7,0,80,.25)",
+  "bg_out": "#2e2e2e"
+ }
+]

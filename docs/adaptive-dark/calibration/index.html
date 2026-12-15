@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Adaptive dark calibration</title><style>
+body{margin:0;background:#ffffff;color:#000;font:11px/1.2 -apple-system,system-ui,sans-serif}
+.grid{display:grid;grid-template-columns:repeat(14,132px);gap:12px;padding:12px 24px 24px}
+.c{width:132px;height:108px;display:flex;flex-direction:column}
+.sw{flex:0 0 80px;position:relative;box-sizing:border-box}
+.g{position:absolute;left:36px;top:12px;font-size:56px;line-height:60px;font-weight:900;letter-spacing:-4px}
+.l{flex:1;padding-top:4px;white-space:nowrap;overflow:hidden}
+h1{font-size:16px;margin:24px 24px 0}p{margin:4px 24px}</style></head><body>
+<div style="padding:16px 24px 0"><img id="mk" src="marker.png" width="64" height="16" alt="" style="display:block"></div><div class="grid">
+<div class="c" data-id="000"><div class="sw" style="background:#ffffff;"></div><div class="l">000 grey bg #ffffff</div></div>
+<div class="c" data-id="001"><div class="sw" style="background:#fdfbf7;"></div><div class="l">001 grey bg #fdfbf7</div></div>
+<div class="c" data-id="002"><div class="sw" style="background:#f8f9fa;"></div><div class="l">002 grey bg #f8f9fa</div></div>
+<div class="c" data-id="003"><div class="sw" style="background:#f2f3f5;"></div><div class="l">003 grey bg #f2f3f5</div></div>
+<div class="c" data-id="004"><div class="sw" style="background:#e9ecef;"></div><div class="l">004 grey bg #e9ecef</div></div>
+<div class="c" data-id="005"><div class="sw" style="background:#dee2e6;"></div><div class="l">005 grey bg #dee2e6</div></div>
+<div class="c" data-id="006"><div class="sw" style="background:#ced4da;"></div><div class="l">006 grey bg #ced4da</div></div>
+<div class="c" data-id="007"><div class="sw" style="background:#adb5bd;"></div><div class="l">007 grey bg #adb5bd</div></div>
+<div class="c" data-id="008"><div class="sw" style="background:#8f959e;"></div><div class="l">008 grey bg #8f959e</div></div>
+<div class="c" data-id="009"><div class="sw" style="background:#6c757d;"></div><div class="l">009 grey bg #6c757d</div></div>
+<div class="c" data-id="010"><div class="sw" style="background:#495057;"></div><div class="l">010 grey bg #495057</div></div>
+<div class="c" data-id="011"><div class="sw" style="background:#343a40;"></div><div class="l">011 grey bg #343a40</div></div>
+<div class="c" data-id="012"><div class="sw" style="background:#212529;"></div><div class="l">012 grey bg #212529</div></div>
+<div class="c" data-id="013"><div class="sw" style="background:#1d2125;"></div><div class="l">013 grey bg #1d2125</div></div>
+<div class="c" data-id="014"><div class="sw" style="background:#000000;"></div><div class="l">014 grey bg #000000</div></div>
+<div class="c" data-id="015"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#f8f9fa">&#9608;&#9608;</span></div><div class="l">015 grey ink #f8f9fa</div></div>
+<div class="c" data-id="016"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#f2f3f5">&#9608;&#9608;</span></div><div class="l">016 grey ink #f2f3f5</div></div>
+<div class="c" data-id="017"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#e9ecef">&#9608;&#9608;</span></div><div class="l">017 grey ink #e9ecef</div></div>
+<div class="c" data-id="018"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#dee2e6">&#9608;&#9608;</span></div><div class="l">018 grey ink #dee2e6</div></div>
+<div class="c" data-id="019"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#ced4da">&#9608;&#9608;</span></div><div class="l">019 grey ink #ced4da</div></div>
+<div class="c" data-id="020"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#adb5bd">&#9608;&#9608;</span></div><div class="l">020 grey ink #adb5bd</div></div>
+<div class="c" data-id="021"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#8f959e">&#9608;&#9608;</span></div><div class="l">021 grey ink #8f959e</div></div>
+<div class="c" data-id="022"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#6c757d">&#9608;&#9608;</span></div><div class="l">022 grey ink #6c757d</div></div>
+<div class="c" data-id="023"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#495057">&#9608;&#9608;</span></div><div class="l">023 grey ink #495057</div></div>
+<div class="c" data-id="024"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#343a40">&#9608;&#9608;</span></div><div class="l">024 grey ink #343a40</div></div>
+<div class="c" data-id="025"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#212529">&#9608;&#9608;</span></div><div class="l">025 grey ink #212529</div></div>
+<div class="c" data-id="026"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1d2125">&#9608;&#9608;</span></div><div class="l">026 grey ink #1d2125</div></div>
+<div class="c" data-id="027"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#000000">&#9608;&#9608;</span></div><div class="l">027 grey ink #000000</div></div>
+<div class="c" data-id="028"><div class="sw" style="background:#f8f9fa;"><span class="g" style="color:#1d2125">&#9608;&#9608;</span></div><div class="l">028 body</div></div>
+<div class="c" data-id="029"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1d2125">&#9608;&#9608;</span></div><div class="l">029 card</div></div>
+<div class="c" data-id="030"><div class="sw" style="background:#f8f9fa;"><span class="g" style="color:#525557">&#9608;&#9608;</span></div><div class="l">030 tertiary</div></div>
+<div class="c" data-id="031"><div class="sw" style="background:#0f6cbf;"><span class="g" style="color:#ffffff">&#9608;&#9608;</span></div><div class="l">031 primary fill</div></div>
+<div class="c" data-id="032"><div class="sw" style="background:#cfe2f2;"><span class="g" style="color:#062b4c">&#9608;&#9608;</span></div><div class="l">032 primary subtle</div></div>
+<div class="c" data-id="033"><div class="sw" style="background:#d7e4d6;"><span class="g" style="color:#153114">&#9608;&#9608;</span></div><div class="l">033 success</div></div>
+<div class="c" data-id="034"><div class="sw" style="background:#fcefdc;"><span class="g" style="color:#60451f">&#9608;&#9608;</span></div><div class="l">034 warning</div></div>
+<div class="c" data-id="035"><div class="sw" style="background:#f4d6d2;"><span class="g" style="color:#51140d">&#9608;&#9608;</span></div><div class="l">035 danger</div></div>
+<div class="c" data-id="036"><div class="sw" style="background:#cce6ea;"><span class="g" style="color:#00343c">&#9608;&#9608;</span></div><div class="l">036 info</div></div>
+<div class="c" data-id="037"><div class="sw" style="background:#f5f6f8;"><span class="g" style="color:#525557">&#9608;&#9608;</span></div><div class="l">037 secondary subtle</div></div>
+<div class="c" data-id="038"><div class="sw" style="background:#edeefb;"><span class="g" style="color:#050073">&#9608;&#9608;</span></div><div class="l">038 scheduled</div></div>
+<div class="c" data-id="039"><div class="sw" style="background:#fcefdc;"><span class="g" style="color:#60451f">&#9608;&#9608;</span></div><div class="l">039 pending</div></div>
+<div class="c" data-id="040"><div class="sw" style="background:#f0fbe0;"><span class="g" style="color:#1e4500">&#9608;&#9608;</span></div><div class="l">040 open</div></div>
+<div class="c" data-id="041"><div class="sw" style="background:#cce6ea;"><span class="g" style="color:#00343c">&#9608;&#9608;</span></div><div class="l">041 guest</div></div>
+<div class="c" data-id="042"><div class="sw" style="background:#e9ecef;"><span class="g" style="color:#505050">&#9608;&#9608;</span></div><div class="l">042 neutral</div></div>
+<div class="c" data-id="043"><div class="sw" style="background:#070093;"><span class="g" style="color:#ffffff">&#9608;&#9608;</span></div><div class="l">043 enrolled</div></div>
+<div class="c" data-id="044"><div class="sw" style="background:#fdfbf7;"><span class="g" style="color:#8a6420">&#9608;&#9608;</span></div><div class="l">044 warm sand</div></div>
+<div class="c" data-id="045"><div class="sw" style="background:#030050;"><span class="g" style="color:#ffffff">&#9608;&#9608;</span></div><div class="l">045 navy chrome</div></div>
+<div class="c" data-id="046"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#0f6cbf">&#9608;&#9608;</span></div><div class="l">046 ink link</div></div>
+<div class="c" data-id="047"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#0c5699">&#9608;&#9608;</span></div><div class="l">047 ink link hover</div></div>
+<div class="c" data-id="048"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#070093">&#9608;&#9608;</span></div><div class="l">048 ink heading navy</div></div>
+<div class="c" data-id="049"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#4456ff">&#9608;&#9608;</span></div><div class="l">049 ink highlight</div></div>
+<div class="c" data-id="050"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#505050">&#9608;&#9608;</span></div><div class="l">050 ink muted</div></div>
+<div class="c" data-id="051"><div class="sw" style="background:#ffffff;"><span class="g" style="color:rgba(29,33,37,.75)">&#9608;&#9608;</span></div><div class="l">051 ink secondary 75%</div></div>
+<div class="c" data-id="052"><div class="sw" style="background:#fae5e5;"></div><div class="l">052 hue 0 tint</div></div>
+<div class="c" data-id="053"><div class="sw" style="background:#d92626;"></div><div class="l">053 hue 0 mid</div></div>
+<div class="c" data-id="054"><div class="sw" style="background:#6c1313;"></div><div class="l">054 hue 0 deep</div></div>
+<div class="c" data-id="055"><div class="sw" style="background:#faf0e5;"></div><div class="l">055 hue 30 tint</div></div>
+<div class="c" data-id="056"><div class="sw" style="background:#d98026;"></div><div class="l">056 hue 30 mid</div></div>
+<div class="c" data-id="057"><div class="sw" style="background:#6c4013;"></div><div class="l">057 hue 30 deep</div></div>
+<div class="c" data-id="058"><div class="sw" style="background:#fafae5;"></div><div class="l">058 hue 60 tint</div></div>
+<div class="c" data-id="059"><div class="sw" style="background:#d9d926;"></div><div class="l">059 hue 60 mid</div></div>
+<div class="c" data-id="060"><div class="sw" style="background:#6c6c13;"></div><div class="l">060 hue 60 deep</div></div>
+<div class="c" data-id="061"><div class="sw" style="background:#f0fae5;"></div><div class="l">061 hue 90 tint</div></div>
+<div class="c" data-id="062"><div class="sw" style="background:#80d926;"></div><div class="l">062 hue 90 mid</div></div>
+<div class="c" data-id="063"><div class="sw" style="background:#406c13;"></div><div class="l">063 hue 90 deep</div></div>
+<div class="c" data-id="064"><div class="sw" style="background:#e5fae5;"></div><div class="l">064 hue 120 tint</div></div>
+<div class="c" data-id="065"><div class="sw" style="background:#26d926;"></div><div class="l">065 hue 120 mid</div></div>
+<div class="c" data-id="066"><div class="sw" style="background:#136c13;"></div><div class="l">066 hue 120 deep</div></div>
+<div class="c" data-id="067"><div class="sw" style="background:#e5faf0;"></div><div class="l">067 hue 150 tint</div></div>
+<div class="c" data-id="068"><div class="sw" style="background:#26d980;"></div><div class="l">068 hue 150 mid</div></div>
+<div class="c" data-id="069"><div class="sw" style="background:#136c40;"></div><div class="l">069 hue 150 deep</div></div>
+<div class="c" data-id="070"><div class="sw" style="background:#e5fafa;"></div><div class="l">070 hue 180 tint</div></div>
+<div class="c" data-id="071"><div class="sw" style="background:#26d9d9;"></div><div class="l">071 hue 180 mid</div></div>
+<div class="c" data-id="072"><div class="sw" style="background:#136c6c;"></div><div class="l">072 hue 180 deep</div></div>
+<div class="c" data-id="073"><div class="sw" style="background:#e5f0fa;"></div><div class="l">073 hue 210 tint</div></div>
+<div class="c" data-id="074"><div class="sw" style="background:#267fd9;"></div><div class="l">074 hue 210 mid</div></div>
+<div class="c" data-id="075"><div class="sw" style="background:#13406c;"></div><div class="l">075 hue 210 deep</div></div>
+<div class="c" data-id="076"><div class="sw" style="background:#e5e5fa;"></div><div class="l">076 hue 240 tint</div></div>
+<div class="c" data-id="077"><div class="sw" style="background:#2626d9;"></div><div class="l">077 hue 240 mid</div></div>
+<div class="c" data-id="078"><div class="sw" style="background:#13136c;"></div><div class="l">078 hue 240 deep</div></div>
+<div class="c" data-id="079"><div class="sw" style="background:#f0e5fa;"></div><div class="l">079 hue 270 tint</div></div>
+<div class="c" data-id="080"><div class="sw" style="background:#7f26d9;"></div><div class="l">080 hue 270 mid</div></div>
+<div class="c" data-id="081"><div class="sw" style="background:#40136c;"></div><div class="l">081 hue 270 deep</div></div>
+<div class="c" data-id="082"><div class="sw" style="background:#fae5fa;"></div><div class="l">082 hue 300 tint</div></div>
+<div class="c" data-id="083"><div class="sw" style="background:#d926d9;"></div><div class="l">083 hue 300 mid</div></div>
+<div class="c" data-id="084"><div class="sw" style="background:#6c136c;"></div><div class="l">084 hue 300 deep</div></div>
+<div class="c" data-id="085"><div class="sw" style="background:#fae5f0;"></div><div class="l">085 hue 330 tint</div></div>
+<div class="c" data-id="086"><div class="sw" style="background:#d92680;"></div><div class="l">086 hue 330 mid</div></div>
+<div class="c" data-id="087"><div class="sw" style="background:#6c1340;"></div><div class="l">087 hue 330 deep</div></div>
+<div class="c" data-id="088"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#c91d1d">&#9608;&#9608;</span></div><div class="l">088 hue 0 mid ink</div></div>
+<div class="c" data-id="089"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#c9731d">&#9608;&#9608;</span></div><div class="l">089 hue 30 mid ink</div></div>
+<div class="c" data-id="090"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#c9c91d">&#9608;&#9608;</span></div><div class="l">090 hue 60 mid ink</div></div>
+<div class="c" data-id="091"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#73c91d">&#9608;&#9608;</span></div><div class="l">091 hue 90 mid ink</div></div>
+<div class="c" data-id="092"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1dc91d">&#9608;&#9608;</span></div><div class="l">092 hue 120 mid ink</div></div>
+<div class="c" data-id="093"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1dc973">&#9608;&#9608;</span></div><div class="l">093 hue 150 mid ink</div></div>
+<div class="c" data-id="094"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1dc9c9">&#9608;&#9608;</span></div><div class="l">094 hue 180 mid ink</div></div>
+<div class="c" data-id="095"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1d73c9">&#9608;&#9608;</span></div><div class="l">095 hue 210 mid ink</div></div>
+<div class="c" data-id="096"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#1d1dc9">&#9608;&#9608;</span></div><div class="l">096 hue 240 mid ink</div></div>
+<div class="c" data-id="097"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#731dc9">&#9608;&#9608;</span></div><div class="l">097 hue 270 mid ink</div></div>
+<div class="c" data-id="098"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#c91dc9">&#9608;&#9608;</span></div><div class="l">098 hue 300 mid ink</div></div>
+<div class="c" data-id="099"><div class="sw" style="background:#ffffff;"><span class="g" style="color:#c91d73">&#9608;&#9608;</span></div><div class="l">099 hue 330 mid ink</div></div>
+<div class="c" data-id="100"><div class="sw" style="background:#ffffff;border:12px solid #dee2e6;"></div><div class="l">100 border #dee2e6 12px</div></div>
+<div class="c" data-id="101"><div class="sw" style="background:#ffffff;border:12px solid #0f6cbf;"></div><div class="l">101 border #0f6cbf 12px</div></div>
+<div class="c" data-id="102"><div class="sw" style="background:#ffffff;background:linear-gradient(90deg,#ffffff,#0f6cbf);"></div><div class="l">102 gradient white→#0f6cbf</div></div>
+<div class="c" data-id="103"><div class="sw" style="background:#ffffff;background:linear-gradient(90deg,#cfe2f2,#ffffff);"></div><div class="l">103 gradient #cfe2f2→#ffffff</div></div>
+<div class="c" data-id="104"><div class="sw" style="background:#ffffff;box-shadow:0 8px 24px rgba(7,0,80,.25);"></div><div class="l">104 shadow navy .1</div></div>
+</div><p style="height:400px">&nbsp;</p></body></html>
