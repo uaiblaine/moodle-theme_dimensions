@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local\calendar;
 
+use theme_dimensions\local\plaintext;
+
 /**
  * The Guide's live status (docs/calendar/channels/STUDY.md, section 14): for some course modules a viewer may see, what
  * their provider reports now, and the occupied Jitsi rooms with no schedule. "Live" comes from a provider's evidence
@@ -547,8 +549,8 @@ final class live {
         $room = [
             'cmid' => (int) $cm->id,
             'courseid' => (int) $course->id,
-            'coursename' => format_string((string) $course->fullname, true, ['context' => $context, 'escape' => false]),
-            'name' => format_string((string) $cm->name, true, ['context' => $cm->context, 'escape' => false]),
+            'coursename' => plaintext::format((string) $course->fullname, $context),
+            'name' => plaintext::format((string) $cm->name, $cm->context),
             'url' => (new \core\url('/mod/jitsi/view.php', ['id' => $cm->id]))->out(false),
             'since' => (int) ($row['since'] ?? 0),
         ];

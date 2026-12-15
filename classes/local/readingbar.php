@@ -334,11 +334,7 @@ final class readingbar {
         $kind = self::kind($page);
         $course = $page->course;
         $coursecontext = \core\context\course::instance((int) $course->id);
-        $coursename = format_string(
-            get_course_display_name_for_list($course),
-            true,
-            ['context' => $coursecontext, 'escape' => false]
-        );
+        $coursename = plaintext::format(get_course_display_name_for_list($course), $coursecontext);
 
         $data = [
             'kind' => (string) $kind,
@@ -360,7 +356,7 @@ final class readingbar {
 
         if ($kind === self::KIND_ACTIVITY) {
             $cm = $page->cm;
-            $data['title'] = format_string($cm->name, true, ['context' => $cm->context, 'escape' => false]);
+            $data['title'] = plaintext::format($cm->name, $cm->context);
             $data['cmid'] = (int) $cm->id;
             $data['coursename'] = $coursename;
             $status = self::activity_status($cm);

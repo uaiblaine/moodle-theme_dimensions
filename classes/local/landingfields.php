@@ -906,7 +906,7 @@ class landingfields {
             $names = [];
             $context = \core\context\course::instance($courseids[0]);
             foreach ($table as $fieldid => $facts) {
-                $names[$fieldid] = format_string($facts['name'], true, ['context' => $context, 'escape' => false]);
+                $names[$fieldid] = plaintext::format($facts['name'], $context);
             }
         }
 
@@ -1028,10 +1028,7 @@ class landingfields {
         $context = \core\context\course::instance($courseid);
         foreach ($controllers as $fieldid => $data) {
             $shortname = $table[$fieldid]['shortname'];
-            $values->names[$shortname] = $names[$fieldid] ?? format_string($table[$fieldid]['name'], true, [
-                'context' => $context,
-                'escape' => false,
-            ]);
+            $values->names[$shortname] = $names[$fieldid] ?? plaintext::format($table[$fieldid]['name'], $context);
 
             switch ($shortname) {
                 case self::SHORTNAME_MODEL:
@@ -1377,7 +1374,7 @@ class landingfields {
         if ($visitor) {
             return calendar\visitor::name($raw, $context);
         }
-        return format_string($raw, true, ['context' => $context, 'escape' => false]);
+        return plaintext::format($raw, $context);
     }
 
     /**

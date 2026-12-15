@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\category;
 
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\output\category_listing;
 use theme_dimensions\output\category_panel;
 use theme_dimensions\output\category_toolbar;
@@ -469,7 +470,7 @@ final class rows {
         $categoryid = (int) $category->id;
         $panel = new category_panel(
             areaid: $categoryid,
-            name: format_string($category->name, true, ['context' => $category->get_context(), 'escape' => false]),
+            name: plaintext::format($category->name, $category->get_context()),
             titleurl: links::showcase($categoryid, [], $criteria->anonymous)->out(false),
             criteria: $criteria,
             psort: $criteria->sort === criteria::SORT_NAME ? criteria::SORT_NAME : '',

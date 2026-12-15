@@ -26,6 +26,7 @@ namespace theme_dimensions\local\category;
 
 use core_course\customfield\course_handler;
 use core_customfield\field_controller;
+use theme_dimensions\local\plaintext;
 
 /**
  * The facet groups: up to four select-type course custom fields, their values over a subtree, and their counts.
@@ -223,7 +224,7 @@ final class facets {
                 }
             }
             $groups[$fieldid] = [
-                'name' => format_string($field->get('name'), true, ['context' => \context_system::instance(), 'escape' => false]),
+                'name' => plaintext::format($field->get('name'), \context_system::instance()),
                 'options' => $options,
             ];
         }
@@ -275,7 +276,7 @@ final class facets {
                 }
             }
             $groups[$fieldid] = [
-                'name' => format_string($field->get('name'), true, ['context' => \context_system::instance(), 'escape' => false]),
+                'name' => plaintext::format($field->get('name'), \context_system::instance()),
                 'options' => $options,
             ];
         }
@@ -295,10 +296,7 @@ final class facets {
         $context = $field->get_handler()->get_configuration_context();
         $labels = [];
         foreach ($options ?: [] as $index => $option) {
-            $labels[$index + 1] = format_string($option, true, [
-                'context' => $context,
-                'escape' => false,
-            ]);
+            $labels[$index + 1] = plaintext::format($option, $context);
         }
         return $labels;
     }

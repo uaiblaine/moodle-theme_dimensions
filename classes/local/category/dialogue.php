@@ -26,6 +26,7 @@ namespace theme_dimensions\local\category;
 
 use core_course_category;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 
 /**
  * The content of one course's dialogue: the excerpt, the fact tiles and the programme's first lines.
@@ -319,7 +320,7 @@ final class dialogue {
             ];
             $contacts[$userid] = [
                 'fullname' => fullname($manager),
-                'rolename' => role_get_name($role, $context, ROLENAME_ALIAS),
+                'rolename' => plaintext::from_formatted(role_get_name($role, $context, ROLENAME_ALIAS)),
             ];
         }
         return $contacts;

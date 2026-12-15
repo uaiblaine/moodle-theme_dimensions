@@ -35,6 +35,7 @@ use theme_dimensions\local\category\population;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicaccess;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programlock;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\trail\display;
@@ -302,7 +303,7 @@ final class trails {
             }
             $row = $courses[$courseid];
             $context = \core\context\course::instance($courseid);
-            $name = format_string($row->fullname, true, ['context' => $context, 'escape' => false]);
+            $name = plaintext::format($row->fullname, $context);
             $part['options'][] = ['id' => $courseid, 'kind' => self::TRAIL, 'key' => 't' . $courseid, 'name' => $name];
             [$first, $last, $open] = self::period($entries);
             if (!self::meets($first, $last, $open, $window)) {
@@ -327,15 +328,9 @@ final class trails {
                     'type' => 'course',
                     'cmid' => $step->cmid,
                     'position' => $index + 1,
-                    'name' => format_string($step->name, true, [
-                        'context' => \core\context\module::instance($step->cmid),
-                        'escape' => false,
-                    ]),
+                    'name' => plaintext::format($step->name, \core\context\module::instance($step->cmid)),
                     'courseid' => $step->refcourseid,
-                    'coursename' => format_string($ref->fullname, true, [
-                        'context' => \core\context\course::instance($step->refcourseid),
-                        'escape' => false,
-                    ]),
+                    'coursename' => plaintext::format($ref->fullname, \core\context\course::instance($step->refcourseid)),
                     'categoryid' => (int) $ref->category,
                     'start' => $step->start,
                     'end' => $step->end,

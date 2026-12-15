@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\competency;
 
 use block_dimensions\plan_cards;
+use theme_dimensions\local\plaintext;
 
 /**
  * What the learning plans page (admin/tool/lp/plans.php) adds to core's list: block_dimensions' plan card per plan.
@@ -73,7 +74,7 @@ final class plancards {
      * refuses gets no card from the builder; the web service refuses such a viewer before calling this, and the page
      * never gets this far (core's renderable throws first).
      *
-     * Every value is plain text: the tag values and labels are run through format_string() without escaping here, so
+     * Every value is plain text: the tag values and labels are run through {@see plain()} here, so
      * the first paint and the web service carry the same strings and each sink escapes once.
      *
      * @param int $userid The user whose plans are listed.
@@ -128,9 +129,8 @@ final class plancards {
     /**
      * A plain string from an admin-set one: filtered, tags stripped, not escaped, trimmed.
      *
-     * The result is its own PARAM_TEXT cleaning, which is what the web service's return types apply: with
-     * formatstringstriptags off, or behind a filter that adds markup, format_string() leaves tags in, and a
-     * value that differs from its cleaning fails the whole response.
+     * The result is its own PARAM_TEXT cleaning, which is what the web service's return types apply: a value
+     * that differs from its cleaning fails the whole response.
      *
      * @param string $text The string.
      * @param \core\context $context The context to filter it in.
@@ -141,7 +141,7 @@ final class plancards {
         if ($text === '') {
             return '';
         }
-        $text = format_string($text, true, ['context' => $context, 'escape' => false]);
+        $text = plaintext::format($text, $context);
 
         return trim(clean_param($text, PARAM_TEXT));
     }

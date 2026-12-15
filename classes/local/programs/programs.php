@@ -29,6 +29,7 @@ use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\calendar\window;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programlock;
 use theme_dimensions\local\trail\display;
 
@@ -55,7 +56,8 @@ use theme_dimensions\local\trail\display;
  * the items, the completions, the course rows, the showcase's own gate and local_unlistedcourses' memoised answer.
  * Nothing is cached beyond the request.
  *
- * Every name of a program, group and step is plain text (escape off): the caller escapes it once for its own sink.
+ * Every name of a program, group and step is plain text ({@see plaintext::format()}): the caller escapes it once for its
+ * own sink.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -859,6 +861,6 @@ final class programs {
      * @return string
      */
     private static function text(string $name, \core\context $context): string {
-        return format_string($name, true, ['context' => $context, 'escape' => false]);
+        return plaintext::format($name, $context);
     }
 }

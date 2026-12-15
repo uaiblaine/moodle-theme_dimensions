@@ -90,6 +90,49 @@ final class get_drawer_summary_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off an activity named with a tag still passes the PARAM_TEXT returns, and the names
+     * read as plain text: the tag gone, the ampersand decoded once.
+     *
+     * Off, format_string() without escaping returns purified HTML, which PARAM_TEXT refused for the whole answer. The
+     * setting is switched before the names are first formatted: core's cache of formatted strings ignores it.
+     *
+     * @return void
+     */
+    public function test_an_activity_named_with_a_tag_is_plain_with_the_setting_off(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $course = $generator->create_course(['fullname' => 'R&D <b>maps</b>', 'enablecompletion' => 0]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $page = $generator->create_module('page', ['course' => $course->id, 'name' => 'Lesson']);
+        $DB->set_field('page', 'name', '<b>Aula</b> 1', ['id' => $page->id]);
+        rebuild_course_cache((int) $course->id, true);
+        $this->setUser($student);
+        $event = \mod_page\event\course_module_viewed::create([
+            'objectid' => $page->id,
+            'context' => \context_module::instance($page->cmid),
+        ]);
+        $event->add_record_snapshot('course', $course);
+        $event->trigger();
+
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $this->assertStringContainsString(
+            '<b>',
+            format_string('<b>Aula</b> 1', true, ['context' => \context_module::instance($page->cmid), 'escape' => false]),
+            'Precondition: with the setting off format_string() keeps the tag.'
+        );
+
+        $result = $this->ask();
+
+        $this->assertFalse($result['error'], json_encode($result['exception'] ?? null));
+        $resume = $result['data']['resume'];
+        $this->assertSame((new \moodle_url('/mod/page/view.php', ['id' => $page->cmid]))->out(false), $resume['url']);
+        $this->assertSame('Aula 1', $resume['name']);
+        $this->assertSame('R&D maps', $resume['detail']);
+    }
+
+    /**
      * The returns are an allowlist of the card alone: nothing about the person's other courses goes back.
      *
      * @return void

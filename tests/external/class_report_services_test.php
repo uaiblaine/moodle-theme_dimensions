@@ -913,6 +913,43 @@ final class class_report_services_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off a competency's name and a scale's item come back plain, tags gone and the
+     * ampersand decoded once: the column's title from the stored name, the filter's option from the report's escaped
+     * spelling, which keeps the tag on such a site.
+     *
+     * @return void
+     */
+    public function test_names_are_plain_with_the_setting_off(): void {
+        global $DB;
+        $this->class_of_three();
+        $DB->set_field('competency', 'shortname', 'R&D <b>Salads</b>', ['id' => $this->first->get('id')]);
+        $DB->set_field('scale', 'scale', 'Bad, R&D <b>Good</b>, Great', ['id' => $this->first->get_scale()->id]);
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $context = context_course::instance($this->course->id);
+        $this->assertStringContainsString(
+            '<b>',
+            format_string('R&D <b>Good</b>', true, ['context' => $context]),
+            'Precondition: with the setting off the escaped spelling keeps the tag.'
+        );
+        $this->as_user($this->teacher);
+
+        $data = $this->answer(self::ROWS, ['courseid' => $this->course->id]);
+
+        $first = 'comp:' . $this->first->get('id');
+        $titles = array_column($data['columns'], 'title', 'key');
+        $this->assertSame('R&D Salads', $titles[$first]);
+        $labels = [];
+        foreach ($data['filters'] as $filter) {
+            if ($filter['name'] === 'coursecompetency:comp' . $this->first->get('id')) {
+                $labels = array_column($filter['options'], 'label', 'value');
+            }
+        }
+        $this->assertSame('R&D Good', $labels['2'] ?? null);
+        $this->assertSame('Great', $labels['3'] ?? null, 'Control: an item without markup is as stored.');
+    }
+
+    /**
      * The catalogue lists every competency of the course; the first thirty are the default and the shown columns,
      * with a filter each; a choice shows its competencies alone, in the course's order whatever order was posted, with
      * their filters alone; the page's report reads the same choice.

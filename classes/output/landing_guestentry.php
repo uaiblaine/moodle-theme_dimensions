@@ -25,6 +25,7 @@
 namespace theme_dimensions\output;
 
 use theme_dimensions\local\landing\guestaccess;
+use theme_dimensions\local\plaintext;
 
 /**
  * The page an anonymous visitor of the guest entry's address gets: a message and one form.
@@ -86,7 +87,7 @@ class landing_guestentry implements \core\output\named_templatable, \core\output
      */
     public function export_for_template(\core\output\renderer_base $output): \stdClass {
         $context = \core\context\course::instance($this->course->id);
-        $name = format_string($this->course->fullname, true, ['context' => $context, 'escape' => false]);
+        $name = plaintext::format($this->course->fullname, $context);
         return (object) [
             'formid' => self::FORM_ID,
             'action' => $this->action->out(false),

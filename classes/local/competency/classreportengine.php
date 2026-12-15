@@ -29,6 +29,7 @@ use core_competency\api;
 use core_reportbuilder\exception\report_access_exception;
 use core_reportbuilder\local\report\filter;
 use theme_dimensions\local\coursestaff;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\reportbuilder\local\filters\rating;
 use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
 use theme_dimensions\reportbuilder\local\systemreports\class_ratings_table;
@@ -378,7 +379,7 @@ final class classreportengine {
                 'key' => $key,
                 'title' => $key === 'learner'
                     ? get_string('competency_classreport_learner', 'theme_dimensions')
-                    : html_entity_decode((string) $active[$identifier]->get_title(), ENT_QUOTES | ENT_HTML401, 'UTF-8'),
+                    : self::plain((string) $active[$identifier]->get_title()),
                 'sortable' => $active[$identifier]->get_is_sortable(),
                 'default' => true,
                 'active' => true,
@@ -437,7 +438,7 @@ final class classreportengine {
             }
             $filters[] = [
                 'name' => $identifier,
-                'title' => html_entity_decode((string) $filter->get_header(), ENT_QUOTES | ENT_HTML401, 'UTF-8'),
+                'title' => self::plain((string) $filter->get_header()),
                 'type' => (new \ReflectionClass($class))->getShortName(),
                 'facet' => $facet,
                 'options' => $options,
@@ -459,11 +460,27 @@ final class classreportengine {
         $offered = [];
         if (is_array($filter->get_options())) {
             foreach ($filter->get_options() as $value => $label) {
-                $offered[(string) $value] = html_entity_decode((string) $label, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+                $offered[(string) $value] = self::plain((string) $label);
             }
         }
 
         return $offered;
+    }
+
+    /**
+     * The plain spelling of a title, header or option label the report holds for its own HTML.
+     *
+     * Those are format_string()'s escaped spelling or a language string. With formatstringstriptags off the escaped
+     * spelling is HTML (a scale item or a field name keeps its tags), so {@see plaintext} takes the tags out too.
+     *
+     * @param string $html The report's spelling.
+     * @return string Plain text, not HTML-escaped.
+     */
+    private static function plain(string $html): string {
+        if (\core\di::get(\core\formatting::class)->get_striptags()) {
+            return html_entity_decode($html, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+        }
+        return plaintext::from_formatted($html);
     }
 
     /**

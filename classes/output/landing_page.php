@@ -39,6 +39,7 @@ use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\calendar\trails;
 use theme_dimensions\local\category\cards;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programlock;
 use theme_dimensions\local\related\band;
 use theme_dimensions\local\related\shortcode;
@@ -416,10 +417,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
                 'name' => $name,
                 'url' => links::page($refid)->out(false),
                 'imageurl' => $imageurl === '' ? null : $imageurl,
-                'category' => $category === null ? null : format_string($category->name, true, [
-                    'context' => \core\context\coursecat::instance($category->id),
-                    'escape' => false,
-                ]),
+                'category' => $category === null ? null : plaintext::format(
+                    $category->name,
+                    \core\context\coursecat::instance($category->id)
+                ),
                 'hours' => $workload === null ? null
                     : get_string('landing_hours', self::COMPONENT, $this->hours_number($workload)),
                 'when' => $this->step_when($step),
@@ -818,10 +819,10 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         }
         $alias = role_get_name($role, $context, ROLENAME_ALIAS_RAW);
         if ($alias !== null && trim($alias) !== '') {
-            return format_string($alias, true, ['context' => $context, 'escape' => false]);
+            return plaintext::format($alias, $context);
         }
         if (trim((string) $role->name) !== '') {
-            return format_string($role->name, true, ['context' => \core\context\system::instance(), 'escape' => false]);
+            return plaintext::format($role->name, \core\context\system::instance());
         }
         return role_get_name($role, $context, ROLENAME_ORIGINAL);
     }
@@ -1623,10 +1624,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         if (isloggedin() && !$category->is_uservisible()) {
             return null;
         }
-        return format_string($category->name, true, [
-            'context' => \core\context\coursecat::instance($category->id),
-            'escape' => false,
-        ]);
+        return plaintext::format($category->name, \core\context\coursecat::instance($category->id));
     }
 
     /**
@@ -1778,6 +1776,6 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
      * @return string The plain spelling.
      */
     private function plain(string $value, \core\context\course $context): string {
-        return format_string($value, true, ['context' => $context, 'escape' => false]);
+        return plaintext::format($value, $context);
     }
 }

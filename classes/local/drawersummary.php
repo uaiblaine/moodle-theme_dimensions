@@ -167,7 +167,7 @@ final class drawersummary {
             $completion = self::completion($course, (int) $USER->id);
 
             return self::card(
-                format_string($cm->name, true, ['context' => $cm->context, 'escape' => false]),
+                plaintext::format($cm->name, $cm->context),
                 $cm->url->out(false),
                 [$coursename],
                 $completion,
@@ -251,11 +251,7 @@ final class drawersummary {
      * @return string
      */
     private static function course_name(\stdClass $course): string {
-        return format_string(
-            get_course_display_name_for_list($course),
-            true,
-            ['context' => \context_course::instance($course->id), 'escape' => false]
-        );
+        return plaintext::format(get_course_display_name_for_list($course), \context_course::instance($course->id));
     }
 
     /**

@@ -27,6 +27,7 @@ namespace theme_dimensions\output;
 use theme_dimensions\local\category\cards;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\trail\display;
 
 /**
@@ -87,16 +88,13 @@ final class related_band implements \renderable, \templatable {
             $workload = isset($hours[$courseid]) ? $hours[$courseid]->workload : null;
             $cards[] = [
                 'courseid' => $courseid,
-                'name' => format_string($row->fullname, true, [
-                    'context' => \core\context\course::instance($courseid),
-                    'escape' => false,
-                ]),
+                'name' => plaintext::format($row->fullname, \core\context\course::instance($courseid)),
                 'url' => links::page($courseid)->out(false),
                 'imageurl' => $image instanceof \moodle_url ? $image->out(false) : $image,
-                'category' => $category === null ? null : format_string($category->name, true, [
-                    'context' => \core\context\coursecat::instance($category->id),
-                    'escape' => false,
-                ]),
+                'category' => $category === null ? null : plaintext::format(
+                    $category->name,
+                    \core\context\coursecat::instance($category->id)
+                ),
                 'hours' => $workload === null ? null
                     : get_string('landing_hours', self::COMPONENT, format_float($workload, 1, true, true)),
             ];

@@ -29,6 +29,7 @@ use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\unavailable_exception;
 use theme_dimensions\local\imagepicker;
+use theme_dimensions\local\plaintext;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -471,7 +472,7 @@ class categoryhero extends \moodleform {
         $category = \core_course_category::get($categoryid, IGNORE_MISSING, true);
         return $OUTPUT->render_from_template('theme_dimensions/categoryhero_pairpreview', [
             // The plain spelling: the template double-stashes the name, which escapes it once.
-            'name' => $category ? $category->get_formatted_name(['escape' => false]) : '',
+            'name' => $category ? plaintext::from_formatted($category->get_formatted_name(['escape' => false])) : '',
             'style' => 'background-color: ' . $bgcolour . '; color: ' . $inkcolour . ';',
         ]);
     }

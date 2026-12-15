@@ -28,6 +28,7 @@ use theme_dimensions\local\landing\guestaccess;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicaccess;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 
 /**
  * Decides what the one notice region of a course page says, for whoever is looking.
@@ -415,7 +416,7 @@ final class builder {
                 $text = get_string(
                     'coursenotice_unlistedcategorytext',
                     self::COMPONENT,
-                    $unlisted->get_formatted_name(['escape' => false])
+                    plaintext::from_formatted($unlisted->get_formatted_name(['escape' => false]))
                 );
             } else {
                 $text = get_string('coursenotice_unlistedcategoryanon', self::COMPONENT);
@@ -436,7 +437,7 @@ final class builder {
                 $text = get_string(
                     'coursenotice_hiddencategorytext',
                     self::COMPONENT,
-                    $hidden->get_formatted_name(['escape' => false])
+                    plaintext::from_formatted($hidden->get_formatted_name(['escape' => false]))
                 );
             } else {
                 $text = get_string('coursenotice_hiddencategoryanon', self::COMPONENT);

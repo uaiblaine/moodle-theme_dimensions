@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\category;
 
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
 use theme_dimensions\output\category_panel;
@@ -138,7 +139,9 @@ final class request {
         $PAGE->set_url($pageurl);
         /* Plain: set_title() formats and escapes for itself. top()'s own formatted name is the
            literal word "Top", so the root is titled with the site's name. */
-        $PAGE->set_title($isroot ? self::site_name() : $category->get_formatted_name(['escape' => false]));
+        $PAGE->set_title(
+            $isroot ? self::site_name() : plaintext::from_formatted($category->get_formatted_name(['escape' => false]))
+        );
         $PAGE->set_heading('');
         $PAGE->add_body_class(category_listing::BODY_CLASS);
         $PAGE->add_body_class('dim-category-public');
@@ -232,10 +235,7 @@ final class request {
     public static function site_name(): string {
         global $SITE;
 
-        return format_string($SITE->fullname, true, [
-            'context' => \core\context\system::instance(),
-            'escape' => false,
-        ]);
+        return plaintext::format($SITE->fullname, \core\context\system::instance());
     }
 
     /**
