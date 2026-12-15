@@ -27,6 +27,7 @@ namespace theme_dimensions\local\category;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
+use theme_dimensions\output\category_panel;
 use theme_dimensions\output\category_pages;
 use theme_dimensions\output\category_toolbar;
 use theme_dimensions\output\opengraph;
@@ -208,7 +209,11 @@ final class request {
            when the service cannot answer, so the sentence travels with the page rather than over a
            network that may be what failed. */
         if (publicaccess::client_enabled()) {
-            $PAGE->requires->strings_for_js([self::STRING_FALLBACK], 'theme_dimensions');
+            /* The panel's name labels travel with the page too: its error state names the area. */
+            $PAGE->requires->strings_for_js(
+                array_merge([self::STRING_FALLBACK], array_values(category_panel::LABELS)),
+                'theme_dimensions'
+            );
             $PAGE->requires->js_call_amd('theme_dimensions/listingvisitor', 'init', [$categoryid]);
         }
 

@@ -108,11 +108,15 @@ final class first_paint_budget_test extends \advanced_testcase {
         'theme_dimensions/listingvisitor',
     ];
 
-    /** @var int Strings the logged-in shell adds to strings_for_js: none, its sentences come with the answers. */
-    private const STRINGS = 0;
+    /**
+     * @var int Strings the logged-in shell adds to strings_for_js: the panel's seven name labels
+     *   (category_panel::LABELS), which its module builds before every render; every other sentence comes with the
+     *   answers.
+     */
+    private const STRINGS = 7;
 
-    /** @var int Strings the visitor's shell adds to strings_for_js, the live listing open: its fallback sentence alone. */
-    private const PUBLIC_STRINGS = 1;
+    /** @var int Strings the visitor's shell adds to strings_for_js, the live listing open: its fallback sentence and the labels. */
+    private const PUBLIC_STRINGS = 8;
 
     /**
      * Seed a public category of courses with the landing page model and a cover each, and a viewer.
@@ -357,7 +361,7 @@ final class first_paint_budget_test extends \advanced_testcase {
      * The visitor's page asks for exactly these theme modules at load, the live listing open, and this many strings.
      *
      * Only the theme's modules are compared ({@see theirs()}). The switch closed is the control:
-     * the live listing and its one string leave the page with it.
+     * the live listing and its strings leave the page with it.
      */
     public function test_the_visitors_page_asks_for_exactly_its_modules_at_load(): void {
         [$categoryid] = $this->seed(6);
@@ -371,6 +375,6 @@ final class first_paint_budget_test extends \advanced_testcase {
         self::forget();
         [, $modules, $strings] = $this->visitor($categoryid, []);
         $this->assertNotContains('theme_dimensions/listingvisitor', $modules, 'Control: the switch closed, no live listing.');
-        $this->assertSame(self::PUBLIC_STRINGS - 1, $strings, 'Control: and no fallback sentence.');
+        $this->assertSame(0, $strings, 'Control: and no fallback sentence, nor the panel\'s labels.');
     }
 }

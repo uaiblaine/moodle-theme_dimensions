@@ -42,7 +42,10 @@
     else a fallback card naming the plan, its status and whether it follows a template; the menu is the
     card's kebab, named "Actions for" the plan in visually hidden text, with the ul's title dropped (the
     module copies the name into the CSS tooltip's attribute as text: the plan's name is formatted HTML,
-    never written into an attribute by the template); the evidence link is an outline button beside the navigation; the empty message is the
+    never triple-stashed into an attribute by the template); that label is the theme renderer's
+    dimactionslabel, built from the plan's stored name and printed escaped once, and on core's client
+    re-render, which carries no such key, theme_dimensions/labels builds it from the name the span carries
+    double-stashed in data-dim-label-html; the evidence link is an outline button beside the navigation; the empty message is the
     Design System's compact line; a scope by status, a count, the favourites star, Filters (the plan
     template's tags) with its panel and chips row, Organise (sort only) with its menu, and a search, printed
     hidden and revealed by the module, with a second hidden line for criteria that leave nothing.
@@ -54,6 +57,7 @@
     * navigation - array of strings containing buttons for navigation
     * canreaduserevidence - whether the viewer may read the user's evidence of prior learning
     * plans[].duedate, plans[].timemodified - core's plan fields, read by the sort
+    * plans[].dimactionslabel - the theme's menu label, absent on core's re-render
 
     Example context (json):
     {
@@ -75,6 +79,7 @@
                 "id": 4,
                 "userid": 3,
                 "name": "Kitchen plan",
+                "dimactionslabel": "Actions for Kitchen plan",
                 "duedate": 1798761600,
                 "timemodified": 1767225600,
                 "statusname": "Active",
@@ -100,6 +105,7 @@
                 "id": 5,
                 "userid": 3,
                 "name": "Garden plan",
+                "dimactionslabel": "Actions for Garden plan",
                 "duedate": 0,
                 "timemodified": 1767312000,
                 "statusname": "Draft",
@@ -255,7 +261,7 @@
                 <ul class="planactions">
                 <li>
                     <a href="#" class="dim-comp-plan-menu-trigger dim-comp-tip">
-                        {{#pix}} i/menu, core {{/pix}}<span class="visually-hidden">{{#str}} competency_planactions, theme_dimensions, {{{name}}} {{/str}}</span>
+                        {{#pix}} i/menu, core {{/pix}}<span class="visually-hidden" data-dim-label="competency_planactions" data-dim-label-component="theme_dimensions" data-dim-label-html="{{name}}">{{dimactionslabel}}</span>
                     </a>
                     <ul class="dropdown dropdown-menu">
                     {{#canbeedited}}
@@ -338,6 +344,9 @@
 
     {{#js}}
     // Initialise the JS.
+    require(['theme_dimensions/labels'], function(Labels) {
+        Labels.init();
+    });
     require(['tool_lp/planactions'], function(ActionsMod) {
         var planActions = new ActionsMod('plans');
         planActions.enhanceMenubar('.planactions');

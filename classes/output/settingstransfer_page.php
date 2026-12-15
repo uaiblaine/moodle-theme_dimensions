@@ -102,7 +102,7 @@ final class settingstransfer_page implements renderable, templatable {
             'importform' => $this->importform,
             'snapshots' => $snapshots,
             'hassnapshots' => $snapshots !== [],
-            'keep' => snapshots::KEEP,
+            'snapshotsintro' => get_string('settingstransfer_snapshots_intro', 'theme_dimensions', snapshots::KEEP),
         ];
     }
 

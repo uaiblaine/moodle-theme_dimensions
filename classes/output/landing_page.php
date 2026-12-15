@@ -277,8 +277,34 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             $exported->showclosed = true;
         }
 
+        $this->add_notes($exported);
         $this->add_bar($exported);
         return $exported;
+    }
+
+    /**
+     * The sentences built from a date or a course name, each from the plain value the context already holds.
+     *
+     * The template prints each escaped once with a double stash; core's string helper would print the lang string
+     * unescaped beside a value it escaped. A note whose value is absent is null, as the value is.
+     *
+     * @param \stdClass $exported The context so far: heldon, appliedon, scheduledfrom, scheduleduntil, expiredon and
+     *   prerequisite are read.
+     * @return void
+     */
+    private function add_notes(\stdClass $exported): void {
+        $exported->heldonnote = $exported->heldon === null ? null
+            : get_string('landing_heldon', self::COMPONENT, $exported->heldon);
+        $exported->appliednote = $exported->appliedon === null ? null
+            : get_string('landing_pendingnote', self::COMPONENT, $exported->appliedon);
+        $exported->scheduledheading = $exported->scheduledfrom === null ? null
+            : get_string('landing_scheduledheading', self::COMPONENT, $exported->scheduledfrom);
+        $exported->scheduledendnote = $exported->scheduleduntil === null ? null
+            : get_string('landing_scheduledend', self::COMPONENT, $exported->scheduleduntil);
+        $exported->expirednote = $exported->expiredon === null ? null
+            : get_string('landing_expirednote', self::COMPONENT, $exported->expiredon);
+        $exported->conditionalnote = $exported->prerequisite === null ? null
+            : get_string('landing_conditionalnote', self::COMPONENT, $exported->prerequisite['name']);
     }
 
     /**
@@ -369,7 +395,11 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
         foreach ($drawn as $index => $entry) {
             $position = $index + 1;
             if ($entry['kind'] === display::GHOST) {
-                $steps[] = ['n' => $position, 'isghost' => true];
+                $steps[] = [
+                    'n' => $position,
+                    'numberlabel' => get_string('landing_trail_stepnumber', self::COMPONENT, $position),
+                    'isghost' => true,
+                ];
                 continue;
             }
             $step = $entry['step'];
@@ -381,6 +411,7 @@ class landing_page implements \core\output\named_templatable, \core\output\rende
             $name = $this->plain($step->name, $context);
             $card = [
                 'n' => $position,
+                'numberlabel' => get_string('landing_trail_stepnumber', self::COMPONENT, $position),
                 'isghost' => false,
                 'name' => $name,
                 'url' => links::page($refid)->out(false),

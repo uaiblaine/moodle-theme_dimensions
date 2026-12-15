@@ -217,9 +217,12 @@ final class tool_lp_renderer_test extends \advanced_testcase {
             $menu = $node . "//ul[@class='planactions']/li/a[@href='#']/following-sibling::ul" .
                 "[contains(@class, 'dropdown-menu')]/li[@class='dropdown-item']/a[@data-action='plan-delete']";
             $this->assertSame(1, $xpath->query($menu)->length, "Plan {$planid} lost core's menu structure.");
+            // Core's export has no label: the span names its string and the plan's name, and theme_dimensions/labels
+            // writes the sentence on the client.
             $named = $node . "//ul[@class='planactions']//span[contains(@class, 'visually-hidden')]" .
-                "[normalize-space(.)='Actions for {$name}']";
-            $this->assertSame(1, $xpath->query($named)->length, "The menu of plan {$planid} is not named.");
+                "[@data-dim-label='competency_planactions'][@data-dim-label-component='theme_dimensions']" .
+                "[@data-dim-label-html='{$name}'][normalize-space(.)='']";
+            $this->assertSame(1, $xpath->query($named)->length, "The menu of plan {$planid} cannot be named on the client.");
             $this->assertSame(1, $xpath->query("//a[@data-action='plan-delete'][ancestor::li[@data-id='{$planid}']]" .
                 "/ancestor::*[@data-region='plan-node']")->length, 'One plan node above each action, as _findPlanData needs.');
         }

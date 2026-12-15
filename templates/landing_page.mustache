@@ -156,6 +156,7 @@
             "steps": [
                 {
                     "n": 1,
+                    "numberlabel": "Course 1",
                     "isghost": false,
                     "name": "Fundamentals of Management",
                     "url": "https://example.com/theme/dimensions/landing.php?id=51",
@@ -166,6 +167,7 @@
                 },
                 {
                     "n": 2,
+                    "numberlabel": "Course 2",
                     "isghost": false,
                     "name": "Public Budgeting",
                     "url": "https://example.com/theme/dimensions/landing.php?id=52",
@@ -179,7 +181,7 @@
                     "islocked": false,
                     "isnext": true
                 },
-                {"n": 3, "isghost": true}
+                {"n": 3, "numberlabel": "Course 3", "isghost": true}
             ],
             "count": 3,
             "countlabel": "3 courses",
@@ -210,6 +212,7 @@
         "isheld": false,
         "isheldonly": false,
         "heldon": null,
+        "heldonnote": null,
         "isvisitor": false,
         "showlogin": false,
         "isguestaccess": false,
@@ -222,11 +225,15 @@
         "programurl": null,
         "isexpired": true,
         "expiredon": "30/09/2026",
+        "expirednote": "Your enrolment ended on 30/09/2026.",
         "isconditional": false,
         "prerequisite": null,
+        "conditionalnote": null,
         "isscheduled": false,
         "scheduledfrom": "12/11/2026",
         "scheduleduntil": "12/02/2027",
+        "scheduledheading": "Your access starts on 12/11/2026",
+        "scheduledendnote": "Available until 12/02/2027.",
         "isopen": true,
         "tracksheading": "Choose how to take part",
         "choicenames": false,
@@ -235,6 +242,7 @@
         "loginurl": "https://example.com/login/index.php",
         "courseurl": "https://example.com/course/view.php?id=42",
         "appliedon": null,
+        "appliednote": null,
         "bar": {
             "url": "#dimensions-landing-card",
             "label": "Enrol",
@@ -456,7 +464,7 @@
                                             {{#category}}
                                                 <span class="dimensions-landing__stepcat">{{.}}</span>
                                             {{/category}}
-                                            <h3 class="dimensions-landing__stepname"><span class="visually-hidden">{{#str}} landing_trail_stepnumber, theme_dimensions, {{n}} {{/str}}: </span><a href="{{url}}">{{name}}</a></h3>
+                                            <h3 class="dimensions-landing__stepname"><span class="visually-hidden">{{numberlabel}}: </span><a href="{{url}}">{{name}}</a></h3>
                                             <div class="dimensions-landing__stepmeta">
                                                 {{#hours}}
                                                     <span class="dimensions-landing__stephours">{{.}}</span>
@@ -476,7 +484,7 @@
                                         <div class="dimensions-landing__stepcover" aria-hidden="true">{{#pix}} t/locked, core {{/pix}}</div>
                                         <div class="dimensions-landing__stepbody">
                                             <span class="dimensions-landing__stepbone" aria-hidden="true"></span>
-                                            <p class="dimensions-landing__stepghost"><span class="visually-hidden">{{#str}} landing_trail_stepnumber, theme_dimensions, {{n}} {{/str}}: </span>{{#str}} landing_trail_ghost, theme_dimensions {{/str}}</p>
+                                            <p class="dimensions-landing__stepghost"><span class="visually-hidden">{{numberlabel}}: </span>{{#str}} landing_trail_ghost, theme_dimensions {{/str}}</p>
                                             <a class="dimensions-landing__steplogin" href="{{loginurl}}">{{#str}} login {{/str}}</a>
                                         </div>
                                     </div>
@@ -512,7 +520,7 @@
                 <div class="dimensions-landing__enrol">
                     {{#isheldonly}}
                         <h2 class="dimensions-landing__cardtitle">{{#str}} landing_enrolheading, theme_dimensions {{/str}}</h2>
-                        <p class="dimensions-landing__held">{{#str}} landing_heldon, theme_dimensions, {{heldon}} {{/str}}</p>
+                        <p class="dimensions-landing__held">{{heldonnote}}</p>
                         <p class="dimensions-landing__note">{{#str}} landing_heldnote, theme_dimensions {{/str}}</p>
                     {{/isheldonly}}
                     {{#isenrolled}}
@@ -533,17 +541,17 @@
                     {{/isenrolled}}
                     {{#ispending}}
                         <h2 class="dimensions-landing__cardtitle">{{#str}} landing_pendingheading, theme_dimensions {{/str}}</h2>
-                        <p class="dimensions-landing__pending">{{#str}} landing_pendingnote, theme_dimensions, {{appliedon}} {{/str}}</p>
+                        <p class="dimensions-landing__pending">{{appliednote}}</p>
                     {{/ispending}}
                     {{#iswaitlisted}}
                         <h2 class="dimensions-landing__cardtitle">{{#str}} landing_waitlistedheading, theme_dimensions {{/str}}</h2>
-                        <p class="dimensions-landing__pending">{{#str}} landing_pendingnote, theme_dimensions, {{appliedon}} {{/str}}</p>
+                        <p class="dimensions-landing__pending">{{appliednote}}</p>
                     {{/iswaitlisted}}
                     {{#isscheduled}}
-                        <h2 class="dimensions-landing__cardtitle">{{#str}} landing_scheduledheading, theme_dimensions, {{scheduledfrom}} {{/str}}</h2>
+                        <h2 class="dimensions-landing__cardtitle">{{scheduledheading}}</h2>
                         <p class="dimensions-landing__pending">{{#str}} landing_schedulednote, theme_dimensions {{/str}}</p>
                         {{#scheduleduntil}}
-                            <p class="dimensions-landing__note">{{#str}} landing_scheduledend, theme_dimensions, {{scheduleduntil}} {{/str}}</p>
+                            <p class="dimensions-landing__note">{{scheduledendnote}}</p>
                         {{/scheduleduntil}}
                     {{/isscheduled}}
                     {{#isvisitor}}
@@ -592,10 +600,10 @@
                         </a>
                     {{/isprogramlocked}}
                     {{#isexpired}}
-                        <p class="dimensions-landing__pending">{{#str}} landing_expirednote, theme_dimensions, {{expiredon}} {{/str}}</p>
+                        <p class="dimensions-landing__pending">{{expirednote}}</p>
                     {{/isexpired}}
                     {{#isconditional}}
-                        <p class="dimensions-landing__pending">{{#str}} landing_conditionalnote, theme_dimensions, {{prerequisite.name}} {{/str}}</p>
+                        <p class="dimensions-landing__pending">{{conditionalnote}}</p>
                         <a class="btn btn-outline-primary dimensions-landing__btn" href="{{prerequisite.url}}">
                             {{#str}} landing_prerequisitebutton, theme_dimensions {{/str}}
                         </a>
@@ -604,7 +612,7 @@
                         <p class="dimensions-landing__closed">{{#str}} landing_closed, theme_dimensions {{/str}}</p>
                     {{/showclosed}}
                     {{#isenrolled}}{{#isheld}}
-                        <p class="dimensions-landing__note">{{#str}} landing_heldon, theme_dimensions, {{heldon}} {{/str}}</p>
+                        <p class="dimensions-landing__note">{{heldonnote}}</p>
                     {{/isheld}}{{/isenrolled}}
                     {{#methods}}
                         <div class="dimensions-landing__methodentry{{#trackname}} dimensions-landing__track{{/trackname}}">

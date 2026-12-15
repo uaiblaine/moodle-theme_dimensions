@@ -27,11 +27,11 @@
     to the user competency's page (core's own, which asks core's rule again); a plain press opens the detail
     beside the list instead, copied from the item's template element. The kind flags (isactivity, iscourse,
     isrule, israting, isrestore, isunlinked, isrecord) and hasdetailfacts are the module's, from the record's
-    kind and fields.
+    kind and fields, and so is feedslabel ("Feeds <competency>"), built from the plain competency name.
 
     Context variables required for this template:
-    * records - id, time, month, monthlabel, date, title, competency, competencyurl, gradename, actor, note, url
-      and one kind flag each
+    * records - id, time, month, monthlabel, date, title, competency, feedslabel, competencyurl, gradename, actor,
+      note, url and one kind flag each
 
     Example context (json):
     {
@@ -45,6 +45,7 @@
                 "title": "The competency rating was manually set.",
                 "competencyid": 12,
                 "competency": "Data protection",
+                "feedslabel": "Feeds Data protection",
                 "competencyurl": "https://example.com/admin/tool/lp/user_competency.php?id=40",
                 "gradename": "Competent",
                 "actor": "Renato Dias",
@@ -79,7 +80,7 @@
                 </div>
                 <h4 class="dim-comp-ev-title"><a href="{{competencyurl}}" data-action="dim-comp-ev-open">{{title}}</a></h4>
                 {{#competency}}
-                <p class="dim-comp-ev-feeds">{{#str}} competency_evidencefeeds, theme_dimensions, {{competency}} {{/str}}</p>
+                <p class="dim-comp-ev-feeds">{{feedslabel}}</p>
                 {{/competency}}
             </div>
         </div>

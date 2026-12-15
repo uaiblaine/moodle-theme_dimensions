@@ -90,6 +90,21 @@ export const CLASSES = {
 /** The panel's template: the server renders it for ?open=, the component for a press. */
 export const TEMPLATE = 'theme_dimensions/category_panel';
 
+/**
+ * The strings that carry only the area's name: the template's `labels` key and the lang string, built from the plain
+ * name before every render and printed escaped once. category_panel::LABELS on the server, held equal by
+ * string_helper_sinks_test; the page pre-loads them, so the error state needs no network.
+ */
+export const LABELS = {
+    loading: 'category_panel_loading',
+    error: 'category_panel_error',
+    sort: 'category_panel_sort',
+    close: 'category_panel_closelabel',
+    also: 'category_panel_also',
+    alsoall: 'category_panel_alsoall',
+    empty: 'category_panel_empty',
+} as const;
+
 /** The panel element's id, which every poster's control controls. */
 export const PANEL_ID = 'dim-panel';
 

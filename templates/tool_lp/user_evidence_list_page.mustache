@@ -42,7 +42,9 @@
     triple-stashed as core prints it.
     Changed: a dated list in place of the table; each evidence's date (core's timecreated), its competencies'
     ids and its month as attributes; the menu is the item's kebab, named "Actions for" the evidence in visually
-    hidden text; the detail beside the list is copied by the script from a template element of each item, whose
+    hidden text (the theme renderer's dimactionslabel, built from the stored name and printed escaped once; on
+    core's client re-render, which carries no such key, theme_dimensions/labels builds it from the name the span
+    carries double-stashed in data-dim-label-html); the detail beside the list is copied by the script from a template element of each item, whose
     buttons press the item's own menu entries, so core's handlers stay the only ones; a hidden bar, a hidden
     side panel, a loading line and the button that loads older records, all revealed by the script; an idle
     competency (usercompetency.status 0, whose statusname core sets to "-") prints no status and no
@@ -54,6 +56,7 @@
     * evidence - The list of evidence, core's user_evidence_summary_exporter
     * navigation - Buttons to add to the page
     * pluginbaseurl - The plugin base URL
+    * evidence[].dimactionslabel - the theme's menu label, absent on core's re-render
 
     Example context (json):
     {
@@ -70,6 +73,7 @@
                 "id": 7,
                 "userid": 3,
                 "name": "Data protection certificate",
+                "dimactionslabel": "Actions for Data protection certificate",
                 "description": "<p>Eight hours, with exercises.</p>",
                 "url": "https://example.com/certificates/8841",
                 "urlshort": "example.com/certificates/8841",
@@ -125,6 +129,7 @@
                 "id": 8,
                 "userid": 3,
                 "name": "Accessible materials",
+                "dimactionslabel": "Actions for Accessible materials",
                 "description": "",
                 "url": "",
                 "urlshort": "",
@@ -282,7 +287,7 @@
                         <ul class="user-evidence-actions">
                         <li>
                             <a href="#" class="dim-comp-plan-menu-trigger dim-comp-tip">
-                                {{#pix}} i/menu, core {{/pix}}<span class="visually-hidden">{{#str}} competency_evidenceactions, theme_dimensions, {{{name}}} {{/str}}</span>
+                                {{#pix}} i/menu, core {{/pix}}<span class="visually-hidden" data-dim-label="competency_evidenceactions" data-dim-label-component="theme_dimensions" data-dim-label-html="{{name}}">{{dimactionslabel}}</span>
                             </a>
                             <ul class="dropdown dropdown-menu">
                                 <li class="dropdown-item">
@@ -390,6 +395,9 @@
     </div>
 
     {{#js}}
+    require(['theme_dimensions/labels'], function(Labels) {
+        Labels.init();
+    });
     require(['tool_lp/user_evidence_actions'], function(UserEvidenceActions) {
         var uea = new UserEvidenceActions('list');
         uea.enhanceMenubar('.user-evidence-actions');
