@@ -32,6 +32,7 @@ use local_unlistedcourses\category_discoverability;
 use local_unlistedcourses\discoverability;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\styleurl;
 
 /**
@@ -980,10 +981,10 @@ final class population {
             if (isset($names[$categoryid]) || !isset($scope->categories[$categoryid]) || !$scope->is_open($categoryid)) {
                 continue;
             }
-            $names[$categoryid] = format_string($scope->categories[$categoryid]->name, true, [
-                'context' => \core\context\coursecat::instance($categoryid),
-                'escape' => false,
-            ]);
+            $names[$categoryid] = plaintext::format(
+                $scope->categories[$categoryid]->name,
+                \core\context\coursecat::instance($categoryid)
+            );
         }
         return $names;
     }
@@ -1441,10 +1442,7 @@ final class population {
             $row = $scope->categories[$id];
             $tree[] = [
                 'id' => $id,
-                'name' => format_string($row->name, true, [
-                    'context' => \core\context\coursecat::instance($id),
-                    'escape' => false,
-                ]),
+                'name' => plaintext::format($row->name, \core\context\coursecat::instance($id)),
                 'depth' => (int) $row->depth - $rootdepth,
                 'linkable' => $scope->anonymous ? (bool) ($public[$id] ?? false) : true,
             ];
@@ -1669,7 +1667,7 @@ final class population {
             : ['style' => '', 'hasmark' => false, 'markfolder' => false];
         return [
             'id' => $childid,
-            'name' => format_string($row->name, true, ['context' => $context, 'escape' => false]),
+            'name' => plaintext::format($row->name, $context),
             'url' => links::showcase($childid, [], $scope->anonymous)->out(false),
             'description' => $excerpt,
             'hasdescription' => $excerpt !== '',
@@ -2004,9 +2002,9 @@ final class population {
      * The text of a category's card: its own card text when it has one, else an excerpt of its description.
      *
      * The card text is plain and short by construction ({@see branding::CARDSUMMARY_MAXLENGTH},
-     * the length the excerpt is cut at), and it is returned in the plain spelling: format_string()
-     * with escape off runs the filters (multilang) and strips any markup, and the card template's
-     * double stash escapes it exactly once. The description's excerpt is already plain text.
+     * the length the excerpt is cut at), and it is returned in the plain spelling: {@see plaintext::format()}
+     * runs the filters (multilang) and strips any markup, and the card template's double stash
+     * escapes it exactly once. The description's excerpt is already plain text.
      *
      * @param string $cardsummary The category's own card text, '' for none.
      * @param \stdClass|null $description A row carrying description and descriptionformat, or null.
@@ -2015,7 +2013,7 @@ final class population {
      */
     private static function card_text(string $cardsummary, ?\stdClass $description, \core\context $context): string {
         if (trim($cardsummary) !== '') {
-            return trim(format_string($cardsummary, true, ['context' => $context, 'escape' => false]));
+            return trim(plaintext::format($cardsummary, $context));
         }
         return self::excerpt($description, $context);
     }

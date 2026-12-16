@@ -38,6 +38,7 @@ use theme_dimensions\local\category\page_result;
 use theme_dimensions\local\category\publicaccess;
 use theme_dimensions\local\category\request;
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\plaintext;
 
 /**
  * The page header of the category showcase: branding, the category's navigation, the fold control.
@@ -334,7 +335,9 @@ class category_hero implements renderable, templatable {
         return (object) [
             'categoryid' => $categoryid,
             // The root's own formatted name is the word "Top", which names nothing: see root_title().
-            'title' => $isroot ? $this->root_title() : $this->category->get_formatted_name(['escape' => false]),
+            'title' => $isroot
+                ? $this->root_title()
+                : plaintext::from_formatted($this->category->get_formatted_name(['escape' => false])),
             'classes' => implode(' ', $classes),
             'style' => $style,
             'hasimage' => $imageurl !== null,
@@ -452,7 +455,7 @@ class category_hero implements renderable, templatable {
                 continue;
             }
             $trail[] = [
-                'name' => $parent->get_formatted_name(['escape' => false]),
+                'name' => plaintext::from_formatted($parent->get_formatted_name(['escape' => false])),
                 'url' => links::showcase($parentid, [], $anonymous)->out(false),
             ];
         }

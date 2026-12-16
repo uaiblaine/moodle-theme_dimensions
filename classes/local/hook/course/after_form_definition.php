@@ -32,6 +32,7 @@ use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\offer;
 use theme_dimensions\local\landing\publicaccess;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\related\choice;
 use theme_dimensions\local\related\finder;
 use theme_dimensions\local\trail\trail;
@@ -288,7 +289,7 @@ class after_form_definition {
         foreach ($undated as $instance) {
             $name = trim((string) $instance->name);
             $names[] = $name !== ''
-                ? format_string($name, true, ['context' => $context, 'escape' => false])
+                ? plaintext::format($name, $context)
                 : get_string('pluginname', 'enrol_' . $instance->enrol);
         }
         $message = get_string('landing_nodeadline', landingfields::COMPONENT, implode(', ', $names));

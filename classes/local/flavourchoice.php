@@ -299,7 +299,7 @@ final class flavourchoice {
         }
 
         $looks = ['titles' => [], 'marks' => []];
-        $options = ['context' => \context_system::instance(), 'escape' => false];
+        $context = \context_system::instance();
         $records = $DB->get_records_list(
             'theme_boost_union_flavours',
             'id',
@@ -308,7 +308,7 @@ final class flavourchoice {
             'id, title, look_favicon, look_brandcolor'
         );
         foreach ($records as $record) {
-            $looks['titles'][(int) $record->id] = format_string($record->title, true, $options);
+            $looks['titles'][(int) $record->id] = plaintext::format($record->title, $context);
             $looks['marks'][(int) $record->id] = [
                 'favicon' => (string) $record->look_favicon !== '' ? (string) $record->look_favicon : null,
                 'colour' => self::safe_colour((string) $record->look_brandcolor),

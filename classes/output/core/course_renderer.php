@@ -36,6 +36,7 @@ use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\facets;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\output\category_actions;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
@@ -153,7 +154,9 @@ class course_renderer extends \theme_boost_union\output\core\course_renderer {
         $folded = category_hero::fold($requestedfold);
 
         // Plain: set_title() formats and escapes for itself. top()'s own name is the word "Top".
-        $this->page->set_title($isroot ? get_string('courses') : $coursecat->get_formatted_name(['escape' => false]));
+        $this->page->set_title(
+            $isroot ? get_string('courses') : plaintext::from_formatted($coursecat->get_formatted_name(['escape' => false]))
+        );
         $this->page->add_body_class(self::BODY_CLASS);
 
         /* The root has no manage menu: category_actions builds the menu of one category, and the

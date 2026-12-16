@@ -30,6 +30,7 @@ use core_competency\api;
 use core_reportbuilder\local\helpers\database;
 use report_competency\output\report;
 use theme_dimensions\local\coursestaff;
+use theme_dimensions\local\plaintext;
 
 /**
  * Who may read the class report, which learners it lists, and which competencies it shows as columns.
@@ -360,7 +361,7 @@ final class classreport {
             $plain = [];
             $escaped = [];
             foreach (explode(',', (string) $record->scale) as $index => $item) {
-                $plain[$index + 1] = format_string(trim($item), true, ['context' => $context, 'escape' => false]);
+                $plain[$index + 1] = plaintext::format(trim($item), $context);
                 $escaped[$index + 1] = format_string(trim($item), true, ['context' => $context]);
             }
             $scales[(int) $record->id] = ['plain' => $plain, 'escaped' => $escaped];

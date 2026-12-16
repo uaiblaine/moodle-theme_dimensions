@@ -25,6 +25,7 @@
 namespace theme_dimensions\output;
 
 use theme_dimensions\local\focusmode;
+use theme_dimensions\local\plaintext;
 
 /**
  * Builds the sub-context of the bar which stands in for Boost Union's navbar in focus mode.
@@ -39,7 +40,7 @@ use theme_dimensions\local\focusmode;
  * navbar colour, recolours the bar with no code here at all.
  *
  * Every value below lands in a Mustache double stash and therefore leaves in the plain
- * spelling, which is why the activity and course names are formatted with escape => false. The header
+ * spelling, which is why the activity and course names are formatted by {@see plaintext}. The header
  * actions and the edit switch are the exceptions - they are finished HTML core rendered,
  * and the template puts them in triple stashes.
  *
@@ -87,7 +88,7 @@ class focusmode_bar implements \core\output\renderable, \core\output\templatable
         $leaveform = !focusmode::leaves_course($cm);
 
         return [
-            'title' => $cm->get_formatted_name(['escape' => false]),
+            'title' => plaintext::from_formatted($cm->get_formatted_name(['escape' => false])),
             'coursename' => $this->course_name(),
             'closeurl' => focusmode::close_url($cm)->out(false),
             'closelabel' => get_string('focusmode_close', self::COMPONENT),
@@ -114,11 +115,7 @@ class focusmode_bar implements \core\output\renderable, \core\output\templatable
     private function course_name(): string {
         $course = $this->page->course;
 
-        return format_string(
-            $course->shortname,
-            true,
-            ['context' => \context_course::instance($course->id), 'escape' => false]
-        );
+        return plaintext::format($course->shortname, \context_course::instance($course->id));
     }
 
     /**

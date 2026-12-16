@@ -36,6 +36,7 @@ use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 
 /**
  * Courses of the event model whose dates meet the window: one bar each, from the course start to its end.
@@ -334,10 +335,7 @@ final class event_courses implements source {
             'id' => $courseid,
             'source' => self::SOURCE,
             'key' => $key,
-            'name' => format_string($row->fullname, true, [
-                'context' => \core\context\course::instance($courseid),
-                'escape' => false,
-            ]),
+            'name' => plaintext::format($row->fullname, \core\context\course::instance($courseid)),
             'timestart' => $start,
             'timeduration' => max(0, $end - $start),
             'courseid' => $courseid,

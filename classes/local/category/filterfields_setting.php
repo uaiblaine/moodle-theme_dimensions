@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\category;
 
 use core_course\customfield\course_handler;
+use theme_dimensions\local\plaintext;
 
 /**
  * A multiselect over the site's select-type course custom fields, refusing more than four.
@@ -74,10 +75,7 @@ class filterfields_setting extends \admin_setting_configmultiselect {
             if ($field->get('type') !== 'select') {
                 continue;
             }
-            $this->choices[$field->get('shortname')] = format_string($field->get('name'), true, [
-                'context' => \context_system::instance(),
-                'escape' => false,
-            ]);
+            $this->choices[$field->get('shortname')] = plaintext::format($field->get('name'), \context_system::instance());
         }
         return true;
     }

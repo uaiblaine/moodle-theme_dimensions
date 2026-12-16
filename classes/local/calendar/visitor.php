@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local\calendar;
 
+use theme_dimensions\local\plaintext;
+
 /**
  * Whether the calendar page answers a visitor who is not logged in, and what of the page's state a visitor may name.
  *
@@ -129,7 +131,7 @@ final class visitor {
         if (self::multilang_on()) {
             $text = (string) (new \filter_multilang\text_filter($context, []))->filter($text);
         }
-        return format_string($text, true, ['context' => $context, 'escape' => false, 'filter' => false]);
+        return plaintext::format($text, $context, false);
     }
 
     /**

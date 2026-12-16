@@ -32,6 +32,7 @@ use theme_dimensions\local\category\cards;
 use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 
 /**
  * The orchestration of one range call: the sources, the filters, the dictionaries and the day counts.
@@ -306,8 +307,8 @@ final class range {
             $categoryid = (int) $row->category;
             $courses[] = [
                 'id' => $courseid,
-                'fullname' => format_string($row->fullname, true, ['context' => $context, 'escape' => false]),
-                'shortname' => format_string($row->shortname, true, ['context' => $context, 'escape' => false]),
+                'fullname' => plaintext::format($row->fullname, $context),
+                'shortname' => plaintext::format($row->shortname, $context),
                 'categoryid' => isset($categories[$categoryid]) ? $categoryid : 0,
                 'url' => self::view_url($row, $plain),
                 'image' => isset($images[$courseid]) ? $images[$courseid]->out(false) : '',
@@ -429,7 +430,7 @@ final class range {
         foreach ($visible as $categoryid => $category) {
             $categories[$categoryid] = [
                 'id' => $categoryid,
-                'name' => format_string($category->name, true, ['context' => $category->get_context(), 'escape' => false]),
+                'name' => plaintext::format($category->name, $category->get_context()),
                 'bg' => $colours[$categoryid]['bgcolour'],
                 'ink' => $colours[$categoryid]['inkcolour'],
             ];

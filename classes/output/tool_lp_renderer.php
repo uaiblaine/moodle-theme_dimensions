@@ -30,6 +30,7 @@ use core_competency\user_evidence;
 use theme_dimensions\local\competency\coursecompetencies;
 use theme_dimensions\local\competency\evidencelist;
 use theme_dimensions\local\competency\plancards;
+use theme_dimensions\local\plaintext;
 use tool_lp\output\course_competencies_page;
 use tool_lp\output\plans_page;
 use tool_lp\output\template_competencies_page;
@@ -156,8 +157,8 @@ class tool_lp_renderer extends \tool_lp\output\renderer {
      * Each plan's menu label ("Actions for <plan>"), built from the plan's stored name.
      *
      * Core exports the name formatted for HTML (the plan exporter's PARAM_TEXT); the label is built from the stored
-     * name through format_string() with escaping off, in the plan's own context as core formats it, so the copy's
-     * double stash escapes it once. One statement for the page's plans.
+     * name in its plain spelling ({@see plaintext::format()}), in the plan's own context as core formats it, so the
+     * copy's double stash escapes it once. One statement for the page's plans.
      *
      * @param \stdClass $data core's plans page export, decorated: each plan's `dimactionslabel` is written.
      * @return void
@@ -171,10 +172,7 @@ class tool_lp_renderer extends \tool_lp\output\renderer {
         [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
         $names = [];
         foreach (plan::get_records_select("id {$insql}", $params) as $plan) {
-            $names[(int) $plan->get('id')] = format_string($plan->get('name'), true, [
-                'context' => $plan->get_context(),
-                'escape' => false,
-            ]);
+            $names[(int) $plan->get('id')] = plaintext::format($plan->get('name'), $plan->get_context());
         }
         foreach ($data->plans as $plan) {
             $plan->dimactionslabel = get_string('competency_planactions', 'theme_dimensions', $names[(int) $plan->id] ?? '');
@@ -184,7 +182,7 @@ class tool_lp_renderer extends \tool_lp\output\renderer {
     /**
      * Each piece of evidence's menu label ("Actions for <evidence>"), built from its stored name.
      *
-     * As {@see label_plans()}: the stored name through format_string() with escaping off, in the user's context, the
+     * As {@see label_plans()}: the stored name in its plain spelling, in the user's context, the
      * one core's evidence exporter formats it in. One statement for the page's evidence.
      *
      * @param \stdClass $data core's evidence page export, decorated: each piece's `dimactionslabel` is written.
@@ -199,10 +197,7 @@ class tool_lp_renderer extends \tool_lp\output\renderer {
         [$insql, $params] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED);
         $names = [];
         foreach (user_evidence::get_records_select("id {$insql}", $params) as $evidence) {
-            $names[(int) $evidence->get('id')] = format_string($evidence->get('name'), true, [
-                'context' => $evidence->get_context(),
-                'escape' => false,
-            ]);
+            $names[(int) $evidence->get('id')] = plaintext::format($evidence->get('name'), $evidence->get_context());
         }
         foreach ($data->evidence as $item) {
             $item->dimactionslabel = get_string('competency_evidenceactions', 'theme_dimensions', $names[(int) $item->id] ?? '');

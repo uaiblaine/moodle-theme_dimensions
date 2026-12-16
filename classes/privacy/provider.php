@@ -43,6 +43,7 @@ use theme_dimensions\local\competency\classreportpreference;
 use theme_dimensions\local\competency\reportpersistents;
 use theme_dimensions\local\flavourchoice;
 use theme_dimensions\local\focusmode;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
 use theme_dimensions\output\course_notice;
@@ -449,8 +450,7 @@ class provider implements
                     $value = (string) $flavourid;
                 } else {
                     // Plain text: the export is data, and an escaped title would read "Campus &amp; Co" there.
-                    $options = ['context' => \context_system::instance(), 'escape' => false];
-                    $value = format_string($title, true, $options) . ' (' . $flavourid . ')';
+                    $value = plaintext::format($title, \context_system::instance()) . ' (' . $flavourid . ')';
                 }
             }
             writer::export_user_preference(

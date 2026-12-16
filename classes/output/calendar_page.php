@@ -41,6 +41,7 @@ use theme_dimensions\local\calendar\visitor;
 use theme_dimensions\local\calendar\window;
 use theme_dimensions\local\card\boost_union;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programs\states as programs_states;
 use theme_dimensions\local\trail\progress;
 use theme_dimensions\local\trail\trail;
@@ -56,7 +57,7 @@ use theme_dimensions\route\controller\calendar_public;
  * once by {@see page::handle()}), so the first paint asks for nothing; the component hides the server's layer
  * when it has drawn its own.
  *
- * Every text in the props is in the plain spelling (the answer's own, format_string() with escape off), for the
+ * Every text in the props is in the plain spelling (the answer's own, {@see plaintext::format()}), for the
  * client's textContent; the template's double stashes escape the server's layer once.
  *
  * In the week view ({@see page::VIEW_WEEK}) the window is the week's seven days: the toolbar's links move by the week
@@ -548,7 +549,7 @@ class calendar_page implements renderable, templatable {
         $options = [];
         foreach (landingfields::option_lines($shortname) ?? [] as $index => $line) {
             if (!trail::hides_option($shortname, $index + 1)) {
-                $options[] = ['value' => $index + 1, 'label' => format_string($line, true, ['escape' => false])];
+                $options[] = ['value' => $index + 1, 'label' => plaintext::format($line)];
             }
         }
         return $options;

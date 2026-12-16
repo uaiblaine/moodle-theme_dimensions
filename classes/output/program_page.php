@@ -28,6 +28,7 @@ use local_unlistedcourses\category_access;
 use theme_dimensions\local\calendar\page;
 use theme_dimensions\local\category\cards;
 use theme_dimensions\local\coursestaff;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programs\certificate;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\programs\states;
@@ -506,10 +507,7 @@ final class program_page implements \core\output\renderable, \core\output\templa
         if (!$category || !category_access::is_category_discoverable($categoryid) || !$category->is_uservisible()) {
             return null;
         }
-        return format_string($category->name, true, [
-            'context' => \core\context\coursecat::instance($categoryid),
-            'escape' => false,
-        ]);
+        return plaintext::format($category->name, \core\context\coursecat::instance($categoryid));
     }
 
     /**
@@ -564,7 +562,7 @@ final class program_page implements \core\output\renderable, \core\output\templa
             }
             $text = trim(html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             $chip = get_string('programpage_field', self::COMPONENT, (object) [
-                'name' => format_string($data->get_field()->get('name'), true, ['context' => $context, 'escape' => false]),
+                'name' => plaintext::format($data->get_field()->get('name'), $context),
                 'value' => $text,
             ]);
             if ($text === '' || \core_text::strlen($chip) > self::FIELD_CHIP_LENGTH || count($chips) === self::FIELD_CHIPS) {

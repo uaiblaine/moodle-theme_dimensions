@@ -187,7 +187,7 @@ final class identity {
                 $networks ??= \profilefield_social\helper::get_networks();
                 $name = $networks[$definition['name']];
             } else {
-                $name = format_string($definition['name'], true, ['context' => \context_system::instance(), 'escape' => false]);
+                $name = plaintext::format($definition['name'], \context_system::instance());
             }
             $choices[self::PROFILE_PREFIX . $shortname] = get_string('identityfield_profile', self::COMPONENT, $name);
         }
@@ -321,7 +321,7 @@ final class identity {
             return '';
         }
 
-        return trim(format_string((string) $raw, true, ['context' => \context_system::instance(), 'escape' => false]));
+        return trim(plaintext::format((string) $raw, \context_system::instance()));
     }
 
     /**

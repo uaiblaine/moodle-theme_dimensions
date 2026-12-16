@@ -130,7 +130,7 @@ class get_plan_cards extends external_api {
      *
      * The HTML is the block's card template rendered on this server from the block's own builder, every value in it
      * escaped by that template: trusted server markup, put in place as markup by the module. The tag values and
-     * labels are plain text (format_string() without escaping, in {@see plancards::for_user()}), written by the module
+     * labels are plain text (the plain spelling, in {@see plancards::for_user()}), written by the module
      * as text only.
      *
      * @return external_single_structure

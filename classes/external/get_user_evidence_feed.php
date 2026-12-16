@@ -148,7 +148,7 @@ class get_user_evidence_feed extends external_api {
     /**
      * What the function returns: an allowlist.
      *
-     * Every string is plain text (format_string() without escaping, then its own PARAM_TEXT cleaning, in
+     * Every string is plain text (the plain spelling, then its own PARAM_TEXT cleaning, in
      * {@see evidencelist}), written by the module as text or through a template's double stash. Of an evidence row it
      * carries what core's evidence_exporter shows the same viewer on the user competency's page: the description, the
      * rating's name, the acting user's full name, the note and the address (http and https only). It never carries the

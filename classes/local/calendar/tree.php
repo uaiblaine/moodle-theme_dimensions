@@ -26,6 +26,7 @@ namespace theme_dimensions\local\calendar;
 
 use local_unlistedcourses\category_access;
 use theme_dimensions\local\category\branding;
+use theme_dimensions\local\plaintext;
 
 /**
  * The viewer's calendar categories and their ancestors, as a tree, each with its name and branding pair.
@@ -106,7 +107,7 @@ final class tree {
                 $categoryid = (int) $category->id;
                 $nodes[] = [
                     'id' => $categoryid,
-                    'name' => format_string($category->name, true, ['context' => $category->get_context(), 'escape' => false]),
+                    'name' => plaintext::format($category->name, $category->get_context()),
                     'parent' => $parent,
                     'depth' => $depth,
                     'bg' => $colours[$categoryid]['bgcolour'],

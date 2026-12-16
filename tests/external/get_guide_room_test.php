@@ -171,6 +171,28 @@ final class get_guide_room_test extends \advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off the contact's role is still plain: core's escaped spelling keeps the alias's tag
+     * there, and the answer drops it before decoding the ampersand once.
+     *
+     * @return void
+     */
+    public function test_the_contacts_role_is_plain_with_the_setting_off(): void {
+        [$course, $room, $student] = $this->seed();
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $this->assertStringContainsString(
+            '<i>',
+            format_string('Host & <i>guide</i>', true, ['context' => \core\context\course::instance($course->id)]),
+            'Precondition: with the setting off the escaped spelling keeps the tag.'
+        );
+
+        $result = $this->call($student, (int) $room->cmid);
+
+        $this->assertFalse($result['error'], json_encode($result['exception'] ?? null));
+        $this->assertSame('Host & guide', $result['data']['contacts'][0]['rolename']);
+    }
+
+    /**
      * The guest account is refused, and nobody logged in is refused by require_login(); the control is a student.
      *
      * The course takes guests without a password and the guest role may view the room, so core would let the guest in

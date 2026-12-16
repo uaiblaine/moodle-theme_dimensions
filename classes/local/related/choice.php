@@ -26,6 +26,7 @@ namespace theme_dimensions\local\related;
 
 use core_customfield\data_controller;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 
 /**
  * The competencies an editor chose for a landing page's related courses band in manual mode.
@@ -163,9 +164,9 @@ final class choice {
         foreach ($linked as $id => $competency) {
             $context = \core\context::instance_by_id($competency->frameworkcontextid);
             $options[$id] = get_string('landingfield_relatedpairs_option', landingfields::COMPONENT, (object) [
-                'competency' => format_string($competency->shortname, true, ['context' => $context, 'escape' => false]),
+                'competency' => plaintext::format($competency->shortname, $context),
                 'idnumber' => $competency->idnumber,
-                'framework' => format_string($competency->frameworkname, true, ['context' => $context, 'escape' => false]),
+                'framework' => plaintext::format($competency->frameworkname, $context),
             ]);
         }
         return $options;

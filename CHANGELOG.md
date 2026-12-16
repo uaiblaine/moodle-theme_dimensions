@@ -5,6 +5,16 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Names are plain text with "Remove HTML tags from all activity names" off** (2026100708; tier 3: web service answers; no template,
+  string or database change). On a site that has switched off `formatstringstriptags`, `format_string()` returns HTML
+  even with escaping off, so "R&D" was drawn as "R&amp;D", a tag in a name showed as written, and an activity name
+  holding a tag failed the whole answer of the navigation drawer's summary. Every name the theme formats for a double
+  stash, a client's text or a web service (category, course, activity, event, program, field, role, flavour, plan
+  and competency names, and the site's name in the page title and the share tags) goes through the new
+  `local\plaintext` helper, held by a test that scans the theme. The Guide's contact roles and the class report's
+  titles, filters and scale items, which arrive in core's escaped spelling, lose their tags before they are decoded.
+  Nothing changes with the setting on.
+
 - **Sentences built from a name are escaped once** (2026100707; tier 2: templates, renderers, two modules rebuilt). No
   template hands a value to core's string helper any more (fleet Design System D200, security shape K41): that helper
   escapes the value but prints the sentence around it as it is, so a translated or customised string holding a quote,

@@ -36,6 +36,7 @@ use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicfiles;
 use theme_dimensions\local\landing\redirector;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programlock;
 
 /**
@@ -285,7 +286,7 @@ class category_card implements \core\output\renderable, \core\output\templatable
     public function export_for_template(\core\output\renderer_base $output): \stdClass {
         $courseid = (int) $this->course->id;
         $context = \core\context\course::instance($courseid);
-        $fullname = format_string($this->course->fullname, true, ['context' => $context, 'escape' => false]);
+        $fullname = plaintext::format($this->course->fullname, $context);
 
         $state = $this->anonymous ? null : (string) ($this->row->state ?? classifier::STATE_NONE);
         if ($state === classifier::STATE_CONDITIONAL && $this->prerequisite === null) {
@@ -589,10 +590,10 @@ class category_card implements \core\output\renderable, \core\output\templatable
             case classifier::STATE_EXPIRED:
                 return get_string('category_state_expired', self::COMPONENT, $this->date((int) ($this->row->endsat ?? 0)));
             case classifier::STATE_CONDITIONAL:
-                $name = format_string($this->prerequisite->fullname, true, [
-                    'context' => \core\context\course::instance((int) $this->prerequisite->id, IGNORE_MISSING) ?: $context,
-                    'escape' => false,
-                ]);
+                $name = plaintext::format(
+                    $this->prerequisite->fullname,
+                    \core\context\course::instance((int) $this->prerequisite->id, IGNORE_MISSING) ?: $context
+                );
                 return get_string('category_state_conditional', self::COMPONENT, $name);
             default:
                 return self::text($key);

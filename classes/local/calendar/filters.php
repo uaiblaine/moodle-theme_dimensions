@@ -89,7 +89,8 @@ final class filters {
      * A city as both sides of the comparison spell it: trimmed.
      *
      * Both sides already arrive in the same plain spelling: the input through the service's PARAM_TEXT, the
-     * stored value through values_many()'s format_string() (tags stripped, `&` kept), so trimming is all that
+     * stored value through values_many()'s {@see \theme_dimensions\local\plaintext::format()} (tags stripped, `&` kept),
+     * under either value of formatstringstriptags, so trimming is all that
      * is left to do. range_test::test_the_city_filter_cleans_both_sides_alike pins a stored `&` and a stored tag.
      *
      * @param string $city A city, typed or stored.

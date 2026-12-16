@@ -26,6 +26,7 @@ namespace theme_dimensions\output;
 
 use theme_dimensions\local\category\branding;
 use theme_dimensions\local\landing\publicfiles;
+use theme_dimensions\local\plaintext;
 
 /**
  * The head tags of a public page: Open Graph, canonical link and robots directive.
@@ -107,11 +108,8 @@ class opengraph implements \core\output\named_templatable, \core\output\renderab
         global $SITE;
 
         $context = \core\context\course::instance($course->id);
-        $title = format_string($course->fullname, true, ['context' => $context, 'escape' => false]);
-        $sitename = format_string($SITE->fullname, true, [
-            'context' => \core\context\system::instance(),
-            'escape' => false,
-        ]);
+        $title = plaintext::format($course->fullname, $context);
+        $sitename = plaintext::format($SITE->fullname, \core\context\system::instance());
         $description = trim((string) $description);
         return new opengraph(
             $title,
@@ -143,11 +141,8 @@ class opengraph implements \core\output\named_templatable, \core\output\renderab
         global $SITE;
 
         $categoryid = (int) $category->id;
-        $title = $category->get_formatted_name(['escape' => false]);
-        $sitename = format_string($SITE->fullname, true, [
-            'context' => \core\context\system::instance(),
-            'escape' => false,
-        ]);
+        $title = plaintext::from_formatted($category->get_formatted_name(['escape' => false]));
+        $sitename = plaintext::format($SITE->fullname, \core\context\system::instance());
         $description = trim((string) ($branding['publicsummary'] ?? ''));
         return new opengraph(
             $title,
@@ -184,7 +179,7 @@ class opengraph implements \core\output\named_templatable, \core\output\renderab
         global $SITE;
 
         $context = \core\context\system::instance();
-        $sitename = format_string($SITE->fullname, true, ['context' => $context, 'escape' => false]);
+        $sitename = plaintext::format($SITE->fullname, $context);
         $description = self::first_paragraph(
             (string) ($SITE->summary ?? ''),
             (int) ($SITE->summaryformat ?? FORMAT_HTML),
@@ -214,7 +209,7 @@ class opengraph implements \core\output\named_templatable, \core\output\renderab
     public static function for_calendar(\core\url $url): opengraph {
         global $SITE;
 
-        $sitename = format_string($SITE->fullname, true, ['context' => \core\context\system::instance(), 'escape' => false]);
+        $sitename = plaintext::format($SITE->fullname, \core\context\system::instance());
         return new opengraph(
             get_string('calendar_title', 'theme_dimensions'),
             null,

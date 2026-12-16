@@ -35,6 +35,7 @@ use theme_dimensions\local\calendar\rooms;
 use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\calendar\source;
 use theme_dimensions\local\calendar\window;
+use theme_dimensions\local\plaintext;
 
 /**
  * Core's events in the window, read exactly as core's month view reads them, reduced to slim items.
@@ -49,7 +50,7 @@ use theme_dimensions\local\calendar\window;
  * here. The parity test holds the ids against calendar_get_view() per role.
  *
  * What an item carries is an allowlist: no description, no image, no formatted HTML. The name and the
- * location are format_string()'s plain spelling (`escape => false`: tags stripped, nothing escaped), in the
+ * location are in the plain spelling ({@see plaintext::format()}: tags stripped, nothing escaped), in the
  * event's own context, as core's exporter formats them. The url is the one core's exporter computes
  * ({@see \core_calendar\external\event_exporter::get_other_values()}) where it is the event's own: the
  * activity's view page, the category's page. Every other event links to its course's page, which the answer
@@ -497,7 +498,7 @@ final class core_events implements source {
             'id' => (int) $event->get_id(),
             'source' => self::SOURCE,
             'key' => $key,
-            'name' => format_string($event->get_name(), true, ['context' => $context, 'escape' => false]),
+            'name' => plaintext::format($event->get_name(), $context),
             'timestart' => $start,
             'timeduration' => $roomspan > 0 ? $roomspan : $times->get_end_time()->getTimestamp() - $start,
             'courseid' => $courseid,
@@ -507,7 +508,7 @@ final class core_events implements source {
             'instance' => $cm ? (int) $cm->instance : 0,
             'component' => (string) $event->get_component(),
             'eventtype' => (string) $event->get_type(),
-            'location' => format_string((string) $event->get_location(), true, ['context' => $context, 'escape' => false]),
+            'location' => plaintext::format((string) $event->get_location(), $context),
             'url' => $url,
             'actionevent' => $actionevent,
             'action' => $action,

@@ -35,6 +35,7 @@ use theme_dimensions\local\category\population;
 use theme_dimensions\local\category\publicaccess;
 use theme_dimensions\local\category\remembered;
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\plaintext;
 
 /**
  * Builds the context of one page of the showcase: the navigation tree, the toolbar, the grid, the pager.
@@ -771,10 +772,7 @@ class category_listing implements \core\output\named_templatable, \core\output\r
         unset($params[criteria::PARAM_CAT]);
         $entries = [[
             'id' => $categoryid,
-            'name' => format_string($this->category->name, true, [
-                'context' => $this->category->get_context(),
-                'escape' => false,
-            ]),
+            'name' => plaintext::format($this->category->name, $this->category->get_context()),
             'depth' => 0,
             'url' => links::showcase($categoryid, $params, $this->result->anonymous)->out(false),
             'current' => $chosen === 0,
@@ -1052,10 +1050,7 @@ class category_listing implements \core\output\named_templatable, \core\output\r
      * @return string
      */
     private function category_name(): string {
-        return format_string($this->category->name, true, [
-            'context' => $this->category->get_context(),
-            'escape' => false,
-        ]);
+        return plaintext::format($this->category->name, $this->category->get_context());
     }
 
     /**
