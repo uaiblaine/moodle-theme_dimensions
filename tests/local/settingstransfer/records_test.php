@@ -633,7 +633,7 @@ final class records_test extends \advanced_testcase {
     public function test_snippets_are_enabled_and_ordered(): void {
         global $DB;
 
-        \theme_boost_union\snippets::add_builtin_snippets();
+        \theme_boost_union\snippets\snippets::add_builtin_snippets();
         $rows = array_values($DB->get_records(self::SNIPPETS, ['source' => 'theme_boost_union'], 'sortorder', '*', 0, 2));
         $this->assertCount(2, $rows);
         [$first, $second] = $rows;
@@ -664,7 +664,7 @@ final class records_test extends \advanced_testcase {
     public function test_a_partial_swap_of_snippets_leaves_distinct_positions(): void {
         global $DB;
 
-        \theme_boost_union\snippets::add_builtin_snippets();
+        \theme_boost_union\snippets\snippets::add_builtin_snippets();
         $rows = array_values($DB->get_records(self::SNIPPETS, ['source' => 'theme_boost_union'], 'sortorder', '*', 0, 2));
         [$first, $second] = $rows;
         $draft = $this->draft($this->file([self::SNIPPETS => [

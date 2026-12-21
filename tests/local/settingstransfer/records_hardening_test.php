@@ -648,6 +648,46 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
+     * An item icon Boost Union's form does not offer makes the menu invalid and writes nothing.
+     *
+     * Boost Union's icon picker offers the keys of its icon map only, and it reads a stored icon back into that map as a
+     * class list (\theme_boost_union\util\icons::get_fontawesome_icon_map()), so an icon from a file would put any class it names
+     * on every icon of the site. The refusals: an icon key with classes after it, and a key the map lacks, each in a menu
+     * of its own. The controls: a key of the map and an empty icon are written.
+     *
+     * @return void
+     */
+    public function test_an_item_icon_its_form_does_not_offer_writes_nothing(): void {
+        global $DB;
+
+        $known = array_values(array_filter(
+            array_keys(\theme_boost_union\util\icons::build_fa_icon_map()),
+            static fn(string $key): bool => str_starts_with($key, 'theme_boost_union:fa-')
+        ))[0];
+        $refused = [$known . ' position-fixed w-100 h-100', 'theme_boost_union:fa-no-such-icon-anywhere'];
+        $records = [];
+        foreach ($refused as $n => $icon) {
+            $records[] = $this->menu('Bad ' . $n, ['items' => [$this->item('I' . $n, ['menuicon' => $icon])]]);
+        }
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        foreach (array_keys($refused) as $n) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], 'Icon ' . $n);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Good', ['items' => [
+                $this->item('Known', ['menuicon' => $known]),
+                $this->item('None', ['menuicon' => '']),
+            ]]),
+        ]])));
+        $this->assertSame($known, $DB->get_field(self::ITEMS, 'menuicon', ['title' => 'Known']), 'Control: a known icon.');
+        $this->assertSame('', (string) $DB->get_field(self::ITEMS, 'menuicon', ['title' => 'None']), 'Control: no icon.');
+    }
+
+    /**
      * A branding record of the file as the preview of a delegate sees it.
      *
      * @param array $key The category key.

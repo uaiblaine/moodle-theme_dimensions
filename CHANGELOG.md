@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The settings transfer refuses a smart menu item icon that Boost Union's icon picker does not offer** (tier 2:
+  the import's validation). Boost Union reads every stored item icon back into the site's icon map as a class list,
+  so an icon from a file such as `theme_boost_union:fa-star position-fixed` put its classes on every icon of the site.
+  An item's icon is now empty, Boost Union's `0` for a cleared one, or a key of
+  `\theme_boost_union\util\icons::build_fa_icon_map()`; anything else makes the menu invalid, and nothing is written.
+  Also renamed the last calls to Boost Union's deprecated `theme_boost_union\snippets` class (in the tests, where it
+  was the one PHPUnit notice of the suite) and the old function names in two docblocks and the transfer's design notes.
+
 - **Boost Union 2026100515 is required: the theme follows its move from `locallib.php` into classes** (2026100712;
   tier 3: a dependency and the settings transfer's smart menu records). Boost Union's `MOODLE_503_STABLE` moved every
   function of `locallib.php` and `flavours/flavourslib.php` into `theme_boost_union\util\*` and
