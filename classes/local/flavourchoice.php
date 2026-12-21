@@ -27,7 +27,7 @@ namespace theme_dimensions\local;
 /**
  * The look a logged-in person chose among the flavours the administrator offers, and how it reaches the page.
  *
- * Boost Union decides the flavour of a page in theme_boost_union_get_flavour_which_applies() alone, and
+ * Boost Union decides the flavour of a page in \theme_boost_union\flavours\flavours::get_flavour_which_applies() alone, and
  * every place that applies one - the stylesheet URL, the logos, the favicon, the body class, the navbar
  * colour, the footer, this theme's dark logo - asks it. That function reads its session cache
  * (theme_boost_union/flavours, keyed by the page's category id) before anything else, so writing the
@@ -595,7 +595,7 @@ final class flavourchoice {
     /**
      * The key Boost Union caches the page's flavour under: the page's category id, 0 outside a category.
      *
-     * Spelled as theme_boost_union_get_flavour_which_applies() spells it, because a different key would
+     * Spelled as \theme_boost_union\flavours\flavours::get_flavour_which_applies() spells it, because a different key would
      * be a cache entry its resolver never reads.
      *
      * @param \moodle_page $page The page.

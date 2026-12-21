@@ -660,8 +660,10 @@ state it replaced so it can be restored.
   items, and which snippets are on and their order; and the branding of course categories. Ids travel as keys another
   site can match: a cohort by its ID number, a role by its short name, a category by its ID number or else its path of
   names, a course custom field by its short name. A menu or item restricted to a role or a cohort the site does not have
-  is written hidden, because Boost Union would show it to everybody. Boost Union's per-course settings and the category
-  share picture do not move.
+  is written hidden, because Boost Union would show it to everybody. A smart menu's location and presentation must be
+  ones this site's providers offer; the providers' own settings of a menu or item do not move. A file exported before
+  Boost Union 2026100515 still imports: its menus are read as Boost Union's upgrade converts them. Boost Union's
+  per-course settings and the category share picture do not move.
 - **How.** The export is a JSON file, or a zip of it and the files when anything holds a file. An import first shows a
   preview: every setting and record of the file beside what the site holds, each row ticked when it would change
   something. Only the ticked rows are written, each as its own settings page or editor writes it. An import never
@@ -786,7 +788,7 @@ Reference
 
 | Plugin | Version | Why |
 |---|---|---|
-| [theme_boost_union](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union) | 2026100503 or later, its Moodle 5.3 version (`MOODLE_503_STABLE`, v5.3-r3 or later) | The parent theme. |
+| [theme_boost_union](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union) | 2026100515 or later, its Moodle 5.3 version (`MOODLE_503_STABLE`, after v5.3-r6: the release that moved its library functions into classes and its smart menus onto providers) | The parent theme. |
 | [local_unlistedcourses](https://github.com/uaiblaine/moodle-local_unlistedcourses) | 2026100517 or later | Decides which courses and categories are listed, unlisted or public; the category showcase, the public pages and the listings ask it. It also says which courses the reader waits for in a program (enrol_muprog) and where their program page is (from 2026100673). |
 | [local_dimensions](https://github.com/uaiblaine/moodle-local_dimensions) | 2026100543 or later, its Moodle 5.3 version (`main`) | Competency Dimensions: the custom fields of competencies and learning plan templates, and the learner's plan overview, where the theme sends a plan's owner (the overview opening a competency named in its address, and its link back to Moodle's plan page, from 2026100543). Required from 2026100643. |
 | [block_dimensions](https://github.com/uaiblaine/moodle-block_dimensions) | 2026100508 or later, its Moodle 5.3 version (`main`) | The learning plan card the theme's learning plans page draws (`block_dimensions\plan_cards`, from 2026100644), its favourite star and plan tag filters (from 2026100645). Required from 2026100643 with local_dimensions, which it depends on. |

@@ -7,8 +7,8 @@
         "theme_boost_union_menus": [
             {
                 "title": "Transfer menu",
-                "location": ["1"],
-                "type": 0,
+                "location": ["main"],
+                "presentation": "list",
                 "mode": 1,
                 "visible": 1,
                 "roles": [],

@@ -167,7 +167,7 @@ final class applier {
      */
     private static function apply_locked(source $source, package $package, array $ticked): result {
         if (array_key_exists(records\snippets::name(), $package->parsed()['records'])) {
-            \theme_boost_union\snippets::add_builtin_snippets();
+            \theme_boost_union\snippets\snippets::add_builtin_snippets();
         }
         $catalogue = catalogue::for_user();
         $plan = plan::build($package->parsed(), $catalogue, $package, $source->kind() === source::SNAPSHOT);

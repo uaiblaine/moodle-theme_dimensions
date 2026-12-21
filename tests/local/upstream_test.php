@@ -121,7 +121,7 @@ final class upstream_test extends \advanced_testcase {
      * Without tool_muprog the copies are still checked: muprog's entries and snapshots leave both sides, and only they.
      *
      * The site GitHub's CI is, seen on this one: the copies' entries are those of the full list, and their snapshots
-     * the files left once muprog's are taken out.
+     * the files left once muprog's are taken out. The full list is compared only where muprog is installed.
      *
      * @return void
      */
@@ -133,6 +133,10 @@ final class upstream_test extends \advanced_testcase {
         $this->assertSame(['copy'], array_values(array_unique(array_column($without, 'kind'))));
         $this->assertSame($copies, upstream::snapshot_files(false));
         $this->assertSame([], array_intersect(upstream::muprog_snapshots(), $copies));
+        if (!upstream::muprog()) {
+            // Muprog's entries are read from muprog itself, so the full list exists only where it is installed.
+            return;
+        }
         $this->assertSame(
             array_values(array_filter(
                 array_column(upstream::entries(true), 'snapshot'),

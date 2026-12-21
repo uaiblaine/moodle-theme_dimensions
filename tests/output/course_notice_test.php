@@ -55,7 +55,6 @@ final class course_notice_test extends \advanced_testcase {
         global $CFG;
         parent::setUp();
         require_once($CFG->dirroot . '/theme/boost_union/lib.php');
-        require_once($CFG->dirroot . '/theme/boost_union/locallib.php');
         $this->resetAfterTest();
         $CFG->routerconfigured = true;
         \core\di::reset_container();
@@ -150,7 +149,7 @@ final class course_notice_test extends \advanced_testcase {
 
         $this->assertStringContainsString(
             'course-hint-hidden',
-            theme_boost_union_get_course_related_hints(),
+            \theme_boost_union\util\courserelatedhints::get_course_related_hints(),
             'Control: Boost Union would print its card on this page.'
         );
 

@@ -158,7 +158,6 @@ final class core_renderer_cover_test extends \advanced_testcase {
      * @return string The URL Boost Union answers for it.
      */
     private static function upload_fallback(): string {
-        global $CFG;
 
         get_file_storage()->create_file_from_string([
             'contextid' => \context_system::instance()->id,
@@ -169,8 +168,7 @@ final class core_renderer_cover_test extends \advanced_testcase {
             'filename' => 'fallback.png',
         ], base64_decode(self::PNG));
         set_config('courseoverviewimagefallback', '/fallback.png', boost_union::COMPONENT);
-        require_once($CFG->dirroot . '/theme/boost_union/locallib.php');
-        return theme_boost_union_get_course_overview_fallback_image_url()->out();
+        return \theme_boost_union\util\courseheader::get_course_overview_fallback_image_url()->out();
     }
 
     /**

@@ -1011,15 +1011,12 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
      * @return string|null
      */
     protected function boost_union_fallback(int $courseid): ?string {
-        global $CFG;
-
         if (boost_union::image_source($this->page) !== boost_union::SOURCE_FALLBACK) {
             return null;
         }
         if (!$this->fallbackasked) {
             $this->fallbackasked = true;
-            require_once($CFG->dirroot . '/theme/boost_union/locallib.php');
-            if (theme_boost_union_get_course_overview_fallback_image_url() !== null) {
+            if (\theme_boost_union\util\courseheader::get_course_overview_fallback_image_url() !== null) {
                 $this->fallbackanswer = parent::get_generated_image_for_id($courseid);
             }
         }

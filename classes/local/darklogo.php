@@ -175,10 +175,7 @@ final class darklogo {
      * @return \stdClass|null The flavour's record.
      */
     public static function applied_flavour(): ?\stdClass {
-        global $CFG;
-        require_once($CFG->dirroot . '/theme/boost_union/flavours/flavourslib.php');
-
-        $flavour = theme_boost_union_get_flavour_which_applies();
+        $flavour = \theme_boost_union\flavours\flavours::get_flavour_which_applies();
 
         return ($flavour instanceof \stdClass) ? $flavour : null;
     }

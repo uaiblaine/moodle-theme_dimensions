@@ -31,14 +31,10 @@ namespace theme_dimensions\local\flavourcss;
  * because its key carries none and a theme build moves the sub-revision without purging it: an entry
  * without the stamp, or with older revisions, is compiled again.
  *
- * Two guards keep it from writing a wrong sheet, which would be worse than a slow one:
- * - the static guard: Boost Union keeps the first flavour record a process reads in a static and never
- *   compares the id again (flavourslib.php, {@see self::BU_RECORD_FUNCTION}), so a second flavour compiled
- *   in the same process gets the first one's look. The caller runs one process per flavour; this class
- *   refuses to compile when the static already holds another flavour.
- * - the stale-write guard: the MUC key carries no revision, so a sheet compiled before a reset and written
- *   after it would outlive the reset. The revisions are read from the database before the compile and
- *   again after the writes, and a sheet whose revision moved in between is removed from all three stores.
+ * One guard keeps it from writing a wrong sheet, which would be worse than a slow one: the MUC key carries no
+ * revision, so a sheet compiled before a reset and written after it would outlive the reset. The revisions are read
+ * from the database before the compile and again after the writes, and a sheet whose revision moved in between is
+ * removed from all three stores.
  *
  * The file names, the cache key and the store sequence are copies of Boost Union's styles.php helpers,
  * which cannot be included (the file runs its request at the top level); {@see \theme_dimensions\local\upstream}
@@ -92,9 +88,6 @@ final class builder {
      */
     const MARKER = '--dim-ds-surface-page:';
 
-    /** @var string The Boost Union function whose static decides which flavour a compile reads. */
-    const BU_RECORD_FUNCTION = 'theme_boost_union_get_flavour_config_item_for_flavourid';
-
     /** @var int Seconds to wait for the theme's lock, as long as a visitor's request waits in styles.php. */
     const LOCK_TIMEOUT = 120;
 
@@ -103,9 +96,6 @@ final class builder {
 
     /** @var \core\lock\lock_factory The factory of the theme's CSS lock. */
     private \core\lock\lock_factory $lockfactory;
-
-    /** @var \Closure Reads which flavour Boost Union's static holds: fn(): ?int. */
-    private \Closure $staticflavourid;
 
     /** @var int Seconds to wait for the lock. */
     private int $locktimeout;
@@ -118,20 +108,17 @@ final class builder {
      *
      * @param \Closure|null $compiler Compiles a loaded theme; default theme_config::get_css_content().
      * @param \core\lock\lock_factory|null $lockfactory The lock factory; default core_theme_get_css_content's.
-     * @param \Closure|null $staticflavourid Reads Boost Union's static; default {@see self::boost_union_static_flavourid()}.
      * @param int $locktimeout Seconds to wait for the lock.
      * @param \Closure|null $revisions Reads the revisions; default {@see self::revisions()}.
      */
     public function __construct(
         ?\Closure $compiler = null,
         ?\core\lock\lock_factory $lockfactory = null,
-        ?\Closure $staticflavourid = null,
         int $locktimeout = self::LOCK_TIMEOUT,
         ?\Closure $revisions = null
     ) {
         $this->compiler = $compiler ?? fn(\core\output\theme_config $theme): string => $theme->get_css_content();
         $this->lockfactory = $lockfactory ?? \core\lock\lock_config::get_lock_factory('core_theme_get_css_content');
-        $this->staticflavourid = $staticflavourid ?? fn(): ?int => self::boost_union_static_flavourid();
         $this->locktimeout = $locktimeout;
         $this->revisions = $revisions ?? self::revisions(...);
     }
@@ -162,13 +149,6 @@ final class builder {
         if (!$DB->record_exists('theme_boost_union_flavours', ['id' => $flavourid])) {
             return self::SKIPPED;
         }
-        $held = ($this->staticflavourid)();
-        if ($held !== null && $held !== $flavourid) {
-            throw new \coding_exception(
-                "Boost Union's flavour record here is flavour {$held}; flavour {$flavourid} needs its own process."
-            );
-        }
-
         [$rev, $subrev] = ($this->revisions)();
         if (file_exists(self::sheet_path($rev, $subrev, $flavourid, $direction))) {
             return self::PRESENT;
@@ -282,25 +262,6 @@ final class builder {
      */
     public static function stamp(int $rev, int $subrev): string {
         return sprintf(self::STAMP, $rev, $subrev);
-    }
-
-    /**
-     * The flavour whose record Boost Union's static holds in this process, or null while it holds none.
-     *
-     * Read through reflection, so a Boost Union that renames the function fails here, closed, rather than
-     * compiling unguarded. A Boost Union that keys the static by flavour id answers null for good.
-     *
-     * @return int|null The flavour id, or null.
-     * @throws \ReflectionException When Boost Union no longer has the function.
-     */
-    public static function boost_union_static_flavourid(): ?int {
-        global $CFG;
-        require_once($CFG->dirroot . '/theme/boost_union/flavours/flavourslib.php');
-
-        $statics = (new \ReflectionFunction(self::BU_RECORD_FUNCTION))->getStaticVariables();
-        $record = $statics['flavourrecord'] ?? null;
-
-        return is_object($record) ? (int) $record->id : null;
     }
 
     /**
