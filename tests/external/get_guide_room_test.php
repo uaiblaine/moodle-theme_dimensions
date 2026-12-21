@@ -122,7 +122,9 @@ final class get_guide_room_test extends \advanced_testcase {
         set_config('coursecontact', (string) $editingteacher);
         $course = $generator->create_course();
         $student = $generator->create_user();
-        $teacher = $generator->create_user(['firstname' => 'Ana & <b>Bo</b>', 'lastname' => 'Lima']);
+        // A bare ampersand, the character the plain spelling keeps. No tag: core's create_user() strips tags from a name and
+        // reports it through debugging().
+        $teacher = $generator->create_user(['firstname' => 'Ana & Bo', 'lastname' => 'Lima']);
         $outsider = $generator->create_user();
         $generator->enrol_user($student->id, $course->id, 'student');
         $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
