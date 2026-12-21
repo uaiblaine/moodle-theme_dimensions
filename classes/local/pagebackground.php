@@ -25,13 +25,15 @@
 namespace theme_dimensions\local;
 
 /**
- * Boost Union's page background image, as Boost core prints it, for this theme's compile.
+ * Boost Union's page background image, as Boost core prints it, for this theme's compile, exactly once.
  *
  * Boost core writes the rule in theme_boost_get_extra_scss() from the setting of the theme it is handed, and core hands
- * it this theme, which has no such setting. Boost Union makes up for it for its child themes only when
- * theme_boost_union_is_active_childtheme() reads $PAGE as this theme, which the stylesheet's own compile (styles.php)
- * does not, so the image never reached this theme's sheet. This class prints the same rule from Boost Union's
- * setting; Boost Union's extra SCSS still prints the position, the repeat and the attachment, and a flavour's own image.
+ * it this theme, which has no such setting. Boost Union makes up for it in its own extra SCSS, for child themes only:
+ * when theme_boost_union_is_active_childtheme() reads $PAGE as another theme, it prints Boost core's extra SCSS for Boost
+ * Union, the image among it. $PAGE in styles.php is the site theme, so that happens when the site theme is this one and
+ * not when this sheet serves a course or category under a Boost Union site. This class prints the same rule from Boost
+ * Union's setting in the second case only, deciding from Boost Union's own function so that it follows it. Boost Union's
+ * extra SCSS still prints the position, the repeat and the attachment, and a flavour's own image.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -39,13 +41,37 @@ namespace theme_dimensions\local;
  */
 class pagebackground {
     /**
+     * Whether Boost Union's extra SCSS prints Boost core's for Boost Union, and with it the page background image.
+     *
+     * The fact Boost Union's callback decides on, read through the same function: whatever $PAGE is in this compile,
+     * including on the command line, it is the same for both.
+     *
+     * @return bool
+     */
+    public static function printed_by_boost_union(): bool {
+        global $CFG;
+        require_once($CFG->dirroot . '/theme/boost_union/lib.php');
+
+        return theme_boost_union_is_active_childtheme();
+    }
+
+    /**
+     * The rule for this theme's extra SCSS: '' when Boost Union's callback, which core calls before this theme's, prints it.
+     *
+     * @return string SCSS.
+     */
+    public static function extra_scss(): string {
+        return self::printed_by_boost_union() ? '' : self::scss();
+    }
+
+    /**
      * The rule, or '' while Boost Union has no page background image.
      *
      * Mirrors theme_boost_get_extra_scss() (theme/boost/lib.php): the image from md up, covering the page. The address is
      * the one theme_config::setting_file_url() builds, made with make_pluginfile_url() instead, which encodes every path
      * segment (setting_file_url() prints the stored name as it is and answers a scheme-relative address), so that
      * {@see styleurl::safe()} can stand guard over the url('...') it is printed in. Config and file settings only, never
-     * the page: the compile also runs on the command line.
+     * the page: the compile also runs on the command line. Whether to print it is {@see self::extra_scss()}'s question.
      *
      * @return string SCSS.
      */

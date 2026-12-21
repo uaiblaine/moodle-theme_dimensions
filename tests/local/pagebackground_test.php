@@ -17,9 +17,10 @@
 namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Boost Union's page background image reaches this theme's stylesheet under 'Inherit', and only once under 'Duplicate'.
+ * Boost Union's page background image reaches this theme's stylesheet exactly once, whoever prints it.
  *
  * @package    theme_dimensions
  * @category   test
@@ -68,24 +69,42 @@ final class pagebackground_test extends \advanced_testcase {
     }
 
     /**
-     * Under 'Inherit' the theme's extra SCSS carries the rule; under 'Duplicate' Boost Union's own extra SCSS does, so the
-     * theme does not print it a second time.
+     * The two compiles: the theme $PAGE holds in styles.php, which is the site theme.
      *
+     * @return array Case name => [the site theme, whether Boost Union's callback prints the image].
+     */
+    public static function compile_provider(): array {
+        return [
+            'site theme Dimensions' => ['dimensions', true],
+            'site theme Boost Union' => ['boost_union', false],
+        ];
+    }
+
+    /**
+     * This theme's whole extra SCSS, as core gathers it from Boost, Boost Union and this theme, carries the image once.
+     *
+     * The site theme stands for $PAGE in styles.php, which is what Boost Union's child-theme check reads: Dimensions as
+     * the site theme, or Boost Union with this sheet serving a course or category theme. The precondition is that check's
+     * answer, so each case is known to be the one it is named after.
+     *
+     * @param string $sitetheme The theme $PAGE holds.
+     * @param bool $byboostunion Whether Boost Union's own callback prints the image in that case.
      * @return void
      */
-    public function test_the_extra_scss_prints_it_once_under_either_inheritance(): void {
+    #[DataProvider('compile_provider')]
+    public function test_the_compiled_extra_scss_carries_the_image_once(string $sitetheme, bool $byboostunion): void {
+        global $PAGE;
         $this->resetAfterTest();
         $this->set_image();
-        $theme = \core\output\theme_config::load('dimensions');
-        $rule = pagebackground::scss();
-        $this->assertNotSame('', $rule);
+        $PAGE = new \moodle_page();
+        $PAGE->force_theme($sitetheme);
+        $this->assertSame($byboostunion, pagebackground::printed_by_boost_union(), 'Precondition: who else prints it.');
 
-        set_config('extrascssinheritance', THEME_DIMENSIONS_SETTING_INHERITANCE_INHERIT, 'theme_dimensions');
-        $this->assertStringContainsString($rule, theme_dimensions_get_extra_scss($theme));
+        $scss = \core\output\theme_config::load('dimensions')->get_extra_scss_code();
 
-        set_config('extrascssinheritance', THEME_DIMENSIONS_SETTING_INHERITANCE_DUPLICATE, 'theme_dimensions');
-        $duplicate = theme_dimensions_get_extra_scss($theme);
-        $this->assertStringNotContainsString($rule, $duplicate);
-        $this->assertStringContainsString('pageground.png', $duplicate, 'Control: Boost Union\'s copy carries the image.');
+        $this->assertSame(
+            1,
+            preg_match_all("~background-image: url\\('[^']*/theme_boost_union/backgroundimage/[^']*pageground\\.png'\\)~", $scss)
+        );
     }
 }

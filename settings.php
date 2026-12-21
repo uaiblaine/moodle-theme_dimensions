@@ -123,50 +123,6 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
             get_string('generalsettings', 'theme_boost', null, true)
         );
 
-        // Create inheritance heading.
-        $name = 'theme_dimensions/inheritanceheading';
-        $title = get_string('inheritanceheading', 'theme_dimensions', null, true);
-        $setting = new admin_setting_heading($name, $title, null);
-        $tab->add($setting);
-
-        // Prepare inheritance options.
-        $inheritanceoptions = [
-                THEME_DIMENSIONS_SETTING_INHERITANCE_INHERIT =>
-                        get_string('inheritanceinherit', 'theme_dimensions'),
-                THEME_DIMENSIONS_SETTING_INHERITANCE_DUPLICATE =>
-                        get_string('inheritanceduplicate', 'theme_dimensions'),
-        ];
-
-        // Setting: Pre SCSS inheritance setting.
-        $name = 'theme_dimensions/prescssinheritance';
-        $title = get_string('prescssinheritancesetting', 'theme_dimensions', null, true);
-        $description = get_string('prescssinheritancesetting_desc', 'theme_dimensions', null, true) . "\n\n" .
-                get_string('inheritanceoptionsexplanation', 'theme_dimensions', null, true);
-        $setting = new admin_setting_configselect(
-            $name,
-            $title,
-            $description,
-            THEME_DIMENSIONS_SETTING_INHERITANCE_INHERIT,
-            $inheritanceoptions
-        );
-        $setting->set_updatedcallback('theme_reset_all_caches');
-        $tab->add($setting);
-
-        // Setting: Extra SCSS inheritance setting.
-        $name = 'theme_dimensions/extrascssinheritance';
-        $title = get_string('extrascssinheritancesetting', 'theme_dimensions', null, true);
-        $description = get_string('extrascssinheritancesetting_desc', 'theme_dimensions', null, true) . "\n\n" .
-                get_string('inheritanceoptionsexplanation', 'theme_dimensions', null, true);
-        $setting = new admin_setting_configselect(
-            $name,
-            $title,
-            $description,
-            THEME_DIMENSIONS_SETTING_INHERITANCE_INHERIT,
-            $inheritanceoptions
-        );
-        $setting->set_updatedcallback('theme_reset_all_caches');
-        $tab->add($setting);
-
         // Create look heading.
         $name = 'theme_dimensions/lookheading';
         $title = get_string('lookheading', 'theme_dimensions', null, true);

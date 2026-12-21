@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Boost Union's page background image is printed once, and the two SCSS inheritance settings are gone** (2026100713;
+  tier 3: an upgrade step; no template or table change). With Dimensions as the site theme Boost Union's own extra SCSS
+  prints the image (its child-theme check reads `$PAGE`, which `styles.php` sets to the site theme), and the theme
+  printed it a second time; with Boost Union as the site theme and Dimensions as a course or category theme under
+  "Duplicate", nobody printed it and the image was lost. The theme now prints it only when
+  `theme_boost_union_is_active_childtheme()` says Boost Union does not; `pagebackground_test` compiles both cases. The
+  message of the 2026100607 commit, which said "Duplicate" left the image to Boost Union, held only for a Boost Union site.
+  "Pre SCSS inheritance" and "Extra SCSS inheritance" (General settings, "Inheritance") are removed with their heading
+  and eight strings: "Duplicate" called Boost Union's callbacks a second time with Boost Union's config, in case Boost
+  Union read the config core hands it, and Boost Union 5.3 reads none (measured byte for byte, with and without a
+  flavour), so it only repeated code. The upgrade removes both stored values, and the cache purge rebuilds a sheet that
+  carried the copy. `scss_inheritance_test` reddens on a Boost Union update that starts reading the theme it is handed;
+  an older settings export still carrying the keys lists them as not settings of this site and never applies them.
+
 - **The settings transfer refuses a smart menu item icon that Boost Union's icon picker does not offer** (tier 2:
   the import's validation). Boost Union reads every stored item icon back into the site's icon map as a class list,
   so an icon from a file such as `theme_boost_union:fa-star position-fixed` put its classes on every icon of the site.

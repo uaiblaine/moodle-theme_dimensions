@@ -836,7 +836,7 @@ php theme/dimensions/cli/build_flavour_css.php --all
 
 | Tab | What it holds |
 |---|---|
-| General settings | Boost Union Child's two SCSS inheritance settings; leave them on *Inherit*. The *Look* section's `theme_dimensions/selectableflavours` (the flavours a logged-in person may choose as their own look; saving the list gives each listed look a cohort, *Look: ...*, and empties the cohort of a look taken off it) and `theme_dimensions/lookmenufavicons` (off by default). The *Guest account* section's guest home page (`theme_dimensions/guesthomepage`, `theme_dimensions/guesthomepageurl`). |
+| General settings | The *Look* section's `theme_dimensions/selectableflavours` (the flavours a logged-in person may choose as their own look; saving the list gives each listed look a cohort, *Look: ...*, and empties the cohort of a look taken off it) and `theme_dimensions/lookmenufavicons` (off by default). The *Guest account* section's guest home page (`theme_dimensions/guesthomepage`, `theme_dimensions/guesthomepageurl`). |
 | Identity | The navbar style: dark in the brand colour, or *Leave it to Boost Union*; the navbar's lower edge (`theme_dimensions/navbaredge`: a 1px line, the 3px band, the default, a 5px band, a soft, medium or strong shadow, or none) and its colour (`theme_dimensions/navbaredgecolor`, empty by default: a step of the brand colour that stands out from the navbar); the visitor's actions, the side menu (`theme_dimensions/navbardrawer`), the context bar while reading and its colour (`theme_dimensions/navbarcontextcolor`), auto-hide, the compact navbar on tablets, the logos for dark surfaces and the dark palette (`theme_dimensions/darkpalette`: *Moodle default*, the default, or *Adaptive*). Under *Who the person is shown as*: `theme_dimensions/identitynavbar`, `theme_dimensions/identitytitle`, `theme_dimensions/identitylines`, `theme_dimensions/identitypatterns` and `theme_dimensions/profilelayer` (on by default). |
 | Focus mode | The master switch, the default width, the excluded page types and the default for new courses. |
 | Course landing page | The banner's format (`theme_dimensions/landingheroformat`: in the content column, the default, or full width); the page model, modality and study format a new course starts with; existing courses never change. `theme_dimensions/relatedcount`: how many related courses a landing page shows at most (4 by default). |
@@ -977,8 +977,9 @@ on core's login form under any theme; nothing of the mask is the theme's.
 Built on [Boost Union](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union) and on the
 [Boost Union Child](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union_child) boilerplate by
 moodle-an-hochschulen (Moodle an Hochschulen e.V.), Alexander Bias, Daniel Poggenpohl and Lars Bonczek. The structure
-of `config.php`, `lib.php` and the SCSS inheritance settings comes from that boilerplate unchanged, so its documentation
-about how a Boost Union child theme works applies to this theme as well. The Behat step definition overrides are theirs
+of `config.php` and `lib.php` comes from that boilerplate, so its documentation about how a Boost Union child theme
+works applies to this theme as well. The boilerplate's two SCSS inheritance settings were removed in 2026100713: Boost
+Union's pre and extra SCSS reach this theme through core's own call. The Behat step definition overrides are theirs
 as well.
 
 ### License
