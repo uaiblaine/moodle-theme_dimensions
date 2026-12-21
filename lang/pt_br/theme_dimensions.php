@@ -1139,11 +1139,6 @@ $string['entity:coursecompetency'] = 'Avaliação de competência do curso';
 $string['event_category_branding_updated'] = 'Aparência da categoria atualizada';
 $string['event_settings_imported'] = 'Configurações do tema importadas';
 $string['event_wishlist_updated'] = 'Favorito atualizado na vitrine da categoria';
-$string['extrascssinheritancesetting'] = 'Herança do SCSS extra';
-$string['extrascssinheritancesetting_desc'] = 'Como o SCSS extra do Boost Union, as regras que as configurações dele geram, como o fundo da página de acesso e o seu "SCSS bruto", chega à folha de estilos deste tema. O SCSS do próprio tema e os flavours funcionam igual nas duas opções.
-
-* **Herdar**: o Moodle o inclui uma vez, como faz com qualquer tema pai. A escolha certa no uso normal.
-* **Duplicar**: este tema acrescenta as mesmas regras uma segunda vez, geradas a partir das configurações do próprio Boost Union, e a folha de estilos as entrega duas vezes.';
 $string['flavourchoice_saved'] = 'Seu visual foi salvo.';
 $string['flavourchoice_unavailable'] = 'Este visual não pode ser escolhido neste site.';
 $string['flavourcssfailed'] = 'A folha de estilo do flavour {$a} não foi gravada: as regras do próprio tema faltam na folha compilada, então o SCSS dele não compilou.';
@@ -1248,10 +1243,6 @@ $string['identitytitle'] = 'Título na camada de perfil';
 $string['identitytitle_desc'] = 'O campo mostrado como título ao lado da foto no "Painel do perfil".
 
 Quando o campo está vazio, ou é um campo de perfil que a pessoa não pode ver, aparece o nome completo.';
-$string['inheritanceduplicate'] = 'Duplicar';
-$string['inheritanceheading'] = 'Herança';
-$string['inheritanceinherit'] = 'Herdar';
-$string['inheritanceoptionsexplanation'] = '<div class="alert alert-info mb-0" markdown="span">Escolha **Duplicar** só se uma configuração do Boost Union não tiver efeito neste tema, por exemplo depois de uma atualização do Boost Union. Fora disso, só repete o mesmo código.</div>';
 $string['invalidcourseid'] = 'Este curso não está disponível.';
 $string['landing_accesscourse'] = 'Acessar curso';
 $string['landing_accessheading'] = 'Acesso';
@@ -1666,11 +1657,6 @@ O bloco Dimensions tem a sua própria configuração para os seus cartões.';
 $string['planscardlayout_horizontal'] = 'Horizontal';
 $string['planscardlayout_vertical'] = 'Vertical';
 $string['pluginname'] = 'Dimensions';
-$string['prescssinheritancesetting'] = 'Herança do pre SCSS';
-$string['prescssinheritancesetting_desc'] = 'Como o pre SCSS do Boost Union, as variáveis que as configurações dele geram, como a cor da marca, chega à folha de estilos deste tema. O SCSS do próprio tema e os flavours funcionam igual nas duas opções.
-
-* **Herdar**: o Moodle o inclui uma vez, como faz com qualquer tema pai. A escolha certa no uso normal.
-* **Duplicar**: este tema acrescenta o mesmo código uma segunda vez, gerado a partir das configurações do próprio Boost Union.';
 $string['privacy:metadata:cat'] = 'A identidade visual de uma categoria de cursos. O conteúdo é institucional; a única ligação com uma pessoa é o carimbo de autoria.';
 $string['privacy:metadata:cat:timemodified'] = 'Quando a identidade visual da categoria foi salva pela última vez.';
 $string['privacy:metadata:cat:usermodified'] = 'O id de quem salvou por último a identidade visual da categoria, mantido como carimbo de autoria. Uma solicitação de dados exporta as categorias que a pessoa salvou por último, e uma solicitação de exclusão apaga o carimbo e mantém a identidade visual.';

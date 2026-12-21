@@ -24,8 +24,6 @@
  */
 
 // Constants which are used throughout this theme.
-define('THEME_DIMENSIONS_SETTING_INHERITANCE_INHERIT', 0);
-define('THEME_DIMENSIONS_SETTING_INHERITANCE_DUPLICATE', 1);
 define('THEME_DIMENSIONS_SETTING_NAVBARSTYLE_NAVY', 0);
 define('THEME_DIMENSIONS_SETTING_NAVBARSTYLE_INHERIT', 1);
 
@@ -156,16 +154,8 @@ function theme_dimensions_get_pre_scss($theme) {
     // As a start, initialize the Pre SCSS code with an empty string.
     $scss = '';
 
-    // Then, if configured, get the compiled pre SCSS code from Boost Union.
-    // This should not be necessary as Moodle core calls the *_get_pre_scss() functions from all parent themes as well.
-    // However, as soon as Boost Union would use $theme->settings in this function, $theme would be this theme here and
-    // not Boost Union. The Boost Union developers are aware of this topic, but faults can always happen.
-    // If such a fault happens, the administrator can switch the inheritance to 'Duplicate'.
-    // This way, we will add the pre SCSS code with the explicit use of the Boost Union configuration to the stack.
-    $inheritanceconfig = get_config('theme_dimensions', 'prescssinheritance');
-    if ($inheritanceconfig == THEME_DIMENSIONS_SETTING_INHERITANCE_DUPLICATE) {
-        $scss .= theme_boost_union_get_pre_scss(\core\output\theme_config::load('boost_union'));
-    }
+    // Boost Union's own pre SCSS is not added here: core calls every parent's callback, and Boost Union's reads its
+    // settings through get_config(), never through the theme it is handed.
 
     // The dark palette, before the file that defaults it (local\darkpalette).
     $scss .= \theme_dimensions\local\darkpalette::scss();
@@ -215,16 +205,9 @@ function theme_dimensions_get_extra_scss($theme) {
     // As a start, initialize the Extra SCSS code with an empty string.
     $scss = '';
 
-    // Then, if configured, get the compiled extra SCSS code from Boost Union.
-    // The reasoning is the same as in theme_dimensions_get_pre_scss().
-    $inheritanceconfig = get_config('theme_dimensions', 'extrascssinheritance');
-    if ($inheritanceconfig == THEME_DIMENSIONS_SETTING_INHERITANCE_DUPLICATE) {
-        $scss .= theme_boost_union_get_extra_scss(\core\output\theme_config::load('boost_union'));
-    } else {
-        // Boost Union's page background image, which the inherited callbacks never print for this theme (the class
-        // says why); under 'Duplicate' the call above prints it already.
-        $scss .= \theme_dimensions\local\pagebackground::scss();
-    }
+    // Boost Union's extra SCSS comes from core's call, as the pre SCSS's does; only its page background image needs
+    // this theme, when Boost Union's own callback does not print it (the class says why).
+    $scss .= \theme_dimensions\local\pagebackground::extra_scss();
 
     // Then, the settings-dependent rules which need Bootstrap's mixins, so they cannot live in the
     // pre SCSS.

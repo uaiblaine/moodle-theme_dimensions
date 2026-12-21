@@ -281,20 +281,29 @@ final class applier_test extends \advanced_testcase {
     }
 
     /**
-     * A key of another component, a core setting among them, is not a setting of this site and is never written.
+     * A key of another component, a core setting among them, is not a setting of this site and is never written; nor is a
+     * setting this theme retired (the extra SCSS inheritance, 2026100713), which an older export still carries.
      *
      * @return void
      */
     public function test_a_core_setting_is_not_written(): void {
         $forcelogin = get_config('core', 'forcelogin');
-        $draft = $this->draft($this->file(['core/forcelogin' => '1', 'local_other/thing' => 'x', self::BACKTOTOP => 'yes']));
+        $retired = 'theme_dimensions/extrascssinheritance';
+        $draft = $this->draft($this->file([
+            'core/forcelogin' => '1',
+            'local_other/thing' => 'x',
+            $retired => '1',
+            self::BACKTOTOP => 'yes',
+        ]));
         $plan = applier::preview(source::draft($draft));
         $this->assertSame(plan::UNKNOWN, $plan->row('core/forcelogin')['status']);
         $this->assertSame(plan::UNKNOWN, $plan->row('local_other/thing')['status']);
+        $this->assertSame(plan::UNKNOWN, $plan->row($retired)['status']);
 
-        $result = $this->apply(source::draft($draft), ['core/forcelogin', 'local_other/thing', self::BACKTOTOP]);
+        $result = $this->apply(source::draft($draft), ['core/forcelogin', 'local_other/thing', $retired, self::BACKTOTOP]);
         $this->assertSame($forcelogin, get_config('core', 'forcelogin'));
         $this->assertFalse(get_config('local_other', 'thing'));
+        $this->assertFalse(get_config('theme_dimensions', 'extrascssinheritance'));
         $this->assertSame('notapplied', $result->rows['core/forcelogin']['outcome']);
         $this->assertSame('yes', get_config('theme_boost_union', 'backtotopbutton'), 'Control: the theme setting is written.');
     }

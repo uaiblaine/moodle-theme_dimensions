@@ -70,5 +70,12 @@ function xmldb_theme_dimensions_upgrade($oldversion) {
         }
         upgrade_plugin_savepoint(true, 2026100602, 'theme', 'dimensions');
     }
+    if ($oldversion < 2026100713) {
+        // The two SCSS inheritance settings are retired: Boost Union's pre and extra SCSS reach the stylesheet through
+        // core's call alone. The upgrade's cache purge rebuilds a sheet that carried the repeated copy.
+        unset_config('prescssinheritance', 'theme_dimensions');
+        unset_config('extrascssinheritance', 'theme_dimensions');
+        upgrade_plugin_savepoint(true, 2026100713, 'theme', 'dimensions');
+    }
     return true;
 }

@@ -1139,11 +1139,6 @@ $string['entity:coursecompetency'] = 'Course competency rating';
 $string['event_category_branding_updated'] = 'Category appearance updated';
 $string['event_settings_imported'] = 'Theme settings imported';
 $string['event_wishlist_updated'] = 'Favourite updated on the category showcase';
-$string['extrascssinheritancesetting'] = 'Extra SCSS inheritance';
-$string['extrascssinheritancesetting_desc'] = 'How Boost Union\'s extra SCSS, the rules its settings generate such as the login page background and its "Raw SCSS", reaches this theme\'s stylesheet. This theme\'s own SCSS and the flavours work the same with either option.
-
-* **Inherit**: Moodle includes it once, as for any parent theme. The right choice in normal use.
-* **Duplicate**: this theme adds the same rules a second time, generated from Boost Union\'s own settings, so the stylesheet delivers them twice.';
 $string['flavourchoice_saved'] = 'Your look was saved.';
 $string['flavourchoice_unavailable'] = 'This look cannot be chosen on this site.';
 $string['flavourcssfailed'] = 'The stylesheet of flavour {$a} was not stored: the theme\'s own rules are missing from the compiled sheet, so its SCSS did not compile.';
@@ -1248,10 +1243,6 @@ $string['identitytitle'] = 'Title in the profile layer';
 $string['identitytitle_desc'] = 'The field shown as the title beside the photo in the "Profile layer".
 
 When the field is empty, or is a profile field the person may not see, the full name is shown.';
-$string['inheritanceduplicate'] = 'Duplicate';
-$string['inheritanceheading'] = 'Inheritance';
-$string['inheritanceinherit'] = 'Inherit';
-$string['inheritanceoptionsexplanation'] = '<div class="alert alert-info mb-0" markdown="span">Choose **Duplicate** only if a Boost Union setting has no effect in this theme, for example after a Boost Union update. Otherwise it only repeats the same code.</div>';
 $string['invalidcourseid'] = 'This course is not available.';
 $string['landing_accesscourse'] = 'Access course';
 $string['landing_accessheading'] = 'Access';
@@ -1666,11 +1657,6 @@ The Dimensions block has its own setting for its cards.';
 $string['planscardlayout_horizontal'] = 'Horizontal';
 $string['planscardlayout_vertical'] = 'Vertical';
 $string['pluginname'] = 'Dimensions';
-$string['prescssinheritancesetting'] = 'Pre SCSS inheritance';
-$string['prescssinheritancesetting_desc'] = 'How Boost Union\'s pre SCSS, the variables its settings generate such as the brand colour, reaches this theme\'s stylesheet. This theme\'s own SCSS and the flavours work the same with either option.
-
-* **Inherit**: Moodle includes it once, as for any parent theme. The right choice in normal use.
-* **Duplicate**: this theme adds the same code a second time, generated from Boost Union\'s own settings.';
 $string['privacy:metadata:cat'] = 'The branding of a course category. Its content is institutional; the only link to a person is the authorship stamp.';
 $string['privacy:metadata:cat:timemodified'] = 'When the branding of the category was last saved.';
 $string['privacy:metadata:cat:usermodified'] = 'The id of the user who last saved a category branding, kept as an authorship stamp. A data request exports the categories a person last saved, and a deletion request clears the stamp and keeps the branding.';
