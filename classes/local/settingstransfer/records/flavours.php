@@ -33,7 +33,7 @@ use theme_dimensions\local\settingstransfer\package;
  * Boost Union has no API for a flavour: its page inserts or updates the row inline. write() mirrors the page's create
  * and edit branches (theme/boost_union/flavours/edit.php, the `create` and `edit` cases): the row with its cohort and
  * category lists JSON-encoded as strings, a new row at the next `sort`, the four `flavours_look_*` areas saved from a
- * draft with the page's options, the file names read back with theme_boost_union_flavours_get_filename(), then
+ * draft with the page's options, the file names read back with \theme_boost_union\flavours\flavours::get_filename(), then
  * theme_reset_all_caches() and the flavours cache purge by event. remove() mirrors its `delete` case. Keep in step with
  * that page on every Boost Union update.
  *

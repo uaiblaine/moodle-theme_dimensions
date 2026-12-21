@@ -27,6 +27,7 @@ namespace theme_dimensions\local\settingstransfer\records;
 use theme_boost_union\smartmenu\provider_registry;
 use theme_boost_union\smartmenu\smartmenu;
 use theme_boost_union\smartmenu\smartmenu_item;
+use theme_boost_union\util\icons;
 use theme_dimensions\local\settingstransfer\package;
 
 /**
@@ -274,9 +275,14 @@ final class menus extends table {
             $list = smartmenu_item::parse_mailto_address_list($value);
             return self::attribute_safe($value) && $list !== [] && smartmenu_item::validate_mailto_address_list($list);
         };
+        // An icon is one Boost Union's picker offers, a key of its icon map, or none ('' or the '0' its form stores for a
+        // cleared one): get_fontawesome_icon_map() reads every stored icon back into the site's icon map as a class list.
+        $icon = static fn($value): bool => $value === '' || $value === '0'
+            || (is_string($value) && array_key_exists($value, icons::build_fa_icon_map()));
         return [
             'url' => $address,
             'email' => $mail,
+            'menuicon' => $icon,
             'email_cc' => $mail,
             'email_bcc' => $mail,
             'cssclass' => self::class_list(),
