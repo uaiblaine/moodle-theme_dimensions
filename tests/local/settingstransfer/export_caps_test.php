@@ -63,15 +63,15 @@ final class export_caps_test extends \advanced_testcase {
 
         $menu = $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_smartmenu([
             'title' => 'Crowded',
-            'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
+            'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
         ]);
         for ($n = 1; $n <= format::MAX_MENU_ITEMS + 1; $n++) {
             $DB->insert_record('theme_boost_union_menuitems', (object) [
                 'menu' => (int) $menu->id,
                 'title' => 'Item ' . $n,
-                'type' => \theme_boost_union\smartmenu_item::TYPESTATIC,
+                'type' => \theme_boost_union\smartmenu\smartmenu_item::TYPESTATIC,
                 'url' => 'https://example.com/' . $n,
-                'mode' => \theme_boost_union\smartmenu_item::MODE_INLINE,
+                'mode' => \theme_boost_union\smartmenu\smartmenu_item::MODE_INLINE,
                 'sortorder' => $n,
                 'visible' => 1,
                 'byadmin' => 0,

@@ -5,6 +5,23 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Boost Union 2026100515 is required: the theme follows its move from `locallib.php` into classes** (2026100712;
+  tier 3: a dependency and the settings transfer's smart menu records). Boost Union's `MOODLE_503_STABLE` moved every
+  function of `locallib.php` and `flavours/flavourslib.php` into `theme_boost_union\util\*` and
+  `theme_boost_union\flavours\flavours` (its issue 1231), moved its smart menu classes into
+  `theme_boost_union\smartmenu\`, and turned the smart menu locations and presentations into providers with a new
+  data model. The theme now calls `util\courserelatedhints`, `util\courseheader`, `flavours\flavours`,
+  `snippets\snippets` and `smartmenu\smartmenu` directly; on the old names, every page that drew the dark logo raised
+  a deprecation `debugging()` (which failed all 240 Behat scenarios on GitHub) and the course notice, the cover's
+  fallback image and the menu transfer died on functions that are gone. The course notice's copy of Boost Union's
+  hints is unchanged: upstream only moved the function. The settings transfer reads a menu's `location` and
+  `presentation` as the provider keys this site offers and refuses others; a file exported before this change is read
+  the way Boost Union's own upgrade converts the stored menus (location ids 1-4, `type` 1 as the card presentation),
+  and the providers' own settings of a menu or item do not travel. The flavour sheet builder drops its static guard:
+  Boost Union now keys its flavour record cache by flavour id (its issue 1534), so the static can no longer hold the
+  wrong flavour. `upstream_test`'s muprog-less check no longer reads muprog's entries where muprog is absent, which
+  had failed on GitHub since 2026-12-09.
+
 - **The filter preview's ring reads on the page again** (2026100710; tier 1: one stylesheet line and a test reading
   files). While a reader points at a filter, the cards it would keep wear a 2px ring in the showcase's accent. Since
   2026100709 that accent followed the navbar's band, which is measured against the navbar and turns light over a dark

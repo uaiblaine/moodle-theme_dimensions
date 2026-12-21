@@ -500,9 +500,9 @@ final class post_scss_test extends \basic_testcase {
             $scss
         );
 
-        $locallib = \core_component::get_plugin_directory('theme', 'boost_union') . '/locallib.php';
-        $source = file_get_contents($locallib);
-        $this->assertNotFalse($source, 'Precondition: Boost Union\'s locallib.php is readable.');
+        $generator = (new \ReflectionMethod(\theme_boost_union\util\scss::class, 'get_scss_navbar'))->getFileName();
+        $source = file_get_contents($generator);
+        $this->assertNotFalse($source, 'Precondition: the file of Boost Union\'s navbar SCSS generator is readable.');
         $this->assertMatchesRegularExpression(
             "/'\\.navbar-brand, \\.navbar-brand \\.logo \\{\\s*max-width: ' \\. get_config\\('theme_boost_union', "
                 . "'maxlogowidth'\\) \\. ';\\s*height: auto;/",

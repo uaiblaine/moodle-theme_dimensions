@@ -73,6 +73,18 @@ final class records_hardening_test extends \advanced_testcase {
         // Each record is written in a transaction of its own, which a test-wide one would swallow.
         $this->preventResetByRollback();
         $this->as(get_admin());
+        // Boost Union keeps its smart menu providers for the request; a test that registers its own leaves none behind.
+        \theme_boost_union\smartmenu\provider_registry::reset();
+    }
+
+    /**
+     * Forget the smart menu providers a test registered.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        \theme_boost_union\smartmenu\provider_registry::reset();
+        parent::tearDown();
     }
 
     /**
@@ -144,9 +156,9 @@ final class records_hardening_test extends \advanced_testcase {
     private function menu(string $title, array $extra = []): array {
         return array_merge([
             'title' => $title,
-            'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
-            'type' => \theme_boost_union\smartmenu::TYPE_LIST,
-            'mode' => \theme_boost_union\smartmenu::MODE_SUBMENU,
+            'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
+            'presentation' => \theme_boost_union\smartmenu\smartmenu::PRESENTATION_LIST,
+            'mode' => \theme_boost_union\smartmenu\smartmenu::MODE_SUBMENU,
             'visible' => 1,
             'roles' => [],
             'cohorts' => [],
@@ -165,9 +177,9 @@ final class records_hardening_test extends \advanced_testcase {
     private function item(string $title, array $extra = []): array {
         return array_merge([
             'title' => $title,
-            'type' => \theme_boost_union\smartmenu_item::TYPESTATIC,
+            'type' => \theme_boost_union\smartmenu\smartmenu_item::TYPESTATIC,
             'url' => 'https://example.com/' . $title,
-            'mode' => \theme_boost_union\smartmenu_item::MODE_INLINE,
+            'mode' => \theme_boost_union\smartmenu\smartmenu_item::MODE_INLINE,
             'visible' => 1,
             'roles' => [],
             'cohorts' => [],
@@ -364,8 +376,8 @@ final class records_hardening_test extends \advanced_testcase {
         $this->assertSame(0, $DB->count_records(self::MENUS));
         $this->assertSame(0, $DB->count_records(self::ITEMS));
 
-        $good = $this->menu('Good', ['byadmin' => \theme_boost_union\smartmenu::BYADMIN_ADMINS, 'items' => [
-            $this->item('I', ['byadmin' => \theme_boost_union\smartmenu::BYADMIN_NONADMINS, 'daterange' => [2]]),
+        $good = $this->menu('Good', ['byadmin' => \theme_boost_union\smartmenu\smartmenu::BYADMIN_ADMINS, 'items' => [
+            $this->item('I', ['byadmin' => \theme_boost_union\smartmenu\smartmenu::BYADMIN_NONADMINS, 'daterange' => [2]]),
         ]]);
         $this->apply_all($this->source($this->file([self::MENUS => [$good]])));
         $this->assertSame(
@@ -374,6 +386,88 @@ final class records_hardening_test extends \advanced_testcase {
             'Control: a value in the list is stored.'
         );
         $this->assertSame('2', $DB->get_field(self::ITEMS, 'byadmin', ['title' => 'I']));
+    }
+
+    /**
+     * A location or a presentation no provider of this site offers makes the menu invalid and writes nothing: Boost
+     * Union would store the key and show the menu nowhere, or flag it as broken. So does a file of the former model
+     * (location ids and a `type`) whose card presentation no provider offers. The control is a file of the former model
+     * with the list: it is written with the provider keys Boost Union's upgrade would have given it.
+     *
+     * @return void
+     */
+    public function test_a_menu_provider_this_site_lacks_writes_nothing(): void {
+        global $DB;
+
+        $badlocation = $this->menu('Bad location', ['location' => ['bottombar']]);
+        $badpresentation = $this->menu('Bad presentation', ['presentation' => 'card']);
+        $formercard = $this->menu('Former card', ['location' => ['1'], 'type' => 1]);
+        unset($formercard['presentation']);
+        $source = $this->source($this->file([self::MENUS => [$badlocation, $badpresentation, $formercard]]));
+        $plan = applier::preview($source);
+        foreach ([0, 1, 2] as $n) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], 'Record ' . $n);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+
+        $former = $this->menu('Former list', ['location' => ['1', 3], 'type' => 0]);
+        unset($former['presentation']);
+        $this->apply_all($this->source($this->file([self::MENUS => [$former]])));
+        $stored = $DB->get_record(self::MENUS, ['title' => 'Former list'], '*', MUST_EXIST);
+        $this->assertSame('list', $stored->presentation, 'Control: the former list is the list presentation.');
+        $this->assertSame(['main', 'user'], json_decode($stored->location), 'Control: location ids become keys.');
+    }
+
+    /**
+     * A combination Boost Union's menu form refuses is refused by the import too, with a provider plugin that narrows
+     * them registered: a presentation at a location it does not support, and the inline mode at a location without
+     * it. Each refused record writes nothing; the same presentation at a location it supports, and the same location in
+     * submenu mode, are the controls, written.
+     *
+     * @return void
+     */
+    public function test_a_menu_combination_its_form_refuses_writes_nothing(): void {
+        global $CFG, $DB;
+
+        require_once($CFG->dirroot . '/theme/boost_union/tests/fixtures/smartmenu/testlocation.php');
+        require_once($CFG->dirroot . '/theme/boost_union/tests/fixtures/smartmenu/testpresentation.php');
+        $this->redirectHook(
+            \theme_boost_union\hook\smartmenu\collect_providers::class,
+            static function (\theme_boost_union\hook\smartmenu\collect_providers $hook): void {
+                $hook->add_location(new \theme_boost_union_fixtures\smartmenu\testlocation());
+                $hook->add_presentation(new \theme_boost_union_fixtures\smartmenu\testpresentation());
+            }
+        );
+        $inline = \theme_boost_union\smartmenu\smartmenu::MODE_INLINE;
+        $submenu = \theme_boost_union\smartmenu\smartmenu::MODE_SUBMENU;
+        $this->assertFalse(
+            \theme_boost_union\smartmenu\provider_registry::is_supported_combination(
+                \theme_boost_union\smartmenu\provider_registry::get_presentation('testpresentation'),
+                \theme_boost_union\smartmenu\provider_registry::get_location('menu')
+            ),
+            'Precondition: the test presentation does not support the menu bar.'
+        );
+
+        $wrongplace = $this->menu('Wrong place', ['presentation' => 'testpresentation', 'location' => ['main', 'menu']]);
+        $noinline = $this->menu('No inline', ['location' => ['testlocation'], 'mode' => $inline]);
+        $source = $this->source($this->file([self::MENUS => [$wrongplace, $noinline]]));
+        $plan = applier::preview($source);
+        foreach ([0, 1] as $n) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], 'Record ' . $n);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+
+        $rightplace = $this->menu('Right place', ['presentation' => 'testpresentation', 'location' => ['main', 'user']]);
+        $submenuhere = $this->menu('Submenu', ['location' => ['testlocation'], 'mode' => $submenu]);
+        $this->apply_all($this->source($this->file([self::MENUS => [$rightplace, $submenuhere]])));
+        $this->assertSame(
+            'testpresentation',
+            $DB->get_field(self::MENUS, 'presentation', ['title' => 'Right place']),
+            'Control: the presentation at the locations it supports is written.'
+        );
+        $this->assertTrue($DB->record_exists(self::MENUS, ['title' => 'Submenu']), 'Control: the submenu mode is written.');
     }
 
     /**
@@ -441,8 +535,8 @@ final class records_hardening_test extends \advanced_testcase {
         $records = [];
         foreach ($accepted as $n => $url) {
             $type = $url === '{courseurl}' || str_contains($url, '{')
-                ? \theme_boost_union\smartmenu_item::TYPESTATICWITHPLACEHOLDERS
-                : \theme_boost_union\smartmenu_item::TYPESTATIC;
+                ? \theme_boost_union\smartmenu\smartmenu_item::TYPESTATICWITHPLACEHOLDERS
+                : \theme_boost_union\smartmenu\smartmenu_item::TYPESTATIC;
             $records[] = $this->menu('Good ' . $n, ['items' => [$this->item('I' . $n, ['url' => $url, 'type' => $type])]]);
         }
         $this->apply_all($this->source($this->file([self::MENUS => $records])));
@@ -464,7 +558,7 @@ final class records_hardening_test extends \advanced_testcase {
     public function test_a_mail_item_address_that_leaves_the_href_writes_nothing(): void {
         global $DB;
 
-        $mailto = \theme_boost_union\smartmenu_item::TYPEMAILTO;
+        $mailto = \theme_boost_union\smartmenu\smartmenu_item::TYPEMAILTO;
         $mail = fn(array $fields): array => $this->item('M', array_merge(['type' => $mailto, 'url' => ''], $fields));
         $refused = [
             ['email' => '"/onmouseover=alert(1)//"@example.com'],
@@ -500,14 +594,14 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
-     * A class list with a quote or an angle bracket makes the menu invalid and writes nothing, the card columns Boost
-     * Union 5.3 no longer reads are never stored, and the preview marks a smart menu as code that reaches every page
+     * A class list with a quote or an angle bracket makes the menu invalid and writes nothing, the providers' own
+     * settings a file carries are never stored, and the preview marks a smart menu as code that reaches every page
      * (the third review of 2026-12-04, N3).
      *
      * Boost Union prints a menu's and an item's class list into a class attribute. The refusals: a menu's and an
      * item's class list each in a menu of its own. The controls: class lists of letters, digits, '-', '_' and spaces
-     * are written, and the card columns of the same file (a colour that would leave a style attribute, a card size no
-     * form offers) stay at their defaults.
+     * are written, and the provider settings of the same file (a card size no form offers, a colour that would leave a
+     * style attribute, in the shape Boost Union's upgrade gives the former card columns) stay empty.
      *
      * @return void
      */
@@ -536,17 +630,21 @@ final class records_hardening_test extends \advanced_testcase {
         $this->apply_all($this->source($this->file([self::MENUS => [
             $this->menu('Good', [
                 'cssclass' => 'my-menu other_2',
-                'cardsize' => 99,
+                'presentationdata' => '{"card":{"cardsize":99}}',
                 'items' => [
-                    $this->item('A', ['cssclass' => 'x-y', 'textcolor' => '"><b>', 'backgroundcolor' => 'url(x)']),
+                    $this->item('A', [
+                        'cssclass' => 'x-y',
+                        'presentationdata' => '{"card":{"textcolor":"\\"><b>","backgroundcolor":"url(x)"}}',
+                    ]),
                 ],
             ]),
         ]])));
-        $this->assertSame('my-menu other_2', $DB->get_field(self::MENUS, 'cssclass', ['title' => 'Good']));
-        $this->assertSame('x-y', $DB->get_field(self::ITEMS, 'cssclass', ['title' => 'A']), 'Control: a class list is written.');
-        $this->assertNull($DB->get_field(self::MENUS, 'cardsize', ['title' => 'Good']), 'A card size is not stored.');
-        $this->assertNull($DB->get_field(self::ITEMS, 'textcolor', ['title' => 'A']), 'A text colour is not stored.');
-        $this->assertNull($DB->get_field(self::ITEMS, 'backgroundcolor', ['title' => 'A']));
+        $menu = $DB->get_record(self::MENUS, ['title' => 'Good'], '*', MUST_EXIST);
+        $item = $DB->get_record(self::ITEMS, ['title' => 'A'], '*', MUST_EXIST);
+        $this->assertSame('my-menu other_2', $menu->cssclass);
+        $this->assertSame('x-y', $item->cssclass, 'Control: a class list is written.');
+        $this->assertStringNotContainsString('card', (string) $menu->presentationdata, 'A card size is not stored.');
+        $this->assertStringNotContainsString('card', (string) $item->presentationdata, 'A card colour is not stored.');
     }
 
     /**

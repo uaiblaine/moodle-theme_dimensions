@@ -180,9 +180,9 @@ final class records_test extends \advanced_testcase {
     private function menu(string $title, array $extra = []): array {
         return array_merge([
             'title' => $title,
-            'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
-            'type' => \theme_boost_union\smartmenu::TYPE_LIST,
-            'mode' => \theme_boost_union\smartmenu::MODE_SUBMENU,
+            'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
+            'presentation' => \theme_boost_union\smartmenu\smartmenu::PRESENTATION_LIST,
+            'mode' => \theme_boost_union\smartmenu\smartmenu::MODE_SUBMENU,
             'visible' => 1,
             'roles' => [],
             'cohorts' => [],
@@ -201,9 +201,9 @@ final class records_test extends \advanced_testcase {
     private function item(string $title, array $extra = []): array {
         return array_merge([
             'title' => $title,
-            'type' => \theme_boost_union\smartmenu_item::TYPESTATIC,
+            'type' => \theme_boost_union\smartmenu\smartmenu_item::TYPESTATIC,
             'url' => 'https://example.com/' . $title,
-            'mode' => \theme_boost_union\smartmenu_item::MODE_INLINE,
+            'mode' => \theme_boost_union\smartmenu\smartmenu_item::MODE_INLINE,
             'visible' => 1,
             'roles' => [],
             'cohorts' => [],
@@ -324,7 +324,7 @@ final class records_test extends \advanced_testcase {
         $closed = $this->stored_menu('Closed');
         $this->assertSame('0', (string) $closed->visible);
         $this->assertSame([(string) $cohort->id], array_map('strval', json_decode($closed->cohorts)));
-        $items = \theme_boost_union\smartmenu::instance($closed->id)->get_menu_items();
+        $items = \theme_boost_union\smartmenu\smartmenu::instance($closed->id)->get_menu_items();
         $byname = [];
         foreach ($items as $item) {
             $byname[$item->title] = $item;
@@ -347,7 +347,7 @@ final class records_test extends \advanced_testcase {
         global $DB;
 
         $existing = $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_smartmenu([
-            'title' => 'Existing', 'location' => [\theme_boost_union\smartmenu::LOCATION_USER],
+            'title' => 'Existing', 'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_USER],
         ]);
         $draft = $this->draft($this->file([
             self::MENUS => [$this->menu('Crafted', [
@@ -434,7 +434,7 @@ final class records_test extends \advanced_testcase {
         global $DB;
 
         $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_smartmenu([
-            'title' => 'Same', 'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN], 'visible' => 1,
+            'title' => 'Same', 'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN], 'visible' => 1,
         ]);
         $exported = records::export(['theme_boost_union']);
         $same = null;
@@ -529,7 +529,7 @@ final class records_test extends \advanced_testcase {
         $student = (int) $DB->get_field('role', 'id', ['shortname' => 'student']);
         $menu = $generator->create_smartmenu([
             'title' => 'Learning',
-            'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
+            'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
             'cohorts' => [(string) $cohort->id],
             'roles' => [(string) $student],
         ]);
@@ -542,7 +542,7 @@ final class records_test extends \advanced_testcase {
             'daterange' => [],
             'desktop' => 1, 'tablet' => 1, 'mobile' => 1,
         ]);
-        \theme_boost_union\smartmenu_item::manage_instance($menuitem);
+        \theme_boost_union\smartmenu\smartmenu_item::manage_instance($menuitem);
         \core\notification::fetch();
         $flavour = $generator->create_flavour(['title' => 'Harbour', 'look_brandcolor' => '#112233']);
         $DB->set_field(self::FLAVOURS, 'applytocohorts', 1, ['id' => $flavour->id]);
@@ -586,7 +586,7 @@ final class records_test extends \advanced_testcase {
         $generator = $this->getDataGenerator()->get_plugin_generator('theme_boost_union');
         $generator->create_smartmenu([
             'title' => 'Kept',
-            'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
+            'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
             'cssclass' => 'before',
         ]);
         $draft = $this->draft($this->file([self::MENUS => [
@@ -615,7 +615,7 @@ final class records_test extends \advanced_testcase {
      */
     public function test_an_uploaded_file_never_removes_a_row(): void {
         $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_smartmenu([
-            'title' => 'Untouched', 'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
+            'title' => 'Untouched', 'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
         ]);
         $draft = $this->draft($this->file([self::MENUS => [$this->menu('Other')]]));
         $plan = applier::preview(source::draft($draft));
@@ -793,7 +793,7 @@ final class records_test extends \advanced_testcase {
 
         $menu = $this->stored_menu('Filtered');
         $byname = [];
-        foreach (\theme_boost_union\smartmenu::instance($menu->id)->get_menu_items() as $item) {
+        foreach (\theme_boost_union\smartmenu\smartmenu::instance($menu->id)->get_menu_items() as $item) {
             $byname[$item->title] = (string) $item->visible;
         }
         $this->assertSame('0', $byname['Lost category']);

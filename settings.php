@@ -99,7 +99,6 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
     } else if ($ADMIN->fulltree) {
         // Require the necessary libraries.
         require_once($CFG->dirroot . '/theme/boost_union/lib.php');
-        require_once($CFG->dirroot . '/theme/boost_union/locallib.php');
         require_once($CFG->dirroot . '/theme/dimensions/lib.php');
         require_once($CFG->dirroot . '/theme/dimensions/locallib.php');
 

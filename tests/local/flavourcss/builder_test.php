@@ -31,9 +31,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * The builder stores a flavour's sheet where Boost Union's styles.php reads it, and never a wrong one.
  *
- * No test compiles a real theme: Boost Union keeps the first flavour record a process reads in a static,
- * and PHPUnit runs every test in one process, so the compiler and the reader of that static are replaced.
- * The real compile runs one flavour per process, in cli/build_flavour_css.php.
+ * No test compiles a real theme: the compiler is replaced. The real compile runs one flavour per process, in
+ * cli/build_flavour_css.php.
  *
  * @package    theme_dimensions
  * @category   test
@@ -178,13 +177,13 @@ final class builder_test extends \advanced_testcase {
             return [$reads <= 2 ? self::REV : self::REV + 1, self::SUBREV];
         };
 
-        $this->assertSame(builder::STALE, $this->builder(null, null, null, $moving)->build($id));
+        $this->assertSame(builder::STALE, $this->builder(null, null, $moving)->build($id));
         $this->assertSame(3, $reads);
         $this->assert_nothing_stored($id, self::REV, self::SUBREV);
 
         $steady = $this->flavour('No reset');
         $still = fn(): array => [self::REV, self::SUBREV];
-        $this->assertSame(builder::BUILT, $this->builder(null, null, null, $still)->build($steady));
+        $this->assertSame(builder::BUILT, $this->builder(null, null, $still)->build($steady));
         $this->assert_stored($steady, 'ltr');
     }
 
@@ -210,44 +209,6 @@ final class builder_test extends \advanced_testcase {
             'the global revision' => [null],
             'the theme sub-revision' => ['theme_dimensions'],
         ];
-    }
-
-    /**
-     * A process whose Boost Union static holds another flavour compiles nothing; the same flavour passes.
-     *
-     * @return void
-     */
-    public function test_a_process_that_read_another_flavour_compiles_nothing(): void {
-        $first = $this->flavour('First');
-        $second = $this->flavour('Second');
-        $builder = $this->builder(null, null, fn(): ?int => $first);
-
-        $this->assertSame(builder::BUILT, $builder->build($first));
-        try {
-            $builder->build($second);
-            $this->fail('A poisoned process compiled another flavour.');
-        } catch (\coding_exception $e) {
-            $this->assertStringContainsString("flavour {$first}; flavour {$second} needs its own process", $e->getMessage());
-        }
-
-        $this->assert_nothing_stored($second, self::REV, self::SUBREV);
-    }
-
-    /**
-     * The reader finds the record Boost Union's static holds after a lookup.
-     *
-     * This is the one test that calls Boost Union's function: the record it leaves in the static stays there for
-     * the rest of the PHPUnit process, which is why every other test hands the builder a reader of its own.
-     *
-     * @return void
-     */
-    public function test_the_reader_names_the_flavour_boost_unions_static_holds(): void {
-        $id = $this->flavour();
-        $before = builder::boost_union_static_flavourid();
-
-        theme_boost_union_get_flavour_config_item_for_flavourid((string) $id, 'look_brandcolor');
-
-        $this->assertSame($before ?? $id, builder::boost_union_static_flavourid());
     }
 
     /**
@@ -491,14 +452,14 @@ final class builder_test extends \advanced_testcase {
             return [$reads <= 1 ? self::REV : self::REV + 1, self::SUBREV];
         };
 
-        $this->assertSame(builder::STALE, $this->builder(null, null, null, $moving)->restore($id));
+        $this->assertSame(builder::STALE, $this->builder(null, null, $moving)->restore($id));
         $this->assertSame(2, $reads);
         $this->assertFileDoesNotExist(builder::sheet_path(self::REV, self::SUBREV, $id, 'ltr'));
         $this->assertFileDoesNotExist(make_temp_directory('theme/dimensions') . "/all_{$id}.css");
         $this->assertSame($entry, \cache::make('core', 'postprocessedcss')->get("dimensions_{$id}_ltr"));
 
         $still = fn(): array => [self::REV, self::SUBREV];
-        $this->assertSame(builder::RESTORED, $this->builder(null, null, null, $still)->restore($id));
+        $this->assertSame(builder::RESTORED, $this->builder(null, null, $still)->restore($id));
         $this->assert_stored($id, 'ltr');
     }
 
@@ -546,24 +507,21 @@ final class builder_test extends \advanced_testcase {
     }
 
     /**
-     * A builder with harmless collaborators: a marked sheet, the real lock and a static that holds nothing.
+     * A builder with harmless collaborators: a marked sheet and the real lock.
      *
      * @param \Closure|null $compiler The compiler.
      * @param \core\lock\lock_factory|null $lockfactory The lock factory.
-     * @param \Closure|null $staticflavourid The reader of Boost Union's static.
      * @param \Closure|null $revisions The reader of the revisions; null for the database.
      * @return builder
      */
     private function builder(
         ?\Closure $compiler = null,
         ?\core\lock\lock_factory $lockfactory = null,
-        ?\Closure $staticflavourid = null,
         ?\Closure $revisions = null
     ): builder {
         return new builder(
             $compiler ?? fn(): string => self::SHEET,
             $lockfactory,
-            $staticflavourid ?? fn(): ?int => null,
             0,
             $revisions
         );

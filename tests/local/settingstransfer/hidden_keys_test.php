@@ -106,8 +106,8 @@ final class hidden_keys_test extends \advanced_testcase {
     private function records(): array {
         $item = [
             'title' => 'Courses',
-            'type' => \theme_boost_union\smartmenu_item::TYPEDYNAMIC,
-            'mode' => \theme_boost_union\smartmenu_item::MODE_INLINE,
+            'type' => \theme_boost_union\smartmenu\smartmenu_item::TYPEDYNAMIC,
+            'mode' => \theme_boost_union\smartmenu\smartmenu_item::MODE_INLINE,
             'visible' => 1,
             'category' => [self::OPENCATEGORY, self::HIDDENCATEGORY],
             'cohorts' => [],
@@ -117,9 +117,9 @@ final class hidden_keys_test extends \advanced_testcase {
         return [
             self::MENUS => [[
                 'title' => 'Restricted',
-                'location' => [\theme_boost_union\smartmenu::LOCATION_MAIN],
-                'type' => \theme_boost_union\smartmenu::TYPE_LIST,
-                'mode' => \theme_boost_union\smartmenu::MODE_SUBMENU,
+                'location' => [\theme_boost_union\smartmenu\smartmenu::LOCATION_MAIN],
+                'presentation' => \theme_boost_union\smartmenu\smartmenu::PRESENTATION_LIST,
+                'mode' => \theme_boost_union\smartmenu\smartmenu::MODE_SUBMENU,
                 'visible' => 1,
                 'cohorts' => ['syscohort', 'catcohort'],
                 'roles' => [],

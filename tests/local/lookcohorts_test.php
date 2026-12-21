@@ -27,7 +27,7 @@ namespace theme_dimensions\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use theme_boost_union\recommendation\recommendation;
-use theme_boost_union\smartmenu;
+use theme_boost_union\smartmenu\smartmenu;
 use theme_dimensions\recommendation\lookcohorts_hidden;
 use theme_dimensions\task\empty_look_cohort;
 use theme_dimensions\task\reconcile_look_cohorts;

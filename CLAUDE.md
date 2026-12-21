@@ -20,7 +20,7 @@ the privacy provider is a request, userlist and user preference provider: the st
 and, on deletion, cleared to 0 with the branding kept.
 Supports Moodle **5.3 only** (`$plugin->requires = 2026100500`, `$plugin->supported = [503, 503]`),
 on Boost Union's `MOODLE_503_STABLE` branch (v5.3-r1 onwards). Hard-depends on
-`theme_boost_union` (2026100500 or later), `local_unlistedcourses` (2026100506) and, since 2026100643, the two
+`theme_boost_union` (2026100515 or later: the release that moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100506) and, since 2026100643, the two
 competency companions `local_dimensions` (2026100532) and `block_dimensions` (2026100506), declared before any
 code of the theme calls them (`docs/competency/PLAN.md`, phase 0);
 `customfield_picture`, `auth_loginsteps`, `local_page`, `tool_courserating`, `tool_imagepicker` and `filter_shortcodes` (which reads `db/shortcodes.php`) are optional and asked for at run time,
@@ -695,7 +695,7 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   `moodle-plugin-ci install`, which takes every gate needing an installed Moodle with it.
   A callback that ever needs the applicable flavour reads `$themeboostunionappliedflavour`, the
   global Boost Union's `flavours/styles.php` leaves behind, instead of calling
-  `theme_boost_union_get_flavour_which_applies()` — Boost Union's own pre SCSS avoids that
+  `\theme_boost_union\flavours\flavours::get_flavour_which_applies()` — Boost Union's own pre SCSS avoids that
   call for exactly this reason, and says so in a comment. (The theme's own `$primary` default
   read it that way until it was dropped in 2026100503.)
 - **Boost Union's extra SCSS reads `$PAGE` itself, and loses its child themes' page background image to it.**
@@ -735,7 +735,7 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 The plan is `docs/flavourchoice/PLAN.md`; stage S1 is the choice and how it reaches the page. The facts the code
 rests on:
 
-- **Boost Union has ONE resolver, and it reads its session cache first.** `theme_boost_union_get_flavour_which_applies()`
+- **Boost Union has ONE resolver, and it reads its session cache first.** `\theme_boost_union\flavours\flavours::get_flavour_which_applies()`
   answers every consumer (stylesheet URL, logos, favicon, body class, navbar colour, footer, footnote, this theme's
   dark logo), and it returns `theme_boost_union/flavours`' entry for the page's category id (0 outside a category)
   before it computes anything. So `flavourchoice::prime()` writes the chosen record there, and nothing else of Boost
@@ -1475,7 +1475,7 @@ Boost Union parity table and the MooTube finding are in the original design reco
   would miss every page where Boost Union had nothing to say and the notice does. Focus mode keeps it in
   its reading column, as the ordinary skin does. Boost Union still computes its hints on every
   such page; their cost is unchanged and their output is discarded.
-- **The hints are a COPY of `theme_boost_union_get_course_related_hints()`**: same settings (compared with
+- **The hints are a COPY of `\theme_boost_union\util\courserelatedhints::get_course_related_hints()`** (`theme_boost_union_get_course_related_hints()` in `locallib.php` before Boost Union 2026100515): same settings (compared with
   Boost Union's own constants), capabilities, strings and placeholders. Re-read that function on every
   Boost Union update and bring the copy back to parity with it. The one generalisation is the page gate:
   `builder::is_course_home()` instead of `/course/view.php` (the main activity's view page for a format

@@ -400,7 +400,6 @@ final class flavours extends table {
     public function write(array $row, package $package): void {
         global $CFG, $DB;
 
-        require_once($CFG->dirroot . '/theme/boost_union/flavours/flavourslib.php');
         require_once($CFG->libdir . '/filelib.php');
         $record = (object) $row['data'];
         foreach (['applytocohorts_ids', 'applytocategories_ids'] as $list) {
@@ -446,7 +445,7 @@ final class flavours extends table {
         }
         $names = $DB->get_record(self::name(), ['id' => $id], '*', MUST_EXIST);
         foreach (self::AREAS as $area => $column) {
-            $names->$column = theme_boost_union_flavours_get_filename(substr($area, strlen('flavours_')), $id);
+            $names->$column = \theme_boost_union\flavours\flavours::get_filename(substr($area, strlen('flavours_')), $id);
         }
         $DB->update_record(self::name(), $names);
     }

@@ -36,10 +36,10 @@ use theme_dimensions\local\plaintext;
  * The notice replaces Boost Union's stacked "course related hints" cards, in every course format.
  * It holds two kinds of item:
  *
- * - Boost Union's hints, re-implemented item by item from theme_boost_union_get_course_related_hints()
- *   (BU/locallib.php): the same settings, read from theme_boost_union, the same capabilities, the
- *   same strings with the same placeholders and links, the same learner cases. Re-read that function
- *   on every Boost Union update and bring this class back to parity with it.
+ * - Boost Union's hints, re-implemented item by item from
+ *   {@see \theme_boost_union\util\courserelatedhints::get_course_related_hints()}: the same settings, read from
+ *   theme_boost_union, the same capabilities, the same strings with the same placeholders and links, the same
+ *   learner cases. Re-read that method on every Boost Union update and bring this class back to parity with it.
  * - The promotion section, for course editors only (moodle/course:update) and only on a course with
  *   a landing page model: the landing page's public address, the guest entry's address where the course offers
  *   it, and who may learn that the course exists - public, listed, unlisted - with what withholds it when
@@ -549,7 +549,7 @@ final class builder {
     /**
      * Boost Union's hidden course hint, and its forum notifications special case.
      *
-     * Mirrors the first block of theme_boost_union_get_course_related_hints(): the setting, the
+     * Mirrors the first block of Boost Union's get_course_related_hints(): the setting, the
      * capability and a hidden course; the general text on the course home, replaced on a forum page
      * by the forum text when that second setting is on; the settings link for a course editor.
      *

@@ -374,14 +374,14 @@ final class lookcohorts {
             if ($menu->visible && self::names($menu->cohorts, $id)) {
                 $hidden['menus'][] = (int) $menu->id;
                 self::record_hidden($hidden);
-                \theme_boost_union\smartmenu::instance($menu)->update_visible(false);
+                \theme_boost_union\smartmenu\smartmenu::instance($menu)->update_visible(false);
             }
         }
         foreach ($DB->get_records('theme_boost_union_menuitems') as $item) {
             if ($item->visible && self::names($item->cohorts, $id)) {
                 $hidden['items'][] = (int) $item->id;
                 self::record_hidden($hidden);
-                \theme_boost_union\smartmenu_item::instance($item)->update_field('visible', false);
+                \theme_boost_union\smartmenu\smartmenu_item::instance($item)->update_field('visible', false);
             }
         }
     }

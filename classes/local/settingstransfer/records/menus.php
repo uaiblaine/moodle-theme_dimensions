@@ -24,8 +24,9 @@
 
 namespace theme_dimensions\local\settingstransfer\records;
 
-use theme_boost_union\smartmenu;
-use theme_boost_union\smartmenu_item;
+use theme_boost_union\smartmenu\provider_registry;
+use theme_boost_union\smartmenu\smartmenu;
+use theme_boost_union\smartmenu\smartmenu_item;
 use theme_dimensions\local\settingstransfer\package;
 
 /**
@@ -42,10 +43,16 @@ use theme_dimensions\local\settingstransfer\package;
  * custom field value) that lose every key, because an empty filter lists every course: a filter that loses only some
  * keys keeps the rest, reported.
  *
+ * A menu's `location` (a list) and `presentation` are the keys of Boost Union's location and presentation providers,
+ * offered as {@see provider_registry} lists them on this site, so a file naming a provider a plugin brings is refused
+ * where that plugin is absent.
+ *
  * Left out: `id`, `sortorder` (a created menu takes the next position, items take the file's order), an item's `menu`
- * and `timemodified`, and the card columns Boost Union 5.3 keeps in its tables but no longer offers or reads (a menu's
- * `cardsize`, `cardform` and `cardoverflowbehavior`; an item's `imagealt`, `textposition`, `textcolor` and
- * `backgroundcolor`): 5.3 draws no card menu, so a file cannot store values there for a later version to print.
+ * and `timemodified`, and the provider settings of a menu and of an item (`locationdata`, `presentationdata`): their
+ * shape is each provider's own, so no allowlist here can clean them. A written menu keeps the provider settings it had
+ * (Boost Union's save leaves them alone when they are not given); a recreated item starts without any. A file written
+ * before Boost Union 2026100515 holds the former model, location ids and a `type`; {@see self::from_former_model()}
+ * reads it as Boost Union's upgrade converts the stored menus.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -57,6 +64,9 @@ final class menus extends table {
 
     /** @var array The id lists of a rule that fails closed, by field. */
     private const RULES = ['roles' => 'role', 'cohorts' => 'cohort'];
+
+    /** @var array The location ids of the former model and their provider keys, as Boost Union's upgrade maps them. */
+    private const FORMER_LOCATIONS = [1 => 'main', 2 => 'menu', 3 => 'user', 4 => 'bottom'];
 
     /**
      * The table's name.
@@ -106,7 +116,7 @@ final class menus extends table {
             'description_format' => [self::INT],
             'showdesc' => [self::INT],
             'location' => [self::LIST],
-            'type' => [self::INT],
+            'presentation' => [self::CHAR, 50],
             'mode' => [self::INT],
             'cssclass' => [self::CHAR, 50],
             'moremenubehavior' => [self::INT],
@@ -211,8 +221,8 @@ final class menus extends table {
         return [
             'cssclass' => self::class_list(),
             'showdesc' => array_keys(smartmenu::get_showdescription_options()),
-            'location' => array_keys(smartmenu::get_locations()),
-            'type' => array_keys(smartmenu::get_types()),
+            'location' => array_keys(provider_registry::get_location_options()),
+            'presentation' => array_keys(provider_registry::get_presentation_options()),
             'mode' => array_keys(smartmenu::get_mode_options()),
             'moremenubehavior' => array_keys(smartmenu::get_moremenu_options()),
             'rolecontext' => array_keys(smartmenu::get_rolecontext_options()),
@@ -304,7 +314,7 @@ final class menus extends table {
      * @return array record, invalid.
      */
     public function clean(array $raw): array {
-        $cleaned = parent::clean($raw);
+        $cleaned = parent::clean(self::from_former_model($raw));
         if ($cleaned['invalid'] !== '' || !array_key_exists('items', $raw)) {
             return $cleaned;
         }
@@ -325,6 +335,35 @@ final class menus extends table {
         }
         $cleaned['record']['items'] = $items;
         return $cleaned;
+    }
+
+    /**
+     * A menu of a file written before Boost Union 2026100515 in today's model; any other record as it is.
+     *
+     * Mirrors theme_boost_union_upgrade_smartmenu_to_providers() (db/upgradelib.php of Boost Union): numeric location
+     * ids become provider keys and an unknown id is dropped; `type` 1 becomes the `card` presentation and anything else
+     * the list. A key this site's providers do not offer (`bottom`, `card`) is then refused as any other would be.
+     * A record that names a presentation is today's model, and is left alone.
+     *
+     * @param array $raw The record as the file holds it.
+     * @return array The record.
+     */
+    private static function from_former_model(array $raw): array {
+        if (array_key_exists('presentation', $raw) || !array_key_exists('type', $raw)) {
+            return $raw;
+        }
+        $raw['presentation'] = (is_numeric($raw['type']) && (int) $raw['type'] === 1) ? 'card' : smartmenu::PRESENTATION_LIST;
+        unset($raw['type']);
+        if (is_array($raw['location'] ?? null)) {
+            $keys = [];
+            foreach ($raw['location'] as $location) {
+                if (is_numeric($location) && isset(self::FORMER_LOCATIONS[(int) $location])) {
+                    $keys[] = self::FORMER_LOCATIONS[(int) $location];
+                }
+            }
+            $raw['location'] = array_values(array_unique($keys));
+        }
+        return $raw;
     }
 
     /**
@@ -455,6 +494,11 @@ final class menus extends table {
         $closed = $this->resolve_fields($record, $this->fields(), $data, $notes);
         $data = self::filled($data, $this->defaults());
         $data['description'] = (string) $data['description'];
+        $refused = self::unsupported($data);
+        if ($refused !== null) {
+            $reason = get_string('settingstransfer_reason_field', 'theme_dimensions', $refused);
+            return ['data' => $data, 'notes' => $notes, 'invalid' => $reason];
+        }
         if ($closed) {
             $data['visible'] = 0;
             $notes[] = get_string('settingstransfer_note_hidden', 'theme_dimensions');
@@ -488,6 +532,43 @@ final class menus extends table {
             }
         }
         return ['data' => $data, 'notes' => $notes, 'invalid' => ''];
+    }
+
+    /**
+     * The field Boost Union's menu form would refuse for this combination of presentation, locations and mode, or null.
+     *
+     * Mirrors smartmenu_edit_form::validation() of Boost Union: a presentation and a location that do not support each
+     * other ({@see provider_registry::is_supported_combination()}), and the inline mode at a location without it, unless
+     * the presentation shows its menus as a submenu anyway. A presentation or a location the site no longer offers is not
+     * validated, as there. The providers' own validation reads their own form fields, which a file does not carry.
+     *
+     * @param array $data The menu's stored shape, the file's values over the site's.
+     * @return string|null The field refused.
+     */
+    private static function unsupported(array $data): ?string {
+        $presentation = provider_registry::get_presentation((string) ($data['presentation'] ?? ''));
+        $keys = array_map('strval', (array) ($data['location'] ?? []));
+        $locations = array_filter(
+            provider_registry::get_locations(),
+            static fn($key): bool => in_array((string) $key, $keys, true),
+            ARRAY_FILTER_USE_KEY
+        );
+        if ($presentation !== null) {
+            foreach ($locations as $location) {
+                if (!provider_registry::is_supported_combination($presentation, $location)) {
+                    return 'location';
+                }
+            }
+        }
+        $inline = (int) ($data['mode'] ?? 0) === smartmenu::MODE_INLINE;
+        if ($inline && ($presentation === null || $presentation->menu_supports_inline_mode())) {
+            foreach ($locations as $location) {
+                if (!$location->menu_supports_inline_mode()) {
+                    return 'mode';
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -602,7 +683,7 @@ final class menus extends table {
         $data['roles'] = [];
         $data['cohorts'] = [];
         $data['languages'] = [];
-        $data['type'] = smartmenu::TYPE_LIST;
+        $data['presentation'] = smartmenu::PRESENTATION_LIST;
         $data['mode'] = smartmenu::MODE_SUBMENU;
         $data['visible'] = 1;
         $data['byadmin'] = smartmenu::BYADMIN_ALL;
