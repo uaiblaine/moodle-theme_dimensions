@@ -141,7 +141,7 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         // Setting: Pre SCSS inheritance setting.
         $name = 'theme_dimensions/prescssinheritance';
         $title = get_string('prescssinheritancesetting', 'theme_dimensions', null, true);
-        $description = get_string('prescssinheritancesetting_desc', 'theme_dimensions', null, true) . '<br />' .
+        $description = get_string('prescssinheritancesetting_desc', 'theme_dimensions', null, true) . "\n\n" .
                 get_string('inheritanceoptionsexplanation', 'theme_dimensions', null, true);
         $setting = new admin_setting_configselect(
             $name,
@@ -156,7 +156,7 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         // Setting: Extra SCSS inheritance setting.
         $name = 'theme_dimensions/extrascssinheritance';
         $title = get_string('extrascssinheritancesetting', 'theme_dimensions', null, true);
-        $description = get_string('extrascssinheritancesetting_desc', 'theme_dimensions', null, true) . '<br />' .
+        $description = get_string('extrascssinheritancesetting_desc', 'theme_dimensions', null, true) . "\n\n" .
                 get_string('inheritanceoptionsexplanation', 'theme_dimensions', null, true);
         $setting = new admin_setting_configselect(
             $name,

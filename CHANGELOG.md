@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The settings' descriptions and help texts follow one shape** (tier 1: lang strings and one line of `settings.php`;
+  no version change, so a site needs its caches purged to see them). Sixty-two descriptions and help texts of the admin
+  area, in English and Brazilian Portuguese, now say what the setting is, list its options with the label in bold as
+  the form shows it, say when to pick each, give an example, and end with what makes the setting inert. Everything is
+  Markdown; a Bootstrap alert, written as `<div class="alert ..." markdown="span">`, marks what needs to stand out,
+  and code is `<code>`, because moodle-cs warns on a backtick in a string.
+  Stale labels are corrected ("By area", "Go to ...", "Leave it to Boost Union"). The two SCSS inheritance settings
+  now say that this theme's own SCSS and the flavours work the same with either option, that "Inherit" is the choice
+  in normal use, and that "Duplicate" only repeats Boost Union's code; their alert starts a block of its own. The
+  navbar style and auto-hide descriptions name the navbar edge setting.
+
 - **The navbar's lower edge is a setting, and its colour follows the brand** (2026100709; tier 1: settings, lang
   strings, stylesheets; no template, JavaScript or database change). Two settings on the Identity tab: *Navbar edge*
   (`theme_dimensions/navbaredge`: a 1px line, the 3px band, the default, a 5px band, a soft, medium or strong shadow,

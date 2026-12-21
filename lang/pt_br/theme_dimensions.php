@@ -311,7 +311,11 @@ $string['calendarblock_full'] = 'Calendário completo';
 $string['calendarblock_upcomingempty'] = 'Nada por vir.';
 $string['calendarblock_when'] = '{$a->date}, {$a->time}';
 $string['calendarblocks'] = 'Desenhar os blocos de calendário com o calendário do tema';
-$string['calendarblocks_desc'] = 'O bloco de calendário do mês e o bloco de próximos eventos mostram o calendário do tema: um mês com um ponto por chave de evento e uma agenda curta, com os mesmos eventos da página de calendário do tema, sob as chaves e os filtros salvos de quem lê, cada dia e cada evento levando àquela página. Eles mantêm o conteúdo do próprio Moodle na página de um curso (que mostra os eventos daquele curso), para quem não está conectado e para a conta de visitante, e para tipos de calendário diferentes do gregoriano. Desligado, os dois blocos mostram o calendário do próprio Moodle, que segue as regras do Moodle e não as da página: retire-os das regiões de blocos padrão se o site deve mostrar um só conjunto de regras.';
+$string['calendarblocks_desc'] = 'Desenha os blocos "Calendário" e "Próximos eventos" do Moodle com o calendário do tema: um mês com um ponto por tipo de evento e uma agenda curta, com os mesmos eventos, filtros salvos e links da página de calendário.
+
+Na página de um curso, para visitantes e a conta de visitante, e em calendários não gregorianos, os blocos mantêm o conteúdo do Moodle.
+
+<div class="alert alert-info mb-0" markdown="span">Desmarcado, os dois blocos seguem as regras do Moodle e não as da página de calendário. Para mostrar um só conjunto de regras, retire-os das regiões de blocos padrão.</div>';
 $string['calendarcolouractivity'] = 'Eventos de atividade';
 $string['calendarcolouractivity_desc'] = 'A cor das datas das atividades: aberturas, encerramentos e prazos.';
 $string['calendarcolourcategory'] = 'Eventos de categoria';
@@ -321,34 +325,68 @@ $string['calendarcolourcourse_desc'] = 'A cor dos eventos de um curso.';
 $string['calendarcolourgroup'] = 'Eventos de grupo';
 $string['calendarcolourgroup_desc'] = 'A cor dos eventos de um grupo.';
 $string['calendarcolouropen'] = 'Eventos abertos';
-$string['calendarcolouropen_desc'] = 'A cor dos cursos de evento em que a pessoa não está inscrita e nos quais poderia entrar.';
+$string['calendarcolouropen_desc'] = 'A cor dos cursos de evento em que a pessoa não está inscrita mas pode ingressar.';
 $string['calendarcolourother'] = 'Outros eventos';
-$string['calendarcolourother_desc'] = 'A cor dos eventos que um plugin grava sem uma atividade, e de qualquer evento sem outro tipo.';
+$string['calendarcolourother_desc'] = 'A cor dos eventos de qualquer outro tipo, como os que um plugin grava sem uma atividade.';
 $string['calendarcolouroverdue'] = 'Atrasada';
 $string['calendarcolouroverdue_desc'] = 'A cor do aviso em uma atividade cujo prazo já passou.';
 $string['calendarcolourpicker'] = 'Escolher uma cor';
 $string['calendarcolours'] = 'Cores dos tipos de evento';
-$string['calendarcolours_desc'] = 'A cor de cada tipo de evento na página do calendário, nos blocos de calendário e no calendário público: a borda e o ponto dos seus eventos. Um fundo e uma cor de texto são derivados dela para os modos de cor claro e escuro, escurecidos ou clareados até que o texto e a borda continuem legíveis. Só é aceita uma cor hexadecimal como #2a31c9; o padrão mantém as cores do próprio tema.';
+$string['calendarcolours_desc'] = 'A cor de cada tipo de evento na página de calendário, nos blocos de calendário e no calendário público: a borda e o ponto dos seus eventos.
+
+Um fundo e uma cor de texto são derivados dela para os modos claro e escuro, mantendo os dois legíveis. Só cores hexadecimais, como #2a31c9; o padrão mantém as cores do tema.';
 $string['calendarcoloursite'] = 'Eventos do site';
 $string['calendarcoloursite_desc'] = 'A cor dos eventos do site inteiro.';
 $string['calendarcolouruser'] = 'Eventos pessoais';
 $string['calendarcolouruser_desc'] = 'A cor dos eventos que uma pessoa criou para si mesma.';
 $string['calendarcoreview'] = 'Enviar o calendário do core ao calendário do tema';
-$string['calendarcoreview_desc'] = 'O calendário do core (o endereço /calendar/view.php, qualquer que seja a visão) leva quem está conectado à página de calendário do tema, mantendo o mês, o dia e a categoria do endereço; o calendário de um curso abre na categoria daquele curso quando quem lê pode abrir o curso. O feed iCal do core (/calendar/export_execute.php) é respondido pela cópia do tema, que deixa de fora os eventos das categorias que o calendário do tema oculta. As páginas de edição, importação e exportação de eventos, a conta de visitante e os tipos de calendário diferentes do gregoriano continuam no calendário do core. Desligado, o calendário do core e o seu feed respondem como sempre responderam.';
+$string['calendarcoreview_desc'] = 'Leva quem está conectado do calendário do Moodle para a página de calendário do tema, mantendo o mês, o dia e a categoria.
+
+* **Calendário** (<code>/calendar/view.php</code>, qualquer visão): abre o calendário do tema. O calendário de um curso abre na categoria do curso quando a pessoa pode abri-lo.
+* **Feed iCal** (<code>/calendar/export_execute.php</code>): respondido pelo tema, sem os eventos das categorias que o calendário do tema oculta.
+
+Edição, importação e exportação de eventos, a conta de visitante e calendários não gregorianos continuam no calendário do Moodle. Desmarcado, o calendário e o feed do Moodle funcionam como sempre.';
 $string['calendarguide'] = 'Visão Ao vivo';
-$string['calendarguide_desc'] = 'A página de calendário oferece a quem está conectado a visão Ao vivo ao lado de Mês, Semana e Trilhas: um dia como linha do tempo, uma linha por curso (ou por categoria de curso, com seus cursos recolhíveis sob ela) e cada evento uma barra no seu horário, com a hora atual marcada no dia de hoje. Ela lê os mesmos eventos das outras visões, no escopo da própria pessoa. Desligada, o seletor de visão não a oferece e um endereço que nomeia a visão Ao vivo abre o mês.';
+$string['calendarguide_desc'] = 'Acrescenta a visão Ao vivo à página de calendário para quem está conectado: um dia como linha do tempo, uma linha por curso (ou por categoria, com seus cursos recolhidos sob ela), cada evento uma barra no seu horário e a hora atual marcada.
+
+Mostra os mesmos eventos das outras visões, no escopo da pessoa. Desmarcado, a visão não é oferecida e um link para ela abre o mês.';
 $string['calendarprograms'] = 'Programas nas Trilhas';
-$string['calendarprograms_desc'] = 'A visão Trilhas também mostra os programas (tool_muprog) em que a pessoa está alocada, ao lado das trilhas: cada programa com seus conjuntos e etapas, suas datas e seu estado, apenas para as alocações da própria pessoa. Ninguém vê um programa por poder gerenciá-lo. Requer o tool_muprog e seu método de inscrição. Desligada, a visão mostra apenas as trilhas e, sem trilhas, não é oferecida.';
+$string['calendarprograms_desc'] = 'Acrescenta à visão Trilhas os programas (tool_muprog) em que a pessoa está alocada, cada um com seus conjuntos, etapas, datas e estado.
+
+Só as alocações da própria pessoa: gerenciar um programa não o mostra. Desmarcado, a visão mostra só as trilhas, e não é oferecida quando não há nenhuma.
+
+<div class="alert alert-info mb-0" markdown="span">Requer o tool_muprog e seu método de inscrição.</div>';
 $string['calendarpublic'] = 'Calendário público';
-$string['calendarpublic_desc'] = 'A página de calendário do tema responde a quem não está conectado, mesmo com o login obrigatório no site: os eventos das categorias de cursos públicas (as que o local_unlistedcourses marca como públicas, com todas as categorias acima delas visíveis e nenhuma fora da lista) e os cursos de evento públicos, cada um levando à sua página pública. As descrições aparecem como texto, sem imagens. Nada de quem visita é guardado, e a página não é indexada a menos que o site esteja aberto aos mecanismos de busca. Desligado, quem não está conectado e abre a página é enviado à página de login.';
+$string['calendarpublic_desc'] = 'Abre a página de calendário do tema para visitantes não conectados: os eventos das categorias públicas e os cursos de evento públicos, cada um levando à sua página pública.
+
+* **Categorias públicas**: as que a "Descobribilidade de cursos" marca como públicas, com todas as categorias acima delas visíveis e listadas.
+* **Conteúdo**: descrições como texto, sem imagens. Nada de quem visita é guardado; a página só é indexada se o site estiver aberto aos mecanismos de busca.
+
+Desmarcado, o visitante vai para a página de acesso.
+
+<div class="alert alert-warning mb-0" markdown="span">Marcado, uma página e um serviço web respondem na internet mesmo com o login obrigatório no site.</div>';
 $string['calendarpubliccourseslifetime'] = 'Calendário público: por quanto tempo um cache compartilhado pode guardar os cursos';
-$string['calendarpubliccourseslifetime_desc'] = 'Por quanto tempo uma CDN ou um proxy na frente do site pode guardar os cursos de evento públicos do calendário público, enviado como s-maxage. Mantenha curto: um curso publicado por engano e retirado continua visível numa página já aberta ou num cache por esse tempo. Uma página carregada depois da mudança nunca pede a resposta antiga, então nenhum cache precisa ser expurgado.';
+$string['calendarpubliccourseslifetime_desc'] = 'Por quanto tempo uma CDN ou um proxy na frente do site pode guardar os cursos de evento públicos do calendário público (enviado como <code>s-maxage</code>).
+
+**Exemplo**: 5 minutos, o padrão.
+
+<div class="alert alert-warning mb-0" markdown="span">Mantenha curto: um curso publicado por engano e retirado continua visível em páginas abertas e caches por esse tempo.</div>';
 $string['calendarpubliceventslifetime'] = 'Calendário público: por quanto tempo um cache compartilhado pode guardar os eventos';
-$string['calendarpubliceventslifetime_desc'] = 'Por quanto tempo uma CDN ou um proxy na frente do site pode guardar os eventos das categorias públicas do calendário público, enviado como s-maxage. Uma página carregada depois que um evento muda nunca pede a resposta antiga, então nenhum cache precisa ser expurgado; este é o tempo em que uma página já aberta ou um cache ainda podem mostrá-lo.';
+$string['calendarpubliceventslifetime_desc'] = 'Por quanto tempo uma CDN ou um proxy na frente do site pode guardar os eventos do calendário público (enviado como <code>s-maxage</code>).
+
+**Exemplo**: 1 dia, o padrão, para eventos que mudam pouco.
+
+Páginas carregadas depois de uma mudança sempre recebem os eventos novos, então nenhum cache precisa ser expurgado; este é o tempo em que uma página aberta ou um cache ainda podem mostrar os antigos.';
 $string['calendarrangeunavailable'] = 'Esta parte do calendário não está disponível.';
 $string['calendartab'] = 'Calendário';
 $string['calendartrails'] = 'Visão Trilhas';
-$string['calendartrails_desc'] = 'A página de calendário oferece a quem está conectado a visão Trilhas ao lado de Mês e Semana: as trilhas dos meses à vista, cada uma com seus cursos, para as trilhas de que a pessoa participa, em que pode se inscrever, que pode ver como públicas ou que pode editar. As trilhas requerem o mod_subcourse; os programas requerem o tool_muprog e têm sua própria configuração, Programas nas Trilhas. Desligada, o seletor de visão mostra apenas Mês e Semana, um endereço que nomeia a visão Trilhas abre o mês e as páginas de apresentação dos cursos não oferecem o link para o calendário da trilha.';
+$string['calendartrails_desc'] = 'Acrescenta a visão Trilhas à página de calendário para quem está conectado, ao lado de Mês e Semana: as trilhas dos meses à vista, cada uma com seus cursos.
+
+* **Quais trilhas**: as de que a pessoa participa, em que pode se inscrever, que pode ver como públicas ou que pode editar.
+
+Desmarcado, só Mês e Semana são oferecidos, um link para a visão Trilhas abre o mês e as páginas de apresentação não oferecem o link para o calendário da trilha.
+
+<div class="alert alert-info mb-0" markdown="span">As trilhas requerem o mod_subcourse. Os programas requerem o tool_muprog e são configurados em "Programas nas Trilhas".</div>';
 $string['category_allempty'] = 'Nenhum curso corresponde à busca e aos filtros.';
 $string['category_allemptyhint'] = 'Tente outro termo ou limpe os filtros.';
 $string['category_areas'] = 'Áreas em {$a}';
@@ -568,9 +606,17 @@ $string['category_view'] = 'Exibição';
 $string['category_view_cards'] = 'Cartões';
 $string['category_view_list'] = 'Lista';
 $string['categorycovervideomaxbytes'] = 'Tamanho máximo do vídeo de capa';
-$string['categorycovervideomaxbytes_desc'] = 'Qual o tamanho máximo do vídeo de capa de uma categoria. O limite de envio do site continua valendo acima deste, então o campo fica limitado ao menor dos dois. Vinte megabytes são alguns segundos em 720p, que é o que uma prévia de cartão é.';
+$string['categorycovervideomaxbytes_desc'] = 'O maior vídeo de capa que uma categoria pode ter.
+
+**Exemplo**: 20 MB, alguns segundos em 720p: o bastante para a prévia de um cartão.
+
+O limite de envio do site continua valendo; vale o menor dos dois.';
 $string['categoryfilterfields'] = 'Grupos de filtro';
-$string['categoryfilterfields_desc'] = 'Até quatro campos personalizados de curso do tipo menu suspenso, cada um virando um grupo de pílulas de filtro na página de categoria, com o número de cursos por opção. Um campo aparece aqui assim que existe entre os campos personalizados de curso do site; os campos da página de apresentação do curso «Modelo da página de inscrição» e «Modalidade» são dois candidatos.';
+$string['categoryfilterfields_desc'] = 'Até quatro campos personalizados de curso do tipo "Menu suspenso", cada um mostrado como um grupo de pílulas de filtro na página de categoria, com o número de cursos por opção.
+
+**Exemplo**: "Modelo da página de inscrição" e "Modalidade", dos campos da página de apresentação do curso.
+
+Um campo aparece aqui assim que existe em Campos personalizados de curso.';
 $string['categoryfilterfields_toomany'] = 'Escolha no máximo {$a} campos.';
 $string['categoryhero_appearance'] = 'Aparência';
 $string['categoryhero_badge1'] = 'Brasão 1';
@@ -726,7 +772,7 @@ $string['categoryhero_overlay_help'] = 'Quanto da "Cor de fundo" cobre a fotogra
 * "Cor de fundo" clara: "Forte - 90%".
 * Fotografia em que você já conferiu que o texto se lê bem: "Transparente - 0%".
 
-O painel de contraste mede as cores sem a fotografia, então confira o resultado na página. Este campo só aparece com o layout "Faixa com imagem de fundo".';
+<div class="alert alert-info mb-0" markdown="span">O painel de contraste mede as cores sem a fotografia, então confira o resultado na página. Este campo só aparece com o layout "Faixa com imagem de fundo".</div>';
 $string['categoryhero_overlay_transparent'] = 'Transparente - 0%';
 $string['categoryhero_owncolours'] = 'Cores próprias';
 $string['categoryhero_owncolours_help'] = 'Se esta categoria tem cores próprias.
@@ -764,7 +810,7 @@ $string['categoryhero_publictext_help'] = 'O que um visitante que não está log
 
 **Exemplo**: para quem são os cursos, como se inscrever e o link de um vídeo de apresentação.
 
-Só é usado quando a categoria é pública, e não aparece com o layout "Compacto, só título".';
+<div class="alert alert-info mb-0" markdown="span">Só é usado quando a categoria é pública, e não aparece com o layout "Compacto, só título".</div>';
 $string['categoryhero_publictext_nofiles'] = 'Este texto só pode vincular mídia publicada em outro lugar, e uma imagem colada ou arrastada para ele não é guardada em lugar nenhum. Remova-a e use o endereço dela.';
 $string['categoryhero_saved'] = 'Aparência da categoria salva.';
 $string['categoryhero_tagline'] = 'Chamada';
@@ -779,25 +825,56 @@ $string['categoryhero_tagline_help'] = 'Uma frase curta exibida abaixo do nome d
 Não aparece com o layout "Compacto, só título", nem enquanto o leitor está com a faixa recolhida.';
 $string['categoryhero_unfold'] = 'Expandir';
 $string['categoryherofallback'] = 'Imagem padrão do hero';
-$string['categoryherofallback_desc'] = 'A fotografia atrás do hero de uma categoria cujo layout pede imagem enquanto ela não tem a sua.';
+$string['categoryherofallback_desc'] = 'A fotografia atrás do banner de uma categoria cujo layout pede imagem enquanto ela não tem a sua. Os links compartilhados dessa categoria também a mostram.
+
+Pelo menos 1200 pixels de largura, com o assunto no centro: os links compartilhados recortam a partir do centro.';
 $string['categorynavigation'] = 'Navegação da categoria';
 $string['categorypageenabled'] = 'Mostrar a vitrine da categoria';
-$string['categorypageenabled_desc'] = 'A página de categoria do tema: todos os cursos da categoria e das suas subcategorias que a pessoa pode descobrir, em cartões ou em lista densa, com a situação de inscrição de cada um, busca, filtros e a estrela de favorito. Desligada, a página de categoria é exatamente a que o Boost Union renderiza, digam o que disserem as outras configurações desta aba. A configuração de apresentação da lista de cursos do próprio Boost Union não se aplica enquanto a vitrine é mostrada.';
+$string['categorypageenabled_desc'] = 'A página de categoria do tema: os cursos da categoria e das subcategorias que a pessoa pode descobrir, em cartões ou em lista, com a situação de inscrição de cada um, busca, filtros e favoritos.
+
+* **Sim**: a vitrine substitui a página de categoria. A "Apresentação da listagem de cursos" do Boost Union não se aplica.
+* **Não**: a página de categoria é a do Boost Union, digam o que disserem as outras configurações desta aba.';
 $string['categorypagesize'] = 'Cursos por página';
 $string['categorypagesize_desc'] = 'Quantos cursos a página lista antes de oferecer a página seguinte.';
 $string['categorypublicclient'] = 'Listagem ao vivo para visitantes';
-$string['categorypublicclient_desc'] = 'O serviço web que permite à página pública de uma categoria buscar, filtrar e trocar de página sem recarregar: theme_dimensions_get_public_category_rows, por lib/ajax/service-nologin.php, que não exige login. Ele responde apenas o que a própria página pública mostra ao mesmo visitante, recusa toda sessão logada e recusa uma categoria que não é pública exatamente como recusa uma que não existe. Desligado, que é o padrão, ele recusa todo pedido e as páginas públicas recarregam a cada busca, filtro e página; elas são servidas de um jeito ou de outro. Antes de ligá-lo, limite no servidor web a taxa de pedidos a lib/ajax/service-nologin.php.';
+$string['categorypublicclient_desc'] = 'Permite que a página pública de uma categoria busque, filtre e troque de página sem recarregar, por um serviço web que não exige login.
+
+* **Marcado**: o serviço responde só o que a página pública mostra ao mesmo visitante, e recusa sessões conectadas e categorias que não são públicas.
+* **Desmarcado**: as páginas públicas continuam funcionando, recarregando a cada busca, filtro e página.
+
+<div class="alert alert-warning mb-0" markdown="span">Antes de marcar, limite no servidor web a taxa de pedidos a <code>/lib/ajax/service-nologin.php</code>.</div>';
 $string['categorypublicenabled'] = 'Servir categorias públicas a visitantes';
-$string['categorypublicenabled_desc'] = 'A página pública de uma categoria que o local_unlistedcourses mantém no estado público, para visitantes que não estão logados: o hero da categoria e seus cursos públicos, com as tags Open Graph das prévias em redes sociais, em theme/dimensions/category.php?id=N (ou sua rota). Desligado, todo pedido anônimo é recusado com a página de login e ninguém é encaminhado, seja qual for o estado da categoria; o estado continua gravado.';
+$string['categorypublicenabled_desc'] = 'A página pública de uma categoria que a "Descobribilidade de cursos" (local_unlistedcourses) marca como pública, para visitantes não conectados: o banner e os cursos públicos, com prévia nos links compartilhados.
+
+* **Sim**: essas páginas são servidas, em <code>/theme/dimensions/category.php?id=N</code>.
+* **Não**: todo pedido anônimo recebe a página de acesso, seja qual for o estado da categoria. Os estados continuam gravados.';
 $string['categoryrelevantareas'] = 'Oferecer só as áreas com algo para a pessoa';
-$string['categoryrelevantareas_desc'] = 'Ligado, uma pessoa logada que não administra categorias de cursos só recebe uma área (um card na raiz do índice de cursos, um pôster na página de uma categoria, uma entrada da árvore de navegação, uma pílula num painel) quando, em algum lugar abaixo dela, está inscrita, fez uma solicitação, tem um curso favorito ou pode ingressar num curso: um método aberto a ela, um cujo período de inscrição abre depois, ou acesso de visitante. Uma área sem nenhum curso também não é oferecida. Nada fica oculto: os cursos de uma área deixada de fora continuam aparecendo numa busca e na listagem plana de uma categoria acima dela, e o endereço dela continua abrindo. Quem administra uma categoria recebe essa categoria e tudo abaixo dela; quem administra as categorias do site inteiro recebe tudo. Visitantes não logados não são afetados: eles já recebem só as áreas com um curso público. Desligado, que é o padrão, toda área que a pessoa pode navegar é oferecida.';
+$string['categoryrelevantareas_desc'] = 'Se uma pessoa conectada recebe só as áreas (categorias) com algo para ela.
+
+* **Sim**: uma área aparece só se, em algum lugar abaixo dela, a pessoa estiver inscrita, tiver solicitado, tiver um favorito ou puder ingressar num curso (um método aberto, um período de inscrição futuro ou acesso de visitante).
+* **Não**: toda área que a pessoa pode navegar.
+
+Nada fica bloqueado: os cursos de uma área oculta continuam na busca e na listagem acima dela, e o endereço dela abre. Quem administra categorias vê as suas por inteiro; visitantes não são afetados.';
 $string['categoryrootpublic'] = 'Servir a raiz do índice de cursos a visitantes';
-$string['categoryrootpublic_desc'] = 'A raiz do índice de cursos - o diretório das categorias de primeiro nível - para visitantes que não estão logados, em theme/dimensions/category/0 (ou seu script). Só as categorias de primeiro nível que o local_unlistedcourses mantém no estado público ganham um card ali, o que é menos do que um leitor logado vê: uma categoria apenas listada não tem página que um visitante possa abrir. A página não nomeia nenhum curso e não tem busca, filtros nem favoritos. Desligado, que é o padrão, todo pedido anônimo da raiz é recusado com a página de login, exatamente como uma categoria que não é pública; os estados das categorias continuam gravados de um jeito ou de outro.';
+$string['categoryrootpublic_desc'] = 'A raiz do índice de cursos, o diretório das categorias de primeiro nível, para visitantes não conectados, em <code>/theme/dimensions/category/0</code>.
+
+* **Marcado**: só as categorias de primeiro nível marcadas como públicas ganham um cartão. A página não nomeia cursos e não tem busca, filtros nem favoritos.
+* **Desmarcado**: quem pede a raiz sem login recebe a página de acesso, como numa categoria que não é pública.
+
+As categorias mantêm seus estados de um jeito ou de outro.';
 $string['categorystatesort'] = 'Agrupar os cursos pela situação de inscrição';
-$string['categorystatesort_desc'] = 'Primeiro os cursos em que a pessoa está inscrita ou que solicitou, depois os que ela pode ingressar, depois os demais, cada grupo na ordem da própria categoria; as pílulas de situação imprimem quantos cursos cada situação tem. Desligado, a listagem mantém só a ordem da categoria, as pílulas de situação não são oferecidas e a página é cortada no banco de dados - a escolha para uma árvore de categorias com mais de dez mil cursos.';
+$string['categorystatesort_desc'] = 'Se a página de categoria agrupa os cursos pela situação de inscrição da pessoa.
+
+* **Sim**: primeiro os inscritos ou solicitados, depois os que ela pode ingressar, depois os demais, com pílulas de situação contando cada grupo.
+* **Não**: só a ordem da categoria, sem as pílulas. Mais rápido: escolha para uma árvore de categorias com mais de dez mil cursos.';
 $string['categorytreedepth'] = 'Profundidade da navegação';
 $string['categorytreedepth_all'] = 'Todos os níveis';
-$string['categorytreedepth_desc'] = 'Quantos níveis abaixo da categoria listada a navegação oferece: a árvore ao lado da listagem e o acordeão da organização "Por categoria". Limita o que é OFERECIDO e nunca o que é LISTADO - a página sempre lista toda a subárvore da categoria, por mais profunda que seja, e uma categoria mais abaixo é alcançada pelo botão "Acessar categoria" do ancestral oferecido mais próximo.';
+$string['categorytreedepth_desc'] = 'Quantos níveis abaixo da categoria atual a navegação oferece: a árvore ao lado da listagem e o acordeão "Por área".
+
+* **Todos os níveis**: a subárvore inteira.
+* **1 a 4**: esse número de níveis; uma categoria mais funda abre pelo botão "Acessar …" da mais próxima mostrada.
+
+Só a navegação é limitada: a listagem sempre traz todos os cursos da subárvore.';
 $string['categoryunavailable'] = 'Esta categoria não está disponível.';
 $string['choosereadme'] = 'O Dimensions é um tema filho do Boost Union. Ele tem a mesma aparência e o mesmo comportamento do Boost Union e acrescenta sobre ele vitrine de categorias, páginas de destino e modo foco.';
 $string['compass_kind_course'] = 'curso';
@@ -1040,17 +1117,17 @@ $string['darkpalette_adaptive'] = 'Adaptativa';
 $string['darkpalette_core'] = 'Padrão do Moodle';
 $string['darkpalette_desc'] = 'As cores do modo escuro.
 
-* **Padrão do Moodle**: os cinzas escuros do próprio Moodle; a cor da marca e as cores de estado são clareadas em direção ao branco até ficarem legíveis, o que as deixa mais pálidas.
-* **Adaptativa**: cada cor do modo claro vira a sua equivalente escura do jeito que o Modo Escuro Adaptativo do Safari faz. Fundos e painéis coloridos escurecem e mantêm o matiz, textos e links clareiam e mantêm o matiz, e os cartões ficam mais claros que a página. Vale para todos os navegadores.
+* **Padrão do Moodle**: os cinzas escuros do Moodle; a cor da marca e as cores de estado são clareadas até ficarem legíveis, o que as deixa mais pálidas.
+* **Adaptativa**: cada cor clara ganha a sua equivalente escura e mantém o matiz: fundos e painéis coloridos escurecem, textos e links clareiam, cartões ficam mais claros que a página. Como o modo escuro adaptativo do Safari, em todos os navegadores.
 
-Quando usar cada uma:
+**Quando usar cada uma**
 
-* O site mantém a aparência do Moodle, ou os outros plugins foram estilizados sobre os cinzas escuros do Moodle: **Padrão do Moodle**.
+* O site mantém a aparência do Moodle, ou outros plugins foram estilizados para os cinzas escuros do Moodle: **Padrão do Moodle**.
 * A cor da marca, os rótulos de estado e os avisos coloridos devem continuar reconhecíveis no modo escuro: **Adaptativa**.
 
 **Exemplo**: com **Adaptativa**, um link no azul da marca #0f6cbf aparece #67b5fd no modo escuro, e um aviso informativo mantém um fundo azul escuro em vez de quase preto.
 
-Não tem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.';
+<div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['dimensions:viewguide'] = 'Ver na visão Ao vivo do calendário todos os cursos de uma categoria';
 $string['drawer_back'] = 'Voltar para {$a}';
 $string['drawer_browse'] = 'Navegar';
@@ -1063,7 +1140,10 @@ $string['event_category_branding_updated'] = 'Aparência da categoria atualizada
 $string['event_settings_imported'] = 'Configurações do tema importadas';
 $string['event_wishlist_updated'] = 'Favorito atualizado na vitrine da categoria';
 $string['extrascssinheritancesetting'] = 'Herança do SCSS extra';
-$string['extrascssinheritancesetting_desc'] = 'Com esta configuração, você controla se o código SCSS extra do Boost Union deve ser herdado ou duplicado.';
+$string['extrascssinheritancesetting_desc'] = 'Como o SCSS extra do Boost Union, as regras que as configurações dele geram, como o fundo da página de acesso e o seu "SCSS bruto", chega à folha de estilos deste tema. O SCSS do próprio tema e os flavours funcionam igual nas duas opções.
+
+* **Herdar**: o Moodle o inclui uma vez, como faz com qualquer tema pai. A escolha certa no uso normal.
+* **Duplicar**: este tema acrescenta as mesmas regras uma segunda vez, geradas a partir das configurações do próprio Boost Union, e a folha de estilos as entrega duas vezes.';
 $string['flavourchoice_saved'] = 'Seu visual foi salvo.';
 $string['flavourchoice_unavailable'] = 'Este visual não pode ser escolhido neste site.';
 $string['flavourcssfailed'] = 'A folha de estilo do flavour {$a} não foi gravada: as regras do próprio tema faltam na folha compilada, então o SCSS dele não compilou.';
@@ -1074,7 +1154,12 @@ $string['focusmode_close'] = 'Sair do modo foco';
 $string['focusmode_close_title'] = 'Voltar para a página comum desta atividade';
 $string['focusmode_close_title_site'] = 'Sair do curso para a página inicial do site';
 $string['focusmode_completionkicker'] = 'Para concluir';
-$string['focusmode_desc'] = 'Interruptor geral, desligado num site novo. Enquanto está desligado nada do modo foco é carregado: nem a barra, nem o botão da navbar, nem os estilos, e a caixa «Modo foco nas atividades» some das configurações do curso (cada curso guarda a sua resposta para quando o modo for religado). Cada curso liga o modo por essa caixa; quem estuda também pode abrir o modo pelo botão da navbar em qualquer atividade, e sair dele de novo, pelo resto da sessão naquele curso, sem recarregar a página. Acrescente ?focusoff=1 ao endereço de uma atividade para ver a página comum uma vez, no suporte.';
+$string['focusmode_desc'] = 'O interruptor geral do modo foco, um arranjo de leitura para atividades sem a navegação do site.
+
+* **Sim**: cada curso o liga nas suas configurações ("Modo foco nas atividades"). Quem estuda também pode abri-lo ou sair dele pelo botão da barra de navegação em qualquer atividade, pelo resto da sessão naquele curso.
+* **Não**: nada do modo foco é carregado, e a caixa sai das configurações do curso. Cada curso guarda a sua resposta para quando o modo for religado.
+
+<div class="alert alert-info mb-0" markdown="span">Para ver uma vez a página comum de uma atividade, no suporte, acrescente <code>?focusoff=1</code> ao endereço.</div>';
 $string['focusmode_enter'] = 'Modo foco';
 $string['focusmode_enter_title'] = 'Abrir esta atividade no modo foco';
 $string['focusmode_more'] = 'Mais';
@@ -1084,24 +1169,42 @@ $string['focusmode_unavailable'] = 'O modo foco não está disponível aqui.';
 $string['focusmode_width'] = 'Coluna de leitura larga';
 $string['focusmodedefaultwidth'] = 'Largura padrão';
 $string['focusmodedefaultwidth_contracted'] = 'Contraída (830px, a largura da página de atividade)';
-$string['focusmodedefaultwidth_desc'] = 'A largura da coluna de leitura antes de a pessoa escolher; a escolha fica gravada por usuário.';
+$string['focusmodedefaultwidth_desc'] = 'A coluna de leitura que a pessoa vê até escolher uma; cada escolha fica gravada.
+
+* **Contraída (830px, a largura da página de atividade)**: linhas mais curtas, para textos longos.
+* **Ampliada (1200px, o máximo do conteúdo)**: espaço para tabelas largas e mídia.';
 $string['focusmodedefaultwidth_expanded'] = 'Ampliada (1200px, o máximo do conteúdo)';
 $string['focusmodeexcludedpagetypes'] = 'Tipos de página excluídos';
-$string['focusmodeexcludedpagetypes_desc'] = 'Um tipo de página por linha ($PAGE->pagetype, por exemplo mod-quiz-attempt). Essas páginas abrem sempre com o tema comum, diga o curso o que disser.';
+$string['focusmodeexcludedpagetypes_desc'] = 'Páginas que sempre abrem no arranjo comum, diga o curso o que disser. Um tipo de página por linha.
+
+**Exemplo**: <code>mod-quiz-attempt</code>, a tentativa de um questionário.
+
+O tipo de uma página é o id do seu elemento body sem o prefixo <code>page-</code>.';
 $string['focusmodefield_category'] = 'Modo foco';
 $string['focusmodefield_enabled'] = 'Modo foco nas atividades';
 $string['focusmodefield_enabled_desc'] = 'As atividades deste curso abrem no modo foco: uma barra com o nome da atividade no lugar da navbar, o índice do curso à esquerda, sem trilha nem abas. Quem estuda sai por «Sair do modo foco».';
 $string['focusmodeheading'] = 'Modo foco nas atividades';
 $string['focusmodenewcourses'] = 'Padrão para cursos novos';
-$string['focusmodenewcourses_desc'] = 'Cursos criados a partir de agora nascem com o modo foco ligado. Os cursos que já existem mantêm a própria resposta: ao mudar este padrão, o tema grava neles a resposta que valia até então (na próxima execução do cron quando o site tem muitos cursos).';
+$string['focusmodenewcourses_desc'] = 'Se os cursos criados a partir de agora começam com o modo foco ligado.
+
+Os cursos existentes mantêm a sua resposta: quando este padrão muda, o anterior é gravado nos cursos que nunca escolheram (na próxima execução do cron em sites grandes).';
 $string['focusmodetab'] = 'Modo foco';
 $string['guesthomepage'] = 'Página inicial do visitante';
-$string['guesthomepage_desc'] = 'Para onde vai a conta de visitante ao abrir a página inicial do site, pela logo, pelo link Página inicial ou pela raiz da trilha. Vale só enquanto a página inicial para usuários do site (defaulthomepage) for uma URL: o núcleo manda o visitante para essa URL também, e uma página feita para contas o recusa. Decidido a cada requisição; a configuração do site nunca é alterada.';
+$string['guesthomepage_desc'] = 'Para onde vai a conta de visitante ao abrir a página inicial do site, pelo logo, pelo link Página inicial ou pela trilha de navegação.
+
+* **Página inicial do site**: a página principal do site.
+* **URL personalizada**: o endereço em "URL da página inicial do visitante".
+
+<div class="alert alert-info mb-0" markdown="span">Vale só enquanto a "Página inicial para usuários" for uma URL: o Moodle mandaria o visitante para lá também, e uma página feita para contas o recusa. A configuração do site não é alterada.</div>';
 $string['guesthomepage_site'] = 'Página inicial do site';
 $string['guesthomepage_url'] = 'URL personalizada';
 $string['guesthomepageheading'] = 'Conta de visitante';
 $string['guesthomepageurl'] = 'URL da página inicial do visitante';
-$string['guesthomepageurl_desc'] = 'Um endereço deste site começando por barra, por exemplo /course/index.php. Um valor vazio ou inválido volta para a página inicial do site.';
+$string['guesthomepageurl_desc'] = 'A página deste site que a conta de visitante abre com "URL personalizada", começando por barra.
+
+**Exemplo**: <code>/course/index.php</code>, o índice de cursos.
+
+Um endereço vazio ou inválido leva à página inicial do site.';
 $string['guestnav_card_text'] = 'Crie uma conta para se inscrever nos cursos abertos, guardar seu progresso e receber seus certificados.';
 $string['guestnav_card_title'] = 'Novo por aqui?';
 $string['guestnav_chip'] = 'Visitante';
@@ -1111,24 +1214,44 @@ $string['guestnav_signup'] = 'Criar conta';
 $string['identityfield_fullname'] = 'Nome completo (formato do site)';
 $string['identityfield_profile'] = 'Campo de perfil: {$a}';
 $string['identityfieldsheading'] = 'Como a pessoa é identificada';
-$string['identityfieldsheading_desc'] = 'Quais campos identificam a pessoa autenticada nas superfícies do próprio tema: o nome ao lado do avatar na barra de navegação, e o título e as demais linhas da camada de perfil. Os padrões mostram o nome completo, como o Moodle faz. Em "acessar como", os campos são os da conta acessada.';
+$string['identityfieldsheading_desc'] = 'Os campos que identificam a pessoa conectada na barra de navegação e no "Painel do perfil". Por padrão, o nome completo, como o Moodle mostra. Em "Acessar como", os campos da conta acessada.';
 $string['identitylines'] = 'Demais linhas';
-$string['identitylines_desc'] = 'Os campos mostrados como linhas adicionais sob o título na camada de perfil, nesta ordem. Um campo vazio é omitido, assim como um campo cujo texto é igual ao do título.';
+$string['identitylines_desc'] = 'Os campos mostrados sob o título no "Painel do perfil", na ordem desta lista.
+
+**Exemplo**: "Endereço de email" e "Número de identificação" para equipes identificadas por matrícula.
+
+Um campo vazio, ou com o mesmo texto do título, é omitido.';
 $string['identitynavbar'] = 'Nome na barra de navegação';
-$string['identitynavbar_desc'] = 'O campo mostrado ao lado do avatar na barra de navegação. Quando o campo está vazio para uma pessoa, ou é um campo de perfil que essa pessoa não pode ver, o nome completo é mostrado no lugar.';
+$string['identitynavbar_desc'] = 'O campo mostrado ao lado do avatar na barra de navegação.
+
+**Exemplo**: "Nome alternativo" onde as pessoas usam um nome escolhido.
+
+Quando o campo está vazio, ou é um campo de perfil que a pessoa não pode ver, aparece o nome completo.';
 $string['identitypatterns'] = 'Padrões de exibição';
-$string['identitypatterns_desc'] = 'Como um campo é formatado ou parcialmente ocultado onde as configurações acima o mostram. Um <code>campo=padrão</code> por linha. Em um padrão, <code>#</code> mostra o próximo caractere do valor, <code>*</code> o oculta (mostrado como •) e qualquer outro caractere é mostrado como escrito. Somente as letras e os dígitos do valor preenchem o padrão, então separadores já guardados com ele são ignorados. Exemplo: <code>username=***.###.###-**</code> mostra <code>12345678909</code> como <code>•••.456.789-••</code>. Um valor cuja quantidade de letras e dígitos difere da do padrão é mostrado como está guardado. Os campos são <code>fullname</code>, <code>alternatename</code>, <code>firstname</code>, <code>username</code>, <code>email</code>, <code>idnumber</code> e <code>profile_field_nomebreve</code> para um campo de perfil personalizado. Um padrão vale apenas para as superfícies do próprio tema: o Moodle continua mostrando o campo inteiro onde o próprio Moodle o mostra, como a página de perfil e a lista de participantes.';
+$string['identitypatterns_desc'] = 'Formata ou oculta parte de um campo onde as configurações acima o mostram. Um <code>campo=padrão</code> por linha.
+
+* **<code>#</code>**: mostra a próxima letra ou dígito do valor.
+* **<code>\\*</code>**: oculta, mostrado como •.
+* **Qualquer outro caractere**: mostrado como escrito.
+
+**Exemplo**: <code>username=\\*\\*\\*.###.###-\\*\\*</code> mostra <code>12345678909</code> como <code>•••.456.789-••</code>.
+
+Campos: <code>fullname</code>, <code>alternatename</code>, <code>firstname</code>, <code>username</code>, <code>email</code>, <code>idnumber</code> e <code>profile_field_nomebreve</code> para um campo de perfil personalizado. Só letras e dígitos preenchem o padrão, então separadores guardados são ignorados; um valor de outro tamanho aparece como está guardado.
+
+<div class="alert alert-warning mb-0" markdown="span">Vale só para a barra de navegação e o "Painel do perfil". O Moodle continua mostrando o campo inteiro nas próprias páginas, como o perfil e a lista de participantes.</div>';
 $string['identitypatterns_duplicate'] = 'Linha {$a->line}: este campo já tem um padrão em uma linha anterior ({$a->text}).';
 $string['identitypatterns_noequals'] = 'Linha {$a->line}: escreva o campo, um sinal de igual e o padrão ({$a->text}).';
 $string['identitypatterns_noslot'] = 'Linha {$a->line}: o padrão precisa de ao menos um # ou * ({$a->text}).';
 $string['identitypatterns_unknownfield'] = 'Linha {$a->line}: este não é um dos campos listados abaixo ({$a->text}).';
 $string['identitytab'] = 'Identidade';
 $string['identitytitle'] = 'Título na camada de perfil';
-$string['identitytitle_desc'] = 'O campo mostrado como título ao lado da foto na camada de perfil. Quando o campo está vazio para uma pessoa, ou é um campo de perfil que essa pessoa não pode ver, o nome completo é mostrado no lugar.';
+$string['identitytitle_desc'] = 'O campo mostrado como título ao lado da foto no "Painel do perfil".
+
+Quando o campo está vazio, ou é um campo de perfil que a pessoa não pode ver, aparece o nome completo.';
 $string['inheritanceduplicate'] = 'Duplicar';
 $string['inheritanceheading'] = 'Herança';
 $string['inheritanceinherit'] = 'Herdar';
-$string['inheritanceoptionsexplanation'] = 'Na maioria das vezes, herdar funciona perfeitamente. No entanto, pode acontecer de um código imperfeito ser integrado ao Boost Union e impedir a herança simples do SCSS em algum recurso específico. Se você encontrar problemas com recursos do Boost Union que parecem não funcionar neste tema, troque esta configuração para \'Duplicar\'.';
+$string['inheritanceoptionsexplanation'] = '<div class="alert alert-info mb-0" markdown="span">Escolha **Duplicar** só se uma configuração do Boost Union não tiver efeito neste tema, por exemplo depois de uma atualização do Boost Union. Fora disso, só repete o mesmo código.</div>';
 $string['invalidcourseid'] = 'Este curso não está disponível.';
 $string['landing_accesscourse'] = 'Acessar curso';
 $string['landing_accessheading'] = 'Acesso';
@@ -1263,13 +1386,21 @@ $string['landing_waitlistedheading'] = 'Você está na lista de espera';
 $string['landing_workloadsplit'] = '{$a->online} online + {$a->inperson} presencial';
 $string['landingdefault_none'] = 'Nenhum';
 $string['landingdefaultformat'] = 'Formato de estudo';
-$string['landingdefaultformat_desc'] = 'O formato de estudo com que um curso novo começa. Só vale para o modelo Curso: o formulário do curso o esconde num evento, e a página de apresentação não mostra formato num evento, nem um autoinstrucional ao lado de uma modalidade presencial ou híbrida. Um padrão autoinstrucional ao lado de um padrão presencial ou híbrido é recusado pelo formulário do curso até que quem o cria mude um dos dois.';
+$string['landingdefaultformat_desc'] = 'O formato de estudo com que um curso novo começa. Só vale para o modelo "Curso": eventos não mostram formato.
+
+<div class="alert alert-warning mb-0" markdown="span">Não combine um padrão autoinstrucional com uma "Modalidade" presencial ou híbrida: o formulário do curso recusa o par até que quem o cria mude um dos dois.</div>';
 $string['landingdefaultmodality'] = 'Modalidade';
 $string['landingdefaultmodality_desc'] = 'A modalidade com que um curso novo começa.';
 $string['landingdefaultmodel'] = 'Modelo da página de inscrição';
-$string['landingdefaultmodel_desc'] = 'O modelo da página de inscrição com que um curso novo começa. Escolher um dá a todo curso novo uma página de apresentação, até que os editores do curso esvaziem o campo.';
+$string['landingdefaultmodel_desc'] = 'O modelo da página de inscrição com que um curso novo começa.
+
+Escolher um modelo dá a todo curso novo uma página de apresentação, até que os editores esvaziem o campo.';
 $string['landingdefaultsheading'] = 'Padrões para cursos novos';
-$string['landingdefaultsheading_desc'] = 'O que um curso criado a partir de agora traz no modelo da página, na modalidade e no formato de estudo dos seus campos de Página de apresentação do curso. O formulário de configurações de um curso novo mostra essas escolhas já marcadas, e quem cria o curso pode trocá-las ou deixar um campo vazio. Os cursos que já existem nunca mudam: um curso criado antes de uma mudança, ou restaurado ou duplicado de um backup, mantém o que tem, e mudar um padrão aqui não grava nada. Com Nenhum, vale o valor padrão do próprio campo em Campos personalizados de curso, como o core o define.';
+$string['landingdefaultsheading_desc'] = 'Os valores com que um curso novo começa nos campos de "Página de apresentação do curso". Quem cria o curso os vê já marcados e pode mudá-los.
+
+* **Nenhum**: vale o padrão do próprio campo em Campos personalizados de curso.
+
+Cursos existentes, restaurados e duplicados nunca mudam, e mudar um valor aqui não grava nada.';
 $string['landingfield_address'] = 'Endereço';
 $string['landingfield_address_desc'] = 'Endereço do local, exibido no cartão de inscrição das ofertas presenciais.';
 $string['landingfield_audience'] = 'Público-alvo';
@@ -1341,28 +1472,47 @@ $string['landingfield_workload'] = 'Carga horária (horas)';
 $string['landingfield_workload_desc'] = 'Carga horária total do curso, em horas. Exibida como um dos fatos da página de apresentação do curso.';
 $string['landingheroformat'] = 'Formato do banner';
 $string['landingheroformat_column'] = 'Na coluna do conteúdo';
-$string['landingheroformat_desc'] = 'Como o banner no alto da página de apresentação de um curso é desenhado. Na coluna do conteúdo, ele é um cartão da largura do texto da página, com cantos arredondados. Em largura total, ele vai de uma borda à outra sob a barra de navegação, como nas páginas de categoria, e o texto dentro dele mantém as bordas da coluna; a imagem do curso aparece inteira sob a cor da marca, em vez de esmaecida nela. Todas as páginas de apresentação de curso do site seguem esta escolha, inclusive a pública.';
+$string['landingheroformat_desc'] = 'Como o banner no alto de todas as páginas de apresentação de curso é desenhado, inclusive a pública.
+
+* **Na coluna do conteúdo**: um cartão da largura do texto, com cantos arredondados; a imagem do curso se esmaece na cor da marca.
+* **Largura total**: de uma borda à outra sob a barra de navegação, como nas páginas de categoria; o texto mantém as bordas da coluna e a imagem do curso aparece inteira sob a cor da marca.';
 $string['landingheroformat_fullwidth'] = 'Largura total';
 $string['landingheroheading'] = 'Banner';
 $string['landingrelatedcount'] = 'Cursos relacionados exibidos';
-$string['landingrelatedcount_desc'] = 'Quantos cursos relacionados, no máximo, a faixa no fim de uma página de apresentação mostra. Um curso desliga a faixa no seu campo Cursos relacionados.';
+$string['landingrelatedcount_desc'] = 'O máximo de cursos relacionados que a faixa no fim de uma página de apresentação lista.
+
+Um curso esconde a faixa no seu campo "Cursos relacionados".';
 $string['landingrelatedheading'] = 'Cursos relacionados';
-$string['landingrelatedheading_desc'] = 'Cursos que compartilham competências com o curso de uma página de apresentação, mostrados no fim dela a quem pode vê-los. Nada aparece enquanto as competências estiverem desativadas no site.';
+$string['landingrelatedheading_desc'] = 'Cursos que compartilham competências com o curso, listados no fim da página de apresentação para quem pode vê-los.
+
+<div class="alert alert-info mb-0" markdown="span">Nada aparece enquanto as competências estiverem desativadas no site.</div>';
 $string['landingtab'] = 'Página de apresentação do curso';
 $string['loginshell_mfa_subtitle'] = 'Falta só confirmar que é você';
 $string['loginshell_mfa_title'] = 'Verificação em duas etapas';
 $string['loginshell_musudo_subtitle'] = 'Confirme sua identidade para usar os privilégios de gestão';
 $string['loginshell_musudo_title'] = 'Sessão privilegiada';
 $string['logocompactdark'] = 'Logo compacto para fundos escuros';
-$string['logocompactdark_desc'] = 'Uma versão do logo compacto do Boost Union para fundos escuros: uma barra de navegação escura (a azul-marinho deste tema inclusive), o painel e a faixa da página de acesso deste tema, e o menu lateral no modo escuro. Mantenha as proporções do arquivo claro: ele é desenhado na caixa desse arquivo. Sem o logo compacto do Boost Union nada muda e este arquivo não é usado. O logo compacto de uma flavour do Boost Union nunca é substituído.';
+$string['logocompactdark_desc'] = 'Uma versão do "Logotipo compacto" do Boost Union para fundos escuros.
+
+* **Onde**: uma barra de navegação escura (a deste tema inclusive), o painel e a faixa da página de acesso deste tema, e o menu lateral no modo escuro.
+* **Proporções**: mantenha as do arquivo claro; ele é desenhado na mesma caixa.
+
+Usado só enquanto o Boost Union tiver um "Logotipo compacto". O logotipo compacto de um flavour nunca é substituído.';
 $string['logodark'] = 'Logo para fundos escuros';
-$string['logodark_desc'] = 'Uma versão do logo do Boost Union para fundos escuros: a página de acesso do Boost Union no modo escuro. Mantenha as proporções do arquivo claro: ele é desenhado na caixa desse arquivo. Sem o logo do Boost Union nada muda e este arquivo não é usado. O logo de uma flavour do Boost Union nunca é substituído.';
+$string['logodark_desc'] = 'Uma versão do "Logotipo" do Boost Union para fundos escuros, mostrada na página de acesso do Boost Union no modo escuro.
+
+* **Proporções**: mantenha as do arquivo claro; ele é desenhado na mesma caixa.
+
+Usado só enquanto o Boost Union tiver um "Logotipo". O logotipo de um flavour nunca é substituído.';
 $string['lookcohortdescription'] = 'Criada pelo tema Dimensions: seus membros são exatamente as pessoas que escolheram este visual. Restrinja um menu inteligente por ela para mostrar o menu a elas; o tema mantém os membros, e o núcleo recusa editar ou excluir a coorte enquanto ela for do tema.';
 $string['lookcohortname'] = 'Visual: {$a}';
 $string['lookheading'] = 'Visual';
 $string['lookmenu'] = 'Visual';
 $string['lookmenufavicons'] = 'Mostrar o favicon de cada visual no menu de visual';
-$string['lookmenufavicons_desc'] = 'Coloca uma marca antes do nome de cada visual no submenu Visual do menu do usuário, no painel Visual da gaveta e na página de escolha: o favicon enviado ao flavour do Boost Union, ou um ponto na cor da marca do flavour quando ele não tem favicon. O padrão do site mostra o favicon do site. As imagens são as que as páginas dos flavours já mostram na aba do navegador, buscadas quando o menu é exibido.';
+$string['lookmenufavicons_desc'] = 'Mostra uma imagem antes do nome de cada visual nos menus de visual: o menu do usuário, o menu lateral e a página de escolha do visual.
+
+* **Marcado**: o favicon enviado ao flavour, ou um ponto na cor da marca dele quando não há favicon. O padrão do site mostra o favicon do site.
+* **Desmarcado**: só os nomes.';
 $string['myprograms_all'] = 'Todos os meus programas';
 $string['myprograms_continue'] = 'Continuar';
 $string['myprograms_empty_completed'] = 'Você ainda não concluiu nenhum programa.';
@@ -1382,15 +1532,43 @@ $string['myprograms_view'] = 'Ver o programa';
 $string['navbarautohide'] = 'Esconder a barra de navegação durante a leitura';
 $string['navbarautohide_activity'] = 'Páginas de atividade';
 $string['navbarautohide_course'] = 'A página do curso';
-$string['navbarautohide_desc'] = 'Nas páginas marcadas aqui a barra de navegação sobe enquanto se rola a página para baixo e volta na primeira rolagem para cima; a banda fica no topo da tela, mostrando o progresso da leitura. Nunca se esconde enquanto o foco do teclado está nela, um dos seus menus está aberto ou uma gaveta lateral está aberta sobre a página, e as gavetas laterais sobem junto. Nunca no aplicativo Moodle, no modo foco, enquanto a barra de menus do Boost Union aparece ou num site de testes Behat. Nenhuma por padrão.';
+$string['navbarautohide_desc'] = 'As páginas em que a barra de navegação sobe enquanto se rola para baixo e volta na primeira rolagem para cima.
+
+* **Páginas de atividade**: todas as páginas de atividade.
+* **A página do curso**: a página principal do curso.
+
+A banda sob a barra fica no topo, mostrando o progresso da leitura. A barra não some enquanto o foco do teclado está nela ou um dos seus menus ou uma gaveta lateral está aberto.
+
+Nenhuma marcada por padrão. Nunca no aplicativo Moodle, no modo foco nem enquanto a barra de menus do Boost Union aparece.';
 $string['navbarcompact'] = 'Barra de navegação compacta nos tablets';
-$string['navbarcompact_desc'] = 'Entre as larguras de tablet e de computador, quando a navegação do site mandaria mais de dois dos seus itens para o menu "Mais", a barra de navegação passa a usar o arranjo do celular: o botão de menu, o logo e os ícones à direita, com a navegação no menu lateral. Decidido no navegador a partir do que a própria navegação mediu, por isso acompanha a janela, o idioma e o número de itens; até medir, a navegação fica retida para nunca mostrar itens que estão para sair. Nunca no aplicativo Moodle nem no modo foco. Desligada, a barra mantém o arranjo de cada largura.';
+$string['navbarcompact_desc'] = 'Nos tablets, a barra de navegação passa ao arranjo do celular quando os links não cabem.
+
+* **Quando**: entre as larguras de tablet e de computador, se mais de dois itens da navegação fossem para o menu "Mais".
+* **Arranjo**: o botão de menu, o logo e os ícones à direita; a navegação vai para o menu lateral.
+
+Acompanha a largura da janela, o idioma e o número de itens. Nunca no aplicativo Moodle nem no modo foco. Desmarcado, cada largura mantém o seu arranjo.';
 $string['navbarcontextbar'] = 'Barra de contexto durante a leitura';
-$string['navbarcontextbar_desc'] = 'Nas páginas de atividade e na página do curso, depois que se rola além do título da página, o conteúdo da barra de navegação dá lugar, na mesma altura, ao nome da atividade (ou do curso), ao curso e a "X de Y concluídas", à situação de conclusão da atividade (só leitura: o botão continua no rodapé do core) e a um botão que abre o índice do curso. Rolar para cima traz a barra de volta. Não aparece no modo foco, na página inicial, no aplicativo Moodle nem para visitantes enquanto "Acesso e cadastro para visitantes" estiver ligado. Desligada, a barra fica como está.';
+$string['navbarcontextbar_desc'] = 'Nas páginas de atividade e na página do curso, depois que se rola além do título, a barra de navegação mostra onde a pessoa está.
+
+* **O que mostra**: o nome da atividade (ou do curso), o curso, "X de Y concluídas", a situação de conclusão da atividade (só leitura) e um botão que abre o índice do curso.
+* **Rolar para cima**: traz a barra de volta.
+
+Não aparece no modo foco, na página inicial, no aplicativo Moodle nem para visitantes enquanto "Acesso e cadastro para visitantes" estiver marcado. Desmarcado, a barra não muda durante a rolagem.';
 $string['navbarcontextcolor'] = 'Cor da barra de contexto';
-$string['navbarcontextcolor_desc'] = 'A cor que a barra de contexto assume quando entra, para que a troca com a barra de navegação se perceba de imediato; o texto sobre ela é branco ou escuro, o que tiver o contraste exigido pelo WCAG AA. Uma cor hexadecimal como #1d4f91. Vazia, a cor é derivada da cor da marca: um tom mais claro ou mais escuro dela que mantém esse contraste.';
+$string['navbarcontextcolor_desc'] = 'A cor de fundo da barra de contexto, para que a troca com a barra de navegação seja percebida.
+
+* **Vazio**: um tom mais claro ou mais escuro da cor da marca.
+* **Uma cor**: em hexadecimal, como #1d4f91.
+
+O texto sobre ela fica branco ou escuro, o que mantiver o contraste legível (WCAG AA).';
 $string['navbardrawer'] = 'Menu lateral das contas conectadas';
-$string['navbardrawer_desc'] = 'No celular, o menu lateral de uma conta conectada abre com um cartão "Continuar de onde parou" com a última atividade aberta e o progresso do curso (pedido quando o menu é aberto pela primeira vez, nunca junto com a página) e, em seguida, a navegação do site e cada smart menu do Boost Union em seções com rótulo cujos submenus entram deslizando. Ele não traz nada sobre a pessoa: o nome, o modo de cor, o visual e o idioma ficam na camada de perfil que o botão do usuário abre. Visitantes e a conta de visitante continuam com o menu do Boost Union, com o cartão "Novo por aqui?". Nunca aparece no aplicativo Moodle. Desligado, o menu é o do Boost Union.';
+$string['navbardrawer_desc'] = 'No celular, o menu lateral de uma conta conectada.
+
+* **No alto**: um cartão "Continuar de onde parou" com a última atividade aberta e o progresso do curso.
+* **Abaixo**: a navegação do site e cada smart menu do Boost Union, em seções com título.
+* **Opções pessoais**: o nome, o modo de cor, o visual e o idioma ficam no "Painel do perfil".
+
+Visitantes e a conta de visitante continuam com o menu do Boost Union, com o cartão "Novo por aqui?". Não aparece no aplicativo Moodle. Desmarcado, o menu é o do Boost Union.';
 $string['navbaredge'] = 'Borda da barra de navegação';
 $string['navbaredge_band'] = 'Banda, 3px';
 $string['navbaredge_desc'] = 'O que é desenhado ao longo da parte de baixo da barra de navegação.
@@ -1427,10 +1605,21 @@ $string['navbaredgecolor_desc'] = 'A cor da linha ou da banda sob a barra de nav
 
 Vazia, a cor é derivada da cor da marca: para a linha e a banda, um tom mais claro ou mais escuro dela que se destaca da barra com o contraste de 3:1 que o WCAG pede de um elemento gráfico; para uma sombra, a própria cor da marca.';
 $string['navbarguestactions'] = 'Acesso e cadastro para visitantes';
-$string['navbarguestactions_desc'] = 'Troca o link "Acessar" da barra de navegação, e a frase "Você está usando acesso de visitante" que a conta de visitante vê ao lado dele, por duas ações: "Acessar" e, enquanto o site aceita cadastros (a configuração de autocadastro em Gerenciar autenticação), "Criar conta". A conta de visitante ganha também um pequeno botão "Visitante" que abre o que um visitante pode e não pode fazer. No celular só "Acessar" fica na barra, e o menu lateral abre com um cartão oferecendo as duas ações. Nunca aparece no aplicativo Moodle nem nas páginas de acesso. Desligado, a barra é a do Boost Union.';
+$string['navbarguestactions_desc'] = 'Troca o link "Acessar" da barra de navegação por dois botões para visitantes: "Acessar" e "Criar conta".
+
+* **"Criar conta"**: aparece só enquanto o site aceita cadastros ("Autocadastro" em Gerenciar autenticação).
+* **Conta de visitante**: a frase "Você está usando acesso de visitante" vira um botão "Visitante" que explica o que um visitante pode e não pode fazer.
+* **No celular**: só "Acessar" fica na barra; o menu lateral abre com um cartão oferecendo os dois.
+
+Não aparece no aplicativo Moodle nem nas páginas de acesso. Desmarcado, a barra é a do Boost Union.';
 $string['navbarphone_unread'] = '{$a} não lidas';
 $string['navbarstyle'] = 'Estilo da barra de navegação';
-$string['navbarstyle_desc'] = 'Uma barra escura na cor da marca - a da configuração de cor da marca do Boost Union, a de uma flavour ou o azul padrão do Boost -, ou o que a configuração de cor da barra do próprio Boost Union e as flavours decidirem. Escolher \'Boost Union\' devolve a barra a ele: use quando a flavour de uma organização define a cor da barra e você não quer este tema por cima.<br />A banda ou a sombra sob a barra ("Borda da barra de navegação") é aplicada nos dois casos; uma flavour muda a cor da banda pelo <code>look_rawscss</code>, com <code>--dimensions-navbar-band</code>.';
+$string['navbarstyle_desc'] = 'A cor da barra de navegação.
+
+* **Barra escura na cor da marca**: a "Cor primária da marca" do Boost Union, a de um flavour ou o azul padrão do Boost.
+* **Deixar com o Boost Union**: as configurações de barra do Boost Union e os flavours decidem. Para uma organização cujo flavour define a própria cor da barra.
+
+<div class="alert alert-info mb-0" markdown="span">A banda ou a sombra sob a barra ("Borda da barra de navegação") aparece com as duas opções. Um flavour muda a cor da banda no seu "SCSS bruto" com <code>--dimensions-navbar-band</code>.</div>';
 $string['navbarstyle_inherit'] = 'Deixar com o Boost Union';
 $string['navbarstyle_navy'] = 'Barra escura na cor da marca';
 $string['navgroup_access'] = 'Usuários e acesso';
@@ -1461,14 +1650,27 @@ $string['payment_promotioncodes'] = 'Aceita cupom de desconto';
 $string['payment_taxexclusive'] = 'Impostos não inclusos';
 $string['payment_taxinclusive'] = 'Impostos inclusos';
 $string['planownerredirect'] = 'Abrir o próprio plano do estudante na visão geral de plano do Dimensions';
-$string['planownerredirect_desc'] = 'Quando um estudante abre um dos seus próprios planos de aprendizagem na página de plano do Moodle, ou uma competência desse plano, ele é levado à visão geral de plano do plugin Dimensions, com essa competência aberta. Só o dono do plano é levado para lá, e só quando tem "local/dimensions:view": professores, gerentes e administradores que abrem o plano de outra pessoa mantêm as páginas do Moodle, onde estão a avaliação e o fluxo de revisão. Um endereço com noredirect=1 mantém a página do Moodle também para o dono; o link da visão geral para a página de plano do Moodle o leva.';
+$string['planownerredirect_desc'] = 'Se o estudante que abre o próprio plano de aprendizagem, ou uma competência dele, na página de plano do Moodle vai para a visão geral de plano do Dimensions, com essa competência aberta.
+
+* **Sim**: só o dono do plano com <code>local/dimensions:view</code> é levado para lá. Professores, gerentes e administradores que abrem o plano de outra pessoa ficam nas páginas do Moodle, onde estão a avaliação e a revisão.
+* **Não**: todos ficam nas páginas do Moodle.
+
+<div class="alert alert-info mb-0" markdown="span">Um endereço com <code>noredirect=1</code> mantém a página do Moodle também para o dono; o link da visão geral para a página de plano do Moodle o leva.</div>';
 $string['planscardlayout'] = 'Layout do cartão de plano';
-$string['planscardlayout_desc'] = 'O layout dos cartões de plano na página de planos de aprendizagem (Competências > Planos de aprendizagem): "Horizontal" põe a imagem ao lado do texto, "Vertical" acima dele. O bloco Dimensions mantém a sua própria configuração para os seus cartões.';
+$string['planscardlayout_desc'] = 'O layout dos cartões de plano na página de planos de aprendizagem (Competências > Planos de aprendizagem).
+
+* **Horizontal**: a imagem ao lado do texto.
+* **Vertical**: a imagem acima do texto.
+
+O bloco Dimensions tem a sua própria configuração para os seus cartões.';
 $string['planscardlayout_horizontal'] = 'Horizontal';
 $string['planscardlayout_vertical'] = 'Vertical';
 $string['pluginname'] = 'Dimensions';
 $string['prescssinheritancesetting'] = 'Herança do pre SCSS';
-$string['prescssinheritancesetting_desc'] = 'Com esta configuração, você controla se o código pre SCSS do Boost Union deve ser herdado ou duplicado.';
+$string['prescssinheritancesetting_desc'] = 'Como o pre SCSS do Boost Union, as variáveis que as configurações dele geram, como a cor da marca, chega à folha de estilos deste tema. O SCSS do próprio tema e os flavours funcionam igual nas duas opções.
+
+* **Herdar**: o Moodle o inclui uma vez, como faz com qualquer tema pai. A escolha certa no uso normal.
+* **Duplicar**: este tema acrescenta o mesmo código uma segunda vez, gerado a partir das configurações do próprio Boost Union.';
 $string['privacy:metadata:cat'] = 'A identidade visual de uma categoria de cursos. O conteúdo é institucional; a única ligação com uma pessoa é o carimbo de autoria.';
 $string['privacy:metadata:cat:timemodified'] = 'Quando a identidade visual da categoria foi salva pela última vez.';
 $string['privacy:metadata:cat:usermodified'] = 'O id de quem salvou por último a identidade visual da categoria, mantido como carimbo de autoria. Uma solicitação de dados exporta as categorias que a pessoa salvou por último, e uma solicitação de exclusão apaga o carimbo e mantém a identidade visual.';
@@ -1492,7 +1694,15 @@ $string['privacy:path:branding'] = 'Identidade visual da categoria';
 $string['privacy:path:reportfilters'] = 'Filtros do relatório da turma';
 $string['profilelayer'] = 'Painel do perfil';
 $string['profilelayer_account'] = 'Conta';
-$string['profilelayer_desc'] = 'O botão do usuário abre um painel na lateral da página (uma folha inferior no celular) no lugar do menu do usuário do Boost Union: a foto da pessoa com o título e as linhas escolhidos acima, "Ver perfil" e "Modificar perfil", os itens do menu do usuário do site em "Minha área", as Preferências e a troca de papel em "Conta", o modo de cor, o visual e o idioma em "Exibição", e Sair no rodapé. Em "acessar como" o painel avisa e oferece o caminho de volta. No celular, os controles da barra de navegação que abrem espaço ali (mensagens, correio, modo foco, o botão de edição) são o seu primeiro grupo, e onde ele traz o modo de cor o menu de modo de cor da própria barra fica oculto. O menu do usuário do Boost Union continua na página, e o botão do usuário o abre sempre que o script do painel não puder ser executado. Visitantes e a conta de visitante continuam com o menu do usuário do Boost Union, e o painel nunca aparece no aplicativo Moodle. Desligado, o menu do usuário é o do Boost Union.';
+$string['profilelayer_desc'] = 'O botão do usuário abre um painel lateral (uma folha inferior no celular) no lugar do menu do usuário do Boost Union.
+
+* **No alto**: foto, o título e as linhas escolhidos acima, "Ver perfil" e "Modificar perfil".
+* **"Minha área"**, **"Conta"**, **"Exibição"**: os itens do menu do usuário do site; Preferências e troca de papel; modo de cor, visual e idioma.
+* **Rodapé**: Sair.
+
+Em "Acessar como", oferece o caminho de volta. No celular, também reúne os controles da barra (mensagens, correio, modo foco, modo de edição).
+
+Visitantes, a conta de visitante e o aplicativo Moodle mantêm o menu do usuário do Boost Union. Desmarcado, o menu do usuário é o do Boost Union.';
 $string['profilelayer_display'] = 'Exibição';
 $string['profilelayer_loggedinas'] = 'Você está acessando como este usuário';
 $string['profilelayer_myarea'] = 'Minha área';
@@ -1593,7 +1803,14 @@ $string['related_shortcode_notfound'] = 'este site não tem {$a}';
 $string['related_shortcode_problem'] = 'O shortcode de cursos relacionados não mostra nada aqui: {$a}.';
 $string['report:class_ratings'] = 'Avaliações de competências da turma';
 $string['selectableflavours'] = 'Visuais que a pessoa pode escolher';
-$string['selectableflavours_desc'] = 'Os flavours do Boost Union que uma pessoa logada pode escolher como seu próprio visual. O flavour escolhido aparece em todas as páginas para quem o escolheu, acima dos flavours aplicados pelas regras de categoria e de coorte, por isso cada flavour desta lista precisa funcionar fora da categoria para a qual foi feito. Cada visual da lista ganha uma coorte ("Visual: ...") com as pessoas que o escolheram, para que um menu inteligente possa ser restrito por visual; não use essas coortes na regra de coorte de um flavour. Um visual retirado da lista mantém a coorte, esvaziada. Sem nenhum marcado, ninguém escolhe e as regras do Boost Union decidem o visual como antes.';
+$string['selectableflavours_desc'] = 'Os flavours do Boost Union que uma pessoa conectada pode escolher como seu visual.
+
+* **Marcado**: oferecido. O visual escolhido vale em todas as páginas, acima das regras de categoria e de coorte.
+* **Nenhum marcado**: ninguém escolhe; as regras do Boost Union decidem.
+
+Cada visual oferecido ganha uma coorte "Visual: …" com quem o escolheu, para que um smart menu possa ser exibido por visual. Um visual retirado da lista mantém a coorte, esvaziada.
+
+<div class="alert alert-warning mb-0" markdown="span">Ofereça só flavours que funcionem fora da categoria para a qual foram feitos, e não use uma coorte "Visual: …" na regra de coorte do próprio flavour.</div>';
 $string['settingsoverviewdesc'] = 'Com o Dimensions, você estende o Boost Union com vitrine de categorias, páginas de destino e modo foco.';
 $string['settingstransfer'] = 'Dimensions: exportar e importar';
 $string['settingstransfer_applier_unknown'] = 'Desconhecido';
@@ -1633,7 +1850,7 @@ $string['settingstransfer_err_zipfailed'] = 'Não foi possível gravar o zip.';
 $string['settingstransfer_export'] = 'Exportar';
 $string['settingstransfer_export_button'] = 'Exportar configurações';
 $string['settingstransfer_export_components'] = 'Temas a exportar';
-$string['settingstransfer_export_intro'] = 'Baixe as configurações dos temas abaixo. Só entram as configurações das páginas que você pode abrir. Com o Boost Union vêm seus sabores, menus inteligentes e snippets; com o Dimensions, a identidade visual das categorias que você pode editar. Quando uma configuração ou um registro guarda arquivos (logotipos, imagens, fontes, snippets), o download é um zip com as configurações e esses arquivos; caso contrário, é um arquivo JSON.';
+$string['settingstransfer_export_intro'] = 'Baixa as configurações dos temas marcados abaixo, das páginas que você pode abrir. O Boost Union traz seus flavours, smart menus e snippets; o Dimensions, a identidade visual das categorias que você pode editar. Configurações com arquivos (logos, imagens, fontes, snippets) baixam como zip, o resto como arquivo JSON.';
 $string['settingstransfer_export_nocomponent'] = 'Escolha pelo menos um tema para exportar.';
 $string['settingstransfer_file_matches'] = 'Soma de verificação confere';
 $string['settingstransfer_file_mismatch'] = 'Não confere com o manifesto';
@@ -1649,7 +1866,7 @@ $string['settingstransfer_img_format'] = 'Formato sem compressão';
 $string['settingstransfer_img_format_text'] = '{$a} chega aos navegadores sem compressão: salve como PNG, ou como WebP ou JPEG se for uma foto.';
 $string['settingstransfer_img_heavy'] = 'Pesada';
 $string['settingstransfer_img_heavy_text'] = 'Salve de novo com menos de {$a}: WebP ou JPEG para uma foto, PNG para um gráfico chapado, um SVG minificado para um desenho.';
-$string['settingstransfer_img_intro'] = 'As imagens que a exportação levaria, conferidas com os tamanhos em que são exibidas, com a página onde cada uma é alterada. Esta lista apenas informa: não muda nada na exportação, e nada aqui é redimensionado ou convertido.';
+$string['settingstransfer_img_intro'] = 'Imagens da exportação maiores do que o tamanho em que aparecem, com o que fazer e onde trocar cada uma. Esta lista só informa: a exportação não muda, e nada aqui é redimensionado ou convertido.';
 $string['settingstransfer_img_noimages'] = 'A exportação não leva imagens.';
 $string['settingstransfer_img_none'] = 'Nenhuma das {$a} imagens precisa de atenção.';
 $string['settingstransfer_img_notexported'] = 'Não será exportada';
@@ -1674,7 +1891,7 @@ $string['settingstransfer_importfile_help'] = 'Um arquivo gerado por "Exportar" 
 
 **Exemplo**: theme-dimensions-settings-20261202-1800.zip, exportado do site de homologação e aplicado ao site de produção, com o logotipo.
 
-Um JSON com mais de 5 MB, um zip com mais de 100 MB ou mais de 500 arquivos, ou um arquivo de uma versão mais nova do Dimensions é recusado.';
+<div class="alert alert-warning mb-0" markdown="span">Um JSON com mais de 5 MB, um zip com mais de 100 MB ou mais de 500 arquivos, ou um arquivo de uma versão mais nova do Dimensions é recusado.</div>';
 $string['settingstransfer_note_appliestonothing'] = '{$a}: nenhuma chave foi encontrada neste site, então o sabor não se aplica a ninguém por ela.';
 $string['settingstransfer_note_hidden'] = 'Gravado oculto: um papel ou coorte a que ele está restrito não existe aqui, e uma restrição vazia o mostraria a todos.';
 $string['settingstransfer_note_hiddenkey'] = 'uma restrição que quem exportou não podia ver';
@@ -1686,7 +1903,7 @@ $string['settingstransfer_outcome_applied'] = 'Aplicada';
 $string['settingstransfer_outcome_notapplied'] = 'Não aplicada';
 $string['settingstransfer_preview'] = 'Pré-visualização da importação';
 $string['settingstransfer_preview_empty'] = 'O arquivo não traz nada a importar.';
-$string['settingstransfer_preview_intro'] = 'Nada mudou ainda. As linhas marcadas são gravadas quando você aplicar: cada configuração como seria ao salvar a sua página de configurações, cada registro como a sua própria página o gravaria.';
+$string['settingstransfer_preview_intro'] = 'Nada mudou ainda. Aplicar grava as linhas marcadas, cada uma com as mesmas verificações de quando é salva na sua própria página.';
 $string['settingstransfer_preview_restore'] = 'Pré-visualização da restauração';
 $string['settingstransfer_reason_badfilename'] = 'Um nome de arquivo ou de pasta não é aceito pela área de arquivos desta configuração.';
 $string['settingstransfer_reason_branding'] = 'A identidade visual não é uma que o editor de aparência da categoria aceita: {$a}';
