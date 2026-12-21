@@ -2729,6 +2729,53 @@ final class category_scss_test extends \basic_testcase {
     }
 
     /**
+     * The preview's ring is the design system's highlight, which reads on the light page, and never the navbar's band.
+     *
+     * The band is a step of the brand colour measured against the navbar (local\navbaredge), so over a dark brand it
+     * turns light: Moodle's default blue gives #b7d3ec, 1.5:1 on the page, where the ring must clear WCAG 1.4.11's 3:1.
+     * The highlight is read through its chain in post.scss and measured on the page and on the card.
+     *
+     * Changes that must make it fail: the accent reading --dimensions-navbar-band again; the ring reading anything
+     * but the accent; a highlight under 3:1 on either ground.
+     */
+    public function test_the_preview_ring_never_follows_the_navbar_band(): void {
+        $scss = $this->stylesheet('category.scss');
+        $roots = $this->rule_body($scss, '.dim-vitrine,' . "\n" . '    .dim-cmodal');
+        $this->assertSame(1, preg_match('~--dim-accent:\s*([^;]+);~', $roots, $accent), 'The accent is declared on the roots.');
+        $this->assertSame('var(--dim-ds-accent-highlight, #4456ff)', trim($accent[1]));
+        $this->assertStringNotContainsString('--dimensions-navbar-band', $accent[1], 'The accent reads no navbar band.');
+        $this->assertMatchesRegularExpression('~--dim-preview-ring:\s*var\(--dim-accent\);~', $roots);
+
+        $post = $this->stylesheet('post.scss');
+        $this->assertSame(1, preg_match('~--dim-ds-accent-highlight:\s*var\(--dim-ds-blue-400\);~', $post));
+        $this->assertSame(1, preg_match('~\$dim-ds-blue-400:\s*(#[0-9a-f]{6});~i', $post, $blue));
+        foreach (['#ffffff' => 'the card', '#f8f9fa' => 'the page'] as $ground => $name) {
+            $this->assertGreaterThanOrEqual(3.0, self::contrast($blue[1], $ground), "The ring reads 3:1 on {$name}.");
+        }
+    }
+
+    /**
+     * The WCAG 2 contrast ratio of two colours.
+     *
+     * @param string $a A colour as #rrggbb.
+     * @param string $b A colour as #rrggbb.
+     * @return float The ratio, 1 to 21.
+     */
+    private static function contrast(string $a, string $b): float {
+        $luminance = function (string $hex): float {
+            $sum = 0.0;
+            foreach ([0.2126, 0.7152, 0.0722] as $i => $weight) {
+                $c = hexdec(substr($hex, 1 + 2 * $i, 2)) / 255;
+                $sum += $weight * ($c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4);
+            }
+            return $sum;
+        };
+        $la = $luminance($a);
+        $lb = $luminance($b);
+        return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
+    }
+
+    /**
      * The card is one target: the title's link stretches over it, and every control of the card stays over the link.
      *
      * The stretched link is armed by dim-card--link alone, which the template writes on a
