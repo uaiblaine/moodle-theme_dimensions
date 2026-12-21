@@ -647,6 +647,13 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   Under the band, which sits inside the box, it showed as one more pixel, so `post.scss` sets
   `border-bottom: 0` on the same selector (equal specificity, later in the sheet) and keeps core's
   61px. `post_scss_test` holds it.
+- **The band's height, colour and the shadow beside it are `local\navbaredge`'s settings, resolved in Sass** at the
+  top of `post.scss` (`$dimensions-navbar-band`, `-band-height`, `-band-always`, `-shadow`) from the `!default` lines
+  the pre SCSS callback writes. Never write `3px` for the band again: the reading bar's track, the context layer's
+  bottom and auto-hide's offset read `$dimensions-navbar-band-height`. Under a shadow or no edge the band survives on
+  the main navbar of a reading page only, as the progress. The empty colour is a step of `$primary` measured on the
+  navbar's ground (`navbaredge::ground()`: the brand colour, or Boost Union's light or dark navbar under
+  `navbarstyle` inherit); `navbaredge_test` compiles that block with `core_scss` and measures it.
 - **Settings-driven SCSS goes in the PRE callback, not the extra one.** A Bootstrap variable such
   as `$primary` has to be assigned before Bootstrap compiles, and an `@import` rule is only honoured when it precedes
   every other rule in the stylesheet — the extra SCSS is appended at the end, where the

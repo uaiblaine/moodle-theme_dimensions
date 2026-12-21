@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The navbar's lower edge is a setting, and its colour follows the brand** (2026100709; tier 1: settings, lang
+  strings, stylesheets; no template, JavaScript or database change). Two settings on the Identity tab: *Navbar edge*
+  (`theme_dimensions/navbaredge`: a 1px line, the 3px band, the default, a 5px band, a soft, medium or strong shadow,
+  or none) and *Navbar edge colour* (`theme_dimensions/navbaredgecolor`, hexadecimal, empty by default). Empty, the
+  band is no longer the design system's highlight blue: it is the step of the brand colour nearest to it that stands
+  out from the navbar at 3:1 (WCAG 1.4.11), measured on the brand colour, or on Boost Union's light or dark navbar when
+  the navbar is handed back to it; a shadow is the design system's elevation step tinted with the brand colour, black
+  in the dark mode. Under a shadow or no edge the band is still drawn on activity pages and the course page, 3px high,
+  as the reading progress. The reading bar's track, its context layer and auto-hide follow the band's height. A
+  flavour's `--dimensions-navbar-band` (and the new `--dimensions-navbar-shadow`) in `look_rawscss` still win.
+
 - **Names are plain text with "Remove HTML tags from all activity names" off** (2026100708; tier 3: web service answers; no template,
   string or database change). On a site that has switched off `formatstringstriptags`, `format_string()` returns HTML
   even with escaping off, so "R&D" was drawn as "R&amp;D", a tag in a name showed as written, and an activity name

@@ -189,6 +189,10 @@ function theme_dimensions_get_pre_scss($theme) {
         $scss .= "\n\$dimensions-ctxbar-color: {$contextcolour} !default;\n";
     }
 
+    // The navbar's lower edge, its colour and the ground a derived colour is measured on (local\navbaredge), before
+    // scss/post.scss's own defaults; each line is a !default, so a flavour's raw initial SCSS may choose its own.
+    $scss .= \theme_dimensions\local\navbaredge::scss();
+
     // The event types' colours an administrator chose (local\calendar\keycolours, hex only, and only those that differ
     // from their key's default): scss/calendar.scss derives each chosen key's fill, edge and ink from it.
     $scss .= \theme_dimensions\local\calendar\keycolours::scss();
