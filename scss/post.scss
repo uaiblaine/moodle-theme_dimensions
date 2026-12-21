@@ -66,6 +66,89 @@ $dim-dark-pending-fg: #f0c674; // 8.4:1.
 $dim-dark-info-bg: #0c2e33;
 $dim-dark-info-fg: #7fd8e4; // 8.8:1.
 
+/* ---- The navbar's lower edge, as Sass ---------------------------------- */
+/* What local\navbaredge chose (the pre SCSS callback writes each choice before these defaults), resolved to the three
+   values the navbar's rule and the reading bar read: the band's colour, its height and the bar's shadow. The band's
+   colour is the administrator's as it is, or a step of the brand colour, $primary, which a flavour sets too: towards the
+   ink that reads on the navbar's ground, in 10% steps, until the band stands out from that ground at 3:1, WCAG 1.4.11's
+   contrast for a graphic. The ground is the brand colour itself on the theme's dark navbar, and Boost Union's light or
+   dark navbar when the navbar is handed back to it. A shadow is the design system's elevation step (--dim-ds-shadow-*)
+   with its navy tint replaced by the chosen colour, or by $primary. Under a shadow or no edge the band stays the
+   reading progress (scss/readingbar.scss), 3px high, and is drawn on a reading page alone. */
+$dimensions-navbar-edge: band !default;
+$dimensions-navbar-edge-color: null !default;
+$dimensions-navbar-edge-ground: primary !default;
+$dimensions-navbar-band-min-contrast: 3;
+
+/* The ink that reads better on a ground: white or core's darkest grey. */
+@function dimensions-navbar-band-ink($ground) {
+    @if contrast-ratio($ground, $white) >= contrast-ratio($ground, $gray-900) {
+        @return $white;
+    }
+    @return $gray-900;
+}
+
+/* The band derived from the brand colour: the first step of it towards the ground's ink that stands out from the
+   ground; the brand colour itself where it already does (a light navbar), the ink where no step does. */
+@function dimensions-navbar-band-derived($base, $ground) {
+    $ink: dimensions-navbar-band-ink($ground);
+    @for $step from 0 through 9 {
+        $candidate: mix($ink, $base, percentage($step * .1));
+        @if contrast-ratio($candidate, $ground) >= $dimensions-navbar-band-min-contrast {
+            @return $candidate;
+        }
+    }
+    @return $ink;
+}
+
+/* The navbar's ground, by the name the pre SCSS callback writes. */
+@function dimensions-navbar-edge-ground($name) {
+    @if $name == light {
+        @return $body-bg;
+    }
+    @if $name == dark {
+        @return $dark;
+    }
+    @return $primary;
+}
+
+/* The shadow of an edge style tinted with a colour, or none for a band, a line and no edge. */
+@function dimensions-navbar-shadow($edge, $tint) {
+    @if $edge == shadowsoft {
+        @return 0 1px 2px rgba($tint, .08), 0 1px 3px rgba($tint, .06);
+    }
+    @if $edge == shadowmedium {
+        @return 0 4px 12px rgba($tint, .1);
+    }
+    @if $edge == shadowstrong {
+        @return 0 12px 32px rgba($tint, .14);
+    }
+    @return none;
+}
+
+/* The band's height: the chosen line or band, else the reading progress's 3px. */
+@function dimensions-navbar-band-height($edge) {
+    @if $edge == thin {
+        @return 1px;
+    }
+    @if $edge == wide {
+        @return 5px;
+    }
+    @return 3px;
+}
+
+$dimensions-navbar-band: if(
+    $dimensions-navbar-edge-color == null,
+    dimensions-navbar-band-derived($primary, dimensions-navbar-edge-ground($dimensions-navbar-edge-ground)),
+    $dimensions-navbar-edge-color
+);
+$dimensions-navbar-band-height: dimensions-navbar-band-height($dimensions-navbar-edge);
+$dimensions-navbar-band-always: index((thin, band, wide), $dimensions-navbar-edge) != null;
+$dimensions-navbar-shadow: dimensions-navbar-shadow(
+    $dimensions-navbar-edge,
+    if($dimensions-navbar-edge-color == null, $primary, $dimensions-navbar-edge-color)
+);
+
 :root {
     /* Primitives - the design system's blues (#070093 its navy, #4456FF its highlight). */
     --dim-ds-blue-050: #{$dim-ds-blue-050};
@@ -170,9 +253,10 @@ $dim-dark-info-fg: #7fd8e4; // 8.8:1.
     --dim-ds-font-reading: 'Noto Sans', 'Outfit', system-ui, -apple-system, sans-serif;
     --dim-ds-leading-relaxed: 1.65;
 
-    /* The 3px rule under the navbar. A Boost Union flavour overrides it in look_rawscss so each
-       organisation signs its own area; the default is the highlight blue. */
-    --dimensions-navbar-band: var(--dim-ds-accent-highlight);
+    /* The band under the navbar and the shadow under it, as local\navbaredge chose them (resolved above). A Boost
+       Union flavour may override either in look_rawscss so each organisation signs its own area. */
+    --dimensions-navbar-band: #{$dimensions-navbar-band};
+    --dimensions-navbar-shadow: #{$dimensions-navbar-shadow};
 
     /* The veil behind a drawer or a sheet, a neutral black as core's modal backdrop is. Not the design system's
        shadow tint: that navy is meant for a faint elevation at a tenth, and at this alpha it turns the page purple.
@@ -532,20 +616,49 @@ textarea:focus-visible,
    --dimensions-band-progress, a fraction amd/src/readingbar.js writes on the nav of an activity page
    (how far it is scrolled) and of the course page (the reader's completion of the course). Unset, it
    is 1 and the band is full, which is every other page. Scaled, never resized: a transform moves no
-   layout. The origin is the left, which the RTL build flips with the rest of the sheet. */
+   layout. The origin is the left, which the RTL build flips with the rest of the sheet.
+
+   Its height, its colour and the shadow beside it are the navbar edge setting's (local\navbaredge, resolved at the
+   top of this file); core sets no shadow on the navbar (box-shadow: none on the same selector, earlier). Under a shadow
+   or no edge the band is drawn only where it is the reading progress: the main navbar of a reading page, the scope of
+   the progress's own track (scss/readingbar.scss). */
 .navbar.fixed-top {
     border-bottom: 0;
+    box-shadow: var(--dimensions-navbar-shadow);
 
     &::after {
         position: absolute;
         right: 0;
         bottom: 0;
         left: 0;
-        height: 3px;
+        height: $dimensions-navbar-band-height;
         background: var(--dimensions-navbar-band);
         content: "";
         transform: scaleX(var(--dimensions-band-progress, 1));
         transform-origin: left center;
+    }
+}
+
+@if not $dimensions-navbar-band-always {
+    body:not(.dimensions-readingbar) .navbar.fixed-top::after,
+    body.dimensions-readingbar .navbar.fixed-top:is(.boost-union-menubar, .dimensions-focusbar)::after {
+        content: none;
+    }
+}
+
+/* The dark page's shadow is the family's dark elevation of the same step, black, as every dark elevation is: a tinted
+   shadow is not seen on a dark ground. */
+@if $dimensions-navbar-shadow != none {
+    :root[data-bs-theme="dark"] {
+        @if $dimensions-navbar-edge == shadowsoft {
+            --dimensions-navbar-shadow: var(--dimensions-elevation-sm);
+        }
+        @if $dimensions-navbar-edge == shadowmedium {
+            --dimensions-navbar-shadow: var(--dimensions-elevation-md);
+        }
+        @if $dimensions-navbar-edge == shadowstrong {
+            --dimensions-navbar-shadow: var(--dimensions-elevation-lg);
+        }
     }
 }
 

@@ -116,13 +116,14 @@ final class family_tokens_test extends \basic_testcase {
     ];
 
     /**
-     * @var string[] The theme's own names under the same prefix, outside the contract: the navbar's band and pills, the
-     *      logo variants for dark surfaces (their sources, which the extra SCSS callback overrides, and what a surface reads),
-     *      the reading bar's band progress and navbar offset (scss/readingbar.scss), and the sparkle ground's warm stop,
-     *      sand and sparkle (sparkle-ground.md, D104).
+     * @var string[] The theme's own names under the same prefix, outside the contract: the navbar's band, shadow and
+     *      pills, the logo variants for dark surfaces (their sources, which the extra SCSS callback overrides, and what a
+     *      surface reads), the reading bar's band progress and navbar offset (scss/readingbar.scss), and the sparkle
+     *      ground's warm stop, sand and sparkle (sparkle-ground.md, D104).
      */
     private const OWN = [
         '--dimensions-navbar-band',
+        '--dimensions-navbar-shadow',
         '--dimensions-backdrop',
         '--dimensions-pill-border',
         '--dimensions-pill-hover',

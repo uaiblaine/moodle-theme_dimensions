@@ -90,7 +90,7 @@ body.dimensions-readingbar {
         right: 0;
         bottom: 0;
         left: 0;
-        height: 3px;
+        height: $dimensions-navbar-band-height;
         background: var(--dimensions-navbar-band);
         opacity: .28;
         content: "";
@@ -164,7 +164,7 @@ body.dimensions-readingbar {
 /* templates/navbar_readingbar.mustache, printed inside #usernavigation and laid over the whole nav: the
    nav is fixed, so it is the containing block, and nothing between the two is positioned (core's and
    Boost Union's compiled sheets set no position on #usernavigation, .navbar-nav or .container-fluid).
-   It keeps off the band's 3px. Its ground and ink are the pair derived above, at every width and in either
+   It keeps off the band. Its ground and ink are the pair derived above, at every width and in either
    colour mode; the type everything in it reads is that ink, through the navbar's own brand colour property
    (the nav sets no colour of its own, so inherit would walk up to the body), and the
    pills' hairline, hover and the focus ring are the same ink, so they read on whatever ground was chosen. The
@@ -179,7 +179,7 @@ body.dimensions-readingbar {
     position: absolute;
     top: 0;
     right: 0;
-    bottom: 3px;
+    bottom: $dimensions-navbar-band-height;
     left: 0;
     display: flex;
     gap: var(--dim-ds-space-xs);
@@ -367,14 +367,14 @@ $dimensions-bu-flush: ".limitedwidth:has(#theme-block-region-outside-left, #them
 body.dimensions-autohide:not(.dimensions-focusmode):not(:has(.navbar.boost-union-menubar)):not(:where(#{$dimensions-bu-flush})) {
     --dimensions-navbar-offset: #{$navbar-height};
 
-    /* The navbar leaves upwards, and its last 3px - the band, still showing the progress - stay on the
+    /* The navbar leaves upwards, and its band - still showing the progress - stays on the
        screen. A transform, so nothing under it moves; set only while away, because a transform makes the
        nav the containing block of every fixed element inside it. */
     &.dimensions-navbar-away {
         --dimensions-navbar-offset: calc(#{$navbar-height} * 0);
 
         .navbar.fixed-top {
-            transform: translateY(calc(3px - 100%));
+            transform: translateY(calc(#{$dimensions-navbar-band-height} - 100%));
         }
     }
 

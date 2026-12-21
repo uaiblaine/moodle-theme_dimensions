@@ -1382,7 +1382,7 @@ $string['myprograms_view'] = 'Ver o programa';
 $string['navbarautohide'] = 'Esconder a barra de navegação durante a leitura';
 $string['navbarautohide_activity'] = 'Páginas de atividade';
 $string['navbarautohide_course'] = 'A página do curso';
-$string['navbarautohide_desc'] = 'Nas páginas marcadas aqui a barra de navegação sobe enquanto se rola a página para baixo e volta na primeira rolagem para cima; a faixa de 3px fica no topo da tela, mostrando o progresso da leitura. Nunca se esconde enquanto o foco do teclado está nela, um dos seus menus está aberto ou uma gaveta lateral está aberta sobre a página, e as gavetas laterais sobem junto. Nunca no aplicativo Moodle, no modo foco, enquanto a barra de menus do Boost Union aparece ou num site de testes Behat. Nenhuma por padrão.';
+$string['navbarautohide_desc'] = 'Nas páginas marcadas aqui a barra de navegação sobe enquanto se rola a página para baixo e volta na primeira rolagem para cima; a banda fica no topo da tela, mostrando o progresso da leitura. Nunca se esconde enquanto o foco do teclado está nela, um dos seus menus está aberto ou uma gaveta lateral está aberta sobre a página, e as gavetas laterais sobem junto. Nunca no aplicativo Moodle, no modo foco, enquanto a barra de menus do Boost Union aparece ou num site de testes Behat. Nenhuma por padrão.';
 $string['navbarcompact'] = 'Barra de navegação compacta nos tablets';
 $string['navbarcompact_desc'] = 'Entre as larguras de tablet e de computador, quando a navegação do site mandaria mais de dois dos seus itens para o menu "Mais", a barra de navegação passa a usar o arranjo do celular: o botão de menu, o logo e os ícones à direita, com a navegação no menu lateral. Decidido no navegador a partir do que a própria navegação mediu, por isso acompanha a janela, o idioma e o número de itens; até medir, a navegação fica retida para nunca mostrar itens que estão para sair. Nunca no aplicativo Moodle nem no modo foco. Desligada, a barra mantém o arranjo de cada largura.';
 $string['navbarcontextbar'] = 'Barra de contexto durante a leitura';
@@ -1391,11 +1391,46 @@ $string['navbarcontextcolor'] = 'Cor da barra de contexto';
 $string['navbarcontextcolor_desc'] = 'A cor que a barra de contexto assume quando entra, para que a troca com a barra de navegação se perceba de imediato; o texto sobre ela é branco ou escuro, o que tiver o contraste exigido pelo WCAG AA. Uma cor hexadecimal como #1d4f91. Vazia, a cor é derivada da cor da marca: um tom mais claro ou mais escuro dela que mantém esse contraste.';
 $string['navbardrawer'] = 'Menu lateral das contas conectadas';
 $string['navbardrawer_desc'] = 'No celular, o menu lateral de uma conta conectada abre com um cartão "Continuar de onde parou" com a última atividade aberta e o progresso do curso (pedido quando o menu é aberto pela primeira vez, nunca junto com a página) e, em seguida, a navegação do site e cada smart menu do Boost Union em seções com rótulo cujos submenus entram deslizando. Ele não traz nada sobre a pessoa: o nome, o modo de cor, o visual e o idioma ficam na camada de perfil que o botão do usuário abre. Visitantes e a conta de visitante continuam com o menu do Boost Union, com o cartão "Novo por aqui?". Nunca aparece no aplicativo Moodle. Desligado, o menu é o do Boost Union.';
+$string['navbaredge'] = 'Borda da barra de navegação';
+$string['navbaredge_band'] = 'Banda, 3px';
+$string['navbaredge_desc'] = 'O que é desenhado ao longo da parte de baixo da barra de navegação.
+
+* **Linha, 1px**: uma linha fina na cor da borda.
+* **Banda, 3px**: a banda de assinatura do tema, na cor da borda.
+* **Banda larga, 5px**: uma banda mais grossa, na cor da borda.
+* **Sombra suave**, **Sombra média**, **Sombra forte**: sem banda; uma sombra sob a barra, de um leve destaque a um destaque nítido, tingida com a cor da borda.
+* **Nenhuma**: nem banda nem sombra.
+
+Quando usar cada uma:
+
+* O site mantém a aparência própria do tema: **Banda, 3px**.
+* A barra deve se destacar da página sem uma faixa colorida: **Sombra suave** ou **Sombra média**.
+* A banda deve ser vista de imediato, numa barra cuja cor é próxima à da página: **Banda larga, 5px**.
+
+**Exemplo**: com **Sombra média** e sem cor da borda, um site cuja cor da marca é #0f6cbf mostra uma sombra azulada sob a barra, e a banda só nas páginas de atividade e na página do curso, preenchendo-se conforme a página é lida.
+
+Nas páginas de atividade e na página do curso a banda também é o progresso de leitura: com uma sombra ou **Nenhuma** ela continua desenhada ali, com 3px de altura, só para o progresso. Uma flavour que define <code>--dimensions-navbar-band</code> no seu SCSS bruto muda a cor da banda, seja qual for a escolha aqui.';
+$string['navbaredge_none'] = 'Nenhuma';
+$string['navbaredge_shadowmedium'] = 'Sombra média';
+$string['navbaredge_shadowsoft'] = 'Sombra suave';
+$string['navbaredge_shadowstrong'] = 'Sombra forte';
+$string['navbaredge_thin'] = 'Linha, 1px';
+$string['navbaredge_wide'] = 'Banda larga, 5px';
+$string['navbaredgecolor'] = 'Cor da borda da barra de navegação';
+$string['navbaredgecolor_desc'] = 'A cor da linha ou da banda sob a barra de navegação, e o tom da sua sombra. Uma cor hexadecimal como #1d4f91.
+
+* A linha e a banda são desenhadas nela, tal como está.
+* Uma sombra é essa cor com pouca opacidade.
+* A banda de progresso de leitura das páginas de atividade e da página do curso também é desenhada nela, seja qual for a escolha em "Borda da barra de navegação".
+
+**Exemplo**: #ffb000 desenha uma banda âmbar sob uma barra azul-marinho.
+
+Vazia, a cor é derivada da cor da marca: para a linha e a banda, um tom mais claro ou mais escuro dela que se destaca da barra com o contraste de 3:1 que o WCAG pede de um elemento gráfico; para uma sombra, a própria cor da marca.';
 $string['navbarguestactions'] = 'Acesso e cadastro para visitantes';
 $string['navbarguestactions_desc'] = 'Troca o link "Acessar" da barra de navegação, e a frase "Você está usando acesso de visitante" que a conta de visitante vê ao lado dele, por duas ações: "Acessar" e, enquanto o site aceita cadastros (a configuração de autocadastro em Gerenciar autenticação), "Criar conta". A conta de visitante ganha também um pequeno botão "Visitante" que abre o que um visitante pode e não pode fazer. No celular só "Acessar" fica na barra, e o menu lateral abre com um cartão oferecendo as duas ações. Nunca aparece no aplicativo Moodle nem nas páginas de acesso. Desligado, a barra é a do Boost Union.';
 $string['navbarphone_unread'] = '{$a} não lidas';
 $string['navbarstyle'] = 'Estilo da barra de navegação';
-$string['navbarstyle_desc'] = 'Uma barra escura na cor da marca - a da configuração de cor da marca do Boost Union, a de uma flavour ou o azul padrão do Boost -, ou o que a configuração de cor da barra do próprio Boost Union e as flavours decidirem. Escolher \'Boost Union\' devolve a barra a ele: use quando a flavour de uma organização define a cor da barra e você não quer este tema por cima.<br />A banda de assinatura de 3px sob a barra é aplicada nos dois casos; uma flavour muda a cor dela pelo <code>look_rawscss</code>, com <code>--dimensions-navbar-band</code>.';
+$string['navbarstyle_desc'] = 'Uma barra escura na cor da marca - a da configuração de cor da marca do Boost Union, a de uma flavour ou o azul padrão do Boost -, ou o que a configuração de cor da barra do próprio Boost Union e as flavours decidirem. Escolher \'Boost Union\' devolve a barra a ele: use quando a flavour de uma organização define a cor da barra e você não quer este tema por cima.<br />A banda ou a sombra sob a barra ("Borda da barra de navegação") é aplicada nos dois casos; uma flavour muda a cor da banda pelo <code>look_rawscss</code>, com <code>--dimensions-navbar-band</code>.';
 $string['navbarstyle_inherit'] = 'Deixar com o Boost Union';
 $string['navbarstyle_navy'] = 'Barra escura na cor da marca';
 $string['navgroup_access'] = 'Usuários e acesso';

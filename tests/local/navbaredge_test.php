@@ -1,0 +1,330 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * Tests for the navbar's lower edge.
+ *
+ * @package    theme_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace theme_dimensions\local;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * The navbar's lower edge: the settings' readers, their way into the SCSS, and the Sass that resolves them.
+ *
+ * The Sass is compiled as it is written in scss/post.scss, over Bootstrap's own functions and variables, and its answer is
+ * measured with a WCAG implementation of this test's own, so the two cannot agree by sharing a mistake.
+ *
+ * @package    theme_dimensions
+ * @category   test
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[CoversClass(navbaredge::class)]
+final class navbaredge_test extends \advanced_testcase {
+    /** @var float The contrast the stylesheet promises between a derived band and the navbar's ground. */
+    private const MIN = 3.0;
+
+    /**
+     * The relative luminance of a six-digit hex colour, as WCAG 2 defines it.
+     *
+     * @param string $hex A colour such as #0f6cbf.
+     * @return float
+     */
+    private function luminance(string $hex): float {
+        $channels = array_map(
+            static function (string $pair): float {
+                $value = hexdec($pair) / 255;
+                return $value <= 0.03928 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+            },
+            str_split(ltrim($hex, '#'), 2)
+        );
+
+        return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+    }
+
+    /**
+     * The contrast ratio of two six-digit hex colours.
+     *
+     * @param string $a One colour.
+     * @param string $b The other.
+     * @return float
+     */
+    private function contrast(string $a, string $b): float {
+        $la = $this->luminance($a);
+        $lb = $this->luminance($b);
+
+        return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
+    }
+
+    /**
+     * A colour as six lowercase hexadecimal digits after a hash.
+     *
+     * @param string $hex Three or six digits, with or without the hash.
+     * @return string
+     */
+    private function six(string $hex): string {
+        $hex = strtolower(ltrim($hex, '#'));
+        return '#' . (strlen($hex) === 3 ? $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2] : $hex);
+    }
+
+    /**
+     * Compile the stylesheet's edge block over Bootstrap's functions and variables.
+     *
+     * @param string $primary The brand colour, $primary.
+     * @param string $before The pre SCSS lines, as navbaredge::scss() writes them.
+     * @return array ['band' => hex, 'height' => string, 'always' => string, 'shadow' => string]
+     */
+    private function resolve(string $primary, string $before = ''): array {
+        global $CFG;
+
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/post.scss');
+        $start = strpos($source, '$dimensions-navbar-edge: band !default;');
+        $this->assertNotFalse($start, 'The block starts where the setting is read.');
+        $end = strpos($source, "\n:root {", $start);
+        $this->assertNotFalse($end, 'The block ends before the tokens.');
+
+        $code = '@import "functions"; @import "variables"; $primary: ' . $primary . ';' . $before
+            . substr($source, $start, $end - $start)
+            . '.probe { b: #{$dimensions-navbar-band}; h: #{$dimensions-navbar-band-height}; '
+            . 'a: #{$dimensions-navbar-band-always}; s: #{$dimensions-navbar-shadow}; }';
+        $compiler = new \core_scss();
+        $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss']);
+        $css = $compiler->compileString($code)->getCss();
+        $pattern = '~b:\s*(#[0-9a-f]{3,6});\s*h:\s*([^;]+);\s*a:\s*([^;]+);\s*s:\s*([^;]+);~i';
+        $this->assertSame(1, preg_match($pattern, $css, $matches), $css);
+
+        return ['band' => $this->six($matches[1]), 'height' => $matches[2], 'always' => $matches[3], 'shadow' => $matches[4]];
+    }
+
+    /**
+     * Brand colours across the range: core's blue, the design system's navy, a dark red, a light yellow, a mid grey.
+     *
+     * @return array
+     */
+    public static function brand_colours(): array {
+        return [
+            'core blue' => ['#0f6cbf'],
+            'navy' => ['#070093'],
+            'dark red' => ['#7a1f2b'],
+            'light yellow' => ['#ffd54a'],
+            'mid grey' => ['#777777'],
+        ];
+    }
+
+    /**
+     * With no colour chosen, the band on the theme's navbar is a step of the brand colour that stands out from it at 3:1.
+     *
+     * @param string $primary The brand colour.
+     * @return void
+     */
+    #[DataProvider('brand_colours')]
+    public function test_the_derived_band_stands_out_from_the_brand_navbar(string $primary): void {
+        $band = $this->resolve($primary)['band'];
+
+        $this->assertNotSame($primary, $band, 'A step, not the navbar\'s own colour.');
+        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($band, $primary), "{$band} on {$primary}");
+    }
+
+    /**
+     * The derived band is the brand colour's step nearest to it that reaches the contrast, so it still reads as the brand.
+     *
+     * @return void
+     */
+    public function test_the_derived_band_is_the_nearest_step_that_reads(): void {
+        $band = $this->resolve('#070093')['band'];
+        $nearer = '#' . implode('', array_map(
+            static fn(int $navy, int $white): string => sprintf('%02x', (int) round($white * .3 + $navy * .7)),
+            [7, 0, 147],
+            [255, 255, 255]
+        ));
+
+        $this->assertLessThan(self::MIN, $this->contrast($nearer, '#070093'), 'Precondition: 30% towards white is short.');
+        $this->assertGreaterThan($this->luminance($nearer), $this->luminance($band), 'Lighter than the short step.');
+        $this->assertLessThan($this->luminance('#ffffff') * .5, $this->luminance($band), 'Far from white.');
+    }
+
+    /**
+     * On Boost Union's light navbar the brand colour is the band when it already stands out from the page's white.
+     *
+     * @return void
+     */
+    public function test_on_a_light_navbar_a_dark_brand_colour_is_the_band(): void {
+        $before = "\n\$dimensions-navbar-edge-ground: light !default;\n";
+
+        $this->assertSame('#070093', $this->resolve('#070093', $before)['band']);
+        $yellow = $this->resolve('#ffd54a', $before)['band'];
+        $this->assertNotSame('#ffd54a', $yellow, 'Control: a light brand colour is darkened.');
+        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($yellow, '#ffffff'));
+    }
+
+    /**
+     * An administrator's colour is the band as it is, and the tint of the shadow.
+     *
+     * @return void
+     */
+    public function test_a_chosen_colour_is_used_as_it_is(): void {
+        $resolved = $this->resolve('#070093', "\n\$dimensions-navbar-edge-color: #ffb000 !default;\n");
+        $this->assertSame('#ffb000', $resolved['band']);
+        $this->assertSame('none', $resolved['shadow'], 'Control: the band carries no shadow.');
+
+        $before = "\n\$dimensions-navbar-edge: shadowmedium !default;\n\$dimensions-navbar-edge-color: #ffb000 !default;\n";
+        $this->assertStringContainsString('rgba(255, 176, 0, 0.1)', $this->resolve('#070093', $before)['shadow']);
+    }
+
+    /**
+     * Each style's height, shadow and whether the band is drawn on every page.
+     *
+     * @return void
+     */
+    public function test_each_style_resolves_its_height_shadow_and_band(): void {
+        $expected = [
+            navbaredge::THIN => ['1px', 'true', 'none'],
+            navbaredge::BAND => ['3px', 'true', 'none'],
+            navbaredge::WIDE => ['5px', 'true', 'none'],
+            navbaredge::SHADOW_SOFT => ['3px', 'false', '0 1px 2px rgba(7, 0, 147, 0.08), 0 1px 3px rgba(7, 0, 147, 0.06)'],
+            navbaredge::SHADOW_MEDIUM => ['3px', 'false', '0 4px 12px rgba(7, 0, 147, 0.1)'],
+            navbaredge::SHADOW_STRONG => ['3px', 'false', '0 12px 32px rgba(7, 0, 147, 0.14)'],
+            navbaredge::NONE => ['3px', 'false', 'none'],
+        ];
+        $this->assertSame(navbaredge::styles(), array_keys($expected), 'Every style is measured.');
+
+        foreach ($expected as $style => [$height, $always, $shadow]) {
+            $resolved = $this->resolve('#070093', "\n\$dimensions-navbar-edge: {$style} !default;\n");
+            $this->assertSame([$height, $always, $shadow], [$resolved['height'], $resolved['always'], $resolved['shadow']], $style);
+        }
+    }
+
+    /**
+     * The band is the default and the answer for anything the setting never stores; the other styles are read as stored.
+     *
+     * @return void
+     */
+    public function test_the_style_reads_the_band_for_anything_unknown(): void {
+        $this->resetAfterTest();
+
+        $this->assertSame(navbaredge::BAND, navbaredge::current(), 'Unset.');
+        foreach (['', 'shadow', 'band; } body {', 'NONE'] as $stored) {
+            set_config(navbaredge::SETTING, $stored, navbaredge::COMPONENT);
+            $this->assertSame(navbaredge::BAND, navbaredge::current(), $stored);
+        }
+        foreach (navbaredge::styles() as $style) {
+            set_config(navbaredge::SETTING, $style, navbaredge::COMPONENT);
+            $this->assertSame($style, navbaredge::current(), $style);
+        }
+        $this->assertSame(navbaredge::styles(), array_keys(navbaredge::choices()), 'Every style has its label.');
+    }
+
+    /**
+     * Only a hexadecimal colour reaches the stylesheet, with its hash and in lower case; anything else reads as unset.
+     *
+     * @return void
+     */
+    public function test_only_a_hexadecimal_colour_is_read(): void {
+        $this->resetAfterTest();
+
+        $this->assertNull(navbaredge::colour(), 'Unset.');
+        foreach (['#1D4F91' => '#1d4f91', '1d4f91' => '#1d4f91', '#abc' => '#abc', ' #abc ' => '#abc'] as $stored => $read) {
+            set_config(navbaredge::SETTING_COLOUR, $stored, navbaredge::COMPONENT);
+            $this->assertSame($read, navbaredge::colour(), $stored);
+        }
+        foreach (['', 'red', 'rgb(1, 2, 3)', '#abcd', '#12345g', '#fff;} body {display:none', '#abc #def'] as $stored) {
+            set_config(navbaredge::SETTING_COLOUR, $stored, navbaredge::COMPONENT);
+            $this->assertNull(navbaredge::colour(), $stored);
+        }
+    }
+
+    /**
+     * The ground is the brand colour on the theme's navbar, and Boost Union's navbar colour once the navbar is handed back.
+     *
+     * @return void
+     */
+    public function test_the_ground_follows_who_paints_the_navbar(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/theme/boost_union/lib.php');
+        require_once($CFG->dirroot . '/theme/dimensions/lib.php');
+        $this->resetAfterTest();
+
+        set_config('navbarcolor', THEME_BOOST_UNION_SETTING_NAVBARCOLOR_DARK, 'theme_boost_union');
+        $this->assertSame(navbaredge::GROUND_PRIMARY, navbaredge::ground(), 'The theme paints the navbar.');
+
+        set_config('navbarstyle', THEME_DIMENSIONS_SETTING_NAVBARSTYLE_INHERIT, navbaredge::COMPONENT);
+        $grounds = [
+            THEME_BOOST_UNION_SETTING_NAVBARCOLOR_LIGHT => navbaredge::GROUND_LIGHT,
+            THEME_BOOST_UNION_SETTING_NAVBARCOLOR_DARK => navbaredge::GROUND_DARK,
+            THEME_BOOST_UNION_SETTING_NAVBARCOLOR_COLOREDLIGHT => navbaredge::GROUND_PRIMARY,
+            THEME_BOOST_UNION_SETTING_NAVBARCOLOR_COLOREDDARK => navbaredge::GROUND_PRIMARY,
+        ];
+        foreach ($grounds as $navbarcolor => $ground) {
+            set_config('navbarcolor', $navbarcolor, 'theme_boost_union');
+            $this->assertSame($ground, navbaredge::ground(), $navbarcolor);
+        }
+    }
+
+    /**
+     * The pre SCSS callback writes the choices, and nothing at the defaults.
+     *
+     * @return void
+     */
+    public function test_the_pre_scss_carries_the_choices_and_nothing_at_the_defaults(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/theme/dimensions/lib.php');
+        $this->resetAfterTest();
+
+        $this->assertSame('', navbaredge::scss(), 'The defaults write nothing.');
+        $theme = \core\output\theme_config::load('dimensions');
+        $this->assertStringNotContainsString('$dimensions-navbar-edge', theme_dimensions_get_pre_scss($theme), 'Control.');
+
+        set_config(navbaredge::SETTING, navbaredge::SHADOW_SOFT, navbaredge::COMPONENT);
+        set_config(navbaredge::SETTING_COLOUR, '#1D4F91', navbaredge::COMPONENT);
+        set_config('navbarstyle', THEME_DIMENSIONS_SETTING_NAVBARSTYLE_INHERIT, navbaredge::COMPONENT);
+        set_config('navbarcolor', 'light', 'theme_boost_union');
+        $pre = theme_dimensions_get_pre_scss($theme);
+
+        $this->assertStringContainsString('$dimensions-navbar-edge: shadowsoft !default;', $pre);
+        $this->assertStringContainsString('$dimensions-navbar-edge-color: #1d4f91 !default;', $pre);
+        $this->assertStringContainsString('$dimensions-navbar-edge-ground: light !default;', $pre);
+    }
+
+    /**
+     * Under a shadow or no edge the band is drawn only where it is the reading progress, on the progress track's scope.
+     *
+     * @return void
+     */
+    public function test_without_a_band_the_band_is_left_to_the_reading_pages(): void {
+        $post = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/post.scss');
+
+        $this->assertSame(1, preg_match('~@if not \$dimensions-navbar-band-always \{(.*?)\n\}~s', $post, $block));
+        $this->assertStringContainsString('body:not(.dimensions-readingbar) .navbar.fixed-top::after', $block[1]);
+        $this->assertStringContainsString(
+            'body.dimensions-readingbar .navbar.fixed-top:is(.boost-union-menubar, .dimensions-focusbar)::after',
+            $block[1]
+        );
+        $this->assertStringContainsString('content: none;', $block[1]);
+
+        $reading = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/readingbar.scss');
+        $this->assertStringContainsString(
+            '.navbar.fixed-top:not(.boost-union-menubar):not(.dimensions-focusbar)::before',
+            $reading,
+            'Control: the same two bars carry no progress track.'
+        );
+    }
+}

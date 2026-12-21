@@ -48,6 +48,7 @@ use theme_dimensions\local\identity;
 use theme_dimensions\local\identitypatterns_setting;
 use theme_dimensions\local\landing\heroformat;
 use theme_dimensions\local\landingdefaults;
+use theme_dimensions\local\navbaredge;
 use theme_dimensions\local\profilelayer;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\readingbar;
@@ -268,6 +269,24 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
             THEME_DIMENSIONS_SETTING_NAVBARSTYLE_NAVY,
             $navbarstyleoptions
         );
+        $setting->set_updatedcallback('theme_reset_all_caches');
+        $tab->add($setting);
+
+        // Setting: The navbar's lower edge, a band, a shadow or none ({@see navbaredge}). Compiled into the stylesheet, so a
+        // change rebuilds it; the 3px band by default, the look the theme had before the setting.
+        $name = 'theme_dimensions/' . navbaredge::SETTING;
+        $title = get_string('navbaredge', 'theme_dimensions', null, true);
+        $description = get_string('navbaredge_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configselect($name, $title, $description, navbaredge::BAND, navbaredge::choices());
+        $setting->set_updatedcallback('theme_reset_all_caches');
+        $tab->add($setting);
+
+        // Setting: The edge's own colour. Empty by default, which derives one from the brand colour; the value is compiled
+        // into the stylesheet ({@see navbaredge::colour()}), so a change rebuilds it.
+        $name = 'theme_dimensions/' . navbaredge::SETTING_COLOUR;
+        $title = get_string('navbaredgecolor', 'theme_dimensions', null, true);
+        $description = get_string('navbaredgecolor_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configcolourpicker($name, $title, $description, '');
         $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
 

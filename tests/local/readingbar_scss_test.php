@@ -311,7 +311,7 @@ final class readingbar_scss_test extends \basic_testcase {
         $this->assertMatchesRegularExpression('~^[^{]*\{\s*--dimensions-navbar-offset: #\{\$navbar-height\};~', $block);
         $this->assertMatchesRegularExpression(
             '~&\.dimensions-navbar-away \{\s*--dimensions-navbar-offset: calc\(#\{\$navbar-height\} \* 0\);\s*'
-                . '\.navbar\.fixed-top \{\s*transform: translateY\(calc\(3px - 100%\)\);~',
+                . '\.navbar\.fixed-top \{\s*transform: translateY\(calc\(#\{\$dimensions-navbar-band-height\} - 100%\)\);~',
             $block
         );
         foreach (

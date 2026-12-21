@@ -1382,7 +1382,7 @@ $string['myprograms_view'] = 'View program';
 $string['navbarautohide'] = 'Hide the navbar while reading';
 $string['navbarautohide_activity'] = 'Activity pages';
 $string['navbarautohide_course'] = 'The course page';
-$string['navbarautohide_desc'] = 'On the pages ticked here the navbar slides up as the reader scrolls down and comes back on the first scroll up; its 3px band stays at the top of the screen, showing the reading progress. It never hides while the keyboard focus is in it, one of its menus is open or a side drawer is open over the page, and the side drawers move up with it. Never in the Moodle app, in focus mode, while Boost Union\'s menu bar is shown, or on a Behat test site. None by default.';
+$string['navbarautohide_desc'] = 'On the pages ticked here the navbar slides up as the reader scrolls down and comes back on the first scroll up; its band stays at the top of the screen, showing the reading progress. It never hides while the keyboard focus is in it, one of its menus is open or a side drawer is open over the page, and the side drawers move up with it. Never in the Moodle app, in focus mode, while Boost Union\'s menu bar is shown, or on a Behat test site. None by default.';
 $string['navbarcompact'] = 'Compact navbar on tablets';
 $string['navbarcompact_desc'] = 'Between tablet and desktop widths, when the site\'s navigation would send more than two of its items into the "More" menu, the navbar takes the phone\'s layout instead: the menu button, the logo and the icons on the right, with the navigation in the side menu. Decided in the browser from what the navigation itself measured, so it follows the window, the language and the number of items; until it has measured, the navigation is held back so it never shows items about to go. Never in the Moodle app or in focus mode. Switched off, the navbar keeps every width\'s own layout.';
 $string['navbarcontextbar'] = 'Context bar while reading';
@@ -1391,11 +1391,46 @@ $string['navbarcontextcolor'] = 'Context bar colour';
 $string['navbarcontextcolor_desc'] = 'The colour the context bar takes when it comes in, so the change from the navbar is seen at once; the text on it is white or dark, whichever reads at the contrast WCAG AA asks for. A hexadecimal colour such as #1d4f91. Empty, the colour is derived from the brand colour: a lighter or darker step of it that keeps that contrast.';
 $string['navbardrawer'] = 'Side menu for logged-in accounts';
 $string['navbardrawer_desc'] = 'On a phone, the side menu of a logged-in account opens on a "Continue where you left off" card with the last activity opened and the course\'s progress (asked for when the menu is first opened, never with the page), then the site\'s navigation and each of Boost Union\'s smart menus in labelled sections whose sub-menus slide in. It holds nothing about the person: the name, the colour mode, the look and the language are in the profile layer the user button opens. Visitors and the guest account keep Boost Union\'s menu, with the "New here?" card. Never shown in the Moodle app. Switched off, the menu is Boost Union\'s.';
+$string['navbaredge'] = 'Navbar edge';
+$string['navbaredge_band'] = 'Band, 3px';
+$string['navbaredge_desc'] = 'What is drawn along the bottom of the navbar.
+
+* **Line, 1px**: a thin line in the edge colour.
+* **Band, 3px**: the theme\'s signature band in the edge colour.
+* **Wide band, 5px**: a heavier band in the edge colour.
+* **Soft shadow**, **Medium shadow**, **Strong shadow**: no band; a shadow under the navbar, from a faint lift to a clear one, tinted with the edge colour.
+* **None**: neither a band nor a shadow.
+
+When to use each one:
+
+* The site keeps the theme\'s own look: **Band, 3px**.
+* The navbar should stand apart from the page without a coloured stripe: **Soft shadow** or **Medium shadow**.
+* The band should be seen at once, on a navbar whose colour is close to the page\'s: **Wide band, 5px**.
+
+**Example**: with **Medium shadow** and no edge colour, a site whose brand colour is #0f6cbf shows a blue-tinted shadow under the navbar, and the band only on activity pages and the course page, filling as the page is read.
+
+On activity pages and the course page the band is also the reading progress: with a shadow or **None** it is still drawn there, 3px high, for the progress alone. A flavour that sets <code>--dimensions-navbar-band</code> in its raw SCSS recolours the band whatever is chosen here.';
+$string['navbaredge_none'] = 'None';
+$string['navbaredge_shadowmedium'] = 'Medium shadow';
+$string['navbaredge_shadowsoft'] = 'Soft shadow';
+$string['navbaredge_shadowstrong'] = 'Strong shadow';
+$string['navbaredge_thin'] = 'Line, 1px';
+$string['navbaredge_wide'] = 'Wide band, 5px';
+$string['navbaredgecolor'] = 'Navbar edge colour';
+$string['navbaredgecolor_desc'] = 'The colour of the line or band under the navbar, and the tint of its shadow. A hexadecimal colour such as #1d4f91.
+
+* The line and the band are drawn in it as it is.
+* A shadow is this colour at a low opacity.
+* The reading progress band of activity pages and the course page is drawn in it too, whatever "Navbar edge" says.
+
+**Example**: #ffb000 draws an amber band under a navy navbar.
+
+Empty, the colour is derived from the brand colour: for the line and the band, a lighter or darker step of it that stands out from the navbar at the 3:1 contrast WCAG asks of a graphic; for a shadow, the brand colour itself.';
 $string['navbarguestactions'] = 'Log in and sign-up for visitors';
 $string['navbarguestactions_desc'] = 'Replaces the navbar\'s "Log in" link, and the "You are currently using guest access" sentence the guest account sees beside it, with two actions: "Log in" and, while the site takes sign-ups (the self registration setting under Manage authentication), "Create account". The guest account also gets a small "Guest" button that opens what a guest can and cannot do. On a phone only "Log in" stays in the navbar, and the side menu opens with a card offering both. Never shown in the Moodle app or on the login pages. Switched off, the navbar is Boost Union\'s.';
 $string['navbarphone_unread'] = '{$a} unread';
 $string['navbarstyle'] = 'Navbar style';
-$string['navbarstyle_desc'] = 'A dark navbar in the brand colour - Boost Union\'s brand colour setting, a flavour\'s, or Boost\'s default blue - or whatever Boost Union\'s own navbar colour setting and the flavours decide. Choosing \'Boost Union\' hands the navbar back: use it when an organisation\'s flavour sets its own navbar colour and you do not want this theme on top of it.<br />The 3px signature band under the navbar is applied either way; a flavour changes its colour through <code>look_rawscss</code> with <code>--dimensions-navbar-band</code>.';
+$string['navbarstyle_desc'] = 'A dark navbar in the brand colour - Boost Union\'s brand colour setting, a flavour\'s, or Boost\'s default blue - or whatever Boost Union\'s own navbar colour setting and the flavours decide. Choosing \'Boost Union\' hands the navbar back: use it when an organisation\'s flavour sets its own navbar colour and you do not want this theme on top of it.<br />The band or shadow under the navbar ("Navbar edge") is applied either way; a flavour changes the band\'s colour through <code>look_rawscss</code> with <code>--dimensions-navbar-band</code>.';
 $string['navbarstyle_inherit'] = 'Leave it to Boost Union';
 $string['navbarstyle_navy'] = 'Dark navbar in the brand colour';
 $string['navgroup_access'] = 'User and access';
