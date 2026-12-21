@@ -542,7 +542,10 @@ body.dim-category {
         // flavour's), a fill that a dark brand colour makes unreadable on a dark card; this is the
         // brand ink that follows the mode.
         --dim-primary-ink: var(--bs-primary-text-emphasis, var(--dim-primary));
-        --dim-accent: var(--dimensions-navbar-band, var(--dim-ds-accent-highlight, #4456ff));
+        // The accent marks a control's state on the light page (the preview's ring), so it is the design system's
+        // highlight and never the navbar's band: that one is measured against the navbar and turns light over a
+        // dark brand (Moodle's blue gives a band at 1.5:1 on this page).
+        --dim-accent: var(--dim-ds-accent-highlight, #4456ff);
         // The focus ring is a fill, so it does not take the ink above, and a dark primary (the
         // design's navy reads 1.10:1 on a dark card) would fail WCAG 1.4.11's 3:1 floor.
         // The theme's own ring colour clears it on both grounds: 5.2:1 on the white card and

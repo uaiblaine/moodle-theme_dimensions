@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The filter preview's ring reads on the page again** (2026100710; tier 1: one stylesheet line and a test reading
+  files). While a reader points at a filter, the cards it would keep wear a 2px ring in the showcase's accent. Since
+  2026100709 that accent followed the navbar's band, which is measured against the navbar and turns light over a dark
+  brand, so with Moodle's default blue the ring read 1.5:1 on the page. The accent is the design system's highlight
+  again, #4456ff, 5.2:1 on a card and 5.0:1 on the page; the dark mode keeps its own ring. A flavour's
+  `--dimensions-navbar-band` no longer recolours the ring; the category hero's and the landing page's marks still
+  follow the band. `category_scss_test` measures the ring on both grounds.
 - **The settings' descriptions and help texts follow one shape** (tier 1: lang strings and one line of `settings.php`;
   no version change, so a site needs its caches purged to see them). Sixty-two descriptions and help texts of the admin
   area, in English and Brazilian Portuguese, now say what the setting is, list its options with the label in bold as
