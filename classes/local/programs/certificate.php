@@ -29,7 +29,7 @@ use theme_dimensions\local\calendar\scope;
 /**
  * Whether a program comes with a certificate and, for the session user's own allocation, whether it was issued.
  *
- * tool_muprog issues a program's certificate through tool_certificate from its cron, once per allocation, and records
+ * tool_muprog issues a program's certificate through tool_certificate from its task queue, once per allocation, and records
  * the issue in `tool_muprog_cert_issue` (allocation, tool_certificate issue). This reads that record and never writes:
  * an issue is linked only when it was recorded for THIS allocation and tool_certificate's issue is the session user's
  * own, so neither another learner's issue in the same program nor a row naming an issue of somebody else is ever
@@ -46,7 +46,7 @@ final class certificate {
     /** @var string The certificate was issued: the answer carries its address. */
     public const ISSUED = 'issued';
 
-    /** @var string The program is complete and muprog's cron has not issued the certificate yet. */
+    /** @var string The program is complete and muprog's queue has not issued the certificate yet. */
     public const ISSUING = 'issuing';
 
     /** @var string The program is not complete: a certificate comes with its completion. */
@@ -69,8 +69,9 @@ final class certificate {
     /**
      * What the page says of the certificate of this allocation.
      *
-     * Read from what muprog's cron records ({@see \tool_muprog\local\certificate::cron()}, which issues through
-     * {@see \tool_muprog\local\certificate::issue()}): ISSUING lasts until that row exists.
+     * Read from what muprog's queue records: a completion asks for the certificate and
+     * {@see \tool_muprog\local\certificate::cron()} asks again for any still missing; both issue through
+     * {@see \tool_muprog\local\certificate::issue()}. ISSUING lasts until that row exists.
      *
      * An issue is linked only while tool_certificate's view can open it: its template still there, its code not empty.
      * tool_certificate deletes a template's issues with it and always writes a code, so both are defence in depth.
