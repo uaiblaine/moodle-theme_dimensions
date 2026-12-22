@@ -122,6 +122,9 @@ final class plaintext_test extends \advanced_testcase {
                 $this->assertSame($expected, plaintext::from_escaped($escaped), $stored . ' with ' . $striptags);
             }
             $this->assertSame('it\'s', plaintext::from_escaped('it&apos;s'), 'An entity HTML 4.01 lacks.');
+            $typed = plaintext::from_escaped(format_string('&lt;tag&gt; 1 < 2', true, ['context' => $context]));
+            $this->assertSame('< tag> 1 < 2', $typed, 'A tag typed as entities opens none with ' . $striptags);
+            $this->assertSame($typed, clean_param($typed, PARAM_TEXT));
         }
     }
 

@@ -65,10 +65,7 @@ final class plaintext {
         if (\core\di::get(\core\formatting::class)->get_striptags()) {
             return $formatted;
         }
-        $text = html_entity_decode(strip_tags($formatted), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        // A decoded "<" must not open a tag: PARAM_TEXT would refuse the value, or cut it short. Only ASCII
-        // whitespace after it stops strip_tags() from reading one, so the class is spelled out.
-        return (string) preg_replace('/<(?![ \t\n\r\x0B\x0C])/', '< ', $text);
+        return self::decoded(strip_tags($formatted));
     }
 
     /**
@@ -82,8 +79,22 @@ final class plaintext {
      */
     public static function from_escaped(string $html): string {
         if (\core\di::get(\core\formatting::class)->get_striptags()) {
-            return html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            return self::decoded($html);
         }
         return self::from_formatted($html);
+    }
+
+    /**
+     * Markup-free HTML with its entities decoded, no "<" of it opening a tag.
+     *
+     * PARAM_TEXT would refuse a value whose "<" opens one, or cut it short. Only ASCII whitespace after it stops
+     * strip_tags() from reading a tag, so the class is spelled out.
+     *
+     * @param string $html HTML without tags.
+     * @return string Plain text.
+     */
+    private static function decoded(string $html): string {
+        $text = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return (string) preg_replace('/<(?![ \t\n\r\x0B\x0C])/', '< ', $text);
     }
 }

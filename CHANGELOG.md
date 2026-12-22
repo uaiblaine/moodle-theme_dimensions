@@ -5,6 +5,19 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R15: a restore knows its rows, and three small hardenings** (2026100717; no table change):
+  - Restoring a previous state told its flavours, smart menus and category branding by their names, and offered, ticked,
+    to delete what the state seemed to lack. A flavour given a title since, a menu given a location, or a record refused
+    while a new row had taken its former name, lost its row that way. A state now carries the id of each row it holds:
+    a record is put back over that row, whatever it is called now, and such a row is never offered for deletion.
+  - Two flavours of one title, or two menus of one title and location, were kept as one record: renaming the second and
+    restoring deleted it. Every row is kept, and each gets its own content back.
+  - A row deleted and created again has another id, and a state kept before this version has none: there a name is all
+    that tells a row. While such a record can be neither written nor found as it was, no row of its table is deleted.
+  - The navbar tint copied for the adaptive palette is read as a colour only: a number with two decimal points, a wrong
+    number of channels and Sass's own words are left out. No form offers them; `config.php` could hold them.
+  - `plaintext::from_escaped()` no longer lets a tag typed as entities open one.
+  - A sentence left blank in a language pack no longer blanks its button's tooltip.
 - **Tables and native controls on a dark page** (2026100715; no table change):
   - Adaptive palette: a table's lines read 2:1 instead of 1.3:1, and a report's header stands apart from its rows, as they
     do under Moodle's own dark palette. Text keeps the adaptive palette's higher contrast.

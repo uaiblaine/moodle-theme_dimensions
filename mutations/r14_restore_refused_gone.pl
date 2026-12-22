@@ -1,2 +1,2 @@
-# Delete rows while a refused record's own row goes by another name.
-s/if \(\$shown && \$names !== null && /if (false \&\& /;
+# Delete rows while a refused record's own row may go by another name.
+s/\[plan::NEW, plan::CHANGES, plan::UNCHANGED\]/[plan::NEW, plan::CHANGES, plan::UNCHANGED, plan::INVALID]/;

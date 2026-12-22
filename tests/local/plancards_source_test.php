@@ -125,8 +125,8 @@ final class plancards_source_test extends \basic_testcase {
     public function test_the_tooltip_follows_the_name_when_it_is_filled(): void {
         $folder = \core_component::get_component_directory('theme_dimensions') . '/amd/src/';
         $this->assertMatchesRegularExpression(
-            "~element\.textContent = words\[index\];\s*(?://[^\n]*\s*)?"
-                . "element\.closest\(TIP\)\?\.setAttribute\('data-dim-comp-tip', words\[index\]\.trim\(\)\);~",
+            "~element\.textContent = words\[index\];\s*(?://[^\n]*\s*)?const tip = words\[index\]\.trim\(\);\s*"
+                . "if \(tip\) \{\s*element\.closest\(TIP\)\?\.setAttribute\('data-dim-comp-tip', tip\);~",
             (string) file_get_contents($folder . 'labels.js')
         );
         foreach (['plancards.js', 'competencyevidence.js'] as $module) {
