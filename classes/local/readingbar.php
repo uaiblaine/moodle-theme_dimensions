@@ -178,7 +178,7 @@ final class readingbar {
      */
     public static function context_colour(): ?string {
         $stored = trim((string) get_config(self::COMPONENT, self::SETTING_COLOUR));
-        if (!preg_match('/^#?(?:[0-9a-f]{3}){1,2}$/i', $stored)) {
+        if (!preg_match('/\A#?(?:[0-9a-f]{3}){1,2}\z/i', $stored)) {
             return null;
         }
 

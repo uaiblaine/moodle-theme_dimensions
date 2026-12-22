@@ -1291,15 +1291,16 @@ const wireDocument = () => {
 };
 
 /**
- * Name each item's menu trigger in its tooltip, as text, from the visually hidden name the template wrote.
+ * Name each item's menu trigger in its tooltip, as text, from the visually hidden name the template wrote. In core's
+ * re-render that name is still empty until theme_dimensions/labels fills it, tooltip included.
  *
  * @param {HTMLElement} root The region.
  */
 const nameTriggers = (root) => {
     root.querySelectorAll(SELECTORS.TRIGGER).forEach((trigger) => {
-        const name = trigger.querySelector(SELECTORS.TRIGGERNAME);
+        const name = trigger.querySelector(SELECTORS.TRIGGERNAME)?.textContent.trim();
         if (name) {
-            trigger.setAttribute('data-dim-comp-tip', name.textContent.trim());
+            trigger.setAttribute('data-dim-comp-tip', name);
         }
     });
 };

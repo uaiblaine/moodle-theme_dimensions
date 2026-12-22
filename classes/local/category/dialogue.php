@@ -320,7 +320,7 @@ final class dialogue {
             ];
             $contacts[$userid] = [
                 'fullname' => fullname($manager),
-                'rolename' => plaintext::from_formatted(role_get_name($role, $context, ROLENAME_ALIAS)),
+                'rolename' => plaintext::from_escaped(role_get_name($role, $context, ROLENAME_ALIAS)),
             ];
         }
         return $contacts;

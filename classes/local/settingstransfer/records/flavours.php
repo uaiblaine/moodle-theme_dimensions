@@ -331,6 +331,17 @@ final class flavours extends table {
     }
 
     /**
+     * The title a record names, a blank one included, which key() refuses.
+     *
+     * @param array $raw The record as the file holds it.
+     * @return string|null The key.
+     */
+    public function names(array $raw): ?string {
+        $title = $raw['title'] ?? '';
+        return is_string($title) ? $title : null;
+    }
+
+    /**
      * The label: the title.
      *
      * @param array $record The record.

@@ -74,6 +74,9 @@ abstract class table {
     /** @var string A map of short names to short scalars, or null. */
     public const MAP = 'map';
 
+    /** @var bool Whether the records are a snapshot of this site being put back, not a file being imported. */
+    public bool $restoring = false;
+
     /** @var int The longest list or map a field takes. */
     private const MAX_LIST = 1000;
 
@@ -194,6 +197,20 @@ abstract class table {
      * @return array 'key' => string|null, 'unmappable' => string ('' when the key resolved).
      */
     abstract public function key(array $record): array;
+
+    /**
+     * The key of the row of this site a record names, in site()'s spelling, whether or not the record could be written.
+     *
+     * Read for a restore only, which deletes the rows its snapshot lacks: a record refused for one of its values still
+     * holds its row, and must keep it from being deleted. key() cannot answer that, since it reads the cleaned record,
+     * which stops at the first field refused.
+     *
+     * @param array $raw The record as the file holds it.
+     * @return string|null The key, or null when the record names no row that can be told.
+     */
+    public function names(array $raw): ?string {
+        return $this->key($raw)['key'];
+    }
 
     /**
      * What a record is called on the preview.

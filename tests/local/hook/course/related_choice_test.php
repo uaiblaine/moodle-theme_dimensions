@@ -161,6 +161,36 @@ final class related_choice_test extends \advanced_testcase {
     }
 
     /**
+     * A competency's name, its framework's and its idnumber are text on the page, live and frozen: the form prints an
+     * option as it is given, and its autocomplete reads the option back as HTML.
+     */
+    public function test_a_name_with_markup_is_text_in_the_form(): void {
+        global $DB, $OUTPUT, $PAGE;
+
+        $PAGE->set_url('/');
+        $hostile = '"\'&<img src=x onerror=alert(1)>';
+        $course = $this->course(['A']);
+        $competency = new \core_competency\competency($this->comps['A']);
+        $framework = $competency->get_framework();
+        // The API cleans the names it takes, but not the idnumber.
+        $DB->set_field('competency', 'shortname', 'N' . $hostile, ['id' => $competency->get('id')]);
+        $DB->set_field('competency', 'idnumber', 'I' . $hostile, ['id' => $competency->get('id')]);
+        $DB->set_field('competency_framework', 'shortname', 'F' . $hostile, ['id' => $framework->get('id')]);
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+
+        $element = $this->form($course)->getElement(choice::ELEMENT);
+        $element->setValue([$this->comps['A']]);
+        $live = $OUTPUT->mform_element($element, false, false, '', false);
+        $element->freeze();
+        $frozen = $element->toHtml();
+        foreach (['live' => $live, 'frozen' => $frozen] as $state => $html) {
+            $this->assertStringContainsString('I' . s($hostile), $html, 'Control: the idnumber is there, ' . $state);
+            $this->assertStringNotContainsString('<img', $html, $state);
+        }
+    }
+
+    /**
      * While competencies are off the pairs field's text box becomes a hidden element and no autocomplete takes its place.
      */
     public function test_no_choice_while_competencies_are_off(): void {

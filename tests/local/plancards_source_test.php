@@ -109,10 +109,33 @@ final class plancards_source_test extends \basic_testcase {
      */
     public function test_the_tooltip_is_text(): void {
         $source = $this->source();
-        $this->assertStringContainsString("trigger.setAttribute('data-dim-comp-tip', name.textContent.trim());", $source);
+        $this->assertStringContainsString('trigger.querySelector(SELECTORS.TRIGGERNAME)?.textContent.trim();', $source);
+        $this->assertStringContainsString("trigger.setAttribute('data-dim-comp-tip', name);", $source);
         $this->assertSame(1, substr_count($source, 'innerHTML ='), 'Only the server\'s card markup is written as HTML.');
         $this->assertStringContainsString('extra.innerHTML = html;', $source);
         $this->assertStringNotContainsString('jquery', strtolower($source));
+    }
+
+    /**
+     * After core's re-render the name is empty until the labels module fills it, so that module writes the tooltip with
+     * the name, and neither module that names the triggers writes an empty one over it.
+     *
+     * @return void
+     */
+    public function test_the_tooltip_follows_the_name_when_it_is_filled(): void {
+        $folder = \core_component::get_component_directory('theme_dimensions') . '/amd/src/';
+        $this->assertMatchesRegularExpression(
+            "~element\.textContent = words\[index\];\s*(?://[^\n]*\s*)?"
+                . "element\.closest\(TIP\)\?\.setAttribute\('data-dim-comp-tip', words\[index\]\.trim\(\)\);~",
+            (string) file_get_contents($folder . 'labels.js')
+        );
+        foreach (['plancards.js', 'competencyevidence.js'] as $module) {
+            $this->assertMatchesRegularExpression(
+                "~if \(name\) \{\s*trigger\.setAttribute\('data-dim-comp-tip', name\);~",
+                (string) file_get_contents($folder . $module),
+                $module
+            );
+        }
     }
 
     /**

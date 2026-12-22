@@ -196,6 +196,12 @@ final class records {
     /**
      * The rows of one table.
      *
+     * A restore deletes the rows its snapshot lacks, and a record holds its row whatever becomes of the record: refused
+     * (the site stopped offering one of its values since), or named twice. When a record's own row cannot be told (its
+     * category was renamed, or the record is refused and no row has its name any more), any row the snapshot seems to
+     * lack may be that one, so none is deleted. A record the site holds as it is has nothing to restore, even one an
+     * import would refuse.
+     *
      * @param table $handler The table.
      * @param array $list The file's records.
      * @param package|null $package The file.
@@ -212,51 +218,90 @@ final class records {
         $site = $handler->site();
         $rows = [];
         $named = [];
+        $restores = $replace && $handler->removable();
+        $handler->restoring = $replace;
+        $held = [];
+        $untold = false;
         foreach ($cleaned as $n => $clean) {
             $record = $clean['record'];
             $key = $handler->key($record);
             $shown = $handler->shown($record, $key['key']);
             $row = self::row(self::key($name, $n), $handler, $handler->label($record));
+            $names = $restores ? $handler->names($list[$n]) : null;
+            if ($names !== null) {
+                $held[$names] = true;
+            }
+            $untold = $untold || $names === null;
+            $asstored = $names !== null && isset($site[$names]) && self::as_stored($handler, $list[$n], $site[$names]);
             if ($clean['invalid'] !== '') {
                 $row['status'] = plan::INVALID;
                 $row['reason'] = $clean['invalid'];
-                $rows[$row['key']] = self::sealed($row, $shown);
-                continue;
-            }
-            if ($key['key'] === null) {
+            } else if ($key['key'] === null) {
                 $row['status'] = plan::UNMAPPABLE;
                 $row['reason'] = $key['unmappable'];
-                $rows[$row['key']] = self::sealed($row, $shown);
-                continue;
-            }
-            if (isset($named[$key['key']])) {
+            } else if (isset($named[$key['key']])) {
                 $row['status'] = plan::INVALID;
                 $row['reason'] = get_string('settingstransfer_reason_twice', 'theme_dimensions');
-                $rows[$row['key']] = self::sealed($row, $shown);
-                continue;
+            } else {
+                $named[$key['key']] = true;
+                $row['match'] = $key['key'];
+                $row = self::plan_record($row, $handler, $record, $site[$key['key']] ?? null, $package);
             }
-            $named[$key['key']] = true;
-            $row['match'] = $key['key'];
-            $rows[$row['key']] = self::sealed(
-                self::plan_record($row, $handler, $record, $site[$key['key']] ?? null, $package),
-                $shown
-            );
+            if ($asstored && $row['status'] === plan::INVALID) {
+                $row = ['status' => plan::UNCHANGED, 'reason' => '', 'notes' => []] + $row;
+            }
+            if ($shown && $names !== null && !isset($site[$names]) && $row['status'] === plan::INVALID) {
+                // Nothing will be written under that name, and its row may go by another now.
+                $untold = true;
+            }
+            $rows[$row['key']] = self::sealed($row, $shown);
         }
-        if ($replace && $handler->removable()) {
+        if ($restores) {
             foreach ($site as $key => $siterow) {
-                if (isset($named[(string) $key])) {
+                if (isset($held[(string) $key])) {
                     continue;
                 }
                 $label = $handler->label($handler->export($siterow));
                 $row = self::row(self::remove_key($name, (int) $siterow->id), $handler, $label);
                 $row['site'] = $siterow;
                 $row['remove'] = true;
-                $row['status'] = $handler->allowed($siterow, []) ? plan::REMOVES : plan::NOTALLOWED;
-                $row['title'] = $row['status'] === plan::REMOVES ? $row['title'] : '';
+                if (!$handler->allowed($siterow, [])) {
+                    $row['status'] = plan::NOTALLOWED;
+                    $row['title'] = '';
+                } else if ($untold) {
+                    $row['status'] = plan::UNMAPPABLE;
+                    $row['reason'] = get_string('settingstransfer_reason_untold', 'theme_dimensions');
+                } else {
+                    $row['status'] = plan::REMOVES;
+                }
                 $rows[$row['key']] = $row;
             }
         }
         return $rows;
+    }
+
+    /**
+     * Whether a snapshot's record is, field by field and file by file, the row this site holds.
+     *
+     * @param table $handler The table.
+     * @param array $raw The record as the file holds it.
+     * @param \stdClass $siterow The row.
+     * @return bool
+     */
+    private static function as_stored(table $handler, array $raw, \stdClass $siterow): bool {
+        $files = $raw['files'] ?? [];
+        unset($raw['files']);
+        if (json_encode($raw) !== json_encode($handler->export($siterow))) {
+            return false;
+        }
+        $now = $handler->files($siterow);
+        foreach (array_keys($handler->areas()) as $area) {
+            $signature = filesetting::signature(filesetting::describe('', $now[$area] ?? []));
+            if ($signature !== filesetting::signature($files[$area] ?? [])) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

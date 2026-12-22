@@ -197,6 +197,7 @@ these names in its card round, on the same roots and in the same light and dark 
 ## Not part of the contract
 
 `--dimensions-navbar-band` (the 3px rule under the navbar, which a Boost Union flavour sets),
+`--dimensions-hero-band` (the same colour on the heroes, written only where the band would not read there),
 `--dimensions-pill-border` and `--dimensions-pill-hover` (the navbar's focus mode pill),
 `--dimensions-ground-warm`, `--dimensions-ground-sand` and `--dimensions-ground-spark` (the sparkle
 ground of the profile layer's header and the drawer's resume card), and every

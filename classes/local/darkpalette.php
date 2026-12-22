@@ -81,4 +81,28 @@ final class darkpalette {
         }
         return "\n\$dimensions-dark-palette: " . self::ADAPTIVE . " !default;\n";
     }
+
+    /**
+     * The pre SCSS line carrying the colour Boost Union paints a coloured navbar with, which the adaptive palette keeps
+     * on a dark page.
+     *
+     * Boost Union resolves it from its settings and the flavour being compiled (its navbar tint, a flavour's, or the brand
+     * colour) and writes it in its extra SCSS, which its own dark rule then outranks; the value is read from what it wrote
+     * rather than resolved here again. Empty when it writes none: the navbar is then the brand colour, or not coloured.
+     *
+     * @param \core\output\theme_config $theme The theme config object.
+     * @return string
+     */
+    public static function navbar_tint_scss(\core\output\theme_config $theme): string {
+        global $themeboostunionappliedflavour;
+
+        $scss = \theme_boost_union\util\scss::get_scss_navbar($theme, $themeboostunionappliedflavour ?? null);
+        // Boost Union's colour rule lets a channel be blank, which does not compile as Sass.
+        $number = '\s*(?:\d[\d.]*|\.\d+)%?\s*';
+        $colour = "#(?:[0-9a-f]{3}){1,2}|[a-z]+|(?:rgb|hsl)a?\({$number}(?:,{$number}){2,3}\)";
+        if (!preg_match("/--bu-navbar-bg:\s*({$colour})\s*;/i", $scss, $matches)) {
+            return '';
+        }
+        return "\n\$dimensions-navbar-tint: {$matches[1]} !default;\n";
+    }
 }

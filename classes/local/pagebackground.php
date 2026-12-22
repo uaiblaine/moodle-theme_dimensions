@@ -68,10 +68,13 @@ class pagebackground {
      * The rule, or '' while Boost Union has no page background image.
      *
      * Mirrors theme_boost_get_extra_scss() (theme/boost/lib.php): the image from md up, covering the page. The address is
-     * the one theme_config::setting_file_url() builds, made with make_pluginfile_url() instead, which encodes every path
-     * segment (setting_file_url() prints the stored name as it is and answers a scheme-relative address), so that
-     * {@see styleurl::safe()} can stand guard over the url('...') it is printed in. Config and file settings only, never
-     * the page: the compile also runs on the command line. Whether to print it is {@see self::extra_scss()}'s question.
+     * the one theme_config::setting_file_url() builds, made with make_pluginfile_url() instead: setting_file_url() answers
+     * a scheme-relative address (//host/...), which {@see styleurl::safe()}, the guard of the url('...') it is printed in,
+     * refuses. Config and file settings only, never the page: the compile also runs on the command line. Whether to print
+     * it is {@see self::extra_scss()}'s question.
+     *
+     * Under :where(), of no specificity: core compiles this after Boost Union's extra SCSS, which carries a flavour's raw
+     * SCSS, so a plain body rule would replace the background a flavour writes there.
      *
      * @return string SCSS.
      */
@@ -93,7 +96,7 @@ class pagebackground {
             return '';
         }
 
-        return "\n@media (min-width: 768px) {\n    body {\n        background-image: url('{$url}');\n"
+        return "\n@media (min-width: 768px) {\n    :where(body) {\n        background-image: url('{$url}');\n"
             . "        background-size: cover;\n    }\n}\n";
     }
 }

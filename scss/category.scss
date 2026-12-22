@@ -147,7 +147,7 @@ body.dim-category {
         --dim-hero-radius: var(--dim-ds-radius-md, 8px);
         --dim-hero-radius-lg: var(--dim-ds-radius-lg, 12px);
         --dim-hero-chamfer: 18px;
-        --dim-hero-band: var(--dimensions-navbar-band, var(--dim-ds-accent-highlight, #4456ff));
+        --dim-hero-band: var(--dimensions-hero-band, var(--dimensions-navbar-band, var(--dim-ds-accent-highlight, #4456ff)));
         --dim-hero-page: var(--bs-body-bg, #fff);
         // The capsule of the category's navigation, whose half the band pays and the row's wrapper
         // rises by (the straddle, below): its 32px pills, the capsule's 3px padding and its 1px border.

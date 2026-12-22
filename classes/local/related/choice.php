@@ -157,7 +157,7 @@ final class choice {
      * The autocomplete's options: each linked competency, named with its framework.
      *
      * @param \stdClass[] $linked {@see linked()}'s answer.
-     * @return string[] competency id => label, plain text.
+     * @return string[] competency id => label, plain text: a form element prints an option raw, so its caller escapes it.
      */
     public static function options(array $linked): array {
         $options = [];

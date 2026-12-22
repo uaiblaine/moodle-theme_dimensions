@@ -277,8 +277,15 @@ final class menus extends table {
         };
         // An icon is one Boost Union's picker offers, a key of its icon map, or none ('' or the '0' its form stores for a
         // cleared one): get_fontawesome_icon_map() reads every stored icon back into the site's icon map as a class list.
-        $icon = static fn($value): bool => $value === '' || $value === '0'
-            || (is_string($value) && array_key_exists($value, icons::build_fa_icon_map()));
+        // The map is built once, for the first item that names an icon.
+        $map = null;
+        $icon = static function ($value) use (&$map): bool {
+            if ($value === '' || $value === '0') {
+                return true;
+            }
+            $map ??= icons::build_fa_icon_map();
+            return is_string($value) && array_key_exists($value, $map);
+        };
         return [
             'url' => $address,
             'email' => $mail,
@@ -329,9 +336,10 @@ final class menus extends table {
             return $cleaned;
         }
         $items = [];
+        $vocabulary = self::item_vocabulary();
         foreach ($raw['items'] as $item) {
             $result = is_array($item)
-                ? $this->clean_fields($item, self::item_fields(), self::item_vocabulary())
+                ? $this->clean_fields($item, self::item_fields(), $vocabulary)
                 : ['invalid' => 'items'];
             if ($result['invalid'] !== '') {
                 $cleaned['invalid'] = get_string('settingstransfer_reason_field', 'theme_dimensions', 'items');
@@ -346,10 +354,12 @@ final class menus extends table {
     /**
      * A menu of a file written before Boost Union 2026100515 in today's model; any other record as it is.
      *
-     * Mirrors theme_boost_union_upgrade_smartmenu_to_providers() (db/upgradelib.php of Boost Union): numeric location
-     * ids become provider keys and an unknown id is dropped; `type` 1 becomes the `card` presentation and anything else
-     * the list. A key this site's providers do not offer (`bottom`, `card`) is then refused as any other would be.
-     * A record that names a presentation is today's model, and is left alone.
+     * Converts as theme_boost_union_upgrade_smartmenu_to_providers() (db/upgradelib.php of Boost Union) does: location
+     * ids become provider keys, `type` 0 or null the list presentation and 1 the `card` one. A key this site's providers
+     * do not offer (`bottom`, `card`) is then refused as any other would be. The upgrade guesses at anything else (it
+     * drops an unknown id and reads an unknown type as the list); a file is not trusted that far, so whatever is not an
+     * id of the former model is handed on as it is, for the type and vocabulary checks to refuse. A record that names a
+     * presentation is today's model, and is left alone.
      *
      * @param array $raw The record as the file holds it.
      * @return array The record.
@@ -358,18 +368,31 @@ final class menus extends table {
         if (array_key_exists('presentation', $raw) || !array_key_exists('type', $raw)) {
             return $raw;
         }
-        $raw['presentation'] = (is_numeric($raw['type']) && (int) $raw['type'] === 1) ? 'card' : smartmenu::PRESENTATION_LIST;
+        $raw['presentation'] = match ($raw['type'] === null ? 0 : self::former_id($raw['type'])) {
+            0 => smartmenu::PRESENTATION_LIST,
+            1 => 'card',
+            // No presentation key is a boolean, so the record is refused, even for a type spelt as one of today's keys.
+            default => false,
+        };
         unset($raw['type']);
         if (is_array($raw['location'] ?? null)) {
-            $keys = [];
-            foreach ($raw['location'] as $location) {
-                if (is_numeric($location) && isset(self::FORMER_LOCATIONS[(int) $location])) {
-                    $keys[] = self::FORMER_LOCATIONS[(int) $location];
-                }
-            }
-            $raw['location'] = array_values(array_unique($keys));
+            // The array keeps its keys and its length, which the type check reads.
+            $raw['location'] = array_map(
+                static fn($location) => self::FORMER_LOCATIONS[self::former_id($location) ?? 0] ?? $location,
+                $raw['location']
+            );
         }
         return $raw;
+    }
+
+    /**
+     * An id of the former model as a file spells it: a whole number, or a string of digits.
+     *
+     * @param mixed $value The value.
+     * @return int|null The id, or null for anything else (a fraction, an exponent, a blank, a boolean, a list).
+     */
+    private static function former_id($value): ?int {
+        return is_int($value) || (is_string($value) && preg_match('/\A\d{1,9}\z/', $value)) ? (int) $value : null;
     }
 
     /**
@@ -478,6 +501,26 @@ final class menus extends table {
     }
 
     /**
+     * The key a record names, its values unread: a menu whose location no provider offers any more, or that has none,
+     * is still that menu. A record of the former model names it by the keys Boost Union's upgrade gave its locations, the
+     * unknown ids dropped as there.
+     *
+     * @param array $raw The record as the file holds it.
+     * @return string|null The key.
+     */
+    public function names(array $raw): ?string {
+        $location = self::from_former_model($raw)['location'] ?? [];
+        if (!is_string($raw['title'] ?? '') || !is_array($location)) {
+            return null;
+        }
+        $location = self::ids($location);
+        if (!array_key_exists('presentation', $raw) && array_key_exists('type', $raw)) {
+            $location = array_values(array_intersect($location, self::FORMER_LOCATIONS));
+        }
+        return self::key_of((string) ($raw['title'] ?? ''), $location);
+    }
+
+    /**
      * The label: the title.
      *
      * @param array $record The record.
@@ -500,7 +543,7 @@ final class menus extends table {
         $closed = $this->resolve_fields($record, $this->fields(), $data, $notes);
         $data = self::filled($data, $this->defaults());
         $data['description'] = (string) $data['description'];
-        $refused = self::unsupported($data);
+        $refused = trim((string) $data['title']) === '' ? 'title' : self::unsupported($data);
         if ($refused !== null) {
             $reason = get_string('settingstransfer_reason_field', 'theme_dimensions', $refused);
             return ['data' => $data, 'notes' => $notes, 'invalid' => $reason];
@@ -524,6 +567,14 @@ final class menus extends table {
                         $itemdata[$field] = null;
                     }
                 }
+                $missing = $this->missing($itemdata);
+                if ($missing !== null) {
+                    $reason = get_string('settingstransfer_reason_itemrequired', 'theme_dimensions', (object) [
+                        'item' => (string) ($itemdata['title'] ?? '') === '' ? $n + 1 : $itemdata['title'],
+                        'field' => $missing,
+                    ]);
+                    return ['data' => $data, 'notes' => $notes, 'invalid' => $reason];
+                }
                 if ($closed) {
                     $itemdata['visible'] = 0;
                     $itemnotes[] = get_string('settingstransfer_note_itemhidden', 'theme_dimensions');
@@ -538,6 +589,34 @@ final class menus extends table {
             }
         }
         return ['data' => $data, 'notes' => $notes, 'invalid' => ''];
+    }
+
+    /**
+     * The field Boost Union's item form requires for the item's type and the item lacks, or null.
+     *
+     * Mirrors the required fields of smartmenu_item_edit_form::validation() of Boost Union: a title for everything but a
+     * divider, an address for a static item, a recipient for a mail item. Boost Union hands them as they are stored to
+     * functions that take a string, so one stored null ends every page that draws the menu in a TypeError. A blank one draws,
+     * so a restore puts back an item the site held with one. What the fields may hold is {@see self::item_vocabulary()}'s.
+     *
+     * @param array $item The item's stored shape.
+     * @return string|null The field missing.
+     */
+    private function missing(array $item): ?string {
+        $type = (int) $item['type'];
+        $lacks = fn(string $field): bool => $this->restoring ? !isset($item[$field]) : empty($item[$field]);
+        if ($type !== smartmenu_item::TYPEDIVIDER && $lacks('title')) {
+            return 'title';
+        }
+        $static = [smartmenu_item::TYPESTATIC, smartmenu_item::TYPESTATICWITHPLACEHOLDERS];
+        if (in_array($type, $static, true) && $lacks('url')) {
+            return 'url';
+        }
+        $mail = [smartmenu_item::TYPEMAILTO, smartmenu_item::TYPEMAILTOWITHPLACEHOLDERS];
+        if (in_array($type, $mail, true) && $lacks('email')) {
+            return 'email';
+        }
+        return null;
     }
 
     /**

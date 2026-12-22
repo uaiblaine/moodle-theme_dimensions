@@ -107,6 +107,25 @@ final class plaintext_test extends \advanced_testcase {
     }
 
     /**
+     * A name core escaped itself reads the same in both states of the setting, its markup out with it off.
+     *
+     * @return void
+     */
+    public function test_from_escaped(): void {
+        $this->resetAfterTest();
+        $context = \core\context\system::instance();
+        foreach ([1, 0] as $striptags) {
+            set_config('formatstringstriptags', $striptags);
+            \core\di::reset_container();
+            foreach (['R&D' => 'R&D', 'O\'Brien "A"' => 'O\'Brien "A"', '<b>Class</b> A' => 'Class A'] as $stored => $expected) {
+                $escaped = format_string($stored, true, ['context' => $context]);
+                $this->assertSame($expected, plaintext::from_escaped($escaped), $stored . ' with ' . $striptags);
+            }
+            $this->assertSame('it\'s', plaintext::from_escaped('it&apos;s'), 'An entity HTML 4.01 lacks.');
+        }
+    }
+
+    /**
      * An empty or missing name is an empty string.
      *
      * @return void

@@ -141,16 +141,11 @@ class get_guide_room extends external_api {
      */
     private static function contacts(\stdClass $course): array {
         $contacts = [];
-        $striptags = \core\di::get(\core\formatting::class)->get_striptags();
         foreach ((new \core_course_list_element($course))->get_course_contacts() as $contact) {
-            $rolename = (string) $contact['rolename'];
             $contacts[] = [
                 'fullname' => (string) $contact['username'],
-                /* Core's role name is format_string()'s escaped spelling: React escapes it again, so it travels decoded.
-                   With formatstringstriptags off that spelling is HTML, and plaintext takes its tags out too. */
-                'rolename' => $striptags
-                    ? html_entity_decode($rolename, ENT_QUOTES | ENT_HTML5, 'UTF-8')
-                    : plaintext::from_formatted($rolename),
+                // Core's role name is format_string()'s escaped spelling: React escapes it again, so it travels decoded.
+                'rolename' => plaintext::from_escaped((string) $contact['rolename']),
             ];
         }
         return $contacts;

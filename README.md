@@ -693,7 +693,7 @@ before anybody asks.
   file check per flavour.
 - **Which flavours:** a flavour applied to at least one category or cohort, or offered as a look. A flavour that applies
   to nothing is not compiled.
-- **One process per flavour.** Boost Union cannot compile two flavours in one PHP process, so each sheet is compiled by a
+- **One process per flavour.** A compile is too heavy for the cron process itself, so each sheet is compiled by a
   child process, one at a time: about 8 to 11 seconds of CPU and 150 MB of memory each, on the machine that runs cron.
   The child is started with cron's own PHP binary, or with *Path to PHP CLI* (`pathtophp`). With neither, or with
   `proc_open()` disabled, flavours are compiled on first request, as Boost Union does without this theme.

@@ -210,6 +210,9 @@ final class navbaredge_test extends \advanced_testcase {
         foreach ($expected as $style => [$height, $always, $shadow]) {
             $resolved = $this->resolve('#070093', "\n\$dimensions-navbar-edge: {$style} !default;\n");
             $this->assertSame([$height, $always, $shadow], [$resolved['height'], $resolved['always'], $resolved['shadow']], $style);
+            // A flavour's raw initial SCSS may write the name as a string.
+            $quoted = $this->resolve('#070093', "\n\$dimensions-navbar-edge: \"{$style}\";\n");
+            $this->assertSame([$height, $always, $shadow], [$quoted['height'], $quoted['always'], $quoted['shadow']], $style);
         }
     }
 
@@ -263,8 +266,11 @@ final class navbaredge_test extends \advanced_testcase {
         require_once($CFG->dirroot . '/theme/dimensions/lib.php');
         $this->resetAfterTest();
 
+        $this->assertSame(navbaredge::GROUND_PRIMARY, navbaredge::ground(), 'The theme paints the untouched navbar.');
+        set_config('navbarcolor', THEME_BOOST_UNION_SETTING_NAVBARCOLOR_LIGHT, 'theme_boost_union');
+        $this->assertSame(navbaredge::GROUND_PRIMARY, navbaredge::ground(), 'And the light one, which is the default.');
         set_config('navbarcolor', THEME_BOOST_UNION_SETTING_NAVBARCOLOR_DARK, 'theme_boost_union');
-        $this->assertSame(navbaredge::GROUND_PRIMARY, navbaredge::ground(), 'The theme paints the navbar.');
+        $this->assertSame(navbaredge::GROUND_DARK, navbaredge::ground(), 'A dark navbar an administrator chose stands.');
 
         set_config('navbarstyle', THEME_DIMENSIONS_SETTING_NAVBARSTYLE_INHERIT, navbaredge::COMPONENT);
         $grounds = [
@@ -276,6 +282,101 @@ final class navbaredge_test extends \advanced_testcase {
         foreach ($grounds as $navbarcolor => $ground) {
             set_config('navbarcolor', $navbarcolor, 'theme_boost_union');
             $this->assertSame($ground, navbaredge::ground(), $navbarcolor);
+        }
+    }
+
+    /**
+     * What the stylesheet writes for a dark page and for the heroes, compiled for a brand and a navbar.
+     *
+     * @param string $primary The brand colour.
+     * @param string $before The pre SCSS lines.
+     * @param string $page The dark page's surface.
+     * @param string $palette The dark palette.
+     * @return array 'band' => hex, 'dark' => hex or null, 'hero' => hex or null.
+     */
+    private function modes(string $primary, string $before, string $page = '#1d2125', string $palette = 'core'): array {
+        global $CFG;
+
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/post.scss');
+        $start = strpos($source, '$dimensions-navbar-edge: band !default;');
+        $edge = substr($source, $start, strpos($source, "\n:root {", $start) - $start);
+        $start = strpos($source, '$dimensions-navbar-band-dark: $dimensions-navbar-band;');
+        $this->assertNotFalse($start, 'The dark half starts where the band is copied.');
+        $rules = substr($source, $start, strpos($source, '/* The dark page', $start) - $start);
+        $code = '@import "functions"; @import "variables"; $dim-ds-blue-600: #070093; $primary: ' . $primary
+            . "; \$dark-surface-page: {$page}; \$dimensions-dark-palette: {$palette};" . $before . $edge . $rules
+            . '.probe { b: #{$dimensions-navbar-band}; }';
+        $compiler = new \core_scss();
+        $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss']);
+        $css = $compiler->compileString($code)->getCss();
+        $read = fn(string $pattern): ?string => preg_match($pattern, $css, $matches) ? $this->six($matches[1]) : null;
+        return [
+            'band' => $read('~\bb:\s*(#[0-9a-f]{3,6});~i'),
+            'dark' => $read('~:root:where\(\[data-bs-theme="?dark"?\]\) \{\s*--dimensions-navbar-band:\s*(#[0-9a-f]{3,6});~i'),
+            'hero' => $read('~--dimensions-hero-band:\s*(#[0-9a-f]{3,6});~i'),
+        ];
+    }
+
+    /**
+     * On a dark page the band stands out from the navbar's own surface, and on the heroes' navy in both modes, whatever
+     * the navbar and the brand; the default site writes neither, since its band already does.
+     *
+     * @return void
+     */
+    public function test_the_band_reads_on_a_dark_page_and_on_the_heroes(): void {
+        $navbars = [
+            'brand' => '',
+            'light' => "\n\$dimensions-navbar-edge-ground: light !default;\n"
+                . "\$dimensions-navbar-edge-keeps-brand: false !default;\n",
+            'dark' => "\n\$dimensions-navbar-edge-ground: dark !default;\n\$dimensions-navbar-edge-keeps-brand: false !default;\n",
+        ];
+        foreach (self::brand_colours() as [$primary]) {
+            foreach ($navbars as $name => $before) {
+                foreach (['core' => '#1d2125', 'adaptive' => '#232425'] as $palette => $page) {
+                    $modes = $this->modes($primary, $before, $page, $palette);
+                    $case = "{$primary} {$name} {$palette}";
+                    $dark = $modes['dark'] ?? $modes['band'];
+                    $ground = $palette === 'adaptive' && $name === 'brand' ? $primary : $page;
+                    $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($dark, $ground), $case . ', dark page');
+                    foreach ([$modes['band'], $dark] as $band) {
+                        $drawn = $modes['hero'] ?? $band;
+                        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($drawn, '#070093'), $case . ', hero');
+                    }
+                }
+            }
+        }
+
+        $this->assertNotNull($this->modes('#070093', $navbars['light'])['dark'], 'Control: navy on a light navbar turns.');
+        $default = $this->modes('#0f6cbf', '');
+        $this->assertNull($default['dark'], 'The default site writes no dark band.');
+        $this->assertNull($default['hero'], 'Nor a hero band.');
+        $chosen = $this->modes('#070093', $navbars['light'] . "\n\$dimensions-navbar-edge-color: #0a0a40 !default;\n");
+        $this->assertNull($chosen['dark'], 'An administrator\'s colour is the band in both modes.');
+        $this->assertNotNull($chosen['hero'], 'And the heroes still read.');
+    }
+
+    /**
+     * The setting refuses a colour the stylesheet would not read, and keeps an empty one.
+     *
+     * @return void
+     */
+    public function test_the_colour_settings_refuse_what_the_stylesheet_cannot_read(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $settings = admin_get_root(true, true)->locate('theme_dimensions')->settings;
+        foreach ([navbaredge::SETTING_COLOUR, readingbar::SETTING_COLOUR] as $name) {
+            $setting = $settings->{'theme_dimensions' . $name} ?? $settings->{$name};
+            foreach (['red', 'rgb(1, 2, 3)', '#abcd', "#abc;}"] as $refused) {
+                $this->assertNotSame('', $setting->write_setting($refused), $refused);
+                $this->assertSame('', (string) get_config('theme_dimensions', $name), $refused);
+            }
+            foreach (['#1D4F91' => '#1D4F91', 'abc' => '#abc', '' => ''] as $typed => $stored) {
+                $this->assertSame('', $setting->write_setting($typed), 'Control: ' . $typed);
+                $this->assertSame($stored, get_config('theme_dimensions', $name));
+            }
         }
     }
 
@@ -302,6 +403,12 @@ final class navbaredge_test extends \advanced_testcase {
         $this->assertStringContainsString('$dimensions-navbar-edge: shadowsoft !default;', $pre);
         $this->assertStringContainsString('$dimensions-navbar-edge-color: #1d4f91 !default;', $pre);
         $this->assertStringContainsString('$dimensions-navbar-edge-ground: light !default;', $pre);
+        $this->assertStringContainsString('$dimensions-navbar-edge-keeps-brand: false !default;', $pre);
+
+        set_config('navbarcolor', 'coloreddark', 'theme_boost_union');
+        $this->assertStringNotContainsString('keeps-brand', navbaredge::scss(), 'The adaptive palette keeps this one.');
+        set_config('navbarcolor', 'coloredlight', 'theme_boost_union');
+        $this->assertStringContainsString('keeps-brand: false', navbaredge::scss(), 'But not the one with dark text.');
     }
 
     /**

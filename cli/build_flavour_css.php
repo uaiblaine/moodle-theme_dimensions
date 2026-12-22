@@ -18,8 +18,8 @@
  * Theme Dimensions - Compile Boost Union flavour stylesheets ahead of their first visitor.
  *
  * With --flavourid, builds ONE sheet in this process and exits with the builder's answer (0 built, 2 skipped,
- * 3 present, 4 busy, 5 stale; 1 on a failure). That is the child the planner runs, one per flavour, because Boost
- * Union cannot compile two flavours in one process. With --all, runs the planner: every missing sheet, each in a
+ * 3 present, 4 busy, 5 stale, 6 restored; 1 on a failure). That is the child the planner runs, one per flavour
+ * ({@see \theme_dimensions\local\flavourcss\planner}). With --all, runs the planner: every missing sheet, each in a
  * child of its own; a deploy step runs it after upgrade.php and purge_caches.php.
  *
  * @package    theme_dimensions

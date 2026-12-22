@@ -131,7 +131,7 @@ final class navbaredge {
      */
     public static function colour(): ?string {
         $stored = trim((string) get_config(self::COMPONENT, self::SETTING_COLOUR));
-        if (!preg_match('/^#?(?:[0-9a-f]{3}){1,2}$/i', $stored)) {
+        if (!preg_match('/\A#?(?:[0-9a-f]{3}){1,2}\z/i', $stored)) {
             return null;
         }
 
@@ -141,8 +141,9 @@ final class navbaredge {
     /**
      * The navbar's ground, which the derived band must stand out from.
      *
-     * The theme's own navbar is the brand colour. Handed back to Boost Union, the navbar is what its navbarcolor setting
-     * says: the body's background, Bootstrap's dark, or the brand colour for its two coloured choices. A flavour's
+     * What {@see \theme_dimensions\output\core_renderer::apply_navbar_style()} leaves on the page: Boost Union's navbarcolor
+     * setting when it chose the dark or a coloured navbar, whoever paints the rest; its light default is the brand colour
+     * under this theme's own navbar and the body's background once the navbar is handed back. A flavour's
      * look_navbarcolor is not seen here (the callback reads configuration only, never the page), so a flavour that
      * changes the navbar's colour chooses the band's colour as well.
      *
@@ -152,11 +153,6 @@ final class navbaredge {
         global $CFG;
 
         require_once($CFG->dirroot . '/theme/dimensions/lib.php');
-        $style = get_config(self::COMPONENT, 'navbarstyle');
-        if ((string) $style !== (string) THEME_DIMENSIONS_SETTING_NAVBARSTYLE_INHERIT) {
-            return self::GROUND_PRIMARY;
-        }
-
         require_once($CFG->dirroot . '/theme/boost_union/lib.php');
         $navbarcolor = get_config('theme_boost_union', 'navbarcolor');
         if ($navbarcolor === THEME_BOOST_UNION_SETTING_NAVBARCOLOR_DARK) {
@@ -169,7 +165,21 @@ final class navbaredge {
             return self::GROUND_PRIMARY;
         }
 
-        return self::GROUND_LIGHT;
+        $style = (string) get_config(self::COMPONENT, 'navbarstyle');
+        return $style === (string) THEME_DIMENSIONS_SETTING_NAVBARSTYLE_INHERIT ? self::GROUND_LIGHT : self::GROUND_PRIMARY;
+    }
+
+    /**
+     * Whether the adaptive dark palette keeps the navbar in the brand colour on a dark page.
+     *
+     * Its rule names the brand navbar with light text (scss/adaptivepalette.scss); every other navbar is the page's own
+     * surface there, Boost Union's coloured one with dark text among them.
+     *
+     * @return bool
+     */
+    private static function keeps_brand_when_dark(): bool {
+        return self::ground() === self::GROUND_PRIMARY
+            && get_config('theme_boost_union', 'navbarcolor') !== THEME_BOOST_UNION_SETTING_NAVBARCOLOR_COLOREDLIGHT;
     }
 
     /**
@@ -193,6 +203,9 @@ final class navbaredge {
         $ground = self::ground();
         if ($ground !== self::GROUND_PRIMARY) {
             $scss .= "\n\$dimensions-navbar-edge-ground: {$ground} !default;\n";
+        }
+        if (!self::keeps_brand_when_dark()) {
+            $scss .= "\n\$dimensions-navbar-edge-keeps-brand: false !default;\n";
         }
         return $scss;
     }
