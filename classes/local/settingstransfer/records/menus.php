@@ -28,6 +28,7 @@ use theme_boost_union\smartmenu\provider_registry;
 use theme_boost_union\smartmenu\smartmenu;
 use theme_boost_union\smartmenu\smartmenu_item;
 use theme_boost_union\util\icons;
+use theme_dimensions\local\addressscheme;
 use theme_dimensions\local\settingstransfer\package;
 
 /**
@@ -243,11 +244,12 @@ final class menus extends table {
      */
     private static function item_vocabulary(): array {
         $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
-        // An address is an allowlist: a relative one (placeholders included) or one of the schemes below. \core\url()
-        // in Boost Union's navigation code throws on an address parse_url() cannot read, which would break every page
-        // that draws the navigation, and it prints the path as given, which the more menu's template puts in an href
-        // with a triple stash between double quotes ({@see attribute_safe()}). A blank at either end is refused too,
-        // since a browser strips it before it reads the scheme; a blank inside stays in the attribute and names none.
+        // An address is an allowlist: a relative one (placeholders included) or one of the schemes below
+        // ({@see addressscheme::allowed()}). \core\url() in Boost Union's navigation code throws on an address it cannot
+        // read, which would break every page that draws the navigation, so the address is given to it here first. It prints
+        // the path as given, which the more menu's template puts in an href with a triple stash between double quotes
+        // ({@see attribute_safe()}). A blank at either end is refused too, since a browser strips it before it reads the
+        // scheme; a blank inside stays in the attribute and names none.
         $address = static function ($value): bool {
             if (!is_string($value)) {
                 return false;
@@ -258,9 +260,15 @@ final class menus extends table {
             if (trim($value, ' ') !== $value || !self::attribute_safe($value)) {
                 return false;
             }
-            $parts = parse_url($value);
-            return $parts !== false
-                && (!isset($parts['scheme']) || in_array(strtolower($parts['scheme']), self::SCHEMES, true));
+            if (!addressscheme::allowed($value, self::SCHEMES)) {
+                return false;
+            }
+            try {
+                new \core\url($value);
+            } catch (\core\exception\moodle_exception $e) {
+                return false;
+            }
+            return true;
         };
         // A mail item's addresses as Boost Union's form checks them (each one by validate_email()), and attribute-safe:
         // build_mailto_href() prints the "to" list into the same href unencoded, and validate_email() takes a quoted

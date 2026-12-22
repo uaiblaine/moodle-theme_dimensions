@@ -1,2 +1,2 @@
-# A menu item address may be one parse_url() cannot read.
-s/return \$parts !== false\n/return true\n/;
+# A menu item address may be one Boost Union's navigation cannot build.
+s/new \\core\\url\(\$value\);/\$value;/;

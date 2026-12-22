@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The settings transfer checks a smart menu item's address more strictly** (2026100718; tier 3: the settings transfer;
+  no table change):
+  - Security: the import took some addresses outside its allowlist of schemes (`http`, `https`, `mailto`, `tel`). They are
+    refused. A relative address with a colon before any `?` or `#` must now start with a slash; other relative addresses
+    and placeholders are imported as before.
+  - An address Boost Union's navigation cannot build, which would have ended every page drawing the menu, is refused.
+  - The landing page's video address is `http`, `https` or an address of this site.
 - **Audit R15: a restore knows its rows, and three small hardenings** (2026100717; no table change):
   - Restoring a previous state told its flavours, smart menus and category branding by their names, and offered, ticked,
     to delete what the state seemed to lack. A flavour given a title since, a menu given a location, or a record refused

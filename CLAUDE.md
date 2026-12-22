@@ -253,6 +253,7 @@ classes/local/flavourchoice.php  The look a person chose among the offered Boost
                                Boost Union's flavours session cache from classes/local/hook/output/before_http_headers.php.
 classes/local/lookcohorts.php  One cohort per offered look, holding the people who chose it, for Boost Union's smart menu
                                rules; its reconcile and emptying tasks in classes/task/, its deletion observer in db/events.php.
+classes/local/addressscheme.php  The one rule on an address's scheme, for an allowlist; pure, stricter than parse_url().
 classes/local/darklogo.php     The logo variants for dark surfaces: the address (the extra SCSS callback's), the logo in
                                force (Boost Union's flavour lookup, renderer only), the body classes, the two file areas.
 classes/local/profileaccess.php   Who may reach another user's profile. Only ever PREVENTs.
