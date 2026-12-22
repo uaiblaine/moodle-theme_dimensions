@@ -1112,6 +1112,18 @@ $string['coursenotice_unlistedcategoryanon'] = 'Uma categoria acima deste curso 
 $string['coursenotice_unlistedcategorytext'] = 'A categoria “{$a}” não está listada. Quem não tem login nunca vê um curso dentro dela, qualquer que seja a configuração do próprio curso, e as listagens de cursos só mostram o curso aos membros das coortes da categoria, a quem tem papel na categoria, à equipe e a quem está inscrito ou se candidatou a este curso.';
 $string['coursenotice_unlistedlead'] = 'Não listado:';
 $string['coursenotice_unlistedtext'] = 'só a equipe e quem está inscrito no curso, tem uma candidatura aguardando decisão ou pode se inscrever agora ficam sabendo que ele existe. Qualquer outra pessoa que abrir o endereço da página de apresentação, com login ou sem, é informada de que ela não está disponível.';
+$string['darkcontrolcolor'] = 'Cor dos controles no modo escuro';
+$string['darkcontrolcolor_desc'] = 'A cor que preenche os controles em uma página escura. Uma cor hexadecimal como #03a51a.
+
+* Preenche caixas de seleção marcadas, opções escolhidas, interruptores ligados, barras de progresso e controles deslizantes.
+* Uma cor escura demais para a página é clareada até ficar legível com o contraste de 3:1 que o WCAG pede de um controle; qualquer outra é usada como está.
+* Botões, links e o modo claro mantêm as suas cores.
+
+**Exemplo**: com a marca verde-escura #024600, os controles aparecem em um verde pálido no modo escuro. #03a51a os deixa em um verde vivo.
+
+Vazia, a cor é derivada da cor da marca. Um flavour do Boost Union com cor da marca própria sempre a deriva dessa cor.
+
+<div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['darkpalette'] = 'Paleta escura';
 $string['darkpalette_adaptive'] = 'Adaptativa';
 $string['darkpalette_core'] = 'Padrão do Moodle';

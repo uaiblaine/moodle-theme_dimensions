@@ -39,6 +39,9 @@ final class darkpalette {
     /** @var string The setting's name under theme_dimensions. */
     public const SETTING = 'darkpalette';
 
+    /** @var string The controls' own colour on a dark page, a {@see hexcolour_setting} that ships empty. */
+    public const SETTING_CONTROL = 'darkcontrolcolor';
+
     /** @var string Core's dark greys, and inks tinted towards white by core's dark-readable(). */
     public const CORE = 'core';
 
@@ -80,6 +83,49 @@ final class darkpalette {
             return '';
         }
         return "\n\$dimensions-dark-palette: " . self::ADAPTIVE . " !default;\n";
+    }
+
+    /**
+     * The colour chosen for the filled controls of a dark page, or null for the one derived from the brand colour.
+     *
+     * Only a hexadecimal colour is handed on, with its hash, as readingbar::context_colour() does and for the same reason:
+     * the value is written into the SCSS before it is compiled, so a value no validation saw is read as unset.
+     *
+     * @return string|null A lowercase colour such as #03a51a.
+     */
+    public static function control_colour(): ?string {
+        $stored = trim((string) get_config('theme_dimensions', self::SETTING_CONTROL));
+        if (!preg_match('/\A#?(?:[0-9a-f]{3}){1,2}\z/i', $stored)) {
+            return null;
+        }
+        return '#' . strtolower(ltrim($stored, '#'));
+    }
+
+    /**
+     * The pre SCSS line carrying that colour, written before scss/adaptivedark.scss's own default.
+     *
+     * Empty when none was chosen, and for a flavour with a brand colour of its own: the choice belongs to the site's brand,
+     * so such a flavour derives its controls from its own. A flavour's raw initial SCSS may set the variable instead.
+     *
+     * @return string
+     */
+    public static function control_scss(): string {
+        global $themeboostunionappliedflavour;
+
+        $colour = self::control_colour();
+        if ($colour === null) {
+            return '';
+        }
+        if (!empty($themeboostunionappliedflavour)) {
+            $brand = \theme_boost_union\flavours\flavours::get_flavour_config_item_for_flavourid(
+                (string) $themeboostunionappliedflavour,
+                'look_brandcolor'
+            );
+            if (!empty($brand)) {
+                return '';
+            }
+        }
+        return "\n\$dimensions-dark-control: {$colour} !default;\n";
     }
 
     /**

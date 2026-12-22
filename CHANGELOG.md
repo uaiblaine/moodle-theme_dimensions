@@ -5,6 +5,16 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Tables and native controls on a dark page** (2026100715; no table change):
+  - Adaptive palette: a table's lines read 2:1 instead of 1.3:1, and a report's header stands apart from its rows, as they
+    do under Moodle's own dark palette. Text keeps the adaptive palette's higher contrast.
+  - Both dark palettes: a ticked box, a chosen option, a switch that is on, a progress bar and a range slider were filled
+    with the raw brand colour, which a dark brand sinks into the page (1.4:1 for a dark green). The fill is lifted until it
+    reads 3:1, with a mark that reads on it. A focused button's ring no longer turns black.
+  - New setting *Control colour in dark mode* (`theme_dimensions/darkcontrolcolor`, *Identity* tab, empty by default): the
+    colour of those controls, for a brand whose derived tone is too pale. It is lightened when the page needs it, and a
+    Boost Union flavour with its own brand colour keeps deriving from that one.
+  - Both dark palettes: a table's coloured rows (`table-success` and the like) had black text on the dark page.
 - **Audit R14: a stored script, a restore that deleted, and the adaptive palette's contrast** (2026100714; tier 3: the
   settings transfer; no table change). Security and data:
   - The course form's "Competencies for related courses" printed a competency's name and idnumber as HTML, so a script

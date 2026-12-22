@@ -289,6 +289,7 @@ final class adaptivedark_scss_test extends \advanced_testcase {
         $pairs = [
             '$dark-surface-page: dim-adaptive-ground(#f8f9fa)' => '$dim-ds-gray-050: #f8f9fa;',
             '$dark-surface-raised: dim-adaptive-ground(#fff, -.7%)' => '$dim-ds-white: #fff;',
+            '$dark-surface-recessed: dim-adaptive-ground(#e9ecef)' => '$dim-ds-gray-200: #e9ecef;',
             '$body-secondary-bg-dark: dim-adaptive-ground(#e9ecef)' => '$dim-ds-gray-200: #e9ecef;',
             '$border-color-dark: dim-adaptive-ground(#dee2e6)' => '$dim-ds-gray-300: #dee2e6;',
         ];

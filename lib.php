@@ -49,6 +49,9 @@ function theme_dimensions_get_main_scss_content($theme) {
     // Then the adaptive dark palette's re-pointing of post.scss's dark tokens, which is empty under core's palette.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/adaptivepalette.scss');
 
+    // And what core and Bootstrap leave unreadable on a dark page, under either palette.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/darkrepairs.scss');
+
     // Then the enrolment landing page styles, which consume the tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/landing.scss');
 
@@ -159,6 +162,7 @@ function theme_dimensions_get_pre_scss($theme) {
 
     // The dark palette, before the file that defaults it (local\darkpalette).
     $scss .= \theme_dimensions\local\darkpalette::scss();
+    $scss .= \theme_dimensions\local\darkpalette::control_scss();
     $scss .= \theme_dimensions\local\darkpalette::navbar_tint_scss($theme);
 
     // And add this theme's pre SCSS file to the stack.

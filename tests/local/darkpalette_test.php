@@ -117,4 +117,72 @@ final class darkpalette_test extends \advanced_testcase {
         set_config('brandcolor', '', 'theme_boost_union');
         $this->assertSame('', darkpalette::navbar_tint_scss($theme), 'No tint and no brand colour.');
     }
+
+    /**
+     * The controls' own colour reaches the stylesheet only as a hexadecimal colour; anything else reads as unset.
+     */
+    public function test_only_a_hexadecimal_control_colour_is_read(): void {
+        $this->resetAfterTest();
+
+        $this->assertNull(darkpalette::control_colour(), 'Unset.');
+        $this->assertSame('', darkpalette::control_scss(), 'Unset.');
+        foreach (['#03A51A' => '#03a51a', '03a51a' => '#03a51a', '#abc' => '#abc', ' #abc ' => '#abc'] as $stored => $read) {
+            set_config(darkpalette::SETTING_CONTROL, $stored, 'theme_dimensions');
+            $this->assertSame("\n\$dimensions-dark-control: {$read} !default;\n", darkpalette::control_scss(), $stored);
+        }
+        foreach (['', 'red', 'rgb(1, 2, 3)', '#abcd', '#12345g', '#fff;} body {display:none', '#abc #def'] as $stored) {
+            set_config(darkpalette::SETTING_CONTROL, $stored, 'theme_dimensions');
+            $this->assertNull(darkpalette::control_colour(), $stored);
+            $this->assertSame('', darkpalette::control_scss(), $stored);
+        }
+    }
+
+    /**
+     * The settings page refuses a colour the stylesheet would not read, and keeps the one it had.
+     */
+    public function test_the_control_colour_is_refused_at_the_save(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $settings = admin_get_root(true, true)->locate('theme_dimensions')->settings;
+        $setting = $settings->{'theme_dimensions' . darkpalette::SETTING_CONTROL};
+        $this->assertInstanceOf(hexcolour_setting::class, $setting);
+        $this->assertSame('', $setting->write_setting('#03a51a'));
+        $this->assertNotSame('', $setting->write_setting('red'));
+        $this->assertSame('#03a51a', get_config('theme_dimensions', darkpalette::SETTING_CONTROL));
+        $this->assertSame('', $setting->write_setting(''));
+        $this->assertNull(darkpalette::control_colour());
+    }
+
+    /**
+     * The choice is written before the file that defaults it, and a flavour with a brand colour of its own derives its
+     * controls from that one; a flavour without one keeps the site's choice.
+     */
+    public function test_a_flavours_own_brand_outranks_the_control_colour(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        require_once($CFG->dirroot . '/theme/dimensions/lib.php');
+        $theme = \core\output\theme_config::load('dimensions');
+        $line = "\n\$dimensions-dark-control: #03a51a !default;\n";
+        $file = (string) file_get_contents($CFG->dirroot . '/theme/dimensions/scss/adaptivedark.scss');
+
+        set_config(darkpalette::SETTING_CONTROL, '#03a51a', 'theme_dimensions');
+        $scss = theme_dimensions_get_pre_scss($theme);
+        $this->assertNotFalse(strpos($scss, $line));
+        $this->assertLessThan(strpos($scss, $file), strpos($scss, $line));
+
+        $flavour = static fn(string $title, ?string $brand): int => $DB->insert_record('theme_boost_union_flavours', (object) [
+            'title' => $title, 'sort' => 1, 'look_brandcolor' => $brand, 'timecreated' => 1, 'timemodified' => 1,
+        ]);
+        try {
+            $GLOBALS['themeboostunionappliedflavour'] = $flavour('Plain', null);
+            $this->assertSame($line, darkpalette::control_scss(), 'No brand colour of its own.');
+            $GLOBALS['themeboostunionappliedflavour'] = $flavour('Branded', '#654321');
+            $this->assertSame('', darkpalette::control_scss(), 'A brand colour of its own.');
+        } finally {
+            unset($GLOBALS['themeboostunionappliedflavour']);
+        }
+    }
 }

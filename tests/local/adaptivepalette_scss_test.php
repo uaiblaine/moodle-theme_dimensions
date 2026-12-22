@@ -27,6 +27,7 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * The colours scss/adaptivepalette.scss derives, compiled for brand colours across the range, read on every surface the
@@ -65,25 +66,31 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
      *
      * @param string $brand The brand colour.
      * @param string $before Sass written before the palette's files.
+     * @param string $palette The dark palette, adaptive or core.
      * @return string The CSS.
      */
-    private function compile(string $brand, string $before = ''): string {
+    private function compile(string $brand, string $before = '', string $palette = 'adaptive'): string {
         global $CFG;
 
         $scss = dirname(__DIR__, 2) . '/scss/';
         $post = (string) file_get_contents($scss . 'post.scss');
         preg_match_all('/^\$dim-ds-[a-z]+(?:-\d+)?: #[0-9a-f]{3,6};$/m', $post, $primitives);
+        $this->assertSame(1, preg_match('/^ +--dimensions-card-fill: #\{.*;$/m', $post, $card), "The dark card's progress.");
         $compiler = new \core_scss();
         $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss', $CFG->dirroot . '/theme/boost/scss']);
         return $compiler->compileString(
-            '$prefix: bs-; $focus-ring-opacity: .75; $primary: ' . $brand . '; $dimensions-dark-palette: adaptive;' . $before
+            '$prefix: bs-; $focus-ring-opacity: .75; $primary: ' . $brand . ';'
+            . '$dimensions-dark-palette: ' . $palette . ';' . $before
             . file_get_contents($scss . 'adaptivedark.scss')
             . '@import "functions"; @import "variables"; @import "variables-dark"; @import "maps"; @import "mixins";'
             . '@import "moodle/colour-mode"; $activity-icon-colors: (); @mixin recolor-icon($color, $opacity) {}'
             . implode("\n", $primitives[0])
             . file_get_contents($scss . 'adaptivepalette.scss')
+            . file_get_contents($scss . 'darkrepairs.scss')
+            . '.post-card { ' . $card[0] . ' }'
             . '.surfaces { --page: #{$dark-surface-page}; --white: #{$dark-surface-raised}; '
-            . '--secondary: #{$body-secondary-bg-dark}; --card: #{$dimensions-dark-card}; }'
+            . '--recessed: #{$dark-surface-recessed}; --secondary: #{$body-secondary-bg-dark}; '
+            . ($palette === 'adaptive' ? '--card: #{$dimensions-dark-card}; ' : '') . '}'
         )->getCss();
     }
 
@@ -115,6 +122,8 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
      * @return float[]
      */
     private function drawn(string $colour, array $ground = [0, 0, 0]): array {
+        // Sass prints these two by name when a function returns them.
+        $colour = ['white' => '#fff', 'black' => '#000'][$colour] ?? $colour;
         if (preg_match('/^rgba?\(([^)]+)\)$/', $colour, $matches)) {
             $parts = array_map('floatval', explode(',', $matches[1]));
             $alpha = $parts[3] ?? 1.0;
@@ -240,5 +249,152 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         $tinted = $this->compile('#0f6cbf', '$dimensions-navbar-tint: #123456;');
         $this->assertStringContainsString('--bu-navbar-bg: #123456;', $tinted);
         $this->assertStringContainsString('--bu-navbar-bg: rgba(var(--bs-primary-rgb), 1);', $this->compile('#0f6cbf'), 'Control.');
+    }
+
+    /**
+     * A table's lines read 2:1 on the page and its header stands apart from the rows, at least as core's dark palette has
+     * them (1.98 and 1.19), whatever ground the table is on.
+     *
+     * The stripe is 5 % of the ink in both palettes, so the line is what tells two rows apart.
+     */
+    public function test_a_tables_rows_and_header_stand_apart(): void {
+        $css = $this->compile('#0f6cbf');
+        $surfaces = $this->properties($css, '.surfaces');
+        foreach (['.table', '.generaltable'] as $table) {
+            $selector = ':root[data-bs-theme="dark"] ' . $table;
+            $this->assertMatchesRegularExpression('/' . preg_quote($selector, '/') . '(?:,[^{]*)?\s*\{/', $css);
+        }
+        $line = $this->properties($css, '.generaltable');
+        $this->assertSame($line['--bs-border-color'], $line['--bs-table-border-color']);
+        foreach (['--page', '--white'] as $ground) {
+            $this->assertGreaterThanOrEqual(1.98, $this->contrast($surfaces[$ground], $line['--bs-border-color']), $ground);
+        }
+        $header = $this->contrast($surfaces['--white'], $surfaces['--recessed']);
+        $this->assertGreaterThanOrEqual(1.19, $header, 'The header, on the rows of a report drawn on a white surface.');
+    }
+
+    /**
+     * The brand colours under each dark palette.
+     *
+     * @return array
+     */
+    public static function palettes(): array {
+        $cases = [];
+        foreach (self::brands() + ['dark green' => ['#024600'], 'black' => ['#000000']] as $name => [$brand]) {
+            $cases["{$name}, adaptive"] = [$brand, 'adaptive'];
+            $cases["{$name}, core"] = [$brand, 'core'];
+        }
+        return $cases;
+    }
+
+    /**
+     * A control the brand fills tells its state on every dark surface, and the mark on it reads, for any brand.
+     *
+     * @param string $brand The brand colour.
+     * @param string $palette The dark palette.
+     */
+    #[DataProvider('palettes')]
+    public function test_a_filled_control_reads_on_a_dark_page(string $brand, string $palette): void {
+        $css = $this->compile($brand, '', $palette);
+        $root = ':root[data-bs-theme="dark"] ';
+        $rule = function (string $selector) use ($css, $root): array {
+            $found = preg_match('/' . preg_quote($root . $selector, '/') . '(?:,[^{]*)?\s*\{([^}]*)\}/', $css, $body);
+            $this->assertSame(1, $found, $selector);
+            preg_match_all('/(-{0,2}[a-z-]+):\s*((?:url\("[^"]*"\)|[^;])+);/', $body[1], $pairs, PREG_SET_ORDER);
+            return array_column($pairs, 2, 1);
+        };
+        $this->assertSame(1, preg_match('/accent-color: (#[0-9a-f]+|[a-z]+);/', $css, $accent));
+        $bar = $rule('.progress-bar:not([class*="bg-"])');
+        $fills = [
+            'native' => $accent[1],
+            'checked' => $rule('.form-check-input:checked')['background-color'],
+            'checked edge' => $rule('.form-check-input:checked')['border-color'],
+            'bar' => $bar['background-color'],
+            'range' => $rule('.form-range::-webkit-slider-thumb')['background-color'],
+            'range, Firefox' => $rule('.form-range::-moz-range-thumb')['background-color'],
+        ];
+        foreach ($this->properties($css, '.surfaces') as $surface => $ground) {
+            foreach ($fills as $name => $fill) {
+                $ratio = $this->contrast($ground, $fill);
+                $this->assertGreaterThanOrEqual(3.0, $ratio, sprintf('%s %s on %s: %.2f', $name, $fill, $surface, $ratio));
+            }
+        }
+        $this->assertGreaterThanOrEqual(4.5, $this->contrast($bar['background-color'], $bar['color']), 'The amount.');
+
+        $marks = [
+            '.form-check-input:checked[type="checkbox"]' => 'stroke',
+            '.form-check-input:checked[type="radio"]' => 'fill',
+            '.form-check-input[type="checkbox"]:indeterminate' => 'stroke',
+            '.form-switch .form-check-input:checked' => 'fill',
+        ];
+        foreach ($marks as $selector => $paint) {
+            $image = rawurldecode(implode('', $rule($selector)));
+            $this->assertSame(1, preg_match("/ {$paint}='(#[0-9a-f]{3,6})'/", $image, $mark), $selector);
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($bar['background-color'], $mark[1]), $selector);
+        }
+        $this->assertSame('var(--dimensions-focus-ring)', $rule('.btn:focus-visible')['outline-color'] ?? '');
+    }
+
+    /**
+     * An administrator's own colour fills the controls as it was chosen where it reads, and is lifted where it does not.
+     *
+     * @param string $palette The dark palette.
+     */
+    #[TestWith(['adaptive'])]
+    #[TestWith(['core'])]
+    public function test_a_chosen_control_colour_is_kept_or_lifted(string $palette): void {
+        $fills = function (string $chosen) use ($palette): array {
+            $css = $this->compile('#024600', $chosen === '' ? '' : "\$dimensions-dark-control: {$chosen};", $palette);
+            $this->assertSame(1, preg_match('/accent-color: ([^;]+);/', $css, $accent));
+            // The adaptive palette re-points the card's fill; core's leaves the one of post.scss.
+            $card = $this->properties($css, $palette === 'adaptive' ? '' : '.post-card')['--dimensions-card-fill'];
+            $switch = preg_match(
+                '/\.mds-switch-input:checked(?::not\(:disabled\))? \+ \.mds-switch-control \.mds-switch-track[^{]*\{\s*'
+                . 'background-color: ([^;]+);/',
+                $css,
+                $track
+            );
+            $found = ['control' => $accent[1], 'card' => $card, 'switch' => $switch ? $track[1] : ''];
+            return [$found, $this->properties($css, '.surfaces')];
+        };
+
+        [$chosen] = $fills('#03a51a');
+        $this->assertSame(['control' => '#03a51a', 'card' => '#03a51a', 'switch' => '#03a51a'], $chosen);
+
+        [$dark, $surfaces] = $fills('#024600');
+        foreach ($dark as $name => $fill) {
+            $this->assertNotSame('#024600', $fill, $name);
+            foreach ($name === 'card' ? ['--page' => $surfaces['--page']] : $surfaces as $surface => $ground) {
+                $this->assertGreaterThanOrEqual(3.0, $this->contrast($ground, $fill), "{$name} on {$surface}");
+            }
+        }
+
+        [$derived] = $fills('');
+        $this->assertNotContains('#03a51a', $derived, 'Control: nothing chosen.');
+        if ($palette === 'core') {
+            $this->assertSame('var(--dimensions-brand-ink)', $derived['card']);
+            $this->assertSame('', $derived['switch'], "Core's own switch.");
+        }
+    }
+
+    /**
+     * A table's coloured row takes the mode's ink and ground, never Bootstrap's light tint with black text.
+     *
+     * @param string $palette The dark palette.
+     */
+    #[TestWith(['adaptive'])]
+    #[TestWith(['core'])]
+    public function test_a_coloured_row_takes_the_dark_pair(string $palette): void {
+        $css = $this->compile('#0f6cbf', '', $palette);
+        foreach (['primary', 'secondary', 'success', 'info', 'warning', 'danger'] as $tone) {
+            $row = $this->properties($css, ':root[data-bs-theme="dark"] .table-' . $tone);
+            foreach (['', 'striped-', 'active-', 'hover-'] as $state) {
+                $this->assertSame("var(--bs-{$tone}-text-emphasis)", $row["--bs-table-{$state}color"], $tone . $state);
+                $this->assertSame("var(--bs-{$tone}-bg-subtle)", $row["--bs-table-{$state}bg"], $tone . $state);
+            }
+        }
+        $light = $this->properties($css, ':root[data-bs-theme="dark"] .table-light');
+        $this->assertSame('var(--bs-body-color)', $light['--bs-table-color']);
+        $this->assertSame('var(--bs-tertiary-bg)', $light['--bs-table-bg']);
     }
 }

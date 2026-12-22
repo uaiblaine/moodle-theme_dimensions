@@ -545,7 +545,8 @@ body,
     --dimensions-card-extra-bg: var(--bs-tertiary-bg);
     --dimensions-card-extra-icon: var(--dimensions-brand-ink);
     --dimensions-card-track: var(--bs-secondary-bg);
-    --dimensions-card-fill: var(--dimensions-brand-ink);
+    /* The colour an administrator chose for the filled controls, when there is one. */
+    --dimensions-card-fill: #{if($dimensions-dark-control == null, var(--dimensions-brand-ink), dark-readable($dimensions-dark-control, $min: 3.06))};
     --dimensions-card-track-height: 6px;
     --dimensions-card-done: var(--bs-success-text-emphasis);
     --dimensions-card-done-bg: var(--bs-success-bg-subtle);
