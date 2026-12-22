@@ -234,7 +234,7 @@ final class upstream {
             'upstreamclass' => \tool_muprog\local\certificate::class,
             'upstreammethod' => 'cron',
             'reread' => 'classes/local/programs/certificate.php (of(): which completed allocations are ISSUING until the '
-                . 'cron issues)',
+                . 'queue issues)',
         ],
         [
             'file' => 'classes/output/tool_muprog/my_renderer.php',
