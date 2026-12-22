@@ -71,7 +71,9 @@
     :root[data-bs-theme="dark"],
     :root[data-bs-theme="dark"] body,
     :root[data-bs-theme="dark"] .modal {
-        /* The design system's aliases. */
+        /* The design system's aliases. The subtle surface stays halfway between the page and a white surface: core's
+           recessed one is the strong surface's own grey here. */
+        --dim-ds-surface-subtle: #{mix($dark-surface-raised, $dark-surface-page, 50%)};
         --dim-ds-surface-strong: #{dim-adaptive-ground($dim-ds-gray-200)};
         --dim-ds-text-muted: #{dim-adaptive-ink($dim-ds-gray-700, $dimensions-dark-card)};
         --dim-ds-text-subtle: #{dim-adaptive-ink($dim-ds-gray-500, $dimensions-dark-card, 3)};
@@ -102,7 +104,7 @@
         --dimensions-card-track: #{$track};
         --dimensions-card-ink: #{lighten($body-color-dark, 6%)};
         --dimensions-card-ink-muted: #{lighten(dim-adaptive-ink-raw(mix(#1d2125, #f8f9fa, 75%)), 6%)};
-        --dimensions-card-fill: #{dim-adaptive-lift(dim-adaptive-fill($primary), $track, 3)};
+        --dimensions-card-fill: #{dim-adaptive-lift(dim-control-base(), $track, 3)};
         --dimensions-card-extra-icon: #{dim-adaptive-ink($primary, $card, 3)};
 
         /* The state pills from their light pairs; the enrolled fill is a saturated fill, kept (R4). */
@@ -182,7 +184,7 @@
     $switch-track: dim-adaptive-ground($gray-300);
     $switch-track-hover: dim-adaptive-ground($gray-400);
     $switch-thumb: dim-adaptive-ink($gray-700, $switch-track, 3);
-    $switch-on: dim-adaptive-lift(dim-adaptive-fill($primary), $dimensions-dark-card, 3);
+    $switch-on: dim-adaptive-lift(dim-control-base(), $dimensions-dark-card, 3);
     $switch-on-hover: lighten($switch-on, 6%);
     $switch-on-thumb: dim-adaptive-ground(tint-color($primary, 90%));
     :root[data-bs-theme="dark"] {
@@ -239,6 +241,16 @@
         :root[data-bs-theme="dark"] {
             --activity#{$type}: #{$icon};
         }
+    }
+
+    /* A table's lines, which are all that tells its rows apart (a stripe is 5 % of the ink): 2:1 on the page, what core's
+       dark palette gives them, where the ground of the light line reads 1.3:1. Every property a table takes its line from
+       is re-pointed on the table itself, over a report's own (tool_mureport's), so no other line of the page moves. */
+    $table-line: dim-adaptive-lift(dim-adaptive-ground($gray-300), $dark-surface-page, 2);
+    :root[data-bs-theme="dark"] .table,
+    :root[data-bs-theme="dark"] .generaltable {
+        --#{$prefix}border-color: #{$table-line};
+        --#{$prefix}table-border-color: #{$table-line};
     }
 
     /* A translucent tint keeps its alpha and takes the ground of its colour, as Safari paints it (format_mtube's

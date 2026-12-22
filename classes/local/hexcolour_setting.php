@@ -27,8 +27,9 @@ namespace theme_dimensions\local;
 /**
  * Core's colour picker refusing what the stylesheet would not read: a colour name, an rgb() or an hsl().
  *
- * Core's picker stores those as typed, and the readers of these settings ({@see navbaredge::colour()} and
- * {@see readingbar::context_colour()}) take a hexadecimal colour only, so the choice would be saved and change nothing.
+ * Core's picker stores those as typed, and the readers of these settings ({@see navbaredge::colour()},
+ * {@see readingbar::context_colour()} and {@see darkpalette::control_colour()}) take a hexadecimal colour only, so the
+ * choice would be saved and change nothing.
  * Empty is a value of its own: the colour derived from the brand colour.
  *
  * @package    theme_dimensions

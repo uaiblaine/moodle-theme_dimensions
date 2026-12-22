@@ -1,0 +1,127 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// What core and Bootstrap leave unreadable on a dark page, under both dark palettes: the controls filled with the brand
+// colour, a focused button's ring and a table's coloured rows. Loaded after scss/adaptivepalette.scss, whose functions
+// and surfaces it reads under the adaptive palette.
+//
+// @package    theme_dimensions
+// @copyright  2026 Anderson Blaine
+// @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+
+/* ---- Native controls on a dark page ---- */
+/* Neither core's dark palette nor Bootstrap's moves these fills, so a dark brand sinks into the page: a ticked box, a
+   switch that is on and the amount of a progress bar are told by the fill alone. The fill is the brand's, derived as the
+   palette in force derives one and lifted until it reads 3:1 on the lightest surface (WCAG 1.4.11); the mark on it is
+   the black or white that reads best. A selected item (a pill, a page, a menu row) keeps the brand: it carries a label
+   that reads on it. */
+// An administrator's own colour takes the brand's place and is lifted the same way, so it cannot sink either.
+// Core's own derivation, asked for 2 % more: its contrast reads up to 1.2 % over WCAG's.
+$control-fill: dark-readable(if($dimensions-dark-control == null, $primary, $dimensions-dark-control), $min: 3.06);
+
+@if $dimensions-dark-palette == adaptive {
+    $control-fill: dim-adaptive-lift(dim-control-base(), $dimensions-dark-card, 3) !global;
+}
+
+$control-mark: color-contrast($control-fill);
+
+// Bootstrap's own drawing of a mark, in the colour that reads on the fill.
+//
+// @param {String} $image Bootstrap's image.
+// @param {Color} $colour The colour Bootstrap drew it in.
+// @return {String}
+@function dim-control-mark($image, $colour) {
+    @return escape-svg(unquote(str-replace("#{$image}", "#{$colour}", "#{$control-mark}")));
+}
+
+:root[data-bs-theme="dark"] {
+    /* A control no framework class draws: the browser picks the mark. */
+    accent-color: $control-fill;
+
+    .form-check-input:checked,
+    .form-check-input:indeterminate {
+        background-color: $control-fill;
+        border-color: $control-fill;
+    }
+    .form-check-input:checked[type="checkbox"] {
+        --#{$prefix}form-check-bg-image: #{dim-control-mark($form-check-input-checked-bg-image, $form-check-input-checked-color)};
+    }
+    .form-check-input:checked[type="radio"] {
+        --#{$prefix}form-check-bg-image: #{dim-control-mark($form-check-radio-checked-bg-image, $form-check-input-checked-color)};
+    }
+    .form-check-input[type="checkbox"]:indeterminate {
+        $dash: dim-control-mark($form-check-input-indeterminate-bg-image, $form-check-input-indeterminate-color);
+        --#{$prefix}form-check-bg-image: #{$dash};
+    }
+    .form-switch .form-check-input:checked {
+        --#{$prefix}form-switch-bg: #{dim-control-mark($form-switch-checked-bg-image, $form-switch-checked-color)};
+    }
+
+    /* A bar with a colour of its own (.bg-success) keeps it and its label. */
+    .progress-bar:not([class*="bg-"]) {
+        background-color: $control-fill;
+        color: $control-mark;
+    }
+
+    .form-range::-webkit-slider-thumb {
+        background-color: $control-fill;
+    }
+    .form-range::-moz-range-thumb {
+        background-color: $control-fill;
+    }
+
+    /* Core rings a focused button in its own colour darkened by 40 %, which is black for a dark one. */
+    .btn:focus-visible,
+    .btn:focus.focus {
+        outline-color: var(--dimensions-focus-ring);
+    }
+}
+
+/* An administrator's colour fills the course card's progress and the design system's switch too, never a disabled one.
+   Without one, post.scss and core draw them; the adaptive palette always does (scss/adaptivepalette.scss). */
+@if $dimensions-dark-control != null and $dimensions-dark-palette != adaptive {
+    :root[data-bs-theme="dark"],
+    :root[data-bs-theme="dark"] body,
+    :root[data-bs-theme="dark"] .modal {
+        --dimensions-card-fill: #{$control-fill};
+    }
+    :root[data-bs-theme="dark"] .mds-switch-input:checked:not(:disabled) + .mds-switch-control {
+        .mds-switch-track {
+            background-color: $control-fill;
+            color: $control-fill;
+        }
+        .mds-switch-thumb {
+            background-color: $control-mark;
+        }
+    }
+}
+
+/* ---- A table's coloured rows ---- */
+/* Bootstrap writes a coloured row as a light tint with black text in both modes, and Boost's cells take the row's text and
+   not its tint, so on a dark page the text is black on the page. The row takes the mode's own pair. */
+@each $tone in ("primary", "secondary", "success", "info", "warning", "danger", "light") {
+    $ink: if($tone == "light", var(--#{$prefix}body-color), var(--#{$prefix}#{$tone}-text-emphasis));
+    $ground: if($tone == "light", var(--#{$prefix}tertiary-bg), var(--#{$prefix}#{$tone}-bg-subtle));
+    :root[data-bs-theme="dark"] .table-#{$tone} {
+        --#{$prefix}table-color: #{$ink};
+        --#{$prefix}table-striped-color: #{$ink};
+        --#{$prefix}table-active-color: #{$ink};
+        --#{$prefix}table-hover-color: #{$ink};
+        --#{$prefix}table-bg: #{$ground};
+        --#{$prefix}table-striped-bg: #{$ground};
+        --#{$prefix}table-active-bg: #{$ground};
+        --#{$prefix}table-hover-bg: #{$ground};
+    }
+}

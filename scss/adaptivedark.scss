@@ -18,6 +18,10 @@
 // raw initial SCSS, compiled before both, may choose its own.
 $dimensions-dark-palette: core !default;
 
+// The colour an administrator chose for the filled controls of a dark page, or null to derive one from the brand colour.
+// Written by the pre SCSS callback as the palette is (local\darkpalette::control_scss()).
+$dimensions-dark-control: null !default;
+
 // The colour Boost Union paints a coloured navbar with, or null for the brand colour (local\darkpalette::navbar_tint_scss()).
 $dimensions-navbar-tint: null !default;
 
@@ -96,6 +100,16 @@ $dimensions-navbar-tint: null !default;
     );
 }
 
+// The colour a filled control starts from under the adaptive palette, before it is lifted to its ground's contrast.
+//
+// @return {Color} The administrator's own colour as it was chosen, or the brand's fill.
+@function dim-control-base() {
+    @if $dimensions-dark-control != null {
+        @return $dimensions-dark-control;
+    }
+    @return dim-adaptive-fill($primary);
+}
+
 // One channel of an inverted ink, darkened in its mid-tones (x - .14x(1 - x) on 0..1).
 //
 // @param {Number} $channel 0..255
@@ -162,13 +176,15 @@ $dimensions-navbar-tint: null !default;
 // lightness with everything on it (R2, the family's card tokens in adaptivepalette.scss). The fitted ground of white
 // is 0.7 points lighter than Safari's #1f1f1f, and the surface takes Safari's own: the gap to the page is what sets a
 // subsection or a block apart from it.
+// The recessed surface is the ground of the light one it stands for, gray-200, a table's header and a report's row lines
+// among its uses: the halfway of page and white, two nearly equal greys here, set neither apart from the rows.
 // $dimensions-dark-card is that card, the lightest surface an ink is drawn on: an ink that may stand on any surface is
 // measured on it, never on $dark-surface-raised, which here is the darkest.
 @if $dimensions-dark-palette == adaptive {
     $dark-surface-page: dim-adaptive-ground(#f8f9fa) !global;
     $dark-surface-raised: dim-adaptive-ground(#fff, -.7%) !global;
     $dimensions-dark-card: dim-adaptive-ground(#f8f9fa, 6%) !global;
-    $dark-surface-recessed: mix($dark-surface-raised, $dark-surface-page, 50%) !global;
+    $dark-surface-recessed: dim-adaptive-ground(#e9ecef) !global;
     $body-bg-dark: $dark-surface-page !global;
     $body-secondary-bg-dark: dim-adaptive-ground(#e9ecef) !global;
     $body-tertiary-bg-dark: mix($body-secondary-bg-dark, $body-bg-dark, 50%) !global;

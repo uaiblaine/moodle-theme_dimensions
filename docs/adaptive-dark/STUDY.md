@@ -202,3 +202,11 @@ the palette, because it reads the emphasis colour, which also colours text.
 The implementation's provisional answers to section 5's questions, for the owner to confirm: "Adaptive" is opt-in (core's
 palette stays the default, so no site changes until somebody chooses); under "Adaptive" the brand navbar keeps its colour
 and filled primary, success and danger buttons invert.
+
+## Where the palette leaves Safari on purpose: tables (2026-12-22)
+
+R6 maps a light line to a ground (`#dee2e6` to `#33373b`), 1.3:1 on the page. A table's rows are told apart by that line
+alone, since the stripe is 5 % of the ink in every palette, and core's dark palette draws it at 1.98:1. Measured on
+tool_mureport's report on m503b: row line 1.04 (core 1.19), header on rows 1.04 (core 1.19), text on rows 12.7 (core 8.8).
+The owner judged core's tables better to read, so the palette takes core's separation and keeps its own text: lines at 2:1,
+the recessed surface at the ground of gray-200 (header 1.24).

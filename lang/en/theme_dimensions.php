@@ -1112,6 +1112,18 @@ $string['coursenotice_unlistedcategoryanon'] = 'A category above this course is 
 $string['coursenotice_unlistedcategorytext'] = 'The category “{$a}” is unlisted. Visitors who are not logged in never see a course inside it, whatever the course\'s own setting, and course listings show the course only to the category\'s cohort members, people with a role in the category, staff, and people enrolled in or applying to this course.';
 $string['coursenotice_unlistedlead'] = 'Unlisted:';
 $string['coursenotice_unlistedtext'] = 'only staff and people who are enrolled in the course, have an application awaiting a decision or could enrol right now learn that it exists. Anybody else who opens the landing page address, logged in or not, is told it is not available.';
+$string['darkcontrolcolor'] = 'Control colour in dark mode';
+$string['darkcontrolcolor_desc'] = 'The colour that fills controls on a dark page. A hexadecimal colour such as #03a51a.
+
+* It fills ticked checkboxes, chosen options, switches that are on, progress bars and range sliders.
+* A colour too dark for the page is lightened until it reads at the 3:1 contrast WCAG asks of a control; any other is used as it is.
+* Buttons, links and the light mode keep their colours.
+
+**Example**: with the dark green brand #024600, the controls are drawn in a pale green in dark mode. #03a51a makes them a vivid green.
+
+Empty, the colour is derived from the brand colour. A Boost Union flavour with a brand colour of its own always derives it from that one.
+
+<div class="alert alert-info mb-0" markdown="span">No effect while "Enable colour modes" is off in the Boost theme settings: the site is always light.</div>';
 $string['darkpalette'] = 'Dark palette';
 $string['darkpalette_adaptive'] = 'Adaptive';
 $string['darkpalette_core'] = 'Moodle default';

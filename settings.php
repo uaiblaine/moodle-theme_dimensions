@@ -304,6 +304,15 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
 
+        // Setting: The filled controls' own colour on a dark page. Empty by default, which derives one from the brand
+        // colour; compiled into the stylesheet ({@see darkpalette::control_colour()}), so a change rebuilds it.
+        $name = 'theme_dimensions/' . darkpalette::SETTING_CONTROL;
+        $title = get_string('darkcontrolcolor', 'theme_dimensions', null, true);
+        $description = get_string('darkcontrolcolor_desc', 'theme_dimensions', null, true);
+        $setting = new hexcolour_setting($name, $title, $description, '');
+        $setting->set_updatedcallback('theme_reset_all_caches');
+        $tab->add($setting);
+
         // Setting: The full logo's variant for dark surfaces, the partner of Boost Union's logo ({@see darklogo}).
         // Images only, as Boost Union's own logo settings; the stylesheet carries its address, so a change
         // rebuilds it.

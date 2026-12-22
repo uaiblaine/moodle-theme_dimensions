@@ -591,6 +591,19 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   on the white surface's ground. The design system's switch reads `--mds-bg-switch-*`, which the theme may not
   declare, so core's switch selectors are repeated under `:root[data-bs-theme="dark"]` (track a ground, thumb an ink,
   checked track a small fill; Boost Union's ring around the edit switch darkens, as Safari darkens a shadow).
+- **Tables take core's separation, not Safari's (owner, 2026-12-22):** the ground of a light line reads 1.3:1 on the dark
+  page where core's reads 1.98, and the stripe (5 % of the ink) is the same in both, so the lines of `.table` and
+  `.generaltable` are lifted to 2:1, on the table itself, so no other line moves. `$dark-surface-recessed` is the ground
+  of gray-200 (a report's header, tool_mureport's and tool_mulib's row lines), never the halfway of page and white, which
+  are nearly the same grey; `--dim-ds-surface-subtle` keeps that halfway.
+- **What core and Bootstrap leave unreadable is `scss/darkrepairs.scss`, under BOTH palettes:** the controls filled with
+  the brand (a ticked box, a radio, a switch, a progress bar, a range, a native control's `accent-color`), whose fill is
+  lifted to 3:1 on the lightest surface with the mark that reads on it; a focused button's ring, which core darkens to
+  black for a dark brand; and a table's coloured rows, black text on the page. A selected item (a pill, a page, a menu
+  row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
+- **`darkcontrolcolor` (`$dimensions-dark-control`) replaces the brand in those fills**, in the course card's progress and in
+  the design system's switch, never in a button or a link, and goes through the same lift. `darkpalette::control_scss()`
+  hands on a hex alone and nothing for a flavour with its own `look_brandcolor`: the choice belongs to the site's brand.
 - **Images and tints, measured on a MooTube course page (2026-12-14):** an activity icon keeps its light hue (Safari
   leaves an image alone; core tints it 30 %), tinted only below 3:1 by core's `dark-readable()`; a translucent tint
   keeps its alpha over its colour's ground (format_mtube's `--subtle-primary`); the course notice's chips are their
