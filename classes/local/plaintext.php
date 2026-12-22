@@ -55,7 +55,8 @@ final class plaintext {
     /**
      * The plain spelling of a string that core has already formatted with escaping off.
      *
-     * For the core methods that call format_string() themselves, such as cm_info::get_formatted_name().
+     * For the core methods that call format_string() themselves, such as cm_info::get_formatted_name(). A string core
+     * formatted with its default escaping goes through {@see self::from_escaped()} instead.
      *
      * @param string $formatted What format_string() returned with escaping off.
      * @return string Plain text, not HTML-escaped.
@@ -68,5 +69,21 @@ final class plaintext {
         // A decoded "<" must not open a tag: PARAM_TEXT would refuse the value, or cut it short. Only ASCII
         // whitespace after it stops strip_tags() from reading one, so the class is spelled out.
         return (string) preg_replace('/<(?![ \t\n\r\x0B\x0C])/', '< ', $text);
+    }
+
+    /**
+     * The plain spelling of a string that core has already formatted with its default escaping.
+     *
+     * For the core functions that call format_string() themselves and offer no way to turn the escaping off, such as
+     * role_get_name(), and for a language string printed beside such names.
+     *
+     * @param string $html What format_string() returned with escaping on.
+     * @return string Plain text, not HTML-escaped.
+     */
+    public static function from_escaped(string $html): string {
+        if (\core\di::get(\core\formatting::class)->get_striptags()) {
+            return html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+        return self::from_formatted($html);
     }
 }

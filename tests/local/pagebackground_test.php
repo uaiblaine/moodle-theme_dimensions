@@ -62,7 +62,8 @@ final class pagebackground_test extends \advanced_testcase {
         $this->set_image();
         $scss = pagebackground::scss();
         $this->assertMatchesRegularExpression(
-            "~@media \\(min-width: 768px\\) \\{\\s*body \\{\\s*background-image: url\\('[^']*/theme_boost_union/backgroundimage/"
+            "~@media \\(min-width: 768px\\) \\{\\s*:where\\(body\\) \\{\\s*"
+                . "background-image: url\\('[^']*/theme_boost_union/backgroundimage/"
             . "[^']*/pageground\\.png'\\);\\s*background-size: cover;~",
             $scss
         );

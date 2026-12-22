@@ -420,6 +420,239 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
+     * A former-model record converts only what the former model could hold: a type or a location of any other spelling is
+     * refused by the checks today's model has, and never read as the nearest valid one.
+     *
+     * @return void
+     */
+    public function test_a_malformed_former_menu_is_not_repaired(): void {
+        global $DB;
+
+        $refused = [
+            'type of words' => ['type' => 'garbage'],
+            'type past the two' => ['type' => 7],
+            'type a fraction' => ['type' => 0.9],
+            'type a boolean' => ['type' => false],
+            'type a list' => ['type' => []],
+            'type a presentation key' => ['type' => 'list'],
+            'location with a suffix' => ['type' => 0, 'location' => ['1x']],
+            'location a fraction' => ['type' => 0, 'location' => [1.7]],
+            'location a list' => ['type' => 0, 'location' => [[1]]],
+            'location unknown beside a known one' => ['type' => 0, 'location' => [1, 9]],
+            'location a map' => ['type' => 0, 'location' => ['a' => 1]],
+            'location past the cap' => ['type' => 0, 'location' => array_fill(0, 1001, 1)],
+        ];
+        $records = [];
+        foreach ($refused as $title => $extra) {
+            $record = $this->menu($title, $extra);
+            unset($record['presentation']);
+            $records[] = $record;
+        }
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        foreach (array_keys($refused) as $n => $title) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], $title);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+
+        $good = [];
+        foreach (['Null' => null, 'Digits' => '0', 'Number' => 0] as $title => $type) {
+            $record = $this->menu($title, ['type' => $type, 'location' => [1]]);
+            unset($record['presentation']);
+            $good[] = $record;
+        }
+        $this->apply_all($this->source($this->file([self::MENUS => $good])));
+        $this->assertSame(3, $DB->count_records(self::MENUS, ['presentation' => 'list']), 'Control: the list, as spelt then.');
+    }
+
+    /**
+     * An item without what its type needs makes its menu invalid, as Boost Union's item form refuses it: stored, it ends
+     * every page that draws the menu in a TypeError. The controls are written: the same items whole, and a divider,
+     * which needs no title.
+     *
+     * @return void
+     */
+    public function test_an_item_without_what_its_type_needs_writes_nothing(): void {
+        global $DB;
+
+        $item = \theme_boost_union\smartmenu\smartmenu_item::class;
+        $refused = [];
+        foreach ([$item::TYPESTATIC, $item::TYPESTATICWITHPLACEHOLDERS] as $type) {
+            foreach ([null, '', '0'] as $value) {
+                $refused['url'][] = ['type' => $type, 'url' => $value];
+            }
+        }
+        foreach ([$item::TYPEMAILTO, $item::TYPEMAILTOWITHPLACEHOLDERS] as $type) {
+            foreach ([null, ''] as $value) {
+                $refused['email'][] = ['type' => $type, 'url' => null, 'email' => $value];
+            }
+        }
+        foreach ([$item::TYPESTATIC, $item::TYPEHEADING] as $type) {
+            foreach ([null, ''] as $value) {
+                $refused['title'][] = ['type' => $type, 'title' => $value];
+            }
+        }
+        $records = [];
+        $fields = [];
+        foreach ($refused as $field => $items) {
+            foreach ($items as $extra) {
+                $fields[] = $field;
+                $records[] = $this->menu('Bad ' . count($fields), ['items' => [$this->item('One'), $this->item('Two', $extra)]]);
+            }
+        }
+        $records[] = $this->menu('');
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        foreach ($fields as $n => $field) {
+            $row = $plan->row(records::key(self::MENUS, $n));
+            $this->assertSame(plan::INVALID, $row['status'], $field . ' of record ' . $n);
+            $this->assertStringContainsString('no ' . $field . ',', $row['reason']);
+        }
+        $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, count($fields)))['status'], 'A menu untitled.');
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Good', ['items' => [
+            $this->item('Static'),
+            $this->item('Mail', ['type' => $item::TYPEMAILTO, 'url' => null, 'email' => 'a@example.com']),
+            $this->item('', ['type' => $item::TYPEDIVIDER, 'url' => null]),
+        ]])]])));
+        $this->assertSame(3, $DB->count_records(self::ITEMS), 'Control: whole items and an untitled divider.');
+    }
+
+    /**
+     * Restoring a snapshot keeps a menu whose own record an import would refuse: its location's provider is gone since,
+     * or an item of it lacks an address. Such a menu is unchanged while the site holds it as it was, and refused, never
+     * deleted, once it differs. The menu the import created is the control: it is deleted.
+     *
+     * @return void
+     */
+    public function test_a_restore_keeps_the_row_of_a_refused_record(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Provider gone', ['items' => [$this->item('Kept')]]),
+            $this->menu('Item bare', ['items' => [$this->item('Bare')]]),
+            $this->menu('Changed since', ['items' => [$this->item('Bare too')]]),
+            $this->menu('Nowhere'),
+        ]])));
+        $DB->set_field(self::MENUS, 'location', '["gone"]', ['title' => 'Provider gone']);
+        $DB->set_field(self::MENUS, 'location', '[]', ['title' => 'Nowhere']);
+        $DB->set_field(self::ITEMS, 'url', null, ['title' => 'Bare']);
+        $DB->set_field(self::ITEMS, 'url', null, ['title' => 'Bare too']);
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Created')]])));
+        $DB->set_field(self::MENUS, 'cssclass', 'edited', ['title' => 'Changed since']);
+
+        $restore = source::snapshot($result->snapshot);
+        $statuses = array_column(applier::preview($restore)->rows(), 'status', 'title');
+        $this->assertSame(plan::REMOVES, $statuses['Created'], 'Control: the row the snapshot lacks.');
+        $this->assertSame(plan::UNCHANGED, $statuses['Provider gone']);
+        $this->assertSame(plan::UNCHANGED, $statuses['Item bare']);
+        $this->assertSame(plan::INVALID, $statuses['Changed since']);
+        $this->apply_all($restore);
+        $titles = $DB->get_fieldset_select(self::MENUS, 'title', '1 = 1');
+        $this->assertEqualsCanonicalizing(['Provider gone', 'Item bare', 'Changed since', 'Nowhere'], $titles);
+        $this->assertSame(3, $DB->count_records(self::ITEMS), 'Their items too.');
+    }
+
+    /**
+     * Restoring deletes no menu while it cannot write one of the snapshot's under a name the site has not: a menu renamed
+     * since would be deleted and not come back. Before its provider goes the same snapshot offers the renamed menu's
+     * deletion, since it writes the menu under its former name.
+     *
+     * @return void
+     */
+    public function test_a_restore_deletes_nothing_while_a_refused_record_has_no_row(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Renamed', ['items' => [$this->item('Only copy')]]),
+        ]])));
+        $good = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('First')]])));
+        $DB->set_field(self::ITEMS, 'url', null, ['title' => 'Only copy']);
+        $refused = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Second')]])));
+        $DB->set_field(self::MENUS, 'title', 'New name', ['title' => 'Renamed']);
+
+        $statuses = array_column(applier::preview(source::snapshot($good->snapshot))->rows(), 'status', 'title');
+        $this->assertSame(plan::REMOVES, $statuses['New name'], 'Control: the menu comes back under its former name.');
+        $restore = source::snapshot($refused->snapshot);
+        $statuses = array_column(applier::preview($restore)->rows(), 'status', 'title');
+        $this->assertSame(plan::INVALID, $statuses['Renamed']);
+        $this->assertSame(plan::UNMAPPABLE, $statuses['New name']);
+        $this->apply_all($restore);
+        $this->assertTrue($DB->record_exists(self::MENUS, ['title' => 'New name']));
+        $this->assertTrue($DB->record_exists(self::ITEMS, ['title' => 'Only copy']));
+    }
+
+    /**
+     * Restoring puts back a menu whose item the site held with a blank address, which an import refuses.
+     *
+     * @return void
+     */
+    public function test_a_restore_puts_back_a_blank_address(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Menu', ['items' => [$this->item('Blank')]])]])));
+        $DB->set_field(self::ITEMS, 'url', '', ['title' => 'Blank']);
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Menu', ['items' => [$this->item('Imported')]]),
+        ]])));
+        $this->assertSame(['Imported'], array_values($DB->get_fieldset_select(self::ITEMS, 'title', '1 = 1')), 'Precondition.');
+
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertSame('', $DB->get_field(self::ITEMS, 'url', ['title' => 'Blank'], MUST_EXIST));
+    }
+
+    /**
+     * Restoring keeps an untitled flavour, which no import can match by title.
+     *
+     * @return void
+     */
+    public function test_a_restore_keeps_an_untitled_flavour(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::FLAVOURS => [['title' => 'Blank']]])));
+        $DB->set_field(self::FLAVOURS, 'title', '', ['title' => 'Blank']);
+        $result = $this->apply_all($this->source($this->file([self::FLAVOURS => [['title' => 'Created']]])));
+        $this->assertSame(2, $DB->count_records(self::FLAVOURS), 'Precondition: both are there.');
+
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertSame([''], array_values($DB->get_fieldset_select(self::FLAVOURS, 'title', '1 = 1')));
+    }
+
+    /**
+     * Restoring deletes no branding while a record of the snapshot names a category this site cannot find: the category
+     * may have been renamed, and its row is then the one the snapshot seems to lack. Before the renaming the same
+     * snapshot offers to delete the row the import created, and only that one.
+     *
+     * @return void
+     */
+    public function test_a_restore_deletes_no_branding_while_a_category_cannot_be_told(): void {
+        global $DB;
+
+        $kept = $this->getDataGenerator()->create_category(['name' => 'Kept']);
+        $created = $this->getDataGenerator()->create_category(['name' => 'Created']);
+        $this->apply_all($this->source($this->file([self::BRANDING => [
+            $this->branding(['idnumber' => '', 'path' => ['Kept']]),
+        ]])));
+        $result = $this->apply_all($this->source($this->file([self::BRANDING => [
+            $this->branding(['idnumber' => '', 'path' => ['Created']]),
+        ]])));
+        $removals = fn(): array => array_column(array_filter(
+            applier::preview(source::snapshot($result->snapshot))->rows(),
+            static fn(array $row): bool => !empty($row['remove'])
+        ), 'status', 'title');
+        $this->assertSame(['Created' => plan::REMOVES], $removals(), 'Control: only the row the import created.');
+
+        $kept->update(['name' => 'Renamed']);
+        $this->assertEquals(['Renamed' => plan::UNMAPPABLE, 'Created' => plan::UNMAPPABLE], $removals());
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertTrue($DB->record_exists(self::BRANDING, ['categoryid' => $kept->id]));
+        $this->assertTrue($DB->record_exists(self::BRANDING, ['categoryid' => $created->id]));
+    }
+
+    /**
      * A combination Boost Union's menu form refuses is refused by the import too, with a provider plugin that narrows
      * them registered: a presentation at a location it does not support, and the inline mode at a location without
      * it. Each refused record writes nothing; the same presentation at a location it supports, and the same location in
@@ -537,6 +770,8 @@ final class records_hardening_test extends \advanced_testcase {
             $type = $url === '{courseurl}' || str_contains($url, '{')
                 ? \theme_boost_union\smartmenu\smartmenu_item::TYPESTATICWITHPLACEHOLDERS
                 : \theme_boost_union\smartmenu\smartmenu_item::TYPESTATIC;
+            // An empty address is only for a type that needs none.
+            $type = $url === '' ? \theme_boost_union\smartmenu\smartmenu_item::TYPEHEADING : $type;
             $records[] = $this->menu('Good ' . $n, ['items' => [$this->item('I' . $n, ['url' => $url, 'type' => $type])]]);
         }
         $this->apply_all($this->source($this->file([self::MENUS => $records])));

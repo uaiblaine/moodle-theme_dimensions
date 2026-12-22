@@ -350,6 +350,29 @@ final class get_course_dialogue_test extends \advanced_testcase {
     }
 
     /**
+     * A contact's role reads as the site typed it, whichever way the site formats its strings: core escapes the name
+     * once, and React escapes what it prints.
+     */
+    public function test_a_contacts_role_is_plain_text(): void {
+        global $DB;
+
+        $this->prepare();
+        $generator = self::getDataGenerator();
+        $teacher = $generator->create_user(['firstname' => 'Tereza', 'lastname' => 'Contato']);
+        $DB->set_field('role', 'name', '<b>Tutor</b> & "guia"', ['id' => $this->editingteacher()->id]);
+        $viewer = $generator->create_user();
+        foreach ([1, 0] as $striptags) {
+            set_config('formatstringstriptags', $striptags);
+            \core\di::reset_container();
+            $course = $generator->create_course();
+            $generator->enrol_user($teacher->id, $course->id, 'editingteacher');
+            $this->become($viewer);
+            $values = array_column($this->answer((int) $course->id)['facts'], 'value', 'icon');
+            $this->assertSame('Tereza Contato (Tutor & "guia")', $values['fa-user'], 'formatstringstriptags ' . $striptags);
+        }
+    }
+
+    /**
      * The editing teacher's role record, as the contacts' role names are spelled from it.
      *
      * @return \stdClass

@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+HERE=Path(__file__).parent
 grounds=[('page','background:#ffffff'),('card-border','background:#ffffff;border:1px solid #dee2e6'),
  ('card-shadow-sm','background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,.075)'),
  ('card-shadow-md','background:#ffffff;box-shadow:0 .5rem 1rem rgba(0,0,0,.15)'),
@@ -21,5 +23,5 @@ for gi,(gn,gs) in enumerate(grounds):
         cells.append(dict(ground=gn,fill=fc,text=tc,gx=24,gy=y,fx=x,fy=PADY))
     h.append('</div>')
 h.append('</body></html>')
-open('/private/tmp/claude-501/s/798750548907/scratchpad/calib/v2.html','w').write('\n'.join(h))
-json.dump(dict(cells=cells,FW=FW,FH=FH,PADX=PADX,PADY=PADY,GH=GH),open('/private/tmp/claude-501/s/798750548907/scratchpad/calib/v2.json','w'))
+(HERE/'v2.html').write_text('\n'.join(h))
+json.dump(dict(cells=cells,FW=FW,FH=FH,PADX=PADX,PADY=PADY,GH=GH),open(HERE/'v2.json','w'))

@@ -44,6 +44,7 @@ use theme_dimensions\local\drawernav;
 use theme_dimensions\local\focusmode;
 use theme_dimensions\local\guesthome;
 use theme_dimensions\local\guestnav;
+use theme_dimensions\local\hexcolour_setting;
 use theme_dimensions\local\identity;
 use theme_dimensions\local\identitypatterns_setting;
 use theme_dimensions\local\landing\heroformat;
@@ -241,7 +242,7 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $name = 'theme_dimensions/' . navbaredge::SETTING_COLOUR;
         $title = get_string('navbaredgecolor', 'theme_dimensions', null, true);
         $description = get_string('navbaredgecolor_desc', 'theme_dimensions', null, true);
-        $setting = new admin_setting_configcolourpicker($name, $title, $description, '');
+        $setting = new hexcolour_setting($name, $title, $description, '');
         $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
 
@@ -274,7 +275,7 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $name = 'theme_dimensions/' . readingbar::SETTING_COLOUR;
         $title = get_string('navbarcontextcolor', 'theme_dimensions', null, true);
         $description = get_string('navbarcontextcolor_desc', 'theme_dimensions', null, true);
-        $setting = new admin_setting_configcolourpicker($name, $title, $description, '');
+        $setting = new hexcolour_setting($name, $title, $description, '');
         $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
         $page->hide_if('theme_dimensions/' . readingbar::SETTING_COLOUR, 'theme_dimensions/' . readingbar::SETTING_CONTEXT);

@@ -38,6 +38,9 @@ import {getStrings} from 'core/str';
 /** The elements that name a sentence. */
 const SELECTOR = '[data-dim-label]';
 
+/** The control whose tooltip repeats the sentence inside it. */
+const TIP = '.dim-comp-tip';
+
 /**
  * The value an element's sentence is built from, plain.
  *
@@ -75,6 +78,8 @@ const fill = async() => {
     })));
     empty.forEach((element, index) => {
         element.textContent = words[index];
+        // The module that names the tooltip may have run before the words came.
+        element.closest(TIP)?.setAttribute('data-dim-comp-tip', words[index].trim());
     });
 };
 

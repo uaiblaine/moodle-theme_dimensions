@@ -25,6 +25,7 @@ Feature: The evidence page lists prior learning and the platform's records in on
     And the following "core_competency > user_evidence" exist:
       | name                    | description         | user     |
       | Food safety certificate | Eight hours of work | student1 |
+      | First aid course        | Four hours of work  | student1 |
     And the platform recorded "student1" completed "C1" for "salads"
 
   Scenario: A learner keeps prior learning only, opens an evidence beside the list and deletes it with core's action
@@ -44,5 +45,7 @@ Feature: The evidence page lists prior learning and the platform's records in on
     And I click on "Delete this evidence" "link" in the "//li[@data-region='user-evidence-node'][contains(., 'Food safety certificate')]" "xpath_element"
     And I click on "Delete" "button" in the "Confirm" "dialogue"
     Then I should not see "Food safety certificate"
+    # The re-render carries the kebab's name empty; the tooltip takes it once it is filled.
+    And "//a[@data-dim-comp-tip='Actions for First aid course']" "xpath_element" should exist
     And "[data-region='dim-comp-ev-detail']" "css_element" should not be visible
     And the "aria-checked" attribute of "//*[@data-region='dim-comp-scope']/button[@data-value='prior']" "xpath_element" should contain "true"

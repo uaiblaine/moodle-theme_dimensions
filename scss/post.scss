@@ -78,6 +78,7 @@ $dim-dark-info-fg: #7fd8e4; // 8.8:1.
 $dimensions-navbar-edge: band !default;
 $dimensions-navbar-edge-color: null !default;
 $dimensions-navbar-edge-ground: primary !default;
+$dimensions-navbar-edge-keeps-brand: true !default;
 $dimensions-navbar-band-min-contrast: 3;
 
 /* The ink that reads better on a ground: white or core's darkest grey. */
@@ -143,7 +144,9 @@ $dimensions-navbar-band: if(
     $dimensions-navbar-edge-color
 );
 $dimensions-navbar-band-height: dimensions-navbar-band-height($dimensions-navbar-edge);
-$dimensions-navbar-band-always: index((thin, band, wide), $dimensions-navbar-edge) != null;
+/* Compared one by one: scssphp's index() does not find an unquoted name in a list by a quoted one. */
+$dimensions-navbar-band-always: $dimensions-navbar-edge == thin or $dimensions-navbar-edge == band or
+    $dimensions-navbar-edge == wide;
 $dimensions-navbar-shadow: dimensions-navbar-shadow(
     $dimensions-navbar-edge,
     if($dimensions-navbar-edge-color == null, $primary, $dimensions-navbar-edge-color)
@@ -643,6 +646,36 @@ textarea:focus-visible,
     body:not(.dimensions-readingbar) .navbar.fixed-top::after,
     body.dimensions-readingbar .navbar.fixed-top:is(.boost-union-menubar, .dimensions-focusbar)::after {
         content: none;
+    }
+}
+
+/* On a dark page the navbar is the page's own surface, but for the brand navbar the adaptive palette keeps
+   (scss/adaptivepalette.scss), so a derived band that does not stand out from that surface is derived again from it. The
+   mode sits in :where() to weigh no more than :root, so a flavour's --dimensions-navbar-band still wins.
+   The heroes and the landing page's kicker draw the band's colour on their own navy, in both modes: when the band would
+   not read there, or changes with the mode, they take a colour of their own. Neither is written where the band serves
+   all of them, the default. */
+$dimensions-navbar-band-dark: $dimensions-navbar-band;
+
+@if $dimensions-navbar-edge-color == null and
+    not ($dimensions-dark-palette == adaptive and $dimensions-navbar-edge-keeps-brand) and
+    contrast-ratio($dimensions-navbar-band, $dark-surface-page) < $dimensions-navbar-band-min-contrast {
+    $dimensions-navbar-band-dark: dimensions-navbar-band-derived($primary, $dark-surface-page);
+    :root:where([data-bs-theme="dark"]) {
+        --dimensions-navbar-band: #{$dimensions-navbar-band-dark};
+    }
+}
+
+$dimensions-hero-band: $dimensions-navbar-band;
+$dimensions-hero-band-reads: contrast-ratio($dimensions-navbar-band, $dim-ds-blue-600) >= $dimensions-navbar-band-min-contrast;
+
+@if not $dimensions-hero-band-reads {
+    $dimensions-hero-band: dimensions-navbar-band-derived($primary, $dim-ds-blue-600);
+}
+
+@if not $dimensions-hero-band-reads or $dimensions-navbar-band-dark != $dimensions-navbar-band {
+    :root {
+        --dimensions-hero-band: #{$dimensions-hero-band};
     }
 }
 

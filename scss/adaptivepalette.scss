@@ -26,26 +26,27 @@
 /* Under the setting's "Adaptive" choice, every dark colour above is replaced by the one Safari's Adaptive Dark Mode
    derives from its light colour: a ground (a surface, a tint, a light line) darkens and keeps its hue, an ink (text,
    a link, a thin bar, a ring) lightens and keeps its hue, lifted until it reads 4.5:1 on its own ground (3:1 for a
-   line, a ring or an icon). Saturated fills stay as they are, as Safari keeps them: the brand fill, the enrolled pill,
-   the shadows. The surfaces and Bootstrap's body colours were moved in the pre SCSS (core and Bootstrap default them
-   with !default); what derives from a theme colour is re-pointed here, on :root, over core's [data-bs-theme=dark]. */
+   line, a ring or an icon); an ink that may stand on any surface is measured on the lightest, the course card's.
+   Saturated fills stay as they are, as Safari keeps them: the brand fill, the enrolled pill, the shadows. The surfaces
+   and Bootstrap's body colours were moved in the pre SCSS (core and Bootstrap default them with !default); what derives
+   from a theme colour is re-pointed here, on :root, over core's [data-bs-theme=dark]. */
 @if $dimensions-dark-palette == adaptive {
     :root[data-bs-theme="dark"] {
         /* Core's dark grey ramp (theme/boost/scss/moodle/dark.scss): its line steps are grounds, its text steps inks. */
         --#{$prefix}gray-300: #{dim-adaptive-ground($gray-300)};
         --#{$prefix}gray-400: #{dim-adaptive-ground($gray-400)};
         /* Placeholder text and input borders, so 4.5:1, as core lifts it. */
-        --#{$prefix}gray-500: #{dim-adaptive-ink($gray-500, $dark-surface-raised)};
-        --#{$prefix}gray-600: #{dim-adaptive-ink($gray-600, $dark-surface-raised)};
-        --#{$prefix}gray-700: #{dim-adaptive-ink($gray-700, $dark-surface-raised)};
-        --#{$prefix}gray-800: #{dim-adaptive-ink($gray-800, $dark-surface-raised)};
-        --#{$prefix}gray-900: #{dim-adaptive-ink($gray-900, $dark-surface-raised)};
+        --#{$prefix}gray-500: #{dim-adaptive-ink($gray-500, $dimensions-dark-card)};
+        --#{$prefix}gray-600: #{dim-adaptive-ink($gray-600, $dimensions-dark-card)};
+        --#{$prefix}gray-700: #{dim-adaptive-ink($gray-700, $dimensions-dark-card)};
+        --#{$prefix}gray-800: #{dim-adaptive-ink($gray-800, $dimensions-dark-card)};
+        --#{$prefix}gray-900: #{dim-adaptive-ink($gray-900, $dimensions-dark-card)};
 
-        /* Links: measured on the raised surface, the lightest a link is drawn on. */
-        --#{$prefix}link-color: #{dim-adaptive-ink($link-color, $dark-surface-raised)};
-        --#{$prefix}link-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dark-surface-raised))};
-        --#{$prefix}link-hover-color: #{dim-adaptive-ink($link-color, $dark-surface-raised, 7)};
-        --#{$prefix}link-hover-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dark-surface-raised, 7))};
+        /* Links. */
+        --#{$prefix}link-color: #{dim-adaptive-ink($link-color, $dimensions-dark-card)};
+        --#{$prefix}link-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dimensions-dark-card))};
+        --#{$prefix}link-hover-color: #{dim-adaptive-ink($link-color, $dimensions-dark-card, 7)};
+        --#{$prefix}link-hover-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dimensions-dark-card, 7))};
 
         /* Each tone's tint, the ink drawn on it and its line, from Bootstrap's light triple. */
         $tones: (
@@ -63,8 +64,8 @@
             --#{$prefix}#{$name}-border-subtle: #{dim-adaptive-ground(nth($tone, 3))};
         }
 
-        /* The focus ring, a line: 3:1 on the raised surface once drawn at its opacity. */
-        --#{$prefix}focus-ring-color: #{rgba(dim-adaptive-ink($primary, $dark-surface-raised, 3), $focus-ring-opacity)};
+        /* The focus ring, a line: 3:1 as it is drawn, at its opacity. */
+        --#{$prefix}focus-ring-color: #{dim-adaptive-ink(rgba($primary, $focus-ring-opacity), $dimensions-dark-card, 3)};
     }
 
     :root[data-bs-theme="dark"],
@@ -72,34 +73,36 @@
     :root[data-bs-theme="dark"] .modal {
         /* The design system's aliases. */
         --dim-ds-surface-strong: #{dim-adaptive-ground($dim-ds-gray-200)};
-        --dim-ds-text-muted: #{dim-adaptive-ink($dim-ds-gray-700, $dark-surface-raised)};
-        --dim-ds-text-subtle: #{dim-adaptive-ink($dim-ds-gray-500, $dark-surface-raised, 3)};
-        --dim-ds-text-heading: #{dim-adaptive-ink($dim-ds-blue-600, $dark-surface-raised)};
-        --dim-ds-text-link: #{dim-adaptive-ink($dim-ds-blue-600, $dark-surface-raised)};
-        --dim-ds-text-link-hover: #{dim-adaptive-ink($dim-ds-blue-600, $dark-surface-raised, 7)};
+        --dim-ds-text-muted: #{dim-adaptive-ink($dim-ds-gray-700, $dimensions-dark-card)};
+        --dim-ds-text-subtle: #{dim-adaptive-ink($dim-ds-gray-500, $dimensions-dark-card, 3)};
+        --dim-ds-text-heading: #{dim-adaptive-ink($dim-ds-blue-600, $dimensions-dark-card)};
+        --dim-ds-text-link: #{dim-adaptive-ink($dim-ds-blue-600, $dimensions-dark-card)};
+        --dim-ds-text-link-hover: #{dim-adaptive-ink($dim-ds-blue-600, $dimensions-dark-card, 7)};
         --dim-ds-text-on-tint: #{dim-adaptive-ink($dim-ds-blue-700, dim-adaptive-ground($dim-ds-blue-050))};
-        --dim-ds-text-success: #{dim-adaptive-ink($dim-ds-green-700, $dark-surface-raised)};
-        --dim-ds-border-strong: #{dim-adaptive-ground($dim-ds-gray-400)};
+        --dim-ds-text-success: #{dim-adaptive-ink($dim-ds-green-700, $dimensions-dark-card)};
+        /* A control's own line, so an ink where the other lines are grounds. */
+        --dim-ds-border-strong: #{dim-adaptive-ink($dim-ds-gray-600, $dimensions-dark-card, 3)};
         --dim-ds-interactive-primary-tint: #{dim-adaptive-ground($dim-ds-blue-050)};
-        --dim-ds-focus-ring: #{dim-adaptive-ink($dim-ds-blue-400, $dark-surface-raised, 3)};
+        --dim-ds-focus-ring: #{dim-adaptive-ink($dim-ds-blue-400, $dimensions-dark-card, 3)};
         $rating: change-color($dim-ds-yellow-800, $saturation: 75%, $lightness: 40%);
-        --dim-ds-accent-rating: #{dim-adaptive-ink($rating, $dark-surface-raised, 3)};
+        --dim-ds-accent-rating: #{dim-adaptive-ink($rating, $dimensions-dark-card, 3)};
 
         /* The family. The course card is a shadowed layer: Safari lifts it and everything on it 6 points of
            lightness over what the same colours are on the page (R2), its light page-grey ground included; the bar's
            fill is a small fill (R5), and the card's icon the brand colour's own ink (a line, R6). */
-        $card: dim-adaptive-ground(#f8f9fa, 6%);
+        $card: $dimensions-dark-card;
         --dimensions-brand-ink: var(--bs-primary-text-emphasis);
         --dimensions-focus-ring: var(--dim-ds-focus-ring);
         /* The favourite star keeps its light orange, as Safari keeps an icon's hue, lifted only to 3:1 (D198). */
-        --dimensions-favourite: #{dark-readable($dim-ds-orange-600, $dark-surface-raised, 3)};
+        --dimensions-favourite: #{dark-readable($dim-ds-orange-600, $dimensions-dark-card, 3)};
         --dimensions-card-surface: #{$card};
         --dimensions-card-extra-bg: #{$card};
         --dimensions-card-border: #{dim-adaptive-ground(#dee2e6, 6%)};
-        --dimensions-card-track: #{dim-adaptive-ground(#e9ecef, 6%)};
+        $track: dim-adaptive-ground(#e9ecef, 6%);
+        --dimensions-card-track: #{$track};
         --dimensions-card-ink: #{lighten($body-color-dark, 6%)};
         --dimensions-card-ink-muted: #{lighten(dim-adaptive-ink-raw(mix(#1d2125, #f8f9fa, 75%)), 6%)};
-        --dimensions-card-fill: #{dim-adaptive-fill($primary)};
+        --dimensions-card-fill: #{dim-adaptive-lift(dim-adaptive-fill($primary), $track, 3)};
         --dimensions-card-extra-icon: #{dim-adaptive-ink($primary, $card, 3)};
 
         /* The state pills from their light pairs; the enrolled fill is a saturated fill, kept (R4). */
@@ -127,18 +130,27 @@
 
 /* The adaptive palette's two component rules, both Safari's:
    - A filled button turns into a light button (R5): its fill is the small fill's inversion (dim-adaptive-fill()), and
-     its label the lifted card's colour, as Safari paints a button on the dashboard's cards; an outline button keeps
-     the surface as its fill, with the colour's ink as label and a softer edge. Through Bootstrap's mixins, so the
+     its label the lifted card's colour, as Safari paints a button on the dashboard's cards; the fill is lifted until
+     that label reads 4.5:1 (a red's inversion is a mid tone, a light brand's a dark one). An outline button keeps
+     the surface as its fill, with the colour as label, 4.5:1 on any surface, and a softer edge, 3:1. The primary
+     button is Boost Union's own button colour when the site sets one. Through Bootstrap's mixins, so the
      disabled trio is stated too.
-   - The brand-coloured navbar keeps its colour (R4, a large saturated fill), where Boost Union repaints it with the
-     page in the dark mode; its selected pill is the white surface's ground with the body ink, as Safari draws it.
+   - The brand-coloured navbar keeps its colour, Boost Union's navbar tint included (R4, a large saturated fill), where
+     Boost Union repaints it with the page in the dark mode; its selected pill is the white surface's ground with the
+     body ink, as Safari draws it.
      Boost Union paints the bar from --bu-navbar-bg with !important, so the properties are re-pointed under a more
      specific selector rather than the background beaten. */
 @if $dimensions-dark-palette == adaptive {
     $label: dim-adaptive-ground(#fff, 6%);
     @each $name, $value in ("primary": $primary, "success": $success, "danger": $danger) {
-        $fill: dim-adaptive-fill($value);
+        $solid: $value;
+        @if $name == "primary" and variable-exists(bu-button-brand-color) {
+            $solid: $bu-button-brand-color;
+        }
+        $fill: dim-adaptive-lift(dim-adaptive-fill($solid), $label, 4.5);
         $hover: lighten($fill, 6%);
+        $outline: dim-adaptive-lift(dim-adaptive-fill($value), $dimensions-dark-card, 4.5);
+        $edge: dim-adaptive-lift(mix($outline, $dark-surface-raised, 65%), $dimensions-dark-card, 3);
         $faded: mix($fill, $dark-surface-raised, 55%);
         :root[data-bs-theme="dark"] .btn-#{$name} {
             @include button-variant(
@@ -157,8 +169,8 @@
             );
         }
         :root[data-bs-theme="dark"] .btn-outline-#{$name} {
-            @include button-outline-variant($fill, $dark-surface-raised, $fill, $fill, $dark-surface-raised);
-            --#{$prefix}btn-border-color: #{mix($fill, $dark-surface-raised, 65%)};
+            @include button-outline-variant($outline, $dark-surface-raised, $outline, $outline, $dark-surface-raised);
+            --#{$prefix}btn-border-color: #{$edge};
         }
     }
 
@@ -170,7 +182,7 @@
     $switch-track: dim-adaptive-ground($gray-300);
     $switch-track-hover: dim-adaptive-ground($gray-400);
     $switch-thumb: dim-adaptive-ink($gray-700, $switch-track, 3);
-    $switch-on: dim-adaptive-fill($primary);
+    $switch-on: dim-adaptive-lift(dim-adaptive-fill($primary), $dimensions-dark-card, 3);
     $switch-on-hover: lighten($switch-on, 6%);
     $switch-on-thumb: dim-adaptive-ground(tint-color($primary, 90%));
     :root[data-bs-theme="dark"] {
@@ -252,7 +264,7 @@
     }
 
     :root[data-bs-theme="dark"] body .navbar.navbar-dark.bg-primary {
-        --bu-navbar-bg: rgba(var(--#{$prefix}primary-rgb), 1);
+        --bu-navbar-bg: #{if($dimensions-navbar-tint == null, rgba(var(--#{$prefix}primary-rgb), 1), $dimensions-navbar-tint)};
         --bu-navbar-hover-bg: #{$dark-surface-raised};
         --bu-navbar-hover-color: #{$body-color-dark};
 

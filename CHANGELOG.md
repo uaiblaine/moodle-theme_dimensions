@@ -5,6 +5,32 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R14: a stored script, a restore that deleted, and the adaptive palette's contrast** (2026100714; tier 3: the
+  settings transfer; no table change). Security and data:
+  - The course form's "Competencies for related courses" printed a competency's name and idnumber as HTML, so a script
+    in an idnumber ran for whoever edited a course linked to it. The options are escaped.
+  - Restoring a previous state offered, ticked, to delete a menu, flavour or branding whose own record the import rules
+    refuse (its location's provider was uninstalled, for example), and applying deleted it with its items. Every record of
+    the state now holds its row, a refused one the site already has as it was reads "unchanged", and while a record's
+    row cannot be told (its category was renamed, or the record is refused and no row has its name) nothing of that table
+    is offered for deletion.
+  - A smart menu item imported with no title, address or recipient ended every page that drew the menu in a `TypeError`.
+    The import requires what Boost Union's item form requires.
+  - A menu of the former Boost Union model with a malformed type or location was silently repaired, past the type, size
+    and vocabulary checks. It is refused.
+  - A contact's role in the course dialogue showed `&amp;` for `&`. `plaintext::from_escaped()` is the one way to read a
+    name core already escaped, and `plaintext_usage_test` holds it.
+- **Adaptive dark palette (audit R14):** inks, links, greys and focus rings were measured on the darkest surface and
+  fell under WCAG AA on the page and on cards; they are measured on the lightest. The strong border is an ink (3:1). A
+  button's fill is lifted until its label reads 4.5:1, and the primary one follows Boost Union's button colour. The navbar keeps
+  Boost Union's tint. Core's own `--mds-*` steps are not moved, so its design system's primary border stays core's.
+- **Navbar edge (audit R14):** the derived band is measured on Boost Union's dark navbar when an administrator chose it,
+  turns on a dark page where it would not read, and never colours the heroes' marks navy on navy
+  (`--dimensions-hero-band`). The two colour settings refuse a colour that is not hexadecimal, which they used to store and
+  ignore. A quoted edge name in a flavour's SCSS keeps its band.
+- **Also (audit R14):** the tooltip of a plan's or an evidence's menu is no longer empty after core re-renders the list, and
+  a flavour's page background in its raw SCSS wins over Boost Union's image.
+
 - **Boost Union's page background image is printed once, and the two SCSS inheritance settings are gone** (2026100713;
   tier 3: an upgrade step; no template or table change). With Dimensions as the site theme Boost Union's own extra SCSS
   prints the image (its child-theme check reads `$PAGE`, which `styles.php` sets to the site theme), and the theme

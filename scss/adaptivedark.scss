@@ -18,6 +18,9 @@
 // raw initial SCSS, compiled before both, may choose its own.
 $dimensions-dark-palette: core !default;
 
+// The colour Boost Union paints a coloured navbar with, or null for the brand colour (local\darkpalette::navbar_tint_scss()).
+$dimensions-navbar-tint: null !default;
+
 // A number held to 0..1.
 @function _dim-unit($value) {
     @if $value < 0 {
@@ -128,13 +131,27 @@ $dimensions-dark-palette: core !default;
 // @return {Color}
 @function dim-adaptive-ink($color, $ground, $min: 4.5) {
     $raw: dim-adaptive-ink-raw($color);
-    $readable: $raw;
+    @return dim-adaptive-lift($raw, $ground, $min);
+}
+
+// A colour lifted in 1 % steps of HSL lightness until it reaches the contrast on a dark ground.
+//
+// For a fill that carries a dark label or is drawn on a dark surface: the inversion of a light brand is a dark colour,
+// and a red's is a mid one. Uses core's _contrast-reaches(), so the main SCSS only; its luminance is an approximation
+// that reads a colour up to 1.2 % over WCAG's, so 2 % more than the contrast is asked for.
+//
+// @param {Color} $color The colour, already adapted.
+// @param {Color} $ground The dark colour it must stand out from.
+// @param {Number} $min The contrast to reach.
+// @return {Color}
+@function dim-adaptive-lift($color, $ground, $min) {
+    $lifted: $color;
     $step: 0;
-    @while $step < 100 and not _contrast-reaches($ground, $readable, $min) {
+    @while $step < 100 and not _contrast-reaches($ground, $lifted, $min * 1.02) {
         $step: $step + 1;
-        $readable: rgba(hsl(hue($raw), saturation($raw), _dim-percent(lightness($raw) + $step * 1%)), alpha($color));
+        $lifted: rgba(hsl(hue($color), saturation($color), _dim-percent(lightness($color) + $step * 1%)), alpha($color));
     }
-    @return $readable;
+    @return $lifted;
 }
 
 // The adaptive palette's surfaces and body colours, from the light ones the theme draws: the page, a white card, the
@@ -145,9 +162,12 @@ $dimensions-dark-palette: core !default;
 // lightness with everything on it (R2, the family's card tokens in adaptivepalette.scss). The fitted ground of white
 // is 0.7 points lighter than Safari's #1f1f1f, and the surface takes Safari's own: the gap to the page is what sets a
 // subsection or a block apart from it.
+// $dimensions-dark-card is that card, the lightest surface an ink is drawn on: an ink that may stand on any surface is
+// measured on it, never on $dark-surface-raised, which here is the darkest.
 @if $dimensions-dark-palette == adaptive {
     $dark-surface-page: dim-adaptive-ground(#f8f9fa) !global;
     $dark-surface-raised: dim-adaptive-ground(#fff, -.7%) !global;
+    $dimensions-dark-card: dim-adaptive-ground(#f8f9fa, 6%) !global;
     $dark-surface-recessed: mix($dark-surface-raised, $dark-surface-page, 50%) !global;
     $body-bg-dark: $dark-surface-page !global;
     $body-secondary-bg-dark: dim-adaptive-ground(#e9ecef) !global;

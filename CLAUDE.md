@@ -562,7 +562,8 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **The derivation is Sass, `scss/adaptivedark.scss`**: Apple's public lightness inversion (WebKit's
   `StyleAppleInvertLightnessFunction.cpp`) plus a fitted correction per kind: `dim-adaptive-ground()` for a surface, a
   tint or a light line; `dim-adaptive-ink()` for text, a link, a thin bar or a ring, lifted in 1 % lightness steps to
-  its contrast on its ground. Sass, not PHP, so every flavour's `$primary` gets its own dark palette with no PHP knowing
+  its contrast on its ground, and `dim-adaptive-lift()`, that floor alone, for a fill. The floors ask for 2 % more than
+  the contrast, because core's `_contrast-reaches()` reads up to 1.2 % over WCAG's. Sass, not PHP, so every flavour's `$primary` gets its own dark palette with no PHP knowing
   it; built-ins only (scssphp has no `pow()`), and the floor uses core's `_contrast-reaches()`, so an ink is derived in
   the main SCSS only. `adaptivedark_scss_test` holds each function within 3 OKLab units (x100) of Safari's colour.
 - **Two places, by when Bootstrap reads them.** The pre SCSS (the file's end) moves core's `$dark-surface-*` and
@@ -576,10 +577,16 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **Surfaces are Safari's, measured on the dashboard (2026-12-14):** a white surface (the block, a button's ground) is
   `ground(#fff)`, #1f1f1f, DARKER than the page (#232425); only a shadowed layer stands above it, 6 points of HSL
   lightness with everything on it (text, track, border), which is how the family's course card tokens are set.
+- **An ink that may stand on any surface is measured on `$dimensions-dark-card`, never on `$dark-surface-raised`**: the
+  lifted card is the lightest surface and a white one the darkest, the reverse of core's palette, where measuring on the
+  raised surface is right. `adaptivepalette_scss_test` compiles the palette for nine brands, a mid red and light ones
+  among them, and reads every such ink on every surface; add a new one to its `INKS`.
 - **Component rules are Safari's:** a small fill (`.btn-primary`, `-success`, `-danger`, the card's progress fill) is
   `dim-adaptive-fill()`, the inversion with full saturation, with the lifted white as its label (R5, through Bootstrap's
-  `button-variant()`, disabled trio included); a large fill keeps its colour, so the brand navbar does (R4): Boost Union
-  paints it from `--bu-navbar-bg` with `!important`, so the property is re-pointed under
+  `button-variant()`, disabled trio included), the fill lifted until the label reads 4.5:1, and Boost Union's
+  `$bu-button-brand-color` for the primary button when the site sets one; a large fill keeps its colour, so the brand navbar does (R4): Boost Union
+  paints it from `--bu-navbar-bg` with `!important`, so the property is re-pointed, to Boost Union's navbar tint when it
+  writes one (`darkpalette::navbar_tint_scss()`), under
   `:root[data-bs-theme="dark"] body .navbar.navbar-dark.bg-primary`, never the background beaten, with its selected pill
   on the white surface's ground. The design system's switch reads `--mds-bg-switch-*`, which the theme may not
   declare, so core's switch selectors are repeated under `:root[data-bs-theme="dark"]` (track a ground, thumb an ink,
@@ -662,8 +669,12 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   the pre SCSS callback writes. Never write `3px` for the band again: the reading bar's track, the context layer's
   bottom and auto-hide's offset read `$dimensions-navbar-band-height`. Under a shadow or no edge the band survives on
   the main navbar of a reading page only, as the progress. The empty colour is a step of `$primary` measured on the
-  navbar's ground (`navbaredge::ground()`: the brand colour, or Boost Union's light or dark navbar under
-  `navbarstyle` inherit); `navbaredge_test` compiles that block with `core_scss` and measures it.
+  navbar's ground (`navbaredge::ground()`: Boost Union's dark navbar when chosen, the brand colour, or the light navbar
+  under `navbarstyle` inherit); `navbaredge_test` compiles that block with `core_scss` and measures it. On a dark page
+  the navbar is the page's surface, so a band that does not read there is derived again, under
+  `:root:where([data-bs-theme="dark"])`, which a flavour's `:root` still outranks; and where the band does not read on
+  the heroes' navy, or turns with the mode, they get `--dimensions-hero-band`, which a flavour that recolours the band
+  sets as well.
 - **Settings-driven SCSS goes in the PRE callback, not the extra one.** A Bootstrap variable such
   as `$primary` has to be assigned before Bootstrap compiles, and an `@import` rule is only honoured when it precedes
   every other rule in the stylesheet — the extra SCSS is appended at the end, where the

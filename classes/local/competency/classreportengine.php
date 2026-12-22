@@ -379,7 +379,7 @@ final class classreportengine {
                 'key' => $key,
                 'title' => $key === 'learner'
                     ? get_string('competency_classreport_learner', 'theme_dimensions')
-                    : self::plain((string) $active[$identifier]->get_title()),
+                    : plaintext::from_escaped((string) $active[$identifier]->get_title()),
                 'sortable' => $active[$identifier]->get_is_sortable(),
                 'default' => true,
                 'active' => true,
@@ -438,7 +438,7 @@ final class classreportengine {
             }
             $filters[] = [
                 'name' => $identifier,
-                'title' => self::plain((string) $filter->get_header()),
+                'title' => plaintext::from_escaped((string) $filter->get_header()),
                 'type' => (new \ReflectionClass($class))->getShortName(),
                 'facet' => $facet,
                 'options' => $options,
@@ -460,27 +460,11 @@ final class classreportengine {
         $offered = [];
         if (is_array($filter->get_options())) {
             foreach ($filter->get_options() as $value => $label) {
-                $offered[(string) $value] = self::plain((string) $label);
+                $offered[(string) $value] = plaintext::from_escaped((string) $label);
             }
         }
 
         return $offered;
-    }
-
-    /**
-     * The plain spelling of a title, header or option label the report holds for its own HTML.
-     *
-     * Those are format_string()'s escaped spelling or a language string. With formatstringstriptags off the escaped
-     * spelling is HTML (a scale item or a field name keeps its tags), so {@see plaintext} takes the tags out too.
-     *
-     * @param string $html The report's spelling.
-     * @return string Plain text, not HTML-escaped.
-     */
-    private static function plain(string $html): string {
-        if (\core\di::get(\core\formatting::class)->get_striptags()) {
-            return html_entity_decode($html, ENT_QUOTES | ENT_HTML401, 'UTF-8');
-        }
-        return plaintext::from_formatted($html);
     }
 
     /**

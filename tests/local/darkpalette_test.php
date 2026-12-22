@@ -81,4 +81,40 @@ final class darkpalette_test extends \advanced_testcase {
             strpos($scss, (string) file_get_contents($CFG->dirroot . '/theme/dimensions/scss/pre.scss'))
         );
     }
+
+    /**
+     * The colour Boost Union paints a coloured navbar with reaches the pre SCSS: the site's tint, or the tint of the
+     * flavour being compiled. None is written for a navbar Boost Union does not colour.
+     */
+    public function test_the_navbar_tint_is_boost_unions(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        require_once($CFG->dirroot . '/theme/dimensions/lib.php');
+        $theme = \core\output\theme_config::load('dimensions');
+        $line = static fn(string $colour): string => "\n\$dimensions-navbar-tint: {$colour} !default;\n";
+
+        set_config('navbartint', '#123456', 'theme_boost_union');
+        $this->assertSame('', darkpalette::navbar_tint_scss($theme), 'The light navbar carries no tint.');
+        set_config('navbarcolor', 'coloreddark', 'theme_boost_union');
+        $this->assertSame($line('#123456'), darkpalette::navbar_tint_scss($theme));
+        $this->assertStringContainsString($line('#123456'), theme_dimensions_get_pre_scss($theme));
+
+        set_config('navbartint', 'rgba(18, 52, 86, .5)', 'theme_boost_union');
+        $this->assertSame($line('rgba(18, 52, 86, .5)'), darkpalette::navbar_tint_scss($theme));
+        set_config('navbartint', 'rgb(,,)', 'theme_boost_union');
+        $this->assertSame('', darkpalette::navbar_tint_scss($theme), 'A blank channel, which Sass does not compile.');
+
+        $flavour = $DB->insert_record('theme_boost_union_flavours', (object) [
+            'title' => 'Tinted', 'sort' => 1, 'look_navbartint' => '#654321', 'timecreated' => 1, 'timemodified' => 1,
+        ]);
+        $GLOBALS['themeboostunionappliedflavour'] = $flavour;
+        try {
+            $this->assertSame($line('#654321'), darkpalette::navbar_tint_scss($theme), 'The flavour being compiled.');
+        } finally {
+            unset($GLOBALS['themeboostunionappliedflavour']);
+        }
+        set_config('navbartint', '', 'theme_boost_union');
+        set_config('brandcolor', '', 'theme_boost_union');
+        $this->assertSame('', darkpalette::navbar_tint_scss($theme), 'No tint and no brand colour.');
+    }
 }

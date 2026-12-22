@@ -198,7 +198,8 @@ class after_form_definition {
             'autocomplete',
             choice::ELEMENT,
             get_string('landingfield_relatedpairs', landingfields::COMPONENT),
-            choice::options($linked),
+            // The form's select prints an option's text raw, and the autocomplete reads it back as HTML.
+            array_map('s', choice::options($linked)),
             [
                 'multiple' => true,
                 'noselectionstring' => get_string('landingfield_relatedpairs_none', landingfields::COMPONENT),

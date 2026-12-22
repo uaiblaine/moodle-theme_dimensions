@@ -159,6 +159,7 @@ function theme_dimensions_get_pre_scss($theme) {
 
     // The dark palette, before the file that defaults it (local\darkpalette).
     $scss .= \theme_dimensions\local\darkpalette::scss();
+    $scss .= \theme_dimensions\local\darkpalette::navbar_tint_scss($theme);
 
     // And add this theme's pre SCSS file to the stack.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/pre.scss');

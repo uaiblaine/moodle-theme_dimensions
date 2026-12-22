@@ -21,8 +21,8 @@ use theme_dimensions\local\flavourchoice;
 /**
  * Theme Dimensions - Decides which flavour sheets are missing and builds each in a PHP process of its own.
  *
- * Boost Union cannot compile two flavours in one process ({@see builder}), and core runs every task of a cron run
- * in the cron process, so each sheet is built by a child running cli/build_flavour_css.php --flavourid. The
+ * A compile takes seconds and some 150 MB, and core runs every task of a cron run in the cron process, which also keeps
+ * the $CFG of its start, so each sheet is built by a child running cli/build_flavour_css.php --flavourid. The
  * children run one at a time: every compile takes the theme's single CSS lock, so parallel children would only
  * queue on it.
  *

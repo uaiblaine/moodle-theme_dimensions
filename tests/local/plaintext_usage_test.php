@@ -31,7 +31,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class plaintext_usage_test extends \basic_testcase {
     /**
-     * Every `'escape' => false` in the plugin's PHP is the helper's own or inside a plaintext::from_formatted() call.
+     * Every `'escape' => false` in the plugin's PHP is the helper's own or inside a plaintext::from_formatted() call, and
+     * every such call holds one.
      *
      * @return void
      */
@@ -45,6 +46,7 @@ final class plaintext_usage_test extends \basic_testcase {
 
         $read = 0;
         $found = [];
+        $escaped = [];
         foreach ($files as $file) {
             $path = substr($file->getPathname(), strlen($root) + 1);
             if ($file->getExtension() !== 'php' || $path === 'classes/local/plaintext.php') {
@@ -63,7 +65,12 @@ final class plaintext_usage_test extends \basic_testcase {
             }
             $code = preg_replace_callback(
                 '/plaintext::from_formatted(\((?:[^()]++|(?1))*\))/',
-                static fn(array $match): string => str_repeat("\n", substr_count($match[0], "\n")),
+                static function (array $match) use ($path, &$escaped): string {
+                    if (!preg_match('/([\'"])escape\1\s*=>\s*false/', $match[0])) {
+                        $escaped[] = $path . ' ' . $match[0];
+                    }
+                    return str_repeat("\n", substr_count($match[0], "\n"));
+                },
                 $code
             );
             preg_match_all('/([\'"])escape\1\s*=>\s*false/', $code, $matches, PREG_OFFSET_CAPTURE);
@@ -74,5 +81,7 @@ final class plaintext_usage_test extends \basic_testcase {
 
         $this->assertGreaterThan(0, $read);
         $this->assertSame([], $found, 'Use \\theme_dimensions\\local\\plaintext::format() or ::from_formatted().');
+        // The helper returns its input untouched while core strips the tags, so an escaped one is escaped twice on the page.
+        $this->assertSame([], $escaped, 'What core escaped goes through \\theme_dimensions\\local\\plaintext::from_escaped().');
     }
 }

@@ -224,6 +224,18 @@ final class branding extends table {
     }
 
     /**
+     * The category a record names, or null when this site has none by that idnumber or name path (it may have been
+     * renamed since).
+     *
+     * @param array $raw The record as the file holds it.
+     * @return string|null The key.
+     */
+    public function names(array $raw): ?string {
+        $category = $raw['category'] ?? null;
+        return $this->is_category_key($category) ? $this->key(['category' => $category])['key'] : null;
+    }
+
+    /**
      * The label: the category's name path, or its idnumber.
      *
      * @param array $record The record.
