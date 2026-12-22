@@ -1033,6 +1033,8 @@ final class records_hardening_test extends \advanced_testcase {
             '/a<b>c',
             ' javascript:alert(1)',
             'javascript:alert(1) ',
+            ' /course/view.php?id=2',
+            '/course/view.php?id=2 ',
             "/a\x60b",
             'ftp://example.com/a',
             'file:///etc/passwd',
@@ -1078,6 +1080,59 @@ final class records_hardening_test extends \advanced_testcase {
         $this->apply_all($this->source($this->file([self::MENUS => $records])));
         $this->assertSame(count($accepted), $DB->count_records(self::MENUS), 'Control: each accepted address is written.');
         $this->assertSame(count($accepted), $DB->count_records(self::ITEMS));
+    }
+
+    /**
+     * An item's address with a colon in its path is judged by what stands before the first one, unless it starts with a
+     * slash: anything but an allowed scheme makes the menu invalid and writes nothing. The controls, written as given: an
+     * allowed scheme before a number, an address of this site with a colon in its path, and relative addresses with a
+     * colon in the query or the fragment.
+     *
+     * @return void
+     */
+    public function test_a_menu_item_address_is_judged_by_what_stands_before_its_colon(): void {
+        global $DB;
+
+        $refused = [
+            'other:name',
+            'other:1',
+            'OTHER:80/a',
+            'other/a:80',
+            'other/a:{courseid}',
+            '{courseurl}:1/a',
+            ':#top',
+        ];
+        $records = [];
+        foreach ($refused as $n => $url) {
+            $records[] = $this->menu('Bad ' . $n, ['items' => [$this->item('I', ['url' => $url])]]);
+        }
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        foreach ($refused as $n => $url) {
+            $this->assertSame(plan::INVALID, $plan->row(records::key(self::MENUS, $n))['status'], $url);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+        $this->assertSame(0, $DB->count_records(self::ITEMS));
+
+        $accepted = [
+            'tel:112',
+            'TEL:61999',
+            'https:443/a',
+            '/course/view.php/a:1/b',
+            'course/view.php?next=a:b',
+            '?next=a:b',
+            '#a:b',
+            '{pageurl}?next=a:b',
+        ];
+        $records = [];
+        foreach ($accepted as $n => $url) {
+            $records[] = $this->menu('Good ' . $n, ['items' => [$this->item('I' . $n, ['url' => $url])]]);
+        }
+        $this->apply_all($this->source($this->file([self::MENUS => $records])));
+        foreach ($accepted as $n => $url) {
+            $this->assertSame($url, $DB->get_field(self::ITEMS, 'url', ['title' => 'I' . $n]), 'Control: ' . $url);
+        }
     }
 
     /**

@@ -24,6 +24,7 @@
 
 namespace theme_dimensions\local\hook\course;
 
+use theme_dimensions\local\addressscheme;
 use theme_dimensions\local\landingfields;
 
 /**
@@ -102,13 +103,15 @@ class after_form_validation {
     }
 
     /**
-     * Whether an address is a URL that an enabled media player embeds.
+     * Whether an address is a web address, or one of this site, that an enabled media player embeds.
+     *
+     * Only http and https: a player takes a video file by its extension alone.
      *
      * @param string $url The address as typed.
      * @return bool Whether the page will be able to embed it.
      */
     public static function embeddable(string $url): bool {
-        if ($url === '' || clean_param($url, PARAM_URL) !== $url) {
+        if ($url === '' || clean_param($url, PARAM_URL) !== $url || !addressscheme::allowed($url, ['http', 'https'])) {
             return false;
         }
         return \core_media_manager::instance()->can_embed_url(new \moodle_url($url));

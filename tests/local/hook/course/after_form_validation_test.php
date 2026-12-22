@@ -81,6 +81,20 @@ final class after_form_validation_test extends \advanced_testcase {
     }
 
     /**
+     * A video file's address is http, https or relative: another scheme is refused on the field. The same file over https
+     * and from this site are the controls.
+     */
+    public function test_a_video_file_of_another_scheme_is_refused_on_the_field(): void {
+        $this->resetAfterTest();
+        $element = 'customfield_' . landingfields::SHORTNAME_VIDEOURL;
+        $expected = [$element => get_string('landing_videourlinvalid', landingfields::COMPONENT)];
+
+        $this->assertSame([], $this->errors_for([$element => 'https://example.com/a.mp4']), 'Control: a player takes the file.');
+        $this->assertSame([], $this->errors_for([$element => '/local/a.mp4']), 'Control: a file of this site.');
+        $this->assertSame($expected, $this->errors_for([$element => 'ftp://example.com/a.mp4']));
+    }
+
+    /**
      * Disabling every player turns a pass into a refusal: the check is live, not a list of hosts.
      *
      * Every player has to go, not only media_youtube: media_videojs embeds YouTube

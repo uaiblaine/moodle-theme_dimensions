@@ -889,6 +889,32 @@ final class landing_page_test extends \advanced_testcase {
     }
 
     /**
+     * A stored video file address of another scheme is dropped from the page, saved directly since a restore or a web
+     * service writes the field without the form. The same file over https is the control.
+     */
+    public function test_a_stored_video_file_of_another_scheme_is_dropped(): void {
+        $this->resetAfterTest();
+        $this->prepare_fields();
+        $video = function (string $url): ?array {
+            global $PAGE;
+            $course = $this->create_offering(landingfields::MODEL_COURSE, landingfields::MODALITY_ONLINE, [], [
+                'customfield_' . landingfields::SHORTNAME_VIDEOURL => $url,
+            ]);
+            $PAGE->set_url('/theme/dimensions/landing.php', ['id' => $course->id]);
+            return (new landing_page(
+                $course,
+                landingfields::values($course->id),
+                new resolution(resolution::STATE_CLOSED),
+                []
+            ))->export_for_template($PAGE->get_renderer('core'))->video;
+        };
+
+        $control = $video('https://example.com/a.mp4');
+        $this->assertStringContainsString('https://example.com/a.mp4', $control['html'], 'Control: the file is embedded.');
+        $this->assertNull($video('ftp://example.com/a.mp4'));
+    }
+
+    /**
      * With the site's own player order untouched, the address still embeds - through Video.JS by default.
      *
      * The page does not pick a player: whichever enabled one takes the address
