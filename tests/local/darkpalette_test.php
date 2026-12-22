@@ -103,6 +103,16 @@ final class darkpalette_test extends \advanced_testcase {
         $this->assertSame($line('rgba(18, 52, 86, .5)'), darkpalette::navbar_tint_scss($theme));
         set_config('navbartint', 'rgb(,,)', 'theme_boost_union');
         $this->assertSame('', darkpalette::navbar_tint_scss($theme), 'A blank channel, which Sass does not compile.');
+        // Neither form offers these; config.php and the database can hold them.
+        foreach (['rgb(1.2.3, 0, 0)', 'rgb(1, 2, 3, 4)', 'rgba(1, 2, 3)', 'not', 'and', 'or', 'true', 'false', 'null'] as $value) {
+            set_config('navbartint', $value, 'theme_boost_union');
+            $this->assertSame('', darkpalette::navbar_tint_scss($theme), $value);
+        }
+        $kept = ['red', 'orange', 'navy', 'transparent', 'currentColor', 'hsl(120, 50%, 25.5%)', 'hsla(1, 2%, 3%, 0.5)'];
+        foreach ($kept as $value) {
+            set_config('navbartint', $value, 'theme_boost_union');
+            $this->assertSame($line($value), darkpalette::navbar_tint_scss($theme), 'Control: ' . $value);
+        }
 
         $flavour = $DB->insert_record('theme_boost_union_flavours', (object) [
             'title' => 'Tinted', 'sort' => 1, 'look_navbartint' => '#654321', 'timecreated' => 1, 'timemodified' => 1,

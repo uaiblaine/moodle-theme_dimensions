@@ -215,11 +215,20 @@ final class flavours extends table {
      * @return array title => row.
      */
     public function site(): array {
+        return array_map(static fn(array $rows): \stdClass => $rows[0], $this->rows());
+    }
+
+    /**
+     * Every flavour, by title: Boost Union lets two share one.
+     *
+     * @return array title => rows.
+     */
+    public function rows(): array {
         global $DB;
 
         $rows = [];
         foreach ($DB->get_records(self::name(), null, 'sort ASC, id ASC') as $row) {
-            $rows[(string) $row->title] ??= $row;
+            $rows[(string) $row->title][] = $row;
         }
         return $rows;
     }

@@ -140,6 +140,18 @@ abstract class table {
     abstract public function site(): array;
 
     /**
+     * Every row of this site, the ones site() leaves out because an earlier row has their key included.
+     *
+     * A snapshot holds these, since a restore puts the table back whole. A table whose key is unique, or whose rows a
+     * restore never deletes, has none to add.
+     *
+     * @return array key => \stdClass[] rows, in site()'s order.
+     */
+    public function rows(): array {
+        return array_map(static fn(\stdClass $row): array => [$row], $this->site());
+    }
+
+    /**
      * A row of this site in the file's shape.
      *
      * @param \stdClass $row The row.
@@ -270,6 +282,16 @@ abstract class table {
      * @return bool
      */
     public function removable(): bool {
+        return true;
+    }
+
+    /**
+     * Whether a row stays itself when its key changes, as a retitled flavour does: a restore then writes a record over
+     * the row it was read from. A table whose key is another object's id answers false, and is written by its key.
+     *
+     * @return bool
+     */
+    public function renames(): bool {
         return true;
     }
 

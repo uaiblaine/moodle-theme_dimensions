@@ -47,6 +47,9 @@ final class records {
     /** @var string The first segment of every record's plan key: no component or file setting may be named so. */
     public const KEY = 'records';
 
+    /** @var string The field of a snapshot's record holding the id of the row it was read from; an import ignores it. */
+    public const ROWID = 'rowid';
+
     /** @var array The tables, in the order they are written. */
     public const TABLES = [flavours::class, menus::class, snippets::class, branding::class];
 
@@ -116,7 +119,8 @@ final class records {
     }
 
     /**
-     * Every row of the given tables, whoever may write them, for a snapshot: a restore puts back exactly these rows.
+     * Every row of the given tables, whoever may write them, for a snapshot: a restore puts back exactly these rows. Each
+     * record carries its row's id, since a name may change, or be shared, after the snapshot.
      *
      * @param array $tables The table names.
      * @return array 'records' => [table => [record]] (an empty table as an empty list), 'files' => stored files.
@@ -128,7 +132,11 @@ final class records {
             if (!in_array($name, $tables, true)) {
                 continue;
             }
-            [$records[$name], $files] = self::rows($handler, $handler->site());
+            $rows = array_merge(...array_values($handler->rows()));
+            [$records[$name], $files] = self::rows($handler, $rows);
+            foreach ($rows as $n => $row) {
+                $records[$name][$n][self::ROWID] = (int) $row->id;
+            }
             $pack += $files;
         }
         return ['records' => $records, 'files' => $pack];
@@ -196,11 +204,15 @@ final class records {
     /**
      * The rows of one table.
      *
-     * A restore deletes the rows its snapshot lacks, and a record holds its row whatever becomes of the record: refused
-     * (the site stopped offering one of its values since), or named twice. When a record's own row cannot be told (its
-     * category was renamed, or the record is refused and no row has its name any more), any row the snapshot seems to
-     * lack may be that one, so none is deleted. A record the site holds as it is has nothing to restore, even one an
-     * import would refuse.
+     * A restore deletes the rows its snapshot lacks, so each of its records is first given the row it was read from
+     * ({@see self::held_rows()}), whatever that row is called now and whatever becomes of the record: refused, or without
+     * a key an import could match. A record the site holds as it is has nothing to restore, even one an import would
+     * refuse.
+     *
+     * A record not told by its id is told by its name alone: its row was deleted, and perhaps created again since, or the
+     * snapshot was kept before its records carried ids. When such a record will not be written, and the site does not
+     * hold it as it is, its row may go by another name now: any row the snapshot seems to lack may be that one, so none
+     * is deleted.
      *
      * @param table $handler The table.
      * @param array $list The file's records.
@@ -219,7 +231,11 @@ final class records {
         $rows = [];
         $named = [];
         $restores = $replace && $handler->removable();
+        // Whether a record is written over the row it was read from, and not over the one its key names.
+        $byrow = $restores && $handler->renames();
         $handler->restoring = $replace;
+        [$own, $asstored, $byid] = $restores ? self::held_rows($handler, $list) : [[], [], []];
+        $kept = [];
         $held = [];
         $untold = false;
         foreach ($cleaned as $n => $clean) {
@@ -227,57 +243,115 @@ final class records {
             $key = $handler->key($record);
             $shown = $handler->shown($record, $key['key']);
             $row = self::row(self::key($name, $n), $handler, $handler->label($record));
-            $names = $restores ? $handler->names($list[$n]) : null;
-            if ($names !== null) {
-                $held[$names] = true;
-            }
-            $untold = $untold || $names === null;
-            $asstored = $names !== null && isset($site[$names]) && self::as_stored($handler, $list[$n], $site[$names]);
             if ($clean['invalid'] !== '') {
                 $row['status'] = plan::INVALID;
                 $row['reason'] = $clean['invalid'];
             } else if ($key['key'] === null) {
                 $row['status'] = plan::UNMAPPABLE;
                 $row['reason'] = $key['unmappable'];
-            } else if (isset($named[$key['key']])) {
+            } else if (!$byrow && isset($named[$key['key']])) {
                 $row['status'] = plan::INVALID;
                 $row['reason'] = get_string('settingstransfer_reason_twice', 'theme_dimensions');
             } else {
                 $named[$key['key']] = true;
                 $row['match'] = $key['key'];
-                $row = self::plan_record($row, $handler, $record, $site[$key['key']] ?? null, $package);
+                $target = $byrow ? ($own[$n] ?? null) : ($site[$key['key']] ?? null);
+                $row = self::plan_record($row, $handler, $record, $target, $package);
             }
-            if ($asstored && $row['status'] === plan::INVALID) {
+            if (isset($asstored[$n]) && in_array($row['status'], [plan::INVALID, plan::UNMAPPABLE], true)) {
                 $row = ['status' => plan::UNCHANGED, 'reason' => '', 'notes' => []] + $row;
             }
-            if ($shown && $names !== null && !isset($site[$names]) && $row['status'] === plan::INVALID) {
-                // Nothing will be written under that name, and its row may go by another now.
-                $untold = true;
+            foreach ([$own[$n] ?? null, $row['site']] as $siterow) {
+                if ($siterow !== null) {
+                    $kept[(int) $siterow->id] = true;
+                }
+            }
+            if ($restores && !isset($list[$n][self::ROWID])) {
+                // An earlier version kept one row of each name: another of that name is not one the snapshot lacks.
+                $held[(string) $handler->names($list[$n])] = true;
+            }
+            if ($restores && !isset($byid[$n])) {
+                $untold = $untold || !in_array($row['status'], [plan::NEW, plan::CHANGES, plan::UNCHANGED], true);
             }
             $rows[$row['key']] = self::sealed($row, $shown);
         }
         if ($restores) {
-            foreach ($site as $key => $siterow) {
-                if (isset($held[(string) $key])) {
-                    continue;
+            foreach ($handler->rows() as $key => $siterows) {
+                foreach ($siterows as $siterow) {
+                    if (!isset($kept[(int) $siterow->id]) && !isset($held[(string) $key])) {
+                        $row = self::plan_removal($handler, $siterow, $untold);
+                        $rows[$row['key']] = $row;
+                    }
                 }
-                $label = $handler->label($handler->export($siterow));
-                $row = self::row(self::remove_key($name, (int) $siterow->id), $handler, $label);
-                $row['site'] = $siterow;
-                $row['remove'] = true;
-                if (!$handler->allowed($siterow, [])) {
-                    $row['status'] = plan::NOTALLOWED;
-                    $row['title'] = '';
-                } else if ($untold) {
-                    $row['status'] = plan::UNMAPPABLE;
-                    $row['reason'] = get_string('settingstransfer_reason_untold', 'theme_dimensions');
-                } else {
-                    $row['status'] = plan::REMOVES;
-                }
-                $rows[$row['key']] = $row;
             }
         }
         return $rows;
+    }
+
+    /**
+     * The row of a restore that deletes a row its snapshot lacks.
+     *
+     * @param table $handler The table.
+     * @param \stdClass $siterow The row.
+     * @param bool $untold Whether it may be a row the snapshot holds under another name, and is kept.
+     * @return array The plan's row.
+     */
+    private static function plan_removal(table $handler, \stdClass $siterow, bool $untold): array {
+        $label = $handler->label($handler->export($siterow));
+        $row = self::row(self::remove_key($handler::name(), (int) $siterow->id), $handler, $label);
+        $row['site'] = $siterow;
+        $row['remove'] = true;
+        if (!$handler->allowed($siterow, [])) {
+            $row['status'] = plan::NOTALLOWED;
+            $row['title'] = '';
+        } else if ($untold) {
+            $row['status'] = plan::UNMAPPABLE;
+            $row['reason'] = get_string('settingstransfer_reason_untold', 'theme_dimensions');
+        } else {
+            $row['status'] = plan::REMOVES;
+        }
+        return $row;
+    }
+
+    /**
+     * The row of this site each record of a snapshot holds, no row held twice: the row it was read from, by its id. A
+     * record whose row is gone (deleted, and perhaps created again by a restore), or that carries no id, takes a row of
+     * its name no other record holds, one stored exactly as it says before any other.
+     *
+     * @param table $handler The table.
+     * @param array $list The snapshot's records.
+     * @return array [row by the record's place, those stored as the record says, those told by their id].
+     */
+    private static function held_rows(table $handler, array $list): array {
+        $free = [];
+        foreach ($handler->rows() as $name => $siterows) {
+            foreach ($siterows as $siterow) {
+                $free[(int) $siterow->id] = [(string) $name, $siterow];
+            }
+        }
+        $own = [];
+        foreach ($list as $n => $raw) {
+            $id = $raw[self::ROWID] ?? null;
+            if (is_int($id) && isset($free[$id])) {
+                $own[$n] = $free[$id][1];
+                unset($free[$id]);
+            }
+        }
+        $byid = $own;
+        foreach ([true, false] as $exact) {
+            foreach (array_diff_key($list, $own) as $n => $raw) {
+                $name = $handler->names($raw);
+                foreach ($free as $id => [$called, $siterow]) {
+                    if ($name === $called && (!$exact || self::as_stored($handler, $raw, $siterow))) {
+                        $own[$n] = $siterow;
+                        unset($free[$id]);
+                        break;
+                    }
+                }
+            }
+        }
+        $asstored = array_filter($own, fn($siterow, $n) => self::as_stored($handler, $list[$n], $siterow), ARRAY_FILTER_USE_BOTH);
+        return [$own, $asstored, $byid];
     }
 
     /**
@@ -290,7 +364,7 @@ final class records {
      */
     private static function as_stored(table $handler, array $raw, \stdClass $siterow): bool {
         $files = $raw['files'] ?? [];
-        unset($raw['files']);
+        unset($raw['files'], $raw[self::ROWID]);
         if (json_encode($raw) !== json_encode($handler->export($siterow))) {
             return false;
         }
@@ -572,18 +646,19 @@ final class records {
             return;
         }
         $handler = self::handlers()[$name];
-        $site = $handler->site();
-        $byid = [];
-        foreach ($site as $row) {
-            $byid[(int) $row->id] = $row;
-        }
+        $named = $handler->rows();
+        $byid = array_column(array_merge(...array_values($named)), null, 'id');
         foreach ($written as $key => $row) {
             if ($row['remove']) {
                 $ok = !isset($byid[(int) $row['site']->id]);
             } else {
-                $now = $site[$row['match']] ?? null;
-                $ok = $now !== null && table::normal($handler->stored($now)) === table::normal($row['data'])
-                    && self::files_read_back($handler, $now, $row['files']);
+                // A row written over is read by its id; a new one is among the rows of its name, which may be several.
+                $id = (int) ($row['site']->id ?? 0);
+                $ok = false;
+                foreach ($id ? array_filter([$byid[$id] ?? null]) : ($named[$row['match']] ?? []) as $now) {
+                    $ok = $ok || (table::normal($handler->stored($now)) === table::normal($row['data'])
+                        && self::files_read_back($handler, $now, $row['files']));
+                }
             }
             $outcome = $ok ? result::APPLIED : result::NOTAPPLIED;
             $reason = $ok ? '' : get_string('settingstransfer_reason_readback', 'theme_dimensions');

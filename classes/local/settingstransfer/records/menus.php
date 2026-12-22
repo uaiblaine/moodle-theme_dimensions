@@ -401,11 +401,20 @@ final class menus extends table {
      * @return array key => row.
      */
     public function site(): array {
+        return array_map(static fn(array $rows): \stdClass => $rows[0], $this->rows());
+    }
+
+    /**
+     * Every menu, by title and location: Boost Union lets two share both.
+     *
+     * @return array key => rows.
+     */
+    public function rows(): array {
         global $DB;
 
         $rows = [];
         foreach ($DB->get_records(self::name(), null, 'sortorder ASC, id ASC') as $row) {
-            $rows[self::key_of((string) $row->title, self::ids($row->location) ?? [])] ??= $row;
+            $rows[self::key_of((string) $row->title, self::ids($row->location) ?? [])][] = $row;
         }
         return $rows;
     }

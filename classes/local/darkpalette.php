@@ -144,8 +144,11 @@ final class darkpalette {
 
         $scss = \theme_boost_union\util\scss::get_scss_navbar($theme, $themeboostunionappliedflavour ?? null);
         // Boost Union's colour rule lets a channel be blank, which does not compile as Sass.
-        $number = '\s*(?:\d[\d.]*|\.\d+)%?\s*';
-        $colour = "#(?:[0-9a-f]{3}){1,2}|[a-z]+|(?:rgb|hsl)a?\({$number}(?:,{$number}){2,3}\)";
+        $number = '\s*(?:\d+(?:\.\d+)?|\.\d+)%?\s*';
+        // A colour's name, never a word Sass reads as its own.
+        $word = '(?!(?:not|and|or|true|false|null)\b)[a-z]+';
+        $colour = "#(?:[0-9a-f]{3}){1,2}|{$word}|(?:rgb|hsl)\({$number}(?:,{$number}){2}\)"
+            . "|(?:rgb|hsl)a\({$number}(?:,{$number}){3}\)";
         if (!preg_match("/--bu-navbar-bg:\s*({$colour})\s*;/i", $scss, $matches)) {
             return '';
         }

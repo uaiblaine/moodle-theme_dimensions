@@ -147,6 +147,54 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
+     * The plan's rows of one table for the restore of a snapshot.
+     *
+     * @param result $result The import that kept it.
+     * @param string $table The table.
+     * @return array[] Each [title, whether it is a deletion, status].
+     */
+    private function restore_rows(result $result, string $table): array {
+        $rows = applier::preview(source::snapshot($result->snapshot))->rows();
+        $rows = array_filter($rows, static fn(array $row): bool => $row['name'] === $table);
+        return array_map(static fn(array $row): array => [$row['title'], $row['remove'], $row['status']], array_values($rows));
+    }
+
+    /**
+     * A copy of a snapshot as an earlier version kept it, its records without their rows' ids.
+     *
+     * @param result $result The import that kept the snapshot.
+     * @return result One naming the copy.
+     */
+    private function without_ids(result $result): result {
+        $file = snapshots::get($result->snapshot);
+        $document = json_decode($file->get_content(), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($document['records'] as $table => $records) {
+            foreach (array_keys($records) as $n) {
+                $this->assertArrayHasKey(records::ROWID, $document['records'][$table][$n], 'Precondition.');
+                unset($document['records'][$table][$n][records::ROWID]);
+            }
+        }
+        foreach (['components', 'files'] as $map) {
+            $document[$map] = (object) $document[$map];
+        }
+        $older = new result();
+        $older->snapshot = (int) snapshots::store(json_encode($document), time())->get_itemid();
+        return $older;
+    }
+
+    /**
+     * Assert that every row of an import read back as written.
+     *
+     * @param result $result The outcome.
+     * @return void
+     */
+    private function assert_all_applied(result $result): void {
+        $outcomes = array_column($result->rows, 'outcome');
+        $this->assertNotEmpty($outcomes);
+        $this->assertSame([result::APPLIED], array_values(array_unique($outcomes)));
+    }
+
+    /**
      * A smart menu record of a file.
      *
      * @param string $title The title.
@@ -557,30 +605,118 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
-     * Restoring deletes no menu while it cannot write one of the snapshot's under a name the site has not: a menu renamed
-     * since would be deleted and not come back. Before its provider goes the same snapshot offers the renamed menu's
-     * deletion, since it writes the menu under its former name.
+     * A menu renamed since is told by its id: it takes its name back in its own row, and is never offered for deletion,
+     * not even while its record is refused and a new menu has taken its former name.
      *
      * @return void
      */
-    public function test_a_restore_deletes_nothing_while_a_refused_record_has_no_row(): void {
+    public function test_a_restore_knows_a_renamed_row(): void {
         global $DB;
 
         $this->apply_all($this->source($this->file([self::MENUS => [
             $this->menu('Renamed', ['items' => [$this->item('Only copy')]]),
         ]])));
+        $id = (int) $DB->get_field(self::MENUS, 'id', ['title' => 'Renamed'], MUST_EXIST);
         $good = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('First')]])));
         $DB->set_field(self::ITEMS, 'url', null, ['title' => 'Only copy']);
         $refused = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Second')]])));
-        $DB->set_field(self::MENUS, 'title', 'New name', ['title' => 'Renamed']);
+        $DB->set_field(self::MENUS, 'title', 'New name', ['id' => $id]);
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Renamed', ['cssclass' => 'stranger'])]])));
 
-        $statuses = array_column(applier::preview(source::snapshot($good->snapshot))->rows(), 'status', 'title');
-        $this->assertSame(plan::REMOVES, $statuses['New name'], 'Control: the menu comes back under its former name.');
-        $restore = source::snapshot($refused->snapshot);
-        $statuses = array_column(applier::preview($restore)->rows(), 'status', 'title');
-        $this->assertSame(plan::INVALID, $statuses['Renamed']);
-        $this->assertSame(plan::UNMAPPABLE, $statuses['New name']);
-        $this->apply_all($restore);
+        $this->assertEqualsCanonicalizing([
+            ['Renamed', false, plan::INVALID], ['First', false, plan::UNCHANGED],
+            ['Second', true, plan::REMOVES], ['Renamed', true, plan::REMOVES],
+        ], $this->restore_rows($refused, self::MENUS), 'The stranger goes, the renamed menu is not named.');
+        $this->apply_all(source::snapshot($refused->snapshot));
+        $this->assertSame('New name', $DB->get_field(self::MENUS, 'title', ['id' => $id]));
+        $this->assertTrue($DB->record_exists(self::ITEMS, ['title' => 'Only copy', 'menu' => $id]));
+
+        $this->assertEqualsCanonicalizing([
+            ['Renamed', false, plan::CHANGES], ['First', true, plan::REMOVES],
+        ], $this->restore_rows($good, self::MENUS));
+        $this->apply_all(source::snapshot($good->snapshot));
+        $this->assertSame([$id => 'Renamed'], $DB->get_records_menu(self::MENUS, null, '', 'id, title'));
+    }
+
+    /**
+     * A row deleted since and created again has another id: once renamed it can be told neither by its id nor by its name,
+     * so while its record can be neither written nor found as it was, nothing of the table is deleted, a new row under
+     * the former name notwithstanding. As it was, and with its record writable, are the controls.
+     *
+     * @return void
+     */
+    public function test_a_restore_deletes_nothing_while_a_row_created_again_cannot_be_told(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Again', ['items' => [$this->item('Only copy')]]),
+        ]])));
+        $DB->set_field(self::ITEMS, 'url', null, ['title' => 'Only copy']);
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Created')]])));
+        // Created again: the same row under an id the snapshot does not hold.
+        $id = (int) $DB->get_field(self::MENUS, 'id', ['title' => 'Again'], MUST_EXIST);
+        $new = 1000 + (int) $DB->get_field(self::MENUS, 'MAX(id)', []);
+        $DB->execute('UPDATE {' . self::MENUS . '} SET id = ? WHERE id = ?', [$new, $id]);
+        $DB->set_field(self::ITEMS, 'menu', $new, ['menu' => $id]);
+        \cache_helper::purge_all();
+        $this->assertSame(
+            [['Again', false, plan::UNCHANGED], ['Created', true, plan::REMOVES]],
+            $this->restore_rows($result, self::MENUS),
+            'Control: known by what it holds.'
+        );
+
+        $DB->set_field(self::MENUS, 'title', 'Renamed since', ['id' => $new]);
+        $kept = [
+            ['Again', false, plan::INVALID], ['Renamed since', true, plan::UNMAPPABLE], ['Created', true, plan::UNMAPPABLE],
+        ];
+        $this->assertEqualsCanonicalizing($kept, $this->restore_rows($result, self::MENUS));
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Again')]])));
+        $this->assertEqualsCanonicalizing($kept, $this->restore_rows($result, self::MENUS), 'A stranger took the name.');
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertTrue($DB->record_exists(self::ITEMS, ['title' => 'Only copy', 'menu' => $new]));
+        $this->assertTrue($DB->record_exists(self::MENUS, ['id' => $new]));
+    }
+
+    /**
+     * A snapshot kept before its records carried ids tells the rows by name: while one of its records can be neither
+     * written nor found as it was, nothing of its table is deleted, a new row under its name notwithstanding. A record
+     * that can be written, and one the site holds as it was, are the controls.
+     *
+     * @return void
+     */
+    public function test_an_older_snapshot_deletes_nothing_while_a_row_cannot_be_told(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Renamed', ['items' => [$this->item('Only copy')]]),
+        ]])));
+        $good = $this->without_ids($this->apply_all($this->source($this->file([self::MENUS => [$this->menu('First')]]))));
+        $DB->set_field(self::ITEMS, 'url', null, ['title' => 'Only copy']);
+        $refused = $this->without_ids($this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Second')]]))));
+        $this->assertEqualsCanonicalizing([
+            ['Renamed', false, plan::UNCHANGED], ['First', false, plan::UNCHANGED], ['Second', true, plan::REMOVES],
+        ], $this->restore_rows($refused, self::MENUS), 'Control: every record is as it was.');
+        $DB->set_field(self::MENUS, 'title', 'First', ['title' => 'Second']);
+        $this->assertSame(
+            [['Renamed', false, plan::UNCHANGED], ['First', false, plan::UNCHANGED]],
+            $this->restore_rows($refused, self::MENUS),
+            'An earlier version kept one of two rows of a name: the other is not one the snapshot lacks.'
+        );
+        $DB->set_field(self::MENUS, 'title', 'Second', ['id' => $DB->get_field(self::MENUS, 'MAX(id)', [])]);
+
+        $DB->set_field(self::MENUS, 'title', 'New name', ['title' => 'Renamed']);
+        $this->assertEqualsCanonicalizing([
+            ['Renamed', false, plan::NEW], ['New name', true, plan::REMOVES],
+            ['First', true, plan::REMOVES], ['Second', true, plan::REMOVES],
+        ], $this->restore_rows($good, self::MENUS), 'Control: the menu comes back under its former name.');
+        $kept = [
+            ['Renamed', false, plan::INVALID], ['First', false, plan::UNCHANGED],
+            ['New name', true, plan::UNMAPPABLE], ['Second', true, plan::UNMAPPABLE],
+        ];
+        $this->assertEqualsCanonicalizing($kept, $this->restore_rows($refused, self::MENUS));
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Renamed')]])));
+        $this->assertEqualsCanonicalizing($kept, $this->restore_rows($refused, self::MENUS), 'A stranger took the name.');
+        $this->apply_all(source::snapshot($refused->snapshot));
         $this->assertTrue($DB->record_exists(self::MENUS, ['title' => 'New name']));
         $this->assertTrue($DB->record_exists(self::ITEMS, ['title' => 'Only copy']));
     }
@@ -622,13 +758,138 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
-     * Restoring deletes no branding while a record of the snapshot names a category this site cannot find: the category
-     * may have been renamed, and its row is then the one the snapshot seems to lack. Before the renaming the same
-     * snapshot offers to delete the row the import created, and only that one.
+     * A record no import can match holds its row: a flavour without a title and a menu without a location read unchanged
+     * as they were, and given one since they are not offered for deletion. What the import created is, throughout. In a
+     * snapshot whose records carry no ids the edited rows cannot be told, and nothing is deleted.
      *
      * @return void
      */
-    public function test_a_restore_deletes_no_branding_while_a_category_cannot_be_told(): void {
+    public function test_a_restore_keeps_the_row_of_a_record_without_a_key(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([
+            self::FLAVOURS => [['title' => 'Blank']],
+            self::MENUS => [$this->menu('Nowhere', ['items' => [$this->item('Only copy')]])],
+        ])));
+        $DB->set_field(self::FLAVOURS, 'title', '', ['title' => 'Blank']);
+        $DB->set_field(self::MENUS, 'location', '[]', ['title' => 'Nowhere']);
+        $result = $this->apply_all($this->source($this->file([
+            self::FLAVOURS => [['title' => 'Created flavour']],
+            self::MENUS => [$this->menu('Created menu')],
+        ])));
+        $older = $this->without_ids($result);
+        foreach ([$result, $older] as $snapshot) {
+            $this->assertSame(
+                [['', false, plan::UNCHANGED], ['Created flavour', true, plan::REMOVES]],
+                $this->restore_rows($snapshot, self::FLAVOURS)
+            );
+            $this->assertSame(
+                [['Nowhere', false, plan::UNCHANGED], ['Created menu', true, plan::REMOVES]],
+                $this->restore_rows($snapshot, self::MENUS)
+            );
+        }
+
+        $DB->set_field(self::FLAVOURS, 'title', 'Titled since', ['title' => '']);
+        $DB->set_field(self::MENUS, 'location', '["main"]', ['title' => 'Nowhere']);
+        $this->assertEqualsCanonicalizing([
+            ['', false, plan::UNMAPPABLE], ['Titled since', true, plan::UNMAPPABLE], ['Created flavour', true, plan::UNMAPPABLE],
+        ], $this->restore_rows($older, self::FLAVOURS));
+        $this->assertEqualsCanonicalizing([
+            ['Nowhere', false, plan::UNMAPPABLE], ['Nowhere', true, plan::UNMAPPABLE], ['Created menu', true, plan::UNMAPPABLE],
+        ], $this->restore_rows($older, self::MENUS));
+
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertSame(['Titled since'], array_values($DB->get_fieldset_select(self::FLAVOURS, 'title', '1 = 1')));
+        $this->assertSame(['Nowhere'], array_values($DB->get_fieldset_select(self::MENUS, 'title', '1 = 1')));
+        $this->assertTrue($DB->record_exists(self::ITEMS, ['title' => 'Only copy']));
+    }
+
+    /**
+     * Two rows of one name are two records of a snapshot, each put back over its own row: untouched they read unchanged;
+     * with the first renamed and the second edited, each gets its own content back; and one deleted since is created
+     * again beside the other.
+     *
+     * @return void
+     */
+    public function test_a_restore_tells_two_rows_of_one_name_apart(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([
+            self::FLAVOURS => [['title' => 'First', 'description' => 'one'], ['title' => 'Second', 'description' => 'two']],
+            self::MENUS => [$this->menu('First', ['cssclass' => 'one']), $this->menu('Second', ['cssclass' => 'two'])],
+        ])));
+        $fields = [self::FLAVOURS => 'description', self::MENUS => 'cssclass'];
+        $ranks = [self::FLAVOURS => 'sort', self::MENUS => 'sortorder'];
+        $twins = [];
+        foreach ($fields as $table => $field) {
+            $DB->set_field($table, 'title', 'Twin');
+            $twins[$table] = $DB->get_records_menu($table, null, 'id', "id, {$field}");
+            $this->assertSame(['one', 'two'], array_values($twins[$table]), 'Precondition.');
+        }
+        $result = $this->apply_all($this->source($this->file([
+            self::FLAVOURS => [['title' => 'Created']],
+            self::MENUS => [$this->menu('Created')],
+        ])));
+        $older = $this->without_ids($result);
+        foreach ($fields as $table => $field) {
+            $this->assertSame([
+                ['Twin', false, plan::UNCHANGED], ['Twin', false, plan::UNCHANGED], ['Created', true, plan::REMOVES],
+            ], $this->restore_rows($result, $table), 'Control: only what the import created.');
+            [$first, $second] = array_keys($twins[$table]);
+            $rank = $DB->get_field($table, $ranks[$table], ['id' => $first]);
+            $DB->set_field($table, $ranks[$table], 99, ['id' => $first]);
+            $this->assertSame([
+                ['Twin', false, plan::UNCHANGED], ['Twin', false, plan::UNCHANGED], ['Created', true, plan::REMOVES],
+            ], $this->restore_rows($older, $table), 'Without ids and reordered, each is known by what it holds.');
+            $DB->set_field($table, $ranks[$table], $rank, ['id' => $first]);
+            $DB->set_field($table, 'title', 'Renamed since', ['id' => $first]);
+            $DB->set_field($table, $field, 'edited', ['id' => $second]);
+            $this->assertSame([
+                ['Twin', false, plan::CHANGES], ['Twin', false, plan::CHANGES], ['Created', true, plan::REMOVES],
+            ], $this->restore_rows($result, $table));
+        }
+        $this->assert_all_applied($this->apply_all(source::snapshot($result->snapshot)));
+        foreach ($fields as $table => $field) {
+            $this->assertSame($twins[$table], $DB->get_records_menu($table, ['title' => 'Twin'], 'id', "id, {$field}"));
+            $this->assertSame(2, $DB->count_records($table));
+            $DB->delete_records($table, ['id' => array_key_first($twins[$table])]);
+            $this->assertSame([
+                ['Twin', false, plan::NEW], ['Twin', false, plan::UNCHANGED],
+            ], $this->restore_rows($result, $table));
+        }
+        $this->assert_all_applied($this->apply_all(source::snapshot($result->snapshot)));
+        foreach ($fields as $table => $field) {
+            $contents = $DB->get_fieldset_select($table, $field, 'title = :title', ['title' => 'Twin']);
+            $this->assertEqualsCanonicalizing(['one', 'two'], $contents);
+            $this->assertSame([
+                ['Twin', false, plan::UNCHANGED], ['Twin', false, plan::UNCHANGED],
+            ], $this->restore_rows($result, $table), 'The one created again is known by what it holds.');
+        }
+    }
+
+    /**
+     * An import takes no row from the id a record carries, as a downloaded snapshot does: it matches by name.
+     *
+     * @return void
+     */
+    public function test_an_import_ignores_the_row_a_record_names(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Own', ['cssclass' => 'own'])]])));
+        $id = (int) $DB->get_field(self::MENUS, 'id', ['title' => 'Own'], MUST_EXIST);
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Other', [records::ROWID => $id])]])));
+        $this->assertSame('Own', $DB->get_field(self::MENUS, 'title', ['id' => $id]));
+        $this->assertTrue($DB->record_exists(self::MENUS, ['title' => 'Other']), 'Control: the record is written.');
+    }
+
+    /**
+     * A branding whose category was renamed since keeps its row, though its record names no category any more: the one the
+     * import created is still the only deletion offered. In a snapshot whose records carry no ids that row cannot be told,
+     * and nothing is deleted.
+     *
+     * @return void
+     */
+    public function test_a_restore_keeps_the_branding_of_a_renamed_category(): void {
         global $DB;
 
         $kept = $this->getDataGenerator()->create_category(['name' => 'Kept']);
@@ -639,17 +900,57 @@ final class records_hardening_test extends \advanced_testcase {
         $result = $this->apply_all($this->source($this->file([self::BRANDING => [
             $this->branding(['idnumber' => '', 'path' => ['Created']]),
         ]])));
-        $removals = fn(): array => array_column(array_filter(
-            applier::preview(source::snapshot($result->snapshot))->rows(),
-            static fn(array $row): bool => !empty($row['remove'])
-        ), 'status', 'title');
-        $this->assertSame(['Created' => plan::REMOVES], $removals(), 'Control: only the row the import created.');
+        $older = $this->without_ids($result);
+        $removals = fn(result $snapshot): array => array_values(array_filter(
+            $this->restore_rows($snapshot, self::BRANDING),
+            static fn(array $row): bool => $row[1]
+        ));
+        $this->assertSame([['Created', true, plan::REMOVES]], $removals($result), 'Control.');
+        $this->assertSame([['Created', true, plan::REMOVES]], $removals($older), 'Control.');
 
         $kept->update(['name' => 'Renamed']);
-        $this->assertEquals(['Renamed' => plan::UNMAPPABLE, 'Created' => plan::UNMAPPABLE], $removals());
+        $this->assertSame([['Created', true, plan::REMOVES]], $removals($result));
+        $this->assertEqualsCanonicalizing(
+            [['Renamed', true, plan::UNMAPPABLE], ['Created', true, plan::UNMAPPABLE]],
+            $removals($older)
+        );
+        $this->apply_all(source::snapshot($older->snapshot));
+        $this->assertTrue($DB->record_exists(self::BRANDING, ['categoryid' => $created->id]));
         $this->apply_all(source::snapshot($result->snapshot));
         $this->assertTrue($DB->record_exists(self::BRANDING, ['categoryid' => $kept->id]));
-        $this->assertTrue($DB->record_exists(self::BRANDING, ['categoryid' => $created->id]));
+        $this->assertFalse($DB->record_exists(self::BRANDING, ['categoryid' => $created->id]));
+
+        // Branded again since, the category has a row of another id, which nothing tells.
+        $DB->delete_records(self::BRANDING, ['categoryid' => $kept->id]);
+        $this->apply_all($this->source($this->file([self::BRANDING => [
+            $this->branding(['idnumber' => '', 'path' => ['Renamed']]),
+        ]])));
+        $this->assertSame([['Renamed', true, plan::UNMAPPABLE]], $removals($result));
+    }
+
+    /**
+     * A branding is put back to the category its record names, not to the row it was read from: with the idnumbers of two
+     * categories exchanged since, each gets the branding that goes by its idnumber now.
+     *
+     * @return void
+     */
+    public function test_a_restore_writes_a_branding_to_the_category_it_names(): void {
+        global $DB;
+
+        $one = $this->getDataGenerator()->create_category(['name' => 'One', 'idnumber' => 'one']);
+        $two = $this->getDataGenerator()->create_category(['name' => 'Two', 'idnumber' => 'two']);
+        $record = fn(string $idnumber, string $tagline): array =>
+            $this->branding(['idnumber' => $idnumber, 'path' => []], ['tagline' => $tagline]);
+        $this->apply_all($this->source($this->file([self::BRANDING => [$record('one', 'Of one'), $record('two', 'Of two')]])));
+        $result = $this->apply_all($this->source($this->file([self::BRANDING => [$record('one', 'Imported')]])));
+        $taglines = fn(): array => $DB->get_records_menu(self::BRANDING, null, 'categoryid', 'categoryid, tagline');
+        $this->assertSame([$one->id => 'Imported', $two->id => 'Of two'], $taglines(), 'Precondition.');
+
+        $one->update(['idnumber' => 'other']);
+        $two->update(['idnumber' => 'one']);
+        $one->update(['idnumber' => 'two']);
+        $this->assert_all_applied($this->apply_all(source::snapshot($result->snapshot)));
+        $this->assertSame([$one->id => 'Of two', $two->id => 'Of one'], $taglines());
     }
 
     /**

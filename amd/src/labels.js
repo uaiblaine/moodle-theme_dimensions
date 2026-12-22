@@ -79,7 +79,10 @@ const fill = async() => {
     empty.forEach((element, index) => {
         element.textContent = words[index];
         // The module that names the tooltip may have run before the words came.
-        element.closest(TIP)?.setAttribute('data-dim-comp-tip', words[index].trim());
+        const tip = words[index].trim();
+        if (tip) {
+            element.closest(TIP)?.setAttribute('data-dim-comp-tip', tip);
+        }
     });
 };
 

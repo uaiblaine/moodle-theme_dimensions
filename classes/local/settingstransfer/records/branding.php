@@ -236,6 +236,15 @@ final class branding extends table {
     }
 
     /**
+     * A branding is its category's: a record is written to the category it names.
+     *
+     * @return bool
+     */
+    public function renames(): bool {
+        return false;
+    }
+
+    /**
      * The label: the category's name path, or its idnumber.
      *
      * @param array $record The record.
