@@ -75,7 +75,6 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         $scss = dirname(__DIR__, 2) . '/scss/';
         $post = (string) file_get_contents($scss . 'post.scss');
         preg_match_all('/^\$dim-ds-[a-z]+(?:-\d+)?: #[0-9a-f]{3,6};$/m', $post, $primitives);
-        $this->assertSame(1, preg_match('/^ +--dimensions-card-fill: #\{.*;$/m', $post, $card), "The dark card's progress.");
         $compiler = new \core_scss();
         $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss', $CFG->dirroot . '/theme/boost/scss']);
         return $compiler->compileString(
@@ -87,7 +86,6 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             . implode("\n", $primitives[0])
             . file_get_contents($scss . 'adaptivepalette.scss')
             . file_get_contents($scss . 'darkrepairs.scss')
-            . '.post-card { ' . $card[0] . ' }'
             . '.surfaces { --page: #{$dark-surface-page}; --white: #{$dark-surface-raised}; '
             . '--recessed: #{$dark-surface-recessed}; --secondary: #{$body-secondary-bg-dark}; '
             . ($palette === 'adaptive' ? '--card: #{$dimensions-dark-card}; ' : '') . '}'
@@ -346,8 +344,7 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         $fills = function (string $chosen) use ($palette): array {
             $css = $this->compile('#024600', $chosen === '' ? '' : "\$dimensions-dark-control: {$chosen};", $palette);
             $this->assertSame(1, preg_match('/accent-color: ([^;]+);/', $css, $accent));
-            // The adaptive palette re-points the card's fill; core's leaves the one of post.scss.
-            $card = $this->properties($css, $palette === 'adaptive' ? '' : '.post-card')['--dimensions-card-fill'];
+            $card = $this->properties($css)['--dimensions-card-fill'] ?? '';
             $switch = preg_match(
                 '/\.mds-switch-input:checked(?::not\(:disabled\))? \+ \.mds-switch-control \.mds-switch-track[^{]*\{\s*'
                 . 'background-color: ([^;]+);/',
@@ -364,7 +361,7 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         [$dark, $surfaces] = $fills('#024600');
         foreach ($dark as $name => $fill) {
             $this->assertNotSame('#024600', $fill, $name);
-            foreach ($name === 'card' ? ['--page' => $surfaces['--page']] : $surfaces as $surface => $ground) {
+            foreach ($surfaces as $surface => $ground) {
                 $this->assertGreaterThanOrEqual(3.0, $this->contrast($ground, $fill), "{$name} on {$surface}");
             }
         }
@@ -372,7 +369,7 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         [$derived] = $fills('');
         $this->assertNotContains('#03a51a', $derived, 'Control: nothing chosen.');
         if ($palette === 'core') {
-            $this->assertSame('var(--dimensions-brand-ink)', $derived['card']);
+            $this->assertSame('', $derived['card'], 'The one of post.scss.');
             $this->assertSame('', $derived['switch'], "Core's own switch.");
         }
     }

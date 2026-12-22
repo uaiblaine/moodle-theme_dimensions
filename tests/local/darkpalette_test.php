@@ -147,7 +147,7 @@ final class darkpalette_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $settings = admin_get_root(true, true)->locate('theme_dimensions')->settings;
-        $setting = $settings->{'theme_dimensions' . darkpalette::SETTING_CONTROL};
+        $setting = $settings->{darkpalette::SETTING_CONTROL};
         $this->assertInstanceOf(hexcolour_setting::class, $setting);
         $this->assertSame('', $setting->write_setting('#03a51a'));
         $this->assertNotSame('', $setting->write_setting('red'));

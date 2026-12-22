@@ -408,7 +408,7 @@ final class family_tokens_test extends \basic_testcase {
      * Two declarations in one mode would leave the later winning in silence; none in the dark mode would
      * leave a token at its light value on a dark page, which for the chained tokens still reads right and
      * for the pills does not. Every other stylesheet of the theme declares no family name at all, except the adaptive
-     * palette's, which re-points names of the dark block and nothing else.
+     * palette's and the dark repairs', which re-point names of the dark block and nothing else.
      */
     public function test_every_name_is_declared_once_for_light_and_once_for_dark(): void {
         $blocks = $this->blocks();
@@ -438,9 +438,9 @@ final class family_tokens_test extends \basic_testcase {
                 continue;
             }
             $names = array_column($this->family_declarations($this->stylesheet($file)), 0);
-            if ($file === 'adaptivepalette.scss') {
-                // The adaptive dark palette re-points dark values, and only those.
-                $this->assertNotEmpty($names, 'Control: the adaptive palette re-points family names.');
+            if (in_array($file, ['adaptivepalette.scss', 'darkrepairs.scss'], true)) {
+                // The dark palettes' own sheets re-point dark values, and only those.
+                $this->assertNotEmpty($names, "Control: scss/{$file} re-points family names.");
                 $this->assertSame([], array_values(array_diff($names, $dark)), "scss/{$file} re-points only dark names.");
                 continue;
             }
