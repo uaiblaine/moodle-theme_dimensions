@@ -506,6 +506,8 @@ final class muprog_contract_test extends \advanced_testcase {
      * by an attendance muprog takes, issued by muprog's task. Before the issue the page says it is being issued, after
      * it links tool_certificate's view of the code muprog recorded for this allocation.
      *
+     * The task empties muprog's queue, which refuses to run inside a transaction: the test gives up PHPUnit's own.
+     *
      * @return void
      */
     public function test_the_certificate_is_the_one_muprog_issues(): void {
@@ -515,6 +517,7 @@ final class muprog_contract_test extends \advanced_testcase {
         if (!certificate::available()) {
             $this->markTestSkipped('tool_certificate, or muprog\'s certificate feature, is not available.');
         }
+        $this->preventResetByRollback();
         $learner = self::getDataGenerator()->create_user();
         $program = $this->shaped('Certified', [['attendance' => 'Session']]);
         $this->setAdminUser();
@@ -544,7 +547,13 @@ final class muprog_contract_test extends \advanced_testcase {
         $this->become($learner);
         $this->assertSame(['state' => certificate::ISSUING, 'url' => null], certificate::of($allocation));
 
-        (new \tool_muprog\task\certificate())->execute();
+        // The task traces what it runs, and PHPUnit calls a test that prints risky.
+        ob_start();
+        try {
+            (new \tool_muprog\task\certificate())->execute();
+        } finally {
+            ob_end_clean();
+        }
         $issue = $DB->get_record('tool_muprog_cert_issue', ['allocationid' => $allocation->id], '*', MUST_EXIST);
         $code = $DB->get_field('tool_certificate_issues', 'code', ['id' => $issue->issueid], MUST_EXIST);
 

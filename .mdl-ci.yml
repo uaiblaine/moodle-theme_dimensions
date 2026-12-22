@@ -62,7 +62,7 @@ extra-plugins:
   - repo: moodle-tool_muprog
     path: admin/tool/muprog
     branches: [MOODLE_503_STABLE]
-    ref: f4f2d201cbbbb071631898644f2386e6f6078fb8
+    ref: ad54af4c787fef8b88a9cbb316921aea15336bec
   # The ref is a commit of the fleet fork's main that its development branches also contain (the main commits after it
   # change packaging and CI only); the Meet live status and lenses tests were written against it.
   - repo: moodle-mod_googlemeet

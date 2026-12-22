@@ -1,12 +1,11 @@
-    public static function cron(): void {
+    public static function cron(?\progress_trace $trace = null): void {
         global $DB;
 
         if (!self::is_available()) {
             return;
         }
 
-        $params = ['now' => time()];
-        $sql = "SELECT a.id, a.programid, a.userid
+        $sql = "SELECT DISTINCT p.id
                   FROM {tool_muprog_program} p
                   JOIN {tool_muprog_allocation} a ON a.programid = p.id AND a.archived = 0 AND a.timecompleted <= :now
                   JOIN {user} u ON u.id = a.userid AND u.deleted = 0 and u.confirmed = 1
@@ -14,11 +13,13 @@
                   JOIN {tool_certificate_templates} t ON t.id = c.templateid
              LEFT JOIN {tool_muprog_cert_issue} ci ON ci.allocationid = a.id AND ci.programid = p.id
                  WHERE p.archived = 0 AND ci.id IS NULL
-              ORDER BY p.id ASC, u.id ASC";
-        $issues = $DB->get_records_sql($sql, $params);
-        foreach ($issues as $issue) {
-            self::issue($issue->programid, $issue->userid);
+              ORDER BY p.id ASC";
+        $programids = $DB->get_fieldset_sql($sql, ['now' => time()]);
+        $manager = \core\di::get(\tool_mulib\mutask_manager::class);
+        foreach ($programids as $programid) {
+            $manager->queue_idempotent(\tool_muprog\mutask\certificates::class, (int)$programid);
         }
+        $manager->dequeue(\tool_muprog\mutask\certificates::class, null, $trace);
 
         $sql = "SELECT i.id
                   FROM {tool_certificate_issues} i
