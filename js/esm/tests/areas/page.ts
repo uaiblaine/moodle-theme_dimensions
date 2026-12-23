@@ -194,7 +194,7 @@ export const drawPage = (page: Page = {}): {areas: HTMLElement, mount: HTMLEleme
         + '</ul></details>'
         + '<div data-region="dim-areas-others" hidden><ul data-region="dim-areas-otherslist"></ul></div>'
         + '<p class="visually-hidden" role="status" aria-live="polite" data-region="dim-panel-status"></p>'
-        + '</section><section data-region="dim-direct"><h2>Courses here</h2></section></section>';
+        + '</section><section data-region="dim-direct"><h2 id="dim-direct-title" tabindex="-1">Courses here</h2></section></section>';
     const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
     const mount = document.createElement('div');
     mount.hidden = true;

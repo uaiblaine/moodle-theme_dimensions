@@ -128,7 +128,7 @@ const RowsRegion = /* @__PURE__ */ __name((props) => {
           {
             ...props,
             onRetry: () => {
-              region.current?.focus();
+              region.current?.focus({ preventScroll: true });
               props.onRetry();
             }
           },

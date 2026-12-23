@@ -55,7 +55,8 @@ const SELECTORS = {
   chip: '[data-action="dim-chip-remove"]',
   openfield: '[data-region="dim-open-field"]',
   psortfield: '[data-region="dim-psort-field"]',
-  direct: '[data-region="dim-direct"]'
+  direct: '[data-region="dim-direct"]',
+  directtitle: "#dim-direct-title"
 };
 const CLASSES = {
   posteropen: "dim-poster--open",

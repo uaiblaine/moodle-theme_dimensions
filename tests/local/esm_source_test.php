@@ -196,4 +196,37 @@ final class esm_source_test extends \basic_testcase {
             }
         }
     }
+
+    /**
+     * HTML from the server reaches the page through one component, which remembers what it wrote.
+     *
+     * React writes the HTML of an element that takes it again at every render, so a link in it, pressed as the view draws
+     * itself, is replaced and loses its click and the focus. The files are read from the tree, so a new one is held too.
+     *
+     * Changes that must make it fail: the prop on any element of another file, an icon's included; the component no longer
+     * remembering; an element's innerHTML set by hand (str.ts's own template, never put on the page, is the exception).
+     *
+     * @return void
+     */
+    public function test_html_goes_through_the_one_component_that_remembers_it(): void {
+        $raw = [];
+        $byhand = [];
+        foreach ($this->files('src') as $file) {
+            $source = (string) file_get_contents($this->root() . '/src/' . $file);
+            // The prose may name the prop.
+            $code = (string) preg_replace(['~/\*.*?\*/~s', '~^\s*//.*$~m'], '', $source);
+            if (str_contains($code, 'dangerouslySetInnerHTML')) {
+                $raw[$file] = substr_count($code, 'dangerouslySetInnerHTML');
+            }
+            if (preg_match('~\.(?:inner|outer)HTML\s*=[^=]|insertAdjacentHTML\(~', $code)) {
+                $byhand[] = $file;
+            }
+        }
+        $this->assertSame(['html.tsx' => 1], $raw);
+        $this->assertSame(['datareport/str.ts'], $byhand);
+        $this->assertStringContainsString(
+            'export const Html = memo(Raw);',
+            (string) file_get_contents($this->root() . '/src/html.tsx')
+        );
+    }
 }

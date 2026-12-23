@@ -47,7 +47,7 @@ import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import Templates from 'core/templates';
 import {getString, getStrings} from 'core/str';
-import {paintRow} from 'theme_dimensions/local/chiprow';
+import {hideControl, leaveRow, paintRow} from 'theme_dimensions/local/chiprow';
 import {afterPress, follow, pressOver} from 'theme_dimensions/local/press';
 
 /** The web service of the platform's records. */
@@ -603,7 +603,7 @@ const writeChips = (root, chips, clearall) => {
         button.append(cross);
         button.addEventListener('click', () => {
             const refetch = chip.remove();
-            focusAfterRemoval(root);
+            leaveRow(button, placesOf(root));
             if (refetch) {
                 fetchPage(true);
             }
@@ -619,7 +619,7 @@ const writeChips = (root, chips, clearall) => {
                 state.filters = {competencyid: 0, planid: 0, courseid: 0};
                 state.period = {from: '', to: ''};
                 clearText(root);
-                focusAfterRemoval(root);
+                leaveRow(all, placesOf(root));
                 fetchPage(true);
                 paint(root);
             });
@@ -630,17 +630,13 @@ const writeChips = (root, chips, clearall) => {
 };
 
 /**
- * After a chip went, the focus goes to Filters, else to the search button.
+ * Where the focus goes when no chip follows the one that went, or when Filters itself goes: Filters, the search button,
+ * else the open field.
  *
  * @param {HTMLElement} root The region.
+ * @returns {HTMLElement[]}
  */
-const focusAfterRemoval = (root) => {
-    const next = [root.querySelector(SELECTORS.FILTERS), root.querySelector(SELECTORS.SEARCHOPEN)]
-        .find((element) => element && !element.hidden);
-    if (next) {
-        next.focus();
-    }
-};
+const placesOf = (root) => [SELECTORS.FILTERS, SELECTORS.SEARCHOPEN, SELECTORS.INPUT].map((place) => root.querySelector(place));
 
 /**
  * Whether the list shows the platform's records and how many match is not known: none has been read under the criteria in
@@ -1075,7 +1071,8 @@ const buildPanel = async(root) => {
  */
 const armFilters = (root) => {
     const filters = root.querySelector(SELECTORS.FILTERS);
-    filters.hidden = !state.platform || GROUPS.every((group) => (state.facets[group.facet] || []).length === 0);
+    const none = !state.platform || GROUPS.every((group) => (state.facets[group.facet] || []).length === 0);
+    hideControl(filters, none, placesOf(root));
     if (filters.hidden && state.layer === 'panel') {
         closeLayer(root, false);
     }
@@ -1335,7 +1332,7 @@ const wireList = (root) => {
     });
     root.querySelector(SELECTORS.MORE).addEventListener('click', () => fetchPage(false));
     root.querySelector(SELECTORS.RETRY).addEventListener('click', () => {
-        root.querySelector(SELECTORS.LIST).focus();
+        root.querySelector(SELECTORS.LIST).focus({preventScroll: true});
         fetchPage(state.failedreset);
     });
 };

@@ -26,8 +26,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     is not saved, and the message says that a choice was not saved; a second failure in a row is announced; and the focus
     stays in the report when a chip, "Clear all" or "Retry" goes.
   - Calendar: a new month, view or filter, the Guide's live status and the text of an open item's card wait for the click.
+    A link in that text no longer loses the press or the focus when the page draws itself again.
+  - Learning plans and evidence pages: the focus of a chip that goes moves to the next one, and stays in the bar where
+    there is no Filters button.
   - A favourite star pressed while a list or an open area is loading keeps its new state, on the showcase and on the
-    learning plans page. A star the server refuses goes back.
+    learning plans page, where the keyboard's focus stays on it too. A star the server refuses goes back, and one it never
+    answers for takes a press again after ten seconds.
   - With "only relevant areas" on, a search on a category page that offers no area lists the areas where it found a course,
     instead of an empty page, and an area shown for a search alone goes away when the search is cleared or changed.
 - **The first click after a search is no longer lost** (2026100720; tier 2; no table change). On the category showcase,

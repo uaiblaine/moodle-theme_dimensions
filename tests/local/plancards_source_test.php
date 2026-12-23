@@ -197,10 +197,15 @@ final class plancards_source_test extends \basic_testcase {
         $this->assertStringContainsString('if (star && star.at > asked) {', $source);
         $this->assertStringContainsString("button?.removeAttribute('data-fav-pending');", $source);
         $this->assertMatchesRegularExpression(
-            '~const out = extra\.querySelector\(.\$\{SELECTORS\.PLANSTAR\}\[data-fav-pending\].\);\s*extra\.innerHTML = html;~',
+            '~const out = extra\.querySelector\(.\$\{SELECTORS\.PLANSTAR\}\[data-fav-pending\].\);.*?extra\.innerHTML = html;~s',
             $source
         );
         $this->assertStringContainsString('extra.querySelector(SELECTORS.PLANSTAR)?.replaceWith(star);', $source);
+        $this->assertStringContainsString(
+            'extra.querySelector(SELECTORS.PLANSTAR)?.focus({preventScroll: true});',
+            $source,
+            'The keyboard stays on the star, which leaves the document as the card is written.'
+        );
     }
 
     /**

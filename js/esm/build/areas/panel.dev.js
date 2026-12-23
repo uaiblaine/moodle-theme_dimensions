@@ -445,7 +445,8 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     const box = areas.querySelector(SELECTORS.nomatch);
     const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
     const target = box && !box.hidden ? box.querySelector(SELECTORS.nomatchsummary) : left?.querySelector(SELECTORS.control);
-    target?.focus({ preventScroll: true });
+    const page = document.querySelector(SELECTORS.directtitle) ?? document.querySelector(`${SELECTORS.toolbar} ${SELECTORS.search}`);
+    (target ?? page)?.focus({ preventScroll: true });
   }, "focusSummary");
   const applyExpandable = /* @__PURE__ */ __name((poster) => {
     const id = poster ? Number(poster.dataset.categoryid) : 0;

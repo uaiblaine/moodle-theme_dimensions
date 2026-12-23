@@ -85,7 +85,7 @@ final class calendar_component_source_test extends \basic_testcase {
             preg_match_all("~^import .* from '([^']+)';~m", $source, $imports);
             foreach ($imports[1] as $module) {
                 $allowed = str_starts_with($module, './') || str_starts_with($module, '@moodle/lms/core/')
-                    || in_array($module, ['../amd', '../daterange/calendar', '../filterline/press', 'react'], true);
+                    || in_array($module, ['../amd', '../daterange/calendar', '../filterline/press', '../html', 'react'], true);
                 $this->assertTrue($allowed, "{$path} imports {$module}.");
                 $bridged += $module === '../amd' ? 1 : 0;
             }
@@ -530,8 +530,9 @@ final class calendar_component_source_test extends \basic_testcase {
     public function test_the_one_html_sink_is_the_description(): void {
         $sinks = [];
         foreach ($this->sources() as $name => $source) {
-            if (substr_count($source, 'dangerouslySetInnerHTML') > 0) {
-                $sinks[$name] = substr_count($source, 'dangerouslySetInnerHTML');
+            // The theme's one component that writes HTML; that nothing else does is esm_source_test's.
+            if (substr_count($source, '<Html ') > 0) {
+                $sinks[$name] = substr_count($source, '<Html ');
             }
         }
         $this->assertSame(['EventPopover.tsx' => 1, 'TrailView.tsx' => 3], $sinks, 'The popover\'s, and core\'s three chevrons.');
@@ -539,7 +540,7 @@ final class calendar_component_source_test extends \basic_testcase {
         // the props' trails.icons and nothing else.
         $view = $this->sources()['TrailView.tsx'];
         foreach (['expanded', 'collapsed', 'collapsedrtl'] as $icon) {
-            $this->assertSame(1, substr_count($view, "dangerouslySetInnerHTML={{__html: icons.{$icon}}}"), $icon);
+            $this->assertSame(1, substr_count($view, "html={icons.{$icon}} />"), $icon);
         }
         $this->assertStringContainsString('icons={iconsOf(props)}', $this->sources()['Calendar.tsx']);
         $this->assertStringContainsString(
@@ -547,7 +548,7 @@ final class calendar_component_source_test extends \basic_testcase {
             $this->sources()['Calendar.tsx']
         );
         $popover = $this->sources()['EventPopover.tsx'];
-        $this->assertStringContainsString('dangerouslySetInnerHTML={{__html: text}}', $popover);
+        $this->assertStringContainsString('region="dim-cal-description" html={text} />', $popover);
         $this->assertStringContainsString('const [text, setText] = useState<string | null>(null);', $popover);
         // The state behind the sink is set to nothing, to null, or to description()'s answer: three calls, no more.
         $this->assertSame(3, substr_count($popover, 'setText('));

@@ -43,7 +43,7 @@
 import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import {getString} from 'core/str';
-import {paintRow} from 'theme_dimensions/local/chiprow';
+import {hideControl, leaveRow, paintRow} from 'theme_dimensions/local/chiprow';
 import {afterPress, follow, pressOver} from 'theme_dimensions/local/press';
 
 /** The web service that answers the cards after a re-render. */
@@ -166,7 +166,12 @@ const writeClasses = (root, previous, next) => {
  * Put each remembered card in its plan's place. The HTML is the server's own rendering of the block's template.
  *
  * Its star is the reader's: one whose request is still out stays, the very button, since block_dimensions' module draws
- * the answer on it and says so from it; one pressed since the card was asked for keeps the state the server gave it.
+ * the answer on it and says so from it; one pressed since the card was asked for keeps the state the server gave it. The
+ * focus it had stays on it.
+ *
+ * One case is left to the next answer: core taking the whole region away while a star's request is out. The module then
+ * says so on a button that is in no page, so if the cards cannot be read again either, the remembered card shows the star as
+ * it was.
  *
  * @param {HTMLElement} root The region.
  */
@@ -176,10 +181,15 @@ const writeCards = (root) => {
         const extra = node.querySelector(SELECTORS.EXTRA);
         if (html !== undefined && extra) {
             const out = extra.querySelector(`${SELECTORS.PLANSTAR}[data-fav-pending]`);
+            const focused = document.activeElement?.closest(SELECTORS.PLANSTAR);
+            const refocus = Boolean(focused) && extra.contains(focused);
             extra.innerHTML = html;
             const star = out || state.stars.get(node.dataset.id)?.button?.cloneNode(true);
             if (star) {
                 extra.querySelector(SELECTORS.PLANSTAR)?.replaceWith(star);
+            }
+            if (refocus) {
+                extra.querySelector(SELECTORS.PLANSTAR)?.focus({preventScroll: true});
             }
         }
     });
@@ -458,10 +468,10 @@ const writeChips = (root, chips, clearall) => {
         const cross = make('i', 'fa fa-xmark');
         cross.setAttribute('aria-hidden', 'true');
         button.append(cross);
-        button.addEventListener('click', async() => {
+        button.addEventListener('click', () => {
             chip.remove();
-            await paint(root);
-            focusAfterRemoval(root);
+            leaveRow(button, placesOf(root));
+            paint(root);
         });
         return button;
     }}));
@@ -469,12 +479,12 @@ const writeChips = (root, chips, clearall) => {
         wanted.push({key: 'clearall', draw: () => {
             const all = make('button', 'dim-comp-clearall', clearall);
             all.type = 'button';
-            all.addEventListener('click', async() => {
+            all.addEventListener('click', () => {
                 state.picked.clear();
                 state.favonly = false;
                 clearText(root);
-                await paint(root);
-                focusAfterRemoval(root);
+                leaveRow(all, placesOf(root));
+                paint(root);
             });
             return all;
         }});
@@ -483,17 +493,13 @@ const writeChips = (root, chips, clearall) => {
 };
 
 /**
- * After a chip went, the focus goes to the first chip left, else to Filters, else to the search button.
+ * Where the focus goes when no chip follows the one that went, or when Filters itself goes: Filters, the search button,
+ * else the open field.
  *
  * @param {HTMLElement} root The region.
+ * @returns {HTMLElement[]}
  */
-const focusAfterRemoval = (root) => {
-    const next = [root.querySelector(`${SELECTORS.CHIPS} button`), root.querySelector(SELECTORS.FILTERS),
-        root.querySelector(SELECTORS.OPEN)].find((element) => element && !element.hidden);
-    if (next) {
-        next.focus();
-    }
-};
+const placesOf = (root) => [SELECTORS.FILTERS, SELECTORS.OPEN, SELECTORS.INPUT].map((place) => root.querySelector(place));
 
 /**
  * Show the plans the scope, the star, the tags and the search leave, in the order asked for, and say how many.
@@ -943,7 +949,7 @@ const armTools = (root) => {
     root.querySelector(SELECTORS.FAV).hidden = !state.favourites;
     prune(root);
     const filters = root.querySelector(SELECTORS.FILTERS);
-    filters.hidden = state.tagfilters.length === 0;
+    hideControl(filters, state.tagfilters.length === 0, placesOf(root));
     if (filters.hidden && state.layer === 'panel') {
         closeLayer(root, false);
     }

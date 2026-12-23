@@ -79,6 +79,13 @@ describe('theme_dimensions/areas/posters', () => {
         fitAreas(areas);
         expect([areas.hidden, direct.hidden]).toEqual([false, true]);
         expect((areas.querySelector('[data-region="dim-areas-hint"]') as HTMLElement).hidden).toBe(true);
+        // So is the summary of the areas with none, over zeroed posters: a search matching the courses sitting here alone.
+        paintOthers(areas, [], false);
+        const nomatch = areas.querySelector('[data-region="dim-areas-nomatch"]') as HTMLElement;
+        nomatch.hidden = false;
+        fitAreas(areas);
+        expect(areas.hidden).toBe(false);
+        nomatch.hidden = true;
         // The root says so in its own box, and keeps its heading.
         paintOthers(areas, [], false);
         areas.insertAdjacentHTML('beforeend', '<div data-region="dim-vitrine-empty" hidden></div>');
@@ -88,6 +95,21 @@ describe('theme_dimensions/areas/posters', () => {
         setHidden(posterEl(9).parentElement as HTMLElement, false);
         fitAreas(areas);
         expect(empty.hidden).toBe(true);
+    });
+
+    it('hides the hint while there is no poster to press, and brings it back unless a panel had taken it away', () => {
+        const {areas} = drawPage({posters: [{id: 9, name: 'B', count: 2}]});
+        const hint = areas.querySelector('[data-region="dim-areas-hint"]') as HTMLElement;
+        const item = posterEl(9).parentElement as HTMLElement;
+        const turn = (hidden: boolean): boolean => {
+            setHidden(item, hidden);
+            fitAreas(areas);
+            return hint.hidden;
+        };
+        expect([turn(true), turn(false)]).toEqual([true, false]);
+        // A panel the reader opened hides it for good.
+        hint.hidden = true;
+        expect([turn(true), turn(false)]).toEqual([true, true]);
     });
 
     it('records whether each area opens, and hides the reveal when nothing behind it is left', () => {

@@ -448,7 +448,13 @@ final class areas_component_source_test extends \basic_testcase {
             $this->body('paintAreas', 'listing/store'),
             'The section shows with the list, once the posters are written.'
         );
-        $this->assertStringContainsString('setHidden(areas, !shown);', $this->body('fitAreas', 'areas/posters'));
+        $fit = $this->body('fitAreas', 'areas/posters');
+        $this->assertStringContainsString('setHidden(areas, !shown);', $fit);
+        $this->assertStringContainsString(
+            'const shown = posters || [SELECTORS.others, SELECTORS.nomatch, SELECTORS.allempty].some(shows);',
+            $fit,
+            'The summary of the areas with no result is something to show.'
+        );
     }
 
     /**

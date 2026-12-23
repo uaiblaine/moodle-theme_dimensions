@@ -195,7 +195,7 @@ const Band = /* @__PURE__ */ __name((props) => {
   const { labels, summary, loading, error } = props;
   const region = useRef(null);
   const onRetry = /* @__PURE__ */ __name(() => {
-    region.current?.focus();
+    region.current?.focus({ preventScroll: true });
     props.onRetry();
   }, "onRetry");
   const retry = /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-error", role: "alert", children: [

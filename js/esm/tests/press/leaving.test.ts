@@ -201,6 +201,62 @@ describe.each(BARS)('theme_dimensions/%s: leaving an empty search', (module, tem
         watch.disconnect();
     });
 
+    /**
+     * Put a second criterion in force beside the filter: a search text, its field closed.
+     *
+     * @returns {Promise} The two chips and "Clear all".
+     */
+    const searched = async(): Promise<HTMLElement[]> => {
+        await filtered();
+        open();
+        input().value = 'a';
+        fireEvent.input(input());
+        fireEvent.keyDown(input(), {key: 'Escape'});
+        await settled();
+        const row = Array.from(part('chips').querySelectorAll<HTMLElement>('button'));
+        expect(row).toHaveLength(3);
+        return row;
+    };
+
+    it('hands the focus of a chip to the next one, then to Filters, and that of "Clear all" to Filters', async() => {
+        // Changes that must make it fail: the focus sent past the chip that takes the place, or left to fall to the page.
+        const [first, second] = await searched();
+        first.focus();
+        fireEvent.click(first);
+        await settled();
+        expect(first.isConnected).toBe(false);
+        expect(second.isConnected).toBe(true);
+        expect(document.activeElement).toBe(second);
+        fireEvent.click(second);
+        await settled();
+        expect(document.activeElement).toBe(part('filters'));
+    });
+
+    it('hands the focus of "Clear all" to Filters', async() => {
+        const all = (await searched())[2];
+        all.focus();
+        fireEvent.click(all);
+        await settled();
+        expect(all.isConnected).toBe(false);
+        expect(document.activeElement).toBe(part('filters'));
+    });
+
+    it('never lets the focus fall to the page where Filters is not offered', async() => {
+        // Changes that must make it fail: no place left once Filters and the search button are both hidden.
+        const chip = await filtered();
+        open();
+        // With a text in it the field stays open, and its button hidden.
+        input().value = 'a';
+        fireEvent.input(input());
+        await settled();
+        part('filters').hidden = true;
+        chip.focus();
+        fireEvent.click(chip);
+        expect(document.activeElement).toBe(input());
+        await settled();
+        expect(document.activeElement).not.toBe(document.body);
+    });
+
     it('leaves the list alone under a press until its click is through', async() => {
         // Changes that must make it fail: the answer (the evidence page) or the star's change (the plans) painted under it.
         const list = document.querySelector('[data-region="dim-comp-ev-list"], .dim-comp-plans-grid') as HTMLElement;

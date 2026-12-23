@@ -246,10 +246,14 @@ const fitReveal = /* @__PURE__ */ __name((areas) => {
 const fitAreas = /* @__PURE__ */ __name((areas) => {
   const shows = /* @__PURE__ */ __name((hook) => areas.querySelector(hook)?.hidden === false, "shows");
   const posters = Array.from(areas.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
-  const shown = posters || shows(SELECTORS.others) || shows(SELECTORS.allempty);
+  const shown = posters || [SELECTORS.others, SELECTORS.nomatch, SELECTORS.allempty].some(shows);
   const hint = areas.querySelector(SELECTORS.hint);
-  if (hint && !posters) {
+  if (hint && !posters && !hint.hidden) {
+    hint.dataset.waits = "1";
     setHidden(hint, true);
+  } else if (hint && posters && hint.dataset.waits) {
+    delete hint.dataset.waits;
+    setHidden(hint, false);
   }
   const empty = areas.querySelector(SELECTORS.empty);
   if (empty) {

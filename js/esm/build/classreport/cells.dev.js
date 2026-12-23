@@ -15,7 +15,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { makeSizing } from "../datareport/sizing";
-import { Html } from "../datareport/cells";
+import { Line } from "../datareport/cells";
 const LEAD = "learner";
 const WIDTHS = { learner: 260 };
 const DEFAULT_WIDTH = 168;
@@ -26,7 +26,7 @@ const SIZING = makeSizing(WIDTHS, DEFAULT_WIDTH, MINIMUMS, MINIMUM, MAXIMUM);
 const cellHtml = /* @__PURE__ */ __name((row, key) => row.cells.find((cell) => cell.key === key)?.html ?? "", "cellHtml");
 const IdentityLines = /* @__PURE__ */ __name(({ row, identity }) => /* @__PURE__ */ jsxDEV(Fragment, { children: identity.map((column) => {
   const html = cellHtml(row, column.key);
-  return html === "" ? null : /* @__PURE__ */ jsxDEV(Html, { name: "dim-comp-rview-sub", html }, column.key, false, {
+  return html === "" ? null : /* @__PURE__ */ jsxDEV(Line, { name: "dim-comp-rview-sub", html }, column.key, false, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
     lineNumber: 75,
     columnNumber: 41
@@ -39,7 +39,7 @@ const IdentityLines = /* @__PURE__ */ __name(({ row, identity }) => /* @__PURE__
 const Learner = /* @__PURE__ */ __name(({ row, identity }) => {
   const html = cellHtml(row, LEAD);
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-who", children: [
-    /* @__PURE__ */ jsxDEV(Html, { name: "dim-comp-rview-c", html }, void 0, false, {
+    /* @__PURE__ */ jsxDEV(Line, { name: "dim-comp-rview-c", html }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
       lineNumber: 91,
       columnNumber: 13

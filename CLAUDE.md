@@ -2712,10 +2712,14 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   it: the lists, the line that says a read or a write failed, the figures over the rows, and the calendar's range, live
   status and popover facts. The one exception is the months the trails add beside the held ones, asked for by a drag.
 - **React writes `dangerouslySetInnerHTML` again at every render** (19: a new object is a new value), so a link inside is
-  replaced under the pointer and loses the focus. A cell's HTML goes through the memoised `Html` of `datareport/cells.tsx`.
+  replaced under the pointer and loses the focus. The server's HTML goes through the memoised `Html` of `js/esm/src/html.tsx`,
+  the one file that may hold the prop (`esm_source_test` reads every other).
+- **A control that goes hands its focus on, never to the page**: a chip to the next one, else Filters, the search button or
+  the open field (`leave()` in `datareport/Bar.tsx`, `leaveRow()` and `hideControl()` in `amd/src/local/chiprow.js`); a
+  retry to its region.
 - **A star pressed outlives an answer asked for before it**: `star.ts` keeps each press by course and `account.ts` paints it
   over the cards an answer draws (`repaint()`), until an answer asked for after the server stored it; a refused one is
-  dropped. `plancards.js` does the same for block_dimensions' star, and leaves the very button in the page while its request
+  dropped, and one never answered is given up (core's ajax settles nothing that fails once `beforeunload` fired). `plancards.js` does the same for block_dimensions' star, and leaves the very button in the page while its request
   is out: the module draws the answer on it and dispatches from it.
 - **A field with its own suggestions says `role="combobox "`, with the space**: `theme_boost/aria` drives every exact
   `[role="combobox"]` and throws on Enter with none of its options active. A second token would do for core, but axe reports

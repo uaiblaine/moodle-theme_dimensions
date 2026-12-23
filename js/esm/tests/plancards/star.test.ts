@@ -157,10 +157,13 @@ describe('theme_dimensions/plancards: a star pressed while the cards are asked f
         const give = await again();
         const button = star();
         button.dataset.favPending = '1';
+        button.focus();
         give(answerOf(false));
         await settled();
         expect(document.querySelector('[data-region="dim-comp-extra"] p')?.textContent).toBe('Fresh');
         expect(star()).toBe(button);
+        // Taken out and put back, it would leave the keyboard on the page.
+        expect(document.activeElement).toBe(button);
         stored(button, true);
         await settled();
         (document.querySelector('[data-action="dim-comp-fav"]') as HTMLElement).click();

@@ -204,7 +204,7 @@ final class classreport_source_test extends \basic_testcase {
         $parts = dirname(__DIR__, 2) . '/js/esm/src/';
         foreach (['classreport/Band.tsx', 'datareport/Rows.tsx'] as $file) {
             $this->assertMatchesRegularExpression(
-                '~region\.current\?\.focus\(\);\s*props\.onRetry\(\);~',
+                '~region\.current\?\.focus\(\{preventScroll: true\}\);\s*props\.onRetry\(\);~',
                 (string) file_get_contents($parts . $file),
                 $file
             );
@@ -215,18 +215,19 @@ final class classreport_source_test extends \basic_testcase {
     }
 
     /**
-     * A row keeps its links while the view draws itself again: a cell is written only when its HTML changes.
+     * A row keeps its links while the view draws itself again: a cell goes through the component that writes HTML only when
+     * it changes, which esm_source_test holds to be the theme's one.
      *
-     * Changes that must make it fail: a cell's HTML written outside the one component that remembers it, or that component
-     * remembering nothing.
+     * Changes that must make it fail: a cell drawn some other way.
      *
      * @return void
      */
     public function test_a_cell_is_written_only_when_it_changes(): void {
         $cells = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/datareport/cells.tsx');
-        $this->assertSame(1, substr_count($cells, 'dangerouslySetInnerHTML'));
-        $this->assertStringContainsString('export const Html = memo(Drawn);', $cells);
-        $this->assertSame(0, substr_count($this->source('cells.tsx'), 'dangerouslySetInnerHTML'));
+        $this->assertStringContainsString("import {Html} from '../html';", $cells);
+        $this->assertStringContainsString('<Html name={name} title={plain(html)} html={html} />', $cells);
+        $this->assertStringContainsString("import {Line} from '../datareport/cells';", $this->source('cells.tsx'));
+        $this->assertSame(2, substr_count($this->source('cells.tsx'), '<Line '), 'The learner, and the fields under it.');
     }
 
     /**

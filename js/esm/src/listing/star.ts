@@ -23,7 +23,9 @@
  *
  * An answer asked for before a press on a star paints that course as it was. So the state a reader asked for is kept
  * per course and painted over the cards an answer drew ({@see repaint}), until an answer is asked for after the server
- * said what it stored; a state the server refused is kept no longer.
+ * said what it stored; a state the server refused is kept no longer. A call that never settles (core's settles nothing
+ * that fails once the page has begun to unload, and a page the browser brings back is still marked so) is given up after
+ * {@see ANSWER_WAIT}: the star takes presses again, and the next answer is the server's word.
  *
  * The body class it writes is its own mark and shows the star; one module's mark never stands for another's
  * presence. The visitor's page never loads it (categorypublic_source_test).
@@ -50,6 +52,9 @@ const BODY_CLASS = 'dim-star-js';
  * so it would star a course the showcase withholds from this reader.
  */
 const TOGGLE_METHOD = 'theme_dimensions_toggle_wishlist';
+
+/** How long a press waits for the server's word before a new one is taken, in ms. */
+const ANSWER_WAIT = 10000;
 
 /** Whether the one listener is already installed. */
 let armed = false;
@@ -124,6 +129,20 @@ export const repaint = (drawn: Element[], asked: number): void => {
 };
 
 /**
+ * Wait no longer for a press's answer: the course can be pressed again, and an answer asked for from now on is newer. Its
+ * own answer, if it comes after all, is still taken where no newer press has been made.
+ *
+ * @param {object} press The press.
+ * @returns {void}
+ */
+const giveUp = (press: Press): void => {
+    if (press.out) {
+        press.out = false;
+        press.at = ++clock;
+    }
+};
+
+/**
  * Flip a star optimistically, then tell the server - and put it back if the server refused.
  *
  * The favourites toggle's count is not refreshed here: it is one number the reader has just changed themselves,
@@ -141,26 +160,34 @@ const toggleStar = async(button: HTMLElement): Promise<void> => {
     }
     const wanted = button.getAttribute('aria-pressed') !== 'true';
     const before = presses.get(courseid);
-    presses.set(courseid, {on: wanted, out: true, at: 0});
+    const press: Press = {on: wanted, out: true, at: 0};
+    presses.set(courseid, press);
     paintCourse(courseid, wanted);
+    const bound = window.setTimeout(() => giveUp(press), ANSWER_WAIT);
     try {
         const response = await fetchOne<{favourite: boolean}>({
             methodname: TOGGLE_METHOD,
             args: {courseid: courseid, state: wanted},
         });
-        const stored = Boolean(response.favourite);
-        presses.set(courseid, {on: stored, out: false, at: ++clock});
-        paintCourse(courseid, stored);
-    } catch (error) {
-        // What the server holds is what it held: the press before this one, if there was one, still stands.
-        if (before) {
-            presses.set(courseid, before);
-        } else {
-            presses.delete(courseid);
+        if (presses.get(courseid) === press) {
+            const stored = Boolean(response.favourite);
+            presses.set(courseid, {on: stored, out: false, at: ++clock});
+            paintCourse(courseid, stored);
         }
-        paintCourse(courseid, !wanted);
+    } catch (error) {
+        if (presses.get(courseid) === press) {
+            // What the server holds is what it held: the press before this one, if there was one, still stands.
+            if (before) {
+                presses.set(courseid, before);
+            } else {
+                presses.delete(courseid);
+            }
+            paintCourse(courseid, !wanted);
+        }
         const Notification = await load('core/notification');
         Notification.exception(error);
+    } finally {
+        window.clearTimeout(bound);
     }
 };
 
@@ -186,5 +213,11 @@ export const arm = (): void => {
         }
         event.preventDefault();
         toggleStar(star);
+    });
+    // Brought back by the browser: what was out when the page was left has lost its answer.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            presses.forEach(giveUp);
+        }
     });
 };

@@ -765,8 +765,9 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
     };
 
     /**
-     * Put the focus on the summary's own control, where a closed zeroed area has just gone, or on the first area left when
-     * it went with the search it was there for, which no summary names.
+     * Put the focus on the summary's own control, where a closed zeroed area has just gone. An area that went with the
+     * search it was there for is in no summary: the focus goes to the first area left, else to the courses sitting here,
+     * else to the search.
      *
      * @returns {void}
      */
@@ -776,7 +777,9 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         const target = box && !box.hidden
             ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
             : left?.querySelector<HTMLElement>(SELECTORS.control);
-        target?.focus({preventScroll: true});
+        const page = document.querySelector<HTMLElement>(SELECTORS.directtitle)
+            ?? document.querySelector<HTMLElement>(`${SELECTORS.toolbar} ${SELECTORS.search}`);
+        (target ?? page)?.focus({preventScroll: true});
     };
 
     /**

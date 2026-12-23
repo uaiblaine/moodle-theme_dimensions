@@ -512,6 +512,32 @@ describe('theme_dimensions/areas/Areas', () => {
         expect(document.activeElement).toBe(box.querySelector('summary'));
     });
 
+    it('keeps the areas in the page when the search leaves only their summary, whose focus a closed area takes', async() => {
+        // Changes that must make it fail: the section hidden with the last poster, its summary and the focus inside it.
+        await mount({posters: [{id: 8, name: 'Brigade', count: 2}]});
+        await press(controlOf(8));
+        await answer();
+        await criteria({
+            accordion: [{id: 8, count: 0, resultlabel: '0 results', resultcount: '0', expandable: true, linkable: true, url: '/a8'}],
+            areas: {filtered: true, nomatchlabelall: 'Nothing in one area', nomatchlabelless: ''},
+        });
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect((document.querySelector('[data-region="dim-areas"]') as HTMLElement).hidden).toBe(false);
+        expect(document.activeElement).toBe(document.querySelector('[data-region="dim-nomatch-summary"]'));
+    });
+
+    it('gives the focus to the courses sitting here when the last area goes with the search it was there for', async() => {
+        await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, matchonly: true}]});
+        await press(controlOf(8));
+        await answer();
+        await criteria({accordion: [], areas: {filtered: false}});
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect((document.querySelector('[data-region="dim-areas"]') as HTMLElement).hidden).toBe(true);
+        expect(document.activeElement).toBe(document.getElementById('dim-direct-title'));
+    });
+
     it('puts every pill back when the request fails', async() => {
         await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, label: '2 results'}]});
         await act(async() => {

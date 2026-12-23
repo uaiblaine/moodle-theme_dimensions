@@ -17,7 +17,7 @@
  * A cell drawn from the server's formatted HTML, one fact per line.
  *
  * A data report's cells are formatted on the server, where the masking and the escaping ran, so a cell
- * is inserted as HTML and never built here: the one HTML sink of the view. The first line is the cell's
+ * is inserted as HTML ({@see ../html}) and never built here: the one HTML of the view. The first line is the cell's
  * line and the others its sub-lines. Every line ends in an ellipsis, its whole text in its title.
  *
  * @module     theme_dimensions/datareport/cells
@@ -25,25 +25,19 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {memo} from 'react';
 import type {ReactElement} from 'react';
+import {Html} from '../html';
 import {plain} from './str';
 
 /**
- * One line of a cell, its HTML as the report gave it.
+ * One line of a cell, its HTML as the report gave it and its whole text in its title.
  *
  * @param {object} props The line's class and its HTML.
  * @returns {object} The line.
  */
-const Drawn = ({name, html}: {name: string, html: string}): ReactElement => (
-    <span className={name} title={plain(html)} dangerouslySetInnerHTML={{__html: html}} />
+export const Line = ({name, html}: {name: string, html: string}): ReactElement => (
+    <Html name={name} title={plain(html)} html={html} />
 );
-
-/**
- * The line, drawn anew only when its HTML changes: React writes the HTML again at every render otherwise, and a link
- * replaced between a press and its release loses its click, and the focus with it.
- */
-export const Html = memo(Drawn);
 
 /**
  * One cell's content: its first line, then its sub-lines.
@@ -54,7 +48,7 @@ export const Html = memo(Drawn);
 export const Lines = ({parts}: {parts: string[]}): ReactElement => (
     <>
         {parts.map((part, index) => (
-            <Html key={index} name={index === 0 ? 'dim-comp-rview-c' : 'dim-comp-rview-sub'} html={part} />
+            <Line key={index} name={index === 0 ? 'dim-comp-rview-c' : 'dim-comp-rview-sub'} html={part} />
         ))}
     </>
 );

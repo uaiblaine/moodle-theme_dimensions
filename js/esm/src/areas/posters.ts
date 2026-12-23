@@ -488,8 +488,9 @@ export const fitReveal = (areas: HTMLElement): void => {
 };
 
 /**
- * Show the areas exactly while they have something to say: a poster, the areas listed with a result and no poster, or the
- * "nothing anywhere" box.
+ * Show the areas exactly while they have something to say: a poster, the areas listed with a result and no poster, the
+ * summary of those with none, or the "nothing anywhere" box. The hint on pressing an area shows only beside one, and comes
+ * back with it unless a panel the reader opened had taken it away.
  *
  * With none of them the root says so in its own box, and a category page leaves the page to the courses sitting directly
  * in it, whose section says that there is none. Such a page is one the server drew with no poster (the areas' rule,
@@ -507,10 +508,14 @@ export const fitAreas = (areas: HTMLElement): void => {
      */
     const shows = (hook: string): boolean => areas.querySelector<HTMLElement>(hook)?.hidden === false;
     const posters = Array.from(areas.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
-    const shown = posters || shows(SELECTORS.others) || shows(SELECTORS.allempty);
+    const shown = posters || [SELECTORS.others, SELECTORS.nomatch, SELECTORS.allempty].some(shows);
     const hint = areas.querySelector<HTMLElement>(SELECTORS.hint);
-    if (hint && !posters) {
+    if (hint && !posters && !hint.hidden) {
+        hint.dataset.waits = '1';
         setHidden(hint, true);
+    } else if (hint && posters && hint.dataset.waits) {
+        delete hint.dataset.waits;
+        setHidden(hint, false);
     }
     const empty = areas.querySelector<HTMLElement>(SELECTORS.empty);
     if (empty) {

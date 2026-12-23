@@ -135,12 +135,13 @@ final class listing_star_source_test extends \basic_testcase {
         );
         $this->assertMatchesRegularExpression(
             "~const wanted = button\.getAttribute\('aria-pressed'\) !== 'true';.*?"
-                . 'presses\.set\(courseid, \{on: wanted, out: true, at: 0\}\);\s*paintCourse\(courseid, wanted\);\s*try \{~s',
+                . 'const press: Press = \{on: wanted, out: true, at: 0\};\s*presses\.set\(courseid, press\);\s*'
+                . 'paintCourse\(courseid, wanted\);.*?try \{~s',
             $toggle
         );
         $this->assertStringContainsString('paintCourse(courseid, stored);', $toggle);
         $this->assertMatchesRegularExpression(
-            "~\} catch \(error\) \{.*?\} else \{\s*presses\.delete\(courseid\);\s*\}\s*paintCourse\(courseid, !wanted\);\s*"
+            "~\} catch \(error\) \{.*?\} else \{\s*presses\.delete\(courseid\);\s*\}\s*paintCourse\(courseid, !wanted\);\s*\}\s*"
                 . "const Notification = await load\('core/notification'\);\s*Notification\.exception\(error\);~s",
             $toggle
         );
@@ -150,6 +151,24 @@ final class listing_star_source_test extends \basic_testcase {
         $this->assertStringContainsString("icon.classList.toggle('fa-regular', !on);", $paint);
         $this->assertStringContainsString('const text = on ? button.dataset.starRemove : button.dataset.starAdd;', $paint);
         $this->assertStringNotContainsString('innerHTML', $this->read(self::STAR));
+    }
+
+    /**
+     * A call that never settles does not keep its course: core's client settles nothing that fails once the page has begun to
+     * unload, and a page the browser brings back still carries that mark.
+     *
+     * Changes that must make it fail: no bound on the wait; a page brought back with its presses still out; the late answer of
+     * a press given up taken over a newer one.
+     */
+    public function test_a_call_that_never_settles_is_given_up(): void {
+        $toggle = $this->body('toggleStar');
+        $this->assertStringContainsString('window.setTimeout(() => giveUp(press), ANSWER_WAIT);', $toggle);
+        $this->assertSame(2, substr_count($toggle, 'if (presses.get(courseid) === press) {'));
+        $this->assertMatchesRegularExpression('~press\.out = false;\s*press\.at = \+\+clock;~', $this->body('giveUp'));
+        $this->assertMatchesRegularExpression(
+            "~addEventListener\('pageshow', \(event\) => \{\s*if \(event\.persisted\) \{\s*presses\.forEach\(giveUp\);~",
+            $this->body('arm')
+        );
     }
 
     /**

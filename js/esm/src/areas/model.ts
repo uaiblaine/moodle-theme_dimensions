@@ -71,6 +71,7 @@ export const SELECTORS = {
     openfield: '[data-region="dim-open-field"]',
     psortfield: '[data-region="dim-psort-field"]',
     direct: '[data-region="dim-direct"]',
+    directtitle: '#dim-direct-title',
 };
 
 /**

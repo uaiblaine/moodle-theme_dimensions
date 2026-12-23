@@ -78,6 +78,7 @@ import type {CSSProperties, MutableRefObject, PointerEvent, ReactNode} from 'rea
 import Pending from '@moodle/lms/core/pending';
 import {say} from '../daterange/calendar';
 import {pressThrough} from '../filterline/press';
+import {Html} from '../html';
 import {isWeekend, monthAfter} from './days';
 import type {Look} from './look';
 import {safeHref} from './model';
@@ -668,6 +669,10 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
      * the one beside what is held and the rest beyond it) and add them when they come, unless a new set of months came
      * first; one request at a time.
      *
+     * They wait for no press on the page, as every other answer of the calendar does ({@see jump()}): each bar held keeps its
+     * node and its place, the scroll moved by what comes before it, and a drag on the overview, one long press, is what asks
+     * for them. A trail that only the new months hold may still put its row between two.
+     *
      * @param {string} target The month beside what is held, YYYY-MM.
      * @returns {void}
      */
@@ -727,9 +732,7 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         const pending = new Pending('theme_dimensions/calendar:trailmonth');
         fetch(target, OPENING_MONTHS)
             .then(async(got) => {
-                // Other months in place of the held ones: a course pressed meanwhile keeps its click. The months added
-                // beside the held ones (extend()) wait for no press: they keep every row's bars where they are, and a drag
-                // on the overview, which is one long press, is what asks for them.
+                // Other months in place of the held ones: a course pressed meanwhile keeps its click.
                 await pressThrough();
                 setWin((was) => (was.generation === set && scoped.current === askedwith
                     ? freshWin(got, target, was.generation + 1, askedwith)
@@ -1030,13 +1033,10 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
      */
     const chevrons = () => (
         <>
-            <span
-                className="expanded-icon icon-no-margin"
-                dangerouslySetInnerHTML={{__html: icons.expanded}}
-            ></span>
+            <Html name="expanded-icon icon-no-margin" html={icons.expanded} />
             <span className="collapsed-icon icon-no-margin">
-                <span className="dir-rtl-hide" dangerouslySetInnerHTML={{__html: icons.collapsed}}></span>
-                <span className="dir-ltr-hide" dangerouslySetInnerHTML={{__html: icons.collapsedrtl}}></span>
+                <Html name="dir-rtl-hide" html={icons.collapsed} />
+                <Html name="dir-ltr-hide" html={icons.collapsedrtl} />
             </span>
         </>
     );

@@ -64,6 +64,7 @@ import { Fragment as Fragment2, useCallback, useEffect, useLayoutEffect, useMemo
 import Pending from "@moodle/lms/core/pending";
 import { say } from "../daterange/calendar";
 import { pressThrough } from "../filterline/press";
+import { Html } from "../html";
 import { isWeekend, monthAfter } from "./days";
 import { safeHref } from "./model";
 import { fill } from "./strings";
@@ -119,7 +120,7 @@ const TYPE_ICONS = {
 };
 const TypeIcon = /* @__PURE__ */ __name(({ type }) => /* @__PURE__ */ jsxDEV("i", { className: `fa ${TYPE_ICONS[type]} dim-cal__trailtype`, "aria-hidden": "true" }, void 0, false, {
   fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-  lineNumber: 205,
+  lineNumber: 206,
   columnNumber: 5
 }), "TypeIcon");
 const freshWin = /* @__PURE__ */ __name((answer, month, generation, scope) => ({
@@ -219,19 +220,19 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
   const value = kept.program > 0 ? `p${kept.program}` : String(kept.trail);
   const trailOptions = trails.map((option) => /* @__PURE__ */ jsxDEV("option", { value: String(option.id), children: option.name }, option.key, false, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-    lineNumber: 460,
+    lineNumber: 461,
     columnNumber: 9
   }));
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__toolbar dim-cal__trailtools", "data-region": "dim-cal-trailfilters", children: [
     /* @__PURE__ */ jsxDEV("label", { className: `dim-cal__trailpick${value !== "0" ? " dim-cal__trailpick--chosen" : ""}`, children: [
       /* @__PURE__ */ jsxDEV(TrailIcon, {}, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-        lineNumber: 465,
+        lineNumber: 466,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: both ? strings.calendar_trailorprogram : strings.calendar_trail }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-        lineNumber: 466,
+        lineNumber: 467,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -244,21 +245,21 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
           children: [
             /* @__PURE__ */ jsxDEV("option", { value: "0", children: both ? strings.calendar_trailorprogramall : strings.calendar_trailall }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-              lineNumber: 473,
+              lineNumber: 474,
               columnNumber: 21
             }),
             programs.length > 0 ? /* @__PURE__ */ jsxDEV("optgroup", { label: strings.calendar_programs, children: programs.map((option) => /* @__PURE__ */ jsxDEV("option", { value: `p${option.id}`, children: option.name }, option.key, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-              lineNumber: 477,
+              lineNumber: 478,
               columnNumber: 33
             })) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-              lineNumber: 475,
+              lineNumber: 476,
               columnNumber: 25
             }) : null,
             programs.length > 0 && trails.length > 0 ? /* @__PURE__ */ jsxDEV("optgroup", { label: strings.calendar_trails, children: trailOptions }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-              lineNumber: 482,
+              lineNumber: 483,
               columnNumber: 25
             }) : null,
             programs.length > 0 ? null : trailOptions
@@ -268,18 +269,18 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-          lineNumber: 467,
+          lineNumber: 468,
           columnNumber: 17
         }
       ),
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down dim-cal__trailcaret", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-        lineNumber: 486,
+        lineNumber: 487,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-      lineNumber: 464,
+      lineNumber: 465,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -293,7 +294,7 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-user", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-            lineNumber: 495,
+            lineNumber: 496,
             columnNumber: 17
           }),
           strings.calendar_trailmine
@@ -303,14 +304,14 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-        lineNumber: 488,
+        lineNumber: 489,
         columnNumber: 13
       }
     ),
     children,
     /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__spacer" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-      lineNumber: 499,
+      lineNumber: 500,
       columnNumber: 13
     }),
     onZoom && !phone ? /* @__PURE__ */ jsxDEV(
@@ -335,7 +336,7 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-            lineNumber: 508,
+            lineNumber: 509,
             columnNumber: 25
           }
         ))
@@ -344,18 +345,18 @@ const TrailFilters = /* @__PURE__ */ __name(({ strings, filter, answer, onChange
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-        lineNumber: 501,
+        lineNumber: 502,
         columnNumber: 17
       }
     ) : null,
     answer && answer.trails.length > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__trailcount", "data-region": "dim-cal-trailcount", children: countOf(strings, answer) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-      lineNumber: 523,
+      lineNumber: 524,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-    lineNumber: 463,
+    lineNumber: 464,
     columnNumber: 9
   });
 }, "TrailFilters");
@@ -694,27 +695,18 @@ const TrailView = /* @__PURE__ */ __name(({
     setFolds((was) => foldedAll(was, ids, allopen));
   }, "foldAll");
   const chevrons = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV(Fragment, { children: [
-    /* @__PURE__ */ jsxDEV(
-      "span",
-      {
-        className: "expanded-icon icon-no-margin",
-        dangerouslySetInnerHTML: { __html: icons.expanded }
-      },
-      void 0,
-      false,
-      {
-        fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-        lineNumber: 1033,
-        columnNumber: 13
-      }
-    ),
+    /* @__PURE__ */ jsxDEV(Html, { name: "expanded-icon icon-no-margin", html: icons.expanded }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
+      lineNumber: 1036,
+      columnNumber: 13
+    }),
     /* @__PURE__ */ jsxDEV("span", { className: "collapsed-icon icon-no-margin", children: [
-      /* @__PURE__ */ jsxDEV("span", { className: "dir-rtl-hide", dangerouslySetInnerHTML: { __html: icons.collapsed } }, void 0, false, {
+      /* @__PURE__ */ jsxDEV(Html, { name: "dir-rtl-hide", html: icons.collapsed }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
         lineNumber: 1038,
         columnNumber: 17
       }),
-      /* @__PURE__ */ jsxDEV("span", { className: "dir-ltr-hide", dangerouslySetInnerHTML: { __html: icons.collapsedrtl } }, void 0, false, {
+      /* @__PURE__ */ jsxDEV(Html, { name: "dir-ltr-hide", html: icons.collapsedrtl }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
         lineNumber: 1039,
         columnNumber: 17
@@ -726,7 +718,7 @@ const TrailView = /* @__PURE__ */ __name(({
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/calendar/TrailView.tsx",
-    lineNumber: 1032,
+    lineNumber: 1035,
     columnNumber: 9
   }), "chevrons");
   const todayat = days.indexOf(today);

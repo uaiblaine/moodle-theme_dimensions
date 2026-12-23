@@ -28,6 +28,14 @@
  */
 
 /**
+ * The first of some places that shows.
+ *
+ * @param {HTMLElement[]} places The places.
+ * @returns {HTMLElement|undefined}
+ */
+const shown = (places) => places.find((place) => place && !place.closest('[hidden]'));
+
+/**
  * Bring a row in line with what it should show, and hide it when that is nothing.
  *
  * @param {HTMLElement} row The row.
@@ -48,4 +56,32 @@ export const paintRow = (row, wanted) => {
         }
     });
     row.hidden = buttons.length === 0;
+};
+
+/**
+ * Take the focus off a control of the row about to go with what it stands for: to the chip after it, which keeps its
+ * button, else to the first of some places that shows, never to the page.
+ *
+ * @param {HTMLElement} control The chip or "Clear all", still in the row.
+ * @param {HTMLElement[]} places Where it goes when no chip follows, in order.
+ */
+export const leaveRow = (control, places) => {
+    const next = control.nextElementSibling;
+    const chip = next && next.matches('.dim-comp-chip') ? next : null;
+    (chip || shown(places))?.focus();
+};
+
+/**
+ * Hide a control, or show it; a focus it had goes to the first of some places that shows.
+ *
+ * @param {HTMLElement} control The control.
+ * @param {boolean} hidden Whether it is hidden.
+ * @param {HTMLElement[]} places Where its focus goes, in order.
+ */
+export const hideControl = (control, hidden, places) => {
+    const focused = document.activeElement === control;
+    control.hidden = hidden;
+    if (focused && hidden) {
+        shown(places)?.focus();
+    }
 };

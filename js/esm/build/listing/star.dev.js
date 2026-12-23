@@ -10,7 +10,9 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  *
  * An answer asked for before a press on a star paints that course as it was. So the state a reader asked for is kept
  * per course and painted over the cards an answer drew ({@see repaint}), until an answer is asked for after the server
- * said what it stored; a state the server refused is kept no longer.
+ * said what it stored; a state the server refused is kept no longer. A call that never settles (core's settles nothing
+ * that fails once the page has begun to unload, and a page the browser brings back is still marked so) is given up after
+ * {@see ANSWER_WAIT}: the star takes presses again, and the next answer is the server's word.
  *
  * The body class it writes is its own mark and shows the star; one module's mark never stands for another's
  * presence. The visitor's page never loads it (categorypublic_source_test).
@@ -27,6 +29,7 @@ const SELECTORS = {
 };
 const BODY_CLASS = "dim-star-js";
 const TOGGLE_METHOD = "theme_dimensions_toggle_wishlist";
+const ANSWER_WAIT = 1e4;
 let armed = false;
 const presses = /* @__PURE__ */ new Map();
 let clock = 0;
@@ -59,6 +62,12 @@ const repaint = /* @__PURE__ */ __name((drawn, asked) => {
     }
   }));
 }, "repaint");
+const giveUp = /* @__PURE__ */ __name((press) => {
+  if (press.out) {
+    press.out = false;
+    press.at = ++clock;
+  }
+}, "giveUp");
 const toggleStar = /* @__PURE__ */ __name(async (button) => {
   const courseid = Number(button.dataset.courseid);
   if (presses.get(courseid)?.out) {
@@ -66,25 +75,33 @@ const toggleStar = /* @__PURE__ */ __name(async (button) => {
   }
   const wanted = button.getAttribute("aria-pressed") !== "true";
   const before = presses.get(courseid);
-  presses.set(courseid, { on: wanted, out: true, at: 0 });
+  const press = { on: wanted, out: true, at: 0 };
+  presses.set(courseid, press);
   paintCourse(courseid, wanted);
+  const bound = window.setTimeout(() => giveUp(press), ANSWER_WAIT);
   try {
     const response = await fetchOne({
       methodname: TOGGLE_METHOD,
       args: { courseid, state: wanted }
     });
-    const stored = Boolean(response.favourite);
-    presses.set(courseid, { on: stored, out: false, at: ++clock });
-    paintCourse(courseid, stored);
-  } catch (error) {
-    if (before) {
-      presses.set(courseid, before);
-    } else {
-      presses.delete(courseid);
+    if (presses.get(courseid) === press) {
+      const stored = Boolean(response.favourite);
+      presses.set(courseid, { on: stored, out: false, at: ++clock });
+      paintCourse(courseid, stored);
     }
-    paintCourse(courseid, !wanted);
+  } catch (error) {
+    if (presses.get(courseid) === press) {
+      if (before) {
+        presses.set(courseid, before);
+      } else {
+        presses.delete(courseid);
+      }
+      paintCourse(courseid, !wanted);
+    }
     const Notification = await load("core/notification");
     Notification.exception(error);
+  } finally {
+    window.clearTimeout(bound);
   }
 }, "toggleStar");
 const arm = /* @__PURE__ */ __name(() => {
@@ -104,6 +121,11 @@ const arm = /* @__PURE__ */ __name(() => {
     }
     event.preventDefault();
     toggleStar(star);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      presses.forEach(giveUp);
+    }
   });
 }, "arm");
 export {

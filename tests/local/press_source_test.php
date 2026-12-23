@@ -286,7 +286,10 @@ final class press_source_test extends \basic_testcase {
     #[\PHPUnit\Framework\Attributes\DataProvider('amd_bars')]
     public function test_a_chip_keeps_its_button_between_paints(string $module): void {
         $source = $this->source("amd/src/{$module}.js");
-        $this->assertStringContainsString("import {paintRow} from 'theme_dimensions/local/chiprow';", $source);
+        $this->assertStringContainsString(
+            "import {hideControl, leaveRow, paintRow} from 'theme_dimensions/local/chiprow';",
+            $source
+        );
         $this->assertSame(1, preg_match('~\nconst writeChips = \(root, chips, clearall\) => \{\n(.*?)\n\};~s', $source, $write));
         $this->assertStringContainsString('paintRow(root.querySelector(SELECTORS.CHIPS), wanted);', $write[1]);
         $this->assertMatchesRegularExpression(
@@ -302,6 +305,31 @@ final class press_source_test extends \basic_testcase {
         $this->assertStringContainsString('const button = drawn.get(key) || draw();', $row);
         $this->assertStringContainsString('if (row.children[index] !== button) {', $row);
         $this->assertStringContainsString('row.hidden = buttons.length === 0;', $row);
+    }
+
+    /**
+     * The focus of a chip that goes stays in the bar: the next chip, else Filters, the search button or the open field; and
+     * so does the focus of Filters when an answer offers nothing to filter by.
+     *
+     * Changes that must make it fail: a chip or "Clear all" that hands its focus to nobody; a place counted though what holds
+     * it is hidden; Filters hidden with the focus on it.
+     *
+     * @param string $module The module.
+     * @return void
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('amd_bars')]
+    public function test_the_focus_of_a_chip_stays_in_the_bar(string $module): void {
+        $source = $this->source("amd/src/{$module}.js");
+        $this->assertSame(1, substr_count($source, 'leaveRow(button, placesOf(root));'));
+        $this->assertSame(1, substr_count($source, 'leaveRow(all, placesOf(root));'));
+        $this->assertMatchesRegularExpression('~\n    hideControl\(filters, [^\n]+, placesOf\(root\)\);~', $source);
+        $this->assertMatchesRegularExpression(
+            '~const placesOf = \(root\) => \[SELECTORS\.FILTERS, SELECTORS\.(?:SEARCHOPEN|OPEN), SELECTORS\.INPUT\]~',
+            $source
+        );
+        $row = $this->source('amd/src/local/chiprow.js');
+        $this->assertStringContainsString("next.matches('.dim-comp-chip') ? next : null;", $row);
+        $this->assertStringContainsString("places.find((place) => place && !place.closest('[hidden]'))", $row);
     }
 
     /**

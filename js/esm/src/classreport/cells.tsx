@@ -29,7 +29,7 @@
 
 import type {ReactElement} from 'react';
 import {makeSizing} from '../datareport/sizing';
-import {Html} from '../datareport/cells';
+import {Line} from '../datareport/cells';
 import type {Column, LearnerRow} from './types';
 
 /** The lead column's key: the learner, always shown. */
@@ -72,7 +72,7 @@ export const IdentityLines = ({row, identity}: {row: LearnerRow, identity: Colum
     <>
         {identity.map((column) => {
             const html = cellHtml(row, column.key);
-            return html === '' ? null : <Html key={column.key} name="dim-comp-rview-sub" html={html} />;
+            return html === '' ? null : <Line key={column.key} name="dim-comp-rview-sub" html={html} />;
         })}
     </>
 );
@@ -88,7 +88,7 @@ export const Learner = ({row, identity}: {row: LearnerRow, identity: Column[]}):
 
     return (
         <div className="dim-comp-rview-who">
-            <Html name="dim-comp-rview-c" html={html} />
+            <Line name="dim-comp-rview-c" html={html} />
             <IdentityLines row={row} identity={identity} />
         </div>
     );

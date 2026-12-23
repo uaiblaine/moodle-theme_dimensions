@@ -149,6 +149,58 @@ describe('theme_dimensions/listing/star', () => {
         expect(faces(next)[0]).toBe('false');
     });
 
+    it.each([
+        ['ten seconds', () => {
+            jest.advanceTimersByTime(10000);
+        }],
+        ['the browser bringing the page back', () => {
+            window.dispatchEvent(Object.assign(new Event('pageshow'), {persisted: true}));
+        }],
+    ])('takes a new press, and the server\'s next word, once a call that never settles is given up: %s', (name, giveup) => {
+        // Changes that must make it fail: the course dead until a reload; its unconfirmed star painted over every answer.
+        jest.useFakeTimers();
+        try {
+            arm();
+            fetched.mockImplementation(() => new Promise(() => null));
+            star().click();
+            const waiting = star();
+            repaint([document.body], asking());
+            expect(faces(waiting)[0]).toBe('true');
+            waiting.click();
+            expect(fetched).toHaveBeenCalledTimes(1);
+            giveup();
+            const later = star();
+            repaint([document.body], asking());
+            expect(faces(later)[0]).toBe('false');
+            later.click();
+            expect(fetched).toHaveBeenCalledTimes(2);
+            jest.advanceTimersByTime(10000);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('leaves a newer press alone when the answer of one given up comes after all', async() => {
+        jest.useFakeTimers();
+        arm();
+        const answers: Array<(value: {favourite: boolean}) => void> = [];
+        fetched.mockImplementation(() => new Promise((resolve) => {
+            answers.push(resolve);
+        }));
+        const button = star();
+        button.click();
+        jest.advanceTimersByTime(10000);
+        jest.useRealTimers();
+        button.click();
+        expect(faces(button)[0]).toBe('false');
+        answers[0]({favourite: true});
+        await settle();
+        expect(faces(button)[0]).toBe('false');
+        answers[1]({favourite: false});
+        await settle();
+        expect(faces(button)[0]).toBe('false');
+    });
+
     it('puts a refused star back and shows core\'s dialogue', async() => {
         arm();
         const Notification = {exception: jest.fn(() => Promise.resolve())};
