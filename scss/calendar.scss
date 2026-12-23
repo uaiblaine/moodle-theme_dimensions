@@ -1233,7 +1233,7 @@ body.dim-calendar {
     // Waiting for a new month, view or filter: what is drawn stays, dimmed. A quick answer comes before the delay ends.
     .dim-cal__body[aria-busy="true"] {
         opacity: .55;
-        transition: opacity var(--dim-ds-motion-fast, 150ms) ease-in 200ms;
+        transition: opacity var(--dim-ds-motion-fast, 150ms) ease-in var(--dim-ds-motion-fast, 150ms);
     }
 
     .dim-cal__body--drawer {
