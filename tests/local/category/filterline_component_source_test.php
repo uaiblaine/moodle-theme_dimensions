@@ -689,14 +689,15 @@ final class filterline_component_source_test extends \advanced_testcase {
 
     /**
      * The field drives its own suggestions: core's handler, theme_boost/aria, takes every [role="combobox"] by that exact
-     * value and throws on Enter with no option of its own active, so the role is two tokens it does not match.
+     * value and throws on Enter with no option of its own active, so the role carries a trailing space it does not match.
      *
-     * Changes that must make it fail: the role written as core matches it.
+     * Changes that must make it fail: the role written as core matches it, or with a second token, whose attributes axe
+     * reports as critical (aria-allowed-attr).
      */
     public function test_the_search_field_is_a_combobox_core_does_not_drive(): void {
         $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
-        $this->assertSame(1, substr_count($component, 'role="combobox searchbox"'));
-        $this->assertDoesNotMatchRegularExpression('~^\s*role="combobox"~m', $component);
+        preg_match_all('~^\s*role="(combobox[^"]*)"~m', $component, $roles);
+        $this->assertSame(['combobox '], $roles[1]);
         $aria = (string) file_get_contents(\core_component::get_component_directory('theme_boost') . '/amd/src/aria.js');
         $this->assertStringContainsString("e.target.matches('[role=\"combobox\"][aria-controls]", $aria, 'Core matches it whole.');
     }

@@ -19,6 +19,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     React does not accept radio buttons that share a name with some it did not draw. What the form posts is unchanged.
   - Enter in the showcase's search with no suggestion highlighted raised an error in Moodle's own script, which drives every
     combobox of a page. The field drives its own suggestions, and the key does nothing there.
+  - Class report: the message that a read or a choice failed waits for the click too, and the rows' links stay in place while
+    the page draws itself again. A failed column choice is sent again with the next filter as well, as it was with a sort.
+  - Class report: a second press on a heading reverses the sort even before the first is answered; the filter panel's counts
+    are read again when a sort or a page replaces the read that was bringing them; the download waits while a filter on show
+    is not saved, and the message says that a choice was not saved; a second failure in a row is announced; and the focus
+    stays in the report when a chip, "Clear all" or "Retry" goes.
+  - Calendar: a new month, view or filter, the Guide's live status and the text of an open item's card wait for the click.
+  - A favourite star pressed while a list or an open area is loading keeps its new state, on the showcase and on the
+    learning plans page. A star the server refuses goes back.
+  - With "only relevant areas" on, a search on a category page that offers no area lists the areas where it found a course,
+    instead of an empty page, and an area shown for a search alone goes away when the search is cleared or changed.
 - **The first click after a search is no longer lost** (2026100720; tier 2; no table change). On the category showcase,
   pressing a control of the filter line with the search open and empty (the star, Filters, the dates, Organise, View), or
   a card with a text typed on a line too narrow to hold the open field, folded the search at once. The controls slid away,

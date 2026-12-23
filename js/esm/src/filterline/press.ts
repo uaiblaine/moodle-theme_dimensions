@@ -169,6 +169,8 @@ export const followPress = (key: string): Press => {
             ['click', end],
             ['contextmenu', end],
             ['pointercancel', end],
+            // A link or an image dragged and dropped: no release and no click come, and not every browser cancels the pointer.
+            ['dragend', end],
             // The Tab key is about to move the focus: nothing it causes waits for a pointer.
             ['keydown', (event) => {
                 if ((event as KeyboardEvent).key === 'Tab') {
@@ -198,4 +200,15 @@ export const pagePress = (): Press => {
         page.listeners.forEach(([type, listener]) => document.addEventListener(type, listener, true));
     }
     return page;
+};
+
+/**
+ * Wait for the page's press to be through, if there is one: what an answer is awaited with before it is drawn.
+ *
+ * What was the newest may no longer be once it resolves: the caller checks after it.
+ *
+ * @returns {Promise} Resolving at once with no press.
+ */
+export const pressThrough = async(): Promise<void> => {
+    await pagePress().over();
 };

@@ -214,7 +214,7 @@ final class areas_component_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString(
             "    areas: {\n        props: {},\n        client: {\n"
-                . "            ask: ask,\n            painted: paintPanelProgress,\n",
+                . "            ask: ask,\n            painted: paintedPanel,\n",
             $this->read('js/esm/src/listing/account.ts'),
             'The logged-in shell: no options, its service and its progress.'
         );
@@ -443,5 +443,33 @@ final class areas_component_source_test extends \basic_testcase {
             $this->read('js/esm/src/listing/store.ts')
         );
         $this->assertStringContainsString('!posterOf(areas, Number(entry.id))', $this->read('js/esm/src/areas/posters.ts'));
+        $this->assertMatchesRegularExpression(
+            '~new CustomEvent\(LISTING\.criteria.*?\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);\s*$~s',
+            $this->body('paintAreas', 'listing/store'),
+            'The section shows with the list, once the posters are written.'
+        );
+        $this->assertStringContainsString('setHidden(areas, !shown);', $this->body('fitAreas', 'areas/posters'));
+    }
+
+    /**
+     * A poster there for a search's matches alone goes with them, whatever the next answer is; the open one once closed.
+     *
+     * Changes that must make it fail: the server's mark not read; the poster brought back at rest; a closed one left behind.
+     *
+     * @return void
+     */
+    public function test_an_area_a_search_brought_in_leaves_with_it(): void {
+        $paint = $this->body('paintPosters', 'areas/posters');
+        $this->assertStringContainsString("const matchonly = poster.dataset.matchonly === '1';", $paint);
+        $this->assertStringContainsString('if (named.has(id) || (filtered && !matchonly)) {', $paint);
+        $this->assertStringContainsString('setHidden(itemOf(poster), matchonly && id !== open);', $paint);
+        $this->assertStringContainsString(
+            "(isFiltered(areas) || poster?.dataset.matchonly === '1') && Number(poster?.dataset.count) === 0",
+            $this->read('js/esm/src/areas/posters.ts')
+        );
+        $this->assertStringContainsString(
+            '{{#matchonly}} data-matchonly="1"{{/matchonly}}',
+            $this->read('templates/category_directory_card.mustache')
+        );
     }
 }

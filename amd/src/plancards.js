@@ -105,6 +105,7 @@ const SELECTORS = {
     NOMATCH: '[data-region="dim-comp-nomatch"]',
     TRIGGER: '.dim-comp-plan-menu-trigger',
     TRIGGERNAME: '.visually-hidden',
+    PLANSTAR: '.dims-fav-btn[data-fav-type="plan"]',
 };
 
 /** What the page remembers between core's re-renders. */
@@ -117,6 +118,8 @@ const state = {
     paints: 0,
     slashwired: false,
     meta: new Map(),
+    stars: new Map(),
+    clock: 0,
     favourites: false,
     tagfilters: [],
     starmodule: '',
@@ -162,6 +165,9 @@ const writeClasses = (root, previous, next) => {
 /**
  * Put each remembered card in its plan's place. The HTML is the server's own rendering of the block's template.
  *
+ * Its star is the reader's: one whose request is still out stays, the very button, since block_dimensions' module draws
+ * the answer on it and says so from it; one pressed since the card was asked for keeps the state the server gave it.
+ *
  * @param {HTMLElement} root The region.
  */
 const writeCards = (root) => {
@@ -169,7 +175,12 @@ const writeCards = (root) => {
         const html = state.cards.get(node.dataset.id);
         const extra = node.querySelector(SELECTORS.EXTRA);
         if (html !== undefined && extra) {
+            const out = extra.querySelector(`${SELECTORS.PLANSTAR}[data-fav-pending]`);
             extra.innerHTML = html;
+            const star = out || state.stars.get(node.dataset.id)?.button?.cloneNode(true);
+            if (star) {
+                extra.querySelector(SELECTORS.PLANSTAR)?.replaceWith(star);
+            }
         }
     });
 };
@@ -235,6 +246,7 @@ const refill = async(root) => {
         return;
     }
     const ticket = ++state.ticket;
+    const asked = ++state.clock;
     const pending = new Pending('theme_dimensions/plancards:refill');
     try {
         const answer = await Ajax.call([{methodname: CARDS, args: {userid: Number(node.dataset.userid)}}])[0];
@@ -244,9 +256,18 @@ const refill = async(root) => {
             return;
         }
         answer.cards.forEach((card) => {
-            state.cards.set(String(card.id), card.html);
-            state.meta.set(String(card.id), {
-                favourite: card.favourite === FAVOURITE.NONE ? null : card.favourite === FAVOURITE.YES,
+            const id = String(card.id);
+            // A star the server stored since this was asked for is newer than the answer's.
+            const star = state.stars.get(id);
+            let on = card.favourite === FAVOURITE.YES;
+            if (star && star.at > asked) {
+                on = star.on;
+            } else {
+                state.stars.delete(id);
+            }
+            state.cards.set(id, card.html);
+            state.meta.set(id, {
+                favourite: card.favourite === FAVOURITE.NONE ? null : on,
                 tags: new Map(card.tags.map((tag) => [tag.key, tag.value])),
             });
         });
@@ -1037,8 +1058,8 @@ const wireTools = (root) => {
 /**
  * The document's listeners, wired once for the page view: core replaces the region, never the document.
  *
- * - block_dimensions' star changed a plan: its meta follows, the remembered card takes the star's new state, and
- *   the list is painted again (a plan taken out of the favourites leaves a favourites-only list).
+ * - block_dimensions' star changed a plan: its meta follows, the star is kept as it now is for the cards written after
+ *   ({@see writeCards}), and the list is painted again (a plan taken out of the favourites leaves a favourites-only list).
  * - A press outside the open layer and its trigger closes it.
  */
 const wireDocument = () => {
@@ -1054,15 +1075,10 @@ const wireDocument = () => {
             return;
         }
         meta.favourite = Boolean(detail.isfavourite);
-        const current = region();
-        if (!current) {
-            return;
-        }
-        const node = current.querySelector(`${SELECTORS.NODE}[data-id="${id}"]`);
-        const extra = node ? node.querySelector(SELECTORS.EXTRA) : null;
-        if (extra && state.cards.has(String(id))) {
-            state.cards.set(String(id), extra.innerHTML);
-        }
+        const button = e.target instanceof Element ? e.target.closest(SELECTORS.PLANSTAR)?.cloneNode(true) : null;
+        // The module says so with its own mark still on: kept, it would take no press again.
+        button?.removeAttribute('data-fav-pending');
+        state.stars.set(String(id), {on: meta.favourite, at: ++state.clock, button: button});
         // The star says so once its own request is back, which may be under the next press.
         await pressOver();
         const now = region();

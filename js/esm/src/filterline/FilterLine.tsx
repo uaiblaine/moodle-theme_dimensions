@@ -1386,9 +1386,10 @@ const FilterLine = ({form}: FilterLineProps) => {
                         value={search.value}
                         placeholder={search.placeholder}
                         autoComplete="off"
-                        // Two tokens on purpose: the first is the role in force, and theme_boost/aria, which drives every
-                        // [role="combobox"] with a handler of its own, does not match the pair.
-                        role="combobox searchbox"
+                        // The trailing space is on purpose: theme_boost/aria drives every [role="combobox"] with a key and a
+                        // click handler of its own, and does not match this value. A browser and axe read the same role;
+                        // a second token ("combobox searchbox") would do for core, but axe reports it as critical.
+                        role="combobox "
                         aria-autocomplete="list"
                         aria-expanded={listed ? 'true' : 'false'}
                         aria-controls={model.suggest.id}

@@ -8,6 +8,10 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * start}). One delegated listener on the document, never one per card, so a card painted into a panel or appended
  * by "load more" behaves like a card the server drew; arm() is idempotent.
  *
+ * An answer asked for before a press on a star paints that course as it was. So the state a reader asked for is kept
+ * per course and painted over the cards an answer drew ({@see repaint}), until an answer is asked for after the server
+ * said what it stored; a state the server refused is kept no longer.
+ *
  * The body class it writes is its own mark and shows the star; one module's mark never stands for another's
  * presence. The visitor's page never loads it (categorypublic_source_test).
  *
@@ -24,6 +28,9 @@ const SELECTORS = {
 const BODY_CLASS = "dim-star-js";
 const TOGGLE_METHOD = "theme_dimensions_toggle_wishlist";
 let armed = false;
+const presses = /* @__PURE__ */ new Map();
+let clock = 0;
+const asking = /* @__PURE__ */ __name(() => ++clock, "asking");
 const paintStar = /* @__PURE__ */ __name((button, on) => {
   button.setAttribute("aria-pressed", on ? "true" : "false");
   const icon = button.querySelector("i");
@@ -37,26 +44,47 @@ const paintStar = /* @__PURE__ */ __name((button, on) => {
     label.textContent = text;
   }
 }, "paintStar");
+const paintCourse = /* @__PURE__ */ __name((courseid, on) => {
+  document.querySelectorAll(SELECTORS.star).forEach((button) => {
+    if (Number(button.dataset.courseid) === courseid) {
+      paintStar(button, on);
+    }
+  });
+}, "paintCourse");
+const repaint = /* @__PURE__ */ __name((drawn, asked) => {
+  drawn.forEach((holder) => holder.querySelectorAll(SELECTORS.star).forEach((button) => {
+    const press = presses.get(Number(button.dataset.courseid));
+    if (press && (press.out || press.at > asked)) {
+      paintStar(button, press.on);
+    }
+  }));
+}, "repaint");
 const toggleStar = /* @__PURE__ */ __name(async (button) => {
-  if (button.dataset.busy === "1") {
+  const courseid = Number(button.dataset.courseid);
+  if (presses.get(courseid)?.out) {
     return;
   }
-  button.dataset.busy = "1";
-  const courseid = Number(button.dataset.courseid);
   const wanted = button.getAttribute("aria-pressed") !== "true";
-  paintStar(button, wanted);
+  const before = presses.get(courseid);
+  presses.set(courseid, { on: wanted, out: true, at: 0 });
+  paintCourse(courseid, wanted);
   try {
     const response = await fetchOne({
       methodname: TOGGLE_METHOD,
       args: { courseid, state: wanted }
     });
-    paintStar(button, Boolean(response.favourite));
+    const stored = Boolean(response.favourite);
+    presses.set(courseid, { on: stored, out: false, at: ++clock });
+    paintCourse(courseid, stored);
   } catch (error) {
-    paintStar(button, !wanted);
+    if (before) {
+      presses.set(courseid, before);
+    } else {
+      presses.delete(courseid);
+    }
+    paintCourse(courseid, !wanted);
     const Notification = await load("core/notification");
     Notification.exception(error);
-  } finally {
-    button.dataset.busy = "0";
   }
 }, "toggleStar");
 const arm = /* @__PURE__ */ __name(() => {
@@ -79,6 +107,8 @@ const arm = /* @__PURE__ */ __name(() => {
   });
 }, "arm");
 export {
-  arm
+  arm,
+  asking,
+  repaint
 };
 //# sourceMappingURL=star.dev.js.map

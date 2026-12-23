@@ -25,8 +25,25 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {memo} from 'react';
 import type {ReactElement} from 'react';
 import {plain} from './str';
+
+/**
+ * One line of a cell, its HTML as the report gave it.
+ *
+ * @param {object} props The line's class and its HTML.
+ * @returns {object} The line.
+ */
+const Drawn = ({name, html}: {name: string, html: string}): ReactElement => (
+    <span className={name} title={plain(html)} dangerouslySetInnerHTML={{__html: html}} />
+);
+
+/**
+ * The line, drawn anew only when its HTML changes: React writes the HTML again at every render otherwise, and a link
+ * replaced between a press and its release loses its click, and the focus with it.
+ */
+export const Html = memo(Drawn);
 
 /**
  * One cell's content: its first line, then its sub-lines.
@@ -37,12 +54,7 @@ import {plain} from './str';
 export const Lines = ({parts}: {parts: string[]}): ReactElement => (
     <>
         {parts.map((part, index) => (
-            <span
-                key={index}
-                className={index === 0 ? 'dim-comp-rview-c' : 'dim-comp-rview-sub'}
-                title={plain(part)}
-                dangerouslySetInnerHTML={{__html: part}}
-            />
+            <Html key={index} name={index === 0 ? 'dim-comp-rview-c' : 'dim-comp-rview-sub'} html={part} />
         ))}
     </>
 );

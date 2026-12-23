@@ -912,7 +912,7 @@ final class population {
      * The rule answers for a page at rest. A course the reader looked for and the listing counts must have an area to
      * be found in, or the page would say that no area holds what its own total counts.
      *
-     * @param scope $scope The admitted subtree, whose relevant areas gain those of the matches.
+     * @param scope $scope The admitted subtree, whose relevant areas gain those of the matches ({@see scope::$matchonly}).
      * @param criteria $criteria The request.
      * @param array $tally categoryid => how many matches sit directly in it.
      * @return void
@@ -922,7 +922,9 @@ final class population {
             return;
         }
         foreach (array_intersect_key($scope->categories, $tally) as $category) {
-            $scope->relevant += array_fill_keys(self::path_ids($category->path), true);
+            $matched = array_fill_keys(self::path_ids($category->path), true);
+            $scope->matchonly += array_diff_key($matched, $scope->relevant);
+            $scope->relevant += $matched;
         }
     }
 
@@ -1642,7 +1644,8 @@ final class population {
      * @param bool $images Whether the card may carry the area's files at all.
      * @param array $branding The area's payload of {@see branding::for_categories()}.
      * @return array Keys id, name, url, description, hasdescription, style, imageurl, hasimage, hasvideo,
-     *   videourl, videotype, badges, hasbadges, badgeslabel, hasmark and markfolder. The style is a
+     *   videourl, videotype, badges, hasbadges, badgeslabel, hasmark, markfolder and matchonly (the area is offered for
+     *   the request's matches alone, so the client takes its card away once they are gone). The style is a
      *   closed vocabulary: the band and the ink through {@see branding::hex()}, and for a card with no
      *   still the watermark's opacity (two decimals) and its crest's address through
      *   {@see styleurl::safe()} ({@see mark()}).
@@ -1709,6 +1712,7 @@ final class population {
             'badgeslabel' => get_string('category_badges', 'theme_dimensions'),
             'hasmark' => $mark['hasmark'],
             'markfolder' => $mark['markfolder'],
+            'matchonly' => isset($scope->matchonly[$childid]),
         ];
     }
 
@@ -1925,6 +1929,10 @@ final class population {
     private static function posters_and_panel(scope $scope, criteria $criteria, page_result $result): void {
         if ($criteria->withposters && self::partitions($criteria)) {
             $result->posters = self::posters($scope, $result->accordion, $criteria->has_filters());
+            $result->pruned = (bool) array_filter(
+                $scope->children,
+                static fn(int $childid): bool => $scope->is_open($childid) && !$scope->is_relevant($childid)
+            );
         }
         self::open_panel($criteria, $result, $result->posters, false);
     }

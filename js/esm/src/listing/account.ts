@@ -34,7 +34,7 @@ import {load} from '../amd';
 import {period as calendarPeriod} from '../daterange/calendar';
 import {LISTING, SELECTORS} from './events';
 import * as Listing from './listing';
-import {arm as armStar} from './star';
+import {arm as armStar, asking, repaint as repaintStars} from './star';
 import {current, init} from './store';
 import type {Rows, Shell} from './store';
 
@@ -136,6 +136,9 @@ let remembertimer: number | undefined;
 /** The last state sent to be remembered, as its arguments' JSON: an unchanged one is not sent again. */
 let rememberedsent = '';
 
+/** When the latest page of rows and the latest panel were asked for, by the star's clock; 0 for what the server drew. */
+const askedat = {rows: 0, panel: 0};
+
 /** The one observer over the cards worth asking progress for. */
 let observer: IntersectionObserver | null = null;
 
@@ -210,6 +213,7 @@ const rowsArgs = (page: number): Record<string, unknown> => {
  * @returns {Promise} The answer.
  */
 const rows = (page: number): Promise<Rows> => {
+    askedat.rows = asking();
     const answer = fetchOne<Rows>({
         methodname: ROWS_METHOD,
         args: rowsArgs(page),
@@ -559,12 +563,14 @@ const attachCards = (cards: HTMLElement[]): void => {
 };
 
 /**
- * The cards an answer just drew, armed.
+ * The cards an answer just drew, armed, their stars as the reader last pressed them. Only the latest request's answer
+ * is ever drawn, so it is the one whose asking was noted.
  *
  * @param {Array} items The list items just inserted.
  * @returns {void}
  */
 const painted = (items: HTMLElement[]): void => {
+    repaintStars(items, askedat.rows);
     const cards = items.map((item) => item.querySelector<HTMLElement>(SELECTORS.card));
     attachCards(cards.filter((card): card is HTMLElement => card !== null));
 };
@@ -644,6 +650,7 @@ const panelArgs = (id: number, psort: string): Record<string, unknown> => {
  */
 const ask = (poster: HTMLElement, psort: string): Promise<Rows> => {
     const id = Number(poster.dataset.categoryid);
+    askedat.panel = asking();
     return fetchOne<Rows>({
         methodname: ROWS_METHOD,
         args: panelArgs(id, psort),
@@ -681,6 +688,17 @@ const paintPanelProgress = async(panel: HTMLElement): Promise<void> => {
 };
 
 /**
+ * A panel's rows are on screen: their stars as the reader last pressed them, then their progress.
+ *
+ * @param {HTMLElement} panel The panel's element.
+ * @returns {Promise} Resolving when the progress has been dealt with.
+ */
+const paintedPanel = (panel: HTMLElement): Promise<void> => {
+    repaintStars([panel], askedat.panel);
+    return paintPanelProgress(panel);
+};
+
+/**
  * Wire what only an account's listing hears: the automatic opening.
  *
  * @returns {void}
@@ -715,7 +733,7 @@ const SHELL: Shell = {
         props: {},
         client: {
             ask: ask,
-            painted: paintPanelProgress,
+            painted: paintedPanel,
         },
     },
 };

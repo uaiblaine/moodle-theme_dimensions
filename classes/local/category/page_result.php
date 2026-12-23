@@ -134,6 +134,12 @@ final class page_result {
     public array $posters = [];
 
     /**
+     * @var bool Whether the rule of {@see offers} left out an area of the grouped page: a search made in place may then
+     *   match in one with no poster, so the page draws where the client lists it even with no poster at all.
+     */
+    public bool $pruned = false;
+
+    /**
      * @var array The lean strip of a panel request: one entry per admitted direct child of
      *   the listed category, each ['id' => int, 'name' => plain string, 'depth' => 1, 'linkable' => bool,
      *   'url' => string ('' where there is no page to open), 'style' => '--dim-dot: #rrggbb;']. Filled

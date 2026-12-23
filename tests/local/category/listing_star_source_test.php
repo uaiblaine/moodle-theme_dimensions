@@ -95,7 +95,7 @@ final class listing_star_source_test extends \basic_testcase {
             'One listener, whoever calls.'
         );
         $this->assertStringContainsString("document.addEventListener('click', (event) => {", $arm, 'Delegated, for later cards.');
-        $this->assertStringContainsString("import {arm as armStar} from './star';", $this->read('js/esm/src/listing/account.ts'));
+        $this->assertStringContainsString("import {arm as armStar, ", $this->read('js/esm/src/listing/account.ts'));
         $this->assertMatchesRegularExpression(
             '~^    // [^\n]*\n    armStar\(\);\n~',
             $this->body('start', 'js/esm/src/listing/account.ts'),
@@ -128,18 +128,20 @@ final class listing_star_source_test extends \basic_testcase {
     public function test_a_press_flips_at_once_one_trip_at_a_time_and_a_failure_puts_it_back(): void {
         $toggle = $this->body('toggleStar');
         $this->assertMatchesRegularExpression(
-            "~^    if \(button\.dataset\.busy === '1'\) \{\n(?:        //[^\n]*\n)*        return;\n    \}\n"
-                . "    button\.dataset\.busy = '1';~",
-            $toggle
+            '~^    const courseid = Number\(button\.dataset\.courseid\);\n    if \(presses\.get\(courseid\)\?\.out\) \{\n'
+                . '(?:        //[^\n]*\n)*        return;\n    \}\n~',
+            $toggle,
+            'By course: the card may have been drawn again meanwhile.'
         );
         $this->assertMatchesRegularExpression(
-            "~const wanted = button\.getAttribute\('aria-pressed'\) !== 'true';\s*paintStar\(button, wanted\);\s*try \{~",
+            "~const wanted = button\.getAttribute\('aria-pressed'\) !== 'true';.*?"
+                . 'presses\.set\(courseid, \{on: wanted, out: true, at: 0\}\);\s*paintCourse\(courseid, wanted\);\s*try \{~s',
             $toggle
         );
-        $this->assertStringContainsString('paintStar(button, Boolean(response.favourite));', $toggle);
+        $this->assertStringContainsString('paintCourse(courseid, stored);', $toggle);
         $this->assertMatchesRegularExpression(
-            "~\} catch \(error\) \{\s*paintStar\(button, !wanted\);\s*const Notification = await load\('core/notification'\);\s*"
-                . 'Notification\.exception\(error\);\s*\} finally \{\s*button\.dataset\.busy = \'0\';~',
+            "~\} catch \(error\) \{.*?\} else \{\s*presses\.delete\(courseid\);\s*\}\s*paintCourse\(courseid, !wanted\);\s*"
+                . "const Notification = await load\('core/notification'\);\s*Notification\.exception\(error\);~s",
             $toggle
         );
         $paint = $this->body('paintStar');
@@ -148,5 +150,21 @@ final class listing_star_source_test extends \basic_testcase {
         $this->assertStringContainsString("icon.classList.toggle('fa-regular', !on);", $paint);
         $this->assertStringContainsString('const text = on ? button.dataset.starRemove : button.dataset.starAdd;', $paint);
         $this->assertStringNotContainsString('innerHTML', $this->read(self::STAR));
+    }
+
+    /**
+     * An answer asked for before a press the server stored draws that star as the reader left it, in the grid and in a panel.
+     *
+     * Changes that must make it fail: either surface not put right after its paint; its asking not noted, or noted for the
+     * other; the press painted over an answer newer than it.
+     */
+    public function test_a_press_outlives_an_answer_asked_for_before_it(): void {
+        $this->assertStringContainsString('if (press && (press.out || press.at > asked)) {', $this->body('repaint'));
+        $this->assertStringContainsString('{on: stored, out: false, at: ++clock}', $this->body('toggleStar'));
+        $shell = 'js/esm/src/listing/account.ts';
+        $this->assertStringContainsString('askedat.rows = asking();', $this->body('rows', $shell));
+        $this->assertStringContainsString('askedat.panel = asking();', $this->body('ask', $shell));
+        $this->assertStringContainsString('repaintStars(items, askedat.rows);', $this->body('painted', $shell));
+        $this->assertStringContainsString('repaintStars([panel], askedat.panel);', $this->body('paintedPanel', $shell));
     }
 }

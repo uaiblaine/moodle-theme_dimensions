@@ -276,7 +276,7 @@ describe.each(BARS)('theme_dimensions/%s: leaving an empty search', (module, tem
         expect(isopen()).toBe(false);
     });
 
-    it.each(['pointerCancel', 'contextMenu'] as const)('folds on %s, after which no click comes', (event) => {
+    it.each(['pointerCancel', 'contextMenu', 'dragEnd'] as const)('folds on %s, after which no click comes', (event) => {
         open();
         fireEvent.pointerDown(part('filters'));
         mousedown(part('filters'));

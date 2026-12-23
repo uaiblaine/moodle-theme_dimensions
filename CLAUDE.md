@@ -2055,7 +2055,10 @@ Server and data:
   that an area can be left out though the plugin would name a course of it. The rule is the page's at rest: under a
   criterion an area holding a match is offered whatever it said (`population::offer_matches()`, gates
   `offers_matches_*`), and a search typed on a page at rest, which has no poster for such an area, lists it as a link
-  (`posters.ts::paintOthers()`). `offers::terms()` is the classifier's
+  (`posters.ts::paintOthers()`); a page left with no poster at all draws the section hidden for it (`page_result::$pruned`,
+  `isbare`). A poster there for the matches alone carries `data-matchonly` (`scope::$matchonly`) and leaves with them.
+  `fitAreas()` shows the section exactly while something in it shows, else "Courses in" has the page. `offers::terms()` is
+  the classifier's
   per-method rule without the viewer's terms and with a later window counted: change both together, and
   `offers_test::test_every_course_the_classifier_opens_has_its_area_offered` holds the direction that matters.
 
@@ -2686,7 +2689,10 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
     user deleted (every course). A completion rates through its evidence. Counts only: not personal data.
 - **The newest choice wins, and a failure offers to repeat what failed** (the class report and the evidence page). What
   the reader asked for is drawn at the press and kept apart from the last answer, so a second choice is built on the
-  first; writes go one after another and one read follows the last; an answer but the newest request's is dropped; a
+  first (a sort turns round the order asked for, a count stays owed until an answer brings it, and a control whose rows are
+  not the stored ones is held `aria-disabled` in its place, never taken out); writes go one after another and one read
+  follows the last; an answer but the newest request's is dropped; a line goes as the next attempt starts, so a second one
+  is announced; a
   failed read or write shows its line with "Retry"/"Try again" in a `role="alert"`, before any empty state, and every
   control keeps working. A failed write stays pending by kind and goes again before the next read, the newest of its kind
   alone, holding back no other kind; a number that is not known is a dash or nothing, never 0. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
@@ -2700,11 +2706,20 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
 - **A chip keeps its node, unmoved, from one paint to the next** (`settleChips()` in `listing/paint.ts`,
   `amd/src/local/chiprow.js`): an answer paints whenever it lands, and a chip drawn anew, or taken out and put back, under a
   press loses its click. Never `replaceChildren()` a row of controls.
-- **A list that answers under a press waits for it to be through** (`pagePress().over()` in `filterline/press.ts`, `pressOver()`
-  in its AMD copy): after the last await before the paint, before the check that the request is still the newest; bounded at
-  2 s, null with no press. A new list that replaces its rows on an answer does the same.
-- **A field with its own suggestions says `role="combobox searchbox"`**: `theme_boost/aria` drives every exact
-  `[role="combobox"]` and throws on Enter with none of its options active.
+- **An answer, a failure included, waits for the press on the page to be through** (`pagePress().over()` or `pressThrough()` in
+  `filterline/press.ts`, `pressOver()` in its AMD copy): after the last await before the paint, before the check that the
+  request is still the newest; bounded at 2 s, null with no press. It covers whatever replaces what may be pressed or moves
+  it: the lists, the line that says a read or a write failed, the figures over the rows, and the calendar's range, live
+  status and popover facts. The one exception is the months the trails add beside the held ones, asked for by a drag.
+- **React writes `dangerouslySetInnerHTML` again at every render** (19: a new object is a new value), so a link inside is
+  replaced under the pointer and loses the focus. A cell's HTML goes through the memoised `Html` of `datareport/cells.tsx`.
+- **A star pressed outlives an answer asked for before it**: `star.ts` keeps each press by course and `account.ts` paints it
+  over the cards an answer draws (`repaint()`), until an answer asked for after the server stored it; a refused one is
+  dropped. `plancards.js` does the same for block_dimensions' star, and leaves the very button in the page while its request
+  is out: the module draws the answer on it and dispatches from it.
+- **A field with its own suggestions says `role="combobox "`, with the space**: `theme_boost/aria` drives every exact
+  `[role="combobox"]` and throws on Enter with none of its options active. A second token would do for core, but axe reports
+  the field's attributes as critical then.
 - **React never draws a radio whose name the server's radios share in one form** (error 90 on every press): the line adopts the
   scope's cells and writes them from its state (`filterline/cells.ts`).
 - **The hooks, by reader.** `tool_lp/planactions`: the root `data-region="plans"` (replaced whole, so it is the

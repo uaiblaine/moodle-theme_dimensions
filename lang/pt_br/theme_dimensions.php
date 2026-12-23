@@ -948,6 +948,7 @@ $string['competency_classreport_removefilter'] = 'Remover filtro {$a}';
 $string['competency_classreport_resetwidths'] = 'Restaurar largura das colunas';
 $string['competency_classreport_resize'] = 'Redimensionar a coluna {$a}';
 $string['competency_classreport_retry'] = 'Tentar de novo';
+$string['competency_classreport_saveerror'] = 'A sua última escolha não foi salva, por isso esta lista não a segue.';
 $string['competency_classreport_scrollhint'] = 'Role a tabela para o lado para ver todas as competências.';
 $string['competency_classreport_search'] = 'Buscar pelo nome';
 $string['competency_classreport_searchchip'] = 'Nome: {$a}';

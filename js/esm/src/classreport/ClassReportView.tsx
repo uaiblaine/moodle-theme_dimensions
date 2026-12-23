@@ -33,7 +33,9 @@
  * is read while one waits, a read already in flight is dropped, and one read after the last write is everybody's. A
  * read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters, the columns): the
  * rows say so, the control keeps the choice, and the next thing the reader does, the retry included, sends it again
- * first. What else was asked meanwhile is read whether it lands or not.
+ * first. What else was asked meanwhile is read whether it lands or not. While the filters chosen are not stored, the rows
+ * are not those the chips name, and their download is held back. An error goes as the next attempt starts, so a second one
+ * in a row is announced again.
  *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
@@ -58,7 +60,7 @@ import {rememberView, storedView, useNarrow} from '../datareport/layout';
 import {Pager} from '../datareport/Pager';
 import {hold} from '../datareport/pending';
 import {RowsRegion} from '../datareport/Rows';
-import {pagePress} from '../filterline/press';
+import {pagePress, pressThrough} from '../filterline/press';
 import {Band} from './Band';
 import {Bar} from './Bar';
 import {Cards} from './Cards';
@@ -159,6 +161,11 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const [rows, setRows] = useState<RowsAnswer | null>(null);
     const [rowsloading, setRowsloading] = useState(true);
     const [rowserror, setRowserror] = useState(false);
+    // Whether the rows on screen, none included, answer for something other than what was asked last.
+    const [unread, setUnread] = useState(false);
+    // Whether what the error says is that a choice was not saved, and whether the filters chosen are not stored (yet).
+    const [unsaved, setUnsaved] = useState(false);
+    const [unstored, setUnstored] = useState(false);
     const [summary, setSummary] = useState<SummaryAnswer | null>(null);
     const [bandloading, setBandloading] = useState(true);
     const [banderror, setBanderror] = useState(false);
@@ -182,6 +189,8 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const widthsnow = useRef<Record<string, number>>({});
     const [counted, setCounted] = useState<Record<string, Filter>>({});
 
+    // The panel's counts asked for and not drawn yet: any read of the rows asks for them until one brings them.
+    const countsowed = useRef(false);
     const rowsseq = useRef(0);
     const bandseq = useRef(0);
     const rowshold = useRef<(() => void) | null>(null);
@@ -219,20 +228,23 @@ const ClassReportView = (props: ViewProps): ReactElement => {
      */
     const loadRows = useCallback((asked: RowsQuery, facets: boolean): void => {
         const seq = ++rowsseq.current;
+        countsowed.current = countsowed.current || facets;
         if (!rowshold.current) {
             rowshold.current = hold('theme_dimensions/classreport:rows');
         }
         setRowsloading(true);
-        getRows(target, asked, facets).then(async(answer) => {
+        if (Object.keys(failed.current).length === 0 && !pagePress().over()) {
+            // Taken away as the read starts, so a second failure is a new alert; not under a press, which it would move.
+            setRowserror(false);
+        }
+        getRows(target, asked, countsowed.current).then(async(answer) => {
             // A row replaced under the pointer loses its click.
-            const press = pagePress().over();
-            if (press) {
-                await press;
-            }
+            await pressThrough();
             if (seq !== rowsseq.current) {
                 return;
             }
             if (answer.counted) {
+                countsowed.current = false;
                 setCounted(Object.fromEntries(answer.filters.map((filter) => [filter.name, filter])));
             }
             if (!widthsread.current) {
@@ -250,11 +262,15 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             }
             setRows(failed.current[COLUMNS] ? withColumns(answer, columnsasked.current) : answer);
             setRowserror(Object.keys(failed.current).length > 0);
+            setUnread(Object.keys(failed.current).length > 0);
             setRowsloading(false);
             return;
-        }).catch(() => {
+        }).catch(async() => {
+            // The line that says so goes in over the rows, and moves them under the pointer.
+            await pressThrough();
             if (seq === rowsseq.current) {
                 setRowserror(true);
+                setUnread(true);
                 setRowsloading(false);
             }
         });
@@ -272,14 +288,20 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             bandhold.current = hold('theme_dimensions/classreport:band');
         }
         setBandloading(true);
-        getSummary(target, asked.search).then((answer) => {
+        if (!pagePress().over()) {
+            setBanderror(false);
+        }
+        getSummary(target, asked.search).then(async(answer) => {
+            // The band stands over the rows: what changes its height moves them.
+            await pressThrough();
             if (seq === bandseq.current) {
                 setSummary(answer);
                 setBanderror(false);
                 setBandloading(false);
             }
             return;
-        }).catch(() => {
+        }).catch(async() => {
+            await pressThrough();
             if (seq === bandseq.current) {
                 setBanderror(true);
                 setBandloading(false);
@@ -471,6 +493,13 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         setWriting(true);
         newest.current[key] = again;
         delete failed.current[key];
+        if (Object.keys(failed.current).length === 0) {
+            setRowserror(false);
+            setUnsaved(false);
+        }
+        if (key === FILTERS) {
+            setUnstored(true);
+        }
         // A read in flight was asked before this choice: its answer is not drawn, and another is owed for it.
         owed.current = owed.current || rowshold.current !== null || bandhold.current !== null;
         rowsseq.current += 1;
@@ -478,27 +507,51 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         inTurn(write).then(() => {
             query.current = {...query.current, ...change};
             owed.current = true;
+            if (key === FILTERS && newest.current[key] === again) {
+                setUnstored(false);
+            }
             return;
         }).catch(() => {
             if (newest.current[key] === again) {
                 failed.current[key] = again;
             }
-        }).finally(() => {
+        }).finally(async() => {
             writes.current -= 1;
             if (writes.current === 0) {
                 setWriting(false);
-                if (Object.keys(failed.current).length > 0) {
-                    setRowserror(true);
-                }
                 if (owed.current) {
                     owed.current = false;
                     setCurrent(query.current);
                     loadRows(query.current, true);
                     loadBand(query.current);
                 }
+                if (Object.keys(failed.current).length > 0) {
+                    await pressThrough();
+                    // Unless the reader sent it again meanwhile.
+                    if (Object.keys(failed.current).length > 0) {
+                        setRowserror(true);
+                        setUnread(true);
+                        setUnsaved(true);
+                    }
+                }
             }
             release();
         });
+    };
+
+    /**
+     * Write what the reader has just chosen, a write of another kind that failed first: every action sends it again.
+     *
+     * @param {string} key The kind, FILTERS or COLUMNS.
+     * @param {Function} write The write.
+     * @param {object} change What the read after the write asks for differently.
+     * @returns {void}
+     */
+    const choose = (key: string, write: () => Promise<unknown>, change: Partial<RowsQuery>): void => {
+        // This choice stands for the one of its own kind that failed.
+        delete failed.current[key];
+        resend();
+        writeThenRead(key, write, change);
     };
 
     /**
@@ -529,7 +582,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const writeFilters = (next: Filter[], write: () => Promise<boolean>): void => {
         wanted.current = next;
         setAsked(next);
-        writeThenRead(FILTERS, write, {page: 0});
+        choose(FILTERS, write, {page: 0});
     };
 
     /**
@@ -571,7 +624,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         if (rows) {
             setRows(withColumns(rows, next));
         }
-        writeThenRead(COLUMNS, () => setPreference(props.courseid,
+        choose(COLUMNS, () => setPreference(props.courseid,
             {usedefault: false, columns: next, widths: widthList(widthsnow.current)}), {});
     };
 
@@ -630,14 +683,14 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     };
 
     /**
-     * Sort by a column: a second press on the sorted one turns the order round.
+     * Sort by a column: a second press on the sorted one turns the order round, whether the first is answered or not.
+     * The arrow is the order asked for, drawn at the press.
      *
      * @param {string} key The column key.
      * @returns {void}
      */
     const onSort = (key: string): void => {
-        const sorted = rows?.sort ?? '';
-        const direction = sorted === key && rows?.direction === 'asc' ? 'desc' : 'asc';
+        const direction = query.current.sort === key && query.current.direction === 'asc' ? 'desc' : 'asc';
         run({sort: key, direction, page: 0}, false);
     };
 
@@ -659,8 +712,8 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 identity={identity}
                 rows={list}
                 widths={widths}
-                sort={rows.sort}
-                direction={rows.direction}
+                sort={current.sort}
+                direction={current.direction}
                 onSort={onSort}
                 onWidth={onWidth}
                 onWidthCommit={() => flushref.current()}
@@ -705,6 +758,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 groupid={props.groupid}
                 appliedsearch={current.search}
                 downloadable={rows !== null && rows.total > 0}
+                downloadheld={unstored}
                 onSearch={onSearch}
                 onFilter={(filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value))}
                 onRemoveFilter={(filter) => storeFilters(without(wanted.current ?? filters, filter))}
@@ -735,7 +789,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                         setRows(withColumns(rows, null));
                     }
                     // Sent again after a failure, it keeps a width set since.
-                    writeThenRead(COLUMNS, () => setPreference(props.courseid,
+                    choose(COLUMNS, () => setPreference(props.courseid,
                         Object.keys(widthsnow.current).length > 0
                             ? preferenceOf(true, [], widthsnow.current)
                             : {usedefault: true, columns: [], widths: []}), {});
@@ -751,8 +805,10 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             <RowsRegion
                 labels={labels}
                 loading={rowsloading || writing}
-                loaded={rows !== null}
+                // No rows is an answer only for what was asked last: until that is read, there are none to show.
+                loaded={rows !== null && !(unread && rows.total === 0)}
                 error={rowserror}
+                problem={unsaved ? labels.saveerror : labels.loaderror}
                 total={rows?.total ?? 0}
                 filtered={filtered}
                 cards={cards}

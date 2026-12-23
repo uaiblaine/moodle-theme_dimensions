@@ -82,14 +82,14 @@ final class classreport_source_test extends \basic_testcase {
     public function test_only_the_newest_answer_is_painted(): void {
         $source = $this->source('ClassReportView.tsx');
         $this->assertSame(1, preg_match(
-            '~getRows\(target, asked, facets\)\.then\(async\(answer\) => \{[^}]*await press;\s*\}\s*' .
+            '~getRows\(target, asked, countsowed\.current\)\.then\(async\(answer\) => \{[^}]*await pressThrough\(\);\s*' .
             'if \(seq !== rowsseq\.current\) \{\s*return;\s*\}' .
             '.*?setRows\(failed\.current~s',
             $source
         ), 'The rows are painted without the request number compared first.');
         $this->assertSame(1, preg_match(
-            '~getSummary\(target, asked\.search\)\.then\(\(answer\) => \{\s*if \(seq === bandseq\.current\) \{\s*' .
-            'setSummary\(answer\);~',
+            '~getSummary\(target, asked\.search\)\.then\(async\(answer\) => \{[^}]*await pressThrough\(\);\s*' .
+            'if \(seq === bandseq\.current\) \{\s*setSummary\(answer\);~',
             $source
         ), 'The band is painted without the request number compared first.');
         $this->assertStringContainsString('const seq = ++rowsseq.current;', $source);
@@ -128,6 +128,105 @@ final class classreport_source_test extends \basic_testcase {
             $source,
             'A read waits for the writes, and for the one that failed.'
         );
+    }
+
+    /**
+     * A choice sends the choice of the other kind that failed again before itself, as every other action does.
+     *
+     * Changes that must make it fail: a filter or a column written alone, the failed one left for the retry.
+     *
+     * @return void
+     */
+    public function test_a_choice_sends_the_failed_one_again_first(): void {
+        $source = $this->source('ClassReportView.tsx');
+        $this->assertMatchesRegularExpression(
+            '~delete failed\.current\[key\];\s*resend\(\);\s*writeThenRead\(key, write, change\);~',
+            $source
+        );
+        $this->assertStringContainsString('choose(FILTERS, write, {page: 0});', $source);
+        $this->assertSame(2, substr_count($source, 'choose(COLUMNS, '));
+        $this->assertSame(2, substr_count($source, 'writeThenRead(key, write, change)'), 'Only the choice and its repeat write.');
+    }
+
+    /**
+     * The report is drawn from what was asked, never from the last answer: the panel's counts stay owed until an answer
+     * brings them, a sort turns round the order asked for, and the stored filters' download is held back, its button in its
+     * place, while the filters on show are others.
+     *
+     * Changes that must make it fail: the counts of a dropped or failed read forgotten; the order read off the answer; the
+     * download offered under chips that name other rows, or its button taken out, which moves the ones beside it.
+     *
+     * @return void
+     */
+    public function test_the_report_is_drawn_from_what_was_asked(): void {
+        $source = $this->source('ClassReportView.tsx');
+        $this->assertStringContainsString('countsowed.current = countsowed.current || facets;', $source);
+        $this->assertStringContainsString('getRows(target, asked, countsowed.current)', $source);
+        $this->assertSame(1, preg_match_all('~if \(answer\.counted\) \{\s*countsowed\.current = false;~', $source));
+        $this->assertSame(1, substr_count($source, 'countsowed.current = false;'));
+        $this->assertStringContainsString(
+            "query.current.sort === key && query.current.direction === 'asc' ? 'desc' : 'asc'",
+            $source
+        );
+        $this->assertMatchesRegularExpression('~sort=\{current\.sort\}\s*direction=\{current\.direction\}~', $source);
+        $this->assertStringContainsString('downloadheld={unstored}', $source);
+        $this->assertMatchesRegularExpression(
+            '~if \(key === FILTERS && newest\.current\[key\] === again\) \{\s*setUnstored\(false\);~',
+            $source
+        );
+        $this->assertStringContainsString('offers && !props.downloadheld ? props.formats', $this->source('Bar.tsx'));
+        $bar = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/datareport/Bar.tsx');
+        $this->assertStringContainsString('{props.downloads.length > 0 || props.downloadheld ? (', $bar);
+        $this->assertStringContainsString('onClick={() => (held ? undefined : toggle(which))}', $bar);
+    }
+
+    /**
+     * An error goes as the next attempt starts, so a second one in a row is announced; a choice not saved is said as such; and
+     * the focus of a control that goes stays in the report.
+     *
+     * Changes that must make it fail: the line left standing through the retry; one sentence for both failures; the focus left
+     * to fall to the page with a chip or a retry.
+     *
+     * @return void
+     */
+    public function test_a_second_failure_is_announced_and_the_focus_stays(): void {
+        $source = $this->source('ClassReportView.tsx');
+        $this->assertMatchesRegularExpression(
+            '~length === 0 && !pagePress\(\)\.over\(\)\) \{\s*//[^\n]*\s*setRowserror\(false\);\s*\}\s*getRows\(~',
+            $source
+        );
+        $this->assertMatchesRegularExpression(
+            '~if \(!pagePress\(\)\.over\(\)\) \{\s*setBanderror\(false\);\s*\}\s*getSummary\(~',
+            $source
+        );
+        $this->assertStringContainsString('problem={unsaved ? labels.saveerror : labels.loaderror}', $source);
+        $this->assertStringContainsString('loaded={rows !== null && !(unread && rows.total === 0)}', $source);
+        $parts = dirname(__DIR__, 2) . '/js/esm/src/';
+        foreach (['classreport/Band.tsx', 'datareport/Rows.tsx'] as $file) {
+            $this->assertMatchesRegularExpression(
+                '~region\.current\?\.focus\(\);\s*props\.onRetry\(\);~',
+                (string) file_get_contents($parts . $file),
+                $file
+            );
+        }
+        $bar = (string) file_get_contents($parts . 'datareport/Bar.tsx');
+        $this->assertSame(3, substr_count($bar, 'leave(event.currentTarget, '), 'A filter\'s chip, the search\'s and "Clear all".');
+        $this->assertStringContainsString('(left?.[gone.at] ?? triggers.current.filters)?.focus();', $bar);
+    }
+
+    /**
+     * A row keeps its links while the view draws itself again: a cell is written only when its HTML changes.
+     *
+     * Changes that must make it fail: a cell's HTML written outside the one component that remembers it, or that component
+     * remembering nothing.
+     *
+     * @return void
+     */
+    public function test_a_cell_is_written_only_when_it_changes(): void {
+        $cells = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/datareport/cells.tsx');
+        $this->assertSame(1, substr_count($cells, 'dangerouslySetInnerHTML'));
+        $this->assertStringContainsString('export const Html = memo(Drawn);', $cells);
+        $this->assertSame(0, substr_count($this->source('cells.tsx'), 'dangerouslySetInnerHTML'));
     }
 
     /**

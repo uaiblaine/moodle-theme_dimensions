@@ -310,6 +310,40 @@ describe('theme_dimensions/listing/store', () => {
         expect(told.filter((entry) => entry.startsWith('painted'))).toEqual(['painted 2']);
     });
 
+    it('lists where a search matched on a page whose areas hold nothing for this reader, and nothing at rest', async() => {
+        // Changes that must make it fail: the list left out where there is no poster; the section left showing at rest; the
+        // empty "Courses here" shown over it.
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7');
+        page(true, '{"page":0,"total":0,"hasmore":false,"defaultsort":"category","sort":"category"}');
+        const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
+        areas.innerHTML = '<div data-region="dim-areas-others" hidden><ul data-region="dim-areas-otherslist"></ul></div>';
+        areas.hidden = true;
+        const grid = document.querySelector('[data-region="dim-vitrine-grid"]') as HTMLElement;
+        const direct = document.createElement('section');
+        direct.dataset.region = 'dim-direct';
+        grid.replaceWith(direct);
+        direct.append(grid);
+        direct.insertAdjacentHTML('beforeend', '<div data-region="dim-vitrine-empty">None</div>');
+        start(shellOf(), 7);
+        expect(areas.hidden).toBe(true);
+
+        const answer = async(rows: Partial<Rows>, categoryid = '9'): Promise<void> => {
+            const link = document.querySelector('[data-region="dim-tree-link"]') as HTMLElement;
+            link.dataset.categoryid = categoryid;
+            link.click();
+            answers[answers.length - 1].resolve({...rowsOf(0), ...rows});
+            await settle();
+        };
+        await answer({accordion: [{id: 9, name: 'Pruned', count: 1, ctaurl: 'https://example.com/9', resultlabel: '1 result'}],
+            areas: {filtered: true}});
+        expect([areas.hidden, direct.hidden]).toEqual([false, true]);
+        expect(Array.from(areas.querySelectorAll('a')).map((link) => link.textContent)).toEqual(['Pruned \u00b7 1 result']);
+
+        await answer({accordion: [], areas: {filtered: false}}, '7');
+        expect([areas.hidden, direct.hidden]).toEqual([true, false]);
+        expect((direct.querySelector('[data-region="dim-vitrine-empty"]') as HTMLElement).hidden).toBe(false);
+    });
+
     it('paints under a press that never ends, once it has lasted longer than any click', async() => {
         page();
         start(shellOf(), 7);

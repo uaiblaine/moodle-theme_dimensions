@@ -347,6 +347,24 @@ describe('the halves', () => {
         expect(document.body.textContent).not.toContain('Stale');
     });
 
+    it('keeps the items under a press until its click is through', async() => {
+        let release: (value: PublicAnswer) => void = () => undefined;
+        await mount(props());
+        fetched.mockImplementationOnce(() => new Promise((resolve) => {
+            release = (value) => resolve(respond(value));
+        }));
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
+        });
+        fireEvent.pointerDown(document.body);
+        await act(async() => {
+            release(publicAnswer([item({id: 9, name: 'Later', key: 'category', timestart: at('2026-12-10', 9)})]));
+        });
+        expect(document.body.textContent).not.toContain('Later');
+        fireEvent.click(document.body);
+        await waitFor(() => expect(document.body.textContent).toContain('Later'));
+    });
+
     it('a refusal of the route loads the address of what was asked for, which the server draws', async() => {
         fetched.mockImplementationOnce(() => Promise.resolve(respond({error: 'Refused'}, 404)));
         await mount(props());

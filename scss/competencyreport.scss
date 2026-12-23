@@ -386,6 +386,13 @@
         transition-duration: var(--dimensions-motion-fast);
     }
 
+    .dim-comp-rview-iconbtn[aria-disabled="true"],
+    .dim-comp-rview-iconbtn[aria-disabled="true"]:hover {
+        background: transparent;
+        color: var(--dimensions-ink-faint);
+        cursor: default;
+    }
+
     .dim-comp-rview-iconbtn[aria-expanded="true"] {
         background: var(--dimensions-brand-tint);
         color: var(--dimensions-brand-ink);

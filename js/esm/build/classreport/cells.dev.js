@@ -15,7 +15,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { makeSizing } from "../datareport/sizing";
-import { plain } from "../datareport/str";
+import { Html } from "../datareport/cells";
 const LEAD = "learner";
 const WIDTHS = { learner: 260 };
 const DEFAULT_WIDTH = 168;
@@ -26,21 +26,11 @@ const SIZING = makeSizing(WIDTHS, DEFAULT_WIDTH, MINIMUMS, MINIMUM, MAXIMUM);
 const cellHtml = /* @__PURE__ */ __name((row, key) => row.cells.find((cell) => cell.key === key)?.html ?? "", "cellHtml");
 const IdentityLines = /* @__PURE__ */ __name(({ row, identity }) => /* @__PURE__ */ jsxDEV(Fragment, { children: identity.map((column) => {
   const html = cellHtml(row, column.key);
-  return html === "" ? null : /* @__PURE__ */ jsxDEV(
-    "span",
-    {
-      className: "dim-comp-rview-sub",
-      title: plain(html),
-      dangerouslySetInnerHTML: { __html: html }
-    },
-    column.key,
-    false,
-    {
-      fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
-      lineNumber: 76,
-      columnNumber: 17
-    }
-  );
+  return html === "" ? null : /* @__PURE__ */ jsxDEV(Html, { name: "dim-comp-rview-sub", html }, column.key, false, {
+    fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
+    lineNumber: 75,
+    columnNumber: 41
+  });
 }) }, void 0, false, {
   fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
   lineNumber: 72,
@@ -49,19 +39,19 @@ const IdentityLines = /* @__PURE__ */ __name(({ row, identity }) => /* @__PURE__
 const Learner = /* @__PURE__ */ __name(({ row, identity }) => {
   const html = cellHtml(row, LEAD);
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-who", children: [
-    /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-c", title: plain(html), dangerouslySetInnerHTML: { __html: html } }, void 0, false, {
+    /* @__PURE__ */ jsxDEV(Html, { name: "dim-comp-rview-c", html }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
-      lineNumber: 98,
+      lineNumber: 91,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(IdentityLines, { row, identity }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
-      lineNumber: 99,
+      lineNumber: 92,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/cells.tsx",
-    lineNumber: 97,
+    lineNumber: 90,
     columnNumber: 9
   });
 }, "Learner");

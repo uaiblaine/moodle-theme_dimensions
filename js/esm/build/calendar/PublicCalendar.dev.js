@@ -38,6 +38,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { redirect } from "@moodle/lms/core/location";
 import Pending from "@moodle/lms/core/pending";
 import { parse } from "../daterange/calendar";
+import { pagePress, pressThrough } from "../filterline/press";
 import Caption, { CAPTION } from "./Caption";
 import DayDrawer from "./DayDrawer";
 import DayView from "./DayView";
@@ -146,6 +147,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
     [shown.answer]
   );
   useEffect(() => {
+    pagePress();
     mounting.current = new Pending("theme_dimensions/calendar:mount");
     loadStrings().then((values) => {
       setStrings(values);
@@ -212,6 +214,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
     const halves = halvesOn(keys);
     try {
       const answer = halves.length ? await askHalves(props.urls, halves, days2[0], days2[days2.length - 1]) : emptyPublicAnswer(days2);
+      await pressThrough();
       if (seq !== ticket.current) {
         pending.resolve();
         return;
@@ -340,7 +343,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
     if (grid === "day") {
       return /* @__PURE__ */ jsxDEV(DayView, { look, iso: days[0], placed, captionid: CAPTION, onWidth }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-        lineNumber: 619,
+        lineNumber: 624,
         columnNumber: 17
       });
     }
@@ -368,7 +371,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-          lineNumber: 624,
+          lineNumber: 629,
           columnNumber: 17
         }
       );
@@ -396,7 +399,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-        lineNumber: 644,
+        lineNumber: 649,
         columnNumber: 13
       }
     );
@@ -413,28 +416,28 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__toolbar dim-cal__toolbar--head", children: [
           /* @__PURE__ */ jsxDEV("h1", { className: "dim-cal__title", children: strings.calendar_title }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 673,
+            lineNumber: 678,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__spacer" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 674,
+            lineNumber: 679,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(ViewSwitch, { strings, view: shown.span.view, phone, onView: toView }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 675,
+            lineNumber: 680,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-          lineNumber: 672,
+          lineNumber: 677,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__filterline", "data-region": "dim-cal-filterline", children: /* @__PURE__ */ jsxDEV("div", { className: "dim-cal__toolbar dim-cal__filterrow", children: [
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-secondary dim-cal__today", onClick: () => toDay(props.today, false), children: strings.calendar_today }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 679,
+            lineNumber: 684,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV(
@@ -447,7 +450,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
               onClick: () => step(-1),
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-left", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-                lineNumber: 689,
+                lineNumber: 694,
                 columnNumber: 25
               })
             },
@@ -455,7 +458,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-              lineNumber: 682,
+              lineNumber: 687,
               columnNumber: 21
             }
           ),
@@ -469,7 +472,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
               onClick: () => step(1),
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-right", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-                lineNumber: 698,
+                lineNumber: 703,
                 columnNumber: 25
               })
             },
@@ -477,18 +480,18 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-              lineNumber: 691,
+              lineNumber: 696,
               columnNumber: 21
             }
           ),
           /* @__PURE__ */ jsxDEV(Caption, { caption: labels.caption, brief: labels.brief }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 700,
+            lineNumber: 705,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-cal__spacer" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 701,
+            lineNumber: 706,
             columnNumber: 21
           }),
           /* @__PURE__ */ jsxDEV(
@@ -504,22 +507,22 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-              lineNumber: 702,
+              lineNumber: 707,
               columnNumber: 21
             }
           ),
           /* @__PURE__ */ jsxDEV(ClearFilters, { shown: on.length !== VISITOR_KEYS.length, label: strings.calendar_clearall, onClear: clear }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 709,
+            lineNumber: 714,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-          lineNumber: 678,
+          lineNumber: 683,
           columnNumber: 17
         }) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-          lineNumber: 677,
+          lineNumber: 682,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(
@@ -545,7 +548,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
                 false,
                 {
                   fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-                  lineNumber: 719,
+                  lineNumber: 724,
                   columnNumber: 21
                 }
               ) : null
@@ -555,13 +558,13 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
           true,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 712,
+            lineNumber: 717,
             columnNumber: 13
           }
         ),
         shown.answer.truncated ? /* @__PURE__ */ jsxDEV("p", { className: "dim-cal__status", children: strings.calendar_truncatedpublic }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-          lineNumber: 730,
+          lineNumber: 735,
           columnNumber: 39
         }) : null,
         popped && poppedentry ? /* @__PURE__ */ jsxDEV(
@@ -582,7 +585,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-            lineNumber: 732,
+            lineNumber: 737,
             columnNumber: 17
           }
         ) : null
@@ -592,7 +595,7 @@ const PublicCalendar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/calendar/PublicCalendar.tsx",
-      lineNumber: 665,
+      lineNumber: 670,
       columnNumber: 9
     }
   );

@@ -146,7 +146,7 @@ final class press_source_test extends \basic_testcase {
         }
         $this->assertSame($waits['esm'], $waits['amd']);
         $this->assertSame(
-            ['pointerdown', 'pointerup', 'click ends', 'contextmenu ends', 'pointercancel ends', 'keydown'],
+            ['pointerdown', 'pointerup', 'click ends', 'contextmenu ends', 'pointercancel ends', 'dragend ends', 'keydown'],
             $events['esm']
         );
         $this->assertSame($events['esm'], $events['amd']);
@@ -183,12 +183,32 @@ final class press_source_test extends \basic_testcase {
             $this->source('js/esm/src/areas/panel.ts')
         );
         $report = $this->source('js/esm/src/classreport/ClassReportView.tsx');
+        $through = 'async\([a-z]*\) => \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*';
         $this->assertMatchesRegularExpression(
-            '~getRows\(target, asked, facets\)\.then\(async\(answer\) => \{\s*(?://[^\n]*\s*)*' . $wait
-                . 'if \(seq !== rowsseq\.current\)~',
+            '~getRows\(target, asked, countsowed\.current\)\.then\(' . $through . 'if \(seq !== rowsseq\.current\)~',
             $report
         );
         $this->assertMatchesRegularExpression('~useEffect\(\(\) => \{\s*pagePress\(\);\s*\}, \[\]\);~', $report);
+        // The band stands over the rows, and a line that says something failed goes in over them.
+        $this->assertMatchesRegularExpression(
+            '~getSummary\(target, asked\.search\)\.then\(' . $through . 'if \(seq === bandseq\.current\)~',
+            $report
+        );
+        foreach (['rows', 'band'] as $region) {
+            $this->assertMatchesRegularExpression(
+                '~\.catch\(' . $through . "if \\(seq === {$region}seq\\.current\\) \\{\s*"
+                    . 'set' . ucfirst($region) . 'error\(true\);~',
+                $report,
+                $region
+            );
+        }
+        $this->assertMatchesRegularExpression(
+            '~await pressThrough\(\);\s*(?://[^\n]*\s*)*if \(Object\.keys\(failed\.current\)\.length > 0\) \{\s*'
+                . 'setRowserror\(true\);~',
+            $report,
+            'A write that failed.'
+        );
+        $this->assertSame(2, substr_count($report, 'setRowserror(true);'), 'And nothing else says so.');
 
         $evidence = $this->source('amd/src/competencyevidence.js');
         $newest = '~await pressOver\(\);\s*if \(ticket !== state\.ticket\) \{\s*return;~';
@@ -208,6 +228,50 @@ final class press_source_test extends \basic_testcase {
             $this->assertStringContainsString('setTimeout(() => through.forEach((resolve) => resolve()), 0);', $source, $path);
             $this->assertMatchesRegularExpression('~if \(!press(?:ed|\.on)\) \{\s*return null;~', $source, $path);
         }
+    }
+
+    /**
+     * The calendar's answers wait for the press too: they draw items anew, or move what stands under them.
+     *
+     * Changes that must make it fail: either page's range drawn under the press, or checked before the wait; the trails of
+     * other months, the Guide's live status, or the popover's description and room put in under it.
+     *
+     * @return void
+     */
+    public function test_the_calendars_answers_wait_for_the_press_to_be_through(): void {
+        $calendar = fn(string $name): string => $this->source("js/esm/src/calendar/{$name}.tsx");
+        foreach (['Calendar', 'PublicCalendar'] as $page) {
+            $this->assertMatchesRegularExpression(
+                '~empty(?:Public)?Answer\(days\);\s*\}?\s*//[^\n]*\s*await pressThrough\(\);\s*if \(seq !== ticket\.current\)~',
+                $calendar($page),
+                $page
+            );
+            $this->assertMatchesRegularExpression(
+                '~useEffect\(\(\) => \{\s*//[^\n]*\s*pagePress\(\);~',
+                $calendar($page),
+                $page
+            );
+        }
+        $this->assertMatchesRegularExpression(
+            '~fetch\(target, OPENING_MONTHS\)\s*\.then\(async\(got\) => \{\s*(?://[^\n]*\s*)*await pressThrough\(\);~',
+            $calendar('TrailView')
+        );
+        $this->assertMatchesRegularExpression(
+            '~const press = pagePress\(\)\.over\(\);\s*if \(press\) \{\s*await press;\s*'
+                . 'if \(poller\.current !== one\) \{\s*return;\s*\}\s*\}\s*setLive\(state\);~',
+            $calendar('GuideView')
+        );
+        foreach (['turn === ticket.current', 'turn === roomticket.current'] as $newest) {
+            $this->assertMatchesRegularExpression(
+                '~=> \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*if \(' . preg_quote($newest, '~') . '\)~',
+                $calendar('EventPopover'),
+                $newest
+            );
+        }
+        $this->assertMatchesRegularExpression(
+            '~export const pressThrough = async\(\): Promise<void> => \{\s*await pagePress\(\)\.over\(\);\s*\};~',
+            $this->source('js/esm/src/filterline/press.ts')
+        );
     }
 
     /**

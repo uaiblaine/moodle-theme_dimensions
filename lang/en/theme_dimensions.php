@@ -948,6 +948,7 @@ $string['competency_classreport_removefilter'] = 'Remove filter {$a}';
 $string['competency_classreport_resetwidths'] = 'Reset column widths';
 $string['competency_classreport_resize'] = 'Resize the column {$a}';
 $string['competency_classreport_retry'] = 'Retry';
+$string['competency_classreport_saveerror'] = 'Your last choice was not saved, so this list does not follow it.';
 $string['competency_classreport_scrollhint'] = 'Scroll the table sideways to see every competency.';
 $string['competency_classreport_search'] = 'Search by name';
 $string['competency_classreport_searchchip'] = 'Name: {$a}';

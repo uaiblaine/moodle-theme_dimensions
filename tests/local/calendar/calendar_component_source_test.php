@@ -84,8 +84,8 @@ final class calendar_component_source_test extends \basic_testcase {
             $this->assertDoesNotMatchRegularExpression('~\brequire(?:js)?\s*\(~', $source, $path);
             preg_match_all("~^import .* from '([^']+)';~m", $source, $imports);
             foreach ($imports[1] as $module) {
-                $allowed = str_starts_with($module, './') || in_array($module, ['../amd', '../daterange/calendar', 'react'], true)
-                    || str_starts_with($module, '@moodle/lms/core/');
+                $allowed = str_starts_with($module, './') || str_starts_with($module, '@moodle/lms/core/')
+                    || in_array($module, ['../amd', '../daterange/calendar', '../filterline/press', 'react'], true);
                 $this->assertTrue($allowed, "{$path} imports {$module}.");
                 $bridged += $module === '../amd' ? 1 : 0;
             }
@@ -407,8 +407,8 @@ final class calendar_component_source_test extends \basic_testcase {
         );
         $popover = $this->sources()['EventPopover.tsx'];
         $this->assertMatchesRegularExpression(
-            '~const turn = \+\+ticket\.current;.*?describe\(item\.id\)\s*\.then\(\(html\) => \{\s*'
-                . 'if \(turn === ticket\.current\) \{\s*setText\(html\);~s',
+            '~const turn = \+\+ticket\.current;.*?describe\(item\.id\)\s*\.then\(async\(html\) => \{\s*'
+                . 'await pressThrough\(\);\s*if \(turn === ticket\.current\) \{\s*setText\(html\);~s',
             $popover
         );
         $this->assertMatchesRegularExpression('~return \(\) => \{\s*ticket\.current\+\+;\s*\};~', $popover, 'Closing drops it.');
@@ -552,8 +552,8 @@ final class calendar_component_source_test extends \basic_testcase {
         // The state behind the sink is set to nothing, to null, or to description()'s answer: three calls, no more.
         $this->assertSame(3, substr_count($popover, 'setText('));
         $this->assertSame(1, substr_count($popover, 'setText(html);'));
-        $this->assertMatchesRegularExpression('~describe\(item\.id\)\s*\.then\(\(html\) => \{\s*'
-            . 'if \(turn === ticket\.current\) \{\s*setText\(html\);~s', $popover);
+        $this->assertMatchesRegularExpression('~describe\(item\.id\)\s*\.then\(async\(html\) => \{\s*'
+            . 'await pressThrough\(\);\s*if \(turn === ticket\.current\) \{\s*setText\(html\);~s', $popover);
         // What describe() is: core's description on the logged-in page, nothing on the visitor's.
         $this->assertStringContainsString('describe={description}', $this->sources()['Calendar.tsx']);
         $this->assertStringContainsString("import {description} from './description';", $this->sources()['Calendar.tsx']);

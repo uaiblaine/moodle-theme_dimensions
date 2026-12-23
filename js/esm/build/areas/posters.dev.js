@@ -57,7 +57,7 @@ const shellOf = /* @__PURE__ */ __name((poster) => ({
 }), "shellOf");
 const isExpandable = /* @__PURE__ */ __name((poster) => Boolean(poster) && poster?.dataset.expandable === "1", "isExpandable");
 const isFiltered = /* @__PURE__ */ __name((areas) => areas.dataset.filtered === "1", "isFiltered");
-const isZeroed = /* @__PURE__ */ __name((areas, poster) => Boolean(poster) && isFiltered(areas) && Number(poster?.dataset.count) === 0, "isZeroed");
+const isZeroed = /* @__PURE__ */ __name((areas, poster) => Boolean(poster) && (isFiltered(areas) || poster?.dataset.matchonly === "1") && Number(poster?.dataset.count) === 0, "isZeroed");
 const shownItems = /* @__PURE__ */ __name((grid, panel) => Array.from(grid.children).filter((el) => el !== panel && !el.hidden && el.querySelector(SELECTORS.area)), "shownItems");
 const toButton = /* @__PURE__ */ __name((link, attributes) => {
   const button = document.createElement("button");
@@ -202,18 +202,21 @@ const failed = /* @__PURE__ */ __name((areas) => {
   areas.querySelectorAll(SELECTORS.area).forEach((poster) => paintPill(poster, isFiltered(areas)));
 }, "failed");
 const paintPosters = /* @__PURE__ */ __name((areas, accordion, filtered, open, expandable, links = false) => {
-  if (!filtered) {
-    const named = new Set(accordion.map((entry) => Number(entry.id)));
-    areas.querySelectorAll(SELECTORS.area).forEach((poster) => {
-      if (named.has(Number(poster.dataset.categoryid))) {
-        return;
-      }
-      poster.dataset.resultcount = "";
-      poster.dataset.resultlabel = "";
-      paintPill(poster, false);
-      setHidden(itemOf(poster), false);
-    });
-  }
+  const named = new Set(accordion.map((entry) => Number(entry.id)));
+  areas.querySelectorAll(SELECTORS.area).forEach((poster) => {
+    const id = Number(poster.dataset.categoryid);
+    const matchonly = poster.dataset.matchonly === "1";
+    if (named.has(id) || filtered && !matchonly) {
+      return;
+    }
+    if (matchonly) {
+      poster.dataset.count = "0";
+    }
+    poster.dataset.resultcount = "";
+    poster.dataset.resultlabel = "";
+    paintPill(poster, false);
+    setHidden(itemOf(poster), matchonly && id !== open);
+  });
   accordion.forEach((entry) => {
     const id = Number(entry.id);
     const poster = posterOf(areas, id);
@@ -238,8 +241,27 @@ const fitReveal = /* @__PURE__ */ __name((areas) => {
     return;
   }
   const shown = Array.from(more.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
-  setHidden(more, isFiltered(areas) && !shown);
+  setHidden(more, !shown);
 }, "fitReveal");
+const fitAreas = /* @__PURE__ */ __name((areas) => {
+  const shows = /* @__PURE__ */ __name((hook) => areas.querySelector(hook)?.hidden === false, "shows");
+  const posters = Array.from(areas.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
+  const shown = posters || shows(SELECTORS.others) || shows(SELECTORS.allempty);
+  const hint = areas.querySelector(SELECTORS.hint);
+  if (hint && !posters) {
+    setHidden(hint, true);
+  }
+  const empty = areas.querySelector(SELECTORS.empty);
+  if (empty) {
+    setHidden(empty, shown);
+    return;
+  }
+  setHidden(areas, !shown);
+  const direct = document.querySelector(SELECTORS.direct);
+  if (direct && !shown) {
+    setHidden(direct, false);
+  }
+}, "fitAreas");
 const paintReveal = /* @__PURE__ */ __name((areas, word) => {
   const more = areas.querySelector(SELECTORS.more);
   if (!more) {
@@ -286,10 +308,6 @@ const paintOthers = /* @__PURE__ */ __name((areas, accordion, filtered) => {
     return item;
   }));
   setHidden(box, others.length === 0);
-  const empty = areas.querySelector(SELECTORS.empty);
-  if (empty) {
-    setHidden(empty, others.length > 0);
-  }
 }, "paintOthers");
 const loadedAllEmpty = /* @__PURE__ */ __name((areas, root) => {
   const box = areas.querySelector(SELECTORS.allempty);
@@ -309,6 +327,7 @@ export {
   convertPoster,
   driven,
   failed,
+  fitAreas,
   fitReveal,
   isExpandable,
   isFiltered,

@@ -270,8 +270,10 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                here, with the grid, empty state and pager. The second section is hidden when
                nothing sits directly here, under a criterion too (a narrowed page shows only where
                the results are, and "nothing anywhere" is the areas' own box); it stays in the
-               document, hidden, because the client repaints its grid. */
-            'areas' => $areas,
+               document, hidden, because the client repaints its grid. A page the relevant areas' rule
+               left with no poster draws the first section hidden, for the client to list in it the
+               areas where a search made in place finds something. */
+            'areas' => $areas ?? ($isgrouped && $this->result->pruned ? $this->areas([], false, $output) : null),
             'hasareas' => $areas !== null,
             'direct' => [
                 'heading' => get_string('category_direct', self::COMPONENT, $this->category_name()),
@@ -905,6 +907,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
             'filtered' => $filtered,
             'elsewhere' => $results['elsewhere'],
             'hasposters' => $entries !== [],
+            // Nothing to show until a search made in place finds an area; the root says so in its own box instead.
+            'isbare' => !$isroot && $entries === [],
             'posters' => $slice['directory'],
             /* Past the slice, the rest of the posters go behind a native disclosure, drawn open
                when the open poster is among them - or the panel would be drawn where nobody can

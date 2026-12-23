@@ -31,7 +31,7 @@ import Pending from '@moodle/lms/core/pending';
 import {period} from '../daterange/calendar';
 import {markTitles} from '../areas/mark';
 import type {Entry} from '../areas/model';
-import {paintOthers} from '../areas/posters';
+import {fitAreas, paintOthers} from '../areas/posters';
 import {pagePress} from '../filterline/press';
 import type {ListingState} from './address';
 import type {AreasClient} from './mounts';
@@ -79,7 +79,7 @@ const MIN_SEARCH_LENGTH = 2;
 /** The listing section. */
 let root: HTMLElement;
 
-/** The areas section, on a grouped page and at the root, or null. */
+/** The areas section, at the root and on a grouped page that has an area, one with no poster included; or null. */
 let areas: HTMLElement | null = null;
 
 /** The request the page is showing. */
@@ -258,6 +258,8 @@ const paintAreas = (response: Rows): void => {
         filtered: Boolean(word.filtered),
         total: Number(response.total),
     }}));
+    // Once the component has written the posters, synchronously.
+    fitAreas(areas);
 };
 
 /**

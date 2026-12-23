@@ -965,4 +965,107 @@ final class offers_test extends \advanced_testcase {
         }
         $this->assertNotContains((int) $without->id, array_column($result->subcategories, 'id'));
     }
+
+    /**
+     * An area on the page for a search's matches alone says so, for the client to take it away with the search.
+     *
+     * The control is the area offered at rest, which the same search matches in too and which says nothing.
+     *
+     * Changes that must make it fail: the areas the search adds not told from the others; the mark kept off the poster.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_a_search_marks_the_areas_it_alone_offers(bool $statesort): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $mine = $generator->create_category(['parent' => $top->id, 'name' => 'Mine']);
+        $course = $generator->create_course(['category' => $mine->id, 'fullname' => 'Zymurgy of mine']);
+        $found = $generator->create_category(['name' => 'Found top']);
+        $areas = [];
+        foreach ([$top->id, $found->id] as $parentid) {
+            $area = $generator->create_category(['parent' => $parentid, 'name' => 'Found']);
+            $generator->create_course(['category' => $area->id, 'fullname' => 'Zymurgy basics']);
+            $areas[] = (int) $area->id;
+        }
+        $user = $generator->create_and_enrol($course, 'student');
+        $this->rule_on($statesort);
+        $this->become($user);
+
+        $options = ['search' => 'Zymurgy', 'withposters' => true];
+        $criteria = new criteria((int) $top->id, $options);
+        $page = population::resolve($criteria);
+        $this->assertEquals(
+            [(int) $mine->id => false, $areas[0] => true],
+            array_column($page->posters, 'matchonly', 'id')
+        );
+        self::forget();
+        $root = population::resolve(new criteria(0, $options));
+        $marks = array_column($root->directory, 'matchonly', 'id');
+        $this->assertSame([false, true], [$marks[(int) $top->id], $marks[(int) $found->id]]);
+
+        $listing = new \theme_dimensions\output\category_listing(
+            \core_course_category::get((int) $top->id),
+            $criteria,
+            $page,
+            \theme_dimensions\output\category_toolbar::VIEW_CARDS
+        );
+        $PAGE->set_url('/course/index.php', ['categoryid' => $top->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $html = $renderer->render_from_template('theme_dimensions/category_listing', $listing->export_for_template($renderer));
+        $this->assertSame(1, substr_count($html, 'data-matchonly="1"'));
+        $this->assertMatchesRegularExpression('~data-categoryid="' . $areas[0] . '"[^>]* data-matchonly="1"~', $html);
+    }
+
+    /**
+     * A page whose every area holds nothing for the viewer draws, hidden, where a search made in place lists its areas.
+     *
+     * The controls: the rule off draws the posters, and a category with no subcategory draws no section at all.
+     *
+     * Changes that must make it fail: the section left out with the posters; the section, or anything in it, showing at rest.
+     *
+     * @return void
+     */
+    public function test_a_page_left_with_no_area_draws_where_a_search_lists_them(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $top = self::getDataGenerator()->create_category(['name' => 'Top']);
+        [$area] = $this->area($top, 'Nothing on offer');
+        $PAGE->set_url('/course/index.php', ['categoryid' => $top->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $page = function (\core_course_category $category) use ($renderer): \DOMXPath {
+            self::forget();
+            $criteria = new criteria((int) $category->id, ['withposters' => true]);
+            $listing = new \theme_dimensions\output\category_listing(
+                $category,
+                $criteria,
+                population::resolve($criteria),
+                \theme_dimensions\output\category_toolbar::VIEW_CARDS
+            );
+            $dom = new \DOMDocument();
+            @$dom->loadHTML('<meta charset="utf-8">' . $renderer->render_from_template(
+                'theme_dimensions/category_listing',
+                $listing->export_for_template($renderer)
+            ));
+            return new \DOMXPath($dom);
+        };
+        $section = '//section[@data-region="dim-areas"]';
+        $this->become(self::getDataGenerator()->create_user());
+
+        $drawn = $page($top);
+        $this->assertSame(1, $drawn->query($section . '[not(@hidden)]//article[@data-region="dim-area"]')->length, 'Control.');
+
+        $this->rule_on();
+        $pruned = $page($top);
+        $this->assertSame(1, $pruned->query($section . '[@hidden]')->length, 'It shows nothing at rest.');
+        $this->assertSame(1, $pruned->query($section . '/div[@data-region="dim-areas-others"][@hidden]/ul')->length);
+        $this->assertSame(0, $pruned->query($section . '//article')->length);
+        $this->assertSame(0, $pruned->query($section . '//*[@data-region="dim-vitrine-empty"]')->length);
+        $this->assertSame(1, $pruned->query('//section[@data-region="dim-direct"][not(@hidden)]')->length, 'The page is these.');
+
+        $this->assertSame(0, $page($area)->query($section)->length, 'Control: no area was left out of this page.');
+    }
 }

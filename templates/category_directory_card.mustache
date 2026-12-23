@@ -38,7 +38,8 @@
     document, hidden at rest, and the article carries the count, the formatted
     result count and the pill's words, because the client rewrites all of them
     after a filter change - silently, with no live region - and puts the words
-    back on the pill when a request fails.
+    back on the pill when a request fails. An area on the page for the search's
+    matches alone says so (matchonly), and the client takes it away with them.
 
     The control is inside the heading and the stylesheet stretches it over the
     whole poster, so an area is one Tab stop. Without JavaScript it is a link: to
@@ -108,6 +109,7 @@
         "badgeslabel": "Institutions",
         "hasmark": false,
         "markfolder": false,
+        "matchonly": false,
         "count": 26,
         "variant": "photo",
         "expandable": true,
@@ -119,7 +121,7 @@
         "coverlabels": {"play": "Play the film of Volunteer Brigade & Rescue", "mute": "Mute the film of Volunteer Brigade & Rescue", "fullscreen": "Film of Volunteer Brigade & Rescue in full screen"}
     }
 }}
-<article class="dim-poster dim-poster--{{variant}}{{#hasvideo}} dim-poster--film{{/hasvideo}}{{^expandable}} dim-poster--empty{{/expandable}}{{#isopen}} dim-poster--open{{/isopen}}" id="dim-area-{{id}}" data-region="dim-area" data-categoryid="{{id}}" data-name="{{name}}" data-titleurl="{{shell.titleurl}}" data-ctaurl="{{shell.ctaurl}}" data-ctalabel="{{shell.ctalabel}}" data-expandable="{{#expandable}}1{{/expandable}}{{^expandable}}0{{/expandable}}" data-count="{{count}}" data-resultcount="{{results.count}}" data-resultlabel="{{results.label}}" style="{{style}}">
+<article class="dim-poster dim-poster--{{variant}}{{#hasvideo}} dim-poster--film{{/hasvideo}}{{^expandable}} dim-poster--empty{{/expandable}}{{#isopen}} dim-poster--open{{/isopen}}" id="dim-area-{{id}}" data-region="dim-area" data-categoryid="{{id}}" data-name="{{name}}" data-titleurl="{{shell.titleurl}}" data-ctaurl="{{shell.ctaurl}}" data-ctalabel="{{shell.ctalabel}}" data-expandable="{{#expandable}}1{{/expandable}}{{^expandable}}0{{/expandable}}"{{#matchonly}} data-matchonly="1"{{/matchonly}} data-count="{{count}}" data-resultcount="{{results.count}}" data-resultlabel="{{results.label}}" style="{{style}}">
     <div class="dim-poster__card" data-region="dim-cover-media">
         <div class="dim-poster__media">
             {{#hasimage}}

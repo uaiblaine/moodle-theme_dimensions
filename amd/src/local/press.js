@@ -125,6 +125,8 @@ export const follow = () => {
     document.addEventListener('click', end, true);
     document.addEventListener('contextmenu', end, true);
     document.addEventListener('pointercancel', end, true);
+    // A dragged link or image ends in no release and no click; press.ts says why.
+    document.addEventListener('dragend', end, true);
     document.addEventListener('keydown', (e) => {
         // The Tab key is about to move the focus: nothing it causes waits for a pointer.
         if (e.key === 'Tab') {

@@ -960,7 +960,8 @@ export const paintGrid = (
 };
 
 /**
- * Show the courses sitting directly in the category, and the link to them, exactly when one matches.
+ * Show the courses sitting directly in the category, and the link to them, exactly when one matches. A page whose areas
+ * then have nothing to show gets the section back, for its own "nothing here" ({@see ../areas/posters fitAreas}).
  *
  * @param {HTMLElement} root The listing section.
  * @param {object} response The rows response.
@@ -968,7 +969,7 @@ export const paintGrid = (
  */
 export const paintDirect = (root: HTMLElement, response: Answer): void => {
     const direct = root.querySelector<HTMLElement>(SELECTORS.direct);
-    if (!direct || !root.querySelector(SELECTORS.area)) {
+    if (!direct || !root.querySelector(SELECTORS.areas)) {
         return;
     }
     const none = Number(response.total) === 0;

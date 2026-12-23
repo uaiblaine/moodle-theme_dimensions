@@ -1,4 +1,4 @@
-import f from"@moodle/lms/core/pending";/**
+import w from"@moodle/lms/core/pending";/**
  * What must wait for the pointer to come up: a change of layout a press causes.
  *
  * A browser sends the click to what the press and the release have in common. A layout that moves between the
@@ -18,4 +18,4 @@ import f from"@moodle/lms/core/pending";/**
  * @module     theme_dimensions/filterline/press
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const p=400,v=2e3,m=l=>{let o=!1,n=0,d=null,r=null;const u=[],c=()=>{d=null,r?.resolve(),r=null},a=()=>{window.clearTimeout(n),o=!1,c(),u.splice(0).forEach(e=>e())},t=()=>{const e=d;window.clearTimeout(n),o=!1;try{e?.()}finally{c()}const s=u.splice(0);s.length&&window.setTimeout(()=>s.forEach(w=>w()),0)};return{listeners:[["pointerdown",()=>{window.clearTimeout(n),o=!0}],["pointerup",()=>{window.clearTimeout(n),n=window.setTimeout(t,p)}],["click",t],["contextmenu",t],["pointercancel",t],["keydown",e=>{e.key==="Tab"&&t()}]],afterPress:e=>{if(!o){e();return}d=e,r=r??new f(l)},forget:c,stop:a,over:()=>o?new Promise(e=>{const s=window.setTimeout(e,v);u.push(()=>{window.clearTimeout(s),e()})}):null}};let i=null;const T=()=>(i===null&&(i=m("theme_dimensions/press:page"),i.listeners.forEach(([l,o])=>document.addEventListener(l,o,!0))),i);export{m as followPress,T as pagePress};
+ */const v=400,f=2e3,m=l=>{let o=!1,t=0,d=null,r=null;const u=[],a=()=>{d=null,r?.resolve(),r=null},c=()=>{window.clearTimeout(t),o=!1,a(),u.splice(0).forEach(e=>e())},n=()=>{const e=d;window.clearTimeout(t),o=!1;try{e?.()}finally{a()}const s=u.splice(0);s.length&&window.setTimeout(()=>s.forEach(p=>p()),0)};return{listeners:[["pointerdown",()=>{window.clearTimeout(t),o=!0}],["pointerup",()=>{window.clearTimeout(t),t=window.setTimeout(n,v)}],["click",n],["contextmenu",n],["pointercancel",n],["dragend",n],["keydown",e=>{e.key==="Tab"&&n()}]],afterPress:e=>{if(!o){e();return}d=e,r=r??new w(l)},forget:a,stop:c,over:()=>o?new Promise(e=>{const s=window.setTimeout(e,f);u.push(()=>{window.clearTimeout(s),e()})}):null}};let i=null;const g=()=>(i===null&&(i=m("theme_dimensions/press:page"),i.listeners.forEach(([l,o])=>document.addEventListener(l,o,!0))),i),y=async()=>{await g().over()};export{m as followPress,g as pagePress,y as pressThrough};

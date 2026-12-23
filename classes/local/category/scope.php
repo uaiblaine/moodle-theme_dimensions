@@ -91,6 +91,12 @@ final class scope {
     public ?array $relevant = null;
 
     /**
+     * @var array The categories offered for a match of the request's criterion alone, id => true: at rest the rule of
+     *   {@see offers} offers this viewer none of them. Filled by {@see population}.
+     */
+    public array $matchonly = [];
+
+    /**
      * The category ids the population statement lists: the open ones and the clamped ones.
      *
      * @return int[]

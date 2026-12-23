@@ -60,8 +60,10 @@ type BarProps = {
     moduleid: number,
     groupid: number,
     appliedsearch: string,
-    /** Whether the rows can be downloaded now: they have arrived and there are some. */
+    /** Whether there are rows to download: they have arrived and there are some. */
     downloadable: boolean,
+    /** Whether the server would send other rows for now: the filters on show are not the stored ones. */
+    downloadheld: boolean,
     onSearch: (text: string) => void,
     onFilter: (filter: Filter, value: string) => void,
     onRemoveFilter: (filter: Filter) => void,
@@ -141,7 +143,8 @@ export const Bar = (props: BarProps): ReactElement => {
      * @returns {object|undefined} The filter.
      */
     const named = (name: string): Filter | undefined => filters.find((filter) => filter.name === name);
-    const downloads: DownloadLink[] = props.downloadable && props.downloadurl !== '' ? props.formats.map((format) => ({
+    const offers = props.downloadable && props.downloadurl !== '';
+    const downloads: DownloadLink[] = offers && !props.downloadheld ? props.formats.map((format) => ({
         key: format.value,
         label: format.label,
         href: downloadHref(props.downloadurl, format.value, props.moduleid, props.groupid, props.appliedsearch),
@@ -174,6 +177,7 @@ export const Bar = (props: BarProps): ReactElement => {
             views={VIEWS}
             tableurl={props.tableurl}
             downloads={downloads}
+            downloadheld={offers && props.downloadheld}
             search={props.search}
             searchmin={props.searchmin}
             searching={props.searching}

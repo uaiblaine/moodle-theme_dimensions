@@ -219,8 +219,9 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(page.line.querySelector('[data-region="dim-organise-group"][data-name="sort"]')).toBe(menu);
         expect(page.line.querySelector('[data-region="dim-line-manage"] .action-menu')).toBe(manage);
         const field = page.line.querySelector('input[type="search"]') as HTMLInputElement;
-        // Two tokens: a combobox to assistive technology, and none of theme_boost/aria's exact selectors.
-        expect(field.getAttribute('role')).toBe('combobox searchbox');
+        // The space: a combobox to assistive technology, and none of theme_boost/aria's exact selectors.
+        expect(field.getAttribute('role')).toBe('combobox ');
+        expect(field.matches('[role="combobox"]')).toBe(false);
         expect(field.getAttribute('aria-controls')).toBe('dim-vitrine-suggest-7');
         expect(listbox(page.line).getAttribute('role')).toBe('listbox');
     });
@@ -1039,7 +1040,7 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         }
     });
 
-    it.each(['pointerCancel', 'contextMenu'] as const)('folds on %s, after which no click comes', async(event) => {
+    it.each(['pointerCancel', 'contextMenu', 'dragEnd'] as const)('folds on %s, after which no click comes', async(event) => {
         const {isopen} = await searching(800, 'fire');
         fireEvent.pointerDown(document.body);
         expect(isopen()).toBe(true);

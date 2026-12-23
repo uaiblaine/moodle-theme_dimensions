@@ -52,7 +52,7 @@ import {
 } from './model';
 import type {Answer, Entry, PanelContext, Summary, Word} from './model';
 import {
-    convertPoster, driven, failed, fitReveal, isExpandable, isFiltered, isZeroed, itemOf, loadedAllEmpty, paintAllEmpty,
+    convertPoster, driven, failed, fitAreas, fitReveal, isExpandable, isFiltered, isZeroed, itemOf, loadedAllEmpty, paintAllEmpty,
     paintPosters, paintReveal, paintSearchAll, pending, posterOf, setAttr, setClass, setExpandable, setHidden,
     setPosterOpen, shellOf, shownItems, toButton, unveil,
 } from './posters';
@@ -765,12 +765,18 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
     };
 
     /**
-     * Put the focus on the summary's own control, where a closed zeroed area has just gone.
+     * Put the focus on the summary's own control, where a closed zeroed area has just gone, or on the first area left when
+     * it went with the search it was there for, which no summary names.
      *
      * @returns {void}
      */
     const focusSummary = (): void => {
-        areas.querySelector<HTMLElement>(SELECTORS.nomatchsummary)?.focus({preventScroll: true});
+        const box = areas.querySelector<HTMLElement>(SELECTORS.nomatch);
+        const left = Array.from(areas.querySelectorAll<HTMLElement>(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+        const target = box && !box.hidden
+            ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
+            : left?.querySelector<HTMLElement>(SELECTORS.control);
+        target?.focus({preventScroll: true});
     };
 
     /**
@@ -993,6 +999,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         applyExpandable(poster);
         recountSummary();
         paintAllEmpty(areas, st.allempty, st.open);
+        fitAreas(areas);
         setClass(areas, CLASSES.areasopen, false);
         settle(CLASSES.shut);
         /**

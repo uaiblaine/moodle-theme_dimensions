@@ -77,6 +77,7 @@ import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useS
 import type {CSSProperties, MutableRefObject, PointerEvent, ReactNode} from 'react';
 import Pending from '@moodle/lms/core/pending';
 import {say} from '../daterange/calendar';
+import {pressThrough} from '../filterline/press';
 import {isWeekend, monthAfter} from './days';
 import type {Look} from './look';
 import {safeHref} from './model';
@@ -725,7 +726,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         const askedwith = win.scope;
         const pending = new Pending('theme_dimensions/calendar:trailmonth');
         fetch(target, OPENING_MONTHS)
-            .then((got) => {
+            .then(async(got) => {
+                // Other months in place of the held ones: a course pressed meanwhile keeps its click. The months added
+                // beside the held ones (extend()) wait for no press: they keep every row's bars where they are, and a drag
+                // on the overview, which is one long press, is what asks for them.
+                await pressThrough();
                 setWin((was) => (was.generation === set && scoped.current === askedwith
                     ? freshWin(got, target, was.generation + 1, askedwith)
                     : was));

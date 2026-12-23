@@ -64,6 +64,7 @@ import {
   convertPoster,
   driven,
   failed,
+  fitAreas,
   fitReveal,
   isExpandable,
   isFiltered,
@@ -441,7 +442,10 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     panel.querySelector(SELECTORS.title)?.focus({ preventScroll: true });
   }, "focusTitle");
   const focusSummary = /* @__PURE__ */ __name(() => {
-    areas.querySelector(SELECTORS.nomatchsummary)?.focus({ preventScroll: true });
+    const box = areas.querySelector(SELECTORS.nomatch);
+    const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+    const target = box && !box.hidden ? box.querySelector(SELECTORS.nomatchsummary) : left?.querySelector(SELECTORS.control);
+    target?.focus({ preventScroll: true });
   }, "focusSummary");
   const applyExpandable = /* @__PURE__ */ __name((poster) => {
     const id = poster ? Number(poster.dataset.categoryid) : 0;
@@ -584,6 +588,7 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     applyExpandable(poster);
     recountSummary();
     paintAllEmpty(areas, st.allempty, st.open);
+    fitAreas(areas);
     setClass(areas, CLASSES.areasopen, false);
     settle(CLASSES.shut);
     const hide = /* @__PURE__ */ __name(() => {

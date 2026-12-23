@@ -75,6 +75,7 @@ import {fetchOne} from '@moodle/lms/core/ajax';
 import Pending from '@moodle/lms/core/pending';
 import {load} from '../amd';
 import {parse, say} from '../daterange/calendar';
+import {pagePress, pressThrough} from '../filterline/press';
 import {RANGE_METHOD, REMEMBER_METHOD, TRAILS_METHOD} from './account';
 import Caption, {CAPTION} from './Caption';
 import CategoryPicker from './CategoryPicker';
@@ -471,6 +472,8 @@ const Calendar = (props: Props) => {
     const edits = useMemo(() => editsOf(shown.answer), [shown.answer]);
 
     useEffect(() => {
+        // Followed from the start: a press begun before an answer lands is known by then.
+        pagePress();
         mounting.current = new Pending('theme_dimensions/calendar:mount');
         loadStrings()
             .then((values) => {
@@ -610,6 +613,8 @@ const Calendar = (props: Props) => {
                     })
                     : emptyAnswer(days);
             }
+            // An item drawn anew under the pointer loses its click.
+            await pressThrough();
             if (seq !== ticket.current) {
                 pending.resolve();
                 return;

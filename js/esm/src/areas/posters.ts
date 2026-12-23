@@ -142,14 +142,16 @@ export const isExpandable = (poster: HTMLElement | null): boolean => Boolean(pos
 export const isFiltered = (areas: HTMLElement): boolean => areas.dataset.filtered === '1';
 
 /**
- * Whether a poster's area holds no result under the page's criterion, which is what sends it to the summary.
+ * Whether a poster's area leaves the grid once it is not the open one: it holds no result under the page's criterion,
+ * which is what sends it to the summary, or it was on the page for the matches of a search that is over
+ * ({@see paintPosters}).
  *
  * @param {Element} areas The areas section.
  * @param {Element|null} poster The poster.
  * @returns {boolean}
  */
 export const isZeroed = (areas: HTMLElement, poster: HTMLElement | null): boolean =>
-    Boolean(poster) && isFiltered(areas) && Number(poster?.dataset.count) === 0;
+    Boolean(poster) && (isFiltered(areas) || poster?.dataset.matchonly === '1') && Number(poster?.dataset.count) === 0;
 
 /**
  * The items of a grid that hold a poster shown: what the panel's row is counted among. A DOM read alone.
@@ -415,7 +417,9 @@ export const failed = (areas: HTMLElement): void => {
  * An area with no result under a criterion leaves its grid through the hidden attribute on its item - never
  * removed - except the open one, which stays until the reader closes it. Back at rest, every poster the
  * answer does not name goes back to rest with it: the root at rest counts nothing, so its answer names no
- * area, and a search cleared in place would otherwise leave the last term's pills and hidden posters.
+ * area, and a search cleared in place would otherwise leave the last term's pills and hidden posters. A poster the
+ * server marked as there for the search's matches alone (data-matchonly) goes with them instead, whatever the next
+ * answer is, unless that answer names it.
  *
  * @param {Element} areas The areas section.
  * @param {Array} accordion The answer's areas.
@@ -433,18 +437,21 @@ export const paintPosters = (
     expandable: Map<number, boolean>,
     links: boolean = false
 ): void => {
-    if (!filtered) {
-        const named = new Set(accordion.map((entry) => Number(entry.id)));
-        areas.querySelectorAll<HTMLElement>(SELECTORS.area).forEach((poster) => {
-            if (named.has(Number(poster.dataset.categoryid))) {
-                return;
-            }
-            poster.dataset.resultcount = '';
-            poster.dataset.resultlabel = '';
-            paintPill(poster, false);
-            setHidden(itemOf(poster), false);
-        });
-    }
+    const named = new Set(accordion.map((entry) => Number(entry.id)));
+    areas.querySelectorAll<HTMLElement>(SELECTORS.area).forEach((poster) => {
+        const id = Number(poster.dataset.categoryid);
+        const matchonly = poster.dataset.matchonly === '1';
+        if (named.has(id) || (filtered && !matchonly)) {
+            return;
+        }
+        if (matchonly) {
+            poster.dataset.count = '0';
+        }
+        poster.dataset.resultcount = '';
+        poster.dataset.resultlabel = '';
+        paintPill(poster, false);
+        setHidden(itemOf(poster), matchonly && id !== open);
+    });
     accordion.forEach((entry) => {
         const id = Number(entry.id);
         const poster = posterOf(areas, id);
@@ -465,8 +472,8 @@ export const paintPosters = (
 };
 
 /**
- * Hide the reveal past the slice under a criterion when no poster behind it is left in its grid: the
- * server's own rule (category_listing::areas(), morehidden), read off the page.
+ * Hide the reveal past the slice when no poster behind it is left in its grid: the server's own rule
+ * (category_listing::areas(), morehidden), read off the page.
  *
  * @param {Element} areas The areas section.
  * @returns {void}
@@ -477,7 +484,44 @@ export const fitReveal = (areas: HTMLElement): void => {
         return;
     }
     const shown = Array.from(more.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
-    setHidden(more, isFiltered(areas) && !shown);
+    setHidden(more, !shown);
+};
+
+/**
+ * Show the areas exactly while they have something to say: a poster, the areas listed with a result and no poster, or the
+ * "nothing anywhere" box.
+ *
+ * With none of them the root says so in its own box, and a category page leaves the page to the courses sitting directly
+ * in it, whose section says that there is none. Such a page is one the server drew with no poster (the areas' rule,
+ * local\category\offers), or one whose posters were all there for a search that is over.
+ *
+ * @param {Element} areas The areas section.
+ * @returns {void}
+ */
+export const fitAreas = (areas: HTMLElement): void => {
+    /**
+     * Whether a box of the section shows.
+     *
+     * @param {string} hook The box's hook.
+     * @returns {boolean}
+     */
+    const shows = (hook: string): boolean => areas.querySelector<HTMLElement>(hook)?.hidden === false;
+    const posters = Array.from(areas.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
+    const shown = posters || shows(SELECTORS.others) || shows(SELECTORS.allempty);
+    const hint = areas.querySelector<HTMLElement>(SELECTORS.hint);
+    if (hint && !posters) {
+        setHidden(hint, true);
+    }
+    const empty = areas.querySelector<HTMLElement>(SELECTORS.empty);
+    if (empty) {
+        setHidden(empty, shown);
+        return;
+    }
+    setHidden(areas, !shown);
+    const direct = document.querySelector<HTMLElement>(SELECTORS.direct);
+    if (direct && !shown) {
+        setHidden(direct, false);
+    }
 };
 
 /**
@@ -566,11 +610,6 @@ export const paintOthers = (areas: HTMLElement, accordion: Entry[], filtered: bo
         return item;
     }));
     setHidden(box, others.length === 0);
-    // A page offering no area at rest says there is none, which the list would deny.
-    const empty = areas.querySelector<HTMLElement>(SELECTORS.empty);
-    if (empty) {
-        setHidden(empty, others.length > 0);
-    }
 };
 
 /**

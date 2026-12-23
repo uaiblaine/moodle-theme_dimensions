@@ -543,12 +543,12 @@ final class amd_source_test extends \basic_testcase {
      *
      * A narrowed page shows where its results are, so "Courses in" goes when nothing sitting here
      * matches and comes back when something does - the server draws the same rule. A page with no
-     * areas keeps the section, which is the page.
+     * areas keeps the section, which is the page; one whose areas have nothing to show gets it back.
      */
     public function test_the_courses_sitting_here_follow_the_total(): void {
         $direct = $this->body('paintDirect');
         $this->assertMatchesRegularExpression(
-            '~if \(!direct \|\| !root\.querySelector\(SELECTORS\.area\)\) \{\s*return;~',
+            '~if \(!direct \|\| !root\.querySelector\(SELECTORS\.areas\)\) \{\s*return;~',
             $direct,
             'A page with no areas keeps the section whatever it holds.'
         );

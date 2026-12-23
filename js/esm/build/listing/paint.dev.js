@@ -571,7 +571,7 @@ const paintGrid = /* @__PURE__ */ __name((root, state, grid, items, append, disc
 }, "paintGrid");
 const paintDirect = /* @__PURE__ */ __name((root, response) => {
   const direct = root.querySelector(SELECTORS.direct);
-  if (!direct || !root.querySelector(SELECTORS.area)) {
+  if (!direct || !root.querySelector(SELECTORS.areas)) {
     return;
   }
   const none = Number(response.total) === 0;

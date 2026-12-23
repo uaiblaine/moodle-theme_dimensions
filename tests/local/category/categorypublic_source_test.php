@@ -881,7 +881,7 @@ final class categorypublic_source_test extends \basic_testcase {
         );
         $this->assertMatchesRegularExpression(
             '~shell\.answered\(response\);\s*document\.dispatchEvent\(new CustomEvent\(LISTING\.criteria, \{detail: \{\s*'
-                . 'accordion: response\.accordion \|\| \[\],\s*areas: word,.*?\}\}\)\);\s*$~s',
+                . 'accordion: response\.accordion \|\| \[\],\s*areas: word,.*?\}\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);\s*$~s',
             $this->body('paintAreas'),
             'Every answer is told to the shell, then to the component, which asks the open panel again.'
         );

@@ -21,7 +21,9 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * is read while one waits, a read already in flight is dropped, and one read after the last write is everybody's. A
  * read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters, the columns): the
  * rows say so, the control keeps the choice, and the next thing the reader does, the retry included, sends it again
- * first. What else was asked meanwhile is read whether it lands or not.
+ * first. What else was asked meanwhile is read whether it lands or not. While the filters chosen are not stored, the rows
+ * are not those the chips name, and their download is held back. An error goes as the next attempt starts, so a second one
+ * in a row is announced again.
  *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
@@ -44,7 +46,7 @@ import { rememberView, storedView, useNarrow } from "../datareport/layout";
 import { Pager } from "../datareport/Pager";
 import { hold } from "../datareport/pending";
 import { RowsRegion } from "../datareport/Rows";
-import { pagePress } from "../filterline/press";
+import { pagePress, pressThrough } from "../filterline/press";
 import { Band } from "./Band";
 import { Bar } from "./Bar";
 import { Cards } from "./Cards";
@@ -83,6 +85,9 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const [rows, setRows] = useState(null);
   const [rowsloading, setRowsloading] = useState(true);
   const [rowserror, setRowserror] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  const [unstored, setUnstored] = useState(false);
   const [summary, setSummary] = useState(null);
   const [bandloading, setBandloading] = useState(true);
   const [banderror, setBanderror] = useState(false);
@@ -99,6 +104,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const [widths, setWidthsState] = useState({});
   const widthsnow = useRef({});
   const [counted, setCounted] = useState({});
+  const countsowed = useRef(false);
   const rowsseq = useRef(0);
   const bandseq = useRef(0);
   const rowshold = useRef(null);
@@ -119,19 +125,21 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   }, []);
   const loadRows = useCallback((asked2, facets) => {
     const seq = ++rowsseq.current;
+    countsowed.current = countsowed.current || facets;
     if (!rowshold.current) {
       rowshold.current = hold("theme_dimensions/classreport:rows");
     }
     setRowsloading(true);
-    getRows(target, asked2, facets).then(async (answer) => {
-      const press = pagePress().over();
-      if (press) {
-        await press;
-      }
+    if (Object.keys(failed.current).length === 0 && !pagePress().over()) {
+      setRowserror(false);
+    }
+    getRows(target, asked2, countsowed.current).then(async (answer) => {
+      await pressThrough();
       if (seq !== rowsseq.current) {
         return;
       }
       if (answer.counted) {
+        countsowed.current = false;
         setCounted(Object.fromEntries(answer.filters.map((filter) => [filter.name, filter])));
       }
       if (!widthsread.current) {
@@ -148,11 +156,14 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       }
       setRows(failed.current[COLUMNS] ? withColumns(answer, columnsasked.current) : answer);
       setRowserror(Object.keys(failed.current).length > 0);
+      setUnread(Object.keys(failed.current).length > 0);
       setRowsloading(false);
       return;
-    }).catch(() => {
+    }).catch(async () => {
+      await pressThrough();
       if (seq === rowsseq.current) {
         setRowserror(true);
+        setUnread(true);
         setRowsloading(false);
       }
     });
@@ -163,14 +174,19 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       bandhold.current = hold("theme_dimensions/classreport:band");
     }
     setBandloading(true);
-    getSummary(target, asked2.search).then((answer) => {
+    if (!pagePress().over()) {
+      setBanderror(false);
+    }
+    getSummary(target, asked2.search).then(async (answer) => {
+      await pressThrough();
       if (seq === bandseq.current) {
         setSummary(answer);
         setBanderror(false);
         setBandloading(false);
       }
       return;
-    }).catch(() => {
+    }).catch(async () => {
+      await pressThrough();
       if (seq === bandseq.current) {
         setBanderror(true);
         setBandloading(false);
@@ -285,34 +301,54 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     setWriting(true);
     newest.current[key] = again;
     delete failed.current[key];
+    if (Object.keys(failed.current).length === 0) {
+      setRowserror(false);
+      setUnsaved(false);
+    }
+    if (key === FILTERS) {
+      setUnstored(true);
+    }
     owed.current = owed.current || rowshold.current !== null || bandhold.current !== null;
     rowsseq.current += 1;
     bandseq.current += 1;
     inTurn(write).then(() => {
       query.current = { ...query.current, ...change };
       owed.current = true;
+      if (key === FILTERS && newest.current[key] === again) {
+        setUnstored(false);
+      }
       return;
     }).catch(() => {
       if (newest.current[key] === again) {
         failed.current[key] = again;
       }
-    }).finally(() => {
+    }).finally(async () => {
       writes.current -= 1;
       if (writes.current === 0) {
         setWriting(false);
-        if (Object.keys(failed.current).length > 0) {
-          setRowserror(true);
-        }
         if (owed.current) {
           owed.current = false;
           setCurrent(query.current);
           loadRows(query.current, true);
           loadBand(query.current);
         }
+        if (Object.keys(failed.current).length > 0) {
+          await pressThrough();
+          if (Object.keys(failed.current).length > 0) {
+            setRowserror(true);
+            setUnread(true);
+            setUnsaved(true);
+          }
+        }
       }
       release();
     });
   }, "writeThenRead");
+  const choose = /* @__PURE__ */ __name((key, write, change) => {
+    delete failed.current[key];
+    resend();
+    writeThenRead(key, write, change);
+  }, "choose");
   const retry = /* @__PURE__ */ __name((read) => {
     if (resend()) {
       return;
@@ -326,7 +362,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const writeFilters = /* @__PURE__ */ __name((next, write) => {
     wanted.current = next;
     setAsked(next);
-    writeThenRead(FILTERS, write, { page: 0 });
+    choose(FILTERS, write, { page: 0 });
   }, "writeFilters");
   const storeFilters = /* @__PURE__ */ __name((next) => writeFilters(next, () => setFilters(reportid, target, allValues(next))), "storeFilters");
   const filters = (asked ?? rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter);
@@ -346,7 +382,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     if (rows) {
       setRows(withColumns(rows, next));
     }
-    writeThenRead(COLUMNS, () => setPreference(
+    choose(COLUMNS, () => setPreference(
       props.courseid,
       { usedefault: false, columns: next, widths: widthList(widthsnow.current) }
     ), {});
@@ -388,8 +424,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     widthtimer.current = window.setTimeout(() => flushref.current(), WIDTH_DELAY);
   }, "onWidth");
   const onSort = /* @__PURE__ */ __name((key) => {
-    const sorted = rows?.sort ?? "";
-    const direction = sorted === key && rows?.direction === "asc" ? "desc" : "asc";
+    const direction = query.current.sort === key && query.current.direction === "asc" ? "desc" : "asc";
     run({ sort: key, direction, page: 0 }, false);
   }, "onSort");
   const list = useMemo(() => (rows?.rows ?? []).map((row) => ({ ...row, id: row.userid })), [rows]);
@@ -402,7 +437,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   if (rows !== null) {
     body = cards ? /* @__PURE__ */ jsxDEV(Cards, { labels, columns: competencies, identity, rows: list, single: narrow }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 654,
+      lineNumber: 707,
       columnNumber: 13
     }) : /* @__PURE__ */ jsxDEV(
       Grid,
@@ -412,8 +447,8 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         identity,
         rows: list,
         widths,
-        sort: rows.sort,
-        direction: rows.direction,
+        sort: current.sort,
+        direction: current.direction,
         onSort,
         onWidth,
         onWidthCommit: () => flushref.current()
@@ -422,7 +457,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 656,
+        lineNumber: 709,
         columnNumber: 13
       }
     );
@@ -449,7 +484,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 681,
+        lineNumber: 734,
         columnNumber: 13
       }
     ),
@@ -475,6 +510,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         groupid: props.groupid,
         appliedsearch: current.search,
         downloadable: rows !== null && rows.total > 0,
+        downloadheld: unstored,
         onSearch,
         onFilter: (filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value)),
         onRemoveFilter: (filter) => storeFilters(without(wanted.current ?? filters, filter)),
@@ -502,7 +538,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
           if (rows) {
             setRows(withColumns(rows, null));
           }
-          writeThenRead(COLUMNS, () => setPreference(
+          choose(COLUMNS, () => setPreference(
             props.courseid,
             Object.keys(widthsnow.current).length > 0 ? preferenceOf(true, [], widthsnow.current) : { usedefault: true, columns: [], widths: [] }
           ), {});
@@ -518,7 +554,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 688,
+        lineNumber: 741,
         columnNumber: 13
       }
     ),
@@ -527,8 +563,9 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       {
         labels,
         loading: rowsloading || writing,
-        loaded: rows !== null,
+        loaded: rows !== null && !(unread && rows.total === 0),
         error: rowserror,
+        problem: unsaved ? labels.saveerror : labels.loaderror,
         total: rows?.total ?? 0,
         filtered,
         cards,
@@ -541,7 +578,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 751,
+        lineNumber: 805,
         columnNumber: 13
       }
     ),
@@ -562,13 +599,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 766,
+        lineNumber: 822,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-    lineNumber: 680,
+    lineNumber: 733,
     columnNumber: 9
   });
 }, "ClassReportView");

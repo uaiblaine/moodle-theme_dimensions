@@ -11,19 +11,23 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * empty one. The rows themselves (the view's grid or cards) are the children.
  * Copied from local_evidencehub's datareport/Rows.tsx without the dock.
  *
- * Strings read from the view's labels: caption, loading, loaderror, retry, empty, nomatch, nomatchhelp,
- * scrollhint.
+ * The retry's press leaves the focus on the region: the error goes as the retry starts, its button with it.
+ *
+ * Strings read from the view's labels: caption, loading, loaderror (where the view names no problem), retry, empty,
+ * nomatch, nomatchhelp, scrollhint.
  *
  * @module     theme_dimensions/datareport/Rows
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useRef } from "react";
 import { CardsSkeleton } from "./Cards";
 import { GridSkeleton } from "./Grid";
 const RowsContent = /* @__PURE__ */ __name(({
   labels,
   loaded,
   error,
+  problem,
   total,
   filtered,
   cards,
@@ -33,16 +37,16 @@ const RowsContent = /* @__PURE__ */ __name(({
   onRetry
 }) => {
   const retry = /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-error", role: "alert", children: [
-    labels.loaderror,
+    problem ?? labels.loaderror,
     " ",
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 68,
+      lineNumber: 73,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-    lineNumber: 66,
+    lineNumber: 71,
     columnNumber: 9
   });
   if (error && (!loaded || total === 0)) {
@@ -52,21 +56,21 @@ const RowsContent = /* @__PURE__ */ __name(({
     return /* @__PURE__ */ jsxDEV(Fragment, { children: [
       cards ? /* @__PURE__ */ jsxDEV(CardsSkeleton, { single: narrow }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 77,
+        lineNumber: 82,
         columnNumber: 26
       }) : /* @__PURE__ */ jsxDEV(GridSkeleton, { ...skeleton }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 77,
+        lineNumber: 82,
         columnNumber: 62
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: labels.loading }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 78,
+        lineNumber: 83,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 76,
+      lineNumber: 81,
       columnNumber: 13
     });
   }
@@ -74,17 +78,17 @@ const RowsContent = /* @__PURE__ */ __name(({
     return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-empty", children: [
       /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-empty-title", children: filtered ? labels.nomatch : labels.empty }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 85,
+        lineNumber: 90,
         columnNumber: 17
       }),
       filtered ? /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-empty-text", children: labels.nomatchhelp }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 86,
+        lineNumber: 91,
         columnNumber: 29
       }) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 84,
+      lineNumber: 89,
       columnNumber: 13
     });
   }
@@ -93,43 +97,60 @@ const RowsContent = /* @__PURE__ */ __name(({
     children,
     cards ? null : /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-hint", children: labels.scrollhint }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-      lineNumber: 95,
+      lineNumber: 100,
       columnNumber: 29
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-    lineNumber: 92,
+    lineNumber: 97,
     columnNumber: 9
   });
 }, "RowsContent");
-const RowsRegion = /* @__PURE__ */ __name((props) => /* @__PURE__ */ jsxDEV(
-  "section",
-  {
-    className: "dim-comp-rview-region",
-    "aria-label": props.labels.caption,
-    "aria-busy": props.loading,
-    "data-region": "dim-comp-rview-rows",
-    children: [
-      props.loading && props.loaded ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-progress" }, void 0, false, {
-        fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 113,
-        columnNumber: 42
-      }) : null,
-      /* @__PURE__ */ jsxDEV(RowsContent, { ...props }, void 0, false, {
-        fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-        lineNumber: 114,
-        columnNumber: 9
-      })
-    ]
-  },
-  void 0,
-  true,
-  {
-    fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
-    lineNumber: 107,
-    columnNumber: 5
-  }
-), "RowsRegion");
+const RowsRegion = /* @__PURE__ */ __name((props) => {
+  const region = useRef(null);
+  return /* @__PURE__ */ jsxDEV(
+    "section",
+    {
+      ref: region,
+      className: "dim-comp-rview-region",
+      "aria-label": props.labels.caption,
+      "aria-busy": props.loading,
+      "data-region": "dim-comp-rview-rows",
+      tabIndex: -1,
+      children: [
+        props.loading && props.loaded ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-progress" }, void 0, false, {
+          fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
+          lineNumber: 123,
+          columnNumber: 46
+        }) : null,
+        /* @__PURE__ */ jsxDEV(
+          RowsContent,
+          {
+            ...props,
+            onRetry: () => {
+              region.current?.focus();
+              props.onRetry();
+            }
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
+            lineNumber: 124,
+            columnNumber: 13
+          }
+        )
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "public/theme/dimensions/js/esm/src/datareport/Rows.tsx",
+      lineNumber: 115,
+      columnNumber: 9
+    }
+  );
+}, "RowsRegion");
 export {
   RowsRegion
 };

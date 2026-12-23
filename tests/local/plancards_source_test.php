@@ -183,6 +183,27 @@ final class plancards_source_test extends \basic_testcase {
     }
 
     /**
+     * A star pressed since the cards were asked for keeps its state when they are written: the one the server stored, or the
+     * very button while its request is out, which is where the module draws the answer and says so.
+     *
+     * Changes that must make it fail: the answer's star written over the reader's; the module's mark kept with it, under
+     * which a star takes no press; the button taken out of the page under its own request.
+     *
+     * @return void
+     */
+    public function test_a_star_pressed_since_the_cards_were_asked_for_stays(): void {
+        $source = $this->source();
+        $this->assertMatchesRegularExpression('~const asked = \+\+state\.clock;.*?await Ajax\.call\(~s', $source);
+        $this->assertStringContainsString('if (star && star.at > asked) {', $source);
+        $this->assertStringContainsString("button?.removeAttribute('data-fav-pending');", $source);
+        $this->assertMatchesRegularExpression(
+            '~const out = extra\.querySelector\(.\$\{SELECTORS\.PLANSTAR\}\[data-fav-pending\].\);\s*extra\.innerHTML = html;~',
+            $source
+        );
+        $this->assertStringContainsString('extra.querySelector(SELECTORS.PLANSTAR)?.replaceWith(star);', $source);
+    }
+
+    /**
      * The star module is the one the server names, loaded by that name; the theme calls no toggle service.
      *
      * @return void

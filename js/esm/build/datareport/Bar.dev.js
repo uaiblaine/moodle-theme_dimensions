@@ -17,12 +17,12 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * ({@see ../filterline/press}): the capsule beside it moves; the eraser clears the text and keeps it open. The
  * text in force shows as a chip only while the field is closed, so it is never said twice.
  *
- * What differs between views arrives as props: the facets and their values with the callback that writes a
- * change where the view keeps its filters, the chips of the filters in force, the column catalogue and the
- * most of its optional columns shown at once, the View choices and the link to the view's server table, and
- * the Download links (none: no Download button). Columns lists the catalogue, a fixed column always shown;
- * at the limit the unchecked columns are aria-disabled under a line that says why, and the last optional
- * column shown cannot be hidden; it ends with the default columns and "Reset column widths".
+ * What differs between views arrives as props: the facets and their values with the callback that writes a change
+ * where the view keeps its filters, the chips of the filters in force, the column catalogue and the most of its
+ * optional columns shown at once, the View choices and the link to the view's server table, and the Download links
+ * (none: no Download button, unless the view holds them back for now). Columns lists the catalogue, a fixed column
+ * always shown; at the limit the unchecked columns are aria-disabled under a line that says why, and the last
+ * optional column shown cannot be hidden; it ends with the default columns and "Reset column widths".
  *
  * Copied from local_evidencehub's datareport/Bar.tsx without the scope's segmented control, the Columns
  * menu's sets and the View menu's other pages, which this theme's reports do not have; the column limit is
@@ -45,28 +45,28 @@ import { fill, fillCount, num } from "./str";
 const TableLink = /* @__PURE__ */ __name(({ tableurl, label }) => tableurl === "" ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-menu-sep", role: "separator" }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 103,
+    lineNumber: 105,
     columnNumber: 13
   }),
   /* @__PURE__ */ jsxDEV("a", { className: "dim-comp-rview-menu-item", role: "menuitem", tabIndex: -1, href: tableurl, children: [
     /* @__PURE__ */ jsxDEV(Icon, { name: "table" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 105,
+      lineNumber: 107,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: label }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 106,
+      lineNumber: 108,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 104,
+    lineNumber: 106,
     columnNumber: 13
   })
 ] }, void 0, true, {
   fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-  lineNumber: 102,
+  lineNumber: 104,
   columnNumber: 9
 }), "TableLink");
 const ColumnItems = /* @__PURE__ */ __name(({ labels, columns, limit, noteid, onColumn }) => {
@@ -86,21 +86,21 @@ const ColumnItems = /* @__PURE__ */ __name(({ labels, columns, limit, noteid, on
             children: [
               /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(Icon, { name: "tick" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 140,
+                lineNumber: 142,
                 columnNumber: 33
               }) }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 139,
+                lineNumber: 141,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: column.title }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 142,
+                lineNumber: 144,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-hint", children: labels.always }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 143,
+                lineNumber: 145,
                 columnNumber: 29
               })
             ]
@@ -109,7 +109,7 @@ const ColumnItems = /* @__PURE__ */ __name(({ labels, columns, limit, noteid, on
           true,
           {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 131,
+            lineNumber: 133,
             columnNumber: 25
           }
         );
@@ -134,16 +134,16 @@ const ColumnItems = /* @__PURE__ */ __name(({ labels, columns, limit, noteid, on
           children: [
             /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(Icon, { name: "tick" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 166,
+              lineNumber: 168,
               columnNumber: 29
             }) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 165,
+              lineNumber: 167,
               columnNumber: 25
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: column.title }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 168,
+              lineNumber: 170,
               columnNumber: 25
             })
           ]
@@ -152,19 +152,19 @@ const ColumnItems = /* @__PURE__ */ __name(({ labels, columns, limit, noteid, on
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 149,
+          lineNumber: 151,
           columnNumber: 21
         }
       );
     }),
     full && limit !== null ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-menu-note", id: noteid, role: "presentation", children: limit.note }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 173,
+      lineNumber: 175,
       columnNumber: 17
     }) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 127,
+    lineNumber: 129,
     columnNumber: 9
   });
 }, "ColumnItems");
@@ -175,6 +175,8 @@ const Bar = /* @__PURE__ */ __name((props) => {
   const searchinput = useRef(null);
   const searchbutton = useRef(null);
   const refocus = useRef(false);
+  const chiprow = useRef(null);
+  const leaving = useRef(null);
   const [layer, setLayer] = useState(null);
   const [searchopen, setSearchopen] = useState(props.search !== "");
   const triggers = useRef({});
@@ -215,6 +217,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
     }
   }, [searchopen]);
   useEffect(() => {
+    const gone = leaving.current;
+    if (gone === null || gone.element.isConnected) {
+      return;
+    }
+    leaving.current = null;
+    if (document.activeElement === null || document.activeElement === document.body) {
+      const left = chiprow.current?.querySelectorAll(".dim-comp-rview-chip");
+      (left?.[gone.at] ?? triggers.current.filters)?.focus();
+    }
+  });
+  useEffect(() => {
     const slash = /* @__PURE__ */ __name((event) => {
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) {
         return;
@@ -239,6 +252,9 @@ const Bar = /* @__PURE__ */ __name((props) => {
     return () => document.removeEventListener("keydown", slash);
   }, [searchopen]);
   const toggle = /* @__PURE__ */ __name((which) => setLayer(layer === which ? null : which), "toggle");
+  const leave = /* @__PURE__ */ __name((element, at) => {
+    leaving.current = { element, at };
+  }, "leave");
   const closeSearch = /* @__PURE__ */ __name((back) => {
     refocus.current = back;
     setSearchopen(false);
@@ -264,20 +280,21 @@ const Bar = /* @__PURE__ */ __name((props) => {
   const countText = props.total !== null && props.narrow ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", children: num(props.total) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 335,
+      lineNumber: 365,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: fullcount }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 336,
+      lineNumber: 366,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 334,
+    lineNumber: 364,
     columnNumber: 9
   }) : fullcount;
-  const iconbutton = /* @__PURE__ */ __name((which, icon, name, extra) => /* @__PURE__ */ jsxDEV(
+  const isopen = /* @__PURE__ */ __name((which, held = false) => layer === which && !held, "isopen");
+  const iconbutton = /* @__PURE__ */ __name((which, icon, name, extra, held = false) => /* @__PURE__ */ jsxDEV(
     "button",
     {
       type: "button",
@@ -285,16 +302,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
       "aria-label": name,
       "data-dim-comp-rview-tip": name,
       "aria-haspopup": which === "filters" ? "dialog" : "menu",
-      "aria-expanded": layer === which,
+      "aria-expanded": isopen(which, held),
+      "aria-disabled": held || void 0,
       "aria-controls": uid + which,
       ref: (element) => {
         triggers.current[which ?? ""] = element;
       },
-      onClick: () => toggle(which),
+      onClick: () => held ? void 0 : toggle(which),
       children: [
         /* @__PURE__ */ jsxDEV(Icon, { name: icon }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 363,
+          lineNumber: 404,
           columnNumber: 13
         }),
         extra
@@ -304,20 +322,20 @@ const Bar = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 350,
+      lineNumber: 390,
       columnNumber: 9
     }
   ), "iconbutton");
   const viewicon = { auto: "auto", table: "table", cards: "cards" }[props.view];
   const chevron = /* @__PURE__ */ jsxDEV(Icon, { name: "chevron", className: "dim-comp-rview-chevron" }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 369,
+    lineNumber: 410,
     columnNumber: 21
   });
   const filtersname = chips.length > 0 ? fill(labels.filterson, num(chips.length)) : labels.filters;
   const badge = chips.length > 0 ? /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-badge", "aria-hidden": "true", children: num(chips.length) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 373,
+    lineNumber: 414,
     columnNumber: 11
   }) : null;
   const viewchoices = [
@@ -329,14 +347,14 @@ const Bar = /* @__PURE__ */ __name((props) => {
   return /* @__PURE__ */ jsxDEV("div", { className: barclass, "data-region": "dim-comp-rview-bar", ref: root, onKeyDown: escape, children: [
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-bar-spacer" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 383,
+      lineNumber: 424,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-bar-controls", children: [
       /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-bar-cluster", children: [
         /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-bar-count", "data-region": "dim-comp-rview-total", "aria-live": "polite", children: countText }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 387,
+          lineNumber: 428,
           columnNumber: 21
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-capsule", children: [
@@ -367,13 +385,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     false,
                     {
                       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 403,
+                      lineNumber: 444,
                       columnNumber: 33
                     }
                   ),
                   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-menu-sep", role: "separator" }, void 0, false, {
                     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 410,
+                    lineNumber: 451,
                     columnNumber: 33
                   }),
                   /* @__PURE__ */ jsxDEV(
@@ -392,12 +410,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV(Icon, { name: "columns" }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 423,
+                          lineNumber: 464,
                           columnNumber: 37
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: labels.defaultcolumns }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 424,
+                          lineNumber: 465,
                           columnNumber: 37
                         })
                       ]
@@ -406,7 +424,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 411,
+                      lineNumber: 452,
                       columnNumber: 33
                     }
                   ),
@@ -426,12 +444,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV(Icon, { name: "reset" }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 438,
+                          lineNumber: 479,
                           columnNumber: 37
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: labels.resetwidths }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 439,
+                          lineNumber: 480,
                           columnNumber: 37
                         })
                       ]
@@ -440,7 +458,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 426,
+                      lineNumber: 467,
                       columnNumber: 33
                     }
                   )
@@ -450,13 +468,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
               true,
               {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 394,
+                lineNumber: 435,
                 columnNumber: 29
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 392,
+            lineNumber: 433,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-anchor", children: [
@@ -487,22 +505,22 @@ const Bar = /* @__PURE__ */ __name((props) => {
                       children: [
                         /* @__PURE__ */ jsxDEV(Icon, { name: value }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 467,
+                          lineNumber: 508,
                           columnNumber: 41
                         }),
                         /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: label }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 468,
+                          lineNumber: 509,
                           columnNumber: 41
                         }),
                         hint !== "" ? /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-hint", children: hint }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 469,
+                          lineNumber: 510,
                           columnNumber: 56
                         }) : null,
                         /* @__PURE__ */ jsxDEV(Icon, { name: "tick", className: "dim-comp-rview-tick" }, void 0, false, {
                           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                          lineNumber: 470,
+                          lineNumber: 511,
                           columnNumber: 41
                         })
                       ]
@@ -511,13 +529,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     true,
                     {
                       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                      lineNumber: 454,
+                      lineNumber: 495,
                       columnNumber: 37
                     }
                   )),
                   /* @__PURE__ */ jsxDEV(TableLink, { tableurl: props.tableurl, label: labels.coretable }, void 0, false, {
                     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 473,
+                    lineNumber: 514,
                     columnNumber: 33
                   })
                 ]
@@ -526,17 +544,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
               true,
               {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 445,
+                lineNumber: 486,
                 columnNumber: 29
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 443,
+            lineNumber: 484,
             columnNumber: 25
           }),
-          props.downloads.length > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-anchor", children: [
-            iconbutton("download", "download", labels.download, chevron),
+          props.downloads.length > 0 || props.downloadheld ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-anchor", children: [
+            iconbutton("download", "download", labels.download, chevron, props.downloadheld),
             /* @__PURE__ */ jsxDEV(
               "div",
               {
@@ -544,7 +562,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                 id: uid + "download",
                 role: "menu",
                 "aria-label": labels.download,
-                hidden: layer !== "download",
+                hidden: !isopen("download", props.downloadheld),
                 onKeyDown: menuKeys,
                 children: props.downloads.map((link) => /* @__PURE__ */ jsxDEV(
                   "a",
@@ -556,12 +574,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
                     children: [
                       /* @__PURE__ */ jsxDEV(Icon, { name: "download" }, void 0, false, {
                         fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                        lineNumber: 495,
+                        lineNumber: 536,
                         columnNumber: 45
                       }),
                       /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-menu-label", children: link.label }, void 0, false, {
                         fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                        lineNumber: 496,
+                        lineNumber: 537,
                         columnNumber: 45
                       })
                     ]
@@ -570,7 +588,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
                   true,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                    lineNumber: 488,
+                    lineNumber: 529,
                     columnNumber: 41
                   }
                 ))
@@ -579,33 +597,33 @@ const Bar = /* @__PURE__ */ __name((props) => {
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 479,
+                lineNumber: 520,
                 columnNumber: 33
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 477,
+            lineNumber: 518,
             columnNumber: 29
           }) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 390,
+          lineNumber: 431,
           columnNumber: 21
         })
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 386,
+        lineNumber: 427,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-capsule dim-comp-rview-searchcap", children: searchopen ? /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-search", children: [
         props.searching && searched ? /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-spin", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 508,
+          lineNumber: 549,
           columnNumber: 35
         }) : /* @__PURE__ */ jsxDEV(Icon, { name: "search" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 509,
+          lineNumber: 550,
           columnNumber: 35
         }),
         /* @__PURE__ */ jsxDEV(
@@ -635,7 +653,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 510,
+            lineNumber: 551,
             columnNumber: 29
           }
         ),
@@ -656,7 +674,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
               },
               children: /* @__PURE__ */ jsxDEV(Icon, { name: "eraser" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                lineNumber: 548,
+                lineNumber: 589,
                 columnNumber: 37
               })
             },
@@ -664,14 +682,14 @@ const Bar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 537,
+              lineNumber: 578,
               columnNumber: 33
             }
           )
         ) : null
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 506,
+        lineNumber: 547,
         columnNumber: 25
       }) : /* @__PURE__ */ jsxDEV(
         "button",
@@ -687,7 +705,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           },
           children: /* @__PURE__ */ jsxDEV(Icon, { name: "search" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-            lineNumber: 564,
+            lineNumber: 605,
             columnNumber: 29
           })
         },
@@ -695,12 +713,12 @@ const Bar = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 553,
+          lineNumber: 594,
           columnNumber: 25
         }
       ) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 504,
+        lineNumber: 545,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV(
@@ -724,38 +742,42 @@ const Bar = /* @__PURE__ */ __name((props) => {
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-          lineNumber: 569,
+          lineNumber: 610,
           columnNumber: 17
         }
       )
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-      lineNumber: 385,
+      lineNumber: 426,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
       "div",
       {
+        ref: chiprow,
         className: "dim-comp-rview-chips",
         "data-region": "dim-comp-rview-chips",
         hidden: chipcount === 0 && !props.aside,
         children: [
-          chips.map((chip) => /* @__PURE__ */ jsxDEV(
+          chips.map((chip, at) => /* @__PURE__ */ jsxDEV(
             "button",
             {
               type: "button",
               className: "dim-comp-rview-chip",
               "aria-label": fill(labels.removefilter, chip.text),
-              onClick: () => props.onRemoveChip(chip.key),
+              onClick: (event) => {
+                leave(event.currentTarget, at);
+                props.onRemoveChip(chip.key);
+              },
               children: [
                 /* @__PURE__ */ jsxDEV("span", { children: chip.text }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 599,
+                  lineNumber: 644,
                   columnNumber: 25
                 }),
                 /* @__PURE__ */ jsxDEV(Icon, { name: "close" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 600,
+                  lineNumber: 645,
                   columnNumber: 25
                 })
               ]
@@ -764,7 +786,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 592,
+              lineNumber: 634,
               columnNumber: 21
             }
           )),
@@ -774,16 +796,19 @@ const Bar = /* @__PURE__ */ __name((props) => {
               type: "button",
               className: "dim-comp-rview-chip",
               "aria-label": fill(labels.removefilter, fill(labels.searchchip, props.search.trim())),
-              onClick: () => props.onSearch(""),
+              onClick: (event) => {
+                leave(event.currentTarget, chips.length);
+                props.onSearch("");
+              },
               children: [
                 /* @__PURE__ */ jsxDEV("span", { children: fill(labels.searchchip, props.search.trim()) }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 610,
+                  lineNumber: 658,
                   columnNumber: 25
                 }),
                 /* @__PURE__ */ jsxDEV(Icon, { name: "close" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-                  lineNumber: 611,
+                  lineNumber: 659,
                   columnNumber: 25
                 })
               ]
@@ -792,7 +817,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 604,
+              lineNumber: 649,
               columnNumber: 21
             }
           ) : null,
@@ -801,7 +826,8 @@ const Bar = /* @__PURE__ */ __name((props) => {
             {
               type: "button",
               className: "dim-comp-rview-clearall",
-              onClick: () => {
+              onClick: (event) => {
+                leave(event.currentTarget, chipcount);
                 props.onClearAll();
                 setSearchopen(false);
               },
@@ -811,7 +837,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-              lineNumber: 615,
+              lineNumber: 663,
               columnNumber: 21
             }
           ) : null,
@@ -822,13 +848,13 @@ const Bar = /* @__PURE__ */ __name((props) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-        lineNumber: 586,
+        lineNumber: 627,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Bar.tsx",
-    lineNumber: 382,
+    lineNumber: 423,
     columnNumber: 9
   });
 }, "Bar");

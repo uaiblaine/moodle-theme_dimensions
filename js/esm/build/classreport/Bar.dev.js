@@ -46,7 +46,8 @@ const Bar = /* @__PURE__ */ __name((props) => {
   const panelfilters = filters.filter(choosable);
   const others = filters.filter((filter) => !choosable(filter));
   const named = /* @__PURE__ */ __name((name) => filters.find((filter) => filter.name === name), "named");
-  const downloads = props.downloadable && props.downloadurl !== "" ? props.formats.map((format) => ({
+  const offers = props.downloadable && props.downloadurl !== "";
+  const downloads = offers && !props.downloadheld ? props.formats.map((format) => ({
     key: format.value,
     label: format.label,
     href: downloadHref(props.downloadurl, format.value, props.moduleid, props.groupid, props.appliedsearch)
@@ -62,7 +63,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
       panelnote: /* @__PURE__ */ jsxDEV(Fragment, { children: [
         panelfilters.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-note", children: labels.nofacets }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
-          lineNumber: 159,
+          lineNumber: 162,
           columnNumber: 50
         }) : null,
         others.length > 0 ? /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-note", children: [
@@ -70,17 +71,17 @@ const Bar = /* @__PURE__ */ __name((props) => {
           " ",
           /* @__PURE__ */ jsxDEV("a", { href: props.tableurl, children: labels.morefilters }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
-            lineNumber: 163,
+            lineNumber: 166,
             columnNumber: 29
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
-          lineNumber: 161,
+          lineNumber: 164,
           columnNumber: 25
         }) : null
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
-        lineNumber: 158,
+        lineNumber: 161,
         columnNumber: 17
       }),
       chips: filters.filter((filter) => filter.applied).map((filter) => chip(labels, filter)),
@@ -92,6 +93,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
       views: VIEWS,
       tableurl: props.tableurl,
       downloads,
+      downloadheld: offers && props.downloadheld,
       search: props.search,
       searchmin: props.searchmin,
       searching: props.searching,
@@ -119,7 +121,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
-      lineNumber: 151,
+      lineNumber: 154,
       columnNumber: 9
     }
   );

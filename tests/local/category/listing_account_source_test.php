@@ -638,7 +638,7 @@ final class listing_account_source_test extends \basic_testcase {
         $this->assertStringContainsString('args: panelArgs(id, psort),', $this->body('ask'));
         $this->assertStringContainsString(
             "    areas: {\n        props: {},\n        client: {\n"
-                . "            ask: ask,\n            painted: paintPanelProgress,\n",
+                . "            ask: ask,\n            painted: paintedPanel,\n",
             $shell
         );
         $this->assertStringContainsString(

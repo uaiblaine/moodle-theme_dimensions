@@ -16,7 +16,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import Pending from "@moodle/lms/core/pending";
 import { period } from "../daterange/calendar";
 import { markTitles } from "../areas/mark";
-import { paintOthers } from "../areas/posters";
+import { fitAreas, paintOthers } from "../areas/posters";
 import { pagePress } from "../filterline/press";
 import * as Listing from "./listing";
 import { AREAS, LISTING, SELECTORS } from "./events";
@@ -121,6 +121,7 @@ const paintAreas = /* @__PURE__ */ __name((response) => {
     filtered: Boolean(word.filtered),
     total: Number(response.total)
   } }));
+  fitAreas(areas);
 }, "paintAreas");
 const requestRows = /* @__PURE__ */ __name(async (page, append) => {
   const ticket = ++seq;

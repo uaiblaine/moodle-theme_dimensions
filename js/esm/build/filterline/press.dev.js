@@ -89,6 +89,8 @@ const followPress = /* @__PURE__ */ __name((key) => {
       ["click", end],
       ["contextmenu", end],
       ["pointercancel", end],
+      // A link or an image dragged and dropped: no release and no click come, and not every browser cancels the pointer.
+      ["dragend", end],
       // The Tab key is about to move the focus: nothing it causes waits for a pointer.
       ["keydown", (event) => {
         if (event.key === "Tab") {
@@ -110,8 +112,12 @@ const pagePress = /* @__PURE__ */ __name(() => {
   }
   return page;
 }, "pagePress");
+const pressThrough = /* @__PURE__ */ __name(async () => {
+  await pagePress().over();
+}, "pressThrough");
 export {
   followPress,
-  pagePress
+  pagePress,
+  pressThrough
 };
 //# sourceMappingURL=press.dev.js.map

@@ -57,6 +57,7 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {CSSProperties, KeyboardEvent, ReactNode} from 'react';
 import Pending from '@moodle/lms/core/pending';
 import {say} from '../daterange/calendar';
+import {pressThrough} from '../filterline/press';
 import {keyLabel} from './EventTypes';
 import {isRoom} from './guide';
 import type {Placed} from './layout';
@@ -435,7 +436,9 @@ const EventPopover = (props: EventPopoverProps) => {
         setText(null);
         const pending = new Pending('theme_dimensions/calendar:description');
         describe(item.id)
-            .then((html) => {
+            .then(async(html) => {
+                // The actions stand under the text, and move with it.
+                await pressThrough();
                 if (turn === ticket.current) {
                     setText(html);
                 }
@@ -457,7 +460,8 @@ const EventPopover = (props: EventPopoverProps) => {
         setAccess(undefined);
         const pending = new Pending('theme_dimensions/calendar:guideroom');
         room(item)
-            .then((answer) => {
+            .then(async(answer) => {
+                await pressThrough();
                 if (turn === roomticket.current) {
                     setAccess(answer);
                 }
