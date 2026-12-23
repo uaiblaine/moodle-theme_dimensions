@@ -2697,6 +2697,16 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   beside the field move with the fold, and a repaint replaces the chips, so at the press either lost the click. Change the
   two together (`press_source_test`); a new bar whose search folds on blur hands its fold to one of them. Jest:
   `js/esm/tests/press` (its AMD sources compiled by `js/esm/tests/amdmodule.ts`).
+- **A chip keeps its node, unmoved, from one paint to the next** (`settleChips()` in `listing/paint.ts`,
+  `amd/src/local/chiprow.js`): an answer paints whenever it lands, and a chip drawn anew, or taken out and put back, under a
+  press loses its click. Never `replaceChildren()` a row of controls.
+- **A list that answers under a press waits for it to be through** (`pagePress().over()` in `filterline/press.ts`, `pressOver()`
+  in its AMD copy): after the last await before the paint, before the check that the request is still the newest; bounded at
+  2 s, null with no press. A new list that replaces its rows on an answer does the same.
+- **A field with its own suggestions says `role="combobox searchbox"`**: `theme_boost/aria` drives every exact
+  `[role="combobox"]` and throws on Enter with none of its options active.
+- **React never draws a radio whose name the server's radios share in one form** (error 90 on every press): the line adopts the
+  scope's cells and writes them from its state (`filterline/cells.ts`).
 - **The hooks, by reader.** `tool_lp/planactions`: the root `data-region="plans"` (replaced whole, so it is the
   template's root), exactly ONE `data-region="plan-node"` ancestor of each action with `data-id`/`data-userid`
   (`_findPlanData`), the menu `ul.planactions > li > a + ul > li > a[data-action]` that `tool_lp/menubar` enhances.

@@ -1,4 +1,4 @@
-import a from"@moodle/lms/core/pending";/**
+import f from"@moodle/lms/core/pending";/**
  * What must wait for the pointer to come up: a change of layout a press causes.
  *
  * A browser sends the click to what the press and the release have in common. A layout that moves between the
@@ -9,10 +9,13 @@ import a from"@moodle/lms/core/pending";/**
  * On a touch screen the focus moves, and the click is aimed, after the finger has left: the release alone does
  * not end a press, its click does.
  *
+ * An answer painted while the pointer is down does the same: it replaces what was pressed. It waits too, but for
+ * the click to be through ({@see Press.over}), since what it replaces is what the click's handlers read.
+ *
  * The filter line and the class report's bar follow it here; amd/src/local/press.js is its copy for the theme's AMD
  * scripts, and the two change together. block_compass's press.ts keeps the same rule on its own; nothing is shared.
  *
  * @module     theme_dimensions/filterline/press
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const c=400,w=l=>{let n=!1,t=0,i=null,r=null;const s=()=>{i=null,r?.resolve(),r=null},d=()=>{window.clearTimeout(t),n=!1,s()},o=()=>{const e=i;window.clearTimeout(t),n=!1;try{e?.()}finally{s()}};return{listeners:[["pointerdown",()=>{window.clearTimeout(t),n=!0}],["pointerup",()=>{window.clearTimeout(t),t=window.setTimeout(o,c)}],["click",o],["contextmenu",o],["pointercancel",o],["keydown",e=>{e.key==="Tab"&&o()}]],afterPress:e=>{if(!n){e();return}i=e,r=r??new a(l)},forget:s,stop:d}};export{w as followPress};
+ */const p=400,v=2e3,m=l=>{let o=!1,n=0,d=null,r=null;const u=[],c=()=>{d=null,r?.resolve(),r=null},a=()=>{window.clearTimeout(n),o=!1,c(),u.splice(0).forEach(e=>e())},t=()=>{const e=d;window.clearTimeout(n),o=!1;try{e?.()}finally{c()}const s=u.splice(0);s.length&&window.setTimeout(()=>s.forEach(w=>w()),0)};return{listeners:[["pointerdown",()=>{window.clearTimeout(n),o=!0}],["pointerup",()=>{window.clearTimeout(n),n=window.setTimeout(t,p)}],["click",t],["contextmenu",t],["pointercancel",t],["keydown",e=>{e.key==="Tab"&&t()}]],afterPress:e=>{if(!o){e();return}d=e,r=r??new f(l)},forget:c,stop:a,over:()=>o?new Promise(e=>{const s=window.setTimeout(e,v);u.push(()=>{window.clearTimeout(s),e()})}):null}};let i=null;const T=()=>(i===null&&(i=m("theme_dimensions/press:page"),i.listeners.forEach(([l,o])=>document.addEventListener(l,o,!0))),i);export{m as followPress,T as pagePress};

@@ -373,6 +373,29 @@ describe('theme_dimensions/areas/Areas', () => {
         expect(questions.map((one) => one.id)).toEqual([11]);
     });
 
+    it('holds the panel\'s answer under a press on what it shows, until the click is through', async() => {
+        await mount();
+        await press(controlOf(8));
+        await answer();
+        const card = panelEl().querySelector('[data-region="dim-card"]') as HTMLElement;
+        await criteria({accordion: [{categoryid: 8, count: 1}], areas: {}, filtered: true, total: 1});
+        const down = (type: string): void => {
+            card.dispatchEvent(new MouseEvent(type, {bubbles: true}));
+        };
+        down('pointerdown');
+        await flush(400);
+        await answer();
+        // Changes that must make it fail: the regions replaced under the press, by the answer or by its skeleton.
+        expect(card.isConnected).toBe(true);
+        down('pointerup');
+        down('click');
+        expect(card.isConnected).toBe(true);
+        await flush(1);
+        await flush();
+        expect(card.isConnected).toBe(false);
+        expect(panelEl().querySelector('[data-region="dim-card"]')).not.toBeNull();
+    });
+
     it('never lets a skeleton rendered after the answer stay the panel\'s body', async() => {
         await mount();
         holdRenders = (context) => Boolean(context.isskeleton);

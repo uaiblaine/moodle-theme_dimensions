@@ -390,6 +390,83 @@ describe('the class report view', () => {
         expect(isopen(shell)).toBe(false);
     });
 
+    /**
+     * Type in the bar's search and let its quiet pass, or not.
+     *
+     * @param {HTMLElement} shell The shell.
+     * @param {string} text The text.
+     * @param {number} quiet How long the clock moves.
+     * @returns {void}
+     */
+    const type = (shell: HTMLElement, text: string, quiet: number): void => {
+        fireEvent.change(shell.querySelector('input[type="search"]') as HTMLElement, {target: {value: text}});
+        act(() => {
+            jest.advanceTimersByTime(quiet);
+        });
+    };
+
+    const clearAll = (shell: HTMLElement): void =>
+        fireEvent.click(shell.querySelector('.dim-comp-rview-clearall') as HTMLElement);
+
+    it('reads the list without the search "Clear all" cleared, even when the write of the filters fails', async() => {
+        const inforce = [chosen(FILTER, '1')];
+        const shell = await mount(rowsAnswer(['Ana'], {filters: inforce}), summaryAnswer());
+        jest.useFakeTimers();
+        try {
+            fireEvent.click(shell.querySelector('button[aria-label="search"]') as HTMLElement);
+            type(shell, 'Ana', 300);
+            await answer(to(ROWS)[1], rowsAnswer(['Ana'], {search: 'Ana', filters: inforce}));
+            await answer(to(SUMMARY)[1], summaryAnswer({search: 'Ana'}));
+            fireEvent.keyDown(shell.querySelector('input[type="search"]') as HTMLElement, {key: 'Escape'});
+            clearAll(shell);
+            const reset = requests[requests.length - 1];
+            expect(reset.methodname).toBe('core_reportbuilder_filters_reset');
+            await act(async() => {
+                reset.reject(new Error('down'));
+            });
+            expect(to(ROWS)).toHaveLength(3);
+            expect(to(ROWS)[2].args).toMatchObject({search: '', page: 0});
+            expect(to(SUMMARY)[2].args).toMatchObject({search: ''});
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('never sends a text still waiting for its quiet once "Clear all" has cleared it', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {filters: [chosen(FILTER, '1')]}), summaryAnswer());
+        jest.useFakeTimers();
+        try {
+            fireEvent.click(shell.querySelector('button[aria-label="search"]') as HTMLElement);
+            type(shell, 'Ana', 100);
+            fireEvent.keyDown(shell.querySelector('input[type="search"]') as HTMLElement, {key: 'Escape'});
+            clearAll(shell);
+            act(() => {
+                jest.advanceTimersByTime(1000);
+            });
+            expect(to(ROWS).map((request) => request.args.search)).toEqual(['']);
+            await act(async() => {
+                requests[requests.length - 1].resolve(true);
+            });
+            expect(to(ROWS).map((request) => request.args.search)).toEqual(['', '']);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('holds the rows that answer under a press until its click is through', async() => {
+        const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer());
+        fireEvent.click(shell.querySelector('thead th[data-column="learner"] button') as HTMLElement);
+        const link = shell.querySelector('[data-region="dim-comp-rview-rows"] tbody th a') as HTMLElement;
+        fireEvent.pointerDown(link);
+        await answer(to(ROWS)[1], rowsAnswer(['Caio'], {sort: 'learner', direction: 'asc'}));
+        // Changes that must make it fail: the rows replaced under the press.
+        expect(names(shell)).toEqual(['Ana', 'Bia']);
+        fireEvent.pointerUp(link);
+        fireEvent.click(link);
+        expect(names(shell)).toEqual(['Ana', 'Bia']);
+        await waitFor(() => expect(names(shell)).toEqual(['Caio']));
+    });
+
     it('paints only the newest answer of the rows', async() => {
         const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer());
         const sort = shell.querySelector('thead th[data-column="learner"] button') as HTMLButtonElement;

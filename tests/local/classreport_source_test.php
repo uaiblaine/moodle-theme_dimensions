@@ -82,7 +82,8 @@ final class classreport_source_test extends \basic_testcase {
     public function test_only_the_newest_answer_is_painted(): void {
         $source = $this->source('ClassReportView.tsx');
         $this->assertSame(1, preg_match(
-            '~getRows\(target, asked, facets\)\.then\(\(answer\) => \{\s*if \(seq !== rowsseq\.current\) \{\s*return;\s*\}' .
+            '~getRows\(target, asked, facets\)\.then\(async\(answer\) => \{[^}]*await press;\s*\}\s*' .
+            'if \(seq !== rowsseq\.current\) \{\s*return;\s*\}' .
             '.*?setRows\(failed\.current~s',
             $source
         ), 'The rows are painted without the request number compared first.');
@@ -141,6 +142,27 @@ final class classreport_source_test extends \basic_testcase {
         $this->assertNotFalse($failure);
         $this->assertGreaterThan($failure, strpos($rows, 'if (total === 0) {'));
         $this->assertStringContainsString('failed.current[key] = again;', $this->source('ClassReportView.tsx'));
+    }
+
+    /**
+     * "Clear all" clears the search whatever becomes of the filters' write: a text waiting for its quiet is dropped, and the
+     * list is owed a read without the one in force.
+     *
+     * Changes that must make it fail: the typed text left to be sent after the clearing; the read left to the write alone,
+     * which a failure never makes.
+     *
+     * @return void
+     */
+    public function test_clear_all_clears_the_search_on_its_own(): void {
+        $source = $this->source('ClassReportView.tsx');
+        $this->assertMatchesRegularExpression(
+            '~const typed = [^\n]*\{\s*setSearchtext\(text\);\s*if \(searchtimer\.current !== null\) \{\s*'
+                . 'window\.clearTimeout\(searchtimer\.current\);~',
+            $source
+        );
+        $this->assertSame(1, preg_match('~onClearAll=\{\(\) => \{(.*?)\n                \}\}~s', $source, $clear));
+        $this->assertStringContainsString("typed('');", $clear[1]);
+        $this->assertMatchesRegularExpression('~if \(searched\) \{.*?owed\.current = true;~s', $clear[1]);
     }
 
     /**

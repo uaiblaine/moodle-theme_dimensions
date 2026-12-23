@@ -58,6 +58,7 @@ import {rememberView, storedView, useNarrow} from '../datareport/layout';
 import {Pager} from '../datareport/Pager';
 import {hold} from '../datareport/pending';
 import {RowsRegion} from '../datareport/Rows';
+import {pagePress} from '../filterline/press';
 import {Band} from './Band';
 import {Bar} from './Bar';
 import {Cards} from './Cards';
@@ -193,6 +194,11 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const pendingwidths = useRef<Record<string, number> | null>(null);
     const flushref = useRef<() => void>(() => undefined);
 
+    // Followed from the start: a press begun before an answer lands is known by then.
+    useEffect(() => {
+        pagePress();
+    }, []);
+
     /**
      * Draw the widths, and keep them for the writes that carry them.
      *
@@ -217,7 +223,12 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             rowshold.current = hold('theme_dimensions/classreport:rows');
         }
         setRowsloading(true);
-        getRows(target, asked, facets).then((answer) => {
+        getRows(target, asked, facets).then(async(answer) => {
+            // A row replaced under the pointer loses its click.
+            const press = pagePress().over();
+            if (press) {
+                await press;
+            }
             if (seq !== rowsseq.current) {
                 return;
             }
@@ -375,17 +386,27 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     };
 
     /**
+     * Draw the search's text, and drop the one still to be sent.
+     *
+     * @param {string} text What the field holds.
+     * @returns {void}
+     */
+    const typed = (text: string): void => {
+        setSearchtext(text);
+        if (searchtimer.current !== null) {
+            window.clearTimeout(searchtimer.current);
+            searchtimer.current = null;
+        }
+    };
+
+    /**
      * The search as typed: sent 300 ms after the last key, from the minimum length; cleared at once.
      *
      * @param {string} text What the field holds.
      * @returns {void}
      */
     const onSearch = (text: string): void => {
-        setSearchtext(text);
-        if (searchtimer.current !== null) {
-            window.clearTimeout(searchtimer.current);
-            searchtimer.current = null;
-        }
+        typed(text);
         const trimmed = text.trim();
         const applied = trimmed.length >= props.searchmin ? trimmed : '';
         if (applied === query.current.search) {
@@ -689,10 +710,18 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 onRemoveFilter={(filter) => storeFilters(without(wanted.current ?? filters, filter))}
                 onClearFilters={() => writeFilters(without(filters), () => resetFilters(reportid, target))}
                 onClearAll={() => {
-                    setSearchtext('');
+                    typed('');
+                    searchhold.current?.();
+                    searchhold.current = null;
+                    const searched = query.current.search !== '';
                     query.current = {...query.current, search: ''};
                     if (wanted.current !== null || filters.some((filter) => filter.applied)) {
                         writeFilters(without(filters), () => resetFilters(reportid, target));
+                        if (searched) {
+                            // The search is no part of the write: its clearing is read even when the write fails.
+                            query.current = {...query.current, page: 0};
+                            owed.current = true;
+                        }
                     } else {
                         run({page: 0}, true);
                     }

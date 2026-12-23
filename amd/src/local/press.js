@@ -19,8 +19,8 @@
  * The rule, its reasons and its timings are js/esm/src/filterline/press.ts's: this is its copy for the scripts an ES
  * module cannot serve, and the two change together (press_source_test holds them alike).
  *
- * One change waits at a time, on one set of listeners per page: a script calls follow() as it starts and hands
- * afterPress() what moves its layout.
+ * One change waits at a time, on one set of listeners per page: a script calls follow() as it starts, hands
+ * afterPress() what moves its layout and awaits pressOver() before it paints an answer.
  *
  * @module     theme_dimensions/local/press
  * @copyright  2026 Anderson Blaine
@@ -32,13 +32,17 @@ import Pending from 'core/pending';
 /** How long a release waits for its click, in ms; press.ts says why. */
 const CLICK_WAIT = 400;
 
-/** The press in course, and the change that waits for it. */
+/** How long a paint waits for a press that has not ended, in ms; press.ts says why. */
+const HOLD_MAX = 2000;
+
+/** The press in course, the change that waits for it and the paints it holds. */
 const press = {
     followed: false,
     on: false,
     timer: 0,
     waiting: null,
     pending: null,
+    held: [],
 };
 
 /**
@@ -60,6 +64,11 @@ const end = () => {
             pending.resolve();
         }
     }
+    // A task later: the click's handlers, and what the browser does with it, come first.
+    const through = press.held.splice(0);
+    if (through.length) {
+        window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
+    }
 };
 
 /**
@@ -76,6 +85,24 @@ export const afterPress = (change) => {
     }
     press.waiting = change;
     press.pending = press.pending || new Pending('theme_dimensions/press:fold');
+};
+
+/**
+ * Wait for the press in course to be through, if there is one: a list painted under the pointer replaces what was pressed.
+ *
+ * @returns {Promise<void>|null} Null with no press, so a paint the keyboard asked for is not put off.
+ */
+export const pressOver = () => {
+    if (!press.on) {
+        return null;
+    }
+    return new Promise((resolve) => {
+        const bound = window.setTimeout(resolve, HOLD_MAX);
+        press.held.push(() => {
+            window.clearTimeout(bound);
+            resolve();
+        });
+    });
 };
 
 /**

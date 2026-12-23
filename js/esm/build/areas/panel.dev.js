@@ -87,6 +87,7 @@ import {
   unveil
 } from "./posters";
 import { dragRail, paintRail, railState, scrollRail } from "./rail";
+import { pagePress } from "../filterline/press";
 import { AREAS, LISTING } from "../listing/events";
 import { replaceKeeping } from "../listing/history";
 const EVENTS = { ...AREAS, ...LISTING };
@@ -286,6 +287,10 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     const paint = ++st.paint;
     const engine = await renderer();
     const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
+    const press = pagePress().over();
+    if (press) {
+      await press;
+    }
     if (ticket !== st.ticket || paint !== st.paint) {
       return false;
     }

@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A press while an answer lands, Enter in the search, and an error on every change of scope** (2026100721; tier 2; no table
+  change):
+  - On the category showcase, the learning plans page and the evidence of prior learning page, an answer that arrived between
+    the press and the release of a chip drew the row anew, and the click that would have released its filter was lost. A chip
+    keeps its place in the page for as long as its filter is in force.
+  - The same answer replaced the cards of the showcase and of an open area, the plans, the records and the class report's rows
+    under the pointer. The list now waits until the click is through, two seconds at most; the newest answer still wins, and
+    the keyboard waits for nothing.
+  - Class report: "Clear all" reads the list without the search even when the filters could not be written, and a text typed
+    just before it is no longer sent after it.
+  - Choosing a status on the showcase's filter line raised an error in the browser where the category has "More statuses":
+    React does not accept radio buttons that share a name with some it did not draw. What the form posts is unchanged.
+  - Enter in the showcase's search with no suggestion highlighted raised an error in Moodle's own script, which drives every
+    combobox of a page. The field drives its own suggestions, and the key does nothing there.
 - **The first click after a search is no longer lost** (2026100720; tier 2; no table change). On the category showcase,
   pressing a control of the filter line with the search open and empty (the star, Filters, the dates, Organise, View), or
   a card with a text typed on a line too narrow to hold the open field, folded the search at once. The controls slid away,

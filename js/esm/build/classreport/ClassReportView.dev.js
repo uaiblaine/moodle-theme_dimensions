@@ -44,6 +44,7 @@ import { rememberView, storedView, useNarrow } from "../datareport/layout";
 import { Pager } from "../datareport/Pager";
 import { hold } from "../datareport/pending";
 import { RowsRegion } from "../datareport/Rows";
+import { pagePress } from "../filterline/press";
 import { Band } from "./Band";
 import { Bar } from "./Bar";
 import { Cards } from "./Cards";
@@ -109,6 +110,9 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const widthhold = useRef(null);
   const pendingwidths = useRef(null);
   const flushref = useRef(() => void 0);
+  useEffect(() => {
+    pagePress();
+  }, []);
   const setWidths = useCallback((next) => {
     widthsnow.current = next;
     setWidthsState(next);
@@ -119,7 +123,11 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       rowshold.current = hold("theme_dimensions/classreport:rows");
     }
     setRowsloading(true);
-    getRows(target, asked2, facets).then((answer) => {
+    getRows(target, asked2, facets).then(async (answer) => {
+      const press = pagePress().over();
+      if (press) {
+        await press;
+      }
       if (seq !== rowsseq.current) {
         return;
       }
@@ -229,12 +237,15 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     setViewState(chosen);
     rememberView(VIEW_KEY, chosen);
   }, "setView");
-  const onSearch = /* @__PURE__ */ __name((text) => {
+  const typed = /* @__PURE__ */ __name((text) => {
     setSearchtext(text);
     if (searchtimer.current !== null) {
       window.clearTimeout(searchtimer.current);
       searchtimer.current = null;
     }
+  }, "typed");
+  const onSearch = /* @__PURE__ */ __name((text) => {
+    typed(text);
     const trimmed = text.trim();
     const applied = trimmed.length >= props.searchmin ? trimmed : "";
     if (applied === query.current.search) {
@@ -391,7 +402,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   if (rows !== null) {
     body = cards ? /* @__PURE__ */ jsxDEV(Cards, { labels, columns: competencies, identity, rows: list, single: narrow }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 633,
+      lineNumber: 654,
       columnNumber: 13
     }) : /* @__PURE__ */ jsxDEV(
       Grid,
@@ -411,7 +422,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 635,
+        lineNumber: 656,
         columnNumber: 13
       }
     );
@@ -438,7 +449,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 660,
+        lineNumber: 681,
         columnNumber: 13
       }
     ),
@@ -469,10 +480,17 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         onRemoveFilter: (filter) => storeFilters(without(wanted.current ?? filters, filter)),
         onClearFilters: () => writeFilters(without(filters), () => resetFilters(reportid, target)),
         onClearAll: () => {
-          setSearchtext("");
+          typed("");
+          searchhold.current?.();
+          searchhold.current = null;
+          const searched = query.current.search !== "";
           query.current = { ...query.current, search: "" };
           if (wanted.current !== null || filters.some((filter) => filter.applied)) {
             writeFilters(without(filters), () => resetFilters(reportid, target));
+            if (searched) {
+              query.current = { ...query.current, page: 0 };
+              owed.current = true;
+            }
           } else {
             run({ page: 0 }, true);
           }
@@ -500,7 +518,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 667,
+        lineNumber: 688,
         columnNumber: 13
       }
     ),
@@ -523,7 +541,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 722,
+        lineNumber: 751,
         columnNumber: 13
       }
     ),
@@ -544,13 +562,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 737,
+        lineNumber: 766,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-    lineNumber: 659,
+    lineNumber: 680,
     columnNumber: 9
   });
 }, "ClassReportView");

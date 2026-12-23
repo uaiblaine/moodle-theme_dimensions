@@ -32,6 +32,7 @@ import {period} from '../daterange/calendar';
 import {markTitles} from '../areas/mark';
 import type {Entry} from '../areas/model';
 import {paintOthers} from '../areas/posters';
+import {pagePress} from '../filterline/press';
 import type {ListingState} from './address';
 import type {AreasClient} from './mounts';
 import type {Answer} from './paint';
@@ -171,7 +172,8 @@ const keepPrice = (response: Rows, reordered: boolean): void => {
 };
 
 /**
- * Put one response onto the page, unless a newer request has gone out while its cards were rendering.
+ * Put one response onto the page, unless a newer request has gone out while its cards were rendering or while a press
+ * held it: the cards it replaces are what a press may be on, and one replaced under the pointer loses its click.
  *
  * @param {object} response The rows response.
  * @param {boolean} append Whether to append the rows rather than replace them.
@@ -186,6 +188,10 @@ const applyResponse = async(response: Rows, append: boolean, ticket: number): Pr
         return;
     }
     const items = await Listing.renderCards(response.cards || []);
+    const press = pagePress().over();
+    if (press) {
+        await press;
+    }
     if (ticket !== seq) {
         return;
     }
@@ -826,6 +832,8 @@ export const init = (given: Shell, categoryid: number): boolean => {
         window.addEventListener('popstate', onPopState);
     }
     shell.written();
+    // Followed from the start, the posters' panel included: a press begun before an answer lands is known by then.
+    pagePress();
     Listing.mountAreas(areas, shell.areas.props, shell.areas.client);
     // The same function, so a second start never doubles the listener.
     areas?.removeEventListener(AREAS.ordered, onOrdered);

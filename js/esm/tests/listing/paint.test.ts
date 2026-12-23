@@ -225,6 +225,38 @@ describe('theme_dimensions/listing/paint', () => {
         expect(root.querySelector<HTMLElement>('[data-region="dim-filters-clear"]')?.hidden).toBe(true);
     });
 
+    it('keeps the node of each chip still in force from one answer to the next, never out of the page, with its new address', () => {
+        // Changes that must make it fail: a row drawn anew, or its nodes taken out and put back: the press on one is lost.
+        const root = page('<div data-region="dim-line-chips"><span data-region="dim-daterange-pill">'
+            + '<a class="dim-chip" data-param="period" href="/old">Until 9 May <i></i><span>Remove</span></a></span>'
+            + '<span data-region="dim-line-chiplist"><a class="dim-chip" data-param="cf_3" href="/old">Online <i></i>'
+            + '<span>Remove</span></a><a class="dim-chip" data-param="cf_4" href="/old">Night <i></i><span>Remove</span></a>'
+            + '</span></div>');
+        const chip = (param: string): HTMLAnchorElement =>
+            root.querySelector(`[data-param="${param}"]`) as HTMLAnchorElement;
+        const [period, online, night] = [chip('period'), chip('cf_3'), chip('cf_4')];
+        const moved = new Set<Node>();
+        const watch = new MutationObserver(() => undefined);
+        watch.observe(root, {childList: true, subtree: true});
+        paintChips(root, {hasfilters: true, chips: [
+            {param: 'chip', label: 'Under review', url: '/new'},
+            {param: 'cf_3', label: 'Online', url: '/new?a'},
+            {param: 'cf_4', label: 'Day', url: '/new?b'},
+            {param: 'period', label: 'Until 9 May', url: '/new?c'},
+        ]});
+        watch.takeRecords().forEach((record) => record.removedNodes.forEach((node) => moved.add(node)));
+
+        expect(chip('cf_3')).toBe(online);
+        expect(chip('period')).toBe(period);
+        expect(moved).toEqual(new Set([night]));
+        expect(online.getAttribute('href')).toContain('/new?a');
+        expect(period.getAttribute('href')).toContain('/new?c');
+        // Another value of the same filter is another chip.
+        expect(chip('cf_4')).not.toBe(night);
+        expect(Array.from(root.querySelectorAll<HTMLElement>('[data-region="dim-line-chiplist"] a')).map((link) => link.dataset.param))
+            .toEqual(['chip', 'cf_3', 'cf_4']);
+    });
+
     it('shows the count sentence only where it says where the results lie, the bar\'s count and "Show" with its number', () => {
         const root = page('<div data-region="dim-line"><span data-region="dim-line-total">16</span></div>'
             + '<button data-action="dim-filters-show" data-dim-template="Mostrar {n}">Mostrar 16</button>'
