@@ -286,4 +286,68 @@ final class plancards_source_test extends \basic_testcase {
 
         $this->assertSame($this->source(), (string) ($map['sourcesContent'][0] ?? ''));
     }
+
+    /**
+     * The plan whose row last took the focus, or a press, is remembered on the document, which core's re-render never
+     * replaces. The press counts: a browser that does not focus a link on a press fires no focus event for the menu.
+     *
+     * @return void
+     */
+    public function test_a_rows_focus_or_press_is_remembered(): void {
+        $source = $this->source();
+        $this->assertStringContainsString("document.addEventListener('focusin', hold);", $source);
+        $this->assertStringContainsString("document.addEventListener('click', hold, true);", $source);
+        $this->assertMatchesRegularExpression(
+            '~const hold = \(e\) => \{.*?if \(!current \|\| !node \|\| !current\.contains\(node\)\) \{\s*return;\s*\}\s*' .
+                'state\.held = \{id: node\.dataset\.id, place: actionable\(current\)\.indexOf\(node\)\};~s',
+            $source
+        );
+    }
+
+    /**
+     * The focus is given back only after core replaced the region, after the scope hid what it leaves out, and only
+     * while nothing holds it: an open dialogue, or a control the reader moved to, keeps it.
+     *
+     * @return void
+     */
+    public function test_the_focus_returns_only_after_a_replace_and_only_from_the_body(): void {
+        $source = $this->source();
+        $this->assertStringContainsString("const replaced = !root.hasAttribute('data-dim-layout');", $source);
+        $this->assertMatchesRegularExpression(
+            '~choose\(root, state\.scope, false\);.*?\n    if \(replaced\) \{\s*refocus\(root\);\s*\}\s*\};~s',
+            $source,
+            'The focus is not given back after a replace, or before the scope hid its plans.'
+        );
+        $this->assertSame(1, substr_count($source, 'refocus(root);'), 'One call only: the first paint moves no focus.');
+        $this->assertMatchesRegularExpression(
+            "~if \(id === '' \|\| \(document\.activeElement && document\.activeElement !== document\.body\)\) \{\s*return;~",
+            $source
+        );
+    }
+
+    /**
+     * The focus goes to the same plan's menu, or to the menu of the plan now in its place among those shown (the last
+     * one's past the end); with no menu left, to the scope's chosen cell or the first control above the list.
+     *
+     * @return void
+     */
+    public function test_the_focus_returns_to_the_same_plan_or_the_one_in_its_place(): void {
+        $source = $this->source();
+        $this->assertMatchesRegularExpression(
+            '~const actionable = \(root\) => \[\.\.\.root\.querySelectorAll\(SELECTORS\.NODE\)\]\s*' .
+                '\.filter\(\(node\) => !node\.hidden && node\.querySelector\(SELECTORS\.TRIGGER\)\);~',
+            $source,
+            'A plan the scope or a filter hides must not take the focus.'
+        );
+        $this->assertStringContainsString(
+            'drawn.find((item) => item.dataset.id === id) || drawn[Math.min(Math.max(place, 0), drawn.length - 1)]',
+            $source
+        );
+        $this->assertMatchesRegularExpression(
+            '~const target = node\s*\? node\.querySelector\(SELECTORS\.TRIGGER\)\s*: \[scope && !scope\.hidden \? ' .
+                'root\.querySelector\(.\$\{SELECTORS\.CELL\}\[aria-checked="true"\].\) : null,\s*' .
+                'root\.querySelector\(SELECTORS\.HEADLINK\)\]~',
+            $source
+        );
+    }
 }

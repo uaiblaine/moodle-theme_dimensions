@@ -557,8 +557,9 @@ body.path-report-competency [data-region="evidence-listing"] {
 
         /* Core's autocomplete wrapper is an inline-block with an end margin from 768 px up: here it takes the box's
            width and the input the wrapper's. Core's script also gives the input an inline min-width of its
-           placeholder's length in ch, which no rule of a sheet can undo: an input whose placeholder is longer than
-           the box (the activity filter's) still ends at the wrapper's edge, without its end border. */
+           placeholder's length in ch, which no rule of a sheet can undo: a placeholder longer than the box would
+           end at the wrapper's edge, without its end border, so the template gives the activity filter a short one
+           (templates/report_competency/user_course_navigation.mustache). */
         .dim-comp-nav__group .form-autocomplete-input {
             display: block;
             margin-inline-end: 0;

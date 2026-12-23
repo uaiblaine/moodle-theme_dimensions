@@ -2622,6 +2622,18 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   every paint reorders, each render stamps core's order first. The star module is loaded by the name the server
   writes (`plan_cards::STAR_MODULE`), and its event is heard once, on the document; its literal must equal the
   block's `EVENT` (`plancards_source_test`).
+- **The learning plans page gives the focus back after a row action.** Core's replace of the region drops the focus
+  onto the body, so `plancards.js` remembers on the document the plan whose row last took the focus or a press (a
+  press too: Safari does not focus a link on a press) and its place among the plans shown, and `refocus()`, called by
+  `init()` on a replace only and after the scope hid its plans, focuses that plan's menu, else the menu of the plan now
+  in its place, else the scope's chosen cell or the first control above the list. Only while the body holds the
+  focus: core's confirmation has closed by then (its answer waits for the service), and a dialogue still open keeps
+  it. A page in a window without the focus fires no `focusin`: test it by pressing, as the Behat scenario does.
+- **The breakdown report's activity filter takes the theme's placeholder (`competency_navactivity`), never core's
+  sentence.** Core's autocomplete writes an inline `min-width` of the placeholder's length in ch on its input
+  (`lib/templates/form_autocomplete_input.mustache`), which no sheet undoes without `!important`; core's 43
+  characters ran 100px past the box at 375px. The label keeps core's sentence, and
+  `competency_templates_test` caps the string at 24 characters in both languages.
 - **A plan's owner is sent from core's plan page and competency-in-plan page to local_dimensions' overview (phase 2b,
   `local\competency\ownerredirect`, from `after_config`).** Owner only: a logged-in account other than the guest
   whose id equals `competency_plan.userid` of the plan the script reads (`id` on `plan.php`, `planid` on

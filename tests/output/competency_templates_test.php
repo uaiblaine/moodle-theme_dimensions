@@ -955,4 +955,38 @@ final class competency_templates_test extends \advanced_testcase {
         $this->assertStringContainsString('data-region="dim-comp-ucc-rows"', $source);
         $this->assertStringContainsString('data-dim-plan="{{id}}"', $source);
     }
+
+    /**
+     * The activity filter's placeholder is the theme's short one, and its label stays core's sentence.
+     *
+     * Core's autocomplete gives its input an inline min-width of the placeholder's length in ch, which no stylesheet
+     * undoes: core's own sentence (43 characters) is wider than a phone, so the field ran past its box there. The cap
+     * is what a 320px screen holds.
+     *
+     * @return void
+     */
+    public function test_the_activity_filter_has_a_short_placeholder_and_cores_label(): void {
+        $source = self::without_comments(file_get_contents($this->theme_file('report_competency/user_course_navigation')));
+
+        $this->assertMatchesRegularExpression(
+            "~autocomplete\.enhance\('#module-nav-\{\{uniqid\}\}', false, false,\s*" .
+                '\{\{# quote \}\}\{\{# str \}\}competency_navactivity, theme_dimensions\{\{/ str \}\}\{\{/ quote \}\}\);~',
+            $source,
+            'The activity filter takes its placeholder from somewhere else.'
+        );
+        $this->assertStringContainsString(
+            '<label for="module-nav-{{uniqid}}" class="accesshide">{{#str}}filterbyactivity, tool_lp{{/str}}</label>',
+            $source,
+            'The field is no longer named by core\'s sentence.'
+        );
+
+        foreach (['en', 'pt_br'] as $lang) {
+            $string = [];
+            include(dirname(__DIR__, 2) . '/lang/' . $lang . '/theme_dimensions.php');
+            $this->assertArrayHasKey('competency_navactivity', $string, $lang);
+            $length = \core_text::strlen($string['competency_navactivity']);
+            $this->assertGreaterThan(0, $length, $lang);
+            $this->assertLessThanOrEqual(24, $length, "The {$lang} placeholder is too long for a phone.");
+        }
+    }
 }

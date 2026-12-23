@@ -34,6 +34,9 @@
  * - Favourites and tags: read from the first paint's attributes, kept in state.meta through core's re-renders and
  *   refreshed from every answer. The star itself is block_dimensions' module, loaded by the name the server writes;
  *   its change event updates state.meta. The theme writes no favourite.
+ * - The focus: core's replace drops the focus a row held onto the body, so the row that last held it (or took a
+ *   press) is remembered and each re-arm gives the focus back to that plan's menu, or to its neighbour's when the
+ *   plan left the list.
  *
  * @module     theme_dimensions/plancards
  * @copyright  2026 Anderson Blaine
@@ -104,6 +107,7 @@ const SELECTORS = {
     GRID: '.dim-comp-plans-grid',
     NOMATCH: '[data-region="dim-comp-nomatch"]',
     TRIGGER: '.dim-comp-plan-menu-trigger',
+    HEADLINK: '.dim-comp-plans-head a[href], .dim-comp-plans-head button:not([disabled])',
     TRIGGERNAME: '.visually-hidden',
     PLANSTAR: '.dims-fav-btn[data-fav-type="plan"]',
 };
@@ -129,6 +133,7 @@ const state = {
     sort: SORTS[0],
     layer: '',
     docwired: false,
+    held: {id: '', place: -1},
 };
 
 /**
@@ -1062,6 +1067,57 @@ const wireTools = (root) => {
 };
 
 /**
+ * The plans shown that offer a menu, in the order drawn.
+ *
+ * @param {HTMLElement} root The region.
+ * @returns {HTMLElement[]}
+ */
+const actionable = (root) => [...root.querySelectorAll(SELECTORS.NODE)]
+    .filter((node) => !node.hidden && node.querySelector(SELECTORS.TRIGGER));
+
+/**
+ * Remember the plan whose row took the focus or a press, and its place among the plans shown: what {@see refocus}
+ * goes back to. The press counts because a browser that does not focus a link on a press (Safari) fires no focus
+ * event for the menu it opens.
+ *
+ * @param {Event} e A focus arriving, or a press, somewhere in the document.
+ */
+const hold = (e) => {
+    const current = region();
+    const node = e.target instanceof Element ? e.target.closest(SELECTORS.NODE) : null;
+    if (!current || !node || !current.contains(node)) {
+        return;
+    }
+    state.held = {id: node.dataset.id, place: actionable(current).indexOf(node)};
+};
+
+/**
+ * Give the focus back after core replaced the region: to the menu of the plan whose row held it, or, that plan gone
+ * from what is shown (deleted, or moved out of the scope by its new status), to the menu of the plan now in its
+ * place, the last one's when it was the last. With no menu left, to the scope's chosen cell, else to the first
+ * control above the list. Only while nothing holds the focus: a dialogue still open, or a control the reader moved
+ * to meanwhile, keeps it.
+ *
+ * @param {HTMLElement} root The region.
+ */
+const refocus = (root) => {
+    const {id, place} = state.held;
+    if (id === '' || (document.activeElement && document.activeElement !== document.body)) {
+        return;
+    }
+    const drawn = actionable(root);
+    const node = drawn.find((item) => item.dataset.id === id) || drawn[Math.min(Math.max(place, 0), drawn.length - 1)];
+    const scope = root.querySelector(SELECTORS.SCOPE);
+    const target = node
+        ? node.querySelector(SELECTORS.TRIGGER)
+        : [scope && !scope.hidden ? root.querySelector(`${SELECTORS.CELL}[aria-checked="true"]`) : null,
+            root.querySelector(SELECTORS.HEADLINK)].find((element) => element && !element.hidden);
+    if (target) {
+        target.focus();
+    }
+};
+
+/**
  * The document's listeners, wired once for the page view: core replaces the region, never the document.
  *
  * - block_dimensions' star changed a plan: its meta follows, the star is kept as it now is for the cards written after
@@ -1102,6 +1158,8 @@ const wireDocument = () => {
             closeLayer(current, false);
         }
     });
+    document.addEventListener('focusin', hold);
+    document.addEventListener('click', hold, true);
 };
 
 /**
@@ -1127,6 +1185,7 @@ export const init = () => {
     if (!root) {
         return;
     }
+    const replaced = !root.hasAttribute('data-dim-layout');
     if (root.hasAttribute('data-dim-layout')) {
         remember(root);
     } else {
@@ -1142,15 +1201,18 @@ export const init = () => {
         node.dataset.dimRank = String(index);
     });
     const bar = root.querySelector(SELECTORS.BAR);
-    if (!bar || nodes.length === 0) {
-        return;
+    if (bar && nodes.length > 0) {
+        state.layer = '';
+        wireDocument();
+        armScope(root, nodes);
+        wireTools(root);
+        armTools(root);
+        armSearch(root);
+        choose(root, state.scope, false);
+        bar.hidden = false;
     }
-    state.layer = '';
-    wireDocument();
-    armScope(root, nodes);
-    wireTools(root);
-    armTools(root);
-    armSearch(root);
-    choose(root, state.scope, false);
-    bar.hidden = false;
+    // After the scope hid what it leaves out: the focus goes only to a plan that is shown.
+    if (replaced) {
+        refocus(root);
+    }
 };
