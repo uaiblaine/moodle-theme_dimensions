@@ -51,8 +51,8 @@ defined('MOODLE_INTERNAL') || die();
  */
 class theme_dimensions_coverage extends \core\test\phpunit\coverage_info {
     /**
-     * The page scripts, the settings page and the database scripts. lib.php and locallib.php are
-     * already in core's default list and are deliberately not repeated here.
+     * The page scripts, the settings page and the database scripts. lib.php is already in core's
+     * default list and is deliberately not repeated here.
      *
      * @var array Paths relative to the theme root.
      */
