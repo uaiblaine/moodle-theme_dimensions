@@ -17,8 +17,7 @@
  * The evidence page's feed (amd/src/competencyevidence.js) under a failed read and a second choice made while the first
  * loads: the module's own source, compiled here, against the page's own template with the strings left out.
  *
- * An AMD module is outside core's Jest transform, so the source is compiled by hand and its four core modules are
- * stand-ins; every request is settled by the test.
+ * The source is compiled by ../amdmodule and its four core modules are stand-ins; every request is settled by the test.
  *
  * @module     theme_dimensions/tests/competencyevidence/feed
  * @copyright  2026 Anderson Blaine
@@ -27,7 +26,7 @@
 
 import {readFileSync} from 'fs';
 import {join} from 'path';
-import {ModuleKind, ScriptTarget, transpileModule} from 'typescript';
+import {load} from '../amdmodule';
 
 const THEME = join(__dirname, '../../../..');
 
@@ -78,12 +77,7 @@ const start = (): void => {
             getStrings: async(keys: {key: string}[]) => keys.map(({key}) => key),
         },
     };
-    const {outputText} = transpileModule(readFileSync(join(THEME, 'amd/src/competencyevidence.js'), 'utf8'),
-        {compilerOptions: {module: ModuleKind.CommonJS, target: ScriptTarget.ES2022, esModuleInterop: true}});
-    const exported: {init?: () => void} = {};
-    // eslint-disable-next-line no-new-func
-    new Function('require', 'exports', outputText)((name: string) => core[name], exported);
-    exported.init?.();
+    load('competencyevidence', core).init?.();
 };
 
 /**

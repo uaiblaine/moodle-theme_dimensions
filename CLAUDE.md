@@ -1837,7 +1837,7 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   answers after a timer even for a loaded module; gate `js_store_rows_pending`), `listing:search` through the
   debounce, `listing:reveal` until the entering rows are shown, `listing:line` and `listing:areas` until a component
   says mounted (or failed), `daterange:mount`, `areas:request`, `areas:crossfade`, `areas:scroll`,
-  `filterline:preview`, `covervideo:load`, `categorycoursemodal:open`. A new repaint, debounce or animation takes its
+  `filterline:preview`, `filterline:fold` (a fold waiting for its click), `covervideo:load`, `categorycoursemodal:open`. A new repaint, debounce or animation takes its
   own token and releases it in a `finally` [R4b2].
 - **Every event name is spelled once, in `listing/events.ts`**: `LISTING` (`dim-vitrine:view`, `:pending`,
   `:criteria`, `:failed`, `dim-panel:autoopened`), `LINE`, `LINE_DRAWN`, `CALENDAR`, `AREAS`, and the hooks as
@@ -2692,6 +2692,11 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   alone, holding back no other kind; a number that is not known is a dash or nothing, never 0. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
   the line that says so (class report, `data-report.md`). Jest: `js/esm/tests/classreport`,
   `js/esm/tests/competencyevidence` (the AMD source compiled in the test).
+- **An empty search folds with the click that leaves it, never under it** (`filterline/press.ts`, for the filter line and
+  the class report's bar; `amd/src/local/press.js`, its copy for the plans and evidence pages' AMD scripts). The buttons
+  beside the field move with the fold, and a repaint replaces the chips, so at the press either lost the click. Change the
+  two together (`press_source_test`); a new bar whose search folds on blur hands its fold to one of them. Jest:
+  `js/esm/tests/press` (its AMD sources compiled by `js/esm/tests/amdmodule.ts`).
 - **The hooks, by reader.** `tool_lp/planactions`: the root `data-region="plans"` (replaced whole, so it is the
   template's root), exactly ONE `data-region="plan-node"` ancestor of each action with `data-id`/`data-userid`
   (`_findPlanData`), the menu `ul.planactions > li > a + ul > li > a[data-action]` that `tool_lp/menubar` enhances.

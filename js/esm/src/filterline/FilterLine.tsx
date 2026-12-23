@@ -64,7 +64,9 @@
  * component). A press, or the slash key, opens the field: in place where the fold leaves room for it beside the
  * controls, over the line where it does not. It stays open while it holds the focus, and in place while it holds
  * a text; Escape, or the focus leaving it empty, folds it back to its button, and the eraser empties it and keeps
- * it open. Escape also puts the line's tooltips off until the pointer or the focus comes to another control.
+ * it open. A press that leaves it folds it as its click arrives, never before ({@see ./press}): the fold moves the
+ * controls beside the field and shows the text's chip over the cards. Escape also puts the line's tooltips off
+ * until the pointer or the focus comes to another control.
  *
  * The step is measured once per content on the line's own width with every scope cell drawn
  * ({@see ./measure stepWidths()}), and taken again from a width alone on every ResizeObserver entry. The
@@ -87,6 +89,7 @@ import type {PreviewModule} from './lazy';
 import {contentWidth, fades, itemOf, place, placeList, reveal, shown, stepWidths} from './measure';
 import {SELECTORS, TIP, answered, read, stated} from './model';
 import type {Answer, Line, Told} from './model';
+import {followPress} from './press';
 import {MIN_TERM, offers, remember, suggest} from './suggest';
 import type {Offer, Rest} from './suggest';
 import {CLASSES as STEP_CLASSES, TWO_LINES, choose, morphs, paint, same, settled} from './steps';
@@ -293,6 +296,7 @@ const FilterLine = ({form}: FilterLineProps) => {
     // What the open listbox was last placed for; empty while it is closed.
     const placed = useRef<string>('');
     const drawn = useRef<boolean>(false);
+    const [press] = useState(() => followPress('theme_dimensions/filterline:fold'));
     // What the native listeners call: this render's functions, which read the live state above.
     const api = useRef<Handlers>({});
 
@@ -498,6 +502,8 @@ const FilterLine = ({form}: FilterLineProps) => {
      * @returns {void}
      */
     const openSearch = (from: HTMLElement | null): void => {
+        // A fold that still waits for an earlier press would close it again.
+        press.forget();
         if (!st.searching) {
             st.from = from || opener.current;
             setSearching(true);
@@ -530,6 +536,14 @@ const FilterLine = ({form}: FilterLineProps) => {
             quietly([from, field.current, opener.current].find((control) => shown(control)) || null);
         }
     };
+
+    /**
+     * Fold the search because the reader left it: at once, or under a press with its click, which would otherwise
+     * land on whatever the fold moved under the pointer.
+     *
+     * @returns {void}
+     */
+    const foldSearch = (): void => press.afterPress(() => closeSearch(false));
 
     /**
      * Put the line's tooltips off on Escape, whatever else the key does (WCAG 1.4.13: a tooltip shown by hover is
@@ -884,7 +898,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             return;
         }
         if (!keepsOpen()) {
-            closeSearch(false);
+            foldSearch();
         }
     };
 
@@ -948,8 +962,8 @@ const FilterLine = ({form}: FilterLineProps) => {
     };
 
     /**
-     * A press anywhere: outside the line it closes the search, and outside an open layer of the capsule (Filters, the
-     * date layer, Organise) and its button it closes that layer, at every step.
+     * A press anywhere: outside the line it closes the search, once it has ended, and outside an open layer of the
+     * capsule (Filters, the date layer, Organise) and its button it closes that layer, at every step.
      *
      * @param {PointerEvent} event The press.
      * @returns {void}
@@ -962,7 +976,7 @@ const FilterLine = ({form}: FilterLineProps) => {
         if ((st.open || st.searching) && !line.contains(target)) {
             closeList();
             if (!keepsOpen()) {
-                closeSearch(false);
+                foldSearch();
             }
         }
         // One rule for the three layers: a press outside an open one closes it. Its own summary is inside the
@@ -1122,6 +1136,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             [document, 'pointerdown', to('onDocumentPress'), false],
             [document, 'keydown', to('onDocumentKey'), false],
         ];
+        press.listeners.forEach(([type, listener]) => listeners.push([document, type, listener, true]));
         const rows = [scope.current, toolbar.querySelector<HTMLElement>(HOOKS.chips)].filter(
             (row): row is HTMLElement => row !== null
         );
@@ -1179,6 +1194,7 @@ const FilterLine = ({form}: FilterLineProps) => {
         return () => {
             observer?.disconnect();
             unveil();
+            press.stop();
             listeners.forEach(([target, type, listener, options]) => target.removeEventListener(type, listener, options));
             line.removeAttribute(DRAWN);
             line.classList.remove(STEP_CLASSES.open, STEP_CLASSES.searching, TIPSOFF);

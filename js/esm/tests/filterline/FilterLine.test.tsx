@@ -875,6 +875,166 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(page.line.classList.contains('dim-line--open')).toBe(false);
     });
 
+    /**
+     * What a browser does as a mouse button goes down on a control, or as a finger's tap is taken for one: the
+     * press, and the focus moved.
+     *
+     * @param {HTMLElement} element The control.
+     * @returns {Promise}
+     */
+    const mousedown = async(element: HTMLElement): Promise<void> => {
+        await act(async() => {
+            fireEvent.mouseDown(element);
+            element.focus();
+        });
+    };
+
+    /**
+     * Open the search of a line of a width, over it or in place, a card's link under it.
+     *
+     * @param {number} width The line's width: 1000 has room for the open field, 800 has none.
+     * @param {string} text What is typed into the field.
+     * @returns {Promise} The page, the link, and whether the search is open.
+     */
+    const searching = async(width: number, text: string) => {
+        (Measure.stepWidths as jest.Mock).mockReturnValueOnce([900, 700, 300]);
+        const page = await mount([], empty);
+        await resize(width);
+        const link = document.createElement('a');
+        link.href = '#course';
+        document.body.append(link);
+        const isopen = (): boolean => page.line.matches('.dim-line--open, .dim-line--searching');
+        fireEvent.click(page.line.querySelector('[data-action="dim-search-open"]') as HTMLButtonElement);
+        if (text !== '') {
+            fireEvent.change(page.field, {target: {value: text}});
+        }
+        expect(isopen()).toBe(true);
+        expect(document.activeElement).toBe(page.field);
+        return {page, link, isopen};
+    };
+
+    it('keeps an open search under a mouse press until its click, which finds the line folded', async() => {
+        // Changes that must make it fail: a fold at the press (the document's listener, the blur) or at the release.
+        const {link, isopen} = await searching(800, 'fire');
+        const seen: boolean[] = [];
+        link.addEventListener('click', () => seen.push(isopen()));
+
+        fireEvent.pointerDown(link);
+        await mousedown(link);
+        expect(isopen()).toBe(true);
+        fireEvent.pointerUp(link);
+        fireEvent.mouseUp(link);
+        expect(isopen()).toBe(true);
+        fireEvent.click(link);
+        expect(seen).toEqual([false]);
+    });
+
+    it('lets a press on a control of the line land before the empty field folds in place', async() => {
+        const {page, isopen} = await searching(1000, '');
+        const summary = page.line.querySelector('[data-region="dim-organise"] > summary') as HTMLElement;
+        const seen: boolean[] = [];
+        summary.addEventListener('click', () => seen.push(isopen()));
+
+        fireEvent.pointerDown(summary);
+        await mousedown(summary);
+        expect(isopen()).toBe(true);
+        fireEvent.pointerUp(summary);
+        fireEvent.click(summary);
+        expect(seen).toEqual([false]);
+    });
+
+    it('leaves the chips under the line the same nodes while a fold waits and as it runs', async() => {
+        const {isopen} = await searching(800, 'fire');
+        const chip = document.querySelector('[data-region="dim-line-chiplist"] .dim-chip') as HTMLElement;
+        const seen: boolean[] = [];
+        chip.addEventListener('click', (event) => {
+            event.preventDefault();
+            seen.push(isopen());
+        });
+
+        fireEvent.pointerDown(chip);
+        await mousedown(chip);
+        expect(isopen()).toBe(true);
+        fireEvent.pointerUp(chip);
+        fireEvent.click(chip);
+        await act(async() => undefined);
+        expect(seen).toEqual([false]);
+        expect(document.querySelector('[data-region="dim-line-chiplist"] .dim-chip')).toBe(chip);
+    });
+
+    it('keeps it under a tap, whose focus moves after the finger has left', async() => {
+        const {link, isopen} = await searching(800, 'fire');
+        jest.useFakeTimers();
+        try {
+            fireEvent.pointerDown(link);
+            fireEvent.pointerUp(link);
+            jest.advanceTimersByTime(350);
+            await mousedown(link);
+            expect(isopen()).toBe(true);
+            fireEvent.click(link);
+            expect(isopen()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('folds after a press that ends in no click', async() => {
+        const {isopen} = await searching(800, 'fire');
+        jest.useFakeTimers();
+        try {
+            fireEvent.pointerDown(document.body);
+            fireEvent.pointerUp(document.body);
+            act(() => {
+                jest.advanceTimersByTime(399);
+            });
+            expect(isopen()).toBe(true);
+            act(() => {
+                jest.advanceTimersByTime(1);
+            });
+            expect(isopen()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it.each(['pointerCancel', 'contextMenu'] as const)('folds on %s, after which no click comes', async(event) => {
+        const {isopen} = await searching(800, 'fire');
+        fireEvent.pointerDown(document.body);
+        expect(isopen()).toBe(true);
+        fireEvent[event](document.body);
+        expect(isopen()).toBe(false);
+    });
+
+    it('folds at once when Tab leaves the field, a press on the field just before it included', async() => {
+        const {page, link, isopen} = await searching(800, 'fire');
+        fireEvent.pointerDown(page.field);
+        fireEvent.pointerUp(page.field);
+        fireEvent.keyDown(page.field, {key: 'Tab'});
+        await act(async() => link.focus());
+        expect(isopen()).toBe(false);
+    });
+
+    it('forgets a fold that waits when the search is asked for again', async() => {
+        const {page, link, isopen} = await searching(800, 'fire');
+        jest.useFakeTimers();
+        // The slash key asks for a line that is on screen.
+        const box = jest.spyOn(page.line, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 40));
+        try {
+            fireEvent.pointerDown(link);
+            await mousedown(link);
+            fireEvent.pointerUp(link);
+            fireEvent.keyDown(document.body, {key: '/'});
+            expect(document.activeElement).toBe(page.field);
+            act(() => {
+                jest.advanceTimersByTime(400);
+            });
+            expect(isopen()).toBe(true);
+        } finally {
+            box.mockRestore();
+            jest.useRealTimers();
+        }
+    });
+
     it('folds a search that holds a text where it would cover the line, and opens it in place again with room', async() => {
         (Measure.stepWidths as jest.Mock).mockReturnValueOnce([900, 700, 300]);
         const page = await mount();

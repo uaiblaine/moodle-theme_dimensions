@@ -559,7 +559,7 @@ final class filterline_component_source_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression(
             '~const onLineBlur = \(event: FocusEvent\): void => \{.*?closeList\(\);\s*'
                 . 'if \(next && line\.contains\(next\) && next\.closest\(HOOKS\.searchpart\)\) \{\s*return;\s*\}\s*'
-                . 'if \(!keepsOpen\(\)\) \{\s*closeSearch\(false\);\s*\}\s*\};~s',
+                . 'if \(!keepsOpen\(\)\) \{\s*foldSearch\(\);\s*\}\s*\};~s',
             $component,
             'The focus leaving the search folds it, unless it went to the eraser or the close button, or a text holds it.'
         );
@@ -611,6 +611,58 @@ final class filterline_component_source_test extends \advanced_testcase {
             'A group the answer hid is offered by no suggestion, with or without the counts kept from before a term.'
         );
         $this->assertStringContainsString("export const TIP = 'data-dim-tip';", $this->read('js/esm/src/filterline/model.ts'));
+    }
+
+    /**
+     * A press never moves the page under the pointer: the search it makes the reader leave folds as the click arrives.
+     *
+     * The fold slides the controls beside the field and, over the line, shows the text's chip above the cards, so
+     * between the press and the release it put another element under the pointer and the click reached neither. Both
+     * ways a press leaves the search (the document's listener and the focus leaving) go through foldSearch(), which
+     * waits; Escape and the close button call closeSearch() themselves. The behaviour is Jest's
+     * (FilterLine.test.tsx); this holds the source on every leg.
+     *
+     * Changes that must make it fail: a way of leaving that folds at once; a press that ends with the release (a tap
+     * is aimed after it) or never ends (a drag, a scroll, a context menu); the Tab key waiting for a pointer; a fold
+     * that outlives the search being asked for again.
+     */
+    public function test_a_press_that_leaves_the_search_folds_it_with_its_click(): void {
+        $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
+        $this->assertStringContainsString(
+            'const foldSearch = (): void => press.afterPress(() => closeSearch(false));',
+            $component
+        );
+        $this->assertSame(1, substr_count($component, 'closeSearch(false)'), 'Only foldSearch() folds without the focus.');
+        foreach (['onLineBlur', 'onDocumentPress'] as $leaving) {
+            $body = $this->body_of($component, $leaving);
+            $this->assertStringContainsString('foldSearch();', $body, $leaving);
+            $this->assertStringNotContainsString('closeSearch(', $body, $leaving);
+            $this->assertStringNotContainsString('setSearching(', $body, $leaving);
+        }
+        $this->assertMatchesRegularExpression(
+            '~const openSearch = \(from: HTMLElement \| null\): void => \{\s*(?://[^\n]*\s*)*press\.forget\(\);~',
+            $component,
+            'A fold that waits is dropped when the search opens.'
+        );
+        $this->assertStringContainsString(
+            'press.listeners.forEach(([type, listener]) => listeners.push([document, type, listener, true]));',
+            $component
+        );
+        $this->assertStringContainsString('press.stop();', $component);
+
+        $press = $this->read('js/esm/src/filterline/press.ts');
+        $this->assertMatchesRegularExpression('~if \(!pressed\) \{\s*change\(\);\s*return;\s*\}~', $press);
+        $this->assertMatchesRegularExpression('~\nconst CLICK_WAIT = [4-9]\d\d;~', $press, 'Shorter than a double tap.');
+        $this->assertMatchesRegularExpression(
+            "~\['pointerup', \(\) => \{\s*window\.clearTimeout\(timer\);\s*"
+                . "timer = window\.setTimeout\(end, CLICK_WAIT\);\s*\}\],~",
+            $press,
+            'The release waits for its click.'
+        );
+        foreach (['click', 'contextmenu', 'pointercancel'] as $event) {
+            $this->assertStringContainsString("['{$event}', end],", $press);
+        }
+        $this->assertMatchesRegularExpression("~\.key === 'Tab'\) \{\s*end\(\);~", $press, 'Tab folds at once.');
     }
 
     /**

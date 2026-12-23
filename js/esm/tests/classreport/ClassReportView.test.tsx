@@ -323,6 +323,73 @@ describe('the class report view', () => {
         expect(shell.querySelector('[data-region="dim-comp-rview-total"]')?.textContent).toBe('2 learners');
     });
 
+    /**
+     * Whether the bar's search is open.
+     *
+     * @param {HTMLElement} shell The shell.
+     * @returns {boolean}
+     */
+    const isopen = (shell: HTMLElement): boolean => shell.querySelector('.dim-comp-rview-search') !== null;
+
+    /**
+     * Open the empty search, then press a control and let go, its click still to come.
+     *
+     * @param {HTMLElement} shell The shell.
+     * @param {HTMLElement} control The control.
+     * @returns {void}
+     */
+    const leaveFor = (shell: HTMLElement, control: HTMLElement): void => {
+        fireEvent.click(shell.querySelector('button[aria-label="search"]') as HTMLElement);
+        expect(document.activeElement).toBe(shell.querySelector('input[type="search"]'));
+        fireEvent.pointerDown(control);
+        fireEvent.mouseDown(control);
+        act(() => control.focus());
+        fireEvent.pointerUp(control);
+    };
+
+    it('keeps the bar under a press that leaves an empty search until its click, which opens the layer', async() => {
+        // Changes that must make it fail: the blur folding the field at once; the bar following no press.
+        const shell = await mount(rowsAnswer(['Ana']), summaryAnswer());
+        const columns = shell.querySelector('button[aria-label="columns"]') as HTMLElement;
+        leaveFor(shell, columns);
+        expect(isopen(shell)).toBe(true);
+        fireEvent.click(columns);
+        expect(isopen(shell)).toBe(false);
+        expect(columns.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('releases the filter of a chip pressed while the fold waits', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {filters: [chosen(FILTER, '1')]}), summaryAnswer());
+        const chip = shell.querySelector('[aria-label^="Remove filter"]') as HTMLElement;
+        leaveFor(shell, chip);
+        expect(isopen(shell)).toBe(true);
+        expect(shell.querySelector('[aria-label^="Remove filter"]')).toBe(chip);
+        fireEvent.click(chip);
+        expect(isopen(shell)).toBe(false);
+        expect(chips(shell)).toBe(0);
+        expect(to(FILTERS)).toHaveLength(1);
+    });
+
+    it('keeps the search open when the reader is back in it before the fold runs, and folds it at once on Tab', async() => {
+        const shell = await mount(rowsAnswer(['Ana']), summaryAnswer());
+        const columns = shell.querySelector('button[aria-label="columns"]') as HTMLElement;
+        const field = (): HTMLElement => shell.querySelector('input[type="search"]') as HTMLElement;
+        jest.useFakeTimers();
+        try {
+            leaveFor(shell, columns);
+            act(() => field().focus());
+            act(() => {
+                jest.advanceTimersByTime(400);
+            });
+            expect(isopen(shell)).toBe(true);
+        } finally {
+            jest.useRealTimers();
+        }
+        fireEvent.keyDown(field(), {key: 'Tab'});
+        act(() => columns.focus());
+        expect(isopen(shell)).toBe(false);
+    });
+
     it('paints only the newest answer of the rows', async() => {
         const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer());
         const sort = shell.querySelector('thead th[data-column="learner"] button') as HTMLButtonElement;

@@ -43,6 +43,7 @@
 import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import {getString} from 'core/str';
+import {afterPress, follow} from 'theme_dimensions/local/press';
 
 /** The web service that answers the cards after a re-render. */
 const CARDS = 'theme_dimensions_get_plan_cards';
@@ -633,11 +634,13 @@ const armSearch = (root) => {
             setSearchOpen(root, false, true);
         }
     });
-    input.addEventListener('blur', () => {
+    follow();
+    // Left empty, it folds: under a press with its click, since the controls beside the field move with it.
+    input.addEventListener('blur', () => afterPress(() => {
         if (input.value === '' && !root.querySelector(SELECTORS.FIELD).contains(document.activeElement)) {
             setSearchOpen(root, false, false);
         }
-    });
+    }));
     eraser.addEventListener('click', () => {
         input.value = '';
         state.text = '';

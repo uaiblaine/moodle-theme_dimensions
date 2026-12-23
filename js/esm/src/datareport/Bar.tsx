@@ -25,7 +25,8 @@
  * line.
  *
  * The open search: Escape closes it whatever it holds, the text staying in force, and gives the focus
- * back to its button; leaving it empty closes it too; the eraser clears the text and keeps it open. The
+ * back to its button; leaving it empty closes it too, under a press only as the click arrives
+ * ({@see ../filterline/press}): the capsule beside it moves; the eraser clears the text and keeps it open. The
  * text in force shows as a chip only while the field is closed, so it is never said twice.
  *
  * What differs between views arrives as props: the facets and their values with the callback that writes a
@@ -50,6 +51,7 @@
 
 import {useEffect, useId, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactElement, ReactNode} from 'react';
+import {followPress} from '../filterline/press';
 import {FilterPanel} from './FilterPanel';
 import {Icon} from './icons';
 import {menuKeys} from './menus';
@@ -192,6 +194,17 @@ export const Bar = (props: BarProps): ReactElement => {
     const [layer, setLayer] = useState<Layer>(null);
     const [searchopen, setSearchopen] = useState(props.search !== '');
     const triggers = useRef<Record<string, HTMLButtonElement | null>>({});
+    const [press] = useState(() => followPress('theme_dimensions/datareport:fold'));
+
+    // Captured, so a handler that stops the event hides no press.
+    useEffect(() => {
+        press.listeners.forEach(([type, listener]) => document.addEventListener(type, listener, true));
+
+        return () => {
+            press.listeners.forEach(([type, listener]) => document.removeEventListener(type, listener, true));
+            press.stop();
+        };
+    }, [press]);
 
     // A press outside the bar closes the open layer.
     useEffect(() => {
@@ -510,9 +523,11 @@ export const Bar = (props: BarProps): ReactElement => {
                                         closeSearch(true);
                                     }
                                 }}
+                                // A fold that still waits for an earlier press would close it again.
+                                onFocus={press.forget}
                                 onBlur={() => {
                                     if (props.search === '') {
-                                        closeSearch(false);
+                                        press.afterPress(() => closeSearch(false));
                                     }
                                 }}
                             />

@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The first click after a search is no longer lost** (2026100720; tier 2; no table change). On the category showcase,
+  pressing a control of the filter line with the search open and empty (the star, Filters, the dates, Organise, View), or
+  a card with a text typed on a line too narrow to hold the open field, folded the search at once. The controls slid away,
+  or the text's chip pushed the cards down, before the button was released, and the click reached nothing. The search now
+  folds as the click arrives, for a mouse and for a finger; leaving it with Tab still folds it at once. The class report,
+  the learning plans page and the evidence of prior learning page had the same fault with their search open and empty, a
+  chip pressed to release its filter included, and follow the same rule.
 - **Family audit: fewer reads, two confined answers, and filters that keep the newest choice** (2026100719; tier 3; no
   table change; two cache definitions gain a time to live):
   - Security: the class figures on a course's competencies page went to a teacher whose enrolment had lapsed, where the
