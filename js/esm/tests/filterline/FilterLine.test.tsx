@@ -219,7 +219,8 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(page.line.querySelector('[data-region="dim-organise-group"][data-name="sort"]')).toBe(menu);
         expect(page.line.querySelector('[data-region="dim-line-manage"] .action-menu')).toBe(manage);
         const field = page.line.querySelector('input[type="search"]') as HTMLInputElement;
-        expect(field.getAttribute('role')).toBe('combobox');
+        // Two tokens: a combobox to assistive technology, and none of theme_boost/aria's exact selectors.
+        expect(field.getAttribute('role')).toBe('combobox searchbox');
         expect(field.getAttribute('aria-controls')).toBe('dim-vitrine-suggest-7');
         expect(listbox(page.line).getAttribute('role')).toBe('listbox');
     });
@@ -268,6 +269,36 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(star.querySelector('.fa-star')?.classList.contains('fa-solid')).toBe(true);
         expect(star.querySelector('[data-region="dim-fav-count"]')?.textContent).toBe('4');
         expect((page.line.querySelector('[data-region="dim-filtercount"]') as HTMLElement).hidden).toBe(true);
+    });
+
+    it('takes a press on a cell of the scope beside the panel\'s own radios of the same name', async() => {
+        // Changes that must make it fail: the scope\'s radios drawn by React, which refuses a group it does not own whole.
+        const page = await mount();
+        const errors: string[] = [];
+        const heard = (event: ErrorEvent): void => {
+            event.preventDefault();
+            errors.push(event.message);
+        };
+        window.addEventListener('error', heard);
+        const cell = page.line.querySelector('#dim-chip-7-enrolled') as HTMLInputElement;
+        const more = page.line.querySelector('[data-region="dim-filters-panel"] input[name="chip"]') as HTMLInputElement;
+        try {
+            expect(more.checked).toBe(true);
+            await act(async() => cell.click());
+            expect(errors).toEqual([]);
+            expect(cell.checked).toBe(true);
+            expect(more.checked).toBe(false);
+            expect(new FormData(page.form).getAll('chip')).toEqual(['enrolled']);
+
+            // And back: the scope\'s cell lets go of a choice made in the panel, through the draws that follow.
+            await act(async() => more.click());
+            await tell(page.line, EVENTS.state, {query: ''});
+            expect(errors).toEqual([]);
+            expect(cell.checked).toBe(false);
+            expect(new FormData(page.form).getAll('chip')).toEqual(['pending']);
+        } finally {
+            window.removeEventListener('error', heard);
+        }
     });
 
     it('draws the listing\'s state: the term, the scope\'s choice, the star, the view', async() => {
@@ -941,6 +972,17 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         fireEvent.pointerUp(summary);
         fireEvent.click(summary);
         expect(seen).toEqual([false]);
+    });
+
+    it('chooses nothing on Enter with no suggestion highlighted, and the highlighted one otherwise', async() => {
+        const {page} = await searching(800, '');
+        expect(options(page.line).length).toBeGreaterThan(0);
+        fireEvent.keyDown(page.field, {key: 'Enter'});
+        expect(page.dropped).not.toHaveBeenCalled();
+        expect(listbox(page.line).hidden).toBe(false);
+        fireEvent.keyDown(page.field, {key: 'ArrowDown'});
+        fireEvent.keyDown(page.field, {key: 'Enter'});
+        expect(page.dropped).toHaveBeenCalledTimes(1);
     });
 
     it('leaves the chips under the line the same nodes while a fold waits and as it runs', async() => {

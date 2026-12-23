@@ -666,6 +666,42 @@ final class filterline_component_source_test extends \advanced_testcase {
     }
 
     /**
+     * The scope's radios are the server's own, never React's: "More statuses" holds radios of the same name in the same form,
+     * and React raises an error on a press in a radio group it does not own whole.
+     *
+     * Changes that must make it fail: a radio drawn by React in the line; the cells not adopted, or not given back on unmount;
+     * the model no longer written to them; a radio of the panel's given another name, which would post another form.
+     */
+    public function test_the_scopes_radios_are_the_servers(): void {
+        $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
+        $this->assertDoesNotMatchRegularExpression('~^\s*type="radio"~m', $component, 'React draws no radio of the group.');
+        $this->assertStringContainsString('adopt(setup.track, track.current);', $component);
+        $this->assertStringContainsString('adopt(track.current, setup.track);', $component, 'Given back on unmount.');
+        $this->assertStringContainsString('paintCells(track.current, ', $component);
+        $cells = $this->read('js/esm/src/filterline/cells.ts');
+        $this->assertStringContainsString('input.checked = cell.checked;', $cells);
+        $this->assertStringContainsString('input.hidden = cell.absent;', $cells);
+        $this->assertStringContainsString('label.hidden = cell.absent;', $cells);
+        $this->assertStringNotContainsString('replaceChildren', $cells, 'A pressed radio is never taken out of the page.');
+        $toolbar = $this->read('templates/category_toolbar.mustache');
+        $this->assertGreaterThan(1, substr_count($toolbar, 'type="radio" name="{{name}}"'), 'Both groups post the group\'s name.');
+    }
+
+    /**
+     * The field drives its own suggestions: core's handler, theme_boost/aria, takes every [role="combobox"] by that exact
+     * value and throws on Enter with no option of its own active, so the role is two tokens it does not match.
+     *
+     * Changes that must make it fail: the role written as core matches it.
+     */
+    public function test_the_search_field_is_a_combobox_core_does_not_drive(): void {
+        $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
+        $this->assertSame(1, substr_count($component, 'role="combobox searchbox"'));
+        $this->assertDoesNotMatchRegularExpression('~^\s*role="combobox"~m', $component);
+        $aria = (string) file_get_contents(\core_component::get_component_directory('theme_boost') . '/amd/src/aria.js');
+        $this->assertStringContainsString("e.target.matches('[role=\"combobox\"][aria-controls]", $aria, 'Core matches it whole.');
+    }
+
+    /**
      * The Jest suites' toolbar is the template rendered from its example context, line for line.
      *
      * The component's first render must draw the boxes the server drew, which Jest checks against

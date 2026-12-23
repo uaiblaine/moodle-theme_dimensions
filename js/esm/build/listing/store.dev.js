@@ -17,6 +17,7 @@ import Pending from "@moodle/lms/core/pending";
 import { period } from "../daterange/calendar";
 import { markTitles } from "../areas/mark";
 import { paintOthers } from "../areas/posters";
+import { pagePress } from "../filterline/press";
 import * as Listing from "./listing";
 import { AREAS, LISTING, SELECTORS } from "./events";
 const SEARCH_DEBOUNCE = 300;
@@ -62,6 +63,10 @@ const applyResponse = /* @__PURE__ */ __name(async (response, append, ticket) =>
     return;
   }
   const items = await Listing.renderCards(response.cards || []);
+  const press = pagePress().over();
+  if (press) {
+    await press;
+  }
   if (ticket !== seq) {
     return;
   }
@@ -493,6 +498,7 @@ const init = /* @__PURE__ */ __name((given, categoryid) => {
     window.addEventListener("popstate", onPopState);
   }
   shell.written();
+  pagePress();
   Listing.mountAreas(areas, shell.areas.props, shell.areas.client);
   areas?.removeEventListener(AREAS.ordered, onOrdered);
   areas?.addEventListener(AREAS.ordered, onOrdered);

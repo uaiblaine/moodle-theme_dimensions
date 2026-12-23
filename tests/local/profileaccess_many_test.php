@@ -390,6 +390,9 @@ final class profileaccess_many_test extends \advanced_testcase {
         $editingteacher = $this->role_id('editingteacher');
         set_config('coursecontact', $editingteacher);
         $CFG->coursecontact = $editingteacher;
+        // The guest is enrolled below and its address is no address: a welcome message to it is a notice of core's, on the
+        // databases whose tests do not run inside a transaction, which would hold the message back.
+        set_config('sendcoursewelcomemessage', ENROL_DO_NOT_SEND_EMAIL, 'enrol_manual');
 
         $shared = $gen->create_course(['shortname' => 'shared']);
         $closed = $gen->create_course(['shortname' => 'closed']);

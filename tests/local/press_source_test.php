@@ -94,7 +94,7 @@ final class press_source_test extends \basic_testcase {
     #[\PHPUnit\Framework\Attributes\DataProvider('amd_bars')]
     public function test_an_amd_bar_folds_with_the_click(string $module): void {
         $source = $this->source("amd/src/{$module}.js");
-        $this->assertStringContainsString("import {afterPress, follow} from 'theme_dimensions/local/press';", $source);
+        $this->assertStringContainsString("import {afterPress, follow, pressOver} from 'theme_dimensions/local/press';", $source);
         $this->assertMatchesRegularExpression(
             "~\n    follow\(\);\n    //[^\n]*\n    input\.addEventListener\('blur', \(\) => "
                 . "afterPress\(\(\) => \{\s*if \(input\.value === '' && "
@@ -159,13 +159,97 @@ final class press_source_test extends \basic_testcase {
     }
 
     /**
-     * The committed build was made from the committed source: Moodle serves amd/build, never amd/src.
+     * A list that answers while the pointer is down waits for the press to be through: what it replaces is what was pressed.
+     *
+     * The wait comes after the last thing the paint waits for and before the check that its request is still the newest, so
+     * an answer overtaken while it was held is dropped.
+     *
+     * Changes that must make it fail: a list painted under the press; the check made before the wait; a wait with no end; the
+     * paint let go before the click's own handlers have run; the press followed only once an answer has landed.
      *
      * @return void
      */
-    public function test_the_committed_build_was_made_from_the_committed_source(): void {
-        $map = json_decode($this->source('amd/build/local/press.min.js.map'), true);
-        $this->assertIsArray($map, 'The source map is not readable JSON.');
-        $this->assertSame($this->source('amd/src/local/press.js'), (string) ($map['sourcesContent'][0] ?? ''));
+    public function test_a_list_waits_for_the_press_to_be_through(): void {
+        $wait = 'const press = pagePress\(\)\.over\(\);\s*if \(press\) \{\s*await press;\s*\}\s*';
+        $store = $this->source('js/esm/src/listing/store.ts');
+        $this->assertMatchesRegularExpression(
+            '~await Listing\.renderCards\([^\n]*\n\s*' . $wait . 'if \(ticket !== seq\)~',
+            $store
+        );
+        $this->assertMatchesRegularExpression('~\n    pagePress\(\);\n    Listing\.mountAreas\(~', $store, 'From the start.');
+        $this->assertMatchesRegularExpression(
+            '~await engine\.renderForPromise\(TEMPLATE, await labelled\(context\)\);\s*(?://[^\n]*\s*)*' . $wait
+                . 'if \(ticket !== st\.ticket \|\| paint !== st\.paint\)~',
+            $this->source('js/esm/src/areas/panel.ts')
+        );
+        $report = $this->source('js/esm/src/classreport/ClassReportView.tsx');
+        $this->assertMatchesRegularExpression(
+            '~getRows\(target, asked, facets\)\.then\(async\(answer\) => \{\s*(?://[^\n]*\s*)*' . $wait
+                . 'if \(seq !== rowsseq\.current\)~',
+            $report
+        );
+        $this->assertMatchesRegularExpression('~useEffect\(\(\) => \{\s*pagePress\(\);\s*\}, \[\]\);~', $report);
+
+        $evidence = $this->source('amd/src/competencyevidence.js');
+        $newest = '~await pressOver\(\);\s*if \(ticket !== state\.ticket\) \{\s*return;~';
+        $this->assertMatchesRegularExpression($newest, $evidence);
+        $this->assertMatchesRegularExpression(
+            '~\} catch \(error\) \{\s*await pressOver\(\);\s*if \(ticket === state\.ticket\)~',
+            $evidence
+        );
+        $plans = $this->source('amd/src/plancards.js');
+        $this->assertMatchesRegularExpression($newest, $plans);
+        $this->assertMatchesRegularExpression('~await pressOver\(\);\s*const now = region\(\);~', $plans, 'The star\'s change.');
+
+        foreach (['js/esm/src/filterline/press.ts', 'amd/src/local/press.js'] as $path) {
+            $source = $this->source($path);
+            $this->assertStringContainsString("\nconst HOLD_MAX = 2000;", $source, $path);
+            $this->assertStringContainsString('window.setTimeout(resolve, HOLD_MAX);', $source, $path);
+            $this->assertStringContainsString('setTimeout(() => through.forEach((resolve) => resolve()), 0);', $source, $path);
+            $this->assertMatchesRegularExpression('~if \(!press(?:ed|\.on)\) \{\s*return null;~', $source, $path);
+        }
+    }
+
+    /**
+     * A chip keeps its button, in its place, from one paint to the next: a paint may land between a press and its release.
+     *
+     * Changes that must make it fail: a row drawn anew, or its buttons taken out and put back; the row's strings asked for
+     * once the paint is known to be the latest, which lets an older paint write after a newer one.
+     *
+     * @param string $module The module.
+     * @return void
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('amd_bars')]
+    public function test_a_chip_keeps_its_button_between_paints(string $module): void {
+        $source = $this->source("amd/src/{$module}.js");
+        $this->assertStringContainsString("import {paintRow} from 'theme_dimensions/local/chiprow';", $source);
+        $this->assertSame(1, preg_match('~\nconst writeChips = \(root, chips, clearall\) => \{\n(.*?)\n\};~s', $source, $write));
+        $this->assertStringContainsString('paintRow(root.querySelector(SELECTORS.CHIPS), wanted);', $write[1]);
+        $this->assertMatchesRegularExpression(
+            '~key: .\$\{chip\.key\} \$\{chip\.label\}., draw:~',
+            $write[1],
+            'The words are part of the key.'
+        );
+        $this->assertStringNotContainsString('getString', $write[1]);
+        $this->assertStringNotContainsString('replaceChildren', $write[1]);
+
+        $row = $this->source('amd/src/local/chiprow.js');
+        $this->assertStringNotContainsString('replaceChildren', $row);
+        $this->assertStringContainsString('const button = drawn.get(key) || draw();', $row);
+        $this->assertStringContainsString('if (row.children[index] !== button) {', $row);
+        $this->assertStringContainsString('row.hidden = buttons.length === 0;', $row);
+    }
+
+    /**
+     * The committed builds were made from the committed sources: Moodle serves amd/build, never amd/src.
+     *
+     * @return void
+     */
+    public function test_the_committed_builds_were_made_from_the_committed_sources(): void {
+        foreach (['press', 'chiprow'] as $module) {
+            $map = json_decode($this->source("amd/build/local/{$module}.min.js.map"), true);
+            $this->assertIsArray($map, 'The source map is not readable JSON.');
+            $this->assertSame($this->source("amd/src/local/{$module}.js"), (string) ($map['sourcesContent'][0] ?? ''), $module);
+        }
     }
 }

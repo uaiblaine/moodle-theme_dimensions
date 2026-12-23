@@ -47,7 +47,8 @@ import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import Templates from 'core/templates';
 import {getString, getStrings} from 'core/str';
-import {afterPress, follow} from 'theme_dimensions/local/press';
+import {paintRow} from 'theme_dimensions/local/chiprow';
+import {afterPress, follow, pressOver} from 'theme_dimensions/local/press';
 
 /** The web service of the platform's records. */
 const FEED = 'theme_dimensions_get_user_evidence_feed';
@@ -383,6 +384,8 @@ const fetchPage = async(reset) => {
                 : line;
             return foldNode(merged).then((node) => ({data: merged, node}));
         }));
+        // Every node of the list is put in place again below: one pressed meanwhile would lose its click.
+        await pressOver();
         if (ticket !== state.ticket) {
             return;
         }
@@ -408,6 +411,7 @@ const fetchPage = async(reset) => {
             await paint(current);
         }
     } catch (error) {
+        await pressOver();
         if (ticket === state.ticket) {
             state.loading = false;
             state.failed = true;
@@ -505,12 +509,13 @@ const arrange = (root, ordered) => {
  * The chips of the criteria in force: each filter, the period, the search text while its field is closed.
  *
  * @param {HTMLElement} root The region.
- * @returns {Promise<Array>} [{label, remove}].
+ * @returns {Promise<Array>} [{key, label, name, remove}]: the key says what it stands for, the name what a press does.
  */
 const chipsOf = async(root) => {
     const chips = [];
     for (const filter of inForce()) {
         chips.push({
+            key: `${filter.key} ${state.filters[filter.key]}`,
             label: await getString('competency_evidencefilterchip', 'theme_dimensions',
                 {group: await getString(filter.label, 'theme_dimensions'), value: filter.name}),
             remove: () => {
@@ -521,6 +526,7 @@ const chipsOf = async(root) => {
     }
     if (hasPeriod()) {
         chips.push({
+            key: 'period',
             label: await periodLabel(),
             remove: () => {
                 state.period = {from: '', to: ''};
@@ -530,12 +536,16 @@ const chipsOf = async(root) => {
     }
     if (state.text !== '' && root.querySelector(SELECTORS.FIELD).hidden) {
         chips.push({
+            key: 'text',
             label: await getString('competency_evidencesearchchip', 'theme_dimensions', state.text),
             remove: () => {
                 clearText(root);
                 return false;
             },
         });
+    }
+    for (const chip of chips) {
+        chip.name = await getString('competency_evidenceremovefilter', 'theme_dimensions', chip.label);
     }
     return chips;
 };
@@ -574,19 +584,20 @@ const periodLabel = async() => {
 };
 
 /**
- * Draw the chips row: a button per chip, named for what it removes, then "Clear all" with two or more.
+ * Draw the chips row: a button per chip, named for what it removes, then "Clear all" with two or more. A chip still in
+ * force keeps its button.
  *
  * A chip of a filter or of the period asks for the records again; the search's chip only repaints.
  *
  * @param {HTMLElement} root The region.
  * @param {Array} chips What chipsOf() answered.
- * @returns {Promise<void>}
+ * @param {string} clearall "Clear all", in words.
  */
-const writeChips = async(root, chips) => {
-    const buttons = await Promise.all(chips.map(async(chip) => {
+const writeChips = (root, chips, clearall) => {
+    const wanted = chips.map((chip) => ({key: `${chip.key} ${chip.label}`, draw: () => {
         const button = make('button', 'dim-comp-chip', chip.label);
         button.type = 'button';
-        button.setAttribute('aria-label', await getString('competency_evidenceremovefilter', 'theme_dimensions', chip.label));
+        button.setAttribute('aria-label', chip.name);
         const cross = make('i', 'fa fa-xmark');
         cross.setAttribute('aria-hidden', 'true');
         button.append(cross);
@@ -599,23 +610,23 @@ const writeChips = async(root, chips) => {
             paint(root);
         });
         return button;
-    }));
-    if (buttons.length > 1) {
-        const all = make('button', 'dim-comp-clearall', await getString('competency_evidenceclearall', 'theme_dimensions'));
-        all.type = 'button';
-        all.addEventListener('click', () => {
-            state.filters = {competencyid: 0, planid: 0, courseid: 0};
-            state.period = {from: '', to: ''};
-            clearText(root);
-            focusAfterRemoval(root);
-            fetchPage(true);
-            paint(root);
-        });
-        buttons.push(all);
+    }}));
+    if (wanted.length > 1) {
+        wanted.push({key: 'clearall', draw: () => {
+            const all = make('button', 'dim-comp-clearall', clearall);
+            all.type = 'button';
+            all.addEventListener('click', () => {
+                state.filters = {competencyid: 0, planid: 0, courseid: 0};
+                state.period = {from: '', to: ''};
+                clearText(root);
+                focusAfterRemoval(root);
+                fetchPage(true);
+                paint(root);
+            });
+            return all;
+        }});
     }
-    const row = root.querySelector(SELECTORS.CHIPS);
-    row.replaceChildren(...buttons);
-    row.hidden = buttons.length === 0;
+    paintRow(root.querySelector(SELECTORS.CHIPS), wanted);
 };
 
 /**
@@ -731,13 +742,14 @@ const paint = async(root) => {
             : await getString('competency_evidencefilterscount', 'theme_dimensions', filtered);
         const periodname = hasPeriod() ? await periodLabel() : await getString('competency_evidenceperiod', 'theme_dimensions');
         const chips = await chipsOf(root);
+        const clearall = await getString('competency_evidenceclearall', 'theme_dimensions');
         if (paintid === state.paints) {
             root.querySelector(SELECTORS.TOTAL).textContent = words;
             const filters = root.querySelector(SELECTORS.FILTERS);
             filters.setAttribute('aria-label', filtersname);
             filters.setAttribute('data-dim-comp-tip', filtersname);
             root.querySelector(SELECTORS.PERIOD).setAttribute('aria-label', periodname);
-            await writeChips(root, chips);
+            writeChips(root, chips, clearall);
         }
     } catch (error) {
         window.console.error(error);

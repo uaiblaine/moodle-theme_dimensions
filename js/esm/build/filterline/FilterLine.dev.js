@@ -14,9 +14,10 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * rules the stylesheet writes against it. A mount replaces its markup, so the first render draws the
  * markup the server drew, read off it ({@see ./model read()}), with the same names inside the same GET
  * form - the no-JavaScript submits, the listing's form reading and every Behat step keep working. React
- * draws the line's own controls: the scope, the result count, the star, the three summaries (Filters and its
+ * draws the line's own controls: the scope's group, the result count, the star, the three summaries (Filters and its
  * badge, the date button and its dot, Organise), the View menu, the search with its button and its eraser,
- * the close button and the listbox, in the cluster and the two capsules the template draws them in. Four
+ * the close button and the listbox, in the cluster and the two capsules the template draws them in. The scope's cells
+ * are the server's own nodes, written from the line's state by ./cells, which says why. Four
  * frames it draws hold server markup it adopts whole on the first commit and never diffs inside: the
  * Filters panel (More statuses, the custom fields), the date layer (the quick dates, the period's calendar,
  * its foot), the Organise menu and the managers' menu. The listing's painters keep painting those four, and paint
@@ -71,6 +72,7 @@ import { flushSync } from "react-dom";
 import Pending from "@moodle/lms/core/pending";
 import { normalise, pieces } from "./mark";
 import { importPreview } from "./lazy";
+import { paintCells } from "./cells";
 import { contentWidth, fades, itemOf, place, placeList, reveal, shown, stepWidths } from "./measure";
 import { SELECTORS, TIP, answered, read, stated } from "./model";
 import { followPress } from "./press";
@@ -132,6 +134,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
         toolbar: toolbar2,
         line: line2,
         first: kept.model,
+        track: kept.track,
         panel: kept.panel,
         layer: kept.layer,
         menu: kept.menu,
@@ -143,6 +146,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
       toolbar: toolbar2,
       line: line2,
       first: read(line2),
+      track: line2 ? line2.querySelector(SELECTORS.track) : null,
       panel: line2 ? line2.querySelector(SELECTORS.panel) : null,
       layer: line2 ? line2.querySelector(SELECTORS.datelayer) : null,
       menu: line2 ? line2.querySelector(SELECTORS.menu) : null,
@@ -181,6 +185,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
   const closer = useRef(null);
   const searchcap = useRef(null);
   const scope = useRef(null);
+  const track = useRef(null);
   const filters = useRef(null);
   const panel = useRef(null);
   const period = useRef(null);
@@ -440,9 +445,6 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
       relistNow();
     }
   }, "onErase");
-  const onCell = /* @__PURE__ */ __name((value) => {
-    setModel((current) => current ? stated(current, { chip: value }) : current);
-  }, "onCell");
   const onLineKey = /* @__PURE__ */ __name((event) => {
     if (event.defaultPrevented || !(event.target instanceof Element) || !line) {
       return;
@@ -667,6 +669,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
       line?.dispatchEvent(new CustomEvent(EVENTS.failed, { bubbles: true }));
       return void 0;
     }
+    adopt(setup.track, track.current);
     adopt(setup.panel, panel.current);
     adopt(setup.layer, layer.current);
     adopt(setup.menu, menu.current);
@@ -736,6 +739,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
       listeners.forEach(([target, type, listener, options]) => target.removeEventListener(type, listener, options));
       line.removeAttribute(DRAWN);
       line.classList.remove(STEP_CLASSES.open, STEP_CLASSES.searching, TIPSOFF);
+      adopt(track.current, setup.track);
       adopt(panel.current, setup.panel);
       adopt(layer.current, setup.layer);
       adopt(menu.current, setup.menu);
@@ -743,6 +747,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
       if (latest.current) {
         KEPT.set(line, {
           model: latest.current,
+          track: setup.track,
           panel: setup.panel,
           layer: setup.layer,
           menu: setup.menu,
@@ -790,6 +795,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
     if (!line || !toolbar) {
       return;
     }
+    paintCells(track.current, model && model.scope ? model.scope.name : "", model && model.scope ? model.scope.cells : []);
     paint(line, st.fold);
     drawSearch();
     toolbar.classList.toggle(SHEET, sheeted());
@@ -829,20 +835,20 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
     return null;
   }
   const listed = st.open && st.items.length > 0;
-  const scopenode = drawScope(model, scope, onCell);
+  const scopenode = drawScope(model, scope, track);
   const scopedown = twolines();
   const search = model.search;
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     scopedown ? null : scopenode,
     /* @__PURE__ */ jsxDEV("span", { className: "dim-line__spacer", "aria-hidden": "true" }, "spacer", false, {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1328,
+      lineNumber: 1335,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "dim-line__cluster", "data-region": "dim-line-cluster", children: [
       /* @__PURE__ */ jsxDEV("span", { className: "dim-line__total", "data-region": "dim-line-total", "aria-hidden": "true", children: model.total }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1330,
+        lineNumber: 1337,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "dim-line__capsule", "data-region": "dim-line-capsule", children: [
@@ -853,17 +859,17 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
           /* @__PURE__ */ jsxDEV("summary", { className: "dim-line__iconbtn dim-line__organisetoggle", "data-dim-tip": model.organiselabel, children: [
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-arrow-down-wide-short", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1337,
+              lineNumber: 1344,
               columnNumber: 29
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: model.organiselabel }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1338,
+              lineNumber: 1345,
               columnNumber: 29
             })
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1336,
+            lineNumber: 1343,
             columnNumber: 25
           }),
           /* @__PURE__ */ jsxDEV(
@@ -879,24 +885,24 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1340,
+              lineNumber: 1347,
               columnNumber: 25
             }
           )
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1335,
+          lineNumber: 1342,
           columnNumber: 21
         }),
         drawView(model, viewmenu, viewlayer)
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1331,
+        lineNumber: 1338,
         columnNumber: 17
       })
     ] }, "cluster", true, {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1329,
+      lineNumber: 1336,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -920,12 +926,12 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1367,
+                  lineNumber: 1374,
                   columnNumber: 21
                 }),
                 /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: model.openlabel }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1368,
+                  lineNumber: 1375,
                   columnNumber: 21
                 })
               ]
@@ -934,19 +940,19 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1357,
+              lineNumber: 1364,
               columnNumber: 17
             }
           ),
           /* @__PURE__ */ jsxDEV("div", { className: "dim-toolbar__search dim-line__search", "data-region": "dim-line-search", children: [
             /* @__PURE__ */ jsxDEV("label", { className: "visually-hidden", htmlFor: search.id, children: search.label }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1371,
+              lineNumber: 1378,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV("i", { className: "fa fa-magnifying-glass dim-toolbar__searchicon", "aria-hidden": "true" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1372,
+              lineNumber: 1379,
               columnNumber: 21
             }),
             /* @__PURE__ */ jsxDEV(
@@ -960,7 +966,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
                 value: search.value,
                 placeholder: search.placeholder,
                 autoComplete: "off",
-                role: "combobox",
+                role: "combobox searchbox",
                 "aria-autocomplete": "list",
                 "aria-expanded": listed ? "true" : "false",
                 "aria-controls": model.suggest.id,
@@ -981,7 +987,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1373,
+                lineNumber: 1380,
                 columnNumber: 21
               }
             ),
@@ -997,7 +1003,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
                 onClick: onErase,
                 children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-eraser", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1407,
+                  lineNumber: 1416,
                   columnNumber: 22
                 })
               },
@@ -1005,18 +1011,18 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
               false,
               {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1399,
+                lineNumber: 1408,
                 columnNumber: 21
               }
             )
           ] }, void 0, true, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1370,
+            lineNumber: 1377,
             columnNumber: 17
           }),
           model.manage ? /* @__PURE__ */ jsxDEV("div", { ref: manage, className: "dim-toolbar__manage", "data-region": "dim-line-manage" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1410,
+            lineNumber: 1419,
             columnNumber: 21
           }) : null,
           /* @__PURE__ */ jsxDEV(
@@ -1031,7 +1037,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
               onClick: () => closeSearch(true),
               children: /* @__PURE__ */ jsxDEV("i", { className: "fa fa-xmark", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1420,
+                lineNumber: 1429,
                 columnNumber: 18
               })
             },
@@ -1039,7 +1045,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1412,
+              lineNumber: 1421,
               columnNumber: 17
             }
           )
@@ -1049,7 +1055,7 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1351,
+        lineNumber: 1358,
         columnNumber: 13
       }
     ),
@@ -1057,11 +1063,11 @@ const FilterLine = /* @__PURE__ */ __name(({ form }) => {
     drawList(model, listbox, listed ? st.items : [], st.active, pick)
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-    lineNumber: 1326,
+    lineNumber: 1333,
     columnNumber: 9
   });
 }, "FilterLine");
-const drawScope = /* @__PURE__ */ __name((model, ref, onCell) => {
+const drawScope = /* @__PURE__ */ __name((model, ref, track) => {
   const scope = model.scope;
   if (!scope) {
     return null;
@@ -1077,49 +1083,12 @@ const drawScope = /* @__PURE__ */ __name((model, ref, onCell) => {
       children: [
         /* @__PURE__ */ jsxDEV("legend", { className: "visually-hidden", children: scope.legend }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1451,
+          lineNumber: 1461,
           columnNumber: 13
         }),
-        /* @__PURE__ */ jsxDEV("div", { className: "dim-line__cells", "data-region": "dim-pill-track", children: scope.cells.map((cell) => /* @__PURE__ */ jsxDEV(Fragment2, { children: [
-          /* @__PURE__ */ jsxDEV(
-            "input",
-            {
-              className: "dim-pill__input visually-hidden",
-              type: "radio",
-              name: scope.name,
-              id: cell.id,
-              value: cell.value,
-              checked: cell.checked,
-              hidden: cell.absent,
-              onChange: () => onCell(cell.value)
-            },
-            void 0,
-            false,
-            {
-              fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1455,
-              columnNumber: 25
-            }
-          ),
-          /* @__PURE__ */ jsxDEV("label", { className: "dim-pill", htmlFor: cell.id, hidden: cell.absent, children: [
-            `${cell.label} `,
-            /* @__PURE__ */ jsxDEV("span", { className: "dim-pill__count", "data-region": "dim-pill-count", hidden: !cell.hascount, children: cell.count }, void 0, false, {
-              fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1467,
-              columnNumber: 29
-            })
-          ] }, void 0, true, {
-            fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1465,
-            columnNumber: 25
-          })
-        ] }, cell.value, true, {
+        /* @__PURE__ */ jsxDEV("div", { ref: track, className: "dim-line__cells", "data-region": "dim-pill-track" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1454,
-          columnNumber: 21
-        })) }, void 0, false, {
-          fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1452,
+          lineNumber: 1462,
           columnNumber: 13
         })
       ]
@@ -1128,7 +1097,7 @@ const drawScope = /* @__PURE__ */ __name((model, ref, onCell) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1443,
+      lineNumber: 1453,
       columnNumber: 9
     }
   );
@@ -1152,19 +1121,19 @@ const drawStar = /* @__PURE__ */ __name((model) => {
       children: [
         /* @__PURE__ */ jsxDEV("i", { className: `${star.pressed ? "fa-solid" : "fa-regular"} fa-star`, "aria-hidden": "true" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1501,
+          lineNumber: 1490,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: [
           `${star.label} `,
           /* @__PURE__ */ jsxDEV("span", { "data-region": "dim-fav-count", children: star.count }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1502,
+            lineNumber: 1491,
             columnNumber: 65
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1502,
+          lineNumber: 1491,
           columnNumber: 13
         })
       ]
@@ -1173,7 +1142,7 @@ const drawStar = /* @__PURE__ */ __name((model) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1491,
+      lineNumber: 1480,
       columnNumber: 9
     }
   );
@@ -1189,40 +1158,40 @@ const drawFilters = /* @__PURE__ */ __name((model, ref, panel) => /* @__PURE__ *
       /* @__PURE__ */ jsxDEV("summary", { className: "dim-toolbar__filterstoggle dim-line__iconbtn", "data-dim-tip": model.filters.label, children: [
         /* @__PURE__ */ jsxDEV("i", { className: "fa fa-filter", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1529,
+          lineNumber: 1518,
           columnNumber: 13
         }),
         " ",
         /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden dim-line__label dim-toolbar__filterslabel", children: model.filters.label }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1531,
+          lineNumber: 1520,
           columnNumber: 13
         }),
         " ",
         /* @__PURE__ */ jsxDEV("span", { className: "dim-toolbar__filtercount", "data-region": "dim-filtercount", hidden: !model.filters.hascount, children: [
           /* @__PURE__ */ jsxDEV("span", { "aria-hidden": "true", "data-region": "dim-filtercount-number", children: model.filters.count }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1534,
+            lineNumber: 1523,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", "data-region": "dim-filtercount-label", children: model.filters.countlabel }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1535,
+            lineNumber: 1524,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1533,
+          lineNumber: 1522,
           columnNumber: 13
         })
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1528,
+        lineNumber: 1517,
         columnNumber: 9
       }),
       /* @__PURE__ */ jsxDEV("div", { ref: panel, className: "dim-toolbar__panel", "data-region": "dim-filters-panel" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1538,
+        lineNumber: 1527,
         columnNumber: 9
       })
     ]
@@ -1231,7 +1200,7 @@ const drawFilters = /* @__PURE__ */ __name((model, ref, panel) => /* @__PURE__ *
   true,
   {
     fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-    lineNumber: 1522,
+    lineNumber: 1511,
     columnNumber: 5
   }
 ), "drawFilters");
@@ -1252,12 +1221,12 @@ const drawDate = /* @__PURE__ */ __name((model, ref, layer) => {
         children: [
           /* @__PURE__ */ jsxDEV("i", { className: "fa fa-calendar-days", "aria-hidden": "true" }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1570,
+            lineNumber: 1559,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("span", { className: "dim-line__dot", "data-region": "dim-period-dot", "aria-hidden": "true", hidden: !date.set }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1571,
+            lineNumber: 1560,
             columnNumber: 17
           })
         ]
@@ -1266,18 +1235,18 @@ const drawDate = /* @__PURE__ */ __name((model, ref, layer) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1563,
+        lineNumber: 1552,
         columnNumber: 13
       }
     ),
     /* @__PURE__ */ jsxDEV("div", { ref: layer, className: "dim-datelayer", "data-region": "dim-period-layer" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1573,
+      lineNumber: 1562,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-    lineNumber: 1562,
+    lineNumber: 1551,
     columnNumber: 9
   });
 }, "drawDate");
@@ -1287,22 +1256,22 @@ const drawView = /* @__PURE__ */ __name((model, ref, layer) => {
     /* @__PURE__ */ jsxDEV("summary", { className: "dim-line__iconbtn dim-line__viewtoggle", "data-dim-tip": model.viewlabel, children: [
       /* @__PURE__ */ jsxDEV("i", { className: `fa ${current ? current.icon : ""}`, "aria-hidden": "true", "data-region": "dim-view-icon" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1593,
+        lineNumber: 1582,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("i", { className: "fa fa-chevron-down dim-line__chevron", "aria-hidden": "true" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1594,
+        lineNumber: 1583,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", children: model.viewlabel }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1595,
+        lineNumber: 1584,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1592,
+      lineNumber: 1581,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -1316,7 +1285,7 @@ const drawView = /* @__PURE__ */ __name((model, ref, layer) => {
         children: [
           /* @__PURE__ */ jsxDEV("div", { className: "dim-menu__head", id: model.viewheadid, children: model.viewheading }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1604,
+            lineNumber: 1593,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-labelledby": model.viewheadid, children: model.views.map((view) => /* @__PURE__ */ jsxDEV(
@@ -1332,17 +1301,17 @@ const drawView = /* @__PURE__ */ __name((model, ref, layer) => {
               children: [
                 /* @__PURE__ */ jsxDEV("i", { className: `fa ${view.icon} dim-menu__icon`, "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1617,
+                  lineNumber: 1606,
                   columnNumber: 29
                 }),
                 /* @__PURE__ */ jsxDEV("span", { className: "dim-menu__label", children: view.label }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1618,
+                  lineNumber: 1607,
                   columnNumber: 29
                 }),
                 /* @__PURE__ */ jsxDEV("i", { className: "fa fa-check dim-menu__tick", "aria-hidden": "true" }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1619,
+                  lineNumber: 1608,
                   columnNumber: 29
                 })
               ]
@@ -1351,12 +1320,12 @@ const drawView = /* @__PURE__ */ __name((model, ref, layer) => {
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-              lineNumber: 1607,
+              lineNumber: 1596,
               columnNumber: 25
             }
           )) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1605,
+            lineNumber: 1594,
             columnNumber: 17
           })
         ]
@@ -1365,13 +1334,13 @@ const drawView = /* @__PURE__ */ __name((model, ref, layer) => {
       true,
       {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1597,
+        lineNumber: 1586,
         columnNumber: 13
       }
     )
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-    lineNumber: 1591,
+    lineNumber: 1580,
     columnNumber: 9
   });
 }, "drawView");
@@ -1395,7 +1364,7 @@ const drawList = /* @__PURE__ */ __name((model, ref, items, active, pick) => {
       children: items.length ? /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-labelledby": `${id}-heading`, children: [
         /* @__PURE__ */ jsxDEV("div", { id: `${id}-heading`, className: "dim-line__suggesthead", role: "presentation", children: typed ? model.suggest.filters : model.suggest.start }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-          lineNumber: 1666,
+          lineNumber: 1655,
           columnNumber: 21
         }),
         items.map((item, index) => /* @__PURE__ */ jsxDEV(
@@ -1410,44 +1379,44 @@ const drawList = /* @__PURE__ */ __name((model, ref, items, active, pick) => {
             children: [
               /* @__PURE__ */ jsxDEV("i", { className: "fa fa-plus dim-line__optionplus", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1679,
+                lineNumber: 1668,
                 columnNumber: 29
               }),
               /* @__PURE__ */ jsxDEV("span", { className: "dim-line__optionlabel", children: pieces(item.label, term).map((piece, at) => piece.marked ? /* @__PURE__ */ jsxDEV("mark", { className: "dim-mark", children: piece.text }, at, false, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1682,
+                lineNumber: 1671,
                 columnNumber: 39
               }) : /* @__PURE__ */ jsxDEV(Fragment2, { children: piece.text }, at, false, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1683,
+                lineNumber: 1672,
                 columnNumber: 39
               })) }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1680,
+                lineNumber: 1669,
                 columnNumber: 29
               }),
               item.group !== "" ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
                 " ",
                 /* @__PURE__ */ jsxDEV("span", { className: "dim-line__optiongroup", children: item.group }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1685,
+                  lineNumber: 1674,
                   columnNumber: 57
                 })
               ] }, void 0, true, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1685,
+                lineNumber: 1674,
                 columnNumber: 50
               }) : null,
               item.count !== null ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
                 " ",
                 /* @__PURE__ */ jsxDEV("span", { className: "dim-line__optioncount", children: item.count }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                  lineNumber: 1686,
+                  lineNumber: 1675,
                   columnNumber: 59
                 })
               ] }, void 0, true, {
                 fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-                lineNumber: 1686,
+                lineNumber: 1675,
                 columnNumber: 52
               }) : null
             ]
@@ -1456,13 +1425,13 @@ const drawList = /* @__PURE__ */ __name((model, ref, items, active, pick) => {
           true,
           {
             fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-            lineNumber: 1670,
+            lineNumber: 1659,
             columnNumber: 25
           }
         ))
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-        lineNumber: 1665,
+        lineNumber: 1654,
         columnNumber: 17
       }) : null
     },
@@ -1470,7 +1439,7 @@ const drawList = /* @__PURE__ */ __name((model, ref, items, active, pick) => {
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/filterline/FilterLine.tsx",
-      lineNumber: 1651,
+      lineNumber: 1640,
       columnNumber: 9
     }
   );

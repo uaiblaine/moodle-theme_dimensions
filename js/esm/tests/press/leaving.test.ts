@@ -29,11 +29,22 @@
 import {fireEvent} from '@testing-library/react';
 import {load, markup} from '../amdmodule';
 
+/** What either page's service answers. */
+const ANSWER = {records: [], folds: [], total: 0, cards: [], hasmore: false, nexttime: 0, nextid: 0, periodfrom: 0, periodto: 0,
+    facets: {competencies: [{id: 5, name: 'Algebra', count: 1}], courses: [], plans: []}};
+
+/** The answers a test holds back; null while each is given at once. */
+let held: (() => void)[] | null = null;
+
 /** The core modules, standing in: a string is its own key, with its value where it carries one. */
 const CORE: Record<string, unknown> = {
-    'core/ajax': {call: () => [Promise.resolve({records: [], folds: [], total: 0, cards: [], hasmore: false, nexttime: 0,
-        nextid: 0, periodfrom: 0, periodto: 0,
-        facets: {competencies: [{id: 5, name: 'Algebra', count: 1}], courses: [], plans: []}})]},
+    'core/ajax': {call: () => [new Promise((resolve) => {
+        if (held) {
+            held.push(() => resolve(ANSWER));
+        } else {
+            resolve(ANSWER);
+        }
+    })]},
     'core/pending': class {
         resolve(): void {
             // Behat's counter, not measured here.
@@ -41,7 +52,8 @@ const CORE: Record<string, unknown> = {
     },
     'core/templates': {renderForPromise: async() => ({html: ''})},
     'core/str': {
-        getString: async(key: string, component: string, a?: {value?: string}) => (a?.value ? `${key} ${a.value}` : key),
+        getString: async(key: string, component: string, a?: {value?: string} | string) =>
+            (typeof a === 'string' ? `${key} ${a}` : [key, a?.value].filter(Boolean).join(' ')),
         getStrings: async(keys: {key: string}[]) => keys.map(({key}) => key),
     },
 };
@@ -106,6 +118,7 @@ const press = (element: HTMLElement): void => {
 
 describe.each(BARS)('theme_dimensions/%s: leaving an empty search', (module, template, region, attributes) => {
     beforeEach(async() => {
+        held = null;
         // Clear of the narrow step; jsdom has no matchMedia.
         window.matchMedia = jest.fn().mockImplementation((query: string) => ({media: query, matches: false}));
         document.body.innerHTML = markup(template);
@@ -145,7 +158,12 @@ describe.each(BARS)('theme_dimensions/%s: leaving an empty search', (module, tem
         expect(seen).toEqual([false]);
     });
 
-    it('releases the filter of a chip pressed while the fold waits', async() => {
+    /**
+     * Put the page's one filter in force.
+     *
+     * @returns {Promise} Its chip, once drawn.
+     */
+    const filtered = async(): Promise<HTMLElement> => {
         fireEvent.click(part('filters'));
         await settled();
         const option = Array.from(part('fpanel').querySelectorAll('button'))
@@ -154,6 +172,73 @@ describe.each(BARS)('theme_dimensions/%s: leaving an empty search', (module, tem
         await settled();
         const chip = part('chips').querySelector('button') as HTMLElement;
         expect(chip.textContent).toMatch(/2026|Algebra/);
+        return chip;
+    };
+
+    it('keeps a chip in the page under a press the list is painted again under', async() => {
+        // Changes that must make it fail: the row drawn anew at each paint, or its buttons taken out and put back.
+        const answers: (() => void)[] = [];
+        held = answers;
+        const chip = await filtered();
+        const gone: Node[] = [];
+        const watch = new MutationObserver((records) => records.forEach((record) => gone.push(...Array.from(record.removedNodes))));
+        watch.observe(part('chips'), {childList: true});
+
+        fireEvent.pointerDown(chip);
+        mousedown(chip);
+        // The scope's own cell paints (either page), then the answer lands (the evidence page's feed), under no hold.
+        (document.querySelector('[role="radio"]') as HTMLElement).click();
+        answers.forEach((give) => give());
+        await settled();
+        expect(part('chips').querySelector('button')).toBe(chip);
+        expect(gone).toEqual([]);
+
+        fireEvent.pointerUp(chip);
+        fireEvent.click(chip);
+        await settled();
+        expect(part('chips').querySelector('button')).toBeNull();
+        expect(gone).toEqual([chip]);
+        watch.disconnect();
+    });
+
+    it('leaves the list alone under a press until its click is through', async() => {
+        // Changes that must make it fail: the answer (the evidence page) or the star's change (the plans) painted under it.
+        const list = document.querySelector('[data-region="dim-comp-ev-list"], .dim-comp-plans-grid') as HTMLElement;
+        const node = list.querySelector('[data-region="plan-node"]') as HTMLElement | null;
+        const answers: (() => void)[] = [];
+        held = answers;
+        await filtered();
+        const changes: MutationRecord[] = [];
+        const watch = new MutationObserver((records) => changes.push(...records));
+        const change = (): void => {
+            answers.splice(0).forEach((give) => give());
+            document.dispatchEvent(new CustomEvent('block_dimensions/favourite:changed',
+                {detail: {type: 'plan', id: 4, isfavourite: false}}));
+        };
+        if (node) {
+            // The star's own list: taking the plan out of the favourites takes its card away.
+            document.dispatchEvent(new CustomEvent('block_dimensions/favourite:changed',
+                {detail: {type: 'plan', id: 4, isfavourite: true}}));
+            part('fav').click();
+            await settled();
+        }
+        watch.observe(list, {childList: true, subtree: true, attributes: true});
+
+        fireEvent.pointerDown(list);
+        change();
+        await settled();
+        expect(changes).toEqual([]);
+        fireEvent.pointerUp(list);
+        fireEvent.click(list);
+        expect(changes).toEqual([]);
+        await settled();
+        await settled();
+        expect(changes.length).toBeGreaterThan(0);
+        watch.disconnect();
+    });
+
+    it('releases the filter of a chip pressed while the fold waits', async() => {
+        await filtered();
         open();
         await settled();
 

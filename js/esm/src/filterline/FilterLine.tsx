@@ -26,9 +26,10 @@
  * rules the stylesheet writes against it. A mount replaces its markup, so the first render draws the
  * markup the server drew, read off it ({@see ./model read()}), with the same names inside the same GET
  * form - the no-JavaScript submits, the listing's form reading and every Behat step keep working. React
- * draws the line's own controls: the scope, the result count, the star, the three summaries (Filters and its
+ * draws the line's own controls: the scope's group, the result count, the star, the three summaries (Filters and its
  * badge, the date button and its dot, Organise), the View menu, the search with its button and its eraser,
- * the close button and the listbox, in the cluster and the two capsules the template draws them in. Four
+ * the close button and the listbox, in the cluster and the two capsules the template draws them in. The scope's cells
+ * are the server's own nodes, written from the line's state by ./cells, which says why. Four
  * frames it draws hold server markup it adopts whole on the first commit and never diffs inside: the
  * Filters panel (More statuses, the custom fields), the date layer (the quick dates, the period's calendar,
  * its foot), the Organise menu and the managers' menu. The listing's painters keep painting those four, and paint
@@ -86,6 +87,7 @@ import Pending from '@moodle/lms/core/pending';
 import {normalise, pieces} from './mark';
 import {importPreview} from './lazy';
 import type {PreviewModule} from './lazy';
+import {paintCells} from './cells';
 import {contentWidth, fades, itemOf, place, placeList, reveal, shown, stepWidths} from './measure';
 import {SELECTORS, TIP, answered, read, stated} from './model';
 import type {Answer, Line, Told} from './model';
@@ -136,7 +138,14 @@ type Handlers = Record<string, (...args: never[]) => void>;
 type FilterLineProps = {form: string};
 
 /** What an unmount keeps of a drawn line for the next mount of the same node: the last state and the server's frames. */
-type Kept = {model: Line, panel: Element | null, layer: Element | null, menu: Element | null, manage: Element | null};
+type Kept = {
+    model: Line,
+    track: Element | null,
+    panel: Element | null,
+    layer: Element | null,
+    menu: Element | null,
+    manage: Element | null,
+};
 
 /**
  * The lines this component drew and was unmounted from, by node: what a mount onto a line React has emptied draws.
@@ -232,6 +241,7 @@ const FilterLine = ({form}: FilterLineProps) => {
                 toolbar: toolbar,
                 line: line,
                 first: kept.model,
+                track: kept.track,
                 panel: kept.panel,
                 layer: kept.layer,
                 menu: kept.menu,
@@ -243,6 +253,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             toolbar: toolbar,
             line: line,
             first: read(line),
+            track: line ? line.querySelector(SELECTORS.track) : null,
             panel: line ? line.querySelector(SELECTORS.panel) : null,
             layer: line ? line.querySelector(SELECTORS.datelayer) : null,
             menu: line ? line.querySelector(SELECTORS.menu) : null,
@@ -283,6 +294,7 @@ const FilterLine = ({form}: FilterLineProps) => {
     const closer = useRef<HTMLButtonElement>(null);
     const searchcap = useRef<HTMLDivElement>(null);
     const scope = useRef<HTMLFieldSetElement>(null);
+    const track = useRef<HTMLDivElement>(null);
     const filters = useRef<HTMLDetailsElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     const period = useRef<HTMLDetailsElement>(null);
@@ -693,7 +705,8 @@ const FilterLine = ({form}: FilterLineProps) => {
     /**
      * The field's keys: the arrows walk the suggestions, Enter and Space choose, Escape closes.
      *
-     * Space chooses only once an option is active, so a reader typing two words is never interrupted.
+     * Space chooses only once an option is active, so a reader typing two words is never interrupted. Enter with none
+     * active submits the form, which the listing prevents: it searches as the reader types.
      *
      * @param {KeyboardEvent} event The key.
      * @returns {void}
@@ -764,16 +777,6 @@ const FilterLine = ({form}: FilterLineProps) => {
         if (st.open) {
             relistNow();
         }
-    };
-
-    /**
-     * A scope cell pressed: the radio holds the choice, the listing makes the request.
-     *
-     * @param {string} value The cell's value.
-     * @returns {void}
-     */
-    const onCell = (value: string): void => {
-        setModel((current) => (current ? stated(current, {chip: value}) : current));
     };
 
     /**
@@ -1077,8 +1080,8 @@ const FilterLine = ({form}: FilterLineProps) => {
     };
 
     /**
-     * A radio of the form changed: a choice of "More statuses" unchecks the scope's cell in the browser,
-     * which the scope's own state follows, so a later draw never checks it back.
+     * A radio of the form changed: the scope's own cell chosen, or a choice of "More statuses", which unchecks it in the
+     * browser. The scope's state follows either, so a later draw never checks another back; the listing makes the request.
      *
      * @param {Event} event The change.
      * @returns {void}
@@ -1106,6 +1109,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             line?.dispatchEvent(new CustomEvent(EVENTS.failed, {bubbles: true}));
             return undefined;
         }
+        adopt(setup.track, track.current);
         adopt(setup.panel, panel.current);
         adopt(setup.layer, layer.current);
         adopt(setup.menu, menu.current);
@@ -1201,6 +1205,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             /* React is about to empty the line: the adopted nodes go back to the server's frames, kept with the last
                state, so a mount of this node again (react_autoinit, after a move) draws the line again. Run before the
                frames are removed: a component's layout cleanup runs ahead of its host nodes' removal. */
+            adopt(track.current, setup.track);
             adopt(panel.current, setup.panel);
             adopt(layer.current, setup.layer);
             adopt(menu.current, setup.menu);
@@ -1208,6 +1213,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             if (latest.current) {
                 KEPT.set(line, {
                     model: latest.current,
+                    track: setup.track,
                     panel: setup.panel,
                     layer: setup.layer,
                     menu: setup.menu,
@@ -1272,6 +1278,7 @@ const FilterLine = ({form}: FilterLineProps) => {
         if (!line || !toolbar) {
             return;
         }
+        paintCells(track.current, model && model.scope ? model.scope.name : '', model && model.scope ? model.scope.cells : []);
         paint(line, st.fold);
         drawSearch();
         toolbar.classList.toggle(SHEET, sheeted());
@@ -1319,7 +1326,7 @@ const FilterLine = ({form}: FilterLineProps) => {
     }
 
     const listed = st.open && st.items.length > 0;
-    const scopenode = drawScope(model, scope, onCell);
+    const scopenode = drawScope(model, scope, track);
     const scopedown = twolines();
     const search = model.search;
     return (
@@ -1379,7 +1386,9 @@ const FilterLine = ({form}: FilterLineProps) => {
                         value={search.value}
                         placeholder={search.placeholder}
                         autoComplete="off"
-                        role="combobox"
+                        // Two tokens on purpose: the first is the role in force, and theme_boost/aria, which drives every
+                        // [role="combobox"] with a handler of its own, does not match the pair.
+                        role="combobox searchbox"
                         aria-autocomplete="list"
                         aria-expanded={listed ? 'true' : 'false'}
                         aria-controls={model.suggest.id}
@@ -1426,15 +1435,16 @@ const FilterLine = ({form}: FilterLineProps) => {
 };
 
 /**
- * The scope: one radio group drawn as counted cells, every cell written, a cell with nothing to offer
- * hidden (absent), as category_toolbar draws it.
+ * The scope: one radio group drawn as counted cells. React draws the group and an empty track, which adopts the server's
+ * cells ({@see ./cells}).
  *
  * @param {object} model The line.
  * @param {object} ref The fieldset's ref.
- * @param {Function} onCell Called with a cell's value when the reader presses it.
+ * @param {object} track The track's ref.
  * @returns {object|null}
  */
-const drawScope = (model: Line, ref: RefObject<HTMLFieldSetElement | null>, onCell: (value: string) => void): ReactNode => {
+const drawScope = (model: Line, ref: RefObject<HTMLFieldSetElement | null>,
+        track: RefObject<HTMLDivElement | null>): ReactNode => {
     const scope = model.scope;
     if (!scope) {
         return null;
@@ -1449,28 +1459,7 @@ const drawScope = (model: Line, ref: RefObject<HTMLFieldSetElement | null>, onCe
             data-role="scope"
         >
             <legend className="visually-hidden">{scope.legend}</legend>
-            <div className="dim-line__cells" data-region="dim-pill-track">
-                {scope.cells.map((cell) => (
-                    <Fragment key={cell.value}>
-                        <input
-                            className="dim-pill__input visually-hidden"
-                            type="radio"
-                            name={scope.name}
-                            id={cell.id}
-                            value={cell.value}
-                            checked={cell.checked}
-                            hidden={cell.absent}
-                            onChange={() => onCell(cell.value)}
-                        />
-                        <label className="dim-pill" htmlFor={cell.id} hidden={cell.absent}>
-                            {`${cell.label} `}
-                            <span className="dim-pill__count" data-region="dim-pill-count" hidden={!cell.hascount}>
-                                {cell.count}
-                            </span>
-                        </label>
-                    </Fragment>
-                ))}
-            </div>
+            <div ref={track} className="dim-line__cells" data-region="dim-pill-track"></div>
         </fieldset>
     );
 };

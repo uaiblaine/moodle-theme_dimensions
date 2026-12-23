@@ -57,6 +57,7 @@ import {
     setPosterOpen, shellOf, shownItems, toButton, unveil,
 } from './posters';
 import {dragRail, paintRail, railState, scrollRail} from './rail';
+import {pagePress} from '../filterline/press';
 import {AREAS, LISTING} from '../listing/events';
 import {replaceKeeping} from '../listing/history';
 
@@ -533,9 +534,9 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
      * Render a later state of the same area and transplant only what changes, keeping the header.
      *
      * It writes only if its request is still the latest and no transplant has been started since, both
-     * checked after the render resolves: the skeleton's render and the answer's run side by side when the
-     * answer lands just after the skeleton's delay. A focused control inside a replaced region comes back by
-     * its focus key, else the focus goes to the title.
+     * checked after the render resolves and any press on the page is over: the skeleton's render and the answer's
+     * run side by side when the answer lands just after the skeleton's delay. A focused control inside a replaced
+     * region comes back by its focus key, else the focus goes to the title.
      *
      * @param {object} context The template context.
      * @param {number} ticket The ticket of the request the state belongs to.
@@ -545,6 +546,11 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         const paint = ++st.paint;
         const engine = await renderer();
         const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
+        // A card of the panel replaced under the pointer loses its click.
+        const press = pagePress().over();
+        if (press) {
+            await press;
+        }
         if (ticket !== st.ticket || paint !== st.paint) {
             return false;
         }

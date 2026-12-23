@@ -166,6 +166,8 @@ final class landing_page_related_test extends \advanced_testcase {
             $this->markTestSkipped('filter_shortcodes is not installed.');
         }
         require_once($CFG->libdir . '/filterlib.php');
+        // As request::handle() does before any text is formatted: a text filter may be the first to ask for the page's theme.
+        $PAGE->set_course(get_site());
         $PAGE->force_theme('dimensions');
         \theme_dimensions\local\related\shortcode::reset();
         filter_set_global_state('shortcodes', TEXTFILTER_ON);
@@ -212,6 +214,8 @@ final class landing_page_related_test extends \advanced_testcase {
             $this->markTestSkipped('filter_shortcodes is not installed.');
         }
         require_once($CFG->libdir . '/filterlib.php');
+        // As request::handle() does before any text is formatted: a text filter may be the first to ask for the page's theme.
+        $PAGE->set_course(get_site());
         $PAGE->force_theme('dimensions');
         shortcode::reset();
         filter_set_global_state('shortcodes', TEXTFILTER_ON);

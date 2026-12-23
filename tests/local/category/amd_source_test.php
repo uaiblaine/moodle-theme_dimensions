@@ -816,7 +816,7 @@ final class amd_source_test extends \basic_testcase {
      * Changes that must make it fail: the rest class toggled on anything but the answer's hasfilters;
      * the count sentence's visibility written here again (paintCount() writes it, from seeallurl); the
      * panel's "Clear filters" left as the page drew it; the clear link shown on hasfilters again; a chip whose
-     * address loses the open panel; the period dropping one bound only; the chip press not
+     * address loses the open panel, or whose node a paint replaces or moves; the period dropping one bound only; the chip press not
      * intercepted; the split read from anything but SCOPE.
      */
     public function test_the_row_under_the_line_is_painted_from_the_answer(): void {
@@ -830,9 +830,14 @@ final class amd_source_test extends \basic_testcase {
             $chips
         );
         $this->assertStringContainsString('clear.hidden = !response.clearall;', $chips);
-        $this->assertStringContainsString('chips.filter((chip) => chip.param !== CHIP_PERIOD).map(createChip)', $chips);
+        $this->assertStringContainsString('settleChips(list, chips.filter((chip) => chip.param !== CHIP_PERIOD));', $chips);
         $this->assertStringContainsString('const periods = chips.filter((chip) => chip.param === CHIP_PERIOD);', $chips);
-        $this->assertStringContainsString('period.replaceChildren(...periods.map(createChip));', $chips);
+        $this->assertStringContainsString('settleChips(period, periods);', $chips);
+        $this->assertStringNotContainsString('replaceChildren', $chips, 'A chip still in force keeps its node.');
+        $settle = $this->body('settleChips');
+        $this->assertStringNotContainsString('replaceChildren', $settle, 'A node taken out and put back loses its press.');
+        $this->assertStringContainsString('kept.href = withPanel(chip.url);', $settle, 'With its new address.');
+        $this->assertStringContainsString('if (holder.children[index] !== link) {', $settle, 'One in its place is not moved.');
         $this->assertStringContainsString('paintDateButton(root, periods.length ? periods[0] : null);', $chips);
         $create = $this->body('createChip');
         $this->assertStringContainsString('link.href = withPanel(chip.url);', $create, 'The open panel rides along.');

@@ -24,6 +24,9 @@
  * On a touch screen the focus moves, and the click is aimed, after the finger has left: the release alone does
  * not end a press, its click does.
  *
+ * An answer painted while the pointer is down does the same: it replaces what was pressed. It waits too, but for
+ * the click to be through ({@see Press.over}), since what it replaces is what the click's handlers read.
+ *
  * The filter line and the class report's bar follow it here; amd/src/local/press.js is its copy for the theme's AMD
  * scripts, and the two change together. block_compass's press.ts keeps the same rule on its own; nothing is shared.
  *
@@ -40,7 +43,13 @@ import Pending from '@moodle/lms/core/pending';
  */
 const CLICK_WAIT = 400;
 
-/** The page's presses, and the one change that waits for them. */
+/**
+ * How long a paint waits for a press that has not ended, in ms: longer than any press that means a click. A pointer
+ * held down, or one whose release the page never hears of, does not freeze a list.
+ */
+const HOLD_MAX = 2000;
+
+/** The page's presses, and what waits for them. */
 export type Press = {
     /** What the document listens to, each in the capture phase, so a handler that stops the event hides no press. */
     listeners: Array<[string, EventListener]>,
@@ -50,6 +59,8 @@ export type Press = {
     forget: () => void,
     /** Drop it, and the press in course with it. */
     stop: () => void,
+    /** Null with no press in course; else resolves once it has ended and its click has been dealt with. */
+    over: () => Promise<void> | null,
 };
 
 /**
@@ -63,6 +74,7 @@ export const followPress = (key: string): Press => {
     let timer = 0;
     let waiting: (() => void) | null = null;
     let pending: Pending | null = null;
+    const held: Array<() => void> = [];
 
     /**
      * Drop the change that waits, and the hold on what waits for the page.
@@ -84,6 +96,7 @@ export const followPress = (key: string): Press => {
         window.clearTimeout(timer);
         pressed = false;
         forget();
+        held.splice(0).forEach((resolve) => resolve());
     };
 
     /**
@@ -101,6 +114,12 @@ export const followPress = (key: string): Press => {
         } finally {
             forget();
         }
+        // A task later: the click's handlers, and what the browser does with it, come first. A paint the next press holds
+        // is not of these.
+        const through = held.splice(0);
+        if (through.length) {
+            window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
+        }
     };
 
     /**
@@ -116,6 +135,24 @@ export const followPress = (key: string): Press => {
         }
         waiting = change;
         pending = pending ?? new Pending(key);
+    };
+
+    /**
+     * Wait for the press in course to be through, if there is one.
+     *
+     * @returns {Promise|null} Null with none, so a paint the keyboard asked for is not put off.
+     */
+    const over = (): Promise<void> | null => {
+        if (!pressed) {
+            return null;
+        }
+        return new Promise((resolve) => {
+            const bound = window.setTimeout(resolve, HOLD_MAX);
+            held.push(() => {
+                window.clearTimeout(bound);
+                resolve();
+            });
+        });
     };
 
     return {
@@ -142,5 +179,23 @@ export const followPress = (key: string): Press => {
         afterPress: afterPress,
         forget: forget,
         stop: stop,
+        over: over,
     };
+};
+
+/** The page's own follower, once something asked for it. */
+let page: Press | null = null;
+
+/**
+ * The presses of the page for what lives as long as it does: one follower, its listeners put on the document at the first
+ * call, which a list makes as it starts, before a press it would have to know of.
+ *
+ * @returns {object} See Press.
+ */
+export const pagePress = (): Press => {
+    if (page === null) {
+        page = followPress('theme_dimensions/press:page');
+        page.listeners.forEach(([type, listener]) => document.addEventListener(type, listener, true));
+    }
+    return page;
 };

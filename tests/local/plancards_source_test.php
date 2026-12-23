@@ -177,7 +177,7 @@ final class plancards_source_test extends \basic_testcase {
             $source
         );
         $this->assertMatchesRegularExpression(
-            '~meta\.favourite = Boolean\(detail\.isfavourite\);.*?paint\(current\);~s',
+            '~meta\.favourite = Boolean\(detail\.isfavourite\);.*?const now = region\(\);\s*if \(now\) \{\s*paint\(now\);~s',
             $source
         );
     }

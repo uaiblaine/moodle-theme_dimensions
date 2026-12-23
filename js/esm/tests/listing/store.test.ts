@@ -271,6 +271,75 @@ describe('theme_dimensions/listing/store', () => {
         expect(told.filter((line) => line.startsWith('failed'))).toEqual(['failed 0 false']);
     });
 
+    /**
+     * Dispatch a pointer's event on a card of the grid, or its click.
+     *
+     * @param {string} type The event.
+     * @returns {void}
+     */
+    const onCard = (type: string): void => {
+        (document.querySelector('[data-region="dim-vitrine-grid"] article') as HTMLElement)
+            .dispatchEvent(new MouseEvent(type, {bubbles: true}));
+    };
+
+    it('holds an answer that lands under a press until its click is through, and paints the newest alone', async() => {
+        // Changes that must make it fail: the cards replaced under the press; the repaint before the click's own handlers;
+        // an answer a newer request overtook while it was held painted after all.
+        page();
+        start(shellOf(), 7);
+        const seen: string[][] = [];
+        document.querySelector('[data-region="dim-vitrine"]')?.addEventListener('click', () => seen.push(grid()));
+        choose('sort', 'recent');
+        seen.length = 0;
+        onCard('pointerdown');
+        answers[0].resolve(rowsOf(3));
+        await settle();
+        expect(grid()).toEqual(['Old']);
+        choose('sort', 'name');
+        // The press is still down: a click made by code would end it, so it is begun again.
+        onCard('pointerdown');
+        answers[1].resolve(rowsOf(2));
+        await settle();
+        expect(grid()).toEqual(['Old']);
+        seen.length = 0;
+        onCard('pointerup');
+        onCard('click');
+        expect(seen).toEqual([['Old']]);
+        await settle();
+        expect(grid()).toEqual(['0', '1']);
+        expect(told.filter((entry) => entry.startsWith('painted'))).toEqual(['painted 2']);
+    });
+
+    it('paints under a press that never ends, once it has lasted longer than any click', async() => {
+        page();
+        start(shellOf(), 7);
+        choose('sort', 'recent');
+        // The bridge's loading of core/templates, before the clock is the test's.
+        answers[0].resolve(rowsOf(1));
+        await settle();
+        choose('sort', 'name');
+        jest.useFakeTimers();
+        const turn = async(): Promise<void> => {
+            for (let round = 0; round < 12; round++) {
+                await Promise.resolve();
+            }
+        };
+        try {
+            onCard('pointerdown');
+            answers[1].resolve(rowsOf(2));
+            await turn();
+            jest.advanceTimersByTime(1999);
+            await turn();
+            expect(grid()).toEqual(['0']);
+            jest.advanceTimersByTime(1);
+            await turn();
+            expect(grid()).toEqual(['0', '1']);
+        } finally {
+            onCard('pointercancel');
+            jest.useRealTimers();
+        }
+    });
+
     it('leaves the page for the grouped organisation, which a flat shell cannot hold, keeping the order', () => {
         page();
         const shell = shellOf();
