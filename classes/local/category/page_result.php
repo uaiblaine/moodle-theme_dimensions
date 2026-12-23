@@ -53,7 +53,8 @@ final class page_result {
      *   directly in the listed category ({@see population::partitions()}), which is fewer than
      *   $counts['total'] whenever a child holds one; in a flat organisation, and on a request
      *   that asked for the direct courses outright, the two are the same number. At the root,
-     *   which lists no course, it is the whole subtree's count.
+     *   which lists no course, it is how many courses of the subtree a search matches, and 0
+     *   without one: nothing is counted there at rest ({@see population::resolve_root()}).
      */
     public int $total = 0;
 
@@ -163,8 +164,9 @@ final class page_result {
     /**
      * @var int How many courses of the population are hidden from students - only a viewer the
      *   population admitted hidden courses to has any; 0 in the SQL-cut mode, which reads no
-     *   population row. Nothing draws it today (the hero's panel of counts is gone): it is kept, with its
-     *   tests, for a page that tells staff how many courses students cannot see.
+     *   population row, and at the root without a search, which reads no course. Nothing draws it today
+     *   (the hero's panel of counts is gone): it is kept, with its tests, for a page that tells staff how
+     *   many courses students cannot see.
      */
     public int $hidden = 0;
 

@@ -47,7 +47,8 @@ use local_unlistedcourses\discoverability;
  * enrol_coursecompleted offers its area to a viewer actively enrolled in the course it names, as the
  * classifier promises it to them. A course local_unlistedcourses holds unlisted offers its area only
  * when that plugin would name the course to this viewer ({@see access::filter_courses()}, asked per
- * request for the unlisted courses of the areas nothing else offers): its rule (a way in now, guest
+ * request for the unlisted courses of the areas nothing else offers, up to
+ * {@see population::PROBE_CAP}): its rule (a way in now, guest
  * access included) is narrower than an offer here (a later window, a full course), and an area shown
  * for a course nobody may name to the viewer would tell them it exists. A hidden course is no offer:
  * its own people are enrolled, and staff who may see hidden courses in a category usually manage it.
@@ -65,11 +66,14 @@ use local_unlistedcourses\discoverability;
  * costs are part of the index's signature, because a configuration change fires no event.
  *
  * Every store is shared (database, MUC application cache): a cold node reads the same index, and
- * no task, lock or node-local file is involved.
+ * no task or node-local file is involved. One request at a time builds it, under a core lock: the
+ * others wait up to {@see LOCK_WAIT} seconds and read what it stored, and one that waits longer
+ * builds its own and stores nothing.
  *
  * Per request: the cached index, the viewer's enrolments the scope already holds, and two statements
  * driven by the viewer's id (cohorts and favourites), plus one for the contexts of their own hidden
- * courses when they have any, and local_unlistedcourses' bulk probe (at most four) when an area holds
+ * courses when they have any, and local_unlistedcourses' bulk probe (at most four, over at most
+ * {@see population::PROBE_CAP} courses) when an area holds
  * nothing for them but unlisted courses with an offer; the areas are rolled up the stored paths in PHP.
  *
  * @package    theme_dimensions
@@ -94,6 +98,12 @@ final class offers {
 
     /** @var int How long a revision token stands without an event, in seconds. */
     public const ROTATION = HOURSECS;
+
+    /** @var string The type of the core lock the index is built under. */
+    public const LOCK_TYPE = 'theme_dimensions_offers';
+
+    /** @var int How long a request waits for another's build, in seconds. */
+    public const LOCK_WAIT = 2;
 
     /** @var string The MUC definition of the index and its token. */
     private const CACHE = 'categoryoffers';
@@ -247,6 +257,10 @@ final class offers {
      * anybody else, and the guest account, which it never names an unlisted course to, get nothing:
      * the area is pruned rather than shown on a guess.
      *
+     * The plugin answers course by course, so past {@see population::PROBE_CAP} courses, the listing's own
+     * bound, only some are asked: each area's newest first, one an area before a second of any. An area
+     * whose only nameable course is left out is pruned; the course stays in the listing and in a search.
+     *
      * @param array $unlisted courseid => categoryid, the unlisted courses with an offer in the areas nothing else offers.
      * @param int $viewerid The scope's viewer.
      * @param bool $guest Whether the viewer is the guest account.
@@ -256,6 +270,17 @@ final class offers {
         global $USER;
         if (!$unlisted || $guest || $viewerid !== (int) $USER->id) {
             return [];
+        }
+        if (count($unlisted) > population::PROBE_CAP) {
+            krsort($unlisted);
+            $turns = [];
+            $asked = [];
+            foreach ($unlisted as $courseid => $categoryid) {
+                $turns[$courseid] = $asked[$categoryid] = ($asked[$categoryid] ?? 0) + 1;
+            }
+            // Stable: courses of one turn keep the order above.
+            asort($turns, SORT_NUMERIC);
+            $unlisted = array_intersect_key($unlisted, array_slice($turns, 0, population::PROBE_CAP, true));
         }
         $courses = [];
         foreach ($unlisted as $courseid => $categoryid) {
@@ -331,6 +356,9 @@ final class offers {
     /**
      * The site's index of what is on offer, from the shared cache or built and kept there.
      *
+     * After a change every reader misses at once, so the build is one request's, under a lock; the token
+     * and the index are read again once it is held, since the request before may have stored it.
+     *
      * @return array ['categories' => categoryid => ['enrol' => bool, 'guest' => bool, 'cohorts' => cohortid => true,
      *   'after' => courseid => true, 'unlisted' => courseid => true], 'signature' => string, 'validuntil' => int]. An
      *   unlisted course's offer is kept apart, under its id, whatever its kind.
@@ -338,15 +366,41 @@ final class offers {
     public static function index(): array {
         $now = \core\di::get(\core\clock::class)->time();
         $signature = self::signature();
-        $cache = \cache::make('theme_dimensions', self::CACHE);
-        $key = 'index_' . self::token($now);
-        $index = $cache->get($key);
+        $index = self::kept(self::token($now), $signature, $now);
+        if ($index !== null) {
+            return $index;
+        }
+        $lock = \core\lock\lock_config::get_lock_factory(self::LOCK_TYPE)->get_lock('index', self::LOCK_WAIT);
+        if (!$lock) {
+            return self::build($now, $signature);
+        }
+        try {
+            $token = self::token($now);
+            $index = self::kept($token, $signature, $now);
+            if ($index === null) {
+                $index = self::build($now, $signature);
+                \cache::make('theme_dimensions', self::CACHE)->set('index_' . $token, $index);
+            }
+        } finally {
+            $lock->release();
+        }
+        return $index;
+    }
+
+    /**
+     * The index stored under a token, or null when there is none that may still be served.
+     *
+     * @param string $token The revision token.
+     * @param string $signature The configuration it must have been built under.
+     * @param int $now The time now.
+     * @return array|null
+     */
+    private static function kept(string $token, string $signature, int $now): ?array {
+        $index = \cache::make('theme_dimensions', self::CACHE)->get('index_' . $token);
         if (is_array($index) && ($index['signature'] ?? null) === $signature && (int) ($index['validuntil'] ?? 0) > $now) {
             return $index;
         }
-        $index = self::build($now, $signature);
-        $cache->set($key, $index);
-        return $index;
+        return null;
     }
 
     /**

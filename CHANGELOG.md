@@ -5,6 +5,24 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Family audit: fewer reads, two confined answers, and filters that keep the newest choice** (2026100719; tier 3; no
+  table change; two cache definitions gain a time to live):
+  - Security: the class figures on a course's competencies page went to a teacher whose enrolment had lapsed, where the
+    course lets guests in without a password. They are for staff who may still enter the course.
+  - Security: a "log in as" session started inside a course was offered, in the mobile drawer, the other course the person
+    entered last. It is offered that course or none.
+  - The category showcase's first page no longer reads and checks every course of the site for a total nothing shows.
+  - Related courses, trails and programs work out the reader's view of the categories once per answer.
+  - The list behind "only relevant areas" is built by one request at a time after a change, and at most 50 unlisted
+    courses are asked about per request, each area in turn.
+  - Class report: a second filter chosen while the first loads is kept, writes go in order, and a failure after an empty
+    result shows its retry. A failed choice stays on the bar and the retry applies it.
+  - Evidence page: after a failed read the records of the previous filters are gone, "Show older records" waits, and "Try
+    again" repeats the read.
+  - Calendar: the grid is dimmed while a new month, view or filter is on its way.
+  - A course edited no longer empties the events half of the public calendar's cache.
+  - Where cron runs in a new container each time, the stylesheet task no longer rewrites the fallback sheets nor clears the
+    theme's cached configuration on every run.
 - **The settings transfer checks a smart menu item's address more strictly** (2026100718; tier 3: the settings transfer;
   no table change):
   - Security: the import took some addresses outside its allowlist of schemes (`http`, `https`, `mailto`, `tel`). They are

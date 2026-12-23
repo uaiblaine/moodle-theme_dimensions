@@ -27,8 +27,8 @@ namespace theme_dimensions\local\programs;
 use core\context_helper;
 use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\calendar\window;
-use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\category\scope as category_scope;
 use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programlock;
 use theme_dimensions\local\trail\display;
@@ -127,6 +127,8 @@ final class programs {
      * @param int|null $only The one program to keep as a row, null for every program; any id the viewer has no
      *      allocation to (zero and negative ones included) keeps none. It narrows the rows before the cap of
      *      {@see CAP}, so a program past the cap can be asked for; `options` still names every program.
+     * @param category_scope|null $root The current user's {@see population::gate_scope()} where the caller has built it,
+     *      null to build it here when a course step needs it.
      * @return array 'truncated' (more than {@see CAP} programs meet the window); 'options' (id, name; by name);
      *      'programs', by start then name, each: id, name, categoryid (0 for a system program), state
      *      ({@see states::program()}), first, last (0 when open), due, completed (0 for none), done (steps done among
@@ -142,7 +144,13 @@ final class programs {
      *      otherwise), waits ('step', 'set' or '': a dependency of a locked step that a line cannot draw) and waitsname
      *      ('' when it is withheld).
      */
-    public static function answer(window $window, scope $scope, int $now, ?int $only = null): array {
+    public static function answer(
+        window $window,
+        scope $scope,
+        int $now,
+        ?int $only = null,
+        ?category_scope $root = null
+    ): array {
         global $USER;
 
         $none = ['truncated' => false, 'options' => [], 'programs' => [], 'courses' => []];
@@ -172,7 +180,7 @@ final class programs {
         }
         $allocations = array_intersect_key($allocations, $heads);
         $structures = self::structures(array_keys($heads));
-        $courses = self::admitted($structures);
+        $courses = self::admitted($structures, $root);
 
         $options = [];
         $rows = [];
@@ -589,9 +597,10 @@ final class programs {
      * The rows of the course steps the showcase would list to the current user.
      *
      * @param structure[] $structures The programs' trees.
+     * @param category_scope|null $root The current user's {@see population::gate_scope()}, null to build it here.
      * @return \stdClass[] By course id.
      */
-    private static function admitted(array $structures): array {
+    private static function admitted(array $structures, ?category_scope $root = null): array {
         $courseids = [];
         foreach ($structures as $structure) {
             foreach ($structure->leaves as $leaf) {
@@ -604,7 +613,7 @@ final class programs {
             return [];
         }
         $rows = display::rows(array_values($courseids));
-        return population::admitted(population::scope(new criteria(0)), $rows);
+        return population::admitted($root ?? population::gate_scope(), $rows);
     }
 
     /**

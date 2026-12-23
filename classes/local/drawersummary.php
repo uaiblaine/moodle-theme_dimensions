@@ -24,6 +24,8 @@
 
 namespace theme_dimensions\local;
 
+use theme_dimensions\local\calendar\scope;
+
 /**
  * The deferred half of the mobile drawer ({@see drawernav}): the "Continue where you left off" card.
  *
@@ -40,7 +42,8 @@ namespace theme_dimensions\local;
  *    course module as get_fast_modinfo() answers it now, uservisible, in a course the reader can access.
  *    The helper records nothing under "log in as", so that session falls through to step 2.
  * 2. Otherwise the course this person entered last (core's course_get_recent_courses(), its visible and
- *    enrolment rules).
+ *    enrolment rules). Under "log in as" inside a course, that course alone ({@see scope::loginas_course()}):
+ *    core's list knows nothing of the session's reach.
  * 3. Otherwise no card.
  *
  * Either way the course's completion is added as "X of Y completed" while completion is enabled for the
@@ -187,7 +190,11 @@ final class drawersummary {
         global $CFG, $USER;
         require_once($CFG->dirroot . '/course/lib.php');
 
-        $courses = course_get_recent_courses((int) $USER->id, 1);
+        $confined = scope::loginas_course();
+        $courses = course_get_recent_courses((int) $USER->id, $confined === 0 ? 1 : 0);
+        if ($confined !== 0) {
+            $courses = array_filter($courses, static fn(\stdClass $course): bool => (int) $course->id === $confined);
+        }
         $course = reset($courses);
         if (!$course) {
             return null;

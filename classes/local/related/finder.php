@@ -27,8 +27,8 @@ namespace theme_dimensions\local\related;
 use core_competency\course_competency;
 use local_unlistedcourses\category_discoverability;
 use local_unlistedcourses\discoverability;
-use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\category\scope;
 use theme_dimensions\local\landing\publicaccess;
 use theme_dimensions\local\trail\display;
 
@@ -205,13 +205,14 @@ final class finder {
         $ranked = self::rank($set, self::candidates($set, $excluded), $mode, $match, $now ?? time());
 
         $pool = max(self::POOL_LEAST, 3 * $limit);
+        $root = null;
         $found = [];
         for ($round = 0; $round < self::ROUNDS && count($found) < $limit; $round++) {
             $slice = array_slice($ranked, $round * $pool, $pool);
             if (!$slice) {
                 break;
             }
-            $rows = self::admitted(array_map(static fn(candidate $c): int => $c->courseid, $slice));
+            $rows = self::admitted(array_map(static fn(candidate $c): int => $c->courseid, $slice), $root);
             foreach ($slice as $candidate) {
                 if (isset($rows[$candidate->courseid])) {
                     $found[] = ['candidate' => $candidate, 'row' => $rows[$candidate->courseid]];
@@ -419,9 +420,11 @@ final class finder {
      * ({@see refusals()}). Never a ghost.
      *
      * @param int[] $courseids The slice of the ranking.
+     * @param scope|null $root The reader's {@see population::gate_scope()}, built by the first slice that needs it and
+     *   handed back for the next.
      * @return \stdClass[] The rows admitted, keyed by course id.
      */
-    private static function admitted(array $courseids): array {
+    private static function admitted(array $courseids, ?scope &$root): array {
         $rows = display::rows($courseids);
         if (!$rows) {
             return [];
@@ -429,8 +432,9 @@ final class finder {
         if (display::visitor()) {
             return array_intersect_key($rows, array_flip(publicaccess::are_public(array_keys($rows))));
         }
+        $root ??= population::gate_scope();
         $admitted = [];
-        foreach (population::admitted(population::scope(new criteria(0)), $rows) as $courseid => $row) {
+        foreach (population::admitted($root, $rows) as $courseid => $row) {
             $admitted[(int) $courseid] = $row;
         }
         return $admitted;

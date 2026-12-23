@@ -16,6 +16,12 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  *   reads the columns in initialise() and the band's figures are over the shown columns. A width is written
  *   and read again by nobody: it is presentation.
  *
+ * The newest choice wins. What the reader asked for is drawn at the press and kept in a ref (wanted), so a second
+ * choice made before the first is back is built on it. The writes go one after another, whatever they write; nothing
+ * is read while one waits, a read already in flight is dropped, and the read after the last write is everybody's. An
+ * answer that is drawn is the truth and clears what was asked. A failed write or read says so with a retry, which
+ * repeats what failed, and leaves every control as the reader set it.
+ *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
  * cannot abort, so each region numbers its requests and drops any answer but the newest. The search is sent
@@ -41,7 +47,7 @@ import { Band } from "./Band";
 import { Bar } from "./Bar";
 import { Cards } from "./Cards";
 import { LEAD, SIZING } from "./cells";
-import { withChoice, without } from "./filters";
+import { allValues, withChoice, without } from "./filters";
 import { Grid } from "./Grid";
 import { getRows, getSummary, resetFilters, setFilters, setPreference } from "./repository";
 const RATED = "theme_dimensions/classratings:rated";
@@ -73,6 +79,11 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const [banderror, setBanderror] = useState(false);
   const [writing, setWriting] = useState(false);
   const writes = useRef(0);
+  const queue = useRef(Promise.resolve());
+  const queued = useRef(0);
+  const failed = useRef({});
+  const wanted = useRef(null);
+  const [asked, setAsked] = useState(null);
   const [widths, setWidths] = useState({});
   const [counted, setCounted] = useState({});
   const rowsseq = useRef(0);
@@ -86,13 +97,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const widthhold = useRef(null);
   const pendingwidths = useRef(null);
   const flushref = useRef(() => void 0);
-  const loadRows = useCallback((asked, facets) => {
+  const loadRows = useCallback((asked2, facets) => {
     const seq = ++rowsseq.current;
     if (!rowshold.current) {
       rowshold.current = hold("theme_dimensions/classreport:rows");
     }
     setRowsloading(true);
-    getRows(target, asked, facets).then((answer) => {
+    getRows(target, asked2, facets).then((answer) => {
       if (seq !== rowsseq.current) {
         return;
       }
@@ -107,6 +118,9 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         query.current = { ...query.current, page: answer.page };
         setCurrent(query.current);
       }
+      failed.current = {};
+      wanted.current = null;
+      setAsked(null);
       setRows(answer);
       setRowserror(false);
       setRowsloading(false);
@@ -118,13 +132,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       }
     });
   }, [target]);
-  const loadBand = useCallback((asked) => {
+  const loadBand = useCallback((asked2) => {
     const seq = ++bandseq.current;
     if (!bandhold.current) {
       bandhold.current = hold("theme_dimensions/classreport:band");
     }
     setBandloading(true);
-    getSummary(target, asked.search).then((answer) => {
+    getSummary(target, asked2.search).then((answer) => {
       if (seq === bandseq.current) {
         setSummary(answer);
         setBanderror(false);
@@ -141,6 +155,9 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const run = useCallback((change, readband) => {
     query.current = { ...query.current, ...change };
     setCurrent(query.current);
+    if (writes.current > 0) {
+      return;
+    }
     loadRows(query.current, readband);
     if (readband) {
       loadBand(query.current);
@@ -211,23 +228,60 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       searchhold.current = null;
     }, SEARCH_DELAY);
   }, "onSearch");
+  const inTurn = /* @__PURE__ */ __name((write) => {
+    const turn = queued.current === 0 ? write() : queue.current.then(write);
+    queued.current += 1;
+    queue.current = turn.catch(() => void 0).then(() => {
+      queued.current -= 1;
+      return;
+    });
+    return turn;
+  }, "inTurn");
   const writeThenRead = /* @__PURE__ */ __name((key, write, change) => {
+    const again = /* @__PURE__ */ __name(() => writeThenRead(key, write, change), "again");
     const release = hold(key);
     writes.current += 1;
     setWriting(true);
-    write().then(() => {
-      run(change, true);
+    rowsseq.current += 1;
+    bandseq.current += 1;
+    inTurn(write).then(() => {
+      delete failed.current[key];
+      query.current = { ...query.current, ...change };
       return;
     }).catch(() => {
-      setRowserror(true);
+      failed.current[key] = again;
     }).finally(() => {
       writes.current -= 1;
-      setWriting(writes.current > 0);
+      if (writes.current === 0) {
+        setWriting(false);
+        if (Object.keys(failed.current).length > 0) {
+          setRowserror(true);
+          setRowsloading(false);
+          setBanderror(true);
+          setBandloading(false);
+        } else {
+          run({}, true);
+        }
+      }
       release();
     });
   }, "writeThenRead");
-  const writeFilters = /* @__PURE__ */ __name((write) => writeThenRead("theme_dimensions/classreport:filters", write, { page: 0 }), "writeFilters");
-  const filters = (rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter);
+  const retry = /* @__PURE__ */ __name((read) => {
+    const again = Object.values(failed.current);
+    failed.current = {};
+    if (again.length === 0) {
+      read();
+      return;
+    }
+    again.forEach((write) => write());
+  }, "retry");
+  const writeFilters = /* @__PURE__ */ __name((next, write) => {
+    wanted.current = next;
+    setAsked(next);
+    writeThenRead("theme_dimensions/classreport:filters", write, { page: 0 });
+  }, "writeFilters");
+  const storeFilters = /* @__PURE__ */ __name((next) => writeFilters(next, () => setFilters(reportid, target, allValues(next))), "storeFilters");
+  const filters = (asked ?? rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter);
   const allcolumns = rows?.columns ?? [];
   const usedefault = rows?.preference.usedefault ?? true;
   const chosenkeys = allcolumns.filter((column) => !column.fixed && column.active).map((column) => column.key);
@@ -259,7 +313,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     pendingwidths.current = null;
     if (next !== null) {
       const release = hold("theme_dimensions/classreport:width");
-      setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, next)).catch(() => void 0).finally(release);
+      inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, next))).catch(() => void 0).finally(release);
     }
     widthhold.current?.();
     widthhold.current = null;
@@ -301,7 +355,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   if (rows !== null) {
     body = cards ? /* @__PURE__ */ jsxDEV(Cards, { labels, columns: competencies, identity, rows: list, single: narrow }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 477,
+      lineNumber: 567,
       columnNumber: 13
     }) : /* @__PURE__ */ jsxDEV(
       Grid,
@@ -321,7 +375,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 479,
+        lineNumber: 569,
         columnNumber: 13
       }
     );
@@ -342,13 +396,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         summary,
         loading: bandloading || writing,
         error: banderror,
-        onRetry: () => loadBand(query.current)
+        onRetry: () => retry(() => loadBand(query.current))
       },
       void 0,
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 504,
+        lineNumber: 594,
         columnNumber: 13
       }
     ),
@@ -375,14 +429,14 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         appliedsearch: current.search,
         downloadable: rows !== null && rows.total > 0,
         onSearch,
-        onFilter: (filter, value) => writeFilters(() => setFilters(reportid, target, withChoice(filters, filter, value))),
-        onRemoveFilter: (filter) => writeFilters(() => setFilters(reportid, target, without(filters, filter))),
-        onClearFilters: () => writeFilters(() => resetFilters(reportid, target)),
+        onFilter: (filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value)),
+        onRemoveFilter: (filter) => storeFilters(without(wanted.current ?? filters, filter)),
+        onClearFilters: () => writeFilters(without(filters), () => resetFilters(reportid, target)),
         onClearAll: () => {
           setSearchtext("");
           query.current = { ...query.current, search: "" };
-          if (filters.some((filter) => filter.applied)) {
-            writeFilters(() => resetFilters(reportid, target));
+          if (wanted.current !== null || filters.some((filter) => filter.applied)) {
+            writeFilters(without(filters), () => resetFilters(reportid, target));
           } else {
             run({ page: 0 }, true);
           }
@@ -402,7 +456,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         onResetWidths: () => {
           setWidths({});
           const release = hold("theme_dimensions/classreport:width");
-          setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {})).catch(() => void 0).finally(release);
+          inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {}))).catch(() => void 0).finally(release);
         },
         onView: setView
       },
@@ -410,7 +464,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 511,
+        lineNumber: 601,
         columnNumber: 13
       }
     ),
@@ -426,14 +480,14 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         cards,
         narrow,
         skeleton: { columns: skeleton, lead: LEAD, widths, sizing: SIZING },
-        onRetry: () => loadRows(query.current, true),
+        onRetry: () => retry(() => loadRows(query.current, true)),
         children: body
       },
       void 0,
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 562,
+        lineNumber: 652,
         columnNumber: 13
       }
     ),
@@ -454,13 +508,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 577,
+        lineNumber: 667,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-    lineNumber: 503,
+    lineNumber: 593,
     columnNumber: 9
   });
 }, "ClassReportView");

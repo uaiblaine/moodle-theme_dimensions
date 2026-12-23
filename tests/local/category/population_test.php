@@ -1963,10 +1963,9 @@ final class population_test extends \advanced_testcase {
 
         /* The population spans every category but the root slices no page of rows: it is a
            directory (see test_the_root_honours_no_filter_and_builds_no_listing). The three
-           courses sit in three places of the tree and all three are in the total, the one below
-           a child included, which sits directly in no top-level category. The cards carry no
-           number of their own. */
-        $result = population::resolve(new criteria(0));
+           courses sit in three places of the tree and a search the three match counts them all,
+           the one below a child included, which sits directly in no top-level category. */
+        $result = population::resolve(new criteria(0, ['search' => 'Test course']));
         $this->assertSame(3, $result->total, 'The root population spans every category.');
         $ids = array_column($result->directory, 'id');
         $this->assertContains((int) $first->id, $ids, 'A top-level category is a card.');
@@ -1983,10 +1982,10 @@ final class population_test extends \advanced_testcase {
     }
 
     /**
-     * The root's own number is post-filter, and the cards name only what the viewer may discover.
+     * A search's number at the root is post-filter, and the cards name only what the viewer may discover.
      *
-     * The directory cards carry no number, so what can be wrong here is the
-     * total the hero prints and the set of cards. Both are asked of a population
+     * What can be wrong here is the total of the matches and the set of cards.
+     * Both are asked of a population
      * every gate has already run over: a course core hides, one the plugin
      * withholds and a whole unlisted child move the total by nothing, and the
      * withheld child is not a card at all. The control is the admin in the same
@@ -2018,10 +2017,12 @@ final class population_test extends \advanced_testcase {
         $generator->create_course(['category' => $withheld->id]);
 
         $this->become($generator->create_user());
+        $everything = new criteria(0, ['search' => 'Test course']);
+        $found = population::resolve($everything);
+        $this->assertSame(2, $found->total, 'The branch and its child, hidden and unlisted excluded.');
+        $this->assertSame(['total' => 2], $found->counts, 'The histogram holds the same number.');
         $result = population::resolve(new criteria(0));
         $names = array_column($result->directory, 'name');
-        $this->assertSame(2, $result->total, 'The branch and its child, hidden and unlisted excluded.');
-        $this->assertSame(['total' => 2], $result->counts, 'The hero reads the same number from the histogram.');
         $this->assertContains('Open branch', $names);
         $this->assertNotContains('Withheld branch', $names, 'A withheld child is not a card.');
         $entry = $result->directory[array_search('Open branch', $names, true)];
@@ -2039,7 +2040,11 @@ final class population_test extends \advanced_testcase {
         $this->setAdminUser();
         self::forget();
         $asadmin = population::resolve(new criteria(0));
-        $this->assertSame(5, $asadmin->total, 'Every course of both branches, hidden and unlisted included.');
+        $this->assertSame(
+            5,
+            population::resolve($everything)->total,
+            'Every course of both branches, hidden and unlisted included.'
+        );
         $this->assertContains('Withheld branch', array_column($asadmin->directory, 'name'));
     }
 
@@ -2320,8 +2325,9 @@ final class population_test extends \advanced_testcase {
         }
 
         $this->become($generator->create_user());
+        $all = population::resolve(new criteria(0, ['search' => 'course']));
+        $this->assertSame(2, $all->total, 'Both courses are in the population, so there is something to narrow.');
         $plain = population::resolve(new criteria(0));
-        $this->assertSame(2, $plain->total, 'Both courses are in the population, so there is something to narrow.');
         $this->assertContains('Branch', array_column($plain->directory, 'name'));
 
         // A field filter, a chip and a page that would narrow a category page leave the directory alone.
@@ -2331,7 +2337,11 @@ final class population_test extends \advanced_testcase {
             'favourites' => true,
             'page' => 7,
         ]));
-        $this->assertSame($plain->total, $filtered->total, 'The root ignores a filter it offers no control for.');
+        $narrow = population::resolve(new criteria(0, [
+            'search' => 'course',
+            'fields' => [$fieldid => landingfields::MODEL_COURSE],
+        ]));
+        $this->assertSame($all->total, $narrow->total, 'The root ignores a filter it offers no control for.');
         $this->assertSame(
             $plain->directory,
             $filtered->directory,
@@ -2347,12 +2357,12 @@ final class population_test extends \advanced_testcase {
         $this->assertSame(0, $searched->total, 'The root reads its term.');
 
         // And nothing of a listing is built at the root, in either mode.
-        foreach ([$plain, $filtered, $searched] as $result) {
+        foreach ([$plain, $filtered, $all, $searched] as $result) {
             $this->assertSame([], $result->rows, 'The root slices no page of courses.');
             $this->assertSame([], $result->facets, 'The root reads no facet map over the whole site.');
             $this->assertSame([], $result->subcategories, 'The root builds no selector over the whole tree.');
             $this->assertSame([], $result->categorynames, 'The root names no card\'s category.');
-            $this->assertSame(['total' => $result->total], $result->counts, 'The hero gets the total and nothing else.');
+            $this->assertSame(['total' => $result->total], $result->counts, 'The histogram holds the total and nothing else.');
             $this->assertNotEmpty($result->directory, 'What it does build is the directory.');
         }
     }
@@ -2423,11 +2433,39 @@ final class population_test extends \advanced_testcase {
             'The accordion names every poster of the directory, in its order.'
         );
 
-        // The control: at rest the root counts nothing, and the probe spends its fifty on the Alphas.
+        // The control: at rest the root counts nothing, on a poster or in all.
         $rest = population::resolve(new criteria(0));
         $this->assertSame([], $rest->accordion, 'At rest no poster carries a number.');
         $this->assertArrayNotHasKey('count', $rest->directory[0], 'Nor does any directory entry.');
-        $this->assertSame(population::PROBE_CAP + 3, $rest->total, 'The fifty probed unlisted courses and the three listed ones.');
+        $this->assertSame(0, $rest->total, 'And no course is read to be counted.');
+    }
+
+    /**
+     * At rest the root counts no course, in either mode; the same root under a term counts the hidden one too.
+     *
+     * Nothing on that page prints a number, and counting would read one row per course of the site
+     * on its busiest page. The administrator sees the hidden course, so the zeros below are the
+     * absence of a count and not of a course.
+     *
+     * @param bool $statesort The mode.
+     */
+    #[DataProvider('modes_provider')]
+    public function test_the_root_at_rest_counts_no_course(bool $statesort): void {
+        $this->resetAfterTest();
+        $this->mode($statesort);
+        $generator = self::getDataGenerator();
+        $area = $generator->create_category(['name' => 'Area']);
+        $generator->create_course(['category' => $area->id, 'fullname' => 'Counted open']);
+        $generator->create_course(['category' => $area->id, 'fullname' => 'Counted hidden', 'visible' => 0]);
+        $this->setAdminUser();
+
+        $rest = population::resolve(new criteria(0));
+        $this->assertContains((int) $area->id, array_column($rest->directory, 'id'), 'The directory is drawn all the same.');
+        $this->assertSame([0, 0, ['total' => 0]], [$rest->total, $rest->hidden, $rest->counts]);
+
+        $search = population::resolve(new criteria(0, ['search' => 'Counted']));
+        $this->assertSame(2, $search->total, 'The control: a search counts both.');
+        $this->assertSame($statesort ? 1 : 0, $search->hidden, 'And the hidden one, where the page is cut in PHP.');
     }
 
     /**

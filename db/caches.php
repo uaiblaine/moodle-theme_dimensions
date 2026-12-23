@@ -56,11 +56,13 @@ $definitions = [
     // enrol_coursecompleted method names and which unlisted courses have an offer, plus the revision token it is kept
     // under. Configuration only, the same for everybody, no person in it; a cohort's members and what
     // local_unlistedcourses names to a viewer are read per request. Shared by every node: the observers of
-    // db/events.php mint a new token, which every node then reads, and the index under the old one is purged.
+    // db/events.php mint a new token, which every node then reads, and the index under the old one is purged; the
+    // ttl, twice the token's life, takes the one a build stored after its token was replaced.
     'categoryoffers' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,
         'simpledata' => false,
+        'ttl' => 2 * HOURSECS,
     ],
     'coursecategory' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
@@ -145,11 +147,12 @@ $definitions = [
     ],
     // The public calendar's two halves (local\calendar\publiccache::half()): what a visitor is shown, the same for
     // everybody, keyed by the half, its token, the language and the window. A bump of a token makes the entries under
-    // the old one unreachable and purges them.
+    // the old one unreachable; they go with the events' next bump, or after a day, the longest a token stands.
     'publiccalendar' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,
         'simpledata' => false,
+        'ttl' => DAYSECS,
     ],
     // The public calendar's revision tokens, one per half (local\calendar\publiccache::token()): shared by every node,
     // so a change observed on one is the token every node hands its next page.

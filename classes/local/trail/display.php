@@ -27,8 +27,8 @@ namespace theme_dimensions\local\trail;
 use core\context_helper;
 use local_unlistedcourses\category_discoverability;
 use local_unlistedcourses\discoverability;
-use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
+use theme_dimensions\local\category\scope;
 use theme_dimensions\local\landing\publicaccess;
 
 /**
@@ -94,10 +94,13 @@ final class display {
      * the cacherev modinfo needs, keep that from happening.
      *
      * @param trail[] $trails The trails, keyed by trail course id.
-     * @param \stdClass[] $courses The trail courses' records (scope::COURSE_FIELDS), keyed by id, where the caller has them.
+     * @param \stdClass[] $courses The trail courses' records (the calendar scope's COURSE_FIELDS), keyed by id, where the
+     *     caller has them.
+     * @param scope|null $root The current user's {@see population::gate_scope()} where the caller has built it, null to
+     *     build it here when a step needs it.
      * @return array[] Map of trail course id => the list {@see steps()} answers, for every trail given.
      */
-    public static function many(array $trails, array $courses = []): array {
+    public static function many(array $trails, array $courses = [], ?scope $root = null): array {
         $shown = [];
         $refids = [];
         foreach ($trails as $courseid => $trail) {
@@ -122,7 +125,7 @@ final class display {
             $full = array_flip(publicaccess::are_public(array_keys($rows)));
             $ghosts = self::catalogued(array_diff_key($rows, $full));
         } else {
-            $admitted = population::admitted(population::scope(new criteria(0)), $rows);
+            $admitted = population::admitted($root ?? population::gate_scope(), $rows);
             $full = array_flip(array_map('intval', array_keys($admitted)));
         }
 

@@ -17,8 +17,8 @@
  * The report's filters as core stores them, read and rewritten for the panel and the chips.
  *
  * Core keeps every filter value of a report for a user in one store, keyed "<filter>_<field>", and
- * core_reportbuilder_set_filters REPLACES that whole set. So a change to one filter is written as every
- * stored value, with that filter's own keys changed, and a removal as every other filter's keys. Every
+ * core_reportbuilder_set_filters REPLACES that whole set. So a change to one filter is made on the whole list
+ * (withChoice(), without()), which the view draws at once, and written as every value of it (allValues()). Every
  * filter the panel draws is a competency's rating (the rows answer names its facet "choice"): the theme's
  * reportbuilder\local\filters\rating, core's select, which stores "<filter>_operator" and "<filter>_value" and
  * reads EQUAL_TO with one value, "Not rated" being the value 0. The learner's name and the identity fields are
@@ -90,38 +90,32 @@ export const chosen = (filter: Filter): string => {
 };
 
 /**
- * The whole set without one filter's values.
+ * The filters with one of them, or all, holding nothing.
  *
  * @param {Array} filters The report's filters.
- * @param {object} filter The filter to remove.
- * @returns {object} The set to store.
+ * @param {object|undefined} filter The filter to remove; every one when not given.
+ * @returns {Array} The filters as they are asked for.
  */
-export const without = (filters: Filter[], filter: Filter): Record<string, unknown> => {
-    const values = allValues(filters);
-    for (const key of Object.keys(values)) {
-        if (key.startsWith(`${filter.name}_`)) {
-            delete values[key];
-        }
-    }
-
-    return values;
-};
+export const without = (filters: Filter[], filter?: Filter): Filter[] => filters.map((one) =>
+    (filter === undefined || one.name === filter.name ? {...one, applied: false, values: '{}'} : one));
 
 /**
- * The whole set with one filter set to an option, or released with '', in its class's own keys.
+ * The filters with one of them set to an option, or released with '', in its class's own keys.
  *
  * @param {Array} filters The report's filters.
  * @param {object} filter The filter being set.
  * @param {string} value The option, or '' for any.
- * @returns {object} The set to store.
+ * @returns {Array} The filters as they are asked for.
  */
-export const withChoice = (filters: Filter[], filter: Filter, value: string): Record<string, unknown> => {
-    const values = without(filters, filter);
-    values[`${filter.name}_operator`] = value === '' ? ANY_VALUE : EQUAL_TO;
-    values[`${filter.name}_value`] = value;
-
-    return values;
-};
+export const withChoice = (filters: Filter[], filter: Filter, value: string): Filter[] => filters.map((one) =>
+    (one.name === filter.name ? {
+        ...one,
+        applied: value !== '',
+        values: JSON.stringify({
+            [`${one.name}_operator`]: value === '' ? ANY_VALUE : EQUAL_TO,
+            [`${one.name}_value`]: value,
+        }),
+    } : one));
 
 /**
  * What a filter in force reads as on its chip: its option's label where it has one.

@@ -805,8 +805,7 @@ final class budget_test extends \advanced_testcase {
      * card in reach - a count, a description, a branding payload - so the
      * shape it could quietly take is one statement per top-level category,
      * which on a site with forty of them is forty round trips on the busiest
-     * page there is. It does not: the counts are rolled up a population the
-     * resolve already paid for, the descriptions are one statement for the
+     * page there is. It does not: no course is counted at rest, the descriptions are one statement for the
      * whole directory, and the branding comes from a cache that is
      * viewer-independent and shared between requests.
      *
@@ -884,19 +883,17 @@ final class budget_test extends \advanced_testcase {
     }
 
     /**
-     * A search at the root costs what the root costs at rest, and nothing per poster.
+     * The root reads courses under a search only, and a search costs nothing per poster.
      *
-     * Under a term the root takes a tally of the matches and rolls it up to its posters. In the PHP
-     * cut the population is already in hand, so the tally is free; in the SQL cut it is one grouped
-     * statement over the predicate, which replaces the COUNT the root at rest takes (the total is the
-     * tally's sum), and the two exception lists read the matches in their existing statements.
-     * So the search costs no statement over the rest, in either mode - and the roll-up walks stored
-     * paths, so nine more areas cost nothing either.
+     * At rest no statement over the courses runs, so the page costs strictly less than a search in
+     * either mode. Under a term the root tallies the matches and rolls them up to its posters: from
+     * the population in the PHP cut, by one grouped statement over the predicate in the SQL cut.
+     * The roll-up walks stored paths, so nine more areas cost nothing.
      *
      * @param bool $statesort The mode.
      */
     #[DataProvider('modes_provider')]
-    public function test_a_search_at_the_root_costs_what_the_root_costs_at_rest(bool $statesort): void {
+    public function test_the_root_reads_courses_for_a_search_alone_and_nothing_per_poster(bool $statesort): void {
         global $DB;
 
         $viewer = $this->prepare();
@@ -917,7 +914,7 @@ final class budget_test extends \advanced_testcase {
             $this->assertSame(3, $result->total, 'The three matches, so the tally has something to count.');
             $this->assertSame(3, array_sum(array_column($result->accordion, 'count')), 'On the posters.');
         });
-        $this->assertLessThanOrEqual($rest, $small, "A search at the root reads {$small} against {$rest} at rest.");
+        $this->assertLessThan($small, $rest, "The root at rest reads {$rest} against {$small} under a search.");
 
         $this->setAdminUser();
         for ($i = 0; $i < 9; $i++) {

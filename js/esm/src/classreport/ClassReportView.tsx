@@ -28,6 +28,12 @@
  *   reads the columns in initialise() and the band's figures are over the shown columns. A width is written
  *   and read again by nobody: it is presentation.
  *
+ * The newest choice wins. What the reader asked for is drawn at the press and kept in a ref (wanted), so a second
+ * choice made before the first is back is built on it. The writes go one after another, whatever they write; nothing
+ * is read while one waits, a read already in flight is dropped, and the read after the last write is everybody's. An
+ * answer that is drawn is the truth and clears what was asked. A failed write or read says so with a retry, which
+ * repeats what failed, and leaves every control as the reader set it.
+ *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
  * cannot abort, so each region numbers its requests and drops any answer but the newest. The search is sent
@@ -55,7 +61,7 @@ import {Band} from './Band';
 import {Bar} from './Bar';
 import {Cards} from './Cards';
 import {LEAD, SIZING} from './cells';
-import {withChoice, without} from './filters';
+import {allValues, withChoice, without} from './filters';
 import {Grid} from './Grid';
 import {getRows, getSummary, resetFilters, setFilters, setPreference} from './repository';
 import type {Target} from './repository';
@@ -70,6 +76,9 @@ export const RATED = 'theme_dimensions/classratings:rated';
 
 /** The shell's root, the region classratings.js listens in (templates/competency_classreport_view.mustache). */
 export const ROOT = '[data-region="dim-comp-classreport"]';
+
+/** A write that failed, sent once more. */
+type Repeat = () => void;
 
 /** The wait before the search is sent, after the last key (data-report.md). */
 const SEARCH_DELAY = 300;
@@ -134,7 +143,14 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const [banderror, setBanderror] = useState(false);
     // A write in flight (filters, columns): both regions dim at the press, not when the write has answered.
     const [writing, setWriting] = useState(false);
+    // The writes not landed yet that a read follows, the turn of the next write, and the writes to repeat on a retry.
     const writes = useRef(0);
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    const queued = useRef(0);
+    const failed = useRef<Record<string, Repeat>>({});
+    // The filters the reader asked for, until an answer is drawn; null while the answer's own stand.
+    const wanted = useRef<Filter[] | null>(null);
+    const [asked, setAsked] = useState<Filter[] | null>(null);
     const [widths, setWidths] = useState<Record<string, number>>({});
     const [counted, setCounted] = useState<Record<string, Filter>>({});
 
@@ -179,6 +195,9 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 query.current = {...query.current, page: answer.page};
                 setCurrent(query.current);
             }
+            failed.current = {};
+            wanted.current = null;
+            setAsked(null);
             setRows(answer);
             setRowserror(false);
             setRowsloading(false);
@@ -219,7 +238,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     }, [target]);
 
     /**
-     * Change what is asked for and read the regions it moves.
+     * Change what is asked for and read the regions it moves; while a write waits, the read after it does.
      *
      * @param {object} change The parts of the query that change.
      * @param {boolean} readband Whether the band moves (and so the panel's counts).
@@ -228,6 +247,9 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const run = useCallback((change: Partial<RowsQuery>, readband: boolean): void => {
         query.current = {...query.current, ...change};
         setCurrent(query.current);
+        if (writes.current > 0) {
+            return;
+        }
         loadRows(query.current, readband);
         if (readband) {
             loadBand(query.current);
@@ -329,41 +351,108 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     };
 
     /**
-     * Write something the rows depend on, then read both regions again. The regions dim at the press: the
-     * write is a round trip of its own, and the reader would otherwise wait for it with nothing moving.
+     * Send a write once those before it have answered, so the server keeps the newest.
      *
-     * @param {string} key The hold's name.
+     * @param {Function} write The write.
+     * @returns {Promise} The write's own answer.
+     */
+    const inTurn = (write: () => Promise<unknown>): Promise<unknown> => {
+        const turn = queued.current === 0 ? write() : queue.current.then(write);
+        queued.current += 1;
+        queue.current = turn.catch(() => undefined).then(() => {
+            queued.current -= 1;
+            return;
+        });
+
+        return turn;
+    };
+
+    /**
+     * Write something the rows depend on, then read both regions again once no other write waits. The regions dim
+     * at the press: the write is a round trip of its own, and the reader would otherwise wait for it with nothing
+     * moving. Each write of a kind carries that kind whole, so one that lands makes up for an earlier one that failed.
+     *
+     * @param {string} key The hold's name, one per kind of write.
      * @param {Function} write The write: core's filters, or the theme's preference.
      * @param {object} change What the read after the write asks for differently.
      * @returns {void}
      */
     const writeThenRead = (key: string, write: () => Promise<unknown>, change: Partial<RowsQuery>): void => {
+        /**
+         * Write it once more, from the retry.
+         *
+         * @returns {void}
+         */
+        const again = (): void => writeThenRead(key, write, change);
         const release = hold(key);
         writes.current += 1;
         setWriting(true);
-        write().then(() => {
-            run(change, true);
+        // A read in flight was asked before this choice: its answer is not drawn.
+        rowsseq.current += 1;
+        bandseq.current += 1;
+        inTurn(write).then(() => {
+            delete failed.current[key];
+            query.current = {...query.current, ...change};
             return;
         }).catch(() => {
-            setRowserror(true);
+            failed.current[key] = again;
         }).finally(() => {
             writes.current -= 1;
-            setWriting(writes.current > 0);
+            if (writes.current === 0) {
+                setWriting(false);
+                if (Object.keys(failed.current).length > 0) {
+                    setRowserror(true);
+                    setRowsloading(false);
+                    setBanderror(true);
+                    setBandloading(false);
+                } else {
+                    run({}, true);
+                }
+            }
             release();
         });
     };
 
     /**
-     * Store a new set of filter values in core's store, then read both regions again from the first page.
+     * Repeat what failed: the writes that did not land, whose read follows them, or the read alone.
      *
+     * @param {Function} read The region's read.
+     * @returns {void}
+     */
+    const retry = (read: () => void): void => {
+        const again = Object.values(failed.current);
+        failed.current = {};
+        if (again.length === 0) {
+            read();
+            return;
+        }
+        again.forEach((write) => write());
+    };
+
+    /**
+     * Draw the filters asked for and store them in core's store, then read both regions again from the first page.
+     *
+     * @param {Array} next Every filter of the report, as asked for.
      * @param {Function} write The write: core's set or reset.
      * @returns {void}
      */
-    const writeFilters = (write: () => Promise<boolean>): void =>
+    const writeFilters = (next: Filter[], write: () => Promise<boolean>): void => {
+        wanted.current = next;
+        setAsked(next);
         writeThenRead('theme_dimensions/classreport:filters', write, {page: 0});
+    };
 
-    // The panel draws each filter as the rows last counted it, its applied values as they are now.
-    const filters: Filter[] = (rows?.filters ?? []).map((filter) => (counted[filter.name]
+    /**
+     * Store a new set of filters: the whole of it, since core replaces the whole.
+     *
+     * @param {Array} next Every filter of the report, as asked for.
+     * @returns {void}
+     */
+    const storeFilters = (next: Filter[]): void =>
+        writeFilters(next, () => setFilters(reportid, target, allValues(next)));
+
+    // The panel draws each filter as the rows last counted it, its applied values as the reader asked for them.
+    const filters: Filter[] = (asked ?? rows?.filters ?? []).map((filter) => (counted[filter.name]
         ? {...filter, options: counted[filter.name].options}
         : filter));
 
@@ -413,7 +502,8 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         pendingwidths.current = null;
         if (next !== null) {
             const release = hold('theme_dimensions/classreport:width');
-            setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, next)).catch(() => undefined).finally(release);
+            inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, next)))
+                .catch(() => undefined).finally(release);
         }
         widthhold.current?.();
         widthhold.current = null;
@@ -506,7 +596,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 summary={summary}
                 loading={bandloading || writing}
                 error={banderror}
-                onRetry={() => loadBand(query.current)}
+                onRetry={() => retry(() => loadBand(query.current))}
             />
             <Bar
                 labels={labels}
@@ -529,14 +619,14 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 appliedsearch={current.search}
                 downloadable={rows !== null && rows.total > 0}
                 onSearch={onSearch}
-                onFilter={(filter, value) => writeFilters(() => setFilters(reportid, target, withChoice(filters, filter, value)))}
-                onRemoveFilter={(filter) => writeFilters(() => setFilters(reportid, target, without(filters, filter)))}
-                onClearFilters={() => writeFilters(() => resetFilters(reportid, target))}
+                onFilter={(filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value))}
+                onRemoveFilter={(filter) => storeFilters(without(wanted.current ?? filters, filter))}
+                onClearFilters={() => writeFilters(without(filters), () => resetFilters(reportid, target))}
                 onClearAll={() => {
                     setSearchtext('');
                     query.current = {...query.current, search: ''};
-                    if (filters.some((filter) => filter.applied)) {
-                        writeFilters(() => resetFilters(reportid, target));
+                    if (wanted.current !== null || filters.some((filter) => filter.applied)) {
+                        writeFilters(without(filters), () => resetFilters(reportid, target));
                     } else {
                         run({page: 0}, true);
                     }
@@ -554,7 +644,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 onResetWidths={() => {
                     setWidths({});
                     const release = hold('theme_dimensions/classreport:width');
-                    setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {}))
+                    inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {})))
                         .catch(() => undefined).finally(release);
                 }}
                 onView={setView}
@@ -569,7 +659,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 cards={cards}
                 narrow={narrow}
                 skeleton={{columns: skeleton, lead: LEAD, widths, sizing: SIZING}}
-                onRetry={() => loadRows(query.current, true)}
+                onRetry={() => retry(() => loadRows(query.current, true))}
             >
                 {body}
             </RowsRegion>

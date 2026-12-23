@@ -252,7 +252,7 @@
     <div class="dim-comp-ev-layout">
         <div class="dim-comp-ev-main">
             <h3 class="visually-hidden">{{#str}}listofevidence, tool_lp{{/str}}</h3>
-            <ol class="dim-comp-ev-list" data-region="dim-comp-ev-list">
+            <ol class="dim-comp-ev-list" data-region="dim-comp-ev-list" tabindex="-1">
                 {{#evidence}}
                 {{#dimmonthhead}}
                 <li class="dim-comp-ev-month" data-region="dim-comp-ev-month"><h3 class="dim-comp-ev-monthtitle">{{dimmonthhead}}</h3></li>
@@ -374,7 +374,14 @@
                 <span class="dim-comp-ev-skeleton" aria-hidden="true"></span>
                 <span class="visually-hidden">{{#str}} competency_evidenceloading, theme_dimensions {{/str}}</span>
             </div>
-            <p class="dim-comp-plans-empty" data-region="dim-comp-ev-failed" hidden>{{#str}} competency_evidencefailed, theme_dimensions {{/str}}</p>
+            <div role="alert">
+                <p class="dim-comp-plans-empty" data-region="dim-comp-ev-failed" hidden>
+                    {{#str}} competency_evidencefailed, theme_dimensions {{/str}}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="dim-comp-ev-retry">
+                        {{#str}} competency_evidenceretry, theme_dimensions {{/str}}
+                    </button>
+                </p>
+            </div>
             <div class="dim-comp-ev-morerow">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-action="dim-comp-ev-more" hidden>
                     {{#str}} competency_evidencemore, theme_dimensions {{/str}}

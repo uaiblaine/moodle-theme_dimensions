@@ -314,4 +314,39 @@ final class get_course_competency_extras_test extends \advanced_testcase {
         $this->setUser($grader);
         $this->assertTrue($this->ask($courseid)['data']['competencies'][0]['hasdistribution']);
     }
+
+    /**
+     * A teacher whose enrolment is suspended keeps the role, and core's login lets them in as a guest where the guest
+     * method has no password: the page's own list is answered, the class's figures are not. Enrolled again, they get
+     * them.
+     *
+     * @return void
+     */
+    public function test_a_lapsed_teacher_let_in_as_a_guest_gets_no_distribution(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $fixture = $this->course();
+        $courseid = (int) $fixture['course']->id;
+        $context = \core\context\course::instance($courseid);
+        $guest = $DB->get_record('enrol', ['courseid' => $courseid, 'enrol' => 'guest'], '*', MUST_EXIST);
+        $DB->set_field('enrol', 'password', '', ['id' => $guest->id]);
+        enrol_get_plugin('guest')->update_status($guest, ENROL_INSTANCE_ENABLED);
+        $manual = $DB->get_record('enrol', ['courseid' => $courseid, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($manual, (int) $fixture['teacher']->id, ENROL_USER_SUSPENDED);
+
+        $this->setUser($fixture['teacher']);
+        $this->assertTrue(has_capability(coursecompetencies::GRADE, $context), 'Precondition: the role survives.');
+        $this->assertTrue(can_access_course(get_course($courseid), null, '', true), 'Precondition: core lets them in.');
+        $result = $this->ask($courseid);
+        $this->assertFalse($result['error'], json_encode($result['exception'] ?? null));
+        $this->assertFalse($result['data']['staff']);
+        foreach ($result['data']['competencies'] as $entry) {
+            $this->assertFalse($entry['hasdistribution']);
+            $this->assertSame('', $entry['progresstextvalue']);
+        }
+
+        enrol_get_plugin('manual')->update_user_enrol($manual, (int) $fixture['teacher']->id, ENROL_USER_ACTIVE);
+        $this->setUser($fixture['teacher']);
+        $this->assertTrue($this->ask($courseid)['data']['competencies'][0]['hasdistribution']);
+    }
 }

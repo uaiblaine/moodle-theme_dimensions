@@ -393,6 +393,33 @@ final class builder_test extends \advanced_testcase {
     }
 
     /**
+     * A restore leaves the shared disk's fallback sheet alone while it is there: a cron in a new container restores on
+     * every run. The controls: the file gone, a restore writes it; a compile writes it over.
+     *
+     * @return void
+     */
+    public function test_a_restore_writes_the_fallback_only_where_it_is_gone(): void {
+        global $CFG;
+        $id = $this->flavour();
+        $this->seed_entry($id, builder::stamp(self::REV, self::SUBREV) . self::SHEET);
+        $this->builder()->restore($id);
+        $sheet = builder::sheet_path(self::REV, self::SUBREV, $id, 'ltr');
+        $fallback = glob("{$CFG->tempdir}/theme/dimensions/*{$id}.css");
+        $this->assertCount(1, $fallback, 'Control: gone, it is written.');
+        file_put_contents($fallback[0], 'kept');
+
+        unlink($sheet);
+        $this->assertSame(builder::RESTORED, $this->builder()->restore($id));
+        $this->assertFileExists($sheet);
+        $this->assertSame('kept', file_get_contents($fallback[0]));
+
+        unlink($sheet);
+        \cache::make('core', 'postprocessedcss')->purge();
+        $this->assertSame(builder::BUILT, $this->builder()->build($id));
+        $this->assertNotSame('kept', file_get_contents($fallback[0]), 'Control: a compile writes it over.');
+    }
+
+    /**
      * An entry not stamped at the current revisions is compiled again, never copied; a restore answers null for it.
      *
      * Boost Union's styles.php stores its compile unstamped, and a theme build moves the sub-revision without purging the

@@ -108,4 +108,33 @@ final class classreport_source_test extends \basic_testcase {
         $this->assertMatchesRegularExpression('~if \(on && shown > props\.maxcolumns\) \{\s*return;\s*\}~', $view);
         $this->assertStringContainsString('maxcolumns={props.maxcolumns}', $view);
     }
+
+    /**
+     * The newest choice wins: a second filter is built on the wanted set, a write waits its turn, a read in flight when a
+     * choice is made is dropped, and nothing is read while a write waits.
+     *
+     * @return void
+     */
+    public function test_a_second_choice_keeps_the_first(): void {
+        $source = $this->source('ClassReportView.tsx');
+        $this->assertStringContainsString('storeFilters(withChoice(wanted.current ?? filters, filter, value))', $source);
+        $this->assertStringContainsString('storeFilters(without(wanted.current ?? filters, filter))', $source);
+        $this->assertStringContainsString('queued.current === 0 ? write() : queue.current.then(write)', $source);
+        $this->assertMatchesRegularExpression('~rowsseq\.current \+= 1;\s*bandseq\.current \+= 1;\s*inTurn\(write\)~', $source);
+        $this->assertMatchesRegularExpression('~if \(writes\.current > 0\) \{\s*return;\s*\}\s*loadRows\(~', $source);
+    }
+
+    /**
+     * A failure is said before the empty state, which would answer for criteria nobody read, and its retry repeats what
+     * failed.
+     *
+     * @return void
+     */
+    public function test_a_failure_comes_before_the_empty_state(): void {
+        $rows = $this->source('../datareport/Rows.tsx');
+        $failure = strpos($rows, 'if (error && (!loaded || total === 0)) {');
+        $this->assertNotFalse($failure);
+        $this->assertGreaterThan($failure, strpos($rows, 'if (total === 0) {'));
+        $this->assertStringContainsString('failed.current[key] = again;', $this->source('ClassReportView.tsx'));
+    }
 }

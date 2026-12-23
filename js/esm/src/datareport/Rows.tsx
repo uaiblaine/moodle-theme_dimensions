@@ -18,8 +18,9 @@
  *
  * The first load draws a skeleton of the grid or of the cards, with aria-busy and a status for
  * assistive technology; later loads keep the old rows, dimmed, under a 2 px progress line. A failed
- * read says so with a retry, above the old rows when there are some. No rows is the empty state, worded
- * for a filtered view or an empty one. The rows themselves (the view's grid or cards) are the children.
+ * read says so with a retry, above the old rows when there are some and in place of the empty state, which
+ * would answer for criteria nobody read. No rows is the empty state, worded for a filtered view or an
+ * empty one. The rows themselves (the view's grid or cards) are the children.
  * Copied from local_evidencehub's datareport/Rows.tsx without the dock.
  *
  * Strings read from the view's labels: caption, loading, loaderror, retry, empty, nomatch, nomatchhelp,
@@ -62,12 +63,12 @@ type RowsRegionProps = {
 const RowsContent = ({labels, loaded, error, total, filtered, cards, narrow, skeleton, children,
         onRetry}: RowsRegionProps): ReactElement => {
     const retry = (
-        <p className="dim-comp-rview-error">
+        <p className="dim-comp-rview-error" role="alert">
             {labels.loaderror}{' '}
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
         </p>
     );
-    if (!loaded && error) {
+    if (error && (!loaded || total === 0)) {
         return retry;
     }
     if (!loaded) {

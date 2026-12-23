@@ -164,6 +164,42 @@ final class drawersummary_test extends \advanced_testcase {
     }
 
     /**
+     * A "log in as" session started inside a course is offered that course alone, though the person entered another
+     * one last; started at the site level, it is offered the last one.
+     *
+     * @return void
+     */
+    public function test_a_session_confined_to_a_course_is_offered_no_other(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$course, $student] = $this->course_with_pages();
+        $generator = self::getDataGenerator();
+        $other = $generator->create_course(['fullname' => 'Elsewhere']);
+        $unvisited = $generator->create_course(['fullname' => 'Never entered']);
+        $generator->enrol_user($student->id, $other->id, 'student');
+        $generator->enrol_user($student->id, $unvisited->id, 'student');
+        foreach ([[$course, 100], [$other, 50]] as [$entered, $ago]) {
+            $DB->insert_record('user_lastaccess', ['userid' => $student->id, 'courseid' => $entered->id,
+                'timeaccess' => time() - $ago]);
+        }
+
+        $names = [];
+        foreach (
+            [
+                'site' => \context_system::instance(),
+                'course' => \context_course::instance($course->id),
+                'unvisited' => \context_course::instance($unvisited->id),
+            ] as $from => $context
+        ) {
+            $this->setAdminUser();
+            \core\session\manager::loginas((int) $student->id, $context, false);
+            $names[$from] = drawersummary::resume()['name'];
+        }
+
+        $this->assertSame(['site' => 'Elsewhere', 'course' => 'Competencies & maps', 'unvisited' => ''], $names);
+    }
+
+    /**
      * The block switched off is a block with nothing to say.
      *
      * @return void

@@ -248,6 +248,43 @@ const names = (shell: HTMLElement): string[] => {
     return Array.from(cells).map((cell) => (cell.textContent || '').trim());
 };
 
+const FILTERS = 'core_reportbuilder_set_filters';
+
+/** Two rating filters, neither in force. */
+const TWO: Filter[] = [FILTER, {...FILTER, name: 'coursecompetency:rating2', title: 'Rating in Competency 2'}];
+
+/**
+ * A filter as the server answers it once set.
+ *
+ * @param {object} filter The filter.
+ * @param {string} value The option.
+ * @returns {object} The filter in force.
+ */
+const chosen = (filter: Filter, value: string): Filter => ({...filter, applied: true,
+    values: JSON.stringify({[`${filter.name}_operator`]: 1, [`${filter.name}_value`]: value})});
+
+/**
+ * Press an option of one of the panel's facets.
+ *
+ * @param {HTMLElement} shell The shell.
+ * @param {number} facet Which facet, in order.
+ * @param {string} option How the option's text starts.
+ * @returns {void}
+ */
+const press = (shell: HTMLElement, facet: number, option: string): void => {
+    const radios = Array.from(shell.querySelectorAll('[role="radiogroup"]')[facet].querySelectorAll('[role="radio"]'));
+    fireEvent.click(radios.find((radio) => (radio.textContent || '').startsWith(option)) as HTMLElement);
+};
+
+/**
+ * How many filters in force the bar shows as chips.
+ *
+ * @param {HTMLElement} shell The shell.
+ * @returns {number} The chips.
+ */
+const chips = (shell: HTMLElement): number =>
+    shell.querySelectorAll('[data-region="dim-comp-rview-chips"] [aria-label^="Remove filter"]').length;
+
 describe('the class report view', () => {
     it('asks for the rows and the band in two requests, each naming the page\'s group, never -1', async() => {
         const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer());
@@ -401,6 +438,75 @@ describe('the class report view', () => {
         await answer(write[0], true);
         await waitFor(() => expect(to(ROWS)).toHaveLength(2));
         expect(to(SUMMARY)).toHaveLength(2);
+    });
+
+    it('builds a second filter on the first one, whose write is still in flight', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
+        press(shell, 0, 'Good');
+        press(shell, 1, 'Not rated');
+        // The control: one write at a time, and both choices drawn before either is back.
+        expect(to(FILTERS)).toHaveLength(1);
+        expect(chips(shell)).toBe(2);
+        await answer(to(FILTERS)[0], true);
+        await waitFor(() => expect(to(FILTERS)).toHaveLength(2));
+        expect(to(ROWS)).toHaveLength(1);
+        expect(JSON.parse(to(FILTERS)[1].args.values as string)).toEqual({
+            'coursecompetency:rating1_operator': 1, 'coursecompetency:rating1_value': '1',
+            'coursecompetency:rating2_operator': 1, 'coursecompetency:rating2_value': '0',
+        });
+        await answer(to(FILTERS)[1], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        expect(to(SUMMARY)).toHaveLength(2);
+    });
+
+    it('drops a read asked before a choice, which would draw the filters without it', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
+        press(shell, 0, 'Good');
+        await answer(to(FILTERS)[0], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        press(shell, 1, 'Not rated');
+        await answer(to(ROWS)[1], rowsAnswer(['Stale'], {filters: [chosen(TWO[0], '1'), TWO[1]]}));
+        expect(names(shell)).toEqual(['Ana']);
+        expect(chips(shell)).toBe(2);
+        await answer(to(FILTERS)[1], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(3));
+        await answer(to(ROWS)[2], rowsAnswer(['Bia'], {filters: [chosen(TWO[0], '1'), chosen(TWO[1], '0')]}));
+        expect(names(shell)).toEqual(['Bia']);
+        expect(chips(shell)).toBe(2);
+    });
+
+    it('keeps the choice when its write fails, and the retry writes it again', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
+        press(shell, 0, 'Good');
+        await act(async() => {
+            to(FILTERS)[0].reject(new Error('down'));
+        });
+        const region = shell.querySelector('[data-region="dim-comp-rview-rows"]') as HTMLElement;
+        await waitFor(() => expect(region.querySelector('[role="alert"]')?.textContent).toContain('loaderror'));
+        expect(chips(shell)).toBe(1);
+        expect(to(ROWS)).toHaveLength(1);
+        fireEvent.click(region.querySelector('[role="alert"] button') as HTMLElement);
+        expect(to(FILTERS)).toHaveLength(2);
+        expect(to(FILTERS)[1].args).toEqual(to(FILTERS)[0].args);
+        await answer(to(FILTERS)[1], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        await answer(to(ROWS)[1], rowsAnswer(['Bia'], {filters: [chosen(TWO[0], '1'), TWO[1]]}));
+        expect(names(shell)).toEqual(['Bia']);
+        expect(region.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('says a read failed after an empty answer, instead of the empty state', async() => {
+        const shell = await mount(rowsAnswer([], {filters: TWO}), summaryAnswer());
+        const region = shell.querySelector('[data-region="dim-comp-rview-rows"]') as HTMLElement;
+        expect(region.querySelector('.dim-comp-rview-empty')).not.toBeNull();
+        press(shell, 0, 'Good');
+        await answer(to(FILTERS)[0], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        await act(async() => {
+            to(ROWS)[1].reject(new Error('down'));
+        });
+        expect(region.querySelector('[role="alert"] button')).not.toBeNull();
+        expect(region.querySelector('.dim-comp-rview-empty')).toBeNull();
     });
 });
 

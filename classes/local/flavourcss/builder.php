@@ -380,10 +380,13 @@ final class builder {
         make_localcache_directory('theme', false);
         css_store_css($theme, self::sheet_path($rev, $subrev, $flavourid, $direction), $css);
 
-        // The unversioned fallback styles.php can send while a sheet compiles.
+        // The unversioned fallback styles.php can send while a sheet compiles. It is on the shared disk and the compile
+        // that filled the MUC entry wrote it, so a restore, which every new container does, writes it only where it is gone.
         $fallbacksheet = make_temp_directory('theme/' . self::THEME) . '/'
             . self::filename(self::type($direction), 0, $flavourid);
-        css_store_css($theme, $fallbacksheet, $css);
+        if ($muc || !file_exists($fallbacksheet)) {
+            css_store_css($theme, $fallbacksheet, $css);
+        }
 
         // Delete older revisions from localcache.
         foreach (glob("{$CFG->localcachedir}/theme/*", GLOB_ONLYDIR) as $localcachedir) {

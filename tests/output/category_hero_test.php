@@ -169,8 +169,8 @@ final class category_hero_test extends \advanced_testcase {
         $this->assertContains((int) $hidden->id, $result->ids());
         $this->assert_no_count_panel($this->export($this->hero($categoryid)), 'Brigada', 'Formação continuada');
 
-        // The root of the course index, which kept a total in its hero until now.
-        $criteria = new criteria(0);
+        // The root of the course index, under a search: at rest it counts nothing.
+        $criteria = new criteria(0, ['search' => 'Test course']);
         $result = population::resolve($criteria);
         $this->assertGreaterThan(0, $result->total, 'Precondition: the root has courses to count.');
         $PAGE->set_url('/course/index.php');

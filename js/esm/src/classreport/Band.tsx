@@ -184,7 +184,7 @@ export const tiles = (labels: Record<string, string>, summary: SummaryAnswer): {
  */
 export const Band = ({labels, summary, loading, error, onRetry}: BandProps): ReactElement => {
     const retry = (
-        <p className="dim-comp-rview-error">
+        <p className="dim-comp-rview-error" role="alert">
             {labels.loaderror}{' '}
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
         </p>

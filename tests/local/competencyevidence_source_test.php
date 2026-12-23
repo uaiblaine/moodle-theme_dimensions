@@ -227,4 +227,22 @@ final class competencyevidence_source_test extends \basic_testcase {
 
         $this->assertSame($this->source(), (string) ($map['sourcesContent'][0] ?? ''));
     }
+
+    /**
+     * A failed read says so and offers to repeat it: the records of other criteria go, those of the criteria in force
+     * stay, and no older page is asked for with a cursor of the page before. Jest runs the module
+     * (js/esm/tests/competencyevidence).
+     *
+     * @return void
+     */
+    public function test_a_failure_keeps_no_other_criterias_records(): void {
+        $source = $this->source();
+        $this->assertMatchesRegularExpression(
+            '~state\.failedreset = reset;\s*if \(state\.drawn !== asked\) \{\s*forget\(\);~',
+            $source
+        );
+        $this->assertStringContainsString('platformshown && state.hasmore && !state.loading && !state.failed);', $source);
+        $this->assertStringContainsString('shown > 0 || state.loading || failed || nothing;', $source);
+        $this->assertStringContainsString('fetchPage(state.failedreset);', $source);
+    }
 }

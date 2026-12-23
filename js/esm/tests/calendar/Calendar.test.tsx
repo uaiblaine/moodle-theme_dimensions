@@ -610,6 +610,32 @@ describe('the keys and the filters', () => {
         expect(document.body.textContent).not.toContain('Stale');
     });
 
+    it('says the grid is busy until the newest request is back, whether it answers or fails', async() => {
+        mockAmdModule('core/notification', {exception: jest.fn(), addNotification: jest.fn()});
+        const settle: {resolve: (value: Answer) => void, reject: (error: Error) => void}[] = [];
+        await mount(props());
+        fetched.mockImplementation(() => new Promise((resolve, reject) => {
+            settle.push({resolve, reject});
+        }));
+        const busy = (): string | null | undefined =>
+            document.querySelector('[data-region="dim-cal-body"]')?.getAttribute('aria-busy');
+        const next = async(): Promise<void> => act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
+        });
+        expect(busy()).toBe('false');
+        await next();
+        await next();
+        expect(busy()).toBe('true');
+        await act(async() => settle[0].resolve(answer([], '2026-10-01', '2026-10-31')));
+        expect(busy()).toBe('true');
+        await act(async() => settle[1].resolve(answer([], '2026-11-29', '2027-01-02')));
+        expect(busy()).toBe('false');
+        await next();
+        expect(busy()).toBe('true');
+        await act(async() => settle[2].reject(new Error('down')));
+        expect(busy()).toBe('false');
+    });
+
     it('the category tree is a tree, and choosing a category narrows the range', async() => {
         await mount(props());
         const button = document.querySelector<HTMLElement>('[data-region="dim-cal-category"] button') as HTMLElement;

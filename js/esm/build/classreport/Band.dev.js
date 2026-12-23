@@ -191,7 +191,7 @@ const tiles = /* @__PURE__ */ __name((labels, summary) => {
   ];
 }, "tiles");
 const Band = /* @__PURE__ */ __name(({ labels, summary, loading, error, onRetry }) => {
-  const retry = /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-error", children: [
+  const retry = /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-error", role: "alert", children: [
     labels.loaderror,
     " ",
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {

@@ -26,7 +26,10 @@
  *   remembered, and the first page of them is fetched.
  * - Core re-rendered (no data-dim-firstpaint): the records already drawn are put back at once (their nodes are kept
  *   here, outside the region core replaced), then the first page is fetched again, since an action can change what
- *   the platform recorded. The latest request wins; a failure keeps what is there and says so in one quiet line.
+ *   the platform recorded.
+ * - The newest choice wins: the latest request is the only one drawn. A failure says so with a retry, which repeats what
+ *   failed, and leaves the controls working; it keeps the records on the page only while they answer the criteria in
+ *   force, and "Show older records" waits for the retry, since its cursor belongs to the page last read.
  * - The list: every item (core's evidence nodes, the records, the folded lines) is put in date order and headed by
  *   month on every paint. Core's nodes are moved, never copied, so core's menus keep their handlers.
  * - The bar: the scope (all, prior learning, from the platform), the count, Filters (a competency, a plan, a course,
@@ -120,6 +123,7 @@ const SELECTORS = {
     NOMATCH: '[data-region="dim-comp-ev-nomatch"]',
     LOADING: '[data-region="dim-comp-ev-loading"]',
     FAILED: '[data-region="dim-comp-ev-failed"]',
+    RETRY: '[data-action="dim-comp-ev-retry"]',
     MORE: '[data-action="dim-comp-ev-more"]',
     DETAIL: '[data-region="dim-comp-ev-detail"]',
     DETAILBODY: '[data-region="dim-comp-ev-detailbody"]',
@@ -146,6 +150,8 @@ const state = {
     cursor: {time: 0, id: 0},
     loading: false,
     failed: false,
+    failedreset: true,
+    drawn: '',
     ticket: 0,
     paints: 0,
     selected: '',
@@ -306,6 +312,24 @@ const foldNode = async(line) => {
 };
 
 /**
+ * The criteria in force as one text, to tell whether the kept records answer them.
+ *
+ * @returns {string}
+ */
+const criteria = () => JSON.stringify([state.filters, state.period]);
+
+/**
+ * Drop what the platform answered: its records, its folded lines, its total and where its next page starts.
+ */
+const forget = () => {
+    state.nodes.clear();
+    state.folds.clear();
+    state.total = -1;
+    state.hasmore = false;
+    state.cursor = {time: 0, id: 0};
+};
+
+/**
  * Ask for a page of the platform's records and keep it: the first page anew (reset), or the next one.
  *
  * @param {boolean} reset Whether this is the first page under the criteria in force.
@@ -316,6 +340,7 @@ const fetchPage = async(reset) => {
         return;
     }
     const ticket = ++state.ticket;
+    const asked = criteria();
     const pending = new Pending('theme_dimensions/competencyevidence:feed');
     state.loading = true;
     state.failed = false;
@@ -361,8 +386,8 @@ const fetchPage = async(reset) => {
             return;
         }
         if (reset) {
-            state.nodes.clear();
-            state.folds.clear();
+            forget();
+            state.drawn = asked;
             state.total = answer.total;
             state.facets = answer.facets;
         }
@@ -385,7 +410,14 @@ const fetchPage = async(reset) => {
         if (ticket === state.ticket) {
             state.loading = false;
             state.failed = true;
-            showProgress();
+            state.failedreset = reset;
+            if (state.drawn !== asked) {
+                forget();
+            }
+            const current = region();
+            if (current) {
+                paint(current);
+            }
         }
         window.console.error(error);
     } finally {
@@ -394,7 +426,8 @@ const fetchPage = async(reset) => {
 };
 
 /**
- * Show the loading line, the failure line and the button that loads older records as the state says.
+ * Show the loading line, the failure line and the button that loads older records as the state says. After a failure
+ * the retry stands in for the button.
  */
 const showProgress = () => {
     const root = region();
@@ -404,7 +437,7 @@ const showProgress = () => {
     const platformshown = state.platform && state.scope !== 'prior';
     root.querySelector(SELECTORS.LOADING).hidden = !(state.loading && platformshown);
     root.querySelector(SELECTORS.FAILED).hidden = !(state.failed && platformshown);
-    root.querySelector(SELECTORS.MORE).hidden = !(platformshown && state.hasmore && !state.loading);
+    root.querySelector(SELECTORS.MORE).hidden = !(platformshown && state.hasmore && !state.loading && !state.failed);
 };
 
 /**
@@ -632,16 +665,20 @@ const writeState = (root, shown, filtered) => {
     const prior = [...root.querySelectorAll(SELECTORS.NODE)].filter(priorPasses).length;
     const loaded = state.nodes.size;
     const platform = Math.max(state.total, loaded);
+    const failed = state.failed && state.platform && state.scope !== 'prior';
     const noprior = root.querySelector(SELECTORS.NOPRIOR);
     if (noprior) {
-        noprior.hidden = state.platform && state.scope !== 'prior' && (loaded > 0 || state.folds.size > 0);
+        noprior.hidden = failed || (state.platform && state.scope !== 'prior' && (loaded > 0 || state.folds.size > 0));
     }
     const nothing = prior === 0 && loaded === 0 && state.folds.size === 0 && filtered === 0 && !hasPeriod();
-    root.querySelector(SELECTORS.NOMATCH).hidden = shown > 0 || state.loading || nothing;
+    root.querySelector(SELECTORS.NOMATCH).hidden = shown > 0 || state.loading || failed || nothing;
 
+    // After a failure with nothing kept, how many records the platform holds is not known.
+    const unknown = state.failed && state.total < 0;
     const counts = {all: prior + platform, prior, platform};
     root.querySelectorAll(SELECTORS.CELL).forEach((cell) => {
-        cell.querySelector(SELECTORS.CELLCOUNT).textContent = String(counts[cell.dataset.value] || 0);
+        cell.querySelector(SELECTORS.CELLCOUNT).textContent = unknown && cell.dataset.value !== 'prior'
+            ? '–' : String(counts[cell.dataset.value] || 0);
         const chosen = cell.dataset.value === state.scope;
         cell.setAttribute('aria-checked', chosen ? 'true' : 'false');
         cell.tabIndex = chosen ? 0 : -1;
@@ -1237,8 +1274,9 @@ const wireSearch = (root) => {
 
 /**
  * Arm the list and the detail on one render of the region: a plain press on a title opens the detail (a modified
- * press follows the link), the close button and Escape close it, a detail's button presses core's entry, and "Load
- * older records" asks for the next page.
+ * press follows the link), the close button and Escape close it, a detail's button presses core's entry, "Show older
+ * records" asks for the next page and the failure's button for the page that failed. That button goes with its line, so
+ * the list takes its focus.
  *
  * @param {HTMLElement} root The region.
  */
@@ -1268,6 +1306,10 @@ const wireList = (root) => {
         }
     });
     root.querySelector(SELECTORS.MORE).addEventListener('click', () => fetchPage(false));
+    root.querySelector(SELECTORS.RETRY).addEventListener('click', () => {
+        root.querySelector(SELECTORS.LIST).focus();
+        fetchPage(state.failedreset);
+    });
 };
 
 /**

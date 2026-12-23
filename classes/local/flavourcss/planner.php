@@ -93,6 +93,7 @@ final class planner {
 
         [$rev, $subrev] = builder::revisions();
         $failed = self::failures();
+        $known = $failed;
         $results = [];
         $unbuilt = 0;
         foreach ($todo as [$flavourid, $direction]) {
@@ -126,7 +127,8 @@ final class planner {
             ($this->log)("flavourcss: no PHP binary to run a child with (\$CFG->pathtophp, or proc_open disabled); "
                 . "{$unbuilt} sheet(s) not built.");
         }
-        if (!$dryrun) {
+        // Writing the setting drops the theme's cached configuration on every node: only a memo that changed is written.
+        if (!$dryrun && $failed !== $known) {
             set_config(self::FAILED, $failed ? json_encode($failed) : null, 'theme_dimensions');
         }
 
