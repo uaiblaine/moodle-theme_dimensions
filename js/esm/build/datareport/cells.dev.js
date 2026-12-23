@@ -12,20 +12,22 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { memo } from "react";
 import { Html } from "../html";
 import { plain } from "./str";
-const Line = /* @__PURE__ */ __name(({ name, html }) => /* @__PURE__ */ jsxDEV(Html, { name, title: plain(html), html }, void 0, false, {
+const Drawn = /* @__PURE__ */ __name(({ name, html }) => /* @__PURE__ */ jsxDEV(Html, { name, title: plain(html), html }, void 0, false, {
   fileName: "public/theme/dimensions/js/esm/src/datareport/cells.tsx",
-  lineNumber: 39,
+  lineNumber: 40,
   columnNumber: 5
-}), "Line");
+}), "Drawn");
+const Line = memo(Drawn);
 const Lines = /* @__PURE__ */ __name(({ parts }) => /* @__PURE__ */ jsxDEV(Fragment, { children: parts.map((part, index) => /* @__PURE__ */ jsxDEV(Line, { name: index === 0 ? "dim-comp-rview-c" : "dim-comp-rview-sub", html: part }, index, false, {
   fileName: "public/theme/dimensions/js/esm/src/datareport/cells.tsx",
-  lineNumber: 51,
+  lineNumber: 55,
   columnNumber: 13
 })) }, void 0, false, {
   fileName: "public/theme/dimensions/js/esm/src/datareport/cells.tsx",
-  lineNumber: 49,
+  lineNumber: 53,
   columnNumber: 5
 }), "Lines");
 export {

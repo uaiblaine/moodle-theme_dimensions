@@ -458,6 +458,21 @@ final class areas_component_source_test extends \basic_testcase {
     }
 
     /**
+     * The focus an area leaves behind goes to something that can take it: what is inside a hidden section cannot, and
+     * the search may be folded to its icon.
+     *
+     * Changes that must make it fail: the hidden ones not passed over; the field focused where only its icon shows.
+     *
+     * @return void
+     */
+    public function test_the_focus_left_behind_goes_to_something_shown(): void {
+        $body = (string) preg_replace('~\s+~', ' ', $this->read('js/esm/src/areas/panel.ts'));
+        $this->assertStringContainsString("SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));", $body);
+        $this->assertStringContainsString('(target ?? page ?? (listing && focusTarget(listing)))?.focus(', $body);
+        $this->assertStringContainsString("import {focusTarget} from '../listing/mounts';", $body);
+    }
+
+    /**
      * A poster there for a search's matches alone goes with them, whatever the next answer is; the open one once closed.
      *
      * Changes that must make it fail: the server's mark not read; the poster brought back at rest; a closed one left behind.

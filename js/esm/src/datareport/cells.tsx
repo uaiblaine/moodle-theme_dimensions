@@ -25,6 +25,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {memo} from 'react';
 import type {ReactElement} from 'react';
 import {Html} from '../html';
 import {plain} from './str';
@@ -35,9 +36,12 @@ import {plain} from './str';
  * @param {object} props The line's class and its HTML.
  * @returns {object} The line.
  */
-export const Line = ({name, html}: {name: string, html: string}): ReactElement => (
+const Drawn = ({name, html}: {name: string, html: string}): ReactElement => (
     <Html name={name} title={plain(html)} html={html} />
 );
+
+/** The line, its title read off the HTML only when that changes: the report is drawn again at each key of the search. */
+export const Line = memo(Drawn);
 
 /**
  * One cell's content: its first line, then its sub-lines.

@@ -60,6 +60,7 @@ import {dragRail, paintRail, railState, scrollRail} from './rail';
 import {pagePress} from '../filterline/press';
 import {AREAS, LISTING} from '../listing/events';
 import {replaceKeeping} from '../listing/history';
+import {focusTarget} from '../listing/mounts';
 
 /**
  * The events the component and its page exchange, spelled once in listing/events.ts: the areas section's,
@@ -766,8 +767,8 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
 
     /**
      * Put the focus on the summary's own control, where a closed zeroed area has just gone. An area that went with the
-     * search it was there for is in no summary: the focus goes to the first area left, else to the courses sitting here,
-     * else to the search.
+     * search it was there for is in no summary: the focus goes to the first area left, else to the first one listed
+     * without a poster, else to the courses sitting here, else to the search. What is hidden takes no focus.
      *
      * @returns {void}
      */
@@ -777,9 +778,10 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         const target = box && !box.hidden
             ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
             : left?.querySelector<HTMLElement>(SELECTORS.control);
-        const page = document.querySelector<HTMLElement>(SELECTORS.directtitle)
-            ?? document.querySelector<HTMLElement>(`${SELECTORS.toolbar} ${SELECTORS.search}`);
-        (target ?? page)?.focus({preventScroll: true});
+        const listing = areas.closest<HTMLElement>(SELECTORS.listing);
+        const page = [areas.querySelector<HTMLElement>(`${SELECTORS.otherslist} a`),
+            document.querySelector<HTMLElement>(SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));
+        (target ?? page ?? (listing && focusTarget(listing)))?.focus({preventScroll: true});
     };
 
     /**

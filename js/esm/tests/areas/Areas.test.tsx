@@ -538,6 +538,35 @@ describe('theme_dimensions/areas/Areas', () => {
         expect(document.activeElement).toBe(document.getElementById('dim-direct-title'));
     });
 
+    it('gives the focus to an area listed without a poster, then to the search, while the courses sitting here are hidden', async() => {
+        await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, matchonly: true}]});
+        const direct = document.querySelector('[data-region="dim-direct"]') as HTMLElement;
+        const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
+        const list = document.querySelector('[data-region="dim-areas-others"]') as HTMLElement;
+        await press(controlOf(8));
+        await answer();
+        direct.hidden = true;
+        list.hidden = false;
+        list.querySelector('ul')?.insertAdjacentHTML('beforeend', '<li><a href="/course/index.php?categoryid=30">Pumps</a></li>');
+        await criteria({accordion: [], areas: {filtered: true}});
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect(document.activeElement).toBe(list.querySelector('a'));
+        expect(areas.hidden).toBe(false);
+    });
+
+    it('gives the focus to the search where nothing else is left to take it', async() => {
+        await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, matchonly: true}]});
+        await press(controlOf(8));
+        await answer();
+        // The site's own list of categories has no courses sitting in it.
+        document.querySelector('[data-region="dim-direct"]')?.remove();
+        await criteria({accordion: [], areas: {filtered: false}});
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect(document.activeElement).toBe(document.querySelector('input[type="search"]'));
+    });
+
     it('puts every pill back when the request fails', async() => {
         await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, label: '2 results'}]});
         await act(async() => {

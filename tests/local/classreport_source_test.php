@@ -226,6 +226,8 @@ final class classreport_source_test extends \basic_testcase {
         $cells = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/datareport/cells.tsx');
         $this->assertStringContainsString("import {Html} from '../html';", $cells);
         $this->assertStringContainsString('<Html name={name} title={plain(html)} html={html} />', $cells);
+        // Its title is parsed out of the HTML at each key of the search otherwise.
+        $this->assertStringContainsString("\nexport const Line = memo(Drawn);\n", $cells);
         $this->assertStringContainsString("import {Line} from '../datareport/cells';", $this->source('cells.tsx'));
         $this->assertSame(2, substr_count($this->source('cells.tsx'), '<Line '), 'The learner, and the fields under it.');
     }

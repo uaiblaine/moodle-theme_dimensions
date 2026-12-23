@@ -1,4 +1,4 @@
-import{Html as i}from"../html";import{plain as n}from"./str";import{Fragment as p,jsx as m}from"react/jsx-runtime";/**
+import{memo as r}from"react";import{Html as n}from"../html";import{plain as i}from"./str";import{Fragment as c,jsx as e}from"react/jsx-runtime";/**
  * A cell drawn from the server's formatted HTML, one fact per line.
  *
  * A data report's cells are formatted on the server, where the masking and the escaping ran, so a cell
@@ -8,4 +8,4 @@ import{Html as i}from"../html";import{plain as n}from"./str";import{Fragment as 
  * @module     theme_dimensions/datareport/cells
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */const o=({name:e,html:t})=>m(i,{name:e,title:n(t),html:t}),l=({parts:e})=>m(p,{children:e.map((t,r)=>m(o,{name:r===0?"dim-comp-rview-c":"dim-comp-rview-sub",html:t},r))});export{o as Line,l as Lines};
+ */const p=({name:m,html:t})=>e(n,{name:m,title:i(t),html:t}),a=r(p),g=({parts:m})=>e(c,{children:m.map((t,o)=>e(a,{name:o===0?"dim-comp-rview-c":"dim-comp-rview-sub",html:t},o))});export{a as Line,g as Lines};

@@ -91,6 +91,7 @@ import { dragRail, paintRail, railState, scrollRail } from "./rail";
 import { pagePress } from "../filterline/press";
 import { AREAS, LISTING } from "../listing/events";
 import { replaceKeeping } from "../listing/history";
+import { focusTarget } from "../listing/mounts";
 const EVENTS = { ...AREAS, ...LISTING };
 const labelled = /* @__PURE__ */ __name(async (context) => {
   const keys = Object.keys(LABELS);
@@ -445,8 +446,12 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     const box = areas.querySelector(SELECTORS.nomatch);
     const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
     const target = box && !box.hidden ? box.querySelector(SELECTORS.nomatchsummary) : left?.querySelector(SELECTORS.control);
-    const page = document.querySelector(SELECTORS.directtitle) ?? document.querySelector(`${SELECTORS.toolbar} ${SELECTORS.search}`);
-    (target ?? page)?.focus({ preventScroll: true });
+    const listing = areas.closest(SELECTORS.listing);
+    const page = [
+      areas.querySelector(`${SELECTORS.otherslist} a`),
+      document.querySelector(SELECTORS.directtitle)
+    ].find((one) => one && !one.closest("[hidden]"));
+    (target ?? page ?? (listing && focusTarget(listing)))?.focus({ preventScroll: true });
   }, "focusSummary");
   const applyExpandable = /* @__PURE__ */ __name((poster) => {
     const id = poster ? Number(poster.dataset.categoryid) : 0;
