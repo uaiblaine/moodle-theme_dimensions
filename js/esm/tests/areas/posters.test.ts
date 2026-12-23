@@ -22,7 +22,7 @@
 
 import {markTitles} from '../../src/areas/mark';
 import {
-    fitReveal, loadedAllEmpty, paintAllEmpty, paintPosters, paintReveal, paintSearchAll, setHidden,
+    fitReveal, loadedAllEmpty, paintAllEmpty, paintOthers, paintPosters, paintReveal, paintSearchAll, setHidden,
 } from '../../src/areas/posters';
 import {paintRail, railFrom} from '../../src/areas/rail';
 import {drawPage, posterEl} from './page';
@@ -71,6 +71,25 @@ describe('theme_dimensions/areas/posters', () => {
         expect(link.getAttribute('href')).toBe('https://example.com/course/index.php?q=x');
         paintSearchAll(areas, '');
         expect(link.hidden).toBe(true);
+    });
+
+    it('lists the areas holding a result that have no poster, each a link to its results, and none at rest', () => {
+        const {areas} = drawPage({posters: [{id: 8, name: 'A', count: 0}]});
+        const box = areas.querySelector('[data-region="dim-areas-others"]') as HTMLElement;
+        const answer = [
+            {id: 8, name: 'A', count: 2, resultlabel: '2 results', ctaurl: 'https://example.com/c?categoryid=8&q=x'},
+            {id: 9, name: 'B <b>&', count: 1, resultlabel: '1 result', ctaurl: 'https://example.com/c?categoryid=9&q=x'},
+            {id: 10, name: 'C', count: 0, resultlabel: '0 results', ctaurl: 'https://example.com/c?categoryid=10&q=x'},
+        ];
+        paintOthers(areas, answer, true);
+        expect(box.hidden).toBe(false);
+        const links = Array.from(box.querySelectorAll('a'));
+        expect(links.map((link) => [link.textContent, link.href])).toEqual([
+            ['B <b>& \u00b7 1 result', 'https://example.com/c?categoryid=9&q=x'],
+        ]);
+        paintOthers(areas, answer, false);
+        expect(box.hidden).toBe(true);
+        expect(box.querySelectorAll('li')).toHaveLength(0);
     });
 
     it('reads "nothing anywhere" off a render drawn with a zeroed area open', () => {

@@ -3407,7 +3407,8 @@ body.dim-category {
     // visitor's merely listed area. It is where the server's Close of a zeroed area lands, so
     // the fixed navbar is cleared the way a poster's fragment clears it. The native marker stays:
     // the design keeps it, and it is what says the line opens.
-    .dim-areas__nomatch {
+    .dim-areas__nomatch,
+    .dim-areas__others {
         margin-top: 16px;
         border: 1px solid var(--dim-line);
         border-radius: var(--dim-ds-radius-lg, 12px);
@@ -3426,6 +3427,13 @@ body.dim-category {
             outline: none;
             box-shadow: 0 0 0 3px var(--dim-ring);
         }
+    }
+
+    .dim-areas__otherslabel {
+        margin: 0;
+        padding: 12px 16px 6px;
+        color: var(--dim-ink);
+        font-weight: 600;
     }
 
     .dim-areas__nomatchlist {

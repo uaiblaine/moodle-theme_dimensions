@@ -391,6 +391,7 @@ $string['category_allempty'] = 'Nenhum curso corresponde à busca e aos filtros.
 $string['category_allemptyhint'] = 'Tente outro termo ou limpe os filtros.';
 $string['category_areas'] = 'Áreas em {$a}';
 $string['category_areas_hint'] = 'Toque em uma área para ver os cursos.';
+$string['category_areas_others'] = 'Outras áreas com resultados';
 $string['category_areas_root'] = 'Áreas';
 $string['category_badges'] = 'Instituições';
 $string['category_card_close'] = 'Ocultar cursos';

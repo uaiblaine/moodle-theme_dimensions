@@ -431,4 +431,17 @@ final class areas_component_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString('window.matchMedia(PHONE).matches,', $this->inner('tracks'));
     }
+
+    /**
+     * The listing hands every answer to the list of the areas with a result and no poster, on a page with no poster too.
+     *
+     * @return void
+     */
+    public function test_a_result_with_no_poster_is_listed(): void {
+        $this->assertStringContainsString(
+            'paintOthers(areas, (response.accordion || []) as Entry[], Boolean(word.filtered));',
+            $this->read('js/esm/src/listing/store.ts')
+        );
+        $this->assertStringContainsString('!posterOf(areas, Number(entry.id))', $this->read('js/esm/src/areas/posters.ts'));
+    }
 }

@@ -2037,8 +2037,7 @@ Server and data:
 - **The areas offered to an account can be pruned to the ones with something for it** (`local\category\offers`,
   setting `categoryrelevantareas`, only a stored `'1'`; owner 2026-12-01). It prunes what is OFFERED (the tree, hence
   the posters and a panel's strip, and the root's directory, through `scope::is_relevant()`) and withholds nothing:
-  the population, the search, a flat listing and the area's own address are untouched, so a chip's count can name a
-  course of an area no poster shows. A seed is an active, later or pending enrolment or a favourite (a hidden course's
+  the population, the search, a flat listing and the area's own address are untouched. A seed is an active, later or pending enrolment or a favourite (a hidden course's
   only with `moodle/course:viewhiddencourses` in it), an offer of an OPEN category, or `moodle/category:manage` there;
   every seed marks its stored path. Two offers are judged per viewer: enrol_coursecompleted's, for a viewer actively
   enrolled in the course it names, and an UNLISTED course's, only when `access::filter_courses()` would name it to the
@@ -2053,7 +2052,10 @@ Server and data:
   the default costs are its signature, because they change with no event. One request builds the index, under a core
   lock that the others wait two seconds for (then they build their own and store nothing), and an entry lives two hours
   at most. The unlisted probe asks about `PROBE_CAP` courses at most, an area's newest first, one an area in turn: past
-  that an area can be left out though the plugin would name a course of it. `offers::terms()` is the classifier's
+  that an area can be left out though the plugin would name a course of it. The rule is the page's at rest: under a
+  criterion an area holding a match is offered whatever it said (`population::offer_matches()`, gates
+  `offers_matches_*`), and a search typed on a page at rest, which has no poster for such an area, lists it as a link
+  (`posters.ts::paintOthers()`). `offers::terms()` is the classifier's
   per-method rule without the viewer's terms and with a later window counted: change both together, and
   `offers_test::test_every_course_the_classifier_opens_has_its_area_offered` holds the direction that matters.
 
@@ -2198,7 +2200,8 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   (`publiccalendarrev`), renewed by the observers in `db/events.php`, by `branding::forget_all()`, by the switches'
   updated callback `theme_dimensions_public_calendar_changed()` and by age (`ROTATION`): a page loaded after a change
   asks for addresses no cache holds, so no CDN is purged. A bump purges the cache only when it renews the events' half: a
-  course edited leaves the events' answers kept, and the courses' old ones to the definition's day. The route answers only the current token (302 `no-store`
+  course edited leaves the events' answers kept, and the courses' old ones until the next such purge (a day at most on
+  Redis, through the definition's `ttl`; the file store never frees them by age). The route answers only the current token (302 `no-store`
   otherwise), only the windows the client asks for (`canonical()`: a day, a week, a month's grid), and keeps none
   further than `REACH_MONTHS` from now (answered `no-store`). A cached half is as old as its token plus the CDN's
   lifetime, so a clock-dependent field in it (`held`, which nothing on the visitor path reads today) can be that much
@@ -2685,7 +2688,8 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   the reader asked for is drawn at the press and kept apart from the last answer, so a second choice is built on the
   first; writes go one after another and one read follows the last; an answer but the newest request's is dropped; a
   failed read or write shows its line with "Retry"/"Try again" in a `role="alert"`, before any empty state, and every
-  control keeps working. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
+  control keeps working. A failed write stays pending by kind and goes again before the next read, the newest of its kind
+  alone, holding back no other kind; a number that is not known is a dash or nothing, never 0. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
   the line that says so (class report, `data-report.md`). Jest: `js/esm/tests/classreport`,
   `js/esm/tests/competencyevidence` (the AMD source compiled in the test).
 - **The hooks, by reader.** `tool_lp/planactions`: the root `data-region="plans"` (replaced whole, so it is the

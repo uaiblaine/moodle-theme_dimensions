@@ -537,6 +537,43 @@ export const paintSearchAll = (areas: HTMLElement, url: string): void => {
 };
 
 /**
+ * List the areas holding a result that have no poster on this page, each a link to its results.
+ *
+ * A page at rest offers an account only the areas with something for it (local\category\offers), and a search made in
+ * place can match in another: the answer names it, and a page loaded at the search's own address draws its poster.
+ * The listing calls it, not the posters' component, which has nothing to mount on a page with no poster at all.
+ *
+ * @param {Element} areas The areas section.
+ * @param {Array} accordion The answer's areas.
+ * @param {boolean} filtered Whether the answer is in result mode.
+ * @returns {void}
+ */
+export const paintOthers = (areas: HTMLElement, accordion: Entry[], filtered: boolean): void => {
+    const box = areas.querySelector<HTMLElement>(SELECTORS.others);
+    const list = areas.querySelector<HTMLElement>(SELECTORS.otherslist);
+    if (!box || !list) {
+        return;
+    }
+    const others = filtered
+        ? accordion.filter((entry) => Number(entry.count) > 0 && !posterOf(areas, Number(entry.id)))
+        : [];
+    list.replaceChildren(...others.map((entry) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = entry.ctaurl || entry.url || '';
+        link.textContent = [entry.name, entry.resultlabel].filter(Boolean).join(' \u00b7 ');
+        item.append(link);
+        return item;
+    }));
+    setHidden(box, others.length === 0);
+    // A page offering no area at rest says there is none, which the list would deny.
+    const empty = areas.querySelector<HTMLElement>(SELECTORS.empty);
+    if (empty) {
+        setHidden(empty, others.length > 0);
+    }
+};
+
+/**
  * Whether nothing matches anywhere, as the server's render says it with no panel open.
  *
  * The server draws the "nothing anywhere" box hidden while a panel is open, so a page loaded with a zeroed

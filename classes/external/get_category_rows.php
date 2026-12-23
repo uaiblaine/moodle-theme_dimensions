@@ -357,7 +357,10 @@ class get_category_rows extends external_api {
             'categoryid' => new external_value(PARAM_INT, 'The category this page belongs to.'),
             'page' => new external_value(PARAM_INT, 'The zero-based page this is.'),
             'pagesize' => new external_value(PARAM_INT, 'How many cards a full page holds.'),
-            'total' => new external_value(PARAM_INT, 'How many courses match the request, post-filter.'),
+            'total' => new external_value(
+                PARAM_INT,
+                'How many courses match the request, post-filter; 0 at the root with no search, where none is counted.'
+            ),
             'hasmore' => new external_value(PARAM_BOOL, 'Whether a page follows this one.'),
             'countnumber' => new external_value(PARAM_TEXT, 'The count line\'s number, formatted, which the design sets in bold.'),
             'countline' => new external_value(

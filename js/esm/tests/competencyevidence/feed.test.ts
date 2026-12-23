@@ -133,6 +133,14 @@ const records = (): string[] => Array.from(document.querySelectorAll<HTMLElement
     .filter((node) => !node.hidden).map((node) => node.dataset.dimKey ?? '');
 
 /**
+ * What the "From the platform" cell counts.
+ *
+ * @returns {string} The count, or the dash.
+ */
+const cell = (): string =>
+    document.querySelector('[data-value="platform"] [data-region="dim-comp-scope-count"]')?.textContent ?? '';
+
+/**
  * Ask for the last month, or clear the period.
  *
  * @param {string} name The period's button: periodclear, or a quick option's value.
@@ -168,7 +176,8 @@ describe('the evidence page\'s records', () => {
         expect(part('ev-more').hidden).toBe(true);
         expect(part('ev-nomatch').hidden).toBe(true);
         expect(part('ev-noprior').hidden).toBe(true);
-        expect(document.querySelector('[data-value="platform"] [data-region="dim-comp-scope-count"]')?.textContent).toBe('–');
+        expect(cell()).toBe('–');
+        expect(part('total').textContent).toBe('');
 
         part('ev-retry').focus();
         part('ev-retry').click();
@@ -180,6 +189,21 @@ describe('the evidence page\'s records', () => {
         requests[2].resolve(answer([3]));
         await settled();
         expect(records()).toEqual(['e3']);
+    });
+
+    it('says no count and no empty state while another choice loads after a failure', async() => {
+        start();
+        expect([cell(), part('total').textContent, part('ev-noprior').hidden]).toEqual(['–', '', true]);
+        requests[0].reject(new Error('down'));
+        await settled();
+        period('quick');
+        await settled();
+        expect(part('ev-loading').hidden).toBe(false);
+        expect([cell(), part('total').textContent, part('ev-noprior').hidden]).toEqual(['–', '', true]);
+        // The control: an answer with nothing in it is a count, and says so.
+        requests[1].resolve(answer([]));
+        await settled();
+        expect([cell(), part('total').textContent, part('ev-noprior').hidden]).toEqual(['0', 'competency_evidencecount', false]);
     });
 
     it('keeps the page and asks for the same next one when it is the next one that fails', async() => {

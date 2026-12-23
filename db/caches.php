@@ -147,7 +147,9 @@ $definitions = [
     ],
     // The public calendar's two halves (local\calendar\publiccache::half()): what a visitor is shown, the same for
     // everybody, keyed by the half, its token, the language and the window. A bump of a token makes the entries under
-    // the old one unreachable; they go with the events' next bump, or after a day, the longest a token stands.
+    // the old one unreachable; the events' next bump purges them. The time to live is the longest a token stands: a store
+    // that expires keys by itself (Redis) frees them then, and one that only refuses an old entry when it is asked for
+    // again (the file store) keeps them until a purge.
     'publiccalendar' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,

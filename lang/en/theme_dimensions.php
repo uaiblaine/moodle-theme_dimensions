@@ -391,6 +391,7 @@ $string['category_allempty'] = 'No course matches the search and the filters.';
 $string['category_allemptyhint'] = 'Try another term or clear the filters.';
 $string['category_areas'] = 'Areas in {$a}';
 $string['category_areas_hint'] = 'Tap an area to see its courses.';
+$string['category_areas_others'] = 'Other areas with results';
 $string['category_areas_root'] = 'Areas';
 $string['category_badges'] = 'Institutions';
 $string['category_card_close'] = 'Hide courses';

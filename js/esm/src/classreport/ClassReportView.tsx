@@ -30,9 +30,10 @@
  *
  * The newest choice wins. What the reader asked for is drawn at the press and kept in a ref (wanted), so a second
  * choice made before the first is back is built on it. The writes go one after another, whatever they write; nothing
- * is read while one waits, a read already in flight is dropped, and the read after the last write is everybody's. An
- * answer that is drawn is the truth and clears what was asked. A failed write or read says so with a retry, which
- * repeats what failed, and leaves every control as the reader set it.
+ * is read while one waits, a read already in flight is dropped, and one read after the last write is everybody's. A
+ * read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters, the columns): the
+ * rows say so, the control keeps the choice, and the next thing the reader does, the retry included, sends it again
+ * first. What else was asked meanwhile is read whether it lands or not.
  *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
@@ -80,6 +81,10 @@ export const ROOT = '[data-region="dim-comp-classreport"]';
 /** A write that failed, sent once more. */
 type Repeat = () => void;
 
+/** The kinds of write a read follows, each the name of its hold. */
+const FILTERS = 'theme_dimensions/classreport:filters';
+const COLUMNS = 'theme_dimensions/classreport:columns';
+
 /** The wait before the search is sent, after the last key (data-report.md). */
 const SEARCH_DELAY = 300;
 
@@ -116,6 +121,21 @@ export const preferenceOf = (usedefault: boolean, chosen: string[], widths: Reco
     ({usedefault: false, columns: usedefault ? [] : chosen, widths: widthList(widths)});
 
 /**
+ * An answer with the columns the reader asked for, as the next one will show them once their write has landed.
+ *
+ * @param {object} answer The rows answer.
+ * @param {Array|null} asked The competency columns' keys, or null for the default ones.
+ * @returns {object} The answer, its columns and preference those asked for.
+ */
+const withColumns = (answer: RowsAnswer, asked: string[] | null): RowsAnswer => (asked === null
+    ? {...answer, preference: {usedefault: true, columns: [], widths: []}}
+    : {
+        ...answer,
+        columns: answer.columns.map((column) => (column.fixed ? column : {...column, active: asked.includes(column.key)})),
+        preference: {...answer.preference, usedefault: false, columns: asked},
+    });
+
+/**
  * The view.
  *
  * @param {object} props The props class_report_view::props() wrote; see ViewProps.
@@ -143,15 +163,22 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const [banderror, setBanderror] = useState(false);
     // A write in flight (filters, columns): both regions dim at the press, not when the write has answered.
     const [writing, setWriting] = useState(false);
-    // The writes not landed yet that a read follows, the turn of the next write, and the writes to repeat on a retry.
+    // The writes not landed yet that a read follows, and whether a read is owed once they are all back.
     const writes = useRef(0);
+    const owed = useRef(false);
+    // The turn of the next write; the newest write of each kind, and the ones among them that failed.
     const queue = useRef<Promise<unknown>>(Promise.resolve());
     const queued = useRef(0);
+    const newest = useRef<Record<string, Repeat>>({});
     const failed = useRef<Record<string, Repeat>>({});
-    // The filters the reader asked for, until an answer is drawn; null while the answer's own stand.
+    // The filters the reader asked for, until an answer read with them is drawn; null while the answer's own stand.
     const wanted = useRef<Filter[] | null>(null);
     const [asked, setAsked] = useState<Filter[] | null>(null);
-    const [widths, setWidths] = useState<Record<string, number>>({});
+    // The columns the reader asked for, null for the default ones, put on an answer while their write has not landed.
+    const columnsasked = useRef<string[] | null>(null);
+    const [widths, setWidthsState] = useState<Record<string, number>>({});
+    // The widths as they are now, for a write that waits or is repeated: every write of the preference carries them.
+    const widthsnow = useRef<Record<string, number>>({});
     const [counted, setCounted] = useState<Record<string, Filter>>({});
 
     const rowsseq = useRef(0);
@@ -165,6 +192,17 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const widthhold = useRef<(() => void) | null>(null);
     const pendingwidths = useRef<Record<string, number> | null>(null);
     const flushref = useRef<() => void>(() => undefined);
+
+    /**
+     * Draw the widths, and keep them for the writes that carry them.
+     *
+     * @param {object} next The widths by key.
+     * @returns {void}
+     */
+    const setWidths = useCallback((next: Record<string, number>): void => {
+        widthsnow.current = next;
+        setWidthsState(next);
+    }, []);
 
     /**
      * Read a page of rows; an answer to an older request than the newest is dropped.
@@ -195,11 +233,12 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 query.current = {...query.current, page: answer.page};
                 setCurrent(query.current);
             }
-            failed.current = {};
-            wanted.current = null;
-            setAsked(null);
-            setRows(answer);
-            setRowserror(false);
+            if (!failed.current[FILTERS]) {
+                wanted.current = null;
+                setAsked(null);
+            }
+            setRows(failed.current[COLUMNS] ? withColumns(answer, columnsasked.current) : answer);
+            setRowserror(Object.keys(failed.current).length > 0);
             setRowsloading(false);
             return;
         }).catch(() => {
@@ -208,7 +247,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 setRowsloading(false);
             }
         });
-    }, [target]);
+    }, [target, setWidths]);
 
     /**
      * Read the band's figures; an answer to an older request than the newest is dropped.
@@ -238,7 +277,24 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     }, [target]);
 
     /**
-     * Change what is asked for and read the regions it moves; while a write waits, the read after it does.
+     * Send again the writes that failed, if any: a read follows whether they land or not.
+     *
+     * @returns {boolean} Whether there was one.
+     */
+    const resend = useCallback((): boolean => {
+        const again = Object.values(failed.current);
+        if (again.length === 0) {
+            return false;
+        }
+        owed.current = true;
+        again.forEach((write) => write());
+
+        return true;
+    }, []);
+
+    /**
+     * Change what is asked for and read the regions it moves; while a write waits, or a failed one is sent again, the
+     * read after it does.
      *
      * @param {object} change The parts of the query that change.
      * @param {boolean} readband Whether the band moves (and so the panel's counts).
@@ -248,13 +304,17 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         query.current = {...query.current, ...change};
         setCurrent(query.current);
         if (writes.current > 0) {
+            owed.current = true;
+            return;
+        }
+        if (resend()) {
             return;
         }
         loadRows(query.current, readband);
         if (readband) {
             loadBand(query.current);
         }
-    }, [loadRows, loadBand]);
+    }, [loadRows, loadBand, resend]);
 
     // Behat waits on these holds: each is released once the answer it waited for has been drawn.
     useEffect(() => {
@@ -370,9 +430,10 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     /**
      * Write something the rows depend on, then read both regions again once no other write waits. The regions dim
      * at the press: the write is a round trip of its own, and the reader would otherwise wait for it with nothing
-     * moving. Each write of a kind carries that kind whole, so one that lands makes up for an earlier one that failed.
+     * moving. Each write of a kind carries that kind whole, so a newer one stands for those before it: only the newest
+     * is ever sent again. A kind that failed holds back no read of the other.
      *
-     * @param {string} key The hold's name, one per kind of write.
+     * @param {string} key The kind, FILTERS or COLUMNS.
      * @param {Function} write The write: core's filters, or the theme's preference.
      * @param {object} change What the read after the write asks for differently.
      * @returns {void}
@@ -387,26 +448,32 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         const release = hold(key);
         writes.current += 1;
         setWriting(true);
-        // A read in flight was asked before this choice: its answer is not drawn.
+        newest.current[key] = again;
+        delete failed.current[key];
+        // A read in flight was asked before this choice: its answer is not drawn, and another is owed for it.
+        owed.current = owed.current || rowshold.current !== null || bandhold.current !== null;
         rowsseq.current += 1;
         bandseq.current += 1;
         inTurn(write).then(() => {
-            delete failed.current[key];
             query.current = {...query.current, ...change};
+            owed.current = true;
             return;
         }).catch(() => {
-            failed.current[key] = again;
+            if (newest.current[key] === again) {
+                failed.current[key] = again;
+            }
         }).finally(() => {
             writes.current -= 1;
             if (writes.current === 0) {
                 setWriting(false);
                 if (Object.keys(failed.current).length > 0) {
                     setRowserror(true);
-                    setRowsloading(false);
-                    setBanderror(true);
-                    setBandloading(false);
-                } else {
-                    run({}, true);
+                }
+                if (owed.current) {
+                    owed.current = false;
+                    setCurrent(query.current);
+                    loadRows(query.current, true);
+                    loadBand(query.current);
                 }
             }
             release();
@@ -414,19 +481,21 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     };
 
     /**
-     * Repeat what failed: the writes that did not land, whose read follows them, or the read alone.
+     * Repeat what failed: the writes that did not land, whose read follows them, or the read alone; while a write
+     * waits, the read after it.
      *
      * @param {Function} read The region's read.
      * @returns {void}
      */
     const retry = (read: () => void): void => {
-        const again = Object.values(failed.current);
-        failed.current = {};
-        if (again.length === 0) {
-            read();
+        if (resend()) {
             return;
         }
-        again.forEach((write) => write());
+        if (writes.current > 0) {
+            owed.current = true;
+            return;
+        }
+        read();
     };
 
     /**
@@ -439,7 +508,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const writeFilters = (next: Filter[], write: () => Promise<boolean>): void => {
         wanted.current = next;
         setAsked(next);
-        writeThenRead('theme_dimensions/classreport:filters', write, {page: 0});
+        writeThenRead(FILTERS, write, {page: 0});
     };
 
     /**
@@ -477,15 +546,12 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             return;
         }
         const next = on ? [...chosenkeys, key] : chosenkeys.filter((chosen) => chosen !== key);
+        columnsasked.current = next;
         if (rows) {
-            setRows({
-                ...rows,
-                columns: rows.columns.map((column) => (column.key === key ? {...column, active: on} : column)),
-                preference: {...rows.preference, usedefault: false, columns: next},
-            });
+            setRows(withColumns(rows, next));
         }
-        const preference: Preference = {usedefault: false, columns: next, widths: widthList(widths)};
-        writeThenRead('theme_dimensions/classreport:columns', () => setPreference(props.courseid, preference), {});
+        writeThenRead(COLUMNS, () => setPreference(props.courseid,
+            {usedefault: false, columns: next, widths: widthList(widthsnow.current)}), {});
     };
 
     /**
@@ -635,11 +701,15 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 onDefaultColumns={() => {
                     // The server forgets the widths with the column choice.
                     setWidths({});
+                    columnsasked.current = null;
                     if (rows) {
-                        setRows({...rows, preference: {usedefault: true, columns: [], widths: []}});
+                        setRows(withColumns(rows, null));
                     }
-                    writeThenRead('theme_dimensions/classreport:columns',
-                        () => setPreference(props.courseid, {usedefault: true, columns: [], widths: []}), {});
+                    // Sent again after a failure, it keeps a width set since.
+                    writeThenRead(COLUMNS, () => setPreference(props.courseid,
+                        Object.keys(widthsnow.current).length > 0
+                            ? preferenceOf(true, [], widthsnow.current)
+                            : {usedefault: true, columns: [], widths: []}), {});
                 }}
                 onResetWidths={() => {
                     setWidths({});

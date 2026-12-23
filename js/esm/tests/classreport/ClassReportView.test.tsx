@@ -285,6 +285,32 @@ const press = (shell: HTMLElement, facet: number, option: string): void => {
 const chips = (shell: HTMLElement): number =>
     shell.querySelectorAll('[data-region="dim-comp-rview-chips"] [aria-label^="Remove filter"]').length;
 
+/**
+ * A report whose first filter, "Good", could not be written.
+ *
+ * @returns {Promise} The shell and its rows' region, which says so.
+ */
+const failedFilter = async(): Promise<{shell: HTMLElement, region: HTMLElement}> => {
+    const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
+    press(shell, 0, 'Good');
+    await act(async() => {
+        to(FILTERS)[0].reject(new Error('down'));
+    });
+    const region = shell.querySelector('[data-region="dim-comp-rview-rows"]') as HTMLElement;
+    await waitFor(() => expect(region.querySelector('[role="alert"]')).not.toBeNull());
+    return {shell, region};
+};
+
+/**
+ * Press the learner column's heading.
+ *
+ * @param {HTMLElement} shell The shell.
+ * @returns {void}
+ */
+const sortByLearner = (shell: HTMLElement): void => {
+    fireEvent.click(shell.querySelector('thead th[data-column="learner"] button') as HTMLElement);
+};
+
 describe('the class report view', () => {
     it('asks for the rows and the band in two requests, each naming the page\'s group, never -1', async() => {
         const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer());
@@ -493,6 +519,84 @@ describe('the class report view', () => {
         await answer(to(ROWS)[1], rowsAnswer(['Bia'], {filters: [chosen(TWO[0], '1'), TWO[1]]}));
         expect(names(shell)).toEqual(['Bia']);
         expect(region.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('sends a failed choice again before a sort is read, and one good answer clears the error everywhere', async() => {
+        const {shell, region} = await failedFilter();
+        sortByLearner(shell);
+        expect(to(FILTERS)).toHaveLength(2);
+        expect(to(FILTERS)[1].args).toEqual(to(FILTERS)[0].args);
+        expect(to(ROWS)).toHaveLength(1);
+        await answer(to(FILTERS)[1], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        expect(to(ROWS)[1].args).toMatchObject({sort: 'learner', page: 0});
+        expect(to(SUMMARY)).toHaveLength(2);
+        await answer(to(ROWS)[1], rowsAnswer(['Bia'], {filters: [chosen(TWO[0], '1'), TWO[1]]}));
+        await answer(to(SUMMARY)[1], summaryAnswer());
+        expect(chips(shell)).toBe(1);
+        expect(region.querySelector('[role="alert"]')).toBeNull();
+        expect(shell.querySelectorAll('[role="alert"]')).toHaveLength(0);
+    });
+
+    it('reads the sort all the same when the choice fails again, and keeps the choice and its retry', async() => {
+        const {shell, region} = await failedFilter();
+        sortByLearner(shell);
+        await act(async() => {
+            to(FILTERS)[1].reject(new Error('down'));
+        });
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        await answer(to(ROWS)[1], rowsAnswer(['Bia', 'Ana'], {filters: TWO, sort: 'learner', direction: 'asc'}));
+        await answer(to(SUMMARY)[1], summaryAnswer());
+        expect(names(shell)).toEqual(['Bia', 'Ana']);
+        expect(chips(shell)).toBe(1);
+        expect(region.querySelector('[role="alert"] button')).not.toBeNull();
+        expect(shell.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    });
+
+    it('never reads from a retry while a write waits, nor sends an older write after a newer one', async() => {
+        const {shell, region} = await failedFilter();
+        press(shell, 1, 'Not rated');
+        expect(to(FILTERS)).toHaveLength(2);
+        fireEvent.click(region.querySelector('[role="alert"] button') as HTMLElement);
+        expect(to(ROWS)).toHaveLength(1);
+        expect(to(SUMMARY)).toHaveLength(1);
+        await answer(to(FILTERS)[1], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        expect(to(FILTERS)).toHaveLength(2);
+        expect(Object.keys(JSON.parse(to(FILTERS)[1].args.values as string))).toHaveLength(4);
+    });
+
+    it('reads a good filter though a column write failed, and repeats the columns with the widths of now', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
+        const region = shell.querySelector('[data-region="dim-comp-rview-rows"]') as HTMLElement;
+        fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
+        const box = (): HTMLElement =>
+            shell.querySelector('[data-region="dim-comp-rview-columns"] [data-column="comp:2"]') as HTMLElement;
+        fireEvent.click(box());
+        press(shell, 0, 'Good');
+        await act(async() => {
+            to(PREFERENCE)[0].reject(new Error('down'));
+        });
+        await waitFor(() => expect(to(FILTERS)).toHaveLength(1));
+        await answer(to(FILTERS)[0], true);
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        await answer(to(ROWS)[1], rowsAnswer(['Bia'], {filters: [chosen(TWO[0], '1'), TWO[1]]}));
+        expect(names(shell)).toEqual(['Bia']);
+        // The column's own failure is still said, and its choice still shows.
+        expect(region.querySelector('[role="alert"] button')).not.toBeNull();
+        expect(box().getAttribute('aria-checked')).toBe('false');
+
+        const handle = shell.querySelector('thead [role="separator"]') as HTMLElement;
+        fireEvent.keyDown(handle, {key: 'ArrowRight'});
+        fireEvent.blur(handle);
+        await waitFor(() => expect(to(PREFERENCE)).toHaveLength(2));
+        const saved = to(PREFERENCE)[1].args.widths;
+        expect(saved).toHaveLength(1);
+        await answer(to(PREFERENCE)[1], {usedefault: false, columns: ['comp:1'], widths: saved});
+        fireEvent.click(region.querySelector('[role="alert"] button') as HTMLElement);
+        await waitFor(() => expect(to(PREFERENCE)).toHaveLength(3));
+        expect(to(PREFERENCE)[2].args).toMatchObject({columns: ['comp:1'], widths: saved});
+        expect(to(FILTERS)).toHaveLength(1);
     });
 
     it('says a read failed after an empty answer, instead of the empty state', async() => {

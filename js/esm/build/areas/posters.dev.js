@@ -270,6 +270,27 @@ const paintSearchAll = /* @__PURE__ */ __name((areas, url) => {
   }
   setHidden(link, !url);
 }, "paintSearchAll");
+const paintOthers = /* @__PURE__ */ __name((areas, accordion, filtered) => {
+  const box = areas.querySelector(SELECTORS.others);
+  const list = areas.querySelector(SELECTORS.otherslist);
+  if (!box || !list) {
+    return;
+  }
+  const others = filtered ? accordion.filter((entry) => Number(entry.count) > 0 && !posterOf(areas, Number(entry.id))) : [];
+  list.replaceChildren(...others.map((entry) => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = entry.ctaurl || entry.url || "";
+    link.textContent = [entry.name, entry.resultlabel].filter(Boolean).join(" \xB7 ");
+    item.append(link);
+    return item;
+  }));
+  setHidden(box, others.length === 0);
+  const empty = areas.querySelector(SELECTORS.empty);
+  if (empty) {
+    setHidden(empty, others.length > 0);
+  }
+}, "paintOthers");
 const loadedAllEmpty = /* @__PURE__ */ __name((areas, root) => {
   const box = areas.querySelector(SELECTORS.allempty);
   if (!box || !isFiltered(areas)) {
@@ -295,6 +316,7 @@ export {
   itemOf,
   loadedAllEmpty,
   paintAllEmpty,
+  paintOthers,
   paintPill,
   paintPosters,
   paintReveal,

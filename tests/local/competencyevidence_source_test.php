@@ -245,4 +245,21 @@ final class competencyevidence_source_test extends \basic_testcase {
         $this->assertStringContainsString('shown > 0 || state.loading || failed || nothing;', $source);
         $this->assertStringContainsString('fetchPage(state.failedreset);', $source);
     }
+
+    /**
+     * While how many records match is not known, the count line says nothing, the cells draw a dash and "no prior
+     * learning" waits.
+     *
+     * @return void
+     */
+    public function test_an_unknown_count_is_not_said(): void {
+        $source = $this->source();
+        $this->assertStringContainsString(
+            "const isUnknown = () => state.platform && state.scope !== 'prior' && state.total < 0;",
+            $source
+        );
+        $this->assertStringContainsString('if (!isUnknown()) {', $source);
+        $this->assertStringContainsString('noprior.hidden = failed || isUnknown()', $source);
+        $this->assertStringContainsString('const unknown = state.platform && state.total < 0;', $source);
+    }
 }

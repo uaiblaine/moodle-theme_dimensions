@@ -928,4 +928,41 @@ final class offers_test extends \advanced_testcase {
         offers::index();
         $this->assertIsArray($cache->get('index_' . $cache->get('token')['token']));
     }
+
+    /**
+     * A search offers every area holding a match, though the rule offers it nothing at rest; an area with no match stays out.
+     *
+     * The page would otherwise say that no area holds the course its own total counts. The controls: the same pages at rest.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_a_search_offers_the_areas_holding_a_match(bool $statesort): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $area = $generator->create_category(['parent' => $top->id, 'name' => 'Nothing on offer']);
+        $generator->create_course(['category' => $area->id, 'fullname' => 'Zymurgy basics']);
+        [$without] = $this->area($top, 'No match');
+        $other = $generator->create_category(['name' => 'Other top']);
+        $generator->create_course(['category' => $other->id]);
+        $this->rule_on($statesort);
+        $this->become($generator->create_user());
+
+        $this->assertSame([], $this->directory(), 'Control: at rest, no area has anything for this person.');
+        $this->assertSame([], $this->accordion((int) $top->id), 'Control: at rest.');
+
+        foreach ([[0, (int) $top->id], [(int) $top->id, (int) $area->id]] as [$pageid, $areaid]) {
+            self::forget();
+            $criteria = new criteria($pageid, ['search' => 'Zymurgy']);
+            $result = population::resolve($criteria);
+            $counts = array_column($result->accordion, 'count', 'id');
+            $this->assertSame([$areaid => 1], array_map('intval', $counts), "The page {$pageid} offers the match's area alone.");
+            $results = \theme_dimensions\output\category_listing::results($result, $criteria, 0);
+            $this->assertTrue($results['filtered']);
+            $this->assertFalse($results['allempty'], 'So it never says that nothing matched.');
+        }
+        $this->assertNotContains((int) $without->id, array_column($result->subcategories, 'id'));
+    }
 }

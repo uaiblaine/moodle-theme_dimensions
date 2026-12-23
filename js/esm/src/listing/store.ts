@@ -30,6 +30,8 @@
 import Pending from '@moodle/lms/core/pending';
 import {period} from '../daterange/calendar';
 import {markTitles} from '../areas/mark';
+import type {Entry} from '../areas/model';
+import {paintOthers} from '../areas/posters';
 import type {ListingState} from './address';
 import type {AreasClient} from './mounts';
 import type {Answer} from './paint';
@@ -242,6 +244,7 @@ const paintAreas = (response: Rows): void => {
         return;
     }
     const word = response.areas || {};
+    paintOthers(areas, (response.accordion || []) as Entry[], Boolean(word.filtered));
     shell.answered(response);
     document.dispatchEvent(new CustomEvent(LISTING.criteria, {detail: {
         accordion: response.accordion || [],

@@ -191,6 +191,7 @@ export const drawPage = (page: Page = {}): {areas: HTMLElement, mount: HTMLEleme
                 + `${esc(one ? one.name : '')}</a></li>`;
         }).join('')
         + '</ul></details>'
+        + '<div data-region="dim-areas-others" hidden><ul data-region="dim-areas-otherslist"></ul></div>'
         + '<p class="visually-hidden" role="status" aria-live="polite" data-region="dim-panel-status"></p>'
         + '</section></section>';
     const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;

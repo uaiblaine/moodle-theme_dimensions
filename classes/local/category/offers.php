@@ -259,7 +259,8 @@ final class offers {
      *
      * The plugin answers course by course, so past {@see population::PROBE_CAP} courses, the listing's own
      * bound, only some are asked: each area's newest first, one an area before a second of any. An area
-     * whose only nameable course is left out is pruned; the course stays in the listing and in a search.
+     * whose only nameable course is left out is not offered at rest; the course stays in a flat listing, and
+     * a search that matches it offers its area again ({@see population::resolve()}).
      *
      * @param array $unlisted courseid => categoryid, the unlisted courses with an offer in the areas nothing else offers.
      * @param int $viewerid The scope's viewer.
@@ -357,7 +358,9 @@ final class offers {
      * The site's index of what is on offer, from the shared cache or built and kept there.
      *
      * After a change every reader misses at once, so the build is one request's, under a lock; the token
-     * and the index are read again once it is held, since the request before may have stored it.
+     * and the index are read again once it is held, since the request before may have stored it. While
+     * courses are being edited one after another the token read then may be newer still, and that reader
+     * builds in its turn: each build is one statement, and nobody waits longer than {@see LOCK_WAIT}.
      *
      * @return array ['categories' => categoryid => ['enrol' => bool, 'guest' => bool, 'cohorts' => cohortid => true,
      *   'after' => courseid => true, 'unlisted' => courseid => true], 'signature' => string, 'validuntil' => int]. An

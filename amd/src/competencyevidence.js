@@ -631,8 +631,17 @@ const focusAfterRemoval = (root) => {
 };
 
 /**
+ * Whether the list shows the platform's records and how many match is not known: none has been read under the criteria in
+ * force, the first read or the one after a failure being still out, or failed.
+ *
+ * @returns {boolean}
+ */
+const isUnknown = () => state.platform && state.scope !== 'prior' && state.total < 0;
+
+/**
  * How many items the count says: what the criteria match, the records not fetched yet being in the service's total;
- * while a search is typed, what is shown, since the search reads the titles on the page only.
+ * while a search is typed, what is shown, since the search reads the titles on the page only. Not asked while the total
+ * is unknown (isUnknown()): the line then says nothing.
  *
  * @param {Array} ordered What items() answered.
  * @returns {number}
@@ -646,7 +655,7 @@ const countOf = (ordered) => {
     if (state.scope === 'prior' || !state.platform) {
         return priorshown;
     }
-    return priorshown + (state.total >= 0 ? state.total : state.nodes.size);
+    return priorshown + state.total;
 };
 
 /**
@@ -668,13 +677,14 @@ const writeState = (root, shown, filtered) => {
     const failed = state.failed && state.platform && state.scope !== 'prior';
     const noprior = root.querySelector(SELECTORS.NOPRIOR);
     if (noprior) {
-        noprior.hidden = failed || (state.platform && state.scope !== 'prior' && (loaded > 0 || state.folds.size > 0));
+        noprior.hidden = failed || isUnknown()
+            || (state.platform && state.scope !== 'prior' && (loaded > 0 || state.folds.size > 0));
     }
     const nothing = prior === 0 && loaded === 0 && state.folds.size === 0 && filtered === 0 && !hasPeriod();
     root.querySelector(SELECTORS.NOMATCH).hidden = shown > 0 || state.loading || failed || nothing;
 
-    // After a failure with nothing kept, how many records the platform holds is not known.
-    const unknown = state.failed && state.total < 0;
+    // The cells speak of the platform whichever scope is chosen.
+    const unknown = state.platform && state.total < 0;
     const counts = {all: prior + platform, prior, platform};
     root.querySelectorAll(SELECTORS.CELL).forEach((cell) => {
         cell.querySelector(SELECTORS.CELLCOUNT).textContent = unknown && cell.dataset.value !== 'prior'
@@ -709,9 +719,12 @@ const paint = async(root) => {
     const paintid = ++state.paints;
     const pending = new Pending('theme_dimensions/competencyevidence:count');
     try {
-        const words = total === 1
-            ? await getString('competency_evidencecountone', 'theme_dimensions')
-            : await getString('competency_evidencecount', 'theme_dimensions', total);
+        let words = '';
+        if (!isUnknown()) {
+            words = total === 1
+                ? await getString('competency_evidencecountone', 'theme_dimensions')
+                : await getString('competency_evidencecount', 'theme_dimensions', total);
+        }
         const filtersname = filtered === 0
             ? await getString('competency_evidencefilters', 'theme_dimensions')
             : await getString('competency_evidencefilterscount', 'theme_dimensions', filtered);

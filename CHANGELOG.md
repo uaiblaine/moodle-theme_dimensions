@@ -15,10 +15,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Related courses, trails and programs work out the reader's view of the categories once per answer.
   - The list behind "only relevant areas" is built by one request at a time after a change, and at most 50 unlisted
     courses are asked about per request, each area in turn.
+  - With "only relevant areas" on, a search said that no course of any area matched when the course it counted was in an
+    area not offered. Every area holding a match is now offered; a search typed on the page lists the ones it has no
+    poster for as links.
   - Class report: a second filter chosen while the first loads is kept, writes go in order, and a failure after an empty
-    result shows its retry. A failed choice stays on the bar and the retry applies it.
+    result shows its retry. A failed choice stays on the bar until it is saved: a sort, a page or the retry sends it again
+    first. A failed column choice holds back no filter.
   - Evidence page: after a failed read the records of the previous filters are gone, "Show older records" waits, and "Try
-    again" repeats the read.
+    again" repeats the read. While the number of records is not known, none is shown or announced.
   - Calendar: the grid is dimmed while a new month, view or filter is on its way.
   - A course edited no longer empties the events half of the public calendar's cache.
   - Where cron runs in a new container each time, the stylesheet task no longer rewrites the fallback sheets nor clears the

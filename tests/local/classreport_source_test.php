@@ -83,7 +83,7 @@ final class classreport_source_test extends \basic_testcase {
         $source = $this->source('ClassReportView.tsx');
         $this->assertSame(1, preg_match(
             '~getRows\(target, asked, facets\)\.then\(\(answer\) => \{\s*if \(seq !== rowsseq\.current\) \{\s*return;\s*\}' .
-            '.*?setRows\(answer\);~s',
+            '.*?setRows\(failed\.current~s',
             $source
         ), 'The rows are painted without the request number compared first.');
         $this->assertSame(1, preg_match(
@@ -121,7 +121,12 @@ final class classreport_source_test extends \basic_testcase {
         $this->assertStringContainsString('storeFilters(without(wanted.current ?? filters, filter))', $source);
         $this->assertStringContainsString('queued.current === 0 ? write() : queue.current.then(write)', $source);
         $this->assertMatchesRegularExpression('~rowsseq\.current \+= 1;\s*bandseq\.current \+= 1;\s*inTurn\(write\)~', $source);
-        $this->assertMatchesRegularExpression('~if \(writes\.current > 0\) \{\s*return;\s*\}\s*loadRows\(~', $source);
+        $this->assertMatchesRegularExpression(
+            '~if \(writes\.current > 0\) \{\s*owed\.current = true;\s*return;\s*\}\s*' .
+                'if \(resend\(\)\) \{\s*return;\s*\}\s*loadRows\(~',
+            $source,
+            'A read waits for the writes, and for the one that failed.'
+        );
     }
 
     /**
@@ -136,5 +141,23 @@ final class classreport_source_test extends \basic_testcase {
         $this->assertNotFalse($failure);
         $this->assertGreaterThan($failure, strpos($rows, 'if (total === 0) {'));
         $this->assertStringContainsString('failed.current[key] = again;', $this->source('ClassReportView.tsx'));
+    }
+
+    /**
+     * A failed write stays pending by kind: its choice is kept, only the newest of a kind is sent again, a retry reads
+     * nothing while a write waits, and what is sent again carries the widths of now.
+     *
+     * @return void
+     */
+    public function test_a_failed_write_stays_pending_by_kind(): void {
+        $source = $this->source('ClassReportView.tsx');
+        $this->assertStringContainsString('if (newest.current[key] === again) {', $source);
+        $this->assertStringContainsString('if (!failed.current[FILTERS]) {', $source);
+        $this->assertStringContainsString('failed.current[COLUMNS] ? withColumns(answer, columnsasked.current) : answer', $source);
+        $this->assertStringContainsString('columns: next, widths: widthList(widthsnow.current)', $source);
+        $this->assertMatchesRegularExpression(
+            '~if \(writes\.current > 0\) \{\s*owed\.current = true;\s*return;\s*\}\s*read\(\);~',
+            $source
+        );
     }
 }

@@ -617,6 +617,7 @@ final class population {
         // The subscriptions the facet already read are the page's too: no second read of the accounts.
         $known = $offered ? array_filter(array_map(static fn(array $kind): ?array => $kind['subscription'], $kinds)) : null;
         self::price_rows($scope, $result->rows, $pricing, $whole, $kept, $haspaid, $known);
+        self::offer_matches($scope, $criteria, $tally);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).
@@ -896,12 +897,33 @@ final class population {
         }
 
         $result->counts = ['total' => $result->total];
+        self::offer_matches($scope, $plain, $tally);
         $result->directory = self::directory($scope);
         if ($term !== '') {
             self::root_counts($scope, $result, $tally);
         }
         self::open_panel($criteria, $result, $result->directory, true);
         return $result;
+    }
+
+    /**
+     * Under a criterion, offer every area holding a match, whatever the rule of {@see offers} said of it.
+     *
+     * The rule answers for a page at rest. A course the reader looked for and the listing counts must have an area to
+     * be found in, or the page would say that no area holds what its own total counts.
+     *
+     * @param scope $scope The admitted subtree, whose relevant areas gain those of the matches.
+     * @param criteria $criteria The request.
+     * @param array $tally categoryid => how many matches sit directly in it.
+     * @return void
+     */
+    private static function offer_matches(scope $scope, criteria $criteria, array $tally): void {
+        if ($scope->relevant === null || !$criteria->has_filters()) {
+            return;
+        }
+        foreach (array_intersect_key($scope->categories, $tally) as $category) {
+            $scope->relevant += array_fill_keys(self::path_ids($category->path), true);
+        }
     }
 
     /**
@@ -1409,8 +1431,8 @@ final class population {
      *
      * For a logged-in viewer under the rule of {@see offers}, a category is
      * offered only when something below it is theirs or open to them
-     * ({@see scope::is_relevant()}), and the walk does not descend past one that
-     * is not: nothing under it is either.
+     * ({@see scope::is_relevant()}) or, under a criterion, holds a match ({@see offer_matches()}),
+     * and the walk does not descend past one that is not: nothing under it is either.
      *
      * @param scope $scope The admitted subtree.
      * @param \stdClass[] $population The gated rows, for the anonymous shell's non-empty rule.
@@ -1517,7 +1539,8 @@ final class population {
      * A course can never sit directly in the top-level pseudo-category, so the
      * root is a directory rather than a listing: the hero, then a card per
      * admitted top-level category. A withheld child is not a card at all, nor,
-     * under the rule of {@see offers}, one with nothing for the viewer below it.
+     * under the rule of {@see offers}, one with nothing for the viewer below it, unless a
+     * search matched there ({@see offer_matches()}).
      *
      * No card carries a number at rest: a count per card would be tallied
      * twice, once per page-cutting mode, over material the two modes assemble
@@ -2580,6 +2603,7 @@ final class population {
            PHP-cut mode hands the whole gated population over; this mode materialises none, so
            the tally taken above stands in for it. */
         $population = $scope->anonymous ? self::populated_rows($tally) : $result->rows;
+        self::offer_matches($scope, $criteria, $tally);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).

@@ -113,7 +113,8 @@ final class scope {
      * Whether a category is worth offering this viewer as an area: always, unless the rule of {@see offers} applies.
      *
      * It prunes what is offered and withholds nothing: a category this answers false for is still open, its
-     * courses still in the population.
+     * courses still in the population. Under a criterion an area holding a match is offered too
+     * ({@see population}).
      *
      * @param int $categoryid The category id.
      * @return bool

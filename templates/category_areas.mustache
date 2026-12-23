@@ -310,5 +310,9 @@
         <p>{{emptylabel}}</p>
     </div>
     {{/hasposters}}
+    <div class="dim-areas__others" data-region="dim-areas-others" hidden>
+        <p class="dim-areas__otherslabel" id="dim-areas-otherslabel">{{#str}}category_areas_others, theme_dimensions{{/str}}</p>
+        <ul class="dim-areas__nomatchlist" role="list" data-region="dim-areas-otherslist" aria-labelledby="dim-areas-otherslabel"></ul>
+    </div>
     <p class="visually-hidden" role="status" aria-live="polite" data-region="dim-panel-status"></p>
 </section>
