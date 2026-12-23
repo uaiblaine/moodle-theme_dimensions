@@ -78,7 +78,7 @@ const Areas = /* @__PURE__ */ __name((props) => {
     opened: setOpened,
     filtered: setFiltered,
     sync: synchronously
-  }, optionsOf(props || {})) : null);
+  }, optionsOf(props || {}), setup.drawn?.summary) : null);
   useLayoutEffect(() => {
     if (!setup.nodes || !panel) {
       return void 0;

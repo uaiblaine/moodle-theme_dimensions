@@ -57,6 +57,7 @@ import {
   sameRow,
   shellContext,
   suggestions,
+  summaryLabel,
   summaryOf,
   termOf
 } from "./model";
@@ -108,13 +109,14 @@ const optionsOf = /* @__PURE__ */ __name((props) => ({
   quiet: typeof props.quiet === "number" && Number.isInteger(props.quiet) && props.quiet > 0 ? props.quiet : 0,
   autoopen: props.autoopen !== false
 }), "optionsOf");
+const NO_SUMMARY = { entries: [], all: "", less: "" };
 const drawnOpen = /* @__PURE__ */ __name((nodes) => {
   const section = nodes.panel.querySelector(SELECTORS.section);
   const id = section ? Number(section.dataset.categoryid) : 0;
   return !nodes.panel.hidden && isExpandable(posterOf(nodes.areas, id)) ? id : 0;
 }, "drawnOpen");
 const elsewhere = /* @__PURE__ */ __name((event) => event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey, "elsewhere");
-const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => {
+const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({}), drawn = NO_SUMMARY) => {
   const { areas, panel, status } = nodes;
   const st = {
     open: 0,
@@ -127,6 +129,7 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     paint: 0,
     skeleton: 0,
     allempty: false,
+    summary: drawn,
     expandable: /* @__PURE__ */ new Map(),
     dragged: false,
     armed: false
@@ -459,8 +462,15 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
       setExpandable(poster, Boolean(st.expandable.get(id)), st.open, mode.links);
     }
   }, "applyExpandable");
+  const fitSummary = /* @__PURE__ */ __name(() => {
+    const box = areas.querySelector(SELECTORS.nomatch);
+    if (box) {
+      setHidden(box, !isFiltered(areas) || summaryLabel(st.summary, st.open) === "");
+    }
+  }, "fitSummary");
   const recountSummary = /* @__PURE__ */ __name(() => {
     ui.sync(() => ui.opened(st.open));
+    fitSummary();
   }, "recountSummary");
   const sharesRow = /* @__PURE__ */ __name((prev, poster) => {
     if (!prev || isZeroed(areas, prev) || panel.hidden) {
@@ -825,13 +835,15 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({})) => 
     areas.dataset.filtered = filtered ? "1" : "0";
     areas.dataset.elsewhere = word.elsewhere || "";
     paintPosters(areas, accordion, filtered, st.open, st.expandable, mode.links);
+    st.summary = summaryOf(accordion, word, (id) => {
+      const poster = posterOf(areas, id);
+      return poster ? poster.dataset.name || "" : null;
+    });
     ui.sync(() => {
       ui.filtered(filtered);
-      ui.summary(summaryOf(accordion, word, (id) => {
-        const poster = posterOf(areas, id);
-        return poster ? poster.dataset.name || "" : null;
-      }));
+      ui.summary(st.summary);
     });
+    fitSummary();
     paintReveal(areas, word);
     st.allempty = Boolean(word.allempty);
     paintAllEmpty(areas, st.allempty, st.open);

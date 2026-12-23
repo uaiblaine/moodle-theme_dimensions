@@ -29,7 +29,8 @@
 
 import {act, render} from '@testing-library/react';
 import Areas, {EVENTS} from '../../src/areas/Areas';
-import {optionsOf} from '../../src/areas/panel';
+import {createPanel, optionsOf} from '../../src/areas/panel';
+import {fitAreas} from '../../src/areas/posters';
 import {controlOf, drawPage, panelEl, panelHtml, posterEl} from './page';
 import type {Page} from './page';
 
@@ -536,6 +537,23 @@ describe('theme_dimensions/areas/Areas', () => {
         await press(controlOf(8));
         expect((document.querySelector('[data-region="dim-areas"]') as HTMLElement).hidden).toBe(true);
         expect(document.activeElement).toBe(document.getElementById('dim-direct-title'));
+    });
+
+    it('keeps the areas for the sentence naming those with no result, however late the component draws it', () => {
+        const {areas} = drawPage({filtered: true, posters: [{id: 8, name: 'Brigade', count: 0}, {id: 9, name: 'Pumps', count: 0}],
+            nomatch: {all: 'Nothing in 2 areas', less: 'Nothing in one area', ids: [8, 9]}});
+        const box = areas.querySelector('[data-region="dim-areas-nomatch"]') as HTMLElement;
+        const later = {summary: () => undefined, opened: () => undefined, filtered: () => undefined, sync: () => undefined};
+        const panel = createPanel({areas: areas, panel: panelEl(), status: null}, later);
+        const answered = (detail: object): boolean[] => {
+            panel.criteria(detail);
+            fitAreas(areas);
+            return [areas.hidden, box.hidden];
+        };
+        expect(answered({accordion: [{id: 8, count: 2}, {id: 9, count: 1}], areas: {filtered: false}})).toEqual([false, true]);
+        expect(answered({accordion: [{id: 8, count: 0}, {id: 9, count: 0}], areas: {
+            filtered: true, nomatchlabelall: 'Nothing in 2 areas', nomatchlabelless: 'Nothing in one area',
+        }})).toEqual([false, false]);
     });
 
     it('gives the focus to an area listed without a poster, then to the search, while the courses sitting here are hidden', async() => {

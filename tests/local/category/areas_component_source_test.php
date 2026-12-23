@@ -458,6 +458,20 @@ final class areas_component_source_test extends \basic_testcase {
     }
 
     /**
+     * The panel writes the summary's box itself, on an answer and on an opening or a closing: the component's draw comes
+     * after the step that reads the box to show or hide the areas.
+     *
+     * Changes that must make it fail: either step leaving the box to the component.
+     *
+     * @return void
+     */
+    public function test_the_summary_shows_before_the_component_draws_it(): void {
+        $panel = $this->read('js/esm/src/areas/panel.ts');
+        $this->assertMatchesRegularExpression('~ui\.summary\(st\.summary\);\s*\}\);\s*fitSummary\(\);~', $panel);
+        $this->assertMatchesRegularExpression('~ui\.sync\(\(\) => ui\.opened\(st\.open\)\);\s*fitSummary\(\);~', $panel);
+    }
+
+    /**
      * The focus an area leaves behind goes to something that can take it: what is inside a hidden section cannot, and
      * the search may be folded to its icon.
      *
