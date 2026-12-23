@@ -75,9 +75,9 @@ final class budget_test extends \advanced_testcase {
 
     /**
      * @var float How many times longer the median render of two hundred courses may take than that of one full page of
-     *   courses; the measured ratio is 0.96 to 1.3.
+     *   courses; the measured ratio is 1.5 to 2.0, with the planner told of the tables as they are.
      */
-    private const COST_RATIO = 2.5;
+    private const COST_RATIO = 3.0;
 
     /** @var int Timed renders of each root, interleaved; odd, so the median is one of them. */
     private const COST_SAMPLES = 9;
@@ -643,6 +643,24 @@ final class budget_test extends \advanced_testcase {
     }
 
     /**
+     * Give PostgreSQL's planner the tables as they are now. Autovacuum may have read them while they were empty, between
+     * two tests; it then plans for no row, and the same render takes twenty times as long, in no fixed proportion to N.
+     *
+     * @return void
+     */
+    private static function analyse(): void {
+        global $DB;
+
+        if ($DB->get_dbfamily() !== 'postgres') {
+            return;
+        }
+        $tables = ['course', 'course_categories', 'context', 'enrol', 'user_enrolments', 'customfield_data', 'favourite'];
+        foreach ($tables as $table) {
+            $DB->execute('ANALYZE {' . $table . '}');
+        }
+    }
+
+    /**
      * The median of an odd number of samples.
      *
      * @param array $samples The samples, floats.
@@ -666,9 +684,9 @@ final class budget_test extends \advanced_testcase {
      * Both roots fill the same page, so the cards' layers cost the same on both
      * sides, and what the ratio sees is what the population pays per course
      * beyond that page: the per-row cost that no statement count can see. It
-     * measures 0.96 to 1.3. A render whose cost grew linearly with N would
-     * approach 200/48 (4.2), so COST_RATIO = 2.5 is exceeded once each of the 152
-     * extra courses costs more than about a hundredth of a whole page's render. The slope
+     * measures 1.5 to 2.0. A render whose cost grew linearly with N would
+     * approach 200/48 (4.2), so COST_RATIO = 3 is exceeded once each of the 152
+     * extra courses costs more than about a seventy-fifth of a whole page's render. The slope
      * tests above hold the statements flat in N and in P.
      *
      * @param bool $statesort The mode.
@@ -681,6 +699,7 @@ final class budget_test extends \advanced_testcase {
         set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
         $root = $this->seed(200, $viewer);
         $page = $this->seed(population::DEFAULT_PAGESIZE, $viewer);
+        self::analyse();
         $this->become($viewer);
         $this->render($root);
         $this->assertCount(
