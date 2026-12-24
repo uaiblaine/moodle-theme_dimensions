@@ -1002,7 +1002,7 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
 - **A plugin's colour scheme outranks the mode.** `local_accessibility` (optional, never declared) marks the page with
   `data-a11y-colour` and paints links through `--a11y-link`. Under that attribute `yieldToScheme()` disables the three
   modes and shows the line that says why; a surface that keeps its own ground (the hero's crumbs) gives `--a11y-link` its
-  own ink, never an `!important`. A row whose address is a fragment closes the layer with `close(false)`: the surface it
+  own ink, never an `!important`, and not under `data-a11y-links="highlight"`, which puts the scheme's ground behind links. A row whose address is a fragment closes the layer with `close(false)`: the surface it
   opens takes the focus.
 - **Look is `flavourchoice.js`'s**, delegated from the document on `data-dimensions-flavour`; the layer's click
   handler must never `preventDefault()` a Look option. The checked option (`aria-checked="true"`) does nothing, as

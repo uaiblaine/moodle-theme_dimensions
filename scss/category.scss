@@ -281,13 +281,16 @@ body.dim-category {
     // The eyebrow is white, not a translucent white: at .6875rem it is the smallest type of
     // the hero, and over a photograph the overlay's lightest stop leaves .82 alpha at 4.47:1,
     // a hair under the 4.5:1 floor for text this size. What the hover adds is the underline.
-    //
-    // local_accessibility's schemes paint every link in --a11y-link, a dark blue under the light ones, and the hero
-    // keeps its own dark ground: here that name is the hero's ink.
     .dim-hero__crumb a {
-        --a11y-link: var(--dim-hero-ink);
         color: var(--dim-hero-ink);
         text-decoration: none;
+    }
+
+    // local_accessibility's schemes paint every link in --a11y-link, a dark blue under the light ones, and the hero
+    // keeps its own dark ground: here that name is the hero's ink. Not while it highlights links: it then paints the
+    // scheme's own ground behind them, and white would be lost on it.
+    html:not([data-a11y-links="highlight"]) & .dim-hero__crumb a {
+        --a11y-link: var(--dim-hero-ink);
     }
 
     .dim-hero__crumb a:hover,
