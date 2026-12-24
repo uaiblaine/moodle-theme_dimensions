@@ -5,6 +5,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The empty `locallib.php` is gone** (no version change). It held no code and was loaded by every page. Boost Union
+  5.3 moved its own functions into classes, and its child theme template dropped the file too. A function of this theme
+  goes in a class under `classes/`.
 - **The settings transfer checks a smart menu item's address more strictly** (2026100718; tier 3: the settings transfer;
   no table change):
   - Security: the import took some addresses outside its allowlist of schemes (`http`, `https`, `mailto`, `tel`). They are
