@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Guards the properties of scss/competencyreport.scss that nothing else in the pipeline reads.
  *
@@ -43,6 +47,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class competencyreport_scss_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var string The shell's root class, the only top-level selector. */
     private const ROOT = '.dim-comp-rview';
 
@@ -138,7 +144,7 @@ final class competencyreport_scss_test extends \basic_testcase {
     public function test_lib_serves_the_stylesheet_after_the_competency_pages(): void {
         $lib = (string) file_get_contents($this->plugin_root() . '/lib.php');
         $this->assertSame(1, substr_count($lib, "'/theme/dimensions/scss/competencyreport.scss'"));
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($lib, "'/theme/dimensions/scss/competency.scss'"),
             strpos($lib, "'/theme/dimensions/scss/competencyreport.scss'")
         );

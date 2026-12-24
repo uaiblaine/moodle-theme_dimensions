@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins the invariants of amd/src/readingbar.js by reading its source, as drawer_source_test does for the drawer.
  *
@@ -43,6 +47,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class readingbar_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * The module's source.
      *
@@ -108,9 +114,12 @@ final class readingbar_source_test extends \basic_testcase {
      */
     public function test_the_decision_reads_before_it_writes(): void {
         $decide = $this->body('decide');
+        $this->assertNotFalse(strpos($decide, 'scrolled()'), 'Read not found: scrolled()');
+        $this->assertNotFalse(strpos($decide, 'busy()'), 'Read not found: busy()');
+        $this->assertNotFalse(strpos($decide, 'pastHeader()'), 'Read not found: pastHeader()');
         $lastread = max(strpos($decide, 'scrolled()'), strpos($decide, 'busy()'), strpos($decide, 'pastHeader()'));
         $firstwrite = min(strpos($decide, 'setBand('), strpos($decide, 'setAway('), strpos($decide, 'setContext('));
-        $this->assertGreaterThan($lastread, $firstwrite);
+        $this->assert_position_before($lastread, $firstwrite);
     }
 
     /**

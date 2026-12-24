@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins amd/src/plancards.js by reading its source, as helpmodal_source_test does: the Pending token around the
  * refill, the ticket that lets only the latest answer write, the cards written as the server's markup and the
@@ -39,6 +43,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class plancards_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * The module's source.
      *
@@ -82,8 +88,8 @@ final class plancards_source_test extends \basic_testcase {
         $check = strpos($source, "if (ticket !== state.ticket) {\n            return;\n        }");
         $write = strpos($source, 'answer.cards.forEach(');
         $this->assertNotFalse($check, 'No ticket check.');
-        $this->assertGreaterThan($await, $check, 'The ticket is compared after the await.');
-        $this->assertGreaterThan($check, $write, 'The ticket is compared before anything is written.');
+        $this->assert_position_before($await, $check, 'The ticket is compared after the await.');
+        $this->assert_position_before($check, $write, 'The ticket is compared before anything is written.');
     }
 
     /**

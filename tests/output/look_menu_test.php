@@ -163,6 +163,9 @@ final class look_menu_test extends \advanced_testcase {
         $preferences = strpos($html, '/user/preferences.php');
         $look = strpos($html, 'data-carousel-target-id="carousel-item-dimensions-look"');
         $logout = strpos($html, '/login/logout.php');
+        $this->assertNotFalse($preferences, 'Not found: Preferences.');
+        $this->assertNotFalse($look, 'Not found: the look entry.');
+        $this->assertNotFalse($logout, 'Not found: Log out.');
         $this->assertTrue($preferences < $look && $look < $logout, 'Between Preferences and Log out.');
 
         $this->assertStringContainsString('theme_dimensions/flavourchoice', $this->collected_amd());

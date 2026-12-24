@@ -39,6 +39,7 @@ use theme_dimensions\local\category\fixture;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\category\remembered;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\order_assertions;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_toolbar;
 use theme_dimensions\output\category_listing;
@@ -47,6 +48,7 @@ use theme_dimensions\output\category_pages;
 defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../../local/category/fixture.php');
+require_once(__DIR__ . '/../../local/order_assertions.php');
 
 /**
  * Tests for the course renderer's overrides: category withholding, and the category showcase page.
@@ -67,6 +69,7 @@ require_once(__DIR__ . '/../../local/category/fixture.php');
 #[CoversClass(course_renderer::class)]
 final class course_renderer_test extends \advanced_testcase {
     use fixture;
+    use order_assertions;
 
     /** @var int The most reads a warm first render of the showcase page may cost, set to the measured count. */
     private const RENDER_CEILING = 18;
@@ -1032,7 +1035,11 @@ final class course_renderer_test extends \advanced_testcase {
         $html = $renderer->course_category((int) $category->id);
         $strip = strpos($html, 'data-region="dim-pages"');
         $this->assertNotFalse($strip, 'The strip is drawn.');
-        $this->assertLessThan(strpos($html, 'data-region="dim-vitrine-toolbar"'), $strip, 'Under the hero, above the toolbar.');
+        $this->assert_position_before(
+            $strip,
+            strpos($html, 'data-region="dim-vitrine-toolbar"'),
+            'Under the hero, above the toolbar.'
+        );
         $this->assertStringContainsString('<span class="dim-pages__name">Edital 2026</span>', $html);
         $this->assertStringNotContainsString('Rascunho do edital', $html, 'A list is what readers see: no draft.');
         $this->assertStringNotContainsString('Agenda alheia', $html, 'Another category\'s page is not this one\'s.');

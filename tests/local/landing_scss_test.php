@@ -29,6 +29,10 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use theme_dimensions\local\category\branding;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Compiles scss/landing.scss against Bootstrap with a given $primary and reads the ground it declares.
  *
@@ -46,6 +50,8 @@ use theme_dimensions\local\category\branding;
  */
 #[CoversNothing]
 final class landing_scss_test extends \advanced_testcase {
+    use order_assertions;
+
     /** @var array The two roots that paint the ground. */
     private const ROOTS = ['.theme_dimensions-landing', '.theme_dimensions-guestentry'];
 
@@ -431,7 +437,7 @@ final class landing_scss_test extends \advanced_testcase {
         $supports = strpos($css, '@supports selector(:has(a))');
         $this->assertNotFalse($supports, 'The bodies are hidden only where :has() can show one again.');
         $hidden = strpos($css, '.dimensions-landing__choicebody,');
-        $this->assertGreaterThan($supports, $hidden, 'No body is hidden outside the @supports block.');
+        $this->assert_position_before($supports, $hidden, 'No body is hidden outside the @supports block.');
         for ($position = 1; $position <= $max + 1; $position++) {
             $selector = '.theme_dimensions-landing .dimensions-landing__chooser:has(.dimensions-landing__choiceinput--'
                 . $position . ':checked) .dimensions-landing__choicebody--' . $position;
@@ -452,7 +458,7 @@ final class landing_scss_test extends \advanced_testcase {
         $supports = strpos($css, '@supports selector(:has(a))');
         $this->assertNotFalse($supports);
         $thumb = strpos($css, '.dimensions-landing__chooser--side .dimensions-landing__choicethumb');
-        $this->assertGreaterThan($supports, $thumb, 'The sliding surface is drawn only where :has() can place it.');
+        $this->assert_position_before($supports, $thumb, 'The sliding surface is drawn only where :has() can place it.');
         for ($position = 2; $position <= 4; $position++) {
             $this->assertStringContainsString(
                 '--dim-landing-choice-i: ' . ($position - 1),

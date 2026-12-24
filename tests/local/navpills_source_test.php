@@ -29,6 +29,10 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use theme_dimensions\local\category\navgroups;
 use theme_dimensions\output\category_navpills;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins what PHPUnit can see of the row's client: js/esm/src/navpills, its AMD entry and the builds.
  *
@@ -50,6 +54,8 @@ use theme_dimensions\output\category_navpills;
  */
 #[CoversNothing]
 final class navpills_source_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var string The row's module, under the theme root. */
     private const ROW = 'js/esm/src/navpills/row.ts';
 
@@ -298,7 +304,7 @@ final class navpills_source_test extends \basic_testcase {
         $this->assertStringContainsString('opened(row, details);', $this->body('onToggle'));
         $this->assertStringContainsString('opened(row, details);', $this->body('open'));
         // The new menu is recorded before the others close: their closing may run a deferred pass.
-        $this->assertLessThan(strpos($opened, 'disclosures(row).forEach'), strpos($opened, 'row.open = details;'));
+        $this->assert_position_before(strpos($opened, 'row.open = details;'), strpos($opened, 'disclosures(row).forEach'));
     }
 
     /**
@@ -351,8 +357,8 @@ final class navpills_source_test extends \basic_testcase {
             $measure,
             'An open menu defers the pass; otherwise the units go back first.'
         );
-        $this->assertLessThan(strpos($measure, 'getBoundingClientRect'), strpos($measure, 'restore(row);'));
-        $this->assertLessThan(strpos($measure, 'apply(row, fit('), strpos($measure, 'restore(row);'));
+        $this->assert_position_before(strpos($measure, 'restore(row);'), strpos($measure, 'getBoundingClientRect'));
+        $this->assert_position_before(strpos($measure, 'restore(row);'), strpos($measure, 'apply(row, fit('));
         $closed = $this->body('closed');
         $this->assertMatchesRegularExpression('~row\.open = null;\s*if \(row\.stale\) \{\s*measure\(row\);~', $closed);
 

@@ -30,6 +30,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use theme_dimensions\local\calendar\keycolours;
 use theme_dimensions\local\category\branding;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * scss/calendar.scss: scoped under the page's body class or the calendar blocks' root, and every key colour pair
  * computed in both colour modes.
@@ -47,6 +51,8 @@ use theme_dimensions\local\category\branding;
  */
 #[CoversNothing]
 final class calendar_scss_test extends \advanced_testcase {
+    use order_assertions;
+
     /** @var string The page's body class. */
     private const SCOPE = 'body.dim-calendar';
 
@@ -340,7 +346,7 @@ final class calendar_scss_test extends \advanced_testcase {
             substr_count($scss, '.dim-cal__trailstate--current {'),
             'The rim is pointed at once, after the loop that points every state at its triple.'
         );
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($scss, '.dim-cal__trailstate--#{$state},'),
             strpos($scss, '.dim-cal__trailstate--current {'),
             'The rim comes after the loop, so it wins at the same specificity.'

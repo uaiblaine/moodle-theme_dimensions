@@ -26,6 +26,11 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../order_assertions.php');
 
 /**
  * Pins the invariants of the cover film by reading its source: amd/src/local/coverfilm.js, the film, and
@@ -45,6 +50,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class covervideo_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * Absolute path to the theme root.
      *
@@ -251,9 +258,9 @@ final class covervideo_source_test extends \basic_testcase {
             'onOver() asks first: a finger touching down has no hover state to record.'
         );
         foreach (['hovered', 'timer'] as $state) {
-            $this->assertLessThan(
-                strpos($over, $state),
+            $this->assert_position_before(
                 strpos($over, 'hovers(event)'),
+                strpos($over, $state),
                 'onOver() touches ' . $state . ' before it has asked whether this pointer can hover at all.'
             );
         }
@@ -265,9 +272,9 @@ final class covervideo_source_test extends \basic_testcase {
             'onOut() asks first, and this is the half that shipped: a lift is not a departure.'
         );
         foreach (['hovered', 'timer', 'stop('] as $state) {
-            $this->assertLessThan(
-                strpos($out, $state),
+            $this->assert_position_before(
                 strpos($out, 'hovers(event)'),
+                strpos($out, $state),
                 'onOut() reaches ' . $state . ' for a finger\'s lift, which is the press arriving rather than leaving.'
             );
         }
@@ -565,9 +572,9 @@ final class covervideo_source_test extends \basic_testcase {
             $expand,
             'Full screen on a film nothing started is a black rectangle, and nothing can stop it afterwards.'
         );
-        $this->assertLessThan(
-            strpos($expand, 'requestFullscreen'),
+        $this->assert_position_before(
             strpos($expand, 'toggle(band);'),
+            strpos($expand, 'requestFullscreen'),
             'The adoption comes first: the screen is asked for once the film is the one being tracked.'
         );
     }

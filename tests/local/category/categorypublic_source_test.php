@@ -26,7 +26,12 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use theme_dimensions\local\order_assertions;
 use theme_dimensions\output\category_panel;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../order_assertions.php');
 
 /**
  * Pins what the visitor's live listing may reach and say, by reading its sources and their builds.
@@ -62,6 +67,8 @@ use theme_dimensions\output\category_panel;
  */
 #[CoversNothing]
 final class categorypublic_source_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var string The entry the page arms, where the walk starts. */
     private const MODULE = 'listingvisitor';
 
@@ -816,7 +823,7 @@ final class categorypublic_source_test extends \basic_testcase {
         $this->assertMatchesRegularExpression('~if \(ticket !== st\.ticket\) \{\s*return;~', $catch, 'Only the latest request.');
         $handed = strpos($catch, 'if (unanswered(poster, st.psort)) {');
         $this->assertIsInt($handed, 'A failure is offered to the client.');
-        $this->assertLessThan((int) strpos($catch, '{iserror: true}'), $handed, 'Before the inline error is drawn.');
+        $this->assert_position_before($handed, strpos($catch, '{iserror: true}'), 'Before the inline error is drawn.');
         $offer = $this->inner('unanswered');
         $this->assertStringContainsString('areas.dispatchEvent(new CustomEvent(EVENTS.unanswered, {detail: detail}));', $offer);
         $this->assertStringContainsString('return detail.taken === true;', $offer);
@@ -1061,7 +1068,7 @@ final class categorypublic_source_test extends \basic_testcase {
             $convert,
             'The link is kept, announced as a button with its state and the panel it controls.'
         );
-        $this->assertLessThan((int) strpos($convert, 'toButton('), (int) strpos($convert, 'if (links) {'));
+        $this->assert_position_before(strpos($convert, 'if (links) {'), strpos($convert, 'toButton('));
         $this->assertStringContainsString("'aria-controls': PANEL_ID,", $convert);
         $this->assertStringContainsString(
             "return links && control.tagName === 'A' && isExpandable(poster) ? control : null;",
@@ -1133,7 +1140,7 @@ final class categorypublic_source_test extends \basic_testcase {
         $this->assertMatchesRegularExpression('~st\.asked = asking;\s*st\.askedticket = ticket;~', $request);
         $quiet = strpos($request, "if (!(await quiet(ticket))) {\n                return;\n            }");
         $this->assertIsInt($quiet, 'A request waits for the quiet and stays the latest.');
-        $this->assertLessThan((int) strpos($request, 'await ask(poster, st.psort);'), $quiet);
+        $this->assert_position_before($quiet, strpos($request, 'await ask(poster, st.psort);'));
         $this->assertStringContainsString('SKELETON_DELAY + mode.quiet', $request, 'The skeleton waits for the quiet too.');
         $this->assertMatchesRegularExpression(
             '~await new Promise\(\(resolve\) => window\.setTimeout\(resolve, mode\.quiet\)\);\s*\}\s*'
@@ -1166,9 +1173,9 @@ final class categorypublic_source_test extends \basic_testcase {
         $init = $this->body('init');
         $listens = strpos($init, "        window.addEventListener('popstate', onPopState);\n");
         $this->assertIsInt($listens, 'Back is heard.');
-        $this->assertLessThan(
-            (int) strpos($init, 'Listing.mountAreas(areas, shell.areas.props, shell.areas.client);'),
+        $this->assert_position_before(
             $listens,
+            strpos($init, 'Listing.mountAreas(areas, shell.areas.props, shell.areas.client);'),
             'Before the posters\' component, which hears Back for the panel\'s half of the address.'
         );
         $this->assertStringNotContainsString("'popstate'", $this->body('listen'));
@@ -1331,7 +1338,7 @@ final class categorypublic_source_test extends \basic_testcase {
         $told = strpos($apply, 'Listing.tellAnswer(root, response);');
         $this->assertIsInt($told, 'The line is told every answer.');
         foreach (['Listing.paintFilterBadge(', 'Listing.paintChips(', 'Listing.paintGroups(', 'Listing.paintPager('] as $painter) {
-            $this->assertLessThan($told, (int) strpos($apply, $painter), $painter . ' paints before the line is told.');
+            $this->assert_position_before(strpos($apply, $painter), $told, $painter . ' paints before the line is told.');
         }
         $this->assertMatchesRegularExpression(
             '~form\.addEventListener\(\'input\', \(event\) => \{\s*const search = Listing\.closestOf\(event, SELECTORS\.search\);~',

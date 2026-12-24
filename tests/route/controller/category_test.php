@@ -37,9 +37,14 @@ use theme_dimensions\local\category\publicaccess;
 use theme_dimensions\local\category\request;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\order_assertions;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_pages;
 use theme_dimensions\output\opengraph;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../../local/order_assertions.php');
 
 /**
  * The anonymous shell of the showcase, end to end: core's router, this controller, the shared request.
@@ -60,6 +65,8 @@ use theme_dimensions\output\opengraph;
 #[CoversClass(category::class)]
 #[CoversClass(request::class)]
 final class category_test extends \core\tests\router\route_testcase {
+    use order_assertions;
+
     /** @var string Component name for get_string calls. */
     private const COMPONENT = 'theme_dimensions';
 
@@ -290,7 +297,7 @@ final class category_test extends \core\tests\router\route_testcase {
         $this->assertSame(200, $response->getStatusCode(), substr($body, 0, 2000));
         $strip = strpos($body, 'data-region="dim-pages"');
         $this->assertNotFalse($strip, 'The strip is drawn for a visitor.');
-        $this->assertLessThan(strpos($body, 'data-region="dim-vitrine-toolbar"'), $strip, 'Above the toolbar.');
+        $this->assert_position_before($strip, strpos($body, 'data-region="dim-vitrine-toolbar"'), 'Above the toolbar.');
         $this->assertStringContainsString('<span class="dim-pages__name">Edital aberto</span>', $body);
         $this->assertStringNotContainsString('Somente para logados', $body, 'Not named to the open internet.');
     }

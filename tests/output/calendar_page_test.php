@@ -240,6 +240,9 @@ final class calendar_page_test extends \advanced_testcase {
         $server = strpos($html, 'data-region="dim-cal-server"');
         $placeholder = strpos($html, 'data-region="dim-cal-placeholder"');
         $mount = strpos($html, 'data-region="dim-cal-mount"');
+        $this->assertNotFalse($server, 'Not found: server.');
+        $this->assertNotFalse($placeholder, 'Not found: placeholder.');
+        $this->assertNotFalse($mount, 'Not found: mount.');
         $this->assertTrue($server < $placeholder && $placeholder < $mount, 'The order: server, placeholder, mount.');
     }
 

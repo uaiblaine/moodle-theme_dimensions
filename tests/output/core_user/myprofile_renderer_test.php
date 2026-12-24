@@ -29,6 +29,11 @@ use core_user\output\myprofile\category;
 use core_user\output\myprofile\node;
 use core_user\output\myprofile\tree;
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../../local/order_assertions.php');
 
 /**
  * Tests for the my profile renderer.
@@ -44,6 +49,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
  */
 #[CoversClass(myprofile_renderer::class)]
 final class myprofile_renderer_test extends \advanced_testcase {
+    use order_assertions;
+
     /**
      * Build a renderer for this theme.
      *
@@ -205,7 +212,7 @@ final class myprofile_renderer_test extends \advanced_testcase {
 
         $html = $this->renderer()->render($tree);
 
-        $this->assertLessThan(strpos($html, 'User details'), strpos($html, 'Security'));
+        $this->assert_position_before(strpos($html, 'Security'), strpos($html, 'User details'));
         $this->assertStringContainsString('dimensions-profile-card node_category auth-loginsteps-security', $html);
     }
 }

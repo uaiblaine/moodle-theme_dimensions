@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * What PHPUnit can hold of amd/src/competencyevidence.js: the latest request wins, every wait is pending, core's
  * handlers stay the only ones that act on an evidence, and values reach the page as text.
@@ -40,6 +44,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class competencyevidence_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * The module's source.
      *
@@ -85,9 +91,9 @@ final class competencyevidence_source_test extends \basic_testcase {
         $write = strpos($source, 'state.nodes.set(');
         $this->assertNotFalse($first, 'No ticket check.');
         $this->assertNotFalse($second, 'No second ticket check.');
-        $this->assertGreaterThan($await, $first, 'The ticket is compared after the request.');
-        $this->assertGreaterThan($render, $second, 'The ticket is compared again after the render.');
-        $this->assertGreaterThan($second, $write, 'The ticket is compared before anything is kept.');
+        $this->assert_position_before($await, $first, 'The ticket is compared after the request.');
+        $this->assert_position_before($render, $second, 'The ticket is compared again after the render.');
+        $this->assert_position_before($second, $write, 'The ticket is compared before anything is kept.');
     }
 
     /**

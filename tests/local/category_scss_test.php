@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Guards what nothing in the pipeline reads about the showcase's stylesheets and its markup.
  *
@@ -54,6 +58,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class category_scss_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * The stylesheets of the showcase and the body class each one must be scoped under.
      *
@@ -564,7 +570,7 @@ final class category_scss_test extends \basic_testcase {
             substr_count($scss, 'display: grid'),
             'A second grid is declared in this stylesheet; the width gate below covers only one.'
         );
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             $query,
             strpos($scss, 'display: grid'),
             'The grid is declared outside the lg query, so the two columns apply on a phone as well.'
@@ -593,7 +599,7 @@ final class category_scss_test extends \basic_testcase {
         );
         $override = '~@media \(min-width: 992px\) \{\s*\.dim-hero__band,\s*\.dim-hero__nav \{\s*padding-inline: \$dim-bleed-lg;~';
         $this->assertSame(1, preg_match($override, $scss, $found, PREG_OFFSET_CAPTURE));
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($scss, "    .dim-hero__nav {\n"),
             $found[0][1],
             'After the band\'s and the row\'s own padding, which the same specificity would otherwise win.'
@@ -809,9 +815,9 @@ final class category_scss_test extends \basic_testcase {
             $scss,
             'The visitor\'s mark never reveals what only the logged-in client drives.'
         );
-        $this->assertLessThan(
-            (int) strpos($scss, '&.dim-public-js .dim-nojs-only {'),
-            (int) strpos($scss, '&.dim-js .dim-nojs-only {'),
+        $this->assert_position_before(
+            strpos($scss, '&.dim-js .dim-nojs-only {'),
+            strpos($scss, '&.dim-public-js .dim-nojs-only {'),
             'The twin comes after the rule it mirrors.'
         );
     }
@@ -1093,7 +1099,7 @@ final class category_scss_test extends \basic_testcase {
             'The panel\'s foot: a hairline, 12px above its buttons, 8px between them.'
         );
         $this->assertMatchesRegularExpression('~\.btn \{\s*min-height:\s*2rem;\s*\}~', $foot, 'Core\'s .btn-sm held at 32px.');
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($scss, '.dim-toolbar__actions {'),
             strpos($scss, '.dim-toolbar__foot {'),
             'After the actions box it replaces: at equal specificity the later rule wins.'
@@ -3322,7 +3328,7 @@ final class category_scss_test extends \basic_testcase {
                 . '\s*transform:\s*none;~',
             $showcase[1][0]
         );
-        $this->assertGreaterThan(strpos($scss, '&.dir-rtl .dim-menu__item:hover .dim-menu__icon {'), $showcase[1][1]);
+        $this->assert_position_before(strpos($scss, '&.dir-rtl .dim-menu__item:hover .dim-menu__icon {'), $showcase[1][1]);
         $this->assertSame(
             1,
             preg_match(
@@ -3337,7 +3343,7 @@ final class category_scss_test extends \basic_testcase {
             ),
             'The row\'s reduced-motion block.'
         );
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($scss, '.dir-rtl .dim-navpills .dim-navpill-menu__item:hover .icon {'),
             $navpills[0][1]
         );
