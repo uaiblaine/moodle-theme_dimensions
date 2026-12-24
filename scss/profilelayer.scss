@@ -635,6 +635,13 @@
         }
     }
 
+    // What a plugin's colour scheme says in the modes' place, its three cells disabled and none chosen.
+    .dimensions-layer-scheme {
+        margin: .375rem 0 0;
+        font-size: .8125rem;
+        color: var(--dim-layer-ink-muted);
+    }
+
     // ---- The sub-view header --------------------------------------------------------------------------
     .dimensions-layer-sub {
         display: flex;

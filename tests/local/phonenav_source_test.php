@@ -72,14 +72,21 @@ final class phonenav_source_test extends \basic_testcase {
     }
 
     /**
-     * The stylesheet and the module name the same four controls, by the same selectors, as the direct children of
+     * The stylesheet and the module name the same six controls, by the same selectors, as the direct children of
      * #usernavigation: the context layer's own focus form and edit switch are deeper and stay.
      *
      * @return void
      */
     public function test_the_stylesheet_and_the_module_name_the_same_controls(): void {
         $scss = $this->scss_controls();
-        $this->assertSame([phonenav::MESSAGES, phonenav::MAIL, phonenav::FOCUS, phonenav::EDIT], array_keys($scss));
+        $this->assertSame([
+            phonenav::MESSAGES,
+            phonenav::MAIL,
+            phonenav::FOCUS,
+            phonenav::EDIT,
+            phonenav::SEARCH,
+            phonenav::NOTIFICATIONS,
+        ], array_keys($scss));
 
         $js = $this->file('amd/src/phonemenu.js');
         $this->assertSame(1, preg_match('~const CONTROLS = \{(.*?)\};~s', $js, $block));
@@ -169,13 +176,14 @@ final class phonenav_source_test extends \basic_testcase {
 
         $moved = strpos($js, 'holder.remove();');
         $placed = strpos($js, 'intoMenu(main, fragment);');
-        $marked = strpos($js, "nav.classList.add('dimensions-phonenav-' + entry.dataset.dimensionsPhone);");
+        $marked = strpos($js, 'nav.classList.add(MARK + entry.dataset.dimensionsPhone);');
         $this->assertNotFalse($moved);
         $this->assertNotFalse($placed);
         $this->assertNotFalse($marked);
         $this->assertGreaterThan($moved, $marked);
         $this->assertGreaterThan($placed, $marked, 'Marked once the entries are in the menu or the layer.');
-        $this->assertSame(1, substr_count($js, 'dimensions-phonenav-'), 'One place marks the nav.');
+        $this->assertSame(1, substr_count($js, 'dimensions-phonenav-'), 'One spelling of the mark.');
+        $this->assertSame(1, substr_count($js, 'nav.classList.add('), 'One place marks the nav for good.');
         $this->assertStringContainsString('entries.forEach((entry) => {', $js);
         $this->assertStringContainsString('document.addEventListener(LAYER.SHOWNEVENT, () => {', $js);
 
@@ -184,5 +192,45 @@ final class phonenav_source_test extends \basic_testcase {
         $this->assertStringContainsString('window.setTimeout(() => control.click());', $js);
         $this->assertStringContainsString("dropdown.addEventListener('show.bs.dropdown', () => {", $js);
         $this->assertStringContainsString("getString('navbarphone_unread', 'theme_dimensions', count)", $js);
+    }
+
+    /**
+     * With larger text the user button comes first: the search, the notifications and the brand leave the navbar in
+     * that order, each only while the button is measured out of the nav, below md, and come back when it fits.
+     *
+     * The controls that leave have their entry shown by the same step, a control without one stays, and nothing moves
+     * under a person who is typing in the search or reading the notifications.
+     *
+     * @return void
+     */
+    public function test_the_user_button_keeps_its_place_when_the_text_grows(): void {
+        $js = $this->file('amd/src/phonemenu.js');
+        $this->assertStringContainsString("const SPARE = ['search', 'notifications', 'brand'];", $js);
+        $this->assertSame(1, preg_match('~\nconst fit = \(nav, toggle, spares\) => \{\n(.*?)\n\};~s', $js, $match));
+        $fit = $match[1];
+
+        $held = strpos($fit, 'if (document.activeElement?.closest(SELECTORS.SPARECONTROLS)) {');
+        $back = strpos($fit, 'SPARE.forEach((key) => leaves(key, false));');
+        $phone = strpos($fit, 'if (window.matchMedia(PHONE).matches) {');
+        $measured = strpos($fit, 'if (overflows(nav, toggle)) {');
+        $this->assertSame(0, $held === false ? -1 : strlen(trim(substr($fit, 0, $held))), 'The focus is asked first.');
+        $this->assertNotFalse($back);
+        $this->assertGreaterThan($back, $phone, 'Everything is back before it is measured.');
+        $this->assertGreaterThan($phone, $measured);
+        $this->assertMatchesRegularExpression('~if \(overflows\(nav, toggle\)\) \{\s*leaves\(key, true\);\s*\}~', $fit);
+        $this->assertStringContainsString("filter((key) => key === 'brand' || spares.has(key))", $fit);
+        $this->assertStringContainsString('spares.get(key).hidden = !out;', $fit);
+
+        $this->assertStringContainsString("window.addEventListener('resize', refit);", $js);
+        $this->assertStringContainsString('new ResizeObserver(refit)', $js, 'The text size has no event of its own.');
+        $this->assertMatchesRegularExpression(
+            '~&\.dimensions-phonenav-brand \.navbar-brand \{\s*position: absolute;~',
+            $this->file('scss/phonenav.scss')
+        );
+        $this->assertStringContainsString(
+            '{{#spare}} data-dimensions-spare hidden{{/spare}}',
+            $this->file('templates/navbar_phonemenu.mustache'),
+            'A spare entry is printed hidden: its control is still in the navbar.'
+        );
     }
 }

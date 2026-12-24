@@ -826,7 +826,7 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         $output = parent::navbar_plugin_output();
         // The phone's user menu entries are decided from what the subsystems and plugins printed, before anything of
         // the theme's is added to it.
-        $phoneentries = phonenav::entries($output, $this->page);
+        $phoneentries = [...phonenav::entries($output, $this->page), ...phonenav::spares($output)];
 
         // On every page that can switch in place: the navbar is hidden in focus mode, and this is the way back in.
         $focusentry = null;

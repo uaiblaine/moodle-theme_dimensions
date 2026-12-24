@@ -286,6 +286,13 @@ body.dim-category {
         text-decoration: none;
     }
 
+    // local_accessibility's schemes paint every link in --a11y-link, a dark blue under the light ones, and the hero
+    // keeps its own dark ground: here that name is the hero's ink. Not while it highlights links: it then paints the
+    // scheme's own ground behind them, and white would be lost on it.
+    html:not([data-a11y-links="highlight"]) & .dim-hero__crumb a {
+        --a11y-link: var(--dim-hero-ink);
+    }
+
     .dim-hero__crumb a:hover,
     .dim-hero__crumb a:focus-visible {
         color: var(--dim-hero-ink);

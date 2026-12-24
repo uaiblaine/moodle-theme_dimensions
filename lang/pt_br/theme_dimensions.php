@@ -1702,12 +1702,13 @@ $string['profilelayer_desc'] = 'O botão do usuário abre um painel lateral (uma
 * **"Minha área"**, **"Conta"**, **"Exibição"**: os itens do menu do usuário do site; Preferências e troca de papel; modo de cor, visual e idioma.
 * **Rodapé**: Sair.
 
-Em "Acessar como", oferece o caminho de volta. No celular, também reúne os controles da barra (mensagens, correio, modo foco, modo de edição).
+Em "Acessar como", oferece o caminho de volta. No celular, também reúne os controles da barra (mensagens, correio, modo foco, modo de edição) e, quando o texto grande não deixa espaço para elas, a busca e as notificações.
 
 Visitantes, a conta de visitante e o aplicativo Moodle mantêm o menu do usuário do Boost Union. Desmarcado, o menu do usuário é o do Boost Union.';
 $string['profilelayer_display'] = 'Exibição';
 $string['profilelayer_loggedinas'] = 'Você está acessando como este usuário';
 $string['profilelayer_myarea'] = 'Minha área';
+$string['profilelayer_scheme'] = 'Um esquema de cores das configurações de acessibilidade está ativo e ocupa o lugar destes modos.';
 $string['programpage_about'] = 'Sobre o programa';
 $string['programpage_allocation'] = 'Inscrição';
 $string['programpage_attendance'] = 'Presença';

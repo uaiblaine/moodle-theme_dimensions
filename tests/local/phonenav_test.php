@@ -198,4 +198,52 @@ final class phonenav_test extends \advanced_testcase {
 
         $this->assertSame($expected, $this->keys($entries));
     }
+
+    /**
+     * The notifications and the site's search have a spare entry where the navbar carries their control, the search
+     * first, and none of them is among the entries that always leave the navbar.
+     *
+     * @return void
+     */
+    public function test_the_spare_entries_follow_the_controls_the_navbar_carries(): void {
+        $course = self::getDataGenerator()->create_course();
+        $this->setUser(self::getDataGenerator()->create_and_enrol($course, 'student'));
+        $bell = '<div class="popover-region" id="nav-notification-popover-container" data-region="popover-region"></div>';
+
+        set_config('enableglobalsearch', 0);
+        $this->assertSame([], phonenav::spares(''));
+        $this->assertSame([], phonenav::entries($bell, $this->course_page($course)));
+        $spares = phonenav::spares($bell);
+        $this->assertSame([phonenav::NOTIFICATIONS], $this->keys($spares));
+        $this->assertTrue($spares[0]['spare']);
+        $this->assertTrue($spares[0]['counted']);
+
+        set_config('enableglobalsearch', 1);
+        $spares = phonenav::spares($bell);
+        $this->assertSame([phonenav::SEARCH, phonenav::NOTIFICATIONS], $this->keys($spares));
+        $this->assertSame((new \moodle_url('/search/index.php'))->out(false), $spares[0]['url']);
+
+        // Core draws no search for a person who may not use it.
+        assign_capability(
+            'moodle/search:query',
+            CAP_PROHIBIT,
+            (int) get_config('core', 'defaultuserroleid'),
+            \core\context\system::instance()->id,
+            true
+        );
+        $this->assertSame([phonenav::NOTIFICATIONS], $this->keys(phonenav::spares($bell)));
+    }
+
+    /**
+     * An entry whose control always leaves the navbar is not a spare one.
+     *
+     * @return void
+     */
+    public function test_an_ordinary_entry_is_not_spare(): void {
+        $course = self::getDataGenerator()->create_course();
+        $this->setUser(self::getDataGenerator()->create_and_enrol($course, 'student'));
+
+        $entries = phonenav::entries(self::MESSAGES, $this->course_page($course));
+        $this->assertSame([false], array_column($entries, 'spare'));
+    }
 }

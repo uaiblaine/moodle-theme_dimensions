@@ -1702,12 +1702,13 @@ $string['profilelayer_desc'] = 'The user button opens a side panel (a bottom she
 * **"My area"**, **"Account"**, **"Display"**: the site\'s user menu items; Preferences and the role switch; colour mode, look and language.
 * **Foot**: Log out.
 
-Under "Log in as", it offers the way back. On a phone it also holds the navbar\'s controls (messages, mail, focus mode, edit mode).
+Under "Log in as", it offers the way back. On a phone it also holds the navbar\'s controls (messages, mail, focus mode, edit mode) and, when large text leaves no room for them, the search and the notifications.
 
 Visitors, the guest account and the Moodle app keep Boost Union\'s user menu. Unticked, the user menu is Boost Union\'s.';
 $string['profilelayer_display'] = 'Display';
 $string['profilelayer_loggedinas'] = 'You are logged in as this user';
 $string['profilelayer_myarea'] = 'My area';
+$string['profilelayer_scheme'] = 'A colour scheme from the accessibility settings is on and takes the place of these modes.';
 $string['programpage_about'] = 'About the program';
 $string['programpage_allocation'] = 'Enrolment';
 $string['programpage_attendance'] = 'Attendance';

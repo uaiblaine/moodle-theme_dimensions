@@ -439,11 +439,13 @@ final class readingbar_render_test extends \advanced_testcase {
 
     /**
      * Without focus mode the layer has no way into it, and a student gets an entry only for a control the navbar really
-     * printed: with messaging off, none, or Mail alone where local_mail is installed; with none, no holder and no module.
+     * printed: with messaging off, the notifications' alone, hidden while their control has room, and Mail's where
+     * local_mail is installed; with the notifications off as well, no holder and no module.
      *
      * @return void
      */
     public function test_only_a_printed_control_gets_an_entry(): void {
+        global $DB;
         [$course, $cm] = $this->course();
         set_config('messaging', 0);
         $this->setUser(self::getDataGenerator()->create_and_enrol($course, 'student'));
@@ -453,15 +455,20 @@ final class readingbar_render_test extends \advanced_testcase {
         $this->assertStringContainsString(self::LAYER, $navbar, 'Control: the layer is drawn.');
         $this->assertStringNotContainsString('dimensions-ctxbar-focus', $navbar);
         $this->assertStringNotContainsString('data-region="popover-region-messages"', $navbar, 'Precondition: no messaging.');
+        $this->assertStringContainsString('id="nav-notification-popover-container"', $navbar, 'Precondition: notifications.');
+        $mail = str_contains($navbar, 'id="local-mail-navbar"') ? ['mail'] : [];
         preg_match_all('~data-dimensions-phone="([a-z]+)"~', $navbar, $keys);
-        if (str_contains($navbar, 'id="local-mail-navbar"')) {
-            $this->assertSame(['mail'], $keys[1]);
-            $this->assertSame(1, $this->armed('theme_dimensions/phonemenu'));
-            return;
-        }
-        $this->assertSame([], $keys[1]);
-        $this->assertStringNotContainsString('data-region="dimensions-phonemenu"', $navbar);
-        $this->assertSame(0, $this->armed('theme_dimensions/phonemenu'));
+        $this->assertSame([...$mail, 'notifications'], $keys[1]);
+        $this->assertStringContainsString('data-dimensions-phone="notifications" data-dimensions-spare hidden>', $navbar);
+        $this->assertSame(1, $this->armed('theme_dimensions/phonemenu'));
+
+        \core_message\api::update_processor_status($DB->get_record('message_processors', ['name' => 'popup']), 0);
+        $navbar = $this->navbar($this->activity_header($course, $cm));
+        $this->assertStringNotContainsString('id="nav-notification-popover-container"', $navbar, 'Precondition: they are off.');
+        preg_match_all('~data-dimensions-phone="([a-z]+)"~', $navbar, $keys);
+        $this->assertSame($mail, $keys[1]);
+        $this->assertSame(count($mail), substr_count($navbar, 'data-region="dimensions-phonemenu"'));
+        $this->assertSame(count($mail), $this->armed('theme_dimensions/phonemenu'));
     }
 
     /**
