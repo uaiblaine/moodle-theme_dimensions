@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Guards the contrast and colour-mode rules of scss/post.scss that no linter reads.
  *
@@ -41,6 +45,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class post_scss_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * No declaration of the main stylesheet paints text with the subtle grey.
      *
@@ -86,8 +92,8 @@ final class post_scss_test extends \basic_testcase {
         );
         $dark = strpos($scss, ':root[data-bs-theme="dark"] {');
         $this->assertNotFalse($dark, 'Precondition: the backdrop has a block of its own on the dark root.');
-        $this->assertGreaterThan($dark, strpos($scss, $found[0][1]), 'The heavier veil is the dark root\'s.');
-        $this->assertLessThan($dark, strpos($scss, $found[0][0]), 'The lighter one is the light root\'s.');
+        $this->assert_position_before($dark, strpos($scss, $found[0][1]), 'The heavier veil is the dark root\'s.');
+        $this->assert_position_before(strpos($scss, $found[0][0]), $dark, 'The lighter one is the light root\'s.');
     }
 
     /**

@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins amd/src/coursecompetencies.js by reading its source, as plancards_source_test does: the re-arm point is the
  * template's js block, the Pending token around the refill, the ticket that lets only the latest answer write, the
@@ -40,6 +44,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class coursecompetencies_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * A file of the theme.
      *
@@ -112,7 +118,7 @@ final class coursecompetencies_source_test extends \basic_testcase {
         $this->assertNotFalse($rendered);
         $this->assertNotFalse($check, 'No ticket check.');
         $this->assertGreaterThan($rendered, $check, 'The ticket is compared after the last await.');
-        $this->assertGreaterThan($check, $write, 'The ticket is compared before anything is written.');
+        $this->assert_position_before($check, $write, 'The ticket is compared before anything is written.');
     }
 
     /**

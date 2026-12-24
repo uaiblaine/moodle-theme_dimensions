@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins the invariants of amd/src/profilelayer.js, and of the two modules that work with it, by reading their source.
  *
@@ -45,6 +49,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class profilelayer_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * A module's source.
      *
@@ -144,8 +150,8 @@ final class profilelayer_source_test extends \basic_testcase {
         $guard = "if (!layer || !backdrop || !toggle || layer.classList.contains(CLASSES.ARMED)) {\n        return;\n    }";
         $this->assertStringContainsString($guard, $init);
         $this->assertSame(1, substr_count($this->source(), 'takeOver(toggle, layer);'), 'Taken over in one place.');
-        $this->assertGreaterThan(strpos($init, $guard), strpos($init, 'takeOver(toggle, layer);'), 'After the guard.');
-        $this->assertGreaterThan(
+        $this->assert_position_before(strpos($init, $guard), strpos($init, 'takeOver(toggle, layer);'), 'After the guard.');
+        $this->assert_position_before(
             strpos($init, 'takeOver(toggle, layer);'),
             strpos($init, 'layer.classList.add(CLASSES.ARMED);'),
             'Marked armed once the button is the layer\'s.'
@@ -179,7 +185,7 @@ final class profilelayer_source_test extends \basic_testcase {
         $main = strpos($init, 'const main = layer.querySelector(SELECTORS.MAIN);');
         $this->assertNotFalse($main, 'The main view is looked for in init().');
         $this->assertStringContainsString("if (!main) {\n        return;\n    }", $init);
-        $this->assertLessThan($take, strpos($init, "if (!main) {\n        return;"), 'Required nodes before the takeover.');
+        $this->assert_position_before(strpos($init, "if (!main) {\n        return;"), $take, 'Required nodes before the takeover.');
         $this->assertLessThan($take, $main);
 
         $colour = strpos($init, 'initColourMode();');
@@ -203,14 +209,14 @@ final class profilelayer_source_test extends \basic_testcase {
             $this->assertNotFalse($at, $bound);
             $this->assertLessThan($take, $at, $bound . ' is bound before the takeover.');
         }
-        $this->assertGreaterThan($take, strpos($init, 'layer.classList.add(CLASSES.ARMED);'));
+        $this->assert_position_before($take, strpos($init, 'layer.classList.add(CLASSES.ARMED);'));
 
         // Inside the takeover, Bootstrap's attribute goes last: nothing that can throw follows it.
         $body = $this->body('takeOver');
         $remove = strpos($body, "toggle.removeAttribute('data-bs-toggle');");
         $this->assertNotFalse($remove);
-        $this->assertGreaterThan(strpos($body, 'dropdown.dispose();'), $remove);
-        $this->assertGreaterThan(strpos($body, "toggle.addEventListener('keydown', onToggleKey);"), $remove);
+        $this->assert_position_before(strpos($body, 'dropdown.dispose();'), $remove);
+        $this->assert_position_before(strpos($body, "toggle.addEventListener('keydown', onToggleKey);"), $remove);
         $this->assertSame('', trim(substr($body, $remove + strlen("toggle.removeAttribute('data-bs-toggle');"))));
     }
 
@@ -225,7 +231,7 @@ final class profilelayer_source_test extends \basic_testcase {
         $this->assertStringContainsString('state.layer.hidden = false;', $open);
         $this->assertStringContainsString("state.toggle.setAttribute('aria-expanded', 'true');", $open);
         $this->assertStringContainsString('main.querySelector(SELECTORS.CLOSE)?.focus();', $open);
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($open, 'trapFocus(state.layer);'),
             strpos($open, 'main.querySelector(SELECTORS.CLOSE)'),
             'The focus is held, then put on the close button.'
@@ -234,7 +240,7 @@ final class profilelayer_source_test extends \basic_testcase {
         $close = $this->body('close');
         $this->assertStringContainsString("state.toggle.setAttribute('aria-expanded', 'false');", $close);
         $this->assertMatchesRegularExpression('~if \(returnFocus\) \{\s*state\.toggle\.focus\(\);\s*\}~', $close);
-        $this->assertGreaterThan(strpos($close, 'untrapFocus();'), strpos($close, 'state.toggle.focus();'), 'Released first.');
+        $this->assert_position_before(strpos($close, 'untrapFocus();'), strpos($close, 'state.toggle.focus();'), 'Released first.');
         $this->assertStringContainsString('const close = (returnFocus = true) => {', $this->source());
     }
 
@@ -399,11 +405,11 @@ final class profilelayer_source_test extends \basic_testcase {
         $close = $this->body('close');
         $this->assertStringContainsString('dismiss();', $close);
         $this->assertStringNotContainsString('hidden = true', $close, 'The layer is hidden by the end of its motion.');
-        $this->assertGreaterThan(strpos($close, 'state.toggle.focus();'), strpos($close, 'dismiss();'), 'Focus first.');
+        $this->assert_position_before(strpos($close, 'state.toggle.focus();'), strpos($close, 'dismiss();'), 'Focus first.');
 
         $open = $this->body('open');
         $this->assertMatchesRegularExpression('~if \(state\.closing\) \{\s*state\.closing\(\);\s*\}~', $open);
-        $this->assertGreaterThan(strpos($open, 'state.closing();'), strpos($open, 'state.layer.hidden = false;'));
+        $this->assert_position_before(strpos($open, 'state.closing();'), strpos($open, 'state.layer.hidden = false;'));
     }
 
     /**

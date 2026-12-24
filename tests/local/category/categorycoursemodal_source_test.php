@@ -26,6 +26,11 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../order_assertions.php');
 
 /**
  * Pins the invariants of amd/src/categorycoursemodal.js by reading its source.
@@ -42,6 +47,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class categorycoursemodal_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * Absolute path to the theme root.
      *
@@ -166,8 +173,8 @@ final class categorycoursemodal_source_test extends \basic_testcase {
         $this->assertStringContainsString('footer.classList.toggle(RAISED_CLASS, more);', $this->body('raise'));
         $open = $this->body('open');
         $this->assertStringContainsString("body.addEventListener('scroll', () => raise(body, footer), {passive: true});", $open);
-        $this->assertLessThan(strrpos($open, 'raise(body, footer);'), strpos($open, 'await modal.show();'));
-        $this->assertLessThan(strrpos($open, 'raise(body, footer);'), strpos($open, 'await fill('));
+        $this->assert_position_before(strpos($open, 'await modal.show();'), strrpos($open, 'raise(body, footer);'));
+        $this->assert_position_before(strpos($open, 'await fill('), strrpos($open, 'raise(body, footer);'));
     }
 
     /**
@@ -198,10 +205,10 @@ final class categorycoursemodal_source_test extends \basic_testcase {
         $open = $this->body('open');
         $this->assertStringContainsString('const request = content(courseid);', $open);
         $this->assertStringContainsString('const parts = await render(Object.assign({}, head, {loading: true}));', $open);
-        $this->assertLessThan(strpos($open, 'await fill('), strpos($open, 'await modal.show();'), 'Shown, then filled.');
-        $this->assertLessThan(
-            strpos($open, 'await modal.show();'),
+        $this->assert_position_before(strpos($open, 'await modal.show();'), strpos($open, 'await fill('), 'Shown, then filled.');
+        $this->assert_position_before(
             strpos($open, 'const request = content(courseid);'),
+            strpos($open, 'await modal.show();'),
             'The request is under way before the dialogue is built.'
         );
 

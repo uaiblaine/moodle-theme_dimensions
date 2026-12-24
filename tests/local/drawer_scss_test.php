@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Guards what nothing else in the pipeline reads about scss/drawer.scss: where its rules reach, which
  * colours they take, and that the theme serves it at all.
@@ -42,6 +46,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class drawer_scss_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * @var string[] The only top-level selector the file may have: the drawer. Its dark mode is the family tokens' own,
      *      which every token of the drawer reads.
@@ -129,8 +135,8 @@ final class drawer_scss_test extends \basic_testcase {
 
         $media = strpos($scss, '@media (prefers-reduced-motion: no-preference)');
         $this->assertNotFalse($media);
-        $this->assertGreaterThan($media, strpos($scss, 'transition:'), 'No transition before the media query.');
-        $this->assertGreaterThan($media, strpos($scss, 'animation:'));
+        $this->assert_position_before($media, strpos($scss, 'transition:'), 'No transition before the media query.');
+        $this->assert_position_before($media, strpos($scss, 'animation:'));
         $this->assertStringContainsString('outline: var(--dim-ds-focus-ring-width) solid var(--dim-drawer-ring);', $scss);
         $this->assertStringContainsString('outline-offset: 2px;', $scss);
         $this->assertStringContainsString('--dim-drawer-ring: var(--dim-ds-focus-ring);', $scss);
@@ -396,7 +402,7 @@ final class drawer_scss_test extends \basic_testcase {
                 . '\s*\.dimensions-drawer-resume-link:hover \.dimensions-drawer-resume-go \{\s*transform: none;~',
             $block
         );
-        $this->assertGreaterThan(strrpos($scss, 'transform: translateX('), $at, 'The block comes after every move.');
+        $this->assert_position_before(strrpos($scss, 'transform: translateX('), $at, 'The block comes after every move.');
     }
 
     /**

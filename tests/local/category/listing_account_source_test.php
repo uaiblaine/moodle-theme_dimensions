@@ -26,6 +26,11 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../order_assertions.php');
 
 /**
  * Pins the invariants of an account's listing client by reading its source: js/esm/src/listing/account.ts, the shell
@@ -43,6 +48,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class listing_account_source_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var string The account's shell. */
     private const SHELL = 'js/esm/src/listing/account.ts';
 
@@ -552,9 +559,9 @@ final class listing_account_source_test extends \basic_testcase {
         $this->assertStringNotContainsString('poster.', $areas);
         $this->assertStringNotContainsString('SELECTORS.area', $areas);
         // The shell first: the component opens an area inside the dispatch, and the note is the answer's sentence.
-        $this->assertLessThan(
-            (int) strpos($areas, 'new CustomEvent(LISTING.criteria'),
-            (int) strpos($areas, 'shell.answered(response);'),
+        $this->assert_position_before(
+            strpos($areas, 'shell.answered(response);'),
+            strpos($areas, 'new CustomEvent(LISTING.criteria'),
             'The shell is handed the answer before the posters\' component hears it.'
         );
         $this->assertStringContainsString('shell.answered(response);', $areas);
@@ -567,9 +574,9 @@ final class listing_account_source_test extends \basic_testcase {
             $this->read('js/esm/src/listing/address.ts')
         );
         $apply = $this->body('applyResponse', self::STORE);
-        $this->assertLessThan(
-            (int) strpos($apply, 'paintAreas(response);'),
-            (int) strpos($apply, 'Listing.paintCount(root, response);'),
+        $this->assert_position_before(
+            strpos($apply, 'Listing.paintCount(root, response);'),
+            strpos($apply, 'paintAreas(response);'),
             'The count line is painted before the posters are told.'
         );
         $this->assertMatchesRegularExpression(

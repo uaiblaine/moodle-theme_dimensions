@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * The setting's reader and its way into the pre SCSS, before the file whose default it overrides.
  *
@@ -37,6 +41,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
  */
 #[CoversClass(darkpalette::class)]
 final class darkpalette_test extends \advanced_testcase {
+    use order_assertions;
+
     /**
      * Only the stored adaptive choice is read as adaptive; anything else is core's.
      */
@@ -75,10 +81,10 @@ final class darkpalette_test extends \advanced_testcase {
         set_config(darkpalette::SETTING, darkpalette::ADAPTIVE, 'theme_dimensions');
         $scss = theme_dimensions_get_pre_scss($theme);
         $this->assertNotFalse(strpos($scss, $choice));
-        $this->assertLessThan(strpos($scss, $file), strpos($scss, $choice));
-        $this->assertLessThan(
-            strpos($scss, $file),
-            strpos($scss, (string) file_get_contents($CFG->dirroot . '/theme/dimensions/scss/pre.scss'))
+        $this->assert_position_before(strpos($scss, $choice), strpos($scss, $file));
+        $this->assert_position_before(
+            strpos($scss, (string) file_get_contents($CFG->dirroot . '/theme/dimensions/scss/pre.scss')),
+            strpos($scss, $file)
         );
     }
 
@@ -181,7 +187,7 @@ final class darkpalette_test extends \advanced_testcase {
         set_config(darkpalette::SETTING_CONTROL, '#03a51a', 'theme_dimensions');
         $scss = theme_dimensions_get_pre_scss($theme);
         $this->assertNotFalse(strpos($scss, $line));
-        $this->assertLessThan(strpos($scss, $file), strpos($scss, $line));
+        $this->assert_position_before(strpos($scss, $line), strpos($scss, $file));
 
         $flavour = static fn(string $title, ?string $brand): int => $DB->insert_record('theme_boost_union_flavours', (object) [
             'title' => $title, 'sort' => 1, 'look_brandcolor' => $brand, 'timecreated' => 1, 'timemodified' => 1,

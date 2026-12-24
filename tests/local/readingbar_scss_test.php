@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Guards what nothing else in the pipeline reads about scss/readingbar.scss and the band in scss/post.scss: where the
  * rules reach, that the motion is reduced-motion aware, and that every offset auto-hide moves reads one property.
@@ -41,6 +45,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class readingbar_scss_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var string The auto-hide scope: the body class, standing down beside Boost Union's menu bar and flush drawers. */
     private const AUTOHIDE = 'body.dimensions-autohide:not(.dimensions-focusmode):not(:has(.navbar.boost-union-menubar))'
         . ':not(:where(#{$dimensions-bu-flush}))';
@@ -216,7 +222,7 @@ final class readingbar_scss_test extends \basic_testcase {
         $scss = $this->stylesheet();
         $at = strpos($scss, '@include media-breakpoint-down(md) {');
         $this->assertNotFalse($at);
-        $this->assertLessThan(strpos($scss, '@keyframes dimensions-ctxbar-clip'), $at, 'Inside the reading pages\' block.');
+        $this->assert_position_before($at, strpos($scss, '@keyframes dimensions-ctxbar-clip'), 'Inside the reading pages\' block.');
         $block = substr($scss, $at);
 
         $this->assertMatchesRegularExpression(

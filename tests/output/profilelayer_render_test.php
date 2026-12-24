@@ -26,9 +26,14 @@
 namespace theme_dimensions\output;
 
 use theme_dimensions\local\identity;
+use theme_dimensions\local\order_assertions;
 use theme_dimensions\local\profilelayer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../local/order_assertions.php');
 
 /**
  * Renders a real page - Boost Union's layout with its navbar and its footer - and the layer's template from its own
@@ -42,6 +47,8 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 #[CoversClass(core_renderer::class)]
 #[CoversClass(profilelayer::class)]
 final class profilelayer_render_test extends \advanced_testcase {
+    use order_assertions;
+
     /** @var string The layer's dialog, as the template writes it. */
     private const LAYER = 'data-region="dimensions-profile"';
 
@@ -212,9 +219,9 @@ final class profilelayer_render_test extends \advanced_testcase {
         $this->assertStringContainsString(self::LAYER, $first);
         $this->assertStringNotContainsString(self::LAYER, $second);
         $this->assertStringContainsString('dimensions-probe-bottom', $second, 'Control: core\'s output is still printed.');
-        $this->assertLessThan(
-            strpos($first, 'data-region="dimensions-layer-backdrop"'),
+        $this->assert_position_before(
             strpos($first, 'dimensions-probe-bottom'),
+            strpos($first, 'data-region="dimensions-layer-backdrop"'),
             'The layer goes after core\'s output.'
         );
     }
