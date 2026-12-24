@@ -22,7 +22,8 @@
 
 import {markTitles} from '../../src/areas/mark';
 import {
-    fitReveal, loadedAllEmpty, paintAllEmpty, paintPosters, paintReveal, paintSearchAll, setHidden,
+    fitAreas, fitReveal, isZeroed, loadedAllEmpty, paintAllEmpty, paintOthers, paintPosters, paintReveal, paintSearchAll,
+    setHidden,
 } from '../../src/areas/posters';
 import {paintRail, railFrom} from '../../src/areas/rail';
 import {drawPage, posterEl} from './page';
@@ -39,6 +40,76 @@ describe('theme_dimensions/areas/posters', () => {
         expect(posterEl(9).dataset.resultlabel).toBe('');
         expect((posterEl(9).parentElement as HTMLElement).hidden).toBe(false);
         expect(posterEl(8).querySelector('[data-region="dim-poster-control"]')?.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('takes a poster that was there for a search\'s matches away with them, and leaves the others', () => {
+        // Changes that must make it fail: the mark not read, on the way back to rest or on the way to another search.
+        const {areas} = drawPage({filtered: true, posters: [
+            {id: 8, name: 'A', count: 1, label: '1 result'},
+            {id: 9, name: 'B', count: 2, label: '2 results', matchonly: true},
+        ]});
+        const item = (id: number): HTMLElement => posterEl(id).parentElement as HTMLElement;
+        paintPosters(areas, [{id: 8, count: 12}], false, 0, new Map());
+        expect([item(8).hidden, item(9).hidden]).toEqual([false, true]);
+        // A search that names it brings it back, and one that does not takes it away again, its number with it.
+        paintPosters(areas, [{id: 8, count: 1}, {id: 9, count: 1, resultlabel: '1 result'}], true, 0, new Map());
+        expect([item(8).hidden, item(9).hidden]).toEqual([false, false]);
+        paintPosters(areas, [{id: 8, count: 1}], true, 0, new Map());
+        expect([item(8).hidden, item(9).hidden]).toEqual([false, true]);
+        expect(posterEl(9).dataset.count).toBe('0');
+        // The open one stays until the reader closes it.
+        paintPosters(areas, [{id: 8, count: 12}], false, 9, new Map());
+        expect(item(9).hidden).toBe(false);
+        expect(isZeroed(areas, posterEl(9))).toBe(true);
+        expect(isZeroed(areas, posterEl(8))).toBe(false);
+    });
+
+    it('shows the areas while they have something to say, and else the courses sitting here', () => {
+        const {areas} = drawPage({posters: [{id: 9, name: 'B', count: 2, matchonly: true}]});
+        const direct = document.querySelector('[data-region="dim-direct"]') as HTMLElement;
+        direct.hidden = true;
+        fitAreas(areas);
+        expect([areas.hidden, direct.hidden]).toEqual([false, true]);
+        paintPosters(areas, [], false, 0, new Map());
+        fitAreas(areas);
+        expect([areas.hidden, direct.hidden]).toEqual([true, false]);
+        // The list of the areas with a result and no poster is something to say.
+        direct.hidden = true;
+        paintOthers(areas, [{id: 10, name: 'C', count: 1}], true);
+        fitAreas(areas);
+        expect([areas.hidden, direct.hidden]).toEqual([false, true]);
+        expect((areas.querySelector('[data-region="dim-areas-hint"]') as HTMLElement).hidden).toBe(true);
+        // So is the summary of the areas with none, over zeroed posters: a search matching the courses sitting here alone.
+        paintOthers(areas, [], false);
+        const nomatch = areas.querySelector('[data-region="dim-areas-nomatch"]') as HTMLElement;
+        nomatch.hidden = false;
+        fitAreas(areas);
+        expect(areas.hidden).toBe(false);
+        nomatch.hidden = true;
+        // The root says so in its own box, and keeps its heading.
+        paintOthers(areas, [], false);
+        areas.insertAdjacentHTML('beforeend', '<div data-region="dim-vitrine-empty" hidden></div>');
+        const empty = areas.querySelector('[data-region="dim-vitrine-empty"]') as HTMLElement;
+        fitAreas(areas);
+        expect([areas.hidden, empty.hidden]).toEqual([false, false]);
+        setHidden(posterEl(9).parentElement as HTMLElement, false);
+        fitAreas(areas);
+        expect(empty.hidden).toBe(true);
+    });
+
+    it('hides the hint while there is no poster to press, and brings it back unless a panel had taken it away', () => {
+        const {areas} = drawPage({posters: [{id: 9, name: 'B', count: 2}]});
+        const hint = areas.querySelector('[data-region="dim-areas-hint"]') as HTMLElement;
+        const item = posterEl(9).parentElement as HTMLElement;
+        const turn = (hidden: boolean): boolean => {
+            setHidden(item, hidden);
+            fitAreas(areas);
+            return hint.hidden;
+        };
+        expect([turn(true), turn(false)]).toEqual([true, false]);
+        // A panel the reader opened hides it for good.
+        hint.hidden = true;
+        expect([turn(true), turn(false)]).toEqual([true, true]);
     });
 
     it('records whether each area opens, and hides the reveal when nothing behind it is left', () => {
@@ -71,6 +142,25 @@ describe('theme_dimensions/areas/posters', () => {
         expect(link.getAttribute('href')).toBe('https://example.com/course/index.php?q=x');
         paintSearchAll(areas, '');
         expect(link.hidden).toBe(true);
+    });
+
+    it('lists the areas holding a result that have no poster, each a link to its results, and none at rest', () => {
+        const {areas} = drawPage({posters: [{id: 8, name: 'A', count: 0}]});
+        const box = areas.querySelector('[data-region="dim-areas-others"]') as HTMLElement;
+        const answer = [
+            {id: 8, name: 'A', count: 2, resultlabel: '2 results', ctaurl: 'https://example.com/c?categoryid=8&q=x'},
+            {id: 9, name: 'B <b>&', count: 1, resultlabel: '1 result', ctaurl: 'https://example.com/c?categoryid=9&q=x'},
+            {id: 10, name: 'C', count: 0, resultlabel: '0 results', ctaurl: 'https://example.com/c?categoryid=10&q=x'},
+        ];
+        paintOthers(areas, answer, true);
+        expect(box.hidden).toBe(false);
+        const links = Array.from(box.querySelectorAll('a'));
+        expect(links.map((link) => [link.textContent, link.href])).toEqual([
+            ['B <b>& \u00b7 1 result', 'https://example.com/c?categoryid=9&q=x'],
+        ]);
+        paintOthers(areas, answer, false);
+        expect(box.hidden).toBe(true);
+        expect(box.querySelectorAll('li')).toHaveLength(0);
     });
 
     it('reads "nothing anywhere" off a render drawn with a zeroed area open', () => {

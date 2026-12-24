@@ -31,6 +31,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useRef} from 'react';
 import type {ReactElement} from 'react';
 import {fill, fillObject, num} from '../datareport/str';
 import type {CompetencyFigures, SummaryAnswer} from './types';
@@ -182,9 +183,20 @@ export const tiles = (labels: Record<string, string>, summary: SummaryAnswer): {
  * @param {object} props See BandProps.
  * @returns {object} The band's region.
  */
-export const Band = ({labels, summary, loading, error, onRetry}: BandProps): ReactElement => {
+export const Band = (props: BandProps): ReactElement => {
+    const {labels, summary, loading, error} = props;
+    const region = useRef<HTMLElement | null>(null);
+    /**
+     * Read again, the focus left on the region: the error goes as the read starts, its button with it.
+     *
+     * @returns {void}
+     */
+    const onRetry = (): void => {
+        region.current?.focus({preventScroll: true});
+        props.onRetry();
+    };
     const retry = (
-        <p className="dim-comp-rview-error">
+        <p className="dim-comp-rview-error" role="alert">
             {labels.loaderror}{' '}
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
         </p>
@@ -231,10 +243,12 @@ export const Band = ({labels, summary, loading, error, onRetry}: BandProps): Rea
 
     return (
         <section
+            ref={region}
             className="dim-comp-rview-region dim-comp-rview-bandregion"
             aria-label={labels.bandlabel}
             aria-busy={loading}
             data-region="dim-comp-rview-band"
+            tabIndex={-1}
         >
             {loading && summary !== null ? <div className="dim-comp-rview-progress" /> : null}
             {body}

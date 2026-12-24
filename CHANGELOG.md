@@ -5,6 +5,67 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A press while an answer lands, Enter in the search, and an error on every change of scope** (2026100721; tier 2; no table
+  change):
+  - On the category showcase, the learning plans page and the evidence of prior learning page, an answer that arrived between
+    the press and the release of a chip drew the row anew, and the click that would have released its filter was lost. A chip
+    keeps its place in the page for as long as its filter is in force.
+  - The same answer replaced the cards of the showcase and of an open area, the plans, the records and the class report's rows
+    under the pointer. The list now waits until the click is through, two seconds at most; the newest answer still wins, and
+    the keyboard waits for nothing.
+  - Class report: "Clear all" reads the list without the search even when the filters could not be written, and a text typed
+    just before it is no longer sent after it.
+  - Choosing a status on the showcase's filter line raised an error in the browser where the category has "More statuses":
+    React does not accept radio buttons that share a name with some it did not draw. What the form posts is unchanged.
+  - Enter in the showcase's search with no suggestion highlighted raised an error in Moodle's own script, which drives every
+    combobox of a page. The field drives its own suggestions, and the key does nothing there.
+  - Class report: the message that a read or a choice failed waits for the click too, and the rows' links stay in place while
+    the page draws itself again. A failed column choice is sent again with the next filter as well, as it was with a sort.
+  - Class report: a second press on a heading reverses the sort even before the first is answered; the filter panel's counts
+    are read again when a sort or a page replaces the read that was bringing them; the download waits while a filter on show
+    is not saved, and the message says that a choice was not saved; a second failure in a row is announced; and the focus
+    stays in the report when a chip, "Clear all" or "Retry" goes.
+  - Calendar: a new month, view or filter, the Guide's live status and the text of an open item's card wait for the click.
+    A link in that text no longer loses the press or the focus when the page draws itself again.
+  - Learning plans and evidence pages: the focus of a chip that goes moves to the next one, and stays in the bar where
+    there is no Filters button.
+  - A favourite star pressed while a list or an open area is loading keeps its new state, on the showcase and on the
+    learning plans page, where the keyboard's focus stays on it too. A star the server refuses goes back, and one it never
+    answers for takes a press again after ten seconds.
+  - Category page: when an answer takes away the area, the summary or the link that held the keyboard's focus, the focus goes
+    to the same area's new link or to something shown, instead of the top of the page.
+  - The filter line shows once it is folded, not one frame before: on a narrow page it could flash at full width.
+  - With "only relevant areas" on, a search on a category page that offers no area lists the areas where it found a course,
+    instead of an empty page, and an area shown for a search alone goes away when the search is cleared or changed.
+- **The first click after a search is no longer lost** (2026100720; tier 2; no table change). On the category showcase,
+  pressing a control of the filter line with the search open and empty (the star, Filters, the dates, Organise, View), or
+  a card with a text typed on a line too narrow to hold the open field, folded the search at once. The controls slid away,
+  or the text's chip pushed the cards down, before the button was released, and the click reached nothing. The search now
+  folds as the click arrives, for a mouse and for a finger; leaving it with Tab still folds it at once. The class report,
+  the learning plans page and the evidence of prior learning page had the same fault with their search open and empty, a
+  chip pressed to release its filter included, and follow the same rule.
+- **Family audit: fewer reads, two confined answers, and filters that keep the newest choice** (2026100719; tier 3; no
+  table change; two cache definitions gain a time to live):
+  - Security: the class figures on a course's competencies page went to a teacher whose enrolment had lapsed, where the
+    course lets guests in without a password. They are for staff who may still enter the course.
+  - Security: a "log in as" session started inside a course was offered, in the mobile drawer, the other course the person
+    entered last. It is offered that course or none.
+  - The category showcase's first page no longer reads and checks every course of the site for a total nothing shows.
+  - Related courses, trails and programs work out the reader's view of the categories once per answer.
+  - The list behind "only relevant areas" is built by one request at a time after a change, and at most 50 unlisted
+    courses are asked about per request, each area in turn.
+  - With "only relevant areas" on, a search said that no course of any area matched when the course it counted was in an
+    area not offered. Every area holding a match is now offered; a search typed on the page lists the ones it has no
+    poster for as links.
+  - Class report: a second filter chosen while the first loads is kept, writes go in order, and a failure after an empty
+    result shows its retry. A failed choice stays on the bar until it is saved: a sort, a page or the retry sends it again
+    first. A failed column choice holds back no filter.
+  - Evidence page: after a failed read the records of the previous filters are gone, "Show older records" waits, and "Try
+    again" repeats the read. While the number of records is not known, none is shown or announced.
+  - Calendar: the grid is dimmed while a new month, view or filter is on its way.
+  - A course edited no longer empties the events half of the public calendar's cache.
+  - Where cron runs in a new container each time, the stylesheet task no longer rewrites the fallback sheets nor clears the
+    theme's cached configuration on every run.
 - **The empty `locallib.php` is gone** (no version change). It held no code and was loaded by every page. Boost Union
   5.3 moved its own functions into classes, and its child theme template dropped the file too. A function of this theme
   goes in a class under `classes/`.

@@ -29,7 +29,8 @@
 
 import {act, render} from '@testing-library/react';
 import Areas, {EVENTS} from '../../src/areas/Areas';
-import {optionsOf} from '../../src/areas/panel';
+import {createPanel, optionsOf} from '../../src/areas/panel';
+import {fitAreas} from '../../src/areas/posters';
 import {controlOf, drawPage, panelEl, panelHtml, posterEl} from './page';
 import type {Page} from './page';
 
@@ -373,6 +374,29 @@ describe('theme_dimensions/areas/Areas', () => {
         expect(questions.map((one) => one.id)).toEqual([11]);
     });
 
+    it('holds the panel\'s answer under a press on what it shows, until the click is through', async() => {
+        await mount();
+        await press(controlOf(8));
+        await answer();
+        const card = panelEl().querySelector('[data-region="dim-card"]') as HTMLElement;
+        await criteria({accordion: [{categoryid: 8, count: 1}], areas: {}, filtered: true, total: 1});
+        const down = (type: string): void => {
+            card.dispatchEvent(new MouseEvent(type, {bubbles: true}));
+        };
+        down('pointerdown');
+        await flush(400);
+        await answer();
+        // Changes that must make it fail: the regions replaced under the press, by the answer or by its skeleton.
+        expect(card.isConnected).toBe(true);
+        down('pointerup');
+        down('click');
+        expect(card.isConnected).toBe(true);
+        await flush(1);
+        await flush();
+        expect(card.isConnected).toBe(false);
+        expect(panelEl().querySelector('[data-region="dim-card"]')).not.toBeNull();
+    });
+
     it('never lets a skeleton rendered after the answer stay the panel\'s body', async() => {
         await mount();
         holdRenders = (context) => Boolean(context.isskeleton);
@@ -487,6 +511,78 @@ describe('theme_dimensions/areas/Areas', () => {
         expect((posterEl(8).parentElement as HTMLElement).hidden).toBe(true);
         expect(box.querySelector('summary')?.textContent).toBe('Nothing in 2 areas');
         expect(document.activeElement).toBe(box.querySelector('summary'));
+    });
+
+    it('keeps the areas in the page when the search leaves only their summary, whose focus a closed area takes', async() => {
+        // Changes that must make it fail: the section hidden with the last poster, its summary and the focus inside it.
+        await mount({posters: [{id: 8, name: 'Brigade', count: 2}]});
+        await press(controlOf(8));
+        await answer();
+        await criteria({
+            accordion: [{id: 8, count: 0, resultlabel: '0 results', resultcount: '0', expandable: true, linkable: true, url: '/a8'}],
+            areas: {filtered: true, nomatchlabelall: 'Nothing in one area', nomatchlabelless: ''},
+        });
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect((document.querySelector('[data-region="dim-areas"]') as HTMLElement).hidden).toBe(false);
+        expect(document.activeElement).toBe(document.querySelector('[data-region="dim-nomatch-summary"]'));
+    });
+
+    it('gives the focus to the courses sitting here when the last area goes with the search it was there for', async() => {
+        await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, matchonly: true}]});
+        await press(controlOf(8));
+        await answer();
+        await criteria({accordion: [], areas: {filtered: false}});
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect((document.querySelector('[data-region="dim-areas"]') as HTMLElement).hidden).toBe(true);
+        expect(document.activeElement).toBe(document.getElementById('dim-direct-title'));
+    });
+
+    it('keeps the areas for the sentence naming those with no result, however late the component draws it', () => {
+        const {areas} = drawPage({filtered: true, posters: [{id: 8, name: 'Brigade', count: 0}, {id: 9, name: 'Pumps', count: 0}],
+            nomatch: {all: 'Nothing in 2 areas', less: 'Nothing in one area', ids: [8, 9]}});
+        const box = areas.querySelector('[data-region="dim-areas-nomatch"]') as HTMLElement;
+        const later = {summary: () => undefined, opened: () => undefined, filtered: () => undefined, sync: () => undefined};
+        const panel = createPanel({areas: areas, panel: panelEl(), status: null}, later);
+        const answered = (detail: object): boolean[] => {
+            panel.criteria(detail);
+            fitAreas(areas);
+            return [areas.hidden, box.hidden];
+        };
+        expect(answered({accordion: [{id: 8, count: 2}, {id: 9, count: 1}], areas: {filtered: false}})).toEqual([false, true]);
+        expect(answered({accordion: [{id: 8, count: 0}, {id: 9, count: 0}], areas: {
+            filtered: true, nomatchlabelall: 'Nothing in 2 areas', nomatchlabelless: 'Nothing in one area',
+        }})).toEqual([false, false]);
+    });
+
+    it('gives the focus to an area listed without a poster, then to the search, while the courses sitting here are hidden', async() => {
+        await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, matchonly: true}]});
+        const direct = document.querySelector('[data-region="dim-direct"]') as HTMLElement;
+        const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
+        const list = document.querySelector('[data-region="dim-areas-others"]') as HTMLElement;
+        await press(controlOf(8));
+        await answer();
+        direct.hidden = true;
+        list.hidden = false;
+        list.querySelector('ul')?.insertAdjacentHTML('beforeend', '<li><a href="/course/index.php?categoryid=30">Pumps</a></li>');
+        await criteria({accordion: [], areas: {filtered: true}});
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect(document.activeElement).toBe(list.querySelector('a'));
+        expect(areas.hidden).toBe(false);
+    });
+
+    it('gives the focus to the search where nothing else is left to take it', async() => {
+        await mount({filtered: true, posters: [{id: 8, name: 'Brigade', count: 2, matchonly: true}]});
+        await press(controlOf(8));
+        await answer();
+        // The site's own list of categories has no courses sitting in it.
+        document.querySelector('[data-region="dim-direct"]')?.remove();
+        await criteria({accordion: [], areas: {filtered: false}});
+        controlOf(8).focus();
+        await press(controlOf(8));
+        expect(document.activeElement).toBe(document.querySelector('input[type="search"]'));
     });
 
     it('puts every pill back when the request fails', async() => {

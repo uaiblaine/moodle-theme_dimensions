@@ -65,6 +65,7 @@ final class scss_inheritance_test extends \advanced_testcase {
      */
     public function test_the_upgrade_removes_the_two_settings(): void {
         global $CFG;
+        require_once($CFG->libdir . '/upgradelib.php');
         require_once($CFG->dirroot . '/theme/dimensions/db/upgrade.php');
         $this->resetAfterTest();
         set_config('prescssinheritance', 1, 'theme_dimensions');

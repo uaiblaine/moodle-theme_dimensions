@@ -270,8 +270,10 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                here, with the grid, empty state and pager. The second section is hidden when
                nothing sits directly here, under a criterion too (a narrowed page shows only where
                the results are, and "nothing anywhere" is the areas' own box); it stays in the
-               document, hidden, because the client repaints its grid. */
-            'areas' => $areas,
+               document, hidden, because the client repaints its grid. A page the relevant areas' rule
+               left with no poster draws the first section hidden, for the client to list in it the
+               areas where a search made in place finds something. */
+            'areas' => $areas ?? ($isgrouped && $this->result->pruned ? $this->areas([], false, $output) : null),
             'hasareas' => $areas !== null,
             'direct' => [
                 'heading' => get_string('category_direct', self::COMPONENT, $this->category_name()),
@@ -560,7 +562,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
      * Result mode is a grouped page with areas and a criterion - at the root, a search, the one
      * criterion it reads - and every number here comes from the accordion already in hand: nothing
      * costs a statement. The root has no course of its own (a course never sits directly in the
-     * pseudo-category, and its total is the whole site's rather than a partition), so there
+     * pseudo-category, and under a search its total is the whole site's matches rather than a
+     * partition; at rest it is 0, not counted), so there
      * "nothing anywhere" means no area holds a match, and no area is opened by itself.
      *
      * - The "nothing in N areas" sentence, in two counts: every zero area (`nomatchlabelall`) and
@@ -587,7 +590,7 @@ class category_listing implements \core\output\named_templatable, \core\output\r
      */
     public static function results(page_result $result, criteria $criteria, int $openid): array {
         $isroot = $criteria->categoryid === 0;
-        // The root's total is the whole site's: no course sits directly in the pseudo-category.
+        // The root's total is the whole site's matches (0 at rest, not counted): no course sits directly here.
         $direct = $isroot ? 0 : $result->total;
         $entries = array_values($result->accordion);
         $filtered = $criteria->has_filters() && $entries !== [];
@@ -904,6 +907,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
             'filtered' => $filtered,
             'elsewhere' => $results['elsewhere'],
             'hasposters' => $entries !== [],
+            // Nothing to show until a search made in place finds an area; the root says so in its own box instead.
+            'isbare' => !$isroot && $entries === [],
             'posters' => $slice['directory'],
             /* Past the slice, the rest of the posters go behind a native disclosure, drawn open
                when the open poster is among them - or the panel would be drawn where nobody can

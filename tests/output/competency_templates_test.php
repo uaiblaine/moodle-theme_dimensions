@@ -424,6 +424,7 @@ final class competency_templates_test extends \advanced_testcase {
                     "//*[@data-region='dim-comp-ev-nomatch'][@hidden]",
                     "//aside[@data-region='dim-comp-ev-detail'][@hidden]//*[@data-region='dim-comp-ev-detailbody']",
                     "//button[@data-action='dim-comp-ev-more'][@hidden]",
+                    "//*[@role='alert']/*[@data-region='dim-comp-ev-failed'][@hidden]//button[@data-action='dim-comp-ev-retry']",
                 ],
             ],
             'report_competency/report' => [

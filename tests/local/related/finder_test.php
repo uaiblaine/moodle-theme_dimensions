@@ -28,6 +28,7 @@ use core_competency\course_competency;
 use local_unlistedcourses\category_discoverability;
 use local_unlistedcourses\discoverability;
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\tests\statement_log;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -504,5 +505,28 @@ final class finder_test extends \advanced_testcase {
             }
             $this->assertSame($reads['small'], $reads['big'], "Six more candidates add no statement for the {$who}.");
         }
+    }
+
+    /**
+     * A search of several rounds works out the account's categories once.
+     *
+     * The first twelve candidates are unlisted with no way in for the account, so the course it may be shown is
+     * found in the second round.
+     */
+    public function test_a_second_round_builds_no_second_scope(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/theme/dimensions/tests/fixtures/statement_log.php');
+        for ($i = 10; $i < 22; $i++) {
+            $this->course(['a'], ['fullname' => 'A ' . $i], discoverability::STATE_UNLISTED);
+        }
+        $listed = $this->course(['a'], ['fullname' => 'B']);
+        $this->become(self::getDataGenerator()->create_user());
+
+        $found = [];
+        $log = statement_log::of(function () use (&$found): void {
+            $found = self::found([$this->comps['a']], [], finder::MODE_AUTO, finder::MATCH_ANY, 1);
+        });
+        $this->assertSame([$listed], $found, 'Precondition: past the first round.');
+        $this->assertSame(1, substr_count($log, statement_log::SCOPE));
     }
 }

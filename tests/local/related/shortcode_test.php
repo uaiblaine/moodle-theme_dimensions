@@ -62,6 +62,8 @@ final class shortcode_test extends \advanced_testcase {
         self::forget();
         shortcode::reset();
         set_config('enabled', 1, 'core_competency');
+        // A page has its course before its theme: a text filter may be the first to ask for either.
+        $PAGE->set_course(get_site());
         $PAGE->force_theme('dimensions');
 
         $this->categoryid = (int) self::getDataGenerator()->create_category()->id;

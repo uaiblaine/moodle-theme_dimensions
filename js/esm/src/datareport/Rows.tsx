@@ -18,18 +18,22 @@
  *
  * The first load draws a skeleton of the grid or of the cards, with aria-busy and a status for
  * assistive technology; later loads keep the old rows, dimmed, under a 2 px progress line. A failed
- * read says so with a retry, above the old rows when there are some. No rows is the empty state, worded
- * for a filtered view or an empty one. The rows themselves (the view's grid or cards) are the children.
+ * read says so with a retry, above the old rows when there are some and in place of the empty state, which
+ * would answer for criteria nobody read. No rows is the empty state, worded for a filtered view or an
+ * empty one. The rows themselves (the view's grid or cards) are the children.
  * Copied from local_evidencehub's datareport/Rows.tsx without the dock.
  *
- * Strings read from the view's labels: caption, loading, loaderror, retry, empty, nomatch, nomatchhelp,
- * scrollhint.
+ * The retry's press leaves the focus on the region: the error goes as the retry starts, its button with it.
+ *
+ * Strings read from the view's labels: caption, loading, loaderror (where the view names no problem), retry, empty,
+ * nomatch, nomatchhelp, scrollhint.
  *
  * @module     theme_dimensions/datareport/Rows
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {useRef} from 'react';
 import type {ReactElement, ReactNode} from 'react';
 import {CardsSkeleton} from './Cards';
 import {GridSkeleton} from './Grid';
@@ -42,6 +46,8 @@ type RowsRegionProps = {
     /** Whether any answer has arrived: before it, the skeleton or the bare error. */
     loaded: boolean,
     error: boolean,
+    /** What the error says; that the rows could not be loaded when not given. */
+    problem?: string,
     /** The rows' total in the last answer. */
     total: number,
     filtered: boolean,
@@ -59,15 +65,15 @@ type RowsRegionProps = {
  * @param {object} props See RowsRegionProps.
  * @returns {object} The region's content.
  */
-const RowsContent = ({labels, loaded, error, total, filtered, cards, narrow, skeleton, children,
+const RowsContent = ({labels, loaded, error, problem, total, filtered, cards, narrow, skeleton, children,
         onRetry}: RowsRegionProps): ReactElement => {
     const retry = (
-        <p className="dim-comp-rview-error">
-            {labels.loaderror}{' '}
+        <p className="dim-comp-rview-error" role="alert">
+            {problem ?? labels.loaderror}{' '}
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onRetry}>{labels.retry}</button>
         </p>
     );
-    if (!loaded && error) {
+    if (error && (!loaded || total === 0)) {
         return retry;
     }
     if (!loaded) {
@@ -102,14 +108,26 @@ const RowsContent = ({labels, loaded, error, total, filtered, cards, narrow, ske
  * @param {object} props See RowsRegionProps.
  * @returns {object} The region.
  */
-export const RowsRegion = (props: RowsRegionProps): ReactElement => (
-    <section
-        className="dim-comp-rview-region"
-        aria-label={props.labels.caption}
-        aria-busy={props.loading}
-        data-region="dim-comp-rview-rows"
-    >
-        {props.loading && props.loaded ? <div className="dim-comp-rview-progress" /> : null}
-        <RowsContent {...props} />
-    </section>
-);
+export const RowsRegion = (props: RowsRegionProps): ReactElement => {
+    const region = useRef<HTMLElement | null>(null);
+
+    return (
+        <section
+            ref={region}
+            className="dim-comp-rview-region"
+            aria-label={props.labels.caption}
+            aria-busy={props.loading}
+            data-region="dim-comp-rview-rows"
+            tabIndex={-1}
+        >
+            {props.loading && props.loaded ? <div className="dim-comp-rview-progress" /> : null}
+            <RowsContent
+                {...props}
+                onRetry={() => {
+                    region.current?.focus({preventScroll: true});
+                    props.onRetry();
+                }}
+            />
+        </section>
+    );
+};

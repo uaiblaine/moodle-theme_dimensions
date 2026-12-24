@@ -48,15 +48,16 @@ import {markTitles} from './mark';
 import {
     BODY_CLASS, CLASSES, LABELS, MOTION, MOTION_BASE, MOTION_FAST, PHONE, PSORT_NAME, SCROLL_END, SCROLL_GAP, SELECTORS,
     SETTLE, SKELETON_DELAY, TEMPLATE, WIDE, addressWith, announcement, answerContext, columns, holderHref, lastOfRow,
-    placement, readPanel, sameRow, shellContext, suggestions, summaryOf, termOf,
+    placement, readPanel, sameRow, shellContext, suggestions, summaryLabel, summaryOf, termOf,
 } from './model';
 import type {Answer, Entry, PanelContext, Summary, Word} from './model';
 import {
-    convertPoster, driven, failed, fitReveal, isExpandable, isFiltered, isZeroed, itemOf, loadedAllEmpty, paintAllEmpty,
-    paintPosters, paintReveal, paintSearchAll, pending, posterOf, setAttr, setClass, setExpandable, setHidden,
+    convertPoster, driven, failed, fitAreas, fitReveal, focusShown, isExpandable, isFiltered, isZeroed, itemOf, loadedAllEmpty,
+    paintAllEmpty, paintPosters, paintReveal, paintSearchAll, pending, posterOf, setAttr, setClass, setExpandable, setHidden,
     setPosterOpen, shellOf, shownItems, toButton, unveil,
 } from './posters';
 import {dragRail, paintRail, railState, scrollRail} from './rail';
+import {pagePress} from '../filterline/press';
 import {AREAS, LISTING} from '../listing/events';
 import {replaceKeeping} from '../listing/history';
 
@@ -140,8 +141,9 @@ export type Criteria = {accordion?: Entry[], areas?: Word};
  * The panel's state: what is open, its order and who opened it; the latest request's ticket; the question
  * that request asked and the ticket it was asked under, so the same question about the same open panel is
  * not asked twice; the turn, counting every opening and closing; the paint, counting the transplants
- * started; the skeleton's timer; whether nothing matches anywhere with no panel open; whether each area
- * opens, by id; whether the drag just ended; and whether the panel's mark is on the body.
+ * started; the skeleton's timer; whether nothing matches anywhere with no panel open; the latest answer's
+ * summary of the areas with no result; whether each area opens, by id; whether the drag just ended; and whether
+ * the panel's mark is on the body.
  */
 type State = {
     open: number,
@@ -154,10 +156,14 @@ type State = {
     paint: number,
     skeleton: number,
     allempty: boolean,
+    summary: Summary,
     expandable: Map<number, boolean>,
     dragged: boolean,
     armed: boolean,
 };
+
+/** No summary: a page in no result mode. */
+const NO_SUMMARY: Summary = {entries: [], all: '', less: ''};
 
 /** What a press opening an area asks for. */
 type Opening = {focus?: boolean, scroll?: boolean, psort?: string, write?: boolean, auto?: boolean};
@@ -195,9 +201,10 @@ export const elsewhere = (event: MouseEvent): boolean => event.defaultPrevented 
  * @param {object} nodes The areas, the panel and the status.
  * @param {object} ui What the component draws from the state.
  * @param {object} mode The shell's options ({@see optionsOf}).
+ * @param {object} drawn The summary of the areas with no result, as the server drew it.
  * @returns {object} The functions the component's listeners call.
  */
-export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({})) => {
+export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}), drawn: Summary = NO_SUMMARY) => {
     const {areas, panel, status} = nodes;
     const st: State = {
         open: 0,
@@ -210,6 +217,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         paint: 0,
         skeleton: 0,
         allempty: false,
+        summary: drawn,
         expandable: new Map(),
         dragged: false,
         armed: false,
@@ -533,9 +541,9 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
      * Render a later state of the same area and transplant only what changes, keeping the header.
      *
      * It writes only if its request is still the latest and no transplant has been started since, both
-     * checked after the render resolves: the skeleton's render and the answer's run side by side when the
-     * answer lands just after the skeleton's delay. A focused control inside a replaced region comes back by
-     * its focus key, else the focus goes to the title.
+     * checked after the render resolves and any press on the page is over: the skeleton's render and the answer's
+     * run side by side when the answer lands just after the skeleton's delay. A focused control inside a replaced
+     * region comes back by its focus key, else the focus goes to the title.
      *
      * @param {object} context The template context.
      * @param {number} ticket The ticket of the request the state belongs to.
@@ -545,6 +553,11 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         const paint = ++st.paint;
         const engine = await renderer();
         const rendered = await engine.renderForPromise(TEMPLATE, await labelled(context));
+        // A card of the panel replaced under the pointer loses its click.
+        const press = pagePress().over();
+        if (press) {
+            await press;
+        }
         if (ticket !== st.ticket || paint !== st.paint) {
             return false;
         }
@@ -759,15 +772,6 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
     };
 
     /**
-     * Put the focus on the summary's own control, where a closed zeroed area has just gone.
-     *
-     * @returns {void}
-     */
-    const focusSummary = (): void => {
-        areas.querySelector<HTMLElement>(SELECTORS.nomatchsummary)?.focus({preventScroll: true});
-    };
-
-    /**
      * Give a poster the opening state the latest criteria gave it, once it is no longer the open one.
      *
      * @param {Element|null} poster The poster.
@@ -781,13 +785,27 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
     };
 
     /**
-     * Tell the component which area is open, drawn before this step goes on (the summary's sentence and its
-     * entries, which the focus may be about to land in).
+     * Show the summary's box exactly when it has something to say, now. The component writes the same from the same
+     * state, but its draw may come after this step, flushSync() or not (5 ms later on a real page): whoever reads the
+     * box next, the areas' own visibility or the focus, would read the state before.
+     *
+     * @returns {void}
+     */
+    const fitSummary = (): void => {
+        const box = areas.querySelector<HTMLElement>(SELECTORS.nomatch);
+        if (box) {
+            setHidden(box, !isFiltered(areas) || summaryLabel(st.summary, st.open) === '');
+        }
+    };
+
+    /**
+     * Tell the component which area is open: the summary's sentence and its entries leave the open one out.
      *
      * @returns {void}
      */
     const recountSummary = (): void => {
         ui.sync(() => ui.opened(st.open));
+        fitSummary();
     };
 
     /**
@@ -987,6 +1005,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         applyExpandable(poster);
         recountSummary();
         paintAllEmpty(areas, st.allempty, st.open);
+        fitAreas(areas);
         setClass(areas, CLASSES.areasopen, false);
         settle(CLASSES.shut);
         /**
@@ -1014,7 +1033,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         }
         const control = poster ? poster.querySelector<HTMLElement>(SELECTORS.control) : null;
         if (focus && zeroed) {
-            focusSummary();
+            focusShown(areas);
         } else if (focus && control) {
             control.focus({preventScroll: true});
         }
@@ -1341,13 +1360,15 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}))
         areas.dataset.filtered = filtered ? '1' : '0';
         areas.dataset.elsewhere = word.elsewhere || '';
         paintPosters(areas, accordion, filtered, st.open, st.expandable, mode.links);
+        st.summary = summaryOf(accordion, word, (id) => {
+            const poster = posterOf(areas, id);
+            return poster ? poster.dataset.name || '' : null;
+        });
         ui.sync(() => {
             ui.filtered(filtered);
-            ui.summary(summaryOf(accordion, word, (id) => {
-                const poster = posterOf(areas, id);
-                return poster ? poster.dataset.name || '' : null;
-            }));
+            ui.summary(st.summary);
         });
+        fitSummary();
         paintReveal(areas, word);
         st.allempty = Boolean(word.allempty);
         paintAllEmpty(areas, st.allempty, st.open);

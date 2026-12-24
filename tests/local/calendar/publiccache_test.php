@@ -241,6 +241,24 @@ final class publiccache_test extends \advanced_testcase {
     }
 
     /**
+     * A course changed leaves the events' half kept; a category event changed renews it.
+     *
+     * @return void
+     */
+    public function test_a_course_change_keeps_the_events_half(): void {
+        $this->seed();
+        $this->become(null);
+        $window = window::from_iso(...page::grid(self::month_start()->format('Y-m'), 1));
+        $ask = static fn(): array => publiccache::half(publiccache::EVENTS, $window);
+        $ask();
+
+        publiccache::bump(publiccache::COURSES);
+        $this->assertSame(0, $this->reads($ask), 'Still kept.');
+        publiccache::bump(publiccache::EVENTS);
+        $this->assertGreaterThan(0, $this->reads($ask), 'Control: its own change renews it.');
+    }
+
+    /**
      * An answer written late under the token it was computed with, after a bump, is never read.
      *
      * The control is the same write under the current token, which is read.

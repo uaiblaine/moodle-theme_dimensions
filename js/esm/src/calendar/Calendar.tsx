@@ -75,6 +75,7 @@ import {fetchOne} from '@moodle/lms/core/ajax';
 import Pending from '@moodle/lms/core/pending';
 import {load} from '../amd';
 import {parse, say} from '../daterange/calendar';
+import {pagePress, pressThrough} from '../filterline/press';
 import {RANGE_METHOD, REMEMBER_METHOD, TRAILS_METHOD} from './account';
 import Caption, {CAPTION} from './Caption';
 import CategoryPicker from './CategoryPicker';
@@ -418,6 +419,8 @@ const Calendar = (props: Props) => {
     const [phone, setPhone] = useState<boolean>(guessPhone);
     const [gridheight, setGridHeight] = useState<number>(0);
     const [dragging, setDragging] = useState<boolean>(false);
+    // Whether the answer of the newest request is still on its way: what is drawn is dimmed until it is.
+    const [busy, setBusy] = useState<boolean>(false);
 
     const root = useRef<HTMLDivElement | null>(null);
     // The day and hour a mouse points at, shared by the week and the drawer (point.ts).
@@ -469,6 +472,8 @@ const Calendar = (props: Props) => {
     const edits = useMemo(() => editsOf(shown.answer), [shown.answer]);
 
     useEffect(() => {
+        // Followed from the start: a press begun before an answer lands is known by then.
+        pagePress();
         mounting.current = new Pending('theme_dimensions/calendar:mount');
         loadStrings()
             .then((values) => {
@@ -553,6 +558,7 @@ const Calendar = (props: Props) => {
      */
     const request = async(want: Span, next: State, write: Write, select: string, focus: boolean): Promise<void> => {
         const seq = ++ticket.current;
+        setBusy(true);
         const desk = deskOf(want, phoned.current, firstday);
         const span = desk.span;
         if (desk.open !== null) {
@@ -607,6 +613,8 @@ const Calendar = (props: Props) => {
                     })
                     : emptyAnswer(days);
             }
+            // An item drawn anew under the pointer loses its click.
+            await pressThrough();
             if (seq !== ticket.current) {
                 pending.resolve();
                 return;
@@ -614,6 +622,7 @@ const Calendar = (props: Props) => {
             answered.current = seq;
             painting.current?.resolve();
             painting.current = pending;
+            setBusy(false);
             setShown({span: span, answer: answer, trails: trails});
             setSelected(select);
             if (focus) {
@@ -623,6 +632,7 @@ const Calendar = (props: Props) => {
             pending.resolve();
             if (seq === ticket.current) {
                 answered.current = seq;
+                setBusy(false);
                 report(failure);
             }
         }
@@ -1444,6 +1454,7 @@ const Calendar = (props: Props) => {
                 <div
                     className={`dim-cal__body${drawn !== null && !phone ? ' dim-cal__body--drawer' : ''}`}
                     data-region="dim-cal-body"
+                    aria-busy={busy}
                     style={frameStyle(gridheight)}
                 >
                     {drawGrid()}

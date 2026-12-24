@@ -16,6 +16,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import Pending from "@moodle/lms/core/pending";
 import { period } from "../daterange/calendar";
 import { markTitles } from "../areas/mark";
+import { fitAreas, focusHeld, focusKept, paintOthers } from "../areas/posters";
+import { pagePress } from "../filterline/press";
 import * as Listing from "./listing";
 import { AREAS, LISTING, SELECTORS } from "./events";
 const SEARCH_DEBOUNCE = 300;
@@ -61,6 +63,10 @@ const applyResponse = /* @__PURE__ */ __name(async (response, append, ticket) =>
     return;
   }
   const items = await Listing.renderCards(response.cards || []);
+  const press = pagePress().over();
+  if (press) {
+    await press;
+  }
   if (ticket !== seq) {
     return;
   }
@@ -107,13 +113,18 @@ const paintAreas = /* @__PURE__ */ __name((response) => {
     return;
   }
   const word = response.areas || {};
+  const accordion = response.accordion || [];
+  const held = focusHeld(areas);
+  paintOthers(areas, accordion, Boolean(word.filtered));
   shell.answered(response);
   document.dispatchEvent(new CustomEvent(LISTING.criteria, { detail: {
-    accordion: response.accordion || [],
+    accordion,
     areas: word,
     filtered: Boolean(word.filtered),
     total: Number(response.total)
   } }));
+  fitAreas(areas);
+  focusKept(areas, held, accordion);
 }, "paintAreas");
 const requestRows = /* @__PURE__ */ __name(async (page, append) => {
   const ticket = ++seq;
@@ -491,6 +502,7 @@ const init = /* @__PURE__ */ __name((given, categoryid) => {
     window.addEventListener("popstate", onPopState);
   }
   shell.written();
+  pagePress();
   Listing.mountAreas(areas, shell.areas.props, shell.areas.client);
   areas?.removeEventListener(AREAS.ordered, onOrdered);
   areas?.addEventListener(AREAS.ordered, onOrdered);

@@ -32,7 +32,6 @@ use theme_dimensions\local\calendar\range;
 use theme_dimensions\local\calendar\scope;
 use theme_dimensions\local\calendar\source;
 use theme_dimensions\local\calendar\window;
-use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
@@ -249,7 +248,7 @@ final class event_courses implements source {
 
         // Pages of the cap's size: the plugin's batch takes a page, never a population. Stops at the first joinable
         // course past the cap, which is all "truncated" needs to know.
-        $root = population::scope(new criteria(0));
+        $root = population::gate_scope();
         $open = [];
         $joins = [];
         foreach (array_chunk($rows, self::OPEN_CAP, true) as $page) {

@@ -656,6 +656,37 @@ const createChip = (chip: Chip): HTMLAnchorElement => {
 };
 
 /**
+ * Bring a holder's chips in line with an answer's. A chip still in force keeps its node, untouched but for its address:
+ * an answer may land between a press and its release, and a chip drawn anew, or taken out of the page and put back,
+ * is no longer what was pressed, so the browser gives its click to neither.
+ *
+ * amd/src/local/chiprow.js does the same for the competency pages' AMD scripts.
+ *
+ * @param {Element} holder What holds the chips.
+ * @param {Array} chips The chips it should hold, in order.
+ * @returns {void}
+ */
+const settleChips = (holder: Element, chips: Chip[]): void => {
+    const drawn = Array.from(holder.querySelectorAll<HTMLAnchorElement>(':scope > a'));
+    const links = chips.map((chip) => {
+        const at = drawn.findIndex((link) => link.dataset.param === chip.param
+            && link.firstChild?.textContent?.trim() === chip.label.trim());
+        if (at < 0) {
+            return createChip(chip);
+        }
+        const [kept] = drawn.splice(at, 1);
+        kept.href = withPanel(chip.url);
+        return kept;
+    });
+    drawn.forEach((link) => link.remove());
+    links.forEach((link, index) => {
+        if (holder.children[index] !== link) {
+            holder.insertBefore(link, holder.children[index] || null);
+        }
+    });
+};
+
+/**
  * Bring the date button in line with an answer's period chip: its name and its dot on a line the server drew (the
  * line's component is told the chip's sentence otherwise, tellAnswer()), and the address of the layer's "Clear
  * period", which is the chip's own: the listing with both bounds dropped and everything else kept.
@@ -705,12 +736,12 @@ export const paintChips = (root: HTMLElement, response: Answer): void => {
     const chips = response.chips || [];
     const list = row.querySelector(SELECTORS.chiplist);
     if (list) {
-        list.replaceChildren(...chips.filter((chip) => chip.param !== CHIP_PERIOD).map(createChip));
+        settleChips(list, chips.filter((chip) => chip.param !== CHIP_PERIOD));
     }
     const periods = chips.filter((chip) => chip.param === CHIP_PERIOD);
     const period = row.querySelector(SELECTORS.rangepill);
     if (period) {
-        period.replaceChildren(...periods.map(createChip));
+        settleChips(period, periods);
     }
     const clear = row.querySelector<HTMLElement>(SELECTORS.clear);
     if (clear) {
@@ -929,7 +960,8 @@ export const paintGrid = (
 };
 
 /**
- * Show the courses sitting directly in the category, and the link to them, exactly when one matches.
+ * Show the courses sitting directly in the category, and the link to them, exactly when one matches. A page whose areas
+ * then have nothing to show gets the section back, for its own "nothing here" ({@see ../areas/posters fitAreas}).
  *
  * @param {HTMLElement} root The listing section.
  * @param {object} response The rows response.
@@ -937,7 +969,7 @@ export const paintGrid = (
  */
 export const paintDirect = (root: HTMLElement, response: Answer): void => {
     const direct = root.querySelector<HTMLElement>(SELECTORS.direct);
-    if (!direct || !root.querySelector(SELECTORS.area)) {
+    if (!direct || !root.querySelector(SELECTORS.areas)) {
         return;
     }
     const none = Number(response.total) === 0;

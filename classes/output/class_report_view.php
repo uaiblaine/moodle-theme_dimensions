@@ -227,6 +227,7 @@ class class_report_view implements renderable, templatable {
             'resetwidths' => get_string('competency_classreport_resetwidths', 'theme_dimensions'),
             'resize' => get_string('competency_classreport_resize', 'theme_dimensions'),
             'retry' => get_string('competency_classreport_retry', 'theme_dimensions'),
+            'saveerror' => get_string('competency_classreport_saveerror', 'theme_dimensions'),
             'scrollhint' => get_string('competency_classreport_scrollhint', 'theme_dimensions'),
             'search' => get_string('competency_classreport_search', 'theme_dimensions'),
             'searchchip' => get_string('competency_classreport_searchchip', 'theme_dimensions'),

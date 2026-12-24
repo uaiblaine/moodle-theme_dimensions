@@ -214,7 +214,7 @@ final class areas_component_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString(
             "    areas: {\n        props: {},\n        client: {\n"
-                . "            ask: ask,\n            painted: paintPanelProgress,\n",
+                . "            ask: ask,\n            painted: paintedPanel,\n",
             $this->read('js/esm/src/listing/account.ts'),
             'The logged-in shell: no options, its service and its progress.'
         );
@@ -313,7 +313,7 @@ final class areas_component_source_test extends \basic_testcase {
         $this->assertStringNotContainsString('SELECTORS.area', $shells);
         $this->assertMatchesRegularExpression(
             '~document\.dispatchEvent\(new CustomEvent\(LISTING\.criteria, \{detail: \{\s*'
-                . 'accordion: response\.accordion \|\| \[\],~',
+                . 'accordion: accordion,~',
             $shells
         );
         $account = $this->uncommented($this->read('js/esm/src/listing/account.ts'));
@@ -430,5 +430,87 @@ final class areas_component_source_test extends \basic_testcase {
             $this->read('js/esm/src/areas/model.ts')
         );
         $this->assertStringContainsString('window.matchMedia(PHONE).matches,', $this->inner('tracks'));
+    }
+
+    /**
+     * The listing hands every answer to the list of the areas with a result and no poster, on a page with no poster too.
+     *
+     * @return void
+     */
+    public function test_a_result_with_no_poster_is_listed(): void {
+        $store = $this->read('js/esm/src/listing/store.ts');
+        $this->assertStringContainsString('const accordion = (response.accordion || []) as Entry[];', $store);
+        $this->assertStringContainsString('paintOthers(areas, accordion, Boolean(word.filtered));', $store);
+        $this->assertStringContainsString('!posterOf(areas, Number(entry.id))', $this->read('js/esm/src/areas/posters.ts'));
+        $this->assertMatchesRegularExpression(
+            '~new CustomEvent\(LISTING\.criteria.*?\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);'
+                . '\s*focusKept\(areas, held, accordion\);\s*$~s',
+            $this->body('paintAreas', 'listing/store'),
+            'The section shows with the list, once the posters are written.'
+        );
+        $fit = $this->body('fitAreas', 'areas/posters');
+        $this->assertStringContainsString('setHidden(areas, !shown);', $fit);
+        $this->assertStringContainsString(
+            'const shown = posters || [SELECTORS.others, SELECTORS.nomatch, SELECTORS.allempty].some(shows);',
+            $fit,
+            'The summary of the areas with no result is something to show.'
+        );
+    }
+
+    /**
+     * The panel writes the summary's box itself, on an answer and on an opening or a closing: the component's draw comes
+     * after the step that reads the box to show or hide the areas.
+     *
+     * Changes that must make it fail: either step leaving the box to the component.
+     *
+     * @return void
+     */
+    public function test_the_summary_shows_before_the_component_draws_it(): void {
+        $panel = $this->read('js/esm/src/areas/panel.ts');
+        $this->assertMatchesRegularExpression('~ui\.summary\(st\.summary\);\s*\}\);\s*fitSummary\(\);~', $panel);
+        $this->assertMatchesRegularExpression('~ui\.sync\(\(\) => ui\.opened\(st\.open\)\);\s*fitSummary\(\);~', $panel);
+    }
+
+    /**
+     * The focus an area leaves behind goes to something that can take it: what is inside a hidden section cannot, and
+     * the search may be folded to its icon.
+     *
+     * Changes that must make it fail: the hidden ones not passed over; the field focused where only its icon shows; an
+     * answer that takes away what held the focus leaving it nowhere, or read once the answer has painted over it.
+     *
+     * @return void
+     */
+    public function test_the_focus_left_behind_goes_to_something_shown(): void {
+        $body = (string) preg_replace('~\s+~', ' ', $this->read('js/esm/src/areas/posters.ts'));
+        $this->assertStringContainsString("SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));", $body);
+        $this->assertStringContainsString('(target ?? page ?? (listing && focusTarget(listing)))?.focus(', $body);
+        $this->assertStringContainsString("import {focusTarget} from '../listing/mounts';", $body);
+        $this->assertStringContainsString('focusShown(areas);', $this->read('js/esm/src/areas/panel.ts'));
+        $this->assertMatchesRegularExpression(
+            '~const held = focusHeld\(areas\);\s*paintOthers\(.*?fitAreas\(areas\);\s*focusKept\(areas, held, accordion\);~s',
+            $this->read('js/esm/src/listing/store.ts')
+        );
+    }
+
+    /**
+     * A poster there for a search's matches alone goes with them, whatever the next answer is; the open one once closed.
+     *
+     * Changes that must make it fail: the server's mark not read; the poster brought back at rest; a closed one left behind.
+     *
+     * @return void
+     */
+    public function test_an_area_a_search_brought_in_leaves_with_it(): void {
+        $paint = $this->body('paintPosters', 'areas/posters');
+        $this->assertStringContainsString("const matchonly = poster.dataset.matchonly === '1';", $paint);
+        $this->assertStringContainsString('if (named.has(id) || (filtered && !matchonly)) {', $paint);
+        $this->assertStringContainsString('setHidden(itemOf(poster), matchonly && id !== open);', $paint);
+        $this->assertStringContainsString(
+            "(isFiltered(areas) || poster?.dataset.matchonly === '1') && Number(poster?.dataset.count) === 0",
+            $this->read('js/esm/src/areas/posters.ts')
+        );
+        $this->assertStringContainsString(
+            '{{#matchonly}} data-matchonly="1"{{/matchonly}}',
+            $this->read('templates/category_directory_card.mustache')
+        );
     }
 }

@@ -271,7 +271,7 @@ final class get_category_rows_test extends \advanced_testcase {
         $rest = $this->data(['categoryid' => 0]);
         $this->assertSame([], $rest['accordion'], 'At rest the root counts nothing.');
         $this->assertFalse($rest['areas']['filtered']);
-        $this->assertSame(3, $rest['total']);
+        $this->assertSame(0, $rest['total'], 'Not counted: nothing at rest prints a number.');
 
         $unread = [
             'a chip' => ['chip' => classifier::STATE_ENROLLED],

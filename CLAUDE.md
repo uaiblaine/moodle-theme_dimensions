@@ -20,8 +20,8 @@ the privacy provider is a request, userlist and user preference provider: the st
 and, on deletion, cleared to 0 with the branding kept.
 Supports Moodle **5.3 only** (`$plugin->requires = 2026100500`, `$plugin->supported = [503, 503]`),
 on Boost Union's `MOODLE_503_STABLE` branch (v5.3-r1 onwards). Hard-depends on
-`theme_boost_union` (2026100515 or later: the release that moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100506) and, since 2026100643, the two
-competency companions `local_dimensions` (2026100532) and `block_dimensions` (2026100506), declared before any
+`theme_boost_union` (2026100515 or later: the release that moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100517) and, since 2026100643, the two
+competency companions `local_dimensions` (2026100543) and `block_dimensions` (2026100508), declared before any
 code of the theme calls them (`docs/competency/PLAN.md`, phase 0);
 `customfield_picture`, `auth_loginsteps`, `local_page`, `tool_courserating`, `tool_imagepicker` and `filter_shortcodes` (which reads `db/shortcodes.php`) are optional and asked for at run time,
 never declared (`customfield_picture` through `landingfields::picture_type_available()`, `filter_shortcodes` through
@@ -1057,7 +1057,8 @@ keep Boost Union's list with the "New here?" card. The design record is `docs/na
 - **Its deferred card is the summary's whole answer.** `drawersummary::build()` answers `resume` alone and
   `theme_dimensions_get_drawer_summary` returns it alone (gates `drawer_summary_card_alone`,
   `drawer_ws_returns_card_alone`): the drawer counts nothing about the person (D77). `drawer.js` asks for it on the
-  first `theme_boost/drawers:shown` of Boost's primary drawer, never with the page.
+  first `theme_boost/drawers:shown` of Boost's primary drawer, never with the page. Under "log in as" inside a course
+  the card is that course's or none (`scope::loginas_course()`, gate `drawer_loginas_confined`).
 - **Its width is the theme's `$dimensions-drawer-width` (20rem, `post.scss`), never core's `$drawer-left-width`**,
   which also places the course index's docked geometry from lg up. Set below lg on
   `#theme_boost-drawers-primary.drawer-primary.drawer-left` (`max-width: 85vw`), and read by the compact navbar's copy
@@ -1835,7 +1836,7 @@ decisions' reasons; the theme's plan is `plans/nav-pill-theme.md` beside it, bot
   answers after a timer even for a loaded module; gate `js_store_rows_pending`), `listing:search` through the
   debounce, `listing:reveal` until the entering rows are shown, `listing:line` and `listing:areas` until a component
   says mounted (or failed), `daterange:mount`, `areas:request`, `areas:crossfade`, `areas:scroll`,
-  `filterline:preview`, `covervideo:load`, `categorycoursemodal:open`. A new repaint, debounce or animation takes its
+  `filterline:preview`, `filterline:fold` (a fold waiting for its click), `covervideo:load`, `categorycoursemodal:open`. A new repaint, debounce or animation takes its
   own token and releases it in a `finally` [R4b2].
 - **Every event name is spelled once, in `listing/events.ts`**: `LISTING` (`dim-vitrine:view`, `:pending`,
   `:criteria`, `:failed`, `dim-panel:autoopened`), `LINE`, `LINE_DRAWN`, `CALENDAR`, `AREAS`, and the hooks as
@@ -1984,10 +1985,16 @@ Server and data:
 - **The probe cap (`PROBE_CAP`, 50) is per request**, so at the root it spans the site and the directory under-reports
   past it, deliberately (D27) [stage 6b].
 - **The root resolves the whole site**: `population::resolve_root()` is its short circuit, it reads its term ALONE
-  (`criteria::root_from_request()`, the resolver, the service and the shells' `rootOnly()`), and its `total` is the
-  whole site's. A statement count cannot see a per-site row count [stage 6b, EL-3].
+  (`criteria::root_from_request()`, the resolver, the service and the shells' `rootOnly()`). A search counts the whole
+  site's matches; at rest no course is read, because nothing prints a number there: `total`, `hidden` and `counts` are 0
+  and mean "not counted" (gate `root_rest_counts_nothing`). A statement count cannot see a per-site row count
+  [stage 6b, EL-3].
+- **One root scope per answer.** A scope loads every category and the viewer's access to each. Code that judges rows by
+  the showcase's rule takes `population::gate_scope()` (the root scope without the areas worth offering) once and hands
+  it on: `finder`, `display::many()`, `programs::answer()` and `calendar\trails` do (gates `related_one_scope`,
+  `trails_programs_one_scope`, `gate_scope_no_areas`).
 - **`page_result::$hidden` is counted and drawn nowhere**, on purpose: the hero's counts are gone and the owner kept
-  the hidden-courses counter for a later surface. Do not remove it as dead code.
+  the hidden-courses counter for a later surface. Do not remove it as dead code. It is 0 at the root at rest.
 - **Dates are ISO strings on the wire, resolved once in `criteria` in the SITE timezone**: never `strtotime()` nor
   86,400-second days; `day_start($iso, 1)` is the exclusive upper bound; keep `c.startdate > 0`. The calendar does no
   timezone arithmetic (`daterange/calendar.ts` works on `Date.UTC`; `daterange_component_source_test` counts it)
@@ -2029,8 +2036,7 @@ Server and data:
 - **The areas offered to an account can be pruned to the ones with something for it** (`local\category\offers`,
   setting `categoryrelevantareas`, only a stored `'1'`; owner 2026-12-01). It prunes what is OFFERED (the tree, hence
   the posters and a panel's strip, and the root's directory, through `scope::is_relevant()`) and withholds nothing:
-  the population, the search, a flat listing and the area's own address are untouched, so a chip's count can name a
-  course of an area no poster shows. A seed is an active, later or pending enrolment or a favourite (a hidden course's
+  the population, the search, a flat listing and the area's own address are untouched. A seed is an active, later or pending enrolment or a favourite (a hidden course's
   only with `moodle/course:viewhiddencourses` in it), an offer of an OPEN category, or `moodle/category:manage` there;
   every seed marks its stored path. Two offers are judged per viewer: enrol_coursecompleted's, for a viewer actively
   enrolled in the course it names, and an UNLISTED course's, only when `access::filter_courses()` would name it to the
@@ -2042,7 +2048,16 @@ Server and data:
   matched per request against the viewer's cohorts, under a revision token the enrolment method and course events
   and local_unlistedcourses' `course_state_updated` mint (internal false; a mint purges the index under the old
   token), turned every hour and dropped at the first counted window to close; the enabled methods and
-  the default costs are its signature, because they change with no event. `offers::terms()` is the classifier's
+  the default costs are its signature, because they change with no event. One request builds the index, under a core
+  lock that the others wait two seconds for (then they build their own and store nothing), and an entry lives two hours
+  at most. The unlisted probe asks about `PROBE_CAP` courses at most, an area's newest first, one an area in turn: past
+  that an area can be left out though the plugin would name a course of it. The rule is the page's at rest: under a
+  criterion an area holding a match is offered whatever it said (`population::offer_matches()`, gates
+  `offers_matches_*`), and a search typed on a page at rest, which has no poster for such an area, lists it as a link
+  (`posters.ts::paintOthers()`); a page left with no poster at all draws the section hidden for it (`page_result::$pruned`,
+  `isbare`). A poster there for the matches alone carries `data-matchonly` (`scope::$matchonly`) and leaves with them.
+  `fitAreas()` shows the section exactly while something in it shows, else "Courses in" has the page. `offers::terms()` is
+  the classifier's
   per-method rule without the viewer's terms and with a later window counted: change both together, and
   `offers_test::test_every_course_the_classifier_opens_has_its_area_offered` holds the direction that matters.
 
@@ -2186,7 +2201,9 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   `local\calendar\publiccache` keeps each half in the MUC cache `publiccalendar` under a token per half
   (`publiccalendarrev`), renewed by the observers in `db/events.php`, by `branding::forget_all()`, by the switches'
   updated callback `theme_dimensions_public_calendar_changed()` and by age (`ROTATION`): a page loaded after a change
-  asks for addresses no cache holds, so no CDN is purged. The route answers only the current token (302 `no-store`
+  asks for addresses no cache holds, so no CDN is purged. A bump purges the cache only when it renews the events' half: a
+  course edited leaves the events' answers kept, and the courses' old ones until the next such purge (a day at most on
+  Redis, through the definition's `ttl`; the file store never frees them by age). The route answers only the current token (302 `no-store`
   otherwise), only the windows the client asks for (`canonical()`: a day, a week, a month's grid), and keeps none
   further than `REACH_MONTHS` from now (answered `no-store`). A cached half is as old as its token plus the CDN's
   lifetime, so a clock-dependent field in it (`held`, which nothing on the visitor path reads today) can be that much
@@ -2655,7 +2672,8 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
     theme's do not. The site course gets no extras (every user is enrolled there): `for_viewer()`, the renderer and the
     service each refuse it (gates `coursecomp_site_course`, `coursecomp_renderer_site`, `coursecomp_ws_site`).
   - **The distribution goes only to a viewer who may see the whole class, decided on the server** by
-    `coursecompetencies::sees_class()`: `coursecompetencymanage` in the course, or `competencygrade` there when
+    `coursecompetencies::sees_class()`: `coursestaff::enters()` first (a role outlives its enrolment, and core's login
+    lets a lapsed teacher in as a guest; gate `coursecomp_course_access`), then `coursecompetencymanage` in the course, or `competencygrade` there when
     `groups_get_course_groupmode()` is not `SEPARATEGROUPS` or the viewer holds `moodle/site:accessallgroups` (the
     figures are course-wide; a grader limited to their groups gets none, not a partial count; gates
     `coursecomp_staff_rule`, `coursecomp_class_groupmode`, `coursecomp_class_allgroups`); a learner's figures are the session user's (`is_enrolled()` with the
@@ -2668,6 +2686,45 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
     created, enrolment created and deleted, course reset ended (the course); role assigned or unassigned and capability
     assigned or unassigned (the course in its context, every course from a category or the system); role deleted and
     user deleted (every course). A completion rates through its evidence. Counts only: not personal data.
+- **The newest choice wins, and a failure offers to repeat what failed** (the class report and the evidence page). What
+  the reader asked for is drawn at the press and kept apart from the last answer, so a second choice is built on the
+  first (a sort turns round the order asked for, a count stays owed until an answer brings it, and a control whose rows are
+  not the stored ones is held `aria-disabled` in its place, never taken out); writes go one after another and one read
+  follows the last; an answer but the newest request's is dropped; a line goes as the next attempt starts, so a second one
+  is announced; a
+  failed read or write shows its line with "Retry"/"Try again" in a `role="alert"`, before any empty state, and every
+  control keeps working. A failed write stays pending by kind and goes again before the next read, the newest of its kind
+  alone, holding back no other kind; a number that is not known is a dash or nothing, never 0. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
+  the line that says so (class report, `data-report.md`). Jest: `js/esm/tests/classreport`,
+  `js/esm/tests/competencyevidence` (the AMD source compiled in the test).
+- **An empty search folds with the click that leaves it, never under it** (`filterline/press.ts`, for the filter line and
+  the class report's bar; `amd/src/local/press.js`, its copy for the plans and evidence pages' AMD scripts). The buttons
+  beside the field move with the fold, and a repaint replaces the chips, so at the press either lost the click. Change the
+  two together (`press_source_test`); a new bar whose search folds on blur hands its fold to one of them. Jest:
+  `js/esm/tests/press` (its AMD sources compiled by `js/esm/tests/amdmodule.ts`).
+- **A chip keeps its node, unmoved, from one paint to the next** (`settleChips()` in `listing/paint.ts`,
+  `amd/src/local/chiprow.js`): an answer paints whenever it lands, and a chip drawn anew, or taken out and put back, under a
+  press loses its click. Never `replaceChildren()` a row of controls.
+- **An answer, a failure included, waits for the press on the page to be through** (`pagePress().over()` or `pressThrough()` in
+  `filterline/press.ts`, `pressOver()` in its AMD copy): after the last await before the paint, before the check that the
+  request is still the newest; bounded at 2 s, null with no press. It covers whatever replaces what may be pressed or moves
+  it: the lists, the line that says a read or a write failed, the figures over the rows, and the calendar's range, live
+  status and popover facts. The one exception is the months the trails add beside the held ones, asked for by a drag.
+- **React writes `dangerouslySetInnerHTML` again at every render** (19: a new object is a new value), so a link inside is
+  replaced under the pointer and loses the focus. The server's HTML goes through the memoised `Html` of `js/esm/src/html.tsx`,
+  the one file that may hold the prop (`esm_source_test` reads every other).
+- **A control that goes hands its focus on, never to the page**: a chip to the next one, else Filters, the search button or
+  the open field (`leave()` in `datareport/Bar.tsx`, `leaveRow()` and `hideControl()` in `amd/src/local/chiprow.js`); a
+  retry to its region.
+- **A star pressed outlives an answer asked for before it**: `star.ts` keeps each press by course and `account.ts` paints it
+  over the cards an answer draws (`repaint()`), until an answer asked for after the server stored it; a refused one is
+  dropped, and one never answered is given up (core's ajax settles nothing that fails once `beforeunload` fired). `plancards.js` does the same for block_dimensions' star, and leaves the very button in the page while its request
+  is out: the module draws the answer on it and dispatches from it.
+- **A field with its own suggestions says `role="combobox "`, with the space**: `theme_boost/aria` drives every exact
+  `[role="combobox"]` and throws on Enter with none of its options active. A second token would do for core, but axe reports
+  the field's attributes as critical then.
+- **React never draws a radio whose name the server's radios share in one form** (error 90 on every press): the line adopts the
+  scope's cells and writes them from its state (`filterline/cells.ts`).
 - **The hooks, by reader.** `tool_lp/planactions`: the root `data-region="plans"` (replaced whole, so it is the
   template's root), exactly ONE `data-region="plan-node"` ancestor of each action with `data-id`/`data-userid`
   (`_findPlanData`), the menu `ul.planactions > li > a + ul > li > a[data-action]` that `tool_lp/menubar` enhances.

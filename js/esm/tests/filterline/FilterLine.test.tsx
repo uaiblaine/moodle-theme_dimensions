@@ -27,6 +27,7 @@
  */
 
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
+import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import FilterLine, {DRAWN, EVENTS} from '../../src/filterline/FilterLine';
 import * as Measure from '../../src/filterline/measure';
@@ -38,6 +39,11 @@ import type {Card, Page} from './page';
 jest.mock('../../src/filterline/lazy', () => ({
     importPreview: () => Promise.resolve(jest.requireActual('../../src/filterline/preview')),
 }));
+
+jest.mock('react-dom', () => {
+    const actual = jest.requireActual('react-dom');
+    return Object.assign({}, actual, {flushSync: jest.fn(actual.flushSync)});
+});
 
 jest.mock('../../src/filterline/measure', () => {
     const actual = jest.requireActual('../../src/filterline/measure');
@@ -61,6 +67,7 @@ beforeEach(() => {
     (Measure.stepWidths as jest.Mock).mockReset().mockImplementation(actual.stepWidths);
     (Measure.contentWidth as jest.Mock).mockReset().mockImplementation(actual.contentWidth);
     (Measure.placeList as jest.Mock).mockReset().mockImplementation(actual.placeList);
+    (flushSync as unknown as jest.Mock).mockReset().mockImplementation(jest.requireActual('react-dom').flushSync);
     window.matchMedia = jest.fn().mockImplementation((query: string) => ({
         media: query,
         matches: false,
@@ -219,7 +226,9 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(page.line.querySelector('[data-region="dim-organise-group"][data-name="sort"]')).toBe(menu);
         expect(page.line.querySelector('[data-region="dim-line-manage"] .action-menu')).toBe(manage);
         const field = page.line.querySelector('input[type="search"]') as HTMLInputElement;
-        expect(field.getAttribute('role')).toBe('combobox');
+        // The space: a combobox to assistive technology, and none of theme_boost/aria's exact selectors.
+        expect(field.getAttribute('role')).toBe('combobox ');
+        expect(field.matches('[role="combobox"]')).toBe(false);
         expect(field.getAttribute('aria-controls')).toBe('dim-vitrine-suggest-7');
         expect(listbox(page.line).getAttribute('role')).toBe('listbox');
     });
@@ -268,6 +277,36 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(star.querySelector('.fa-star')?.classList.contains('fa-solid')).toBe(true);
         expect(star.querySelector('[data-region="dim-fav-count"]')?.textContent).toBe('4');
         expect((page.line.querySelector('[data-region="dim-filtercount"]') as HTMLElement).hidden).toBe(true);
+    });
+
+    it('takes a press on a cell of the scope beside the panel\'s own radios of the same name', async() => {
+        // Changes that must make it fail: the scope\'s radios drawn by React, which refuses a group it does not own whole.
+        const page = await mount();
+        const errors: string[] = [];
+        const heard = (event: ErrorEvent): void => {
+            event.preventDefault();
+            errors.push(event.message);
+        };
+        window.addEventListener('error', heard);
+        const cell = page.line.querySelector('#dim-chip-7-enrolled') as HTMLInputElement;
+        const more = page.line.querySelector('[data-region="dim-filters-panel"] input[name="chip"]') as HTMLInputElement;
+        try {
+            expect(more.checked).toBe(true);
+            await act(async() => cell.click());
+            expect(errors).toEqual([]);
+            expect(cell.checked).toBe(true);
+            expect(more.checked).toBe(false);
+            expect(new FormData(page.form).getAll('chip')).toEqual(['enrolled']);
+
+            // And back: the scope\'s cell lets go of a choice made in the panel, through the draws that follow.
+            await act(async() => more.click());
+            await tell(page.line, EVENTS.state, {query: ''});
+            expect(errors).toEqual([]);
+            expect(cell.checked).toBe(false);
+            expect(new FormData(page.form).getAll('chip')).toEqual(['pending']);
+        } finally {
+            window.removeEventListener('error', heard);
+        }
     });
 
     it('draws the listing\'s state: the term, the scope\'s choice, the star, the view', async() => {
@@ -734,6 +773,22 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect(page.line.style.visibility).toBe('visible');
     });
 
+    it('stays hidden until its fold is drawn, where the draw comes after the step that measured it', async() => {
+        // Changes that must make it fail: the line shown by the step that measures it.
+        // As on a site: core serves react-dom apart from the renderer, and that copy's flushSync() draws nothing.
+        (flushSync as unknown as jest.Mock).mockImplementation((update: () => void) => update());
+        (Measure.stepWidths as jest.Mock).mockReturnValueOnce([900, 700, 300]);
+        const page = await mount();
+        const state = (): Array<boolean | string> => [page.line.classList.contains('dim-line--s2'), page.line.style.visibility];
+        let between: Array<boolean | string> = [];
+        await act(async() => {
+            observers.forEach((callback) => callback([{contentRect: {width: 500}}]));
+            between = state();
+        });
+        expect(between).toEqual([false, 'hidden']);
+        expect(state()).toEqual([true, '']);
+    });
+
     it('gives the line back its visibility when it is unmounted before its first fold', async() => {
         const page = drawPage([]);
         const root = createRoot(page.line);
@@ -873,6 +928,177 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         await act(async() => (document.activeElement as HTMLElement).blur());
         await tell(page.line, EVENTS.state, {query: ''});
         expect(page.line.classList.contains('dim-line--open')).toBe(false);
+    });
+
+    /**
+     * What a browser does as a mouse button goes down on a control, or as a finger's tap is taken for one: the
+     * press, and the focus moved.
+     *
+     * @param {HTMLElement} element The control.
+     * @returns {Promise}
+     */
+    const mousedown = async(element: HTMLElement): Promise<void> => {
+        await act(async() => {
+            fireEvent.mouseDown(element);
+            element.focus();
+        });
+    };
+
+    /**
+     * Open the search of a line of a width, over it or in place, a card's link under it.
+     *
+     * @param {number} width The line's width: 1000 has room for the open field, 800 has none.
+     * @param {string} text What is typed into the field.
+     * @returns {Promise} The page, the link, and whether the search is open.
+     */
+    const searching = async(width: number, text: string) => {
+        (Measure.stepWidths as jest.Mock).mockReturnValueOnce([900, 700, 300]);
+        const page = await mount([], empty);
+        await resize(width);
+        const link = document.createElement('a');
+        link.href = '#course';
+        document.body.append(link);
+        const isopen = (): boolean => page.line.matches('.dim-line--open, .dim-line--searching');
+        fireEvent.click(page.line.querySelector('[data-action="dim-search-open"]') as HTMLButtonElement);
+        if (text !== '') {
+            fireEvent.change(page.field, {target: {value: text}});
+        }
+        expect(isopen()).toBe(true);
+        expect(document.activeElement).toBe(page.field);
+        return {page, link, isopen};
+    };
+
+    it('keeps an open search under a mouse press until its click, which finds the line folded', async() => {
+        // Changes that must make it fail: a fold at the press (the document's listener, the blur) or at the release.
+        const {link, isopen} = await searching(800, 'fire');
+        const seen: boolean[] = [];
+        link.addEventListener('click', () => seen.push(isopen()));
+
+        fireEvent.pointerDown(link);
+        await mousedown(link);
+        expect(isopen()).toBe(true);
+        fireEvent.pointerUp(link);
+        fireEvent.mouseUp(link);
+        expect(isopen()).toBe(true);
+        fireEvent.click(link);
+        expect(seen).toEqual([false]);
+    });
+
+    it('lets a press on a control of the line land before the empty field folds in place', async() => {
+        const {page, isopen} = await searching(1000, '');
+        const summary = page.line.querySelector('[data-region="dim-organise"] > summary') as HTMLElement;
+        const seen: boolean[] = [];
+        summary.addEventListener('click', () => seen.push(isopen()));
+
+        fireEvent.pointerDown(summary);
+        await mousedown(summary);
+        expect(isopen()).toBe(true);
+        fireEvent.pointerUp(summary);
+        fireEvent.click(summary);
+        expect(seen).toEqual([false]);
+    });
+
+    it('chooses nothing on Enter with no suggestion highlighted, and the highlighted one otherwise', async() => {
+        const {page} = await searching(800, '');
+        expect(options(page.line).length).toBeGreaterThan(0);
+        fireEvent.keyDown(page.field, {key: 'Enter'});
+        expect(page.dropped).not.toHaveBeenCalled();
+        expect(listbox(page.line).hidden).toBe(false);
+        fireEvent.keyDown(page.field, {key: 'ArrowDown'});
+        fireEvent.keyDown(page.field, {key: 'Enter'});
+        expect(page.dropped).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the chips under the line the same nodes while a fold waits and as it runs', async() => {
+        const {isopen} = await searching(800, 'fire');
+        const chip = document.querySelector('[data-region="dim-line-chiplist"] .dim-chip') as HTMLElement;
+        const seen: boolean[] = [];
+        chip.addEventListener('click', (event) => {
+            event.preventDefault();
+            seen.push(isopen());
+        });
+
+        fireEvent.pointerDown(chip);
+        await mousedown(chip);
+        expect(isopen()).toBe(true);
+        fireEvent.pointerUp(chip);
+        fireEvent.click(chip);
+        await act(async() => undefined);
+        expect(seen).toEqual([false]);
+        expect(document.querySelector('[data-region="dim-line-chiplist"] .dim-chip')).toBe(chip);
+    });
+
+    it('keeps it under a tap, whose focus moves after the finger has left', async() => {
+        const {link, isopen} = await searching(800, 'fire');
+        jest.useFakeTimers();
+        try {
+            fireEvent.pointerDown(link);
+            fireEvent.pointerUp(link);
+            jest.advanceTimersByTime(350);
+            await mousedown(link);
+            expect(isopen()).toBe(true);
+            fireEvent.click(link);
+            expect(isopen()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('folds after a press that ends in no click', async() => {
+        const {isopen} = await searching(800, 'fire');
+        jest.useFakeTimers();
+        try {
+            fireEvent.pointerDown(document.body);
+            fireEvent.pointerUp(document.body);
+            act(() => {
+                jest.advanceTimersByTime(399);
+            });
+            expect(isopen()).toBe(true);
+            act(() => {
+                jest.advanceTimersByTime(1);
+            });
+            expect(isopen()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it.each(['pointerCancel', 'contextMenu', 'dragEnd'] as const)('folds on %s, after which no click comes', async(event) => {
+        const {isopen} = await searching(800, 'fire');
+        fireEvent.pointerDown(document.body);
+        expect(isopen()).toBe(true);
+        fireEvent[event](document.body);
+        expect(isopen()).toBe(false);
+    });
+
+    it('folds at once when Tab leaves the field, a press on the field just before it included', async() => {
+        const {page, link, isopen} = await searching(800, 'fire');
+        fireEvent.pointerDown(page.field);
+        fireEvent.pointerUp(page.field);
+        fireEvent.keyDown(page.field, {key: 'Tab'});
+        await act(async() => link.focus());
+        expect(isopen()).toBe(false);
+    });
+
+    it('forgets a fold that waits when the search is asked for again', async() => {
+        const {page, link, isopen} = await searching(800, 'fire');
+        jest.useFakeTimers();
+        // The slash key asks for a line that is on screen.
+        const box = jest.spyOn(page.line, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 40));
+        try {
+            fireEvent.pointerDown(link);
+            await mousedown(link);
+            fireEvent.pointerUp(link);
+            fireEvent.keyDown(document.body, {key: '/'});
+            expect(document.activeElement).toBe(page.field);
+            act(() => {
+                jest.advanceTimersByTime(400);
+            });
+            expect(isopen()).toBe(true);
+        } finally {
+            box.mockRestore();
+            jest.useRealTimers();
+        }
     });
 
     it('folds a search that holds a text where it would cover the line, and opens it in place again with room', async() => {

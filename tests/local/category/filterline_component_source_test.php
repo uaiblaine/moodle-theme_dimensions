@@ -496,9 +496,15 @@ final class filterline_component_source_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression(
             '~const measureFirst = \(width\?: number\): void => \{.*?st\.measuredOnce = true;.*?'
                 . 'st\.widths = stepWidths\(line, st\.fold, st\.width\);\s*refold\(\);\s*\} catch \(error\) \{\s*'
-                . 'st\.widths = \[\];\s*\}\s*unveil\(\);~s',
+                . 'st\.widths = \[\];\s*\}\s*(//[^\n]*\s*)?rerender\(\);~s',
             $component
         );
+        // Shown by the draw that folds it: the step that measures it asks for that draw, which comes later on a site.
+        $this->assertMatchesRegularExpression(
+            '~if \(!line \|\| !drawn\.current \|\| !st\.measuredOnce\) \{\s*return;\s*\}\s*unveil\(\);\s*place\(~',
+            $component
+        );
+        $this->assertSame(2, substr_count($component, 'unveil();'), 'The line is shown by its fold, or as it is unmounted.');
         $this->assertMatchesRegularExpression(
             '~measured\.current = signature;\s*(//[^\n]*\s*)?if \(st\.measuredOnce\) \{\s*remeasure\(\);~',
             $component
@@ -559,7 +565,7 @@ final class filterline_component_source_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression(
             '~const onLineBlur = \(event: FocusEvent\): void => \{.*?closeList\(\);\s*'
                 . 'if \(next && line\.contains\(next\) && next\.closest\(HOOKS\.searchpart\)\) \{\s*return;\s*\}\s*'
-                . 'if \(!keepsOpen\(\)\) \{\s*closeSearch\(false\);\s*\}\s*\};~s',
+                . 'if \(!keepsOpen\(\)\) \{\s*foldSearch\(\);\s*\}\s*\};~s',
             $component,
             'The focus leaving the search folds it, unless it went to the eraser or the close button, or a text holds it.'
         );
@@ -611,6 +617,95 @@ final class filterline_component_source_test extends \advanced_testcase {
             'A group the answer hid is offered by no suggestion, with or without the counts kept from before a term.'
         );
         $this->assertStringContainsString("export const TIP = 'data-dim-tip';", $this->read('js/esm/src/filterline/model.ts'));
+    }
+
+    /**
+     * A press never moves the page under the pointer: the search it makes the reader leave folds as the click arrives.
+     *
+     * The fold slides the controls beside the field and, over the line, shows the text's chip above the cards, so
+     * between the press and the release it put another element under the pointer and the click reached neither. Both
+     * ways a press leaves the search (the document's listener and the focus leaving) go through foldSearch(), which
+     * waits; Escape and the close button call closeSearch() themselves. The behaviour is Jest's
+     * (FilterLine.test.tsx); this holds the source on every leg.
+     *
+     * Changes that must make it fail: a way of leaving that folds at once; a press that ends with the release (a tap
+     * is aimed after it) or never ends (a drag, a scroll, a context menu); the Tab key waiting for a pointer; a fold
+     * that outlives the search being asked for again.
+     */
+    public function test_a_press_that_leaves_the_search_folds_it_with_its_click(): void {
+        $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
+        $this->assertStringContainsString(
+            'const foldSearch = (): void => press.afterPress(() => closeSearch(false));',
+            $component
+        );
+        $this->assertSame(1, substr_count($component, 'closeSearch(false)'), 'Only foldSearch() folds without the focus.');
+        foreach (['onLineBlur', 'onDocumentPress'] as $leaving) {
+            $body = $this->body_of($component, $leaving);
+            $this->assertStringContainsString('foldSearch();', $body, $leaving);
+            $this->assertStringNotContainsString('closeSearch(', $body, $leaving);
+            $this->assertStringNotContainsString('setSearching(', $body, $leaving);
+        }
+        $this->assertMatchesRegularExpression(
+            '~const openSearch = \(from: HTMLElement \| null\): void => \{\s*(?://[^\n]*\s*)*press\.forget\(\);~',
+            $component,
+            'A fold that waits is dropped when the search opens.'
+        );
+        $this->assertStringContainsString(
+            'press.listeners.forEach(([type, listener]) => listeners.push([document, type, listener, true]));',
+            $component
+        );
+        $this->assertStringContainsString('press.stop();', $component);
+
+        $press = $this->read('js/esm/src/filterline/press.ts');
+        $this->assertMatchesRegularExpression('~if \(!pressed\) \{\s*change\(\);\s*return;\s*\}~', $press);
+        $this->assertMatchesRegularExpression('~\nconst CLICK_WAIT = [4-9]\d\d;~', $press, 'Shorter than a double tap.');
+        $this->assertMatchesRegularExpression(
+            "~\['pointerup', \(\) => \{\s*window\.clearTimeout\(timer\);\s*"
+                . "timer = window\.setTimeout\(end, CLICK_WAIT\);\s*\}\],~",
+            $press,
+            'The release waits for its click.'
+        );
+        foreach (['click', 'contextmenu', 'pointercancel'] as $event) {
+            $this->assertStringContainsString("['{$event}', end],", $press);
+        }
+        $this->assertMatchesRegularExpression("~\.key === 'Tab'\) \{\s*end\(\);~", $press, 'Tab folds at once.');
+    }
+
+    /**
+     * The scope's radios are the server's own, never React's: "More statuses" holds radios of the same name in the same form,
+     * and React raises an error on a press in a radio group it does not own whole.
+     *
+     * Changes that must make it fail: a radio drawn by React in the line; the cells not adopted, or not given back on unmount;
+     * the model no longer written to them; a radio of the panel's given another name, which would post another form.
+     */
+    public function test_the_scopes_radios_are_the_servers(): void {
+        $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
+        $this->assertDoesNotMatchRegularExpression('~^\s*type="radio"~m', $component, 'React draws no radio of the group.');
+        $this->assertStringContainsString('adopt(setup.track, track.current);', $component);
+        $this->assertStringContainsString('adopt(track.current, setup.track);', $component, 'Given back on unmount.');
+        $this->assertStringContainsString('paintCells(track.current, ', $component);
+        $cells = $this->read('js/esm/src/filterline/cells.ts');
+        $this->assertStringContainsString('input.checked = cell.checked;', $cells);
+        $this->assertStringContainsString('input.hidden = cell.absent;', $cells);
+        $this->assertStringContainsString('label.hidden = cell.absent;', $cells);
+        $this->assertStringNotContainsString('replaceChildren', $cells, 'A pressed radio is never taken out of the page.');
+        $toolbar = $this->read('templates/category_toolbar.mustache');
+        $this->assertGreaterThan(1, substr_count($toolbar, 'type="radio" name="{{name}}"'), 'Both groups post the group\'s name.');
+    }
+
+    /**
+     * The field drives its own suggestions: core's handler, theme_boost/aria, takes every [role="combobox"] by that exact
+     * value and throws on Enter with no option of its own active, so the role carries a trailing space it does not match.
+     *
+     * Changes that must make it fail: the role written as core matches it, or with a second token, whose attributes axe
+     * reports as critical (aria-allowed-attr).
+     */
+    public function test_the_search_field_is_a_combobox_core_does_not_drive(): void {
+        $component = $this->read('js/esm/src/filterline/FilterLine.tsx');
+        preg_match_all('~^\s*role="(combobox[^"]*)"~m', $component, $roles);
+        $this->assertSame(['combobox '], $roles[1]);
+        $aria = (string) file_get_contents(\core_component::get_component_directory('theme_boost') . '/amd/src/aria.js');
+        $this->assertStringContainsString("e.target.matches('[role=\"combobox\"][aria-controls]", $aria, 'Core matches it whole.');
     }
 
     /**

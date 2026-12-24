@@ -33,6 +33,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {focusTarget} from '../listing/mounts';
 import {CLASSES, PANEL_ID, SELECTORS} from './model';
 import type {Entry, Shell, Word} from './model';
 
@@ -142,14 +143,16 @@ export const isExpandable = (poster: HTMLElement | null): boolean => Boolean(pos
 export const isFiltered = (areas: HTMLElement): boolean => areas.dataset.filtered === '1';
 
 /**
- * Whether a poster's area holds no result under the page's criterion, which is what sends it to the summary.
+ * Whether a poster's area leaves the grid once it is not the open one: it holds no result under the page's criterion,
+ * which is what sends it to the summary, or it was on the page for the matches of a search that is over
+ * ({@see paintPosters}).
  *
  * @param {Element} areas The areas section.
  * @param {Element|null} poster The poster.
  * @returns {boolean}
  */
 export const isZeroed = (areas: HTMLElement, poster: HTMLElement | null): boolean =>
-    Boolean(poster) && isFiltered(areas) && Number(poster?.dataset.count) === 0;
+    Boolean(poster) && (isFiltered(areas) || poster?.dataset.matchonly === '1') && Number(poster?.dataset.count) === 0;
 
 /**
  * The items of a grid that hold a poster shown: what the panel's row is counted among. A DOM read alone.
@@ -415,7 +418,9 @@ export const failed = (areas: HTMLElement): void => {
  * An area with no result under a criterion leaves its grid through the hidden attribute on its item - never
  * removed - except the open one, which stays until the reader closes it. Back at rest, every poster the
  * answer does not name goes back to rest with it: the root at rest counts nothing, so its answer names no
- * area, and a search cleared in place would otherwise leave the last term's pills and hidden posters.
+ * area, and a search cleared in place would otherwise leave the last term's pills and hidden posters. A poster the
+ * server marked as there for the search's matches alone (data-matchonly) goes with them instead, whatever the next
+ * answer is, unless that answer names it.
  *
  * @param {Element} areas The areas section.
  * @param {Array} accordion The answer's areas.
@@ -433,18 +438,21 @@ export const paintPosters = (
     expandable: Map<number, boolean>,
     links: boolean = false
 ): void => {
-    if (!filtered) {
-        const named = new Set(accordion.map((entry) => Number(entry.id)));
-        areas.querySelectorAll<HTMLElement>(SELECTORS.area).forEach((poster) => {
-            if (named.has(Number(poster.dataset.categoryid))) {
-                return;
-            }
-            poster.dataset.resultcount = '';
-            poster.dataset.resultlabel = '';
-            paintPill(poster, false);
-            setHidden(itemOf(poster), false);
-        });
-    }
+    const named = new Set(accordion.map((entry) => Number(entry.id)));
+    areas.querySelectorAll<HTMLElement>(SELECTORS.area).forEach((poster) => {
+        const id = Number(poster.dataset.categoryid);
+        const matchonly = poster.dataset.matchonly === '1';
+        if (named.has(id) || (filtered && !matchonly)) {
+            return;
+        }
+        if (matchonly) {
+            poster.dataset.count = '0';
+        }
+        poster.dataset.resultcount = '';
+        poster.dataset.resultlabel = '';
+        paintPill(poster, false);
+        setHidden(itemOf(poster), matchonly && id !== open);
+    });
     accordion.forEach((entry) => {
         const id = Number(entry.id);
         const poster = posterOf(areas, id);
@@ -465,8 +473,8 @@ export const paintPosters = (
 };
 
 /**
- * Hide the reveal past the slice under a criterion when no poster behind it is left in its grid: the
- * server's own rule (category_listing::areas(), morehidden), read off the page.
+ * Hide the reveal past the slice when no poster behind it is left in its grid: the server's own rule
+ * (category_listing::areas(), morehidden), read off the page.
  *
  * @param {Element} areas The areas section.
  * @returns {void}
@@ -477,7 +485,49 @@ export const fitReveal = (areas: HTMLElement): void => {
         return;
     }
     const shown = Array.from(more.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
-    setHidden(more, isFiltered(areas) && !shown);
+    setHidden(more, !shown);
+};
+
+/**
+ * Show the areas exactly while they have something to say: a poster, the areas listed with a result and no poster, the
+ * summary of those with none, or the "nothing anywhere" box. The hint on pressing an area shows only beside one, and comes
+ * back with it unless a panel the reader opened had taken it away.
+ *
+ * With none of them the root says so in its own box, and a category page leaves the page to the courses sitting directly
+ * in it, whose section says that there is none. Such a page is one the server drew with no poster (the areas' rule,
+ * local\category\offers), or one whose posters were all there for a search that is over.
+ *
+ * @param {Element} areas The areas section.
+ * @returns {void}
+ */
+export const fitAreas = (areas: HTMLElement): void => {
+    /**
+     * Whether a box of the section shows.
+     *
+     * @param {string} hook The box's hook.
+     * @returns {boolean}
+     */
+    const shows = (hook: string): boolean => areas.querySelector<HTMLElement>(hook)?.hidden === false;
+    const posters = Array.from(areas.querySelectorAll(SELECTORS.area)).some((poster) => !itemOf(poster).hidden);
+    const shown = posters || [SELECTORS.others, SELECTORS.nomatch, SELECTORS.allempty].some(shows);
+    const hint = areas.querySelector<HTMLElement>(SELECTORS.hint);
+    if (hint && !posters && !hint.hidden) {
+        hint.dataset.waits = '1';
+        setHidden(hint, true);
+    } else if (hint && posters && hint.dataset.waits) {
+        delete hint.dataset.waits;
+        setHidden(hint, false);
+    }
+    const empty = areas.querySelector<HTMLElement>(SELECTORS.empty);
+    if (empty) {
+        setHidden(empty, shown);
+        return;
+    }
+    setHidden(areas, !shown);
+    const direct = document.querySelector<HTMLElement>(SELECTORS.direct);
+    if (direct && !shown) {
+        setHidden(direct, false);
+    }
 };
 
 /**
@@ -534,6 +584,102 @@ export const paintSearchAll = (areas: HTMLElement, url: string): void => {
         setAttr(link, 'href', url);
     }
     setHidden(link, !url);
+};
+
+/**
+ * List the areas holding a result that have no poster on this page, each a link to its results.
+ *
+ * A page at rest offers an account only the areas with something for it (local\category\offers), and a search made in
+ * place can match in another: the answer names it, and a page loaded at the search's own address draws its poster.
+ * The listing calls it, not the posters' component, which has nothing to mount on a page with no poster at all.
+ *
+ * @param {Element} areas The areas section.
+ * @param {Array} accordion The answer's areas.
+ * @param {boolean} filtered Whether the answer is in result mode.
+ * @returns {void}
+ */
+export const paintOthers = (areas: HTMLElement, accordion: Entry[], filtered: boolean): void => {
+    const box = areas.querySelector<HTMLElement>(SELECTORS.others);
+    const list = areas.querySelector<HTMLElement>(SELECTORS.otherslist);
+    if (!box || !list) {
+        return;
+    }
+    const others = filtered
+        ? accordion.filter((entry) => Number(entry.count) > 0 && !posterOf(areas, Number(entry.id)))
+        : [];
+    list.replaceChildren(...others.map((entry) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = entry.ctaurl || entry.url || '';
+        link.dataset.areaid = String(entry.id);
+        link.textContent = [entry.name, entry.resultlabel].filter(Boolean).join(' \u00b7 ');
+        item.append(link);
+        return item;
+    }));
+    setHidden(box, others.length === 0);
+};
+
+/**
+ * Put the focus on something the areas show, where what held it has just gone: the summary's own control, for a closed
+ * area without a result. An area that went with the search it was there for is in no summary: the focus goes to the first
+ * area left, else to the first one listed without a poster, else to the courses sitting here, else to the search. What is
+ * hidden takes no focus.
+ *
+ * @param {Element} areas The areas section.
+ * @returns {void}
+ */
+export const focusShown = (areas: HTMLElement): void => {
+    const box = areas.querySelector<HTMLElement>(SELECTORS.nomatch);
+    const left = Array.from(areas.querySelectorAll<HTMLElement>(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+    const target = box && !box.hidden
+        ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
+        : left?.querySelector<HTMLElement>(SELECTORS.control);
+    const listing = areas.closest<HTMLElement>(SELECTORS.listing);
+    const page = [areas.querySelector<HTMLElement>(`${SELECTORS.otherslist} a`),
+        document.querySelector<HTMLElement>(SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));
+    (target ?? page ?? (listing && focusTarget(listing)))?.focus({preventScroll: true});
+};
+
+/**
+ * What holds the focus inside the areas, read before an answer is painted.
+ *
+ * @param {Element} areas The areas section.
+ * @returns {HTMLElement|null} The element, or null where the focus is elsewhere.
+ */
+export const focusHeld = (areas: HTMLElement): HTMLElement | null => {
+    const active = document.activeElement;
+    return active instanceof HTMLElement && areas.contains(active) ? active : null;
+};
+
+/**
+ * Give the focus back where the answer just painted took away what held it: an area or the summary hidden, a link of the
+ * areas listed without a poster drawn anew, an entry the summary is about to drop. The same area's new link takes it, else
+ * something shown ({@see focusShown}). A reader who has moved on meanwhile keeps the focus where it is.
+ *
+ * @param {Element} areas The areas section.
+ * @param {HTMLElement|null} held What held the focus before the answer ({@see focusHeld}).
+ * @param {Array} accordion The answer's areas.
+ * @returns {void}
+ */
+export const focusKept = (areas: HTMLElement, held: HTMLElement | null, accordion: Entry[]): void => {
+    const active = document.activeElement;
+    if (!held || (active && active !== held && active !== document.body)) {
+        return;
+    }
+    // The component redraws the summary's list after this step, without the areas the answer found something in.
+    const missed = Number(held.closest<HTMLElement>(`${SELECTORS.nomatchlist} [data-categoryid]`)?.dataset.categoryid);
+    const found = accordion.some((entry) => Number(entry.id) === missed && Number(entry.count) > 0);
+    if (held.isConnected && !held.closest('[hidden]') && !found) {
+        return;
+    }
+    const again = held.dataset.areaid
+        ? areas.querySelector<HTMLElement>(`${SELECTORS.otherslist} a[data-areaid="${held.dataset.areaid}"]`)
+        : null;
+    if (again) {
+        again.focus({preventScroll: true});
+    } else {
+        focusShown(areas);
+    }
 };
 
 /**

@@ -26,9 +26,10 @@
  * rules the stylesheet writes against it. A mount replaces its markup, so the first render draws the
  * markup the server drew, read off it ({@see ./model read()}), with the same names inside the same GET
  * form - the no-JavaScript submits, the listing's form reading and every Behat step keep working. React
- * draws the line's own controls: the scope, the result count, the star, the three summaries (Filters and its
+ * draws the line's own controls: the scope's group, the result count, the star, the three summaries (Filters and its
  * badge, the date button and its dot, Organise), the View menu, the search with its button and its eraser,
- * the close button and the listbox, in the cluster and the two capsules the template draws them in. Four
+ * the close button and the listbox, in the cluster and the two capsules the template draws them in. The scope's cells
+ * are the server's own nodes, written from the line's state by ./cells, which says why. Four
  * frames it draws hold server markup it adopts whole on the first commit and never diffs inside: the
  * Filters panel (More statuses, the custom fields), the date layer (the quick dates, the period's calendar,
  * its foot), the Organise menu and the managers' menu. The listing's painters keep painting those four, and paint
@@ -64,7 +65,9 @@
  * component). A press, or the slash key, opens the field: in place where the fold leaves room for it beside the
  * controls, over the line where it does not. It stays open while it holds the focus, and in place while it holds
  * a text; Escape, or the focus leaving it empty, folds it back to its button, and the eraser empties it and keeps
- * it open. Escape also puts the line's tooltips off until the pointer or the focus comes to another control.
+ * it open. A press that leaves it folds it as its click arrives, never before ({@see ./press}): the fold moves the
+ * controls beside the field and shows the text's chip over the cards. Escape also puts the line's tooltips off
+ * until the pointer or the focus comes to another control.
  *
  * The step is measured once per content on the line's own width with every scope cell drawn
  * ({@see ./measure stepWidths()}), and taken again from a width alone on every ResizeObserver entry. The
@@ -84,9 +87,11 @@ import Pending from '@moodle/lms/core/pending';
 import {normalise, pieces} from './mark';
 import {importPreview} from './lazy';
 import type {PreviewModule} from './lazy';
+import {paintCells} from './cells';
 import {contentWidth, fades, itemOf, place, placeList, reveal, shown, stepWidths} from './measure';
 import {SELECTORS, TIP, answered, read, stated} from './model';
 import type {Answer, Line, Told} from './model';
+import {followPress} from './press';
 import {MIN_TERM, offers, remember, suggest} from './suggest';
 import type {Offer, Rest} from './suggest';
 import {CLASSES as STEP_CLASSES, TWO_LINES, choose, morphs, paint, same, settled} from './steps';
@@ -133,7 +138,14 @@ type Handlers = Record<string, (...args: never[]) => void>;
 type FilterLineProps = {form: string};
 
 /** What an unmount keeps of a drawn line for the next mount of the same node: the last state and the server's frames. */
-type Kept = {model: Line, panel: Element | null, layer: Element | null, menu: Element | null, manage: Element | null};
+type Kept = {
+    model: Line,
+    track: Element | null,
+    panel: Element | null,
+    layer: Element | null,
+    menu: Element | null,
+    manage: Element | null,
+};
 
 /**
  * The lines this component drew and was unmounted from, by node: what a mount onto a line React has emptied draws.
@@ -229,6 +241,7 @@ const FilterLine = ({form}: FilterLineProps) => {
                 toolbar: toolbar,
                 line: line,
                 first: kept.model,
+                track: kept.track,
                 panel: kept.panel,
                 layer: kept.layer,
                 menu: kept.menu,
@@ -240,6 +253,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             toolbar: toolbar,
             line: line,
             first: read(line),
+            track: line ? line.querySelector(SELECTORS.track) : null,
             panel: line ? line.querySelector(SELECTORS.panel) : null,
             layer: line ? line.querySelector(SELECTORS.datelayer) : null,
             menu: line ? line.querySelector(SELECTORS.menu) : null,
@@ -280,6 +294,7 @@ const FilterLine = ({form}: FilterLineProps) => {
     const closer = useRef<HTMLButtonElement>(null);
     const searchcap = useRef<HTMLDivElement>(null);
     const scope = useRef<HTMLFieldSetElement>(null);
+    const track = useRef<HTMLDivElement>(null);
     const filters = useRef<HTMLDetailsElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     const period = useRef<HTMLDetailsElement>(null);
@@ -293,6 +308,7 @@ const FilterLine = ({form}: FilterLineProps) => {
     // What the open listbox was last placed for; empty while it is closed.
     const placed = useRef<string>('');
     const drawn = useRef<boolean>(false);
+    const [press] = useState(() => followPress('theme_dimensions/filterline:fold'));
     // What the native listeners call: this render's functions, which read the live state above.
     const api = useRef<Handlers>({});
 
@@ -498,6 +514,8 @@ const FilterLine = ({form}: FilterLineProps) => {
      * @returns {void}
      */
     const openSearch = (from: HTMLElement | null): void => {
+        // A fold that still waits for an earlier press would close it again.
+        press.forget();
         if (!st.searching) {
             st.from = from || opener.current;
             setSearching(true);
@@ -530,6 +548,14 @@ const FilterLine = ({form}: FilterLineProps) => {
             quietly([from, field.current, opener.current].find((control) => shown(control)) || null);
         }
     };
+
+    /**
+     * Fold the search because the reader left it: at once, or under a press with its click, which would otherwise
+     * land on whatever the fold moved under the pointer.
+     *
+     * @returns {void}
+     */
+    const foldSearch = (): void => press.afterPress(() => closeSearch(false));
 
     /**
      * Put the line's tooltips off on Escape, whatever else the key does (WCAG 1.4.13: a tooltip shown by hover is
@@ -671,15 +697,15 @@ const FilterLine = ({form}: FilterLineProps) => {
         } catch (error) {
             st.widths = [];
         }
-        unveil();
-        // The layers are placed once the line is measured, whatever the fold ({@see foldkey}).
+        // The draw this asks for folds the line, then shows it and places the layers, whatever the fold ({@see foldkey}).
         rerender();
     };
 
     /**
      * The field's keys: the arrows walk the suggestions, Enter and Space choose, Escape closes.
      *
-     * Space chooses only once an option is active, so a reader typing two words is never interrupted.
+     * Space chooses only once an option is active, so a reader typing two words is never interrupted. Enter with none
+     * active submits the form, which the listing prevents: it searches as the reader types.
      *
      * @param {KeyboardEvent} event The key.
      * @returns {void}
@@ -750,16 +776,6 @@ const FilterLine = ({form}: FilterLineProps) => {
         if (st.open) {
             relistNow();
         }
-    };
-
-    /**
-     * A scope cell pressed: the radio holds the choice, the listing makes the request.
-     *
-     * @param {string} value The cell's value.
-     * @returns {void}
-     */
-    const onCell = (value: string): void => {
-        setModel((current) => (current ? stated(current, {chip: value}) : current));
     };
 
     /**
@@ -884,7 +900,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             return;
         }
         if (!keepsOpen()) {
-            closeSearch(false);
+            foldSearch();
         }
     };
 
@@ -948,8 +964,8 @@ const FilterLine = ({form}: FilterLineProps) => {
     };
 
     /**
-     * A press anywhere: outside the line it closes the search, and outside an open layer of the capsule (Filters, the
-     * date layer, Organise) and its button it closes that layer, at every step.
+     * A press anywhere: outside the line it closes the search, once it has ended, and outside an open layer of the
+     * capsule (Filters, the date layer, Organise) and its button it closes that layer, at every step.
      *
      * @param {PointerEvent} event The press.
      * @returns {void}
@@ -962,7 +978,7 @@ const FilterLine = ({form}: FilterLineProps) => {
         if ((st.open || st.searching) && !line.contains(target)) {
             closeList();
             if (!keepsOpen()) {
-                closeSearch(false);
+                foldSearch();
             }
         }
         // One rule for the three layers: a press outside an open one closes it. Its own summary is inside the
@@ -1063,8 +1079,8 @@ const FilterLine = ({form}: FilterLineProps) => {
     };
 
     /**
-     * A radio of the form changed: a choice of "More statuses" unchecks the scope's cell in the browser,
-     * which the scope's own state follows, so a later draw never checks it back.
+     * A radio of the form changed: the scope's own cell chosen, or a choice of "More statuses", which unchecks it in the
+     * browser. The scope's state follows either, so a later draw never checks another back; the listing makes the request.
      *
      * @param {Event} event The change.
      * @returns {void}
@@ -1092,6 +1108,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             line?.dispatchEvent(new CustomEvent(EVENTS.failed, {bubbles: true}));
             return undefined;
         }
+        adopt(setup.track, track.current);
         adopt(setup.panel, panel.current);
         adopt(setup.layer, layer.current);
         adopt(setup.menu, menu.current);
@@ -1122,6 +1139,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             [document, 'pointerdown', to('onDocumentPress'), false],
             [document, 'keydown', to('onDocumentKey'), false],
         ];
+        press.listeners.forEach(([type, listener]) => listeners.push([document, type, listener, true]));
         const rows = [scope.current, toolbar.querySelector<HTMLElement>(HOOKS.chips)].filter(
             (row): row is HTMLElement => row !== null
         );
@@ -1179,12 +1197,14 @@ const FilterLine = ({form}: FilterLineProps) => {
         return () => {
             observer?.disconnect();
             unveil();
+            press.stop();
             listeners.forEach(([target, type, listener, options]) => target.removeEventListener(type, listener, options));
             line.removeAttribute(DRAWN);
             line.classList.remove(STEP_CLASSES.open, STEP_CLASSES.searching, TIPSOFF);
             /* React is about to empty the line: the adopted nodes go back to the server's frames, kept with the last
                state, so a mount of this node again (react_autoinit, after a move) draws the line again. Run before the
                frames are removed: a component's layout cleanup runs ahead of its host nodes' removal. */
+            adopt(track.current, setup.track);
             adopt(panel.current, setup.panel);
             adopt(layer.current, setup.layer);
             adopt(menu.current, setup.menu);
@@ -1192,6 +1212,7 @@ const FilterLine = ({form}: FilterLineProps) => {
             if (latest.current) {
                 KEPT.set(line, {
                     model: latest.current,
+                    track: setup.track,
                     panel: setup.panel,
                     layer: setup.layer,
                     menu: setup.menu,
@@ -1256,6 +1277,7 @@ const FilterLine = ({form}: FilterLineProps) => {
         if (!line || !toolbar) {
             return;
         }
+        paintCells(track.current, model && model.scope ? model.scope.name : '', model && model.scope ? model.scope.cells : []);
         paint(line, st.fold);
         drawSearch();
         toolbar.classList.toggle(SHEET, sheeted());
@@ -1284,12 +1306,15 @@ const FilterLine = ({form}: FilterLineProps) => {
 
     /* The layers follow a new fold, and so do the rows' fades. Both read layout, so they wait for the first measure
        as it does - read in the first commit, they would force the page's first full layout themselves - and the key
-       changes when it is taken, the fold or no fold it gives. */
+       changes when it is taken, the fold or no fold it gives. The line hidden for that measure is shown here, folded:
+       core serves react-dom apart from the renderer, so its flushSync() draws nothing, and a line shown by the step that
+       measured it could be painted once at full width. */
     const foldkey = (st.measuredOnce ? 'm' : '') + (st.fold ? `${st.fold.step}${st.fold.over ? 'o' : ''}` : '');
     useLayoutEffect(() => {
         if (!line || !drawn.current || !st.measuredOnce) {
             return;
         }
+        unveil();
         place(line, panel.current, twolines(), twolines());
         place(line, layer.current, twolines(), twolines());
         place(line, menu.current, twolines(), false);
@@ -1303,7 +1328,7 @@ const FilterLine = ({form}: FilterLineProps) => {
     }
 
     const listed = st.open && st.items.length > 0;
-    const scopenode = drawScope(model, scope, onCell);
+    const scopenode = drawScope(model, scope, track);
     const scopedown = twolines();
     const search = model.search;
     return (
@@ -1363,7 +1388,10 @@ const FilterLine = ({form}: FilterLineProps) => {
                         value={search.value}
                         placeholder={search.placeholder}
                         autoComplete="off"
-                        role="combobox"
+                        // The trailing space is on purpose: theme_boost/aria drives every [role="combobox"] with a key and a
+                        // click handler of its own, and does not match this value. A browser and axe read the same role;
+                        // a second token ("combobox searchbox") would do for core, but axe reports it as critical.
+                        role="combobox "
                         aria-autocomplete="list"
                         aria-expanded={listed ? 'true' : 'false'}
                         aria-controls={model.suggest.id}
@@ -1410,15 +1438,16 @@ const FilterLine = ({form}: FilterLineProps) => {
 };
 
 /**
- * The scope: one radio group drawn as counted cells, every cell written, a cell with nothing to offer
- * hidden (absent), as category_toolbar draws it.
+ * The scope: one radio group drawn as counted cells. React draws the group and an empty track, which adopts the server's
+ * cells ({@see ./cells}).
  *
  * @param {object} model The line.
  * @param {object} ref The fieldset's ref.
- * @param {Function} onCell Called with a cell's value when the reader presses it.
+ * @param {object} track The track's ref.
  * @returns {object|null}
  */
-const drawScope = (model: Line, ref: RefObject<HTMLFieldSetElement | null>, onCell: (value: string) => void): ReactNode => {
+const drawScope = (model: Line, ref: RefObject<HTMLFieldSetElement | null>,
+        track: RefObject<HTMLDivElement | null>): ReactNode => {
     const scope = model.scope;
     if (!scope) {
         return null;
@@ -1433,28 +1462,7 @@ const drawScope = (model: Line, ref: RefObject<HTMLFieldSetElement | null>, onCe
             data-role="scope"
         >
             <legend className="visually-hidden">{scope.legend}</legend>
-            <div className="dim-line__cells" data-region="dim-pill-track">
-                {scope.cells.map((cell) => (
-                    <Fragment key={cell.value}>
-                        <input
-                            className="dim-pill__input visually-hidden"
-                            type="radio"
-                            name={scope.name}
-                            id={cell.id}
-                            value={cell.value}
-                            checked={cell.checked}
-                            hidden={cell.absent}
-                            onChange={() => onCell(cell.value)}
-                        />
-                        <label className="dim-pill" htmlFor={cell.id} hidden={cell.absent}>
-                            {`${cell.label} `}
-                            <span className="dim-pill__count" data-region="dim-pill-count" hidden={!cell.hascount}>
-                                {cell.count}
-                            </span>
-                        </label>
-                    </Fragment>
-                ))}
-            </div>
+            <div ref={track} className="dim-line__cells" data-region="dim-pill-track"></div>
         </fieldset>
     );
 };

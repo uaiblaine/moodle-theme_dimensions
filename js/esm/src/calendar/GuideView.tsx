@@ -121,6 +121,7 @@ import {
 import type {GuideCursor, GuideNav, GuideZoom, Grouping, Moment, Outside, RoomMark, Row, Section, Slot} from './guide';
 import type {Placed} from './layout';
 import {say} from '../daterange/calendar';
+import {pagePress} from '../filterline/press';
 import {colourStyle, keyClass, whenOf} from './look';
 import type {Look} from './look';
 import {KINDS, kindLabel} from './kinds';
@@ -709,16 +710,23 @@ const GuideView = ({
         const ask = (cmids: number[]): Promise<LiveAnswer> =>
             (asker.current ? asker.current(cmids) : Promise.reject(new Error('No asker')));
         /**
-         * Hold the state told, and tell the page.
+         * Hold the state told, and tell the page. It may add rows (the rooms with no schedule), so not under a press.
          *
          * @param {object} state The live status.
-         * @returns {void}
+         * @returns {Promise} Settled once told, or dropped because the view went meanwhile.
          */
-        const hold = (state: LiveState): void => {
+        const hold = async(state: LiveState): Promise<void> => {
+            const press = pagePress().over();
+            if (press) {
+                await press;
+                if (poller.current !== one) {
+                    return;
+                }
+            }
             setLive(state);
             listener.current?.(state);
         };
-        const one = new Poller({ask: ask, onChange: hold});
+        const one: Poller = new Poller({ask: ask, onChange: hold});
         poller.current = one;
         /**
          * The page is seen again: ask at once.

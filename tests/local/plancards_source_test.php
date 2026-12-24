@@ -177,8 +177,34 @@ final class plancards_source_test extends \basic_testcase {
             $source
         );
         $this->assertMatchesRegularExpression(
-            '~meta\.favourite = Boolean\(detail\.isfavourite\);.*?paint\(current\);~s',
+            '~meta\.favourite = Boolean\(detail\.isfavourite\);.*?const now = region\(\);\s*if \(now\) \{\s*paint\(now\);~s',
             $source
+        );
+    }
+
+    /**
+     * A star pressed since the cards were asked for keeps its state when they are written: the one the server stored, or the
+     * very button while its request is out, which is where the module draws the answer and says so.
+     *
+     * Changes that must make it fail: the answer's star written over the reader's; the module's mark kept with it, under
+     * which a star takes no press; the button taken out of the page under its own request.
+     *
+     * @return void
+     */
+    public function test_a_star_pressed_since_the_cards_were_asked_for_stays(): void {
+        $source = $this->source();
+        $this->assertMatchesRegularExpression('~const asked = \+\+state\.clock;.*?await Ajax\.call\(~s', $source);
+        $this->assertStringContainsString('if (star && star.at > asked) {', $source);
+        $this->assertStringContainsString("button?.removeAttribute('data-fav-pending');", $source);
+        $this->assertMatchesRegularExpression(
+            '~const out = extra\.querySelector\(.\$\{SELECTORS\.PLANSTAR\}\[data-fav-pending\].\);.*?extra\.innerHTML = html;~s',
+            $source
+        );
+        $this->assertStringContainsString('extra.querySelector(SELECTORS.PLANSTAR)?.replaceWith(star);', $source);
+        $this->assertStringContainsString(
+            'extra.querySelector(SELECTORS.PLANSTAR)?.focus({preventScroll: true});',
+            $source,
+            'The keyboard stays on the star, which leaves the document as the card is written.'
         );
     }
 

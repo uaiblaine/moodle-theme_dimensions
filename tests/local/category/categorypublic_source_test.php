@@ -881,7 +881,8 @@ final class categorypublic_source_test extends \basic_testcase {
         );
         $this->assertMatchesRegularExpression(
             '~shell\.answered\(response\);\s*document\.dispatchEvent\(new CustomEvent\(LISTING\.criteria, \{detail: \{\s*'
-                . 'accordion: response\.accordion \|\| \[\],\s*areas: word,.*?\}\}\)\);\s*$~s',
+                . 'accordion: accordion,\s*areas: word,.*?\}\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);'
+                . '\s*focusKept\(areas, held, accordion\);\s*$~s',
             $this->body('paintAreas'),
             'Every answer is told to the shell, then to the component, which asks the open panel again.'
         );
@@ -1048,7 +1049,7 @@ final class categorypublic_source_test extends \basic_testcase {
         $this->assertStringContainsString("    links: props.links === true,\n", $panel);
         $this->assertStringContainsString("    autoopen: props.autoopen !== false,\n", $panel);
         $this->assertStringContainsString(
-            '}, optionsOf(props || {})) : null));',
+            '}, optionsOf(props || {}), setup.drawn?.summary) : null));',
             $this->read(self::AREAS . 'Areas.tsx', 'The source is missing.'),
             'The component builds its panel with the mount\'s props.'
         );

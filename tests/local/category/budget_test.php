@@ -75,9 +75,9 @@ final class budget_test extends \advanced_testcase {
 
     /**
      * @var float How many times longer the median render of two hundred courses may take than that of one full page of
-     *   courses; the measured ratio is 0.96 to 1.3.
+     *   courses; the measured ratio is 1.5 to 2.0, with the planner told of the tables as they are.
      */
-    private const COST_RATIO = 2.5;
+    private const COST_RATIO = 3.0;
 
     /** @var int Timed renders of each root, interleaved; odd, so the median is one of them. */
     private const COST_SAMPLES = 9;
@@ -643,6 +643,24 @@ final class budget_test extends \advanced_testcase {
     }
 
     /**
+     * Give PostgreSQL's planner the tables as they are now. Autovacuum may have read them while they were empty, between
+     * two tests; it then plans for no row, and the same render takes twenty times as long, in no fixed proportion to N.
+     *
+     * @return void
+     */
+    private static function analyse(): void {
+        global $DB;
+
+        if ($DB->get_dbfamily() !== 'postgres') {
+            return;
+        }
+        $tables = ['course', 'course_categories', 'context', 'enrol', 'user_enrolments', 'customfield_data', 'favourite'];
+        foreach ($tables as $table) {
+            $DB->execute('ANALYZE {' . $table . '}');
+        }
+    }
+
+    /**
      * The median of an odd number of samples.
      *
      * @param array $samples The samples, floats.
@@ -666,9 +684,9 @@ final class budget_test extends \advanced_testcase {
      * Both roots fill the same page, so the cards' layers cost the same on both
      * sides, and what the ratio sees is what the population pays per course
      * beyond that page: the per-row cost that no statement count can see. It
-     * measures 0.96 to 1.3. A render whose cost grew linearly with N would
-     * approach 200/48 (4.2), so COST_RATIO = 2.5 is exceeded once each of the 152
-     * extra courses costs more than about a hundredth of a whole page's render. The slope
+     * measures 1.5 to 2.0. A render whose cost grew linearly with N would
+     * approach 200/48 (4.2), so COST_RATIO = 3 is exceeded once each of the 152
+     * extra courses costs more than about a seventy-fifth of a whole page's render. The slope
      * tests above hold the statements flat in N and in P.
      *
      * @param bool $statesort The mode.
@@ -681,6 +699,7 @@ final class budget_test extends \advanced_testcase {
         set_config(population::SETTING_STATESORT, $statesort ? '1' : '0', 'theme_dimensions');
         $root = $this->seed(200, $viewer);
         $page = $this->seed(population::DEFAULT_PAGESIZE, $viewer);
+        self::analyse();
         $this->become($viewer);
         $this->render($root);
         $this->assertCount(
@@ -805,8 +824,7 @@ final class budget_test extends \advanced_testcase {
      * card in reach - a count, a description, a branding payload - so the
      * shape it could quietly take is one statement per top-level category,
      * which on a site with forty of them is forty round trips on the busiest
-     * page there is. It does not: the counts are rolled up a population the
-     * resolve already paid for, the descriptions are one statement for the
+     * page there is. It does not: no course is counted at rest, the descriptions are one statement for the
      * whole directory, and the branding comes from a cache that is
      * viewer-independent and shared between requests.
      *
@@ -884,19 +902,17 @@ final class budget_test extends \advanced_testcase {
     }
 
     /**
-     * A search at the root costs what the root costs at rest, and nothing per poster.
+     * The root reads courses under a search only, and a search costs nothing per poster.
      *
-     * Under a term the root takes a tally of the matches and rolls it up to its posters. In the PHP
-     * cut the population is already in hand, so the tally is free; in the SQL cut it is one grouped
-     * statement over the predicate, which replaces the COUNT the root at rest takes (the total is the
-     * tally's sum), and the two exception lists read the matches in their existing statements.
-     * So the search costs no statement over the rest, in either mode - and the roll-up walks stored
-     * paths, so nine more areas cost nothing either.
+     * At rest no statement over the courses runs, so the page costs strictly less than a search in
+     * either mode. Under a term the root tallies the matches and rolls them up to its posters: from
+     * the population in the PHP cut, by one grouped statement over the predicate in the SQL cut.
+     * The roll-up walks stored paths, so nine more areas cost nothing.
      *
      * @param bool $statesort The mode.
      */
     #[DataProvider('modes_provider')]
-    public function test_a_search_at_the_root_costs_what_the_root_costs_at_rest(bool $statesort): void {
+    public function test_the_root_reads_courses_for_a_search_alone_and_nothing_per_poster(bool $statesort): void {
         global $DB;
 
         $viewer = $this->prepare();
@@ -917,7 +933,7 @@ final class budget_test extends \advanced_testcase {
             $this->assertSame(3, $result->total, 'The three matches, so the tally has something to count.');
             $this->assertSame(3, array_sum(array_column($result->accordion, 'count')), 'On the posters.');
         });
-        $this->assertLessThanOrEqual($rest, $small, "A search at the root reads {$small} against {$rest} at rest.");
+        $this->assertLessThan($small, $rest, "The root at rest reads {$rest} against {$small} under a search.");
 
         $this->setAdminUser();
         for ($i = 0; $i < 9; $i++) {

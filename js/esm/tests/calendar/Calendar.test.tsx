@@ -610,6 +610,55 @@ describe('the keys and the filters', () => {
         expect(document.body.textContent).not.toContain('Stale');
     });
 
+    it('keeps the items under a press until its click is through', async() => {
+        // Changes that must make it fail: the answer drawn over the item being pressed.
+        let release: (value: Answer) => void = () => undefined;
+        await mount(props([item({id: 2, name: 'Mentoring', timestart: at('2026-11-17', 14)})]));
+        fetched.mockImplementationOnce(() => new Promise((resolve) => {
+            release = resolve;
+        }));
+        await act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
+        });
+        const grid = document.querySelector('[role="grid"]') as HTMLElement;
+        fireEvent.pointerDown(grid);
+        await act(async() => {
+            release(answer([item({id: 9, name: 'Later', timestart: at('2026-12-10', 9)})], '2026-11-29', '2027-01-02'));
+        });
+        expect(grid.textContent).toContain('Mentoring');
+        fireEvent.pointerUp(grid);
+        fireEvent.click(document.body);
+        expect(document.body.textContent).toContain('Mentoring');
+        await waitFor(() => expect(document.body.textContent).toContain('Later'));
+        expect(document.querySelector('[role="grid"]')?.textContent).not.toContain('Mentoring');
+    });
+
+    it('says the grid is busy until the newest request is back, whether it answers or fails', async() => {
+        mockAmdModule('core/notification', {exception: jest.fn(), addNotification: jest.fn()});
+        const settle: {resolve: (value: Answer) => void, reject: (error: Error) => void}[] = [];
+        await mount(props());
+        fetched.mockImplementation(() => new Promise((resolve, reject) => {
+            settle.push({resolve, reject});
+        }));
+        const busy = (): string | null | undefined =>
+            document.querySelector('[data-region="dim-cal-body"]')?.getAttribute('aria-busy');
+        const next = async(): Promise<void> => act(async() => {
+            fireEvent.click(document.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
+        });
+        expect(busy()).toBe('false');
+        await next();
+        await next();
+        expect(busy()).toBe('true');
+        await act(async() => settle[0].resolve(answer([], '2026-10-01', '2026-10-31')));
+        expect(busy()).toBe('true');
+        await act(async() => settle[1].resolve(answer([], '2026-11-29', '2027-01-02')));
+        expect(busy()).toBe('false');
+        await next();
+        expect(busy()).toBe('true');
+        await act(async() => settle[2].reject(new Error('down')));
+        expect(busy()).toBe('false');
+    });
+
     it('the category tree is a tree, and choosing a category narrows the range', async() => {
         await mount(props());
         const button = document.querySelector<HTMLElement>('[data-region="dim-cal-category"] button') as HTMLElement;
@@ -1054,6 +1103,23 @@ describe('the event popover', () => {
         });
         expect(popover()?.querySelector('[data-region="dim-cal-description"]')?.textContent).toBe('Room 4');
         expect(described()).toEqual([2]);
+    });
+
+    it('puts the description in once a press in the popover is through, since it moves the actions', async() => {
+        const wait = deferred<unknown>();
+        describeWith(() => wait.promise);
+        await mount(props([item({id: 2, name: 'Mentoring', timestart: at('2026-11-17', 14)})]));
+        await act(async() => {
+            fireEvent.click(gridItem(2));
+        });
+        const inside = popover() as HTMLElement;
+        fireEvent.pointerDown(inside);
+        await act(async() => {
+            wait.release({event: {description: '<p>Room 4</p>'}});
+        });
+        expect(inside.querySelector('[data-region="dim-cal-description"]')).toBeNull();
+        fireEvent.click(inside);
+        await waitFor(() => expect(inside.querySelector('[data-region="dim-cal-description"]')?.textContent).toBe('Room 4'));
     });
 
     it('shows the latest popover\'s description: an earlier answer arriving late is dropped', async() => {

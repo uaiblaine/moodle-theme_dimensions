@@ -18,28 +18,29 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { useRef } from "react";
 import { fill, fillObject, num } from "../datareport/str";
 const NONE = "\u2013";
 const percent = /* @__PURE__ */ __name((part, whole) => whole > 0 ? Math.round(Math.min(1, Math.max(0, part / whole)) * 100) : null, "percent");
 const Tile = /* @__PURE__ */ __name(({ label, value, sub, name }) => /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-tile", "data-tile": name, children: [
   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-tile-label", children: label }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 67,
+    lineNumber: 68,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-tile-value", children: value }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 68,
+    lineNumber: 69,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-tile-sub", children: sub }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 69,
+    lineNumber: 70,
     columnNumber: 9
   })
 ] }, void 0, true, {
   fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-  lineNumber: 66,
+  lineNumber: 67,
   columnNumber: 5
 }), "Tile");
 const CompetencyLine = /* @__PURE__ */ __name(({ labels, figures, learners }) => {
@@ -47,7 +48,7 @@ const CompetencyLine = /* @__PURE__ */ __name(({ labels, figures, learners }) =>
   return /* @__PURE__ */ jsxDEV("li", { className: "dim-comp-rview-hitem", "data-competency": figures.competencyid, children: [
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-hrow-label", title: figures.title, children: figures.title }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 85,
+      lineNumber: 86,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-hrow-n", children: share === null ? NONE : fillObject(labels.proficientof, {
@@ -55,7 +56,7 @@ const CompetencyLine = /* @__PURE__ */ __name(({ labels, figures, learners }) =>
       learners: num(learners)
     }) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 86,
+      lineNumber: 87,
       columnNumber: 13
     }),
     share === null ? null : /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-meter", children: [
@@ -70,7 +71,7 @@ const CompetencyLine = /* @__PURE__ */ __name(({ labels, figures, learners }) =>
           "aria-label": fillObject(labels.meterlabel, { title: figures.title, percent: num(share) }),
           children: /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-meter-fill", style: { width: `${share}%` } }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-            lineNumber: 102,
+            lineNumber: 103,
             columnNumber: 25
           })
         },
@@ -78,23 +79,23 @@ const CompetencyLine = /* @__PURE__ */ __name(({ labels, figures, learners }) =>
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-          lineNumber: 94,
+          lineNumber: 95,
           columnNumber: 21
         }
       ),
       /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-meter-pct", "aria-hidden": "true", children: fill(labels.percent, num(share)) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 104,
+        lineNumber: 105,
         columnNumber: 21
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 93,
+      lineNumber: 94,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 84,
+    lineNumber: 85,
     columnNumber: 9
   });
 }, "CompetencyLine");
@@ -102,35 +103,30 @@ const BandSkeleton = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", 
   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-band", children: Array.from({ length: 4 }, (_, i) => /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-tile dim-comp-rview-sk", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb dim-comp-rview-skb--w60" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 121,
+      lineNumber: 122,
       columnNumber: 21
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb dim-comp-rview-skb--big" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 122,
+      lineNumber: 123,
       columnNumber: 21
     }),
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb dim-comp-rview-skb--w80" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 123,
+      lineNumber: 124,
       columnNumber: 21
     })
   ] }, i, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 120,
+    lineNumber: 121,
     columnNumber: 17
   })) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 118,
+    lineNumber: 119,
     columnNumber: 9
   }),
   /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-dist", children: /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-panel dim-comp-rview-sk", children: [
     /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb dim-comp-rview-skb--w40" }, void 0, false, {
-      fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 129,
-      columnNumber: 17
-    }),
-    /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb" }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
       lineNumber: 130,
       columnNumber: 17
@@ -144,19 +140,24 @@ const BandSkeleton = /* @__PURE__ */ __name(() => /* @__PURE__ */ jsxDEV("div", 
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
       lineNumber: 132,
       columnNumber: 17
+    }),
+    /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb" }, void 0, false, {
+      fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
+      lineNumber: 133,
+      columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 128,
+    lineNumber: 129,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 127,
+    lineNumber: 128,
     columnNumber: 9
   })
 ] }, void 0, true, {
   fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-  lineNumber: 117,
+  lineNumber: 118,
   columnNumber: 5
 }), "BandSkeleton");
 const tiles = /* @__PURE__ */ __name((labels, summary) => {
@@ -190,18 +191,24 @@ const tiles = /* @__PURE__ */ __name((labels, summary) => {
     }
   ];
 }, "tiles");
-const Band = /* @__PURE__ */ __name(({ labels, summary, loading, error, onRetry }) => {
-  const retry = /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-error", children: [
+const Band = /* @__PURE__ */ __name((props) => {
+  const { labels, summary, loading, error } = props;
+  const region = useRef(null);
+  const onRetry = /* @__PURE__ */ __name(() => {
+    region.current?.focus({ preventScroll: true });
+    props.onRetry();
+  }, "onRetry");
+  const retry = /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-error", role: "alert", children: [
     labels.loaderror,
     " ",
     /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onRetry, children: labels.retry }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 189,
+      lineNumber: 201,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-    lineNumber: 187,
+    lineNumber: 199,
     columnNumber: 9
   });
   let body;
@@ -211,17 +218,17 @@ const Band = /* @__PURE__ */ __name(({ labels, summary, loading, error, onRetry 
     body = /* @__PURE__ */ jsxDEV(Fragment, { children: [
       /* @__PURE__ */ jsxDEV(BandSkeleton, {}, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 198,
+        lineNumber: 210,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("span", { className: "visually-hidden", role: "status", children: labels.loadband }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 199,
+        lineNumber: 211,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 197,
+      lineNumber: 209,
       columnNumber: 13
     });
   } else {
@@ -229,21 +236,21 @@ const Band = /* @__PURE__ */ __name(({ labels, summary, loading, error, onRetry 
       error ? retry : null,
       /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-band", children: tiles(labels, summary).map((tile) => /* @__PURE__ */ jsxDEV(Tile, { name: tile.name, label: tile.label, value: tile.value, sub: tile.sub }, tile.name, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 208,
+        lineNumber: 220,
         columnNumber: 25
       })) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 206,
+        lineNumber: 218,
         columnNumber: 17
       }),
       /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-dist", children: /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-panel", children: [
         /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-panel-title", children: /* @__PURE__ */ jsxDEV("span", { children: labels.bycompetency }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-          lineNumber: 213,
+          lineNumber: 225,
           columnNumber: 69
         }) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-          lineNumber: 213,
+          lineNumber: 225,
           columnNumber: 25
         }),
         summary.competencies.length > 0 ? /* @__PURE__ */ jsxDEV("ul", { className: "dim-comp-rview-hlist", children: summary.competencies.map((figures) => /* @__PURE__ */ jsxDEV(
@@ -257,44 +264,46 @@ const Band = /* @__PURE__ */ __name(({ labels, summary, loading, error, onRetry 
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-            lineNumber: 217,
+            lineNumber: 229,
             columnNumber: 37
           }
         )) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-          lineNumber: 215,
+          lineNumber: 227,
           columnNumber: 29
         }) : /* @__PURE__ */ jsxDEV("p", { className: "dim-comp-rview-note", children: labels.nocompetencies }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-          lineNumber: 225,
+          lineNumber: 237,
           columnNumber: 29
         })
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 212,
+        lineNumber: 224,
         columnNumber: 21
       }) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-        lineNumber: 211,
+        lineNumber: 223,
         columnNumber: 17
       })
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 204,
+      lineNumber: 216,
       columnNumber: 13
     });
   }
   return /* @__PURE__ */ jsxDEV(
     "section",
     {
+      ref: region,
       className: "dim-comp-rview-region dim-comp-rview-bandregion",
       "aria-label": labels.bandlabel,
       "aria-busy": loading,
       "data-region": "dim-comp-rview-band",
+      tabIndex: -1,
       children: [
         loading && summary !== null ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-progress" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-          lineNumber: 239,
+          lineNumber: 253,
           columnNumber: 44
         }) : null,
         body
@@ -304,7 +313,7 @@ const Band = /* @__PURE__ */ __name(({ labels, summary, loading, error, onRetry 
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Band.tsx",
-      lineNumber: 233,
+      lineNumber: 245,
       columnNumber: 9
     }
   );

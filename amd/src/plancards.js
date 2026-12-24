@@ -43,6 +43,8 @@
 import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import {getString} from 'core/str';
+import {hideControl, leaveRow, paintRow} from 'theme_dimensions/local/chiprow';
+import {afterPress, follow, pressOver} from 'theme_dimensions/local/press';
 
 /** The web service that answers the cards after a re-render. */
 const CARDS = 'theme_dimensions_get_plan_cards';
@@ -103,6 +105,7 @@ const SELECTORS = {
     NOMATCH: '[data-region="dim-comp-nomatch"]',
     TRIGGER: '.dim-comp-plan-menu-trigger',
     TRIGGERNAME: '.visually-hidden',
+    PLANSTAR: '.dims-fav-btn[data-fav-type="plan"]',
 };
 
 /** What the page remembers between core's re-renders. */
@@ -115,6 +118,8 @@ const state = {
     paints: 0,
     slashwired: false,
     meta: new Map(),
+    stars: new Map(),
+    clock: 0,
     favourites: false,
     tagfilters: [],
     starmodule: '',
@@ -160,6 +165,14 @@ const writeClasses = (root, previous, next) => {
 /**
  * Put each remembered card in its plan's place. The HTML is the server's own rendering of the block's template.
  *
+ * Its star is the reader's: one whose request is still out stays, the very button, since block_dimensions' module draws
+ * the answer on it and says so from it; one pressed since the card was asked for keeps the state the server gave it. The
+ * focus it had stays on it.
+ *
+ * One case is left to the next answer: core taking the whole region away while a star's request is out. The module then
+ * says so on a button that is in no page, so if the cards cannot be read again either, the remembered card shows the star as
+ * it was.
+ *
  * @param {HTMLElement} root The region.
  */
 const writeCards = (root) => {
@@ -167,7 +180,17 @@ const writeCards = (root) => {
         const html = state.cards.get(node.dataset.id);
         const extra = node.querySelector(SELECTORS.EXTRA);
         if (html !== undefined && extra) {
+            const out = extra.querySelector(`${SELECTORS.PLANSTAR}[data-fav-pending]`);
+            const focused = document.activeElement?.closest(SELECTORS.PLANSTAR);
+            const refocus = Boolean(focused) && extra.contains(focused);
             extra.innerHTML = html;
+            const star = out || state.stars.get(node.dataset.id)?.button?.cloneNode(true);
+            if (star) {
+                extra.querySelector(SELECTORS.PLANSTAR)?.replaceWith(star);
+            }
+            if (refocus) {
+                extra.querySelector(SELECTORS.PLANSTAR)?.focus({preventScroll: true});
+            }
         }
     });
 };
@@ -233,16 +256,28 @@ const refill = async(root) => {
         return;
     }
     const ticket = ++state.ticket;
+    const asked = ++state.clock;
     const pending = new Pending('theme_dimensions/plancards:refill');
     try {
         const answer = await Ajax.call([{methodname: CARDS, args: {userid: Number(node.dataset.userid)}}])[0];
+        // A card written again under the pointer loses its click.
+        await pressOver();
         if (ticket !== state.ticket) {
             return;
         }
         answer.cards.forEach((card) => {
-            state.cards.set(String(card.id), card.html);
-            state.meta.set(String(card.id), {
-                favourite: card.favourite === FAVOURITE.NONE ? null : card.favourite === FAVOURITE.YES,
+            const id = String(card.id);
+            // A star the server stored since this was asked for is newer than the answer's.
+            const star = state.stars.get(id);
+            let on = card.favourite === FAVOURITE.YES;
+            if (star && star.at > asked) {
+                on = star.on;
+            } else {
+                state.stars.delete(id);
+            }
+            state.cards.set(id, card.html);
+            state.meta.set(id, {
+                favourite: card.favourite === FAVOURITE.NONE ? null : on,
                 tags: new Map(card.tags.map((tag) => [tag.key, tag.value])),
             });
         });
@@ -382,13 +417,14 @@ const reorder = (root) => {
  * The chips of the criteria in force: each tag value, the star when on, the search text while its field is closed.
  *
  * @param {HTMLElement} root The region.
- * @returns {Promise<Array>} [{label, remove}].
+ * @returns {Promise<Array>} [{key, label, name, remove}]: the key says what it stands for, the name what a press does.
  */
 const chipsOf = async(root) => {
     const chips = [];
     for (const filter of state.tagfilters) {
         for (const value of [...pickedOf(filter.key)].sort((a, b) => a.localeCompare(b))) {
             chips.push({
+                key: filter.key,
                 label: await getString('competency_planfilterchip', 'theme_dimensions', {group: filter.label, value}),
                 remove: () => toggle(filter.key, value),
             });
@@ -396,6 +432,7 @@ const chipsOf = async(root) => {
     }
     if (state.favonly) {
         chips.push({
+            key: 'favourites',
             label: await getString('competency_planfavourites', 'theme_dimensions'),
             remove: () => {
                 state.favonly = false;
@@ -404,64 +441,65 @@ const chipsOf = async(root) => {
     }
     if (state.text !== '' && root.querySelector(SELECTORS.FIELD).hidden) {
         chips.push({
+            key: 'text',
             label: await getString('competency_plansearchchip', 'theme_dimensions', state.text),
             remove: () => clearText(root),
         });
+    }
+    for (const chip of chips) {
+        chip.name = await getString('competency_planremovefilter', 'theme_dimensions', chip.label);
     }
     return chips;
 };
 
 /**
- * Draw the chips row: a button per chip, named for what it removes, then "Clear all" with two or more.
+ * Draw the chips row: a button per chip, named for what it removes, then "Clear all" with two or more. A chip still in
+ * force keeps its button.
  *
  * @param {HTMLElement} root The region.
  * @param {Array} chips What chipsOf() answered.
- * @returns {Promise<void>}
+ * @param {string} clearall "Clear all", in words.
  */
-const writeChips = async(root, chips) => {
-    const buttons = await Promise.all(chips.map(async(chip) => {
+const writeChips = (root, chips, clearall) => {
+    const wanted = chips.map((chip) => ({key: `${chip.key} ${chip.label}`, draw: () => {
         const button = make('button', 'dim-comp-chip', chip.label);
         button.type = 'button';
-        button.setAttribute('aria-label', await getString('competency_planremovefilter', 'theme_dimensions', chip.label));
+        button.setAttribute('aria-label', chip.name);
         const cross = make('i', 'fa fa-xmark');
         cross.setAttribute('aria-hidden', 'true');
         button.append(cross);
-        button.addEventListener('click', async() => {
+        button.addEventListener('click', () => {
             chip.remove();
-            await paint(root);
-            focusAfterRemoval(root);
+            leaveRow(button, placesOf(root));
+            paint(root);
         });
         return button;
-    }));
-    if (buttons.length > 1) {
-        const all = make('button', 'dim-comp-clearall', await getString('competency_planclearall', 'theme_dimensions'));
-        all.type = 'button';
-        all.addEventListener('click', async() => {
-            state.picked.clear();
-            state.favonly = false;
-            clearText(root);
-            await paint(root);
-            focusAfterRemoval(root);
-        });
-        buttons.push(all);
+    }}));
+    if (wanted.length > 1) {
+        wanted.push({key: 'clearall', draw: () => {
+            const all = make('button', 'dim-comp-clearall', clearall);
+            all.type = 'button';
+            all.addEventListener('click', () => {
+                state.picked.clear();
+                state.favonly = false;
+                clearText(root);
+                leaveRow(all, placesOf(root));
+                paint(root);
+            });
+            return all;
+        }});
     }
-    const row = root.querySelector(SELECTORS.CHIPS);
-    row.replaceChildren(...buttons);
-    row.hidden = buttons.length === 0;
+    paintRow(root.querySelector(SELECTORS.CHIPS), wanted);
 };
 
 /**
- * After a chip went, the focus goes to the first chip left, else to Filters, else to the search button.
+ * Where the focus goes when no chip follows the one that went, or when Filters itself goes: Filters, the search button,
+ * else the open field.
  *
  * @param {HTMLElement} root The region.
+ * @returns {HTMLElement[]}
  */
-const focusAfterRemoval = (root) => {
-    const next = [root.querySelector(`${SELECTORS.CHIPS} button`), root.querySelector(SELECTORS.FILTERS),
-        root.querySelector(SELECTORS.OPEN)].find((element) => element && !element.hidden);
-    if (next) {
-        next.focus();
-    }
-};
+const placesOf = (root) => [SELECTORS.FILTERS, SELECTORS.OPEN, SELECTORS.INPUT].map((place) => root.querySelector(place));
 
 /**
  * Show the plans the scope, the star, the tags and the search leave, in the order asked for, and say how many.
@@ -501,12 +539,13 @@ const paint = async(root) => {
             ? await getString('competency_planfilters', 'theme_dimensions')
             : await getString('competency_planfilterscount', 'theme_dimensions', inforce);
         const chips = await chipsOf(root);
+        const clearall = await getString('competency_planclearall', 'theme_dimensions');
         if (paintid === state.paints) {
             root.querySelector(SELECTORS.TOTAL).textContent = words;
             const filters = root.querySelector(SELECTORS.FILTERS);
             filters.setAttribute('aria-label', filtersname);
             filters.setAttribute('data-dim-comp-tip', filtersname);
-            await writeChips(root, chips);
+            writeChips(root, chips, clearall);
         }
     } catch (error) {
         window.console.error(error);
@@ -633,11 +672,13 @@ const armSearch = (root) => {
             setSearchOpen(root, false, true);
         }
     });
-    input.addEventListener('blur', () => {
+    follow();
+    // Left empty, it folds: under a press with its click, since the controls beside the field move with it.
+    input.addEventListener('blur', () => afterPress(() => {
         if (input.value === '' && !root.querySelector(SELECTORS.FIELD).contains(document.activeElement)) {
             setSearchOpen(root, false, false);
         }
-    });
+    }));
     eraser.addEventListener('click', () => {
         input.value = '';
         state.text = '';
@@ -908,7 +949,7 @@ const armTools = (root) => {
     root.querySelector(SELECTORS.FAV).hidden = !state.favourites;
     prune(root);
     const filters = root.querySelector(SELECTORS.FILTERS);
-    filters.hidden = state.tagfilters.length === 0;
+    hideControl(filters, state.tagfilters.length === 0, placesOf(root));
     if (filters.hidden && state.layer === 'panel') {
         closeLayer(root, false);
     }
@@ -1023,8 +1064,8 @@ const wireTools = (root) => {
 /**
  * The document's listeners, wired once for the page view: core replaces the region, never the document.
  *
- * - block_dimensions' star changed a plan: its meta follows, the remembered card takes the star's new state, and
- *   the list is painted again (a plan taken out of the favourites leaves a favourites-only list).
+ * - block_dimensions' star changed a plan: its meta follows, the star is kept as it now is for the cards written after
+ *   ({@see writeCards}), and the list is painted again (a plan taken out of the favourites leaves a favourites-only list).
  * - A press outside the open layer and its trigger closes it.
  */
 const wireDocument = () => {
@@ -1032,7 +1073,7 @@ const wireDocument = () => {
         return;
     }
     state.docwired = true;
-    document.addEventListener(FAVCHANGED, (e) => {
+    document.addEventListener(FAVCHANGED, async(e) => {
         const detail = e.detail || {};
         const id = Number(detail.id);
         const meta = state.meta.get(String(id));
@@ -1040,16 +1081,16 @@ const wireDocument = () => {
             return;
         }
         meta.favourite = Boolean(detail.isfavourite);
-        const current = region();
-        if (!current) {
-            return;
+        const button = e.target instanceof Element ? e.target.closest(SELECTORS.PLANSTAR)?.cloneNode(true) : null;
+        // The module says so with its own mark still on: kept, it would take no press again.
+        button?.removeAttribute('data-fav-pending');
+        state.stars.set(String(id), {on: meta.favourite, at: ++state.clock, button: button});
+        // The star says so once its own request is back, which may be under the next press.
+        await pressOver();
+        const now = region();
+        if (now) {
+            paint(now);
         }
-        const node = current.querySelector(`${SELECTORS.NODE}[data-id="${id}"]`);
-        const extra = node ? node.querySelector(SELECTORS.EXTRA) : null;
-        if (extra && state.cards.has(String(id))) {
-            state.cards.set(String(id), extra.innerHTML);
-        }
-        paint(current);
     });
     document.addEventListener('click', (e) => {
         const current = region();

@@ -396,6 +396,24 @@ const createChip = /* @__PURE__ */ __name((chip) => {
   link.append(cross, name);
   return link;
 }, "createChip");
+const settleChips = /* @__PURE__ */ __name((holder, chips) => {
+  const drawn = Array.from(holder.querySelectorAll(":scope > a"));
+  const links = chips.map((chip) => {
+    const at = drawn.findIndex((link) => link.dataset.param === chip.param && link.firstChild?.textContent?.trim() === chip.label.trim());
+    if (at < 0) {
+      return createChip(chip);
+    }
+    const [kept] = drawn.splice(at, 1);
+    kept.href = withPanel(chip.url);
+    return kept;
+  });
+  drawn.forEach((link) => link.remove());
+  links.forEach((link, index) => {
+    if (holder.children[index] !== link) {
+      holder.insertBefore(link, holder.children[index] || null);
+    }
+  });
+}, "settleChips");
 const paintDateButton = /* @__PURE__ */ __name((root, chip) => {
   const button = root.querySelector(SELECTORS.periodbutton);
   if (button && !drawnByLine(button)) {
@@ -426,12 +444,12 @@ const paintChips = /* @__PURE__ */ __name((root, response) => {
   const chips = response.chips || [];
   const list = row.querySelector(SELECTORS.chiplist);
   if (list) {
-    list.replaceChildren(...chips.filter((chip) => chip.param !== CHIP_PERIOD).map(createChip));
+    settleChips(list, chips.filter((chip) => chip.param !== CHIP_PERIOD));
   }
   const periods = chips.filter((chip) => chip.param === CHIP_PERIOD);
   const period = row.querySelector(SELECTORS.rangepill);
   if (period) {
-    period.replaceChildren(...periods.map(createChip));
+    settleChips(period, periods);
   }
   const clear = row.querySelector(SELECTORS.clear);
   if (clear) {
@@ -553,7 +571,7 @@ const paintGrid = /* @__PURE__ */ __name((root, state, grid, items, append, disc
 }, "paintGrid");
 const paintDirect = /* @__PURE__ */ __name((root, response) => {
   const direct = root.querySelector(SELECTORS.direct);
-  if (!direct || !root.querySelector(SELECTORS.area)) {
+  if (!direct || !root.querySelector(SELECTORS.areas)) {
     return;
   }
   const none = Number(response.total) === 0;

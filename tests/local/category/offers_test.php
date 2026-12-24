@@ -25,8 +25,11 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use local_unlistedcourses\access;
 use local_unlistedcourses\discoverability;
 use PHPUnit\Framework\Attributes\DataProvider;
+use theme_dimensions\tests\recording_lock_factory;
+use theme_dimensions\tests\refusing_lock_factory;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -745,7 +748,7 @@ final class offers_test extends \advanced_testcase {
     }
 
     /**
-     * With a warm index the rule costs the viewer's two statements, and a cold one the one statement of the build.
+     * With a warm index the rule costs the viewer's two statements, and a cold one the build's statement and its lock's.
      *
      * @return void
      */
@@ -773,8 +776,296 @@ final class offers_test extends \advanced_testcase {
 
         offers::bump();
         $cold = $this->reads(static fn() => population::scope($criteria()));
-        // One statement read through a recordset, which perf_get_reads() counts as up to three on PostgreSQL.
+        // One statement read through a recordset, which perf_get_reads() counts as up to three on PostgreSQL, and the
+        // lock taken and given back, which are statements where locks live in the database.
         $this->assertGreaterThan($warm, $cold, 'A new token rebuilds the index.');
-        $this->assertLessThanOrEqual($warm + 3, $cold, 'With one statement.');
+        $this->assertLessThanOrEqual($warm + 5, $cold, 'With one statement and the lock.');
+    }
+
+    /**
+     * Past the probe cap only some unlisted courses are asked about, and every area keeps its turn.
+     *
+     * The first area holds more courses than the cap, all of them closed to the student for now, and the
+     * other two one course each, open now. Asked in the order they were created, the first area would
+     * spend every question. The control is the rule on a smaller set, held by
+     * {@see self::test_an_unlisted_course_offers_its_area_only_when_the_plugin_names_it()}.
+     *
+     * @return void
+     */
+    public function test_the_unlisted_probe_is_capped_and_every_area_has_its_turn(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        $root = $generator->create_category();
+        $crowded = $generator->create_category(['parent' => $root->id, 'name' => 'Crowded']);
+        [$first, $firstcourse] = $this->area($root, 'First');
+        [$second, $secondcourse] = $this->area($root, 'Second');
+        $courses = [(int) $firstcourse->id, (int) $secondcourse->id];
+        for ($i = 0; $i < population::PROBE_CAP + 5; $i++) {
+            $courseid = (int) $generator->create_course(['category' => $crowded->id])->id;
+            $this->enable_instance($courseid, 'self', ['enrolstartdate' => time() + WEEKSECS]);
+            $courses[] = $courseid;
+        }
+        $this->enable_instance((int) $firstcourse->id, 'self');
+        $this->enable_instance((int) $secondcourse->id, 'self');
+        foreach ($courses as $courseid) {
+            $this->set_course_state($courseid, discoverability::STATE_UNLISTED);
+        }
+        $this->rule_on();
+
+        $this->become($generator->create_user());
+        $scope = population::scope(new criteria((int) $root->id));
+        $this->assertArrayHasKey((int) $first->id, $scope->relevant, 'An area of one course is asked about.');
+        $this->assertArrayHasKey((int) $second->id, $scope->relevant);
+        $this->assertArrayNotHasKey((int) $crowded->id, $scope->relevant, 'No course of it opens yet.');
+
+        // The oldest course of the crowded area opens now: the plugin would name it, and it is past the cap.
+        $DB->set_field('enrol', 'enrolstartdate', 0, ['courseid' => $courses[2], 'enrol' => 'self']);
+        self::forget();
+        $this->assertCount(1, access::filter_courses([(object) ['id' => $courses[2], 'category' => (int) $crowded->id]]));
+        self::forget();
+        $scope = population::scope(new criteria((int) $root->id));
+        $this->assertArrayNotHasKey((int) $crowded->id, $scope->relevant, 'Not asked about: the cap is the listing\'s.');
+
+        // The newest one is the first of its area to be asked.
+        $DB->set_field('enrol', 'enrolstartdate', 0, ['courseid' => end($courses), 'enrol' => 'self']);
+        self::forget();
+        $scope = population::scope(new criteria((int) $root->id));
+        $this->assertArrayHasKey((int) $crowded->id, $scope->relevant);
+    }
+
+    /**
+     * A scope for judging rows does not tell the areas apart: it reads nothing of the rule, and the page's scope does.
+     *
+     * @return void
+     */
+    public function test_a_scope_for_judging_rows_asks_nothing_of_the_rule(): void {
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        [$area, $course] = $this->area($generator->create_category(), 'Open');
+        $this->enable_instance((int) $course->id, 'self');
+        $this->rule_on();
+        $this->become($generator->create_user());
+
+        $page = null;
+        $gate = null;
+        population::scope(new criteria(0));
+        $drawing = $this->reads(static function () use (&$page): void {
+            $page = population::scope(new criteria(0));
+        });
+        $judging = $this->reads(static function () use (&$gate): void {
+            $gate = population::gate_scope();
+        });
+        $this->assertArrayHasKey((int) $area->id, $page->relevant, 'The control: a page is told its areas.');
+        $this->assertNull($gate->relevant);
+        $this->assertSame([$page->open, $page->clamps], [$gate->open, $gate->clamps], 'The same categories, the same clamps.');
+        $this->assertSame($drawing - 2, $judging, 'Without the rule\'s two statements.');
+    }
+
+    /**
+     * Use the lock factory that writes down what it grants and can stand for another process.
+     *
+     * @return void
+     */
+    private static function record_locks(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/theme/dimensions/tests/fixtures/recording_lock_factory.php');
+        recording_lock_factory::reset();
+        $CFG->lock_factory = recording_lock_factory::class;
+    }
+
+    /**
+     * The index is built under a lock, once: a request that waited serves what the one before stored.
+     *
+     * The callback stands for that other request: it stores an index naming a category of its own while this one waits.
+     *
+     * @return void
+     */
+    public function test_the_index_is_built_by_one_request_at_a_time(): void {
+        $this->resetAfterTest();
+        self::record_locks();
+        $cache = \cache::make('theme_dimensions', 'categoryoffers');
+        offers::bump();
+
+        $built = offers::index();
+        $this->assertSame(['get:index', 'release:index'], recording_lock_factory::$log, 'Built under the lock, released.');
+        $this->assertSame($built, offers::index());
+        $this->assertCount(2, recording_lock_factory::$log, 'Served warm, it takes no lock.');
+
+        offers::bump();
+        $theirs = ['categories' => [77 => ['enrol' => true]]] + $built;
+        recording_lock_factory::$ongranted = static function () use ($cache, $theirs): void {
+            $cache->set('index_' . $cache->get('token')['token'], $theirs);
+        };
+        $this->assertSame($theirs, offers::index(), 'What the request before stored, not a second build.');
+    }
+
+    /**
+     * A request that cannot have the lock answers from its own build and stores nothing.
+     *
+     * The control is the same request with the lock granted, which stores it.
+     *
+     * @return void
+     */
+    public function test_an_index_built_without_the_lock_is_not_stored(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        $generator = self::getDataGenerator();
+        [$area, $course] = $this->area($generator->create_category(), 'Open');
+        $this->enable_instance((int) $course->id, 'self');
+        require_once($CFG->dirroot . '/theme/dimensions/tests/fixtures/refusing_lock_factory.php');
+        $CFG->lock_factory = refusing_lock_factory::class;
+        $cache = \cache::make('theme_dimensions', 'categoryoffers');
+        offers::bump();
+
+        $this->assertArrayHasKey((int) $area->id, offers::index()['categories'], 'It still answers.');
+        $this->assertFalse($cache->get('index_' . $cache->get('token')['token']), 'And stores nothing.');
+
+        self::record_locks();
+        offers::index();
+        $this->assertIsArray($cache->get('index_' . $cache->get('token')['token']));
+    }
+
+    /**
+     * A search offers every area holding a match, though the rule offers it nothing at rest; an area with no match stays out.
+     *
+     * The page would otherwise say that no area holds the course its own total counts. The controls: the same pages at rest.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_a_search_offers_the_areas_holding_a_match(bool $statesort): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $area = $generator->create_category(['parent' => $top->id, 'name' => 'Nothing on offer']);
+        $generator->create_course(['category' => $area->id, 'fullname' => 'Zymurgy basics']);
+        [$without] = $this->area($top, 'No match');
+        $other = $generator->create_category(['name' => 'Other top']);
+        $generator->create_course(['category' => $other->id]);
+        $this->rule_on($statesort);
+        $this->become($generator->create_user());
+
+        $this->assertSame([], $this->directory(), 'Control: at rest, no area has anything for this person.');
+        $this->assertSame([], $this->accordion((int) $top->id), 'Control: at rest.');
+
+        foreach ([[0, (int) $top->id], [(int) $top->id, (int) $area->id]] as [$pageid, $areaid]) {
+            self::forget();
+            $criteria = new criteria($pageid, ['search' => 'Zymurgy']);
+            $result = population::resolve($criteria);
+            $counts = array_column($result->accordion, 'count', 'id');
+            $this->assertSame([$areaid => 1], array_map('intval', $counts), "The page {$pageid} offers the match's area alone.");
+            $results = \theme_dimensions\output\category_listing::results($result, $criteria, 0);
+            $this->assertTrue($results['filtered']);
+            $this->assertFalse($results['allempty'], 'So it never says that nothing matched.');
+        }
+        $this->assertNotContains((int) $without->id, array_column($result->subcategories, 'id'));
+    }
+
+    /**
+     * An area on the page for a search's matches alone says so, for the client to take it away with the search.
+     *
+     * The control is the area offered at rest, which the same search matches in too and which says nothing.
+     *
+     * Changes that must make it fail: the areas the search adds not told from the others; the mark kept off the poster.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_a_search_marks_the_areas_it_alone_offers(bool $statesort): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $mine = $generator->create_category(['parent' => $top->id, 'name' => 'Mine']);
+        $course = $generator->create_course(['category' => $mine->id, 'fullname' => 'Zymurgy of mine']);
+        $found = $generator->create_category(['name' => 'Found top']);
+        $areas = [];
+        foreach ([$top->id, $found->id] as $parentid) {
+            $area = $generator->create_category(['parent' => $parentid, 'name' => 'Found']);
+            $generator->create_course(['category' => $area->id, 'fullname' => 'Zymurgy basics']);
+            $areas[] = (int) $area->id;
+        }
+        $user = $generator->create_and_enrol($course, 'student');
+        $this->rule_on($statesort);
+        $this->become($user);
+
+        $options = ['search' => 'Zymurgy', 'withposters' => true];
+        $criteria = new criteria((int) $top->id, $options);
+        $page = population::resolve($criteria);
+        $this->assertEquals(
+            [(int) $mine->id => false, $areas[0] => true],
+            array_column($page->posters, 'matchonly', 'id')
+        );
+        self::forget();
+        $root = population::resolve(new criteria(0, $options));
+        $marks = array_column($root->directory, 'matchonly', 'id');
+        $this->assertSame([false, true], [$marks[(int) $top->id], $marks[(int) $found->id]]);
+
+        $listing = new \theme_dimensions\output\category_listing(
+            \core_course_category::get((int) $top->id),
+            $criteria,
+            $page,
+            \theme_dimensions\output\category_toolbar::VIEW_CARDS
+        );
+        $PAGE->set_url('/course/index.php', ['categoryid' => $top->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $html = $renderer->render_from_template('theme_dimensions/category_listing', $listing->export_for_template($renderer));
+        $this->assertSame(1, substr_count($html, 'data-matchonly="1"'));
+        $this->assertMatchesRegularExpression('~data-categoryid="' . $areas[0] . '"[^>]* data-matchonly="1"~', $html);
+    }
+
+    /**
+     * A page whose every area holds nothing for the viewer draws, hidden, where a search made in place lists its areas.
+     *
+     * The controls: the rule off draws the posters, and a category with no subcategory draws no section at all.
+     *
+     * Changes that must make it fail: the section left out with the posters; the section, or anything in it, showing at rest.
+     *
+     * @return void
+     */
+    public function test_a_page_left_with_no_area_draws_where_a_search_lists_them(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $top = self::getDataGenerator()->create_category(['name' => 'Top']);
+        [$area] = $this->area($top, 'Nothing on offer');
+        $PAGE->set_url('/course/index.php', ['categoryid' => $top->id]);
+        $renderer = $PAGE->get_renderer('core');
+        $page = function (\core_course_category $category) use ($renderer): \DOMXPath {
+            self::forget();
+            $criteria = new criteria((int) $category->id, ['withposters' => true]);
+            $listing = new \theme_dimensions\output\category_listing(
+                $category,
+                $criteria,
+                population::resolve($criteria),
+                \theme_dimensions\output\category_toolbar::VIEW_CARDS
+            );
+            $dom = new \DOMDocument();
+            @$dom->loadHTML('<meta charset="utf-8">' . $renderer->render_from_template(
+                'theme_dimensions/category_listing',
+                $listing->export_for_template($renderer)
+            ));
+            return new \DOMXPath($dom);
+        };
+        $section = '//section[@data-region="dim-areas"]';
+        $this->become(self::getDataGenerator()->create_user());
+
+        $drawn = $page($top);
+        $this->assertSame(1, $drawn->query($section . '[not(@hidden)]//article[@data-region="dim-area"]')->length, 'Control.');
+
+        $this->rule_on();
+        $pruned = $page($top);
+        $this->assertSame(1, $pruned->query($section . '[@hidden]')->length, 'It shows nothing at rest.');
+        $this->assertSame(1, $pruned->query($section . '/div[@data-region="dim-areas-others"][@hidden]/ul')->length);
+        $this->assertSame(0, $pruned->query($section . '//article')->length);
+        $this->assertSame(0, $pruned->query($section . '//*[@data-region="dim-vitrine-empty"]')->length);
+        $this->assertSame(1, $pruned->query('//section[@data-region="dim-direct"][not(@hidden)]')->length, 'The page is these.');
+
+        $this->assertSame(0, $page($area)->query($section)->length, 'Control: no area was left out of this page.');
     }
 }

@@ -617,6 +617,7 @@ final class population {
         // The subscriptions the facet already read are the page's too: no second read of the accounts.
         $known = $offered ? array_filter(array_map(static fn(array $kind): ?array => $kind['subscription'], $kinds)) : null;
         self::price_rows($scope, $result->rows, $pricing, $whole, $kept, $haspaid, $known);
+        self::offer_matches($scope, $criteria, $tally);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).
@@ -827,8 +828,10 @@ final class population {
      * the subcategory tree and the card names are all skipped, because at the
      * root they would be computed over every category and every course of the
      * site and then thrown away by {@see \theme_dimensions\output\category_listing}.
-     * What survives is the total and the hidden count, which the hero prints;
-     * the cards print no number of their own at rest.
+     *
+     * At rest (no term) no course is read at all: the page prints no number there, in the hero or
+     * on a card, so the result's total, hidden count and `counts` stay zero and mean "not counted".
+     * A surface that comes to print one counts it itself.
      *
      * The root honours the search and no filter, and the rule lives here rather than in the
      * renderer. The page draws a search box and nothing else that narrows, so a chip, a field
@@ -838,15 +841,10 @@ final class population {
      * folding it into the predicate it groups over. One request carrying the term alone is
      * resolved instead, whoever asks and in whichever mode.
      *
-     * At rest (no term) the mode decides how the hero's two numbers are reached: with the state
-     * sort on, the population is materialised once and counted in PHP, which is also where the
-     * hidden count comes from; with it off, one COUNT over the predicate a page would have been
-     * cut with, and no hidden count.
-     *
      * Under a term the posters wear how many matches their area holds, so the matches are tallied
-     * per category and rolled up to the top-level areas: free in the PHP cut, which holds the
-     * population, and one grouped statement in the SQL cut, which replaces the COUNT (the total
-     * is the tally's sum). Each directory entry then carries its `count`, and the result's
+     * per category and rolled up to the top-level areas: in the PHP cut from the population of the
+     * matches, which also gives the hidden count, and in the SQL cut by one grouped statement whose
+     * sum is the total, with no hidden count. Each directory entry then carries its `count`, and the result's
      * accordion names every poster with it - what the web service hands back and what the areas'
      * result mode reads. The two modes agree up to the probe cap because the SQL cut's two
      * exception lists read the matches as the PHP cut's probe does ({@see sql_predicate()});
@@ -861,7 +859,7 @@ final class population {
      *
      * @param scope $scope The admitted subtree, rooted at 0.
      * @param criteria $criteria The request, read for its search and its panel alone.
-     * @return page_result The directory, its total and its hidden count, and under a term each
+     * @return page_result The directory, and under a term the total, the hidden count, each
      *   poster's count and the accordion; no rows, no facets.
      */
     private static function resolve_root(scope $scope, criteria $criteria): page_result {
@@ -879,41 +877,55 @@ final class population {
         $plain = new criteria(0, ['anonymous' => $scope->anonymous, 'search' => $term]);
 
         $tally = [];
-        if ($result->statesort) {
+        if ($term !== '' && $result->statesort) {
             $kept = self::gate($scope, self::records($scope, $plain));
             $result->total = count($kept);
             $result->hidden = count(array_filter($kept, static function (\stdClass $row): bool {
                 return empty($row->visible);
             }));
-            if ($term !== '') {
-                foreach ($kept as $row) {
-                    $categoryid = (int) $row->category;
-                    $tally[$categoryid] = ($tally[$categoryid] ?? 0) + 1;
-                }
+            foreach ($kept as $row) {
+                $categoryid = (int) $row->category;
+                $tally[$categoryid] = ($tally[$categoryid] ?? 0) + 1;
             }
-        } else {
+        } else if ($term !== '') {
             [$where, $params, $join] = self::sql_predicate($scope, $plain);
-            if ($term !== '') {
-                $tally = $DB->get_records_sql_menu(
-                    "SELECT c.category, COUNT(1) FROM {course} c {$join} WHERE {$where} GROUP BY c.category",
-                    $params
-                );
-                $result->total = (int) array_sum($tally);
-            } else {
-                $result->total = (int) $DB->count_records_sql(
-                    "SELECT COUNT(1) FROM {course} c {$join} WHERE {$where}",
-                    $params
-                );
-            }
+            $tally = $DB->get_records_sql_menu(
+                "SELECT c.category, COUNT(1) FROM {course} c {$join} WHERE {$where} GROUP BY c.category",
+                $params
+            );
+            $result->total = (int) array_sum($tally);
         }
 
         $result->counts = ['total' => $result->total];
+        self::offer_matches($scope, $plain, $tally);
         $result->directory = self::directory($scope);
         if ($term !== '') {
             self::root_counts($scope, $result, $tally);
         }
         self::open_panel($criteria, $result, $result->directory, true);
         return $result;
+    }
+
+    /**
+     * Under a criterion, offer every area holding a match, whatever the rule of {@see offers} said of it.
+     *
+     * The rule answers for a page at rest. A course the reader looked for and the listing counts must have an area to
+     * be found in, or the page would say that no area holds what its own total counts.
+     *
+     * @param scope $scope The admitted subtree, whose relevant areas gain those of the matches ({@see scope::$matchonly}).
+     * @param criteria $criteria The request.
+     * @param array $tally categoryid => how many matches sit directly in it.
+     * @return void
+     */
+    private static function offer_matches(scope $scope, criteria $criteria, array $tally): void {
+        if ($scope->relevant === null || !$criteria->has_filters()) {
+            return;
+        }
+        foreach (array_intersect_key($scope->categories, $tally) as $category) {
+            $matched = array_fill_keys(self::path_ids($category->path), true);
+            $scope->matchonly += array_diff_key($matched, $scope->relevant);
+            $scope->relevant += $matched;
+        }
     }
 
     /**
@@ -993,11 +1005,13 @@ final class population {
      * The subtree this viewer may draw from: both category gates, the viewer's enrolments, the clamps.
      *
      * @param criteria $criteria The request.
+     * @param bool $areas Whether the areas worth offering are told apart ({@see offers}): what a page naming areas
+     *   needs, and nothing {@see admitted()} reads.
      * @return scope
      * @throws unavailable_exception When the root is missing, hidden, withheld or (for a visitor) not public.
      * @throws \coding_exception When the anonymous population is resolved in a logged-in session.
      */
-    public static function scope(criteria $criteria): scope {
+    public static function scope(criteria $criteria, bool $areas = true): scope {
         global $DB, $USER;
 
         $scope = new scope();
@@ -1122,10 +1136,24 @@ final class population {
 
         self::admit_for_viewer($scope);
         // The areas worth offering, once the open categories are known (offers: it prunes, never withholds).
-        if (offers::applies($scope)) {
+        if ($areas && offers::applies($scope)) {
             $scope->relevant = offers::relevant($scope);
         }
         return $scope;
+    }
+
+    /**
+     * The whole site's scope for judging rows, not for drawing a page: what {@see admitted()} is asked over.
+     *
+     * It loads every category of the site and works out the viewer's access to each, so an answer that
+     * judges several batches builds it once and passes it on. It is the same rule as the showcase's,
+     * whole: a scope holding only the rows' categories would miss a clamp above them.
+     *
+     * @return scope The current user's root scope, its areas not told apart.
+     * @throws unavailable_exception When the reader is a visitor or the guest account.
+     */
+    public static function gate_scope(): scope {
+        return self::scope(new criteria(0), false);
     }
 
     /**
@@ -1282,7 +1310,7 @@ final class population {
      * The rows among these that the showcase would list to this scope's viewer: {@see gate()}, for a caller outside the listing.
      *
      * The calendar's event courses and trails and the related-content finder ask it over the root scope
-     * (scope(new criteria(0))), so a course reaches them exactly when the showcase would list it, by the
+     * ({@see gate_scope()}), so a course reaches them exactly when the showcase would list it, by the
      * same core and local_unlistedcourses rules, never by a rule of their own. The rows carry
      * what records() selects (id, category, visible, liststate and the context preload columns); the list
      * goes to the plugin's probe as the population's does, so keep it to a page.
@@ -1405,8 +1433,8 @@ final class population {
      *
      * For a logged-in viewer under the rule of {@see offers}, a category is
      * offered only when something below it is theirs or open to them
-     * ({@see scope::is_relevant()}), and the walk does not descend past one that
-     * is not: nothing under it is either.
+     * ({@see scope::is_relevant()}) or, under a criterion, holds a match ({@see offer_matches()}),
+     * and the walk does not descend past one that is not: nothing under it is either.
      *
      * @param scope $scope The admitted subtree.
      * @param \stdClass[] $population The gated rows, for the anonymous shell's non-empty rule.
@@ -1513,7 +1541,8 @@ final class population {
      * A course can never sit directly in the top-level pseudo-category, so the
      * root is a directory rather than a listing: the hero, then a card per
      * admitted top-level category. A withheld child is not a card at all, nor,
-     * under the rule of {@see offers}, one with nothing for the viewer below it.
+     * under the rule of {@see offers}, one with nothing for the viewer below it, unless a
+     * search matched there ({@see offer_matches()}).
      *
      * No card carries a number at rest: a count per card would be tallied
      * twice, once per page-cutting mode, over material the two modes assemble
@@ -1615,7 +1644,8 @@ final class population {
      * @param bool $images Whether the card may carry the area's files at all.
      * @param array $branding The area's payload of {@see branding::for_categories()}.
      * @return array Keys id, name, url, description, hasdescription, style, imageurl, hasimage, hasvideo,
-     *   videourl, videotype, badges, hasbadges, badgeslabel, hasmark and markfolder. The style is a
+     *   videourl, videotype, badges, hasbadges, badgeslabel, hasmark, markfolder and matchonly (the area is offered for
+     *   the request's matches alone, so the client takes its card away once they are gone). The style is a
      *   closed vocabulary: the band and the ink through {@see branding::hex()}, and for a card with no
      *   still the watermark's opacity (two decimals) and its crest's address through
      *   {@see styleurl::safe()} ({@see mark()}).
@@ -1682,6 +1712,7 @@ final class population {
             'badgeslabel' => get_string('category_badges', 'theme_dimensions'),
             'hasmark' => $mark['hasmark'],
             'markfolder' => $mark['markfolder'],
+            'matchonly' => isset($scope->matchonly[$childid]),
         ];
     }
 
@@ -1898,6 +1929,10 @@ final class population {
     private static function posters_and_panel(scope $scope, criteria $criteria, page_result $result): void {
         if ($criteria->withposters && self::partitions($criteria)) {
             $result->posters = self::posters($scope, $result->accordion, $criteria->has_filters());
+            $result->pruned = (bool) array_filter(
+                $scope->children,
+                static fn(int $childid): bool => $scope->is_open($childid) && !$scope->is_relevant($childid)
+            );
         }
         self::open_panel($criteria, $result, $result->posters, false);
     }
@@ -2576,6 +2611,7 @@ final class population {
            PHP-cut mode hands the whole gated population over; this mode materialises none, so
            the tally taken above stands in for it. */
         $population = $scope->anonymous ? self::populated_rows($tally) : $result->rows;
+        self::offer_matches($scope, $criteria, $tally);
         // Before the page's own tree, so the category states it reads are already memoised.
         $resttree = self::tree_at_rest($scope, $criteria);
         // A flat page's tree is a filter, so a visitor's names what it names at rest (tree_at_rest()).

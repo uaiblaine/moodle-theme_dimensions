@@ -30,7 +30,6 @@ use local_unlistedcourses\discoverability;
 use theme_dimensions\local\card\boost_union;
 use theme_dimensions\local\category\cards;
 use theme_dimensions\local\category\classifier;
-use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicaccess;
@@ -173,7 +172,8 @@ final class trails {
         $part = self::trail_part($window, $scope, $trailid, $mine, $now, $maxpages, $programid === 0);
         // The programs' side, independent of the trails: a trail asked for keeps no program row, a program asked for
         // keeps that one, and the picker names every program the rule offers in both.
-        $read = programs::answer($window, $scope, $now, $trailid !== 0 ? 0 : ($programid !== 0 ? $programid : null));
+        $only = $trailid !== 0 ? 0 : ($programid !== 0 ? $programid : null);
+        $read = programs::answer($window, $scope, $now, $only, $part['root']);
 
         $answer['truncated'] = $part['truncated'] || $read['truncated'];
         $built = $part['rows'];
@@ -244,7 +244,8 @@ final class trails {
      * @param int $maxpages The most pages of candidates to read.
      * @param bool $rows Whether the trails are rows: false when a program was asked for, which leaves the picker alone.
      * @return array 'truncated', 'options' (id, kind, key, name), 'rows' (the wire's trail rows, steps without images),
-     *      'refrows' (the steps' course rows, by course id) and 'categoryids' (category id => true, to name).
+     *      'refrows' (the steps' course rows, by course id), 'categoryids' (category id => true, to name) and 'root' (the
+     *      showcase's root scope the trails were judged over, for the answer's other side; null when none was built).
      */
     private static function trail_part(
         window $window,
@@ -255,7 +256,7 @@ final class trails {
         int $maxpages,
         bool $rows
     ): array {
-        $part = ['truncated' => false, 'options' => [], 'rows' => [], 'refrows' => [], 'categoryids' => []];
+        $part = ['truncated' => false, 'options' => [], 'rows' => [], 'refrows' => [], 'categoryids' => [], 'root' => null];
         $field = landingfields::get_field(landingfields::SHORTNAME_MODEL);
         if (!trail::available() || !$field) {
             return $part;
@@ -264,7 +265,8 @@ final class trails {
         // Pages of the cap's size, each judged by the showcase's gate and then by the view's rule, until the cap is
         // passed: the cap counts the trails this account is shown, so a trail it is not shown neither takes a shown one's
         // place nor says "more". The rule's batches are asked once a page, over at most CAP ids.
-        $root = population::scope(new criteria(0));
+        $root = population::gate_scope();
+        $part['root'] = $root;
         // Read once, by the first page the gate admits anything of, for the rule and for the progress below.
         $enrolments = null;
         $courses = [];
@@ -285,7 +287,7 @@ final class trails {
         }
 
         $structures = trail::many($courses);
-        $drawn = display::many($structures, $courses);
+        $drawn = display::many($structures, $courses, $root);
         $learning = [];
         foreach ($drawn as $courseid => $entries) {
             if ($entries && !empty($enrolments[$courseid]->active)) {
@@ -496,11 +498,12 @@ final class trails {
             return false;
         }
         $enrolments = null;
-        $kept = self::kept($rows, population::scope(new criteria(0)), $enrolments);
+        $root = population::gate_scope();
+        $kept = self::kept($rows, $root, $enrolments);
         if (!isset($kept[$courseid])) {
             return false;
         }
-        return !empty(display::many(trail::many($kept), $kept)[$courseid]);
+        return !empty(display::many(trail::many($kept), $kept, $root)[$courseid]);
     }
 
     /**

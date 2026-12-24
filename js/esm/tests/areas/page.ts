@@ -26,7 +26,8 @@
  */
 
 /** One poster of the page. */
-export type Poster = {id: number, name: string, count: number, expandable?: boolean, hidden?: boolean, label?: string};
+export type Poster = {id: number, name: string, count: number, expandable?: boolean, hidden?: boolean, label?: string,
+    matchonly?: boolean};
 
 /** The page's shape. */
 export type Page = {
@@ -70,7 +71,7 @@ const poster = (poster: Poster, open: number): string => {
         + ` id="dim-area-${poster.id}" data-region="dim-area" data-categoryid="${poster.id}" data-name="${esc(poster.name)}"`
         + ` data-titleurl="https://example.com/course/index.php?categoryid=${poster.id}"`
         + ` data-ctaurl="https://example.com/course/index.php?categoryid=${poster.id}&amp;sort=recent"`
-        + ` data-ctalabel="Go to ${esc(poster.name)}" data-expandable="${expandable ? '1' : '0'}" data-count="${poster.count}"`
+        + ` data-ctalabel="Go to ${esc(poster.name)}" data-expandable="${expandable ? '1' : '0'}"${poster.matchonly ? ' data-matchonly="1"' : ''} data-count="${poster.count}"`
         + ` data-resultcount="${label ? poster.count : ''}" data-resultlabel="${esc(label)}" style="--dim-card-band: #12${poster.id}4f;">`
         + `<span class="dim-poster__pill" id="dim-area-results-${poster.id}" data-region="dim-poster-pill"${label ? '' : ' hidden'}>${esc(label)}</span>`
         + `<a class="dim-poster__control" href="https://example.com/course/index.php?categoryid=7&amp;open=${poster.id}#dim-panel"`
@@ -191,8 +192,9 @@ export const drawPage = (page: Page = {}): {areas: HTMLElement, mount: HTMLEleme
                 + `${esc(one ? one.name : '')}</a></li>`;
         }).join('')
         + '</ul></details>'
+        + '<div data-region="dim-areas-others" hidden><ul data-region="dim-areas-otherslist"></ul></div>'
         + '<p class="visually-hidden" role="status" aria-live="polite" data-region="dim-panel-status"></p>'
-        + '</section></section>';
+        + '</section><section data-region="dim-direct"><h2 id="dim-direct-title" tabindex="-1">Courses here</h2></section></section>';
     const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
     const mount = document.createElement('div');
     mount.hidden = true;

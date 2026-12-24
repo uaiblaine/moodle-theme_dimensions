@@ -21,7 +21,7 @@
  */
 
 import {current, init as start} from '../../src/listing/store';
-import {AREAS} from '../../src/listing/events';
+import {AREAS, LISTING} from '../../src/listing/events';
 import type {Rows, Shell} from '../../src/listing/store';
 
 /** What the stand-in shell was told, in order. */
@@ -269,6 +269,174 @@ describe('theme_dimensions/listing/store', () => {
         answers[3].reject(new Error('gone'));
         await settle();
         expect(told.filter((line) => line.startsWith('failed'))).toEqual(['failed 0 false']);
+    });
+
+    /**
+     * Dispatch a pointer's event on a card of the grid, or its click.
+     *
+     * @param {string} type The event.
+     * @returns {void}
+     */
+    const onCard = (type: string): void => {
+        (document.querySelector('[data-region="dim-vitrine-grid"] article') as HTMLElement)
+            .dispatchEvent(new MouseEvent(type, {bubbles: true}));
+    };
+
+    it('holds an answer that lands under a press until its click is through, and paints the newest alone', async() => {
+        // Changes that must make it fail: the cards replaced under the press; the repaint before the click's own handlers;
+        // an answer a newer request overtook while it was held painted after all.
+        page();
+        start(shellOf(), 7);
+        const seen: string[][] = [];
+        document.querySelector('[data-region="dim-vitrine"]')?.addEventListener('click', () => seen.push(grid()));
+        choose('sort', 'recent');
+        seen.length = 0;
+        onCard('pointerdown');
+        answers[0].resolve(rowsOf(3));
+        await settle();
+        expect(grid()).toEqual(['Old']);
+        choose('sort', 'name');
+        // The press is still down: a click made by code would end it, so it is begun again.
+        onCard('pointerdown');
+        answers[1].resolve(rowsOf(2));
+        await settle();
+        expect(grid()).toEqual(['Old']);
+        seen.length = 0;
+        onCard('pointerup');
+        onCard('click');
+        expect(seen).toEqual([['Old']]);
+        await settle();
+        expect(grid()).toEqual(['0', '1']);
+        expect(told.filter((entry) => entry.startsWith('painted'))).toEqual(['painted 2']);
+    });
+
+    it('lists where a search matched on a page whose areas hold nothing for this reader, and nothing at rest', async() => {
+        // Changes that must make it fail: the list left out where there is no poster; the section left showing at rest; the
+        // empty "Courses here" shown over it.
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7');
+        page(true, '{"page":0,"total":0,"hasmore":false,"defaultsort":"category","sort":"category"}');
+        const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
+        areas.innerHTML = '<div data-region="dim-areas-others" hidden><ul data-region="dim-areas-otherslist"></ul></div>';
+        areas.hidden = true;
+        const grid = document.querySelector('[data-region="dim-vitrine-grid"]') as HTMLElement;
+        const direct = document.createElement('section');
+        direct.dataset.region = 'dim-direct';
+        grid.replaceWith(direct);
+        direct.append(grid);
+        direct.insertAdjacentHTML('beforeend', '<div data-region="dim-vitrine-empty">None</div>');
+        start(shellOf(), 7);
+        expect(areas.hidden).toBe(true);
+
+        const answer = async(rows: Partial<Rows>, categoryid = '9'): Promise<void> => {
+            const link = document.querySelector('[data-region="dim-tree-link"]') as HTMLElement;
+            link.dataset.categoryid = categoryid;
+            link.click();
+            answers[answers.length - 1].resolve({...rowsOf(0), ...rows});
+            await settle();
+        };
+        await answer({accordion: [{id: 9, name: 'Pruned', count: 1, ctaurl: 'https://example.com/9', resultlabel: '1 result'}],
+            areas: {filtered: true}});
+        expect([areas.hidden, direct.hidden]).toEqual([false, true]);
+        expect(Array.from(areas.querySelectorAll('a')).map((link) => link.textContent)).toEqual(['Pruned \u00b7 1 result']);
+
+        await answer({accordion: [], areas: {filtered: false}}, '7');
+        expect([areas.hidden, direct.hidden]).toEqual([true, false]);
+        expect((direct.querySelector('[data-region="dim-vitrine-empty"]') as HTMLElement).hidden).toBe(false);
+    });
+
+    it('gives the focus back when an answer takes away the area or the link that held it, and leaves it where a reader went', async() => {
+        // Changes that must make it fail: the focus left on what the answer hid or drew anew; moved although the reader is
+        // elsewhere; a link of the same area passed over; an entry the summary is about to drop kept as its place.
+        window.history.replaceState(null, '', '/course/index.php?categoryid=7');
+        page(true, '{"page":0,"total":0,"hasmore":false,"defaultsort":"category","sort":"category"}');
+        const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
+        const poster = (id: number): string => `<li><article data-region="dim-area" data-categoryid="${id}">`
+            + `<button data-region="dim-poster-control" id="area${id}">Area</button></article></li>`;
+        areas.innerHTML = `<div data-region="dim-areas-nomatch" hidden><button data-region="dim-nomatch-summary" id="summary"></button>
+            <ul data-region="dim-nomatch-list"><li data-categoryid="8"><a href="#" id="missed8">Area</a></li></ul></div>
+            <ol>${poster(8)}${poster(9)}</ol>
+            <div data-region="dim-areas-others" hidden><ul data-region="dim-areas-otherslist"></ul></div>`;
+        const box = areas.querySelector('[data-region="dim-areas-nomatch"]') as HTMLElement;
+        // The component's part of an answer: the areas with no result go, and the summary shows where the test says.
+        let summary = false;
+        document.addEventListener(LISTING.criteria, (event) => {
+            (event as CustomEvent).detail.accordion.forEach((entry: {id: number, count: number}) => {
+                const item = document.getElementById(`area${entry.id}`)?.closest('li');
+                if (item) {
+                    item.hidden = entry.count === 0;
+                }
+            });
+            box.hidden = !summary;
+        });
+        start(shellOf(), 7);
+        const answer = async(...accordion: object[]): Promise<string> => {
+            // A category of its own each time: one already chosen asks nothing.
+            const link = document.querySelector('[data-region="dim-tree-link"]') as HTMLElement;
+            const held = document.activeElement as HTMLElement;
+            const asked = answers.length;
+            link.dataset.categoryid = String(20 + asked);
+            link.click();
+            held.focus();
+            expect(answers).toHaveLength(asked + 1);
+            answers[answers.length - 1].resolve({...rowsOf(0), accordion: accordion, areas: {filtered: true}} as unknown as Rows);
+            await settle();
+            return document.activeElement?.id || (document.activeElement as HTMLElement).dataset.areaid || '';
+        };
+        const found = {id: 5, name: 'Pruned', count: 1, ctaurl: 'https://example.com/5?q=a'};
+
+        // The area that held it is hidden: the next one shown takes it.
+        document.getElementById('area8')?.focus();
+        expect(await answer({id: 8, count: 0}, {id: 9, count: 2}, found)).toBe('area9');
+        // The area holding it stays, and so does the focus.
+        expect(await answer({id: 8, count: 1}, {id: 9, count: 2}, found)).toBe('area9');
+        // A link of the areas without a poster is drawn anew: the same area's takes it, and with it gone an area shown.
+        (areas.querySelector('a[data-areaid="5"]') as HTMLElement).focus();
+        expect(await answer({id: 8, count: 1}, {id: 9, count: 2}, {...found, ctaurl: 'https://example.com/5?q=b'})).toBe('5');
+        expect(document.activeElement?.getAttribute('href')).toBe('https://example.com/5?q=b');
+        expect(await answer({id: 8, count: 1}, {id: 9, count: 2})).toBe('area8');
+        // An entry of the summary the answer found something in is about to go: the summary's own control takes it.
+        summary = true;
+        box.hidden = false;
+        document.getElementById('missed8')?.focus();
+        expect(await answer({id: 8, count: 0}, {id: 9, count: 0})).toBe('missed8');
+        expect(await answer({id: 8, count: 3}, {id: 9, count: 0})).toBe('summary');
+        // A reader elsewhere is left there.
+        const elsewhere = document.createElement('button');
+        elsewhere.id = 'elsewhere';
+        document.body.append(elsewhere);
+        elsewhere.focus();
+        expect(await answer({id: 8, count: 0}, {id: 9, count: 0})).toBe('elsewhere');
+        elsewhere.remove();
+    });
+
+    it('paints under a press that never ends, once it has lasted longer than any click', async() => {
+        page();
+        start(shellOf(), 7);
+        choose('sort', 'recent');
+        // The bridge's loading of core/templates, before the clock is the test's.
+        answers[0].resolve(rowsOf(1));
+        await settle();
+        choose('sort', 'name');
+        jest.useFakeTimers();
+        const turn = async(): Promise<void> => {
+            for (let round = 0; round < 12; round++) {
+                await Promise.resolve();
+            }
+        };
+        try {
+            onCard('pointerdown');
+            answers[1].resolve(rowsOf(2));
+            await turn();
+            jest.advanceTimersByTime(1999);
+            await turn();
+            expect(grid()).toEqual(['0']);
+            jest.advanceTimersByTime(1);
+            await turn();
+            expect(grid()).toEqual(['0', '1']);
+        } finally {
+            onCard('pointercancel');
+            jest.useRealTimers();
+        }
     });
 
     it('leaves the page for the grouped organisation, which a flat shell cannot hold, keeping the order', () => {

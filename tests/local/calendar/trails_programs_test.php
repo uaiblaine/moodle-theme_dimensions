@@ -31,6 +31,7 @@ use theme_dimensions\local\landingfields;
 use theme_dimensions\local\programfixture;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\programs\programshapes;
+use theme_dimensions\tests\statement_log;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -619,5 +620,38 @@ final class trails_programs_test extends \advanced_testcase {
         $this->assertSame([], $answer['trails']);
         $this->assertSame([], $answer['options']);
         $this->assertFalse($answer['truncated']);
+    }
+
+    /**
+     * An answer holding a trail and a program works out the account's categories once, and so does the page's question.
+     *
+     * @return void
+     */
+    public function test_a_trail_and_a_program_share_one_scope(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/theme/dimensions/tests/fixtures/statement_log.php');
+        $user = self::getDataGenerator()->create_user();
+        $trail = $this->trail('Beta', $user);
+        $program = $this->shaped('Alpha', [['course' => $this->course('Course step')]]);
+        $this->allocate($program, $user, ['timestart' => time() - DAYSECS]);
+
+        $answer = [];
+        $log = statement_log::of(function () use ($user, &$answer): void {
+            $answer = $this->view($user);
+        });
+        $this->assertEqualsCanonicalizing(
+            [trails::TRAIL, trails::PROGRAM],
+            array_column($answer['trails'], 'kind'),
+            'Precondition: both sides judged a course.'
+        );
+        $this->assertSame(1, substr_count($log, statement_log::SCOPE));
+
+        $this->as_viewer($user);
+        $offered = false;
+        $log = statement_log::of(static function () use ($trail, &$offered): void {
+            $offered = trails::offers((int) $trail->id);
+        });
+        $this->assertTrue($offered);
+        $this->assertSame(1, substr_count($log, statement_log::SCOPE));
     }
 }

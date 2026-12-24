@@ -20,7 +20,7 @@ import { load } from "../amd";
 import { period as calendarPeriod } from "../daterange/calendar";
 import { LISTING, SELECTORS } from "./events";
 import * as Listing from "./listing";
-import { arm as armStar } from "./star";
+import { arm as armStar, asking, repaint as repaintStars } from "./star";
 import { current, init } from "./store";
 const HOOKS = {
   progress: '[data-region="dim-card-progress"]',
@@ -58,6 +58,7 @@ let autoopenlabel = "";
 let viewtimer;
 let remembertimer;
 let rememberedsent = "";
+const askedat = { rows: 0, panel: 0 };
 let observer = null;
 const pending = /* @__PURE__ */ new Set();
 const settled = /* @__PURE__ */ new Set();
@@ -93,6 +94,7 @@ const rowsArgs = /* @__PURE__ */ __name((page) => {
   };
 }, "rowsArgs");
 const rows = /* @__PURE__ */ __name((page) => {
+  askedat.rows = asking();
   const answer = fetchOne({
     methodname: ROWS_METHOD,
     args: rowsArgs(page)
@@ -302,6 +304,7 @@ const attachCards = /* @__PURE__ */ __name((cards) => {
   });
 }, "attachCards");
 const painted = /* @__PURE__ */ __name((items) => {
+  repaintStars(items, askedat.rows);
   const cards = items.map((item) => item.querySelector(SELECTORS.card));
   attachCards(cards.filter((card) => card !== null));
 }, "painted");
@@ -347,6 +350,7 @@ const panelArgs = /* @__PURE__ */ __name((id, psort) => {
 }, "panelArgs");
 const ask = /* @__PURE__ */ __name((poster, psort) => {
   const id = Number(poster.dataset.categoryid);
+  askedat.panel = asking();
   return fetchOne({
     methodname: ROWS_METHOD,
     args: panelArgs(id, psort)
@@ -372,6 +376,10 @@ const paintPanelProgress = /* @__PURE__ */ __name(async (panel) => {
   } catch (error) {
   }
 }, "paintPanelProgress");
+const paintedPanel = /* @__PURE__ */ __name((panel) => {
+  repaintStars([panel], askedat.panel);
+  return paintPanelProgress(panel);
+}, "paintedPanel");
 const listen = /* @__PURE__ */ __name(() => {
   document.addEventListener(LISTING.autoopened, paintAutoOpened);
 }, "listen");
@@ -393,7 +401,7 @@ const SHELL = {
     props: {},
     client: {
       ask,
-      painted: paintPanelProgress
+      painted: paintedPanel
     }
   }
 };

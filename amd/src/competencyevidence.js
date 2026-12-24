@@ -26,7 +26,10 @@
  *   remembered, and the first page of them is fetched.
  * - Core re-rendered (no data-dim-firstpaint): the records already drawn are put back at once (their nodes are kept
  *   here, outside the region core replaced), then the first page is fetched again, since an action can change what
- *   the platform recorded. The latest request wins; a failure keeps what is there and says so in one quiet line.
+ *   the platform recorded.
+ * - The newest choice wins: the latest request is the only one drawn. A failure says so with a retry, which repeats what
+ *   failed, and leaves the controls working; it keeps the records on the page only while they answer the criteria in
+ *   force, and "Show older records" waits for the retry, since its cursor belongs to the page last read.
  * - The list: every item (core's evidence nodes, the records, the folded lines) is put in date order and headed by
  *   month on every paint. Core's nodes are moved, never copied, so core's menus keep their handlers.
  * - The bar: the scope (all, prior learning, from the platform), the count, Filters (a competency, a plan, a course,
@@ -44,6 +47,8 @@ import Ajax from 'core/ajax';
 import Pending from 'core/pending';
 import Templates from 'core/templates';
 import {getString, getStrings} from 'core/str';
+import {hideControl, leaveRow, paintRow} from 'theme_dimensions/local/chiprow';
+import {afterPress, follow, pressOver} from 'theme_dimensions/local/press';
 
 /** The web service of the platform's records. */
 const FEED = 'theme_dimensions_get_user_evidence_feed';
@@ -120,6 +125,7 @@ const SELECTORS = {
     NOMATCH: '[data-region="dim-comp-ev-nomatch"]',
     LOADING: '[data-region="dim-comp-ev-loading"]',
     FAILED: '[data-region="dim-comp-ev-failed"]',
+    RETRY: '[data-action="dim-comp-ev-retry"]',
     MORE: '[data-action="dim-comp-ev-more"]',
     DETAIL: '[data-region="dim-comp-ev-detail"]',
     DETAILBODY: '[data-region="dim-comp-ev-detailbody"]',
@@ -146,6 +152,8 @@ const state = {
     cursor: {time: 0, id: 0},
     loading: false,
     failed: false,
+    failedreset: true,
+    drawn: '',
     ticket: 0,
     paints: 0,
     selected: '',
@@ -306,6 +314,24 @@ const foldNode = async(line) => {
 };
 
 /**
+ * The criteria in force as one text, to tell whether the kept records answer them.
+ *
+ * @returns {string}
+ */
+const criteria = () => JSON.stringify([state.filters, state.period]);
+
+/**
+ * Drop what the platform answered: its records, its folded lines, its total and where its next page starts.
+ */
+const forget = () => {
+    state.nodes.clear();
+    state.folds.clear();
+    state.total = -1;
+    state.hasmore = false;
+    state.cursor = {time: 0, id: 0};
+};
+
+/**
  * Ask for a page of the platform's records and keep it: the first page anew (reset), or the next one.
  *
  * @param {boolean} reset Whether this is the first page under the criteria in force.
@@ -316,6 +342,7 @@ const fetchPage = async(reset) => {
         return;
     }
     const ticket = ++state.ticket;
+    const asked = criteria();
     const pending = new Pending('theme_dimensions/competencyevidence:feed');
     state.loading = true;
     state.failed = false;
@@ -357,12 +384,14 @@ const fetchPage = async(reset) => {
                 : line;
             return foldNode(merged).then((node) => ({data: merged, node}));
         }));
+        // Every node of the list is put in place again below: one pressed meanwhile would lose its click.
+        await pressOver();
         if (ticket !== state.ticket) {
             return;
         }
         if (reset) {
-            state.nodes.clear();
-            state.folds.clear();
+            forget();
+            state.drawn = asked;
             state.total = answer.total;
             state.facets = answer.facets;
         }
@@ -382,10 +411,18 @@ const fetchPage = async(reset) => {
             await paint(current);
         }
     } catch (error) {
+        await pressOver();
         if (ticket === state.ticket) {
             state.loading = false;
             state.failed = true;
-            showProgress();
+            state.failedreset = reset;
+            if (state.drawn !== asked) {
+                forget();
+            }
+            const current = region();
+            if (current) {
+                paint(current);
+            }
         }
         window.console.error(error);
     } finally {
@@ -394,7 +431,8 @@ const fetchPage = async(reset) => {
 };
 
 /**
- * Show the loading line, the failure line and the button that loads older records as the state says.
+ * Show the loading line, the failure line and the button that loads older records as the state says. After a failure
+ * the retry stands in for the button.
  */
 const showProgress = () => {
     const root = region();
@@ -404,7 +442,7 @@ const showProgress = () => {
     const platformshown = state.platform && state.scope !== 'prior';
     root.querySelector(SELECTORS.LOADING).hidden = !(state.loading && platformshown);
     root.querySelector(SELECTORS.FAILED).hidden = !(state.failed && platformshown);
-    root.querySelector(SELECTORS.MORE).hidden = !(platformshown && state.hasmore && !state.loading);
+    root.querySelector(SELECTORS.MORE).hidden = !(platformshown && state.hasmore && !state.loading && !state.failed);
 };
 
 /**
@@ -471,12 +509,13 @@ const arrange = (root, ordered) => {
  * The chips of the criteria in force: each filter, the period, the search text while its field is closed.
  *
  * @param {HTMLElement} root The region.
- * @returns {Promise<Array>} [{label, remove}].
+ * @returns {Promise<Array>} [{key, label, name, remove}]: the key says what it stands for, the name what a press does.
  */
 const chipsOf = async(root) => {
     const chips = [];
     for (const filter of inForce()) {
         chips.push({
+            key: `${filter.key} ${state.filters[filter.key]}`,
             label: await getString('competency_evidencefilterchip', 'theme_dimensions',
                 {group: await getString(filter.label, 'theme_dimensions'), value: filter.name}),
             remove: () => {
@@ -487,6 +526,7 @@ const chipsOf = async(root) => {
     }
     if (hasPeriod()) {
         chips.push({
+            key: 'period',
             label: await periodLabel(),
             remove: () => {
                 state.period = {from: '', to: ''};
@@ -496,12 +536,16 @@ const chipsOf = async(root) => {
     }
     if (state.text !== '' && root.querySelector(SELECTORS.FIELD).hidden) {
         chips.push({
+            key: 'text',
             label: await getString('competency_evidencesearchchip', 'theme_dimensions', state.text),
             remove: () => {
                 clearText(root);
                 return false;
             },
         });
+    }
+    for (const chip of chips) {
+        chip.name = await getString('competency_evidenceremovefilter', 'theme_dimensions', chip.label);
     }
     return chips;
 };
@@ -540,66 +584,72 @@ const periodLabel = async() => {
 };
 
 /**
- * Draw the chips row: a button per chip, named for what it removes, then "Clear all" with two or more.
+ * Draw the chips row: a button per chip, named for what it removes, then "Clear all" with two or more. A chip still in
+ * force keeps its button.
  *
  * A chip of a filter or of the period asks for the records again; the search's chip only repaints.
  *
  * @param {HTMLElement} root The region.
  * @param {Array} chips What chipsOf() answered.
- * @returns {Promise<void>}
+ * @param {string} clearall "Clear all", in words.
  */
-const writeChips = async(root, chips) => {
-    const buttons = await Promise.all(chips.map(async(chip) => {
+const writeChips = (root, chips, clearall) => {
+    const wanted = chips.map((chip) => ({key: `${chip.key} ${chip.label}`, draw: () => {
         const button = make('button', 'dim-comp-chip', chip.label);
         button.type = 'button';
-        button.setAttribute('aria-label', await getString('competency_evidenceremovefilter', 'theme_dimensions', chip.label));
+        button.setAttribute('aria-label', chip.name);
         const cross = make('i', 'fa fa-xmark');
         cross.setAttribute('aria-hidden', 'true');
         button.append(cross);
         button.addEventListener('click', () => {
             const refetch = chip.remove();
-            focusAfterRemoval(root);
+            leaveRow(button, placesOf(root));
             if (refetch) {
                 fetchPage(true);
             }
             paint(root);
         });
         return button;
-    }));
-    if (buttons.length > 1) {
-        const all = make('button', 'dim-comp-clearall', await getString('competency_evidenceclearall', 'theme_dimensions'));
-        all.type = 'button';
-        all.addEventListener('click', () => {
-            state.filters = {competencyid: 0, planid: 0, courseid: 0};
-            state.period = {from: '', to: ''};
-            clearText(root);
-            focusAfterRemoval(root);
-            fetchPage(true);
-            paint(root);
-        });
-        buttons.push(all);
+    }}));
+    if (wanted.length > 1) {
+        wanted.push({key: 'clearall', draw: () => {
+            const all = make('button', 'dim-comp-clearall', clearall);
+            all.type = 'button';
+            all.addEventListener('click', () => {
+                state.filters = {competencyid: 0, planid: 0, courseid: 0};
+                state.period = {from: '', to: ''};
+                clearText(root);
+                leaveRow(all, placesOf(root));
+                fetchPage(true);
+                paint(root);
+            });
+            return all;
+        }});
     }
-    const row = root.querySelector(SELECTORS.CHIPS);
-    row.replaceChildren(...buttons);
-    row.hidden = buttons.length === 0;
+    paintRow(root.querySelector(SELECTORS.CHIPS), wanted);
 };
 
 /**
- * After a chip went, the focus goes to Filters, else to the search button.
+ * Where the focus goes when no chip follows the one that went, or when Filters itself goes: Filters, the search button,
+ * else the open field.
  *
  * @param {HTMLElement} root The region.
+ * @returns {HTMLElement[]}
  */
-const focusAfterRemoval = (root) => {
-    const next = [root.querySelector(SELECTORS.FILTERS), root.querySelector(SELECTORS.SEARCHOPEN)]
-        .find((element) => element && !element.hidden);
-    if (next) {
-        next.focus();
-    }
-};
+const placesOf = (root) => [SELECTORS.FILTERS, SELECTORS.SEARCHOPEN, SELECTORS.INPUT].map((place) => root.querySelector(place));
+
+/**
+ * Whether the list shows the platform's records and how many match is not known: none has been read under the criteria in
+ * force, the first read or the one after a failure being still out, or failed.
+ *
+ * @returns {boolean}
+ */
+const isUnknown = () => state.platform && state.scope !== 'prior' && state.total < 0;
 
 /**
  * How many items the count says: what the criteria match, the records not fetched yet being in the service's total;
- * while a search is typed, what is shown, since the search reads the titles on the page only.
+ * while a search is typed, what is shown, since the search reads the titles on the page only. Not asked while the total
+ * is unknown (isUnknown()): the line then says nothing.
  *
  * @param {Array} ordered What items() answered.
  * @returns {number}
@@ -613,7 +663,7 @@ const countOf = (ordered) => {
     if (state.scope === 'prior' || !state.platform) {
         return priorshown;
     }
-    return priorshown + (state.total >= 0 ? state.total : state.nodes.size);
+    return priorshown + state.total;
 };
 
 /**
@@ -632,16 +682,21 @@ const writeState = (root, shown, filtered) => {
     const prior = [...root.querySelectorAll(SELECTORS.NODE)].filter(priorPasses).length;
     const loaded = state.nodes.size;
     const platform = Math.max(state.total, loaded);
+    const failed = state.failed && state.platform && state.scope !== 'prior';
     const noprior = root.querySelector(SELECTORS.NOPRIOR);
     if (noprior) {
-        noprior.hidden = state.platform && state.scope !== 'prior' && (loaded > 0 || state.folds.size > 0);
+        noprior.hidden = failed || isUnknown()
+            || (state.platform && state.scope !== 'prior' && (loaded > 0 || state.folds.size > 0));
     }
     const nothing = prior === 0 && loaded === 0 && state.folds.size === 0 && filtered === 0 && !hasPeriod();
-    root.querySelector(SELECTORS.NOMATCH).hidden = shown > 0 || state.loading || nothing;
+    root.querySelector(SELECTORS.NOMATCH).hidden = shown > 0 || state.loading || failed || nothing;
 
+    // The cells speak of the platform whichever scope is chosen.
+    const unknown = state.platform && state.total < 0;
     const counts = {all: prior + platform, prior, platform};
     root.querySelectorAll(SELECTORS.CELL).forEach((cell) => {
-        cell.querySelector(SELECTORS.CELLCOUNT).textContent = String(counts[cell.dataset.value] || 0);
+        cell.querySelector(SELECTORS.CELLCOUNT).textContent = unknown && cell.dataset.value !== 'prior'
+            ? '–' : String(counts[cell.dataset.value] || 0);
         const chosen = cell.dataset.value === state.scope;
         cell.setAttribute('aria-checked', chosen ? 'true' : 'false');
         cell.tabIndex = chosen ? 0 : -1;
@@ -672,21 +727,25 @@ const paint = async(root) => {
     const paintid = ++state.paints;
     const pending = new Pending('theme_dimensions/competencyevidence:count');
     try {
-        const words = total === 1
-            ? await getString('competency_evidencecountone', 'theme_dimensions')
-            : await getString('competency_evidencecount', 'theme_dimensions', total);
+        let words = '';
+        if (!isUnknown()) {
+            words = total === 1
+                ? await getString('competency_evidencecountone', 'theme_dimensions')
+                : await getString('competency_evidencecount', 'theme_dimensions', total);
+        }
         const filtersname = filtered === 0
             ? await getString('competency_evidencefilters', 'theme_dimensions')
             : await getString('competency_evidencefilterscount', 'theme_dimensions', filtered);
         const periodname = hasPeriod() ? await periodLabel() : await getString('competency_evidenceperiod', 'theme_dimensions');
         const chips = await chipsOf(root);
+        const clearall = await getString('competency_evidenceclearall', 'theme_dimensions');
         if (paintid === state.paints) {
             root.querySelector(SELECTORS.TOTAL).textContent = words;
             const filters = root.querySelector(SELECTORS.FILTERS);
             filters.setAttribute('aria-label', filtersname);
             filters.setAttribute('data-dim-comp-tip', filtersname);
             root.querySelector(SELECTORS.PERIOD).setAttribute('aria-label', periodname);
-            await writeChips(root, chips);
+            writeChips(root, chips, clearall);
         }
     } catch (error) {
         window.console.error(error);
@@ -1012,7 +1071,8 @@ const buildPanel = async(root) => {
  */
 const armFilters = (root) => {
     const filters = root.querySelector(SELECTORS.FILTERS);
-    filters.hidden = !state.platform || GROUPS.every((group) => (state.facets[group.facet] || []).length === 0);
+    const none = !state.platform || GROUPS.every((group) => (state.facets[group.facet] || []).length === 0);
+    hideControl(filters, none, placesOf(root));
     if (filters.hidden && state.layer === 'panel') {
         closeLayer(root, false);
     }
@@ -1221,11 +1281,13 @@ const wireSearch = (root) => {
             setSearchOpen(root, false, true);
         }
     });
-    input.addEventListener('blur', () => {
+    follow();
+    // Left empty, it folds: under a press with its click, since the controls beside the field move with it.
+    input.addEventListener('blur', () => afterPress(() => {
         if (input.value === '' && !root.querySelector(SELECTORS.FIELD).contains(document.activeElement)) {
             setSearchOpen(root, false, false);
         }
-    });
+    }));
     eraser.addEventListener('click', () => {
         input.value = '';
         state.text = '';
@@ -1237,8 +1299,9 @@ const wireSearch = (root) => {
 
 /**
  * Arm the list and the detail on one render of the region: a plain press on a title opens the detail (a modified
- * press follows the link), the close button and Escape close it, a detail's button presses core's entry, and "Load
- * older records" asks for the next page.
+ * press follows the link), the close button and Escape close it, a detail's button presses core's entry, "Show older
+ * records" asks for the next page and the failure's button for the page that failed. That button goes with its line, so
+ * the list takes its focus.
  *
  * @param {HTMLElement} root The region.
  */
@@ -1268,6 +1331,10 @@ const wireList = (root) => {
         }
     });
     root.querySelector(SELECTORS.MORE).addEventListener('click', () => fetchPage(false));
+    root.querySelector(SELECTORS.RETRY).addEventListener('click', () => {
+        root.querySelector(SELECTORS.LIST).focus({preventScroll: true});
+        fetchPage(state.failedreset);
+    });
 };
 
 /**

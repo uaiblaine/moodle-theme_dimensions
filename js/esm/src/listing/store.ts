@@ -30,6 +30,9 @@
 import Pending from '@moodle/lms/core/pending';
 import {period} from '../daterange/calendar';
 import {markTitles} from '../areas/mark';
+import type {Entry} from '../areas/model';
+import {fitAreas, focusHeld, focusKept, paintOthers} from '../areas/posters';
+import {pagePress} from '../filterline/press';
 import type {ListingState} from './address';
 import type {AreasClient} from './mounts';
 import type {Answer} from './paint';
@@ -76,7 +79,7 @@ const MIN_SEARCH_LENGTH = 2;
 /** The listing section. */
 let root: HTMLElement;
 
-/** The areas section, on a grouped page and at the root, or null. */
+/** The areas section, at the root and on a grouped page that has an area, one with no poster included; or null. */
 let areas: HTMLElement | null = null;
 
 /** The request the page is showing. */
@@ -169,7 +172,8 @@ const keepPrice = (response: Rows, reordered: boolean): void => {
 };
 
 /**
- * Put one response onto the page, unless a newer request has gone out while its cards were rendering.
+ * Put one response onto the page, unless a newer request has gone out while its cards were rendering or while a press
+ * held it: the cards it replaces are what a press may be on, and one replaced under the pointer loses its click.
  *
  * @param {object} response The rows response.
  * @param {boolean} append Whether to append the rows rather than replace them.
@@ -184,6 +188,10 @@ const applyResponse = async(response: Rows, append: boolean, ticket: number): Pr
         return;
     }
     const items = await Listing.renderCards(response.cards || []);
+    const press = pagePress().over();
+    if (press) {
+        await press;
+    }
     if (ticket !== seq) {
         return;
     }
@@ -242,13 +250,19 @@ const paintAreas = (response: Rows): void => {
         return;
     }
     const word = response.areas || {};
+    const accordion = (response.accordion || []) as Entry[];
+    const held = focusHeld(areas);
+    paintOthers(areas, accordion, Boolean(word.filtered));
     shell.answered(response);
     document.dispatchEvent(new CustomEvent(LISTING.criteria, {detail: {
-        accordion: response.accordion || [],
+        accordion: accordion,
         areas: word,
         filtered: Boolean(word.filtered),
         total: Number(response.total),
     }}));
+    // Once the component has written the posters, synchronously.
+    fitAreas(areas);
+    focusKept(areas, held, accordion);
 };
 
 /**
@@ -823,6 +837,8 @@ export const init = (given: Shell, categoryid: number): boolean => {
         window.addEventListener('popstate', onPopState);
     }
     shell.written();
+    // Followed from the start, the posters' panel included: a press begun before an answer lands is known by then.
+    pagePress();
     Listing.mountAreas(areas, shell.areas.props, shell.areas.client);
     // The same function, so a second start never doubles the listener.
     areas?.removeEventListener(AREAS.ordered, onOrdered);

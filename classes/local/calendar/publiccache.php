@@ -117,18 +117,23 @@ final class publiccache {
     /**
      * Mint new tokens: the halves named stop being the answer for every page loaded from now on.
      *
-     * The answers kept under the old tokens are dropped too; they are unreachable already (the token is in their key),
-     * so this only gives the memory back.
+     * The answers kept under the old tokens are unreachable already (the token is in their key), so dropping them only
+     * gives the room back, and MUC drops all of them or none: a change of the courses' half alone leaves its old answers
+     * where they are, so a course edited on the site never costs the events' half a new read. They go with the events'
+     * next bump or any purge; the definition's time to live frees them sooner on Redis, never in the file store.
      *
      * @param string ...$halves The halves, {@see HALVES} when none is named.
      * @return void
      */
     public static function bump(string ...$halves): void {
         $now = \core\di::get(\core\clock::class)->time();
-        foreach ($halves ?: self::HALVES as $half) {
+        $halves = $halves ?: self::HALVES;
+        foreach ($halves as $half) {
             self::mint($half, $now);
         }
-        \cache::make('theme_dimensions', self::ANSWERS)->purge();
+        if (in_array(self::EVENTS, $halves, true)) {
+            \cache::make('theme_dimensions', self::ANSWERS)->purge();
+        }
     }
 
     /**

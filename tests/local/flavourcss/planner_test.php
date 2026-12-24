@@ -204,6 +204,26 @@ final class planner_test extends \advanced_testcase {
     }
 
     /**
+     * A run that changes nothing in the memo writes no setting, whose write drops the theme's cached configuration; the
+     * control is a run whose sheet fails.
+     *
+     * @return void
+     */
+    public function test_a_run_with_the_memo_unchanged_writes_nothing(): void {
+        global $DB;
+        $id = $this->applied_flavour(1);
+        [$planner] = $this->planner(fn(): int => builder::BUILT, fn(): int => builder::RESTORED);
+        $before = $DB->perf_get_writes();
+        $this->assertSame(["{$id}/ltr" => builder::RESTORED], $planner->run());
+        $this->assertSame($before, $DB->perf_get_writes());
+
+        [$planner] = $this->planner(fn(): int => 255);
+        $planner->run();
+        $this->assertGreaterThan($before, $DB->perf_get_writes());
+        $this->assertArrayHasKey("{$id}/ltr", $this->memo());
+    }
+
+    /**
      * The exit codes of a failed child.
      *
      * @return array

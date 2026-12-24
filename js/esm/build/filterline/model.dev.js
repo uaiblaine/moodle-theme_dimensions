@@ -22,6 +22,8 @@ const SELECTORS = {
   line: '[data-region="dim-line"]',
   total: '[data-region="dim-line-total"]',
   scope: '[data-region="dim-vitrine-group"][data-role="scope"]',
+  // What holds the scope's cells: the panel's groups have one each, after it in the document.
+  track: '[data-region="dim-vitrine-group"][data-role="scope"] [data-region="dim-pill-track"]',
   search: '[data-region="dim-line-search"]',
   field: 'input[type="search"]',
   eraser: '[data-action="dim-search-clear"]',

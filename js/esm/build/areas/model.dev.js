@@ -21,6 +21,9 @@ const SELECTORS = {
   nomatch: '[data-region="dim-areas-nomatch"]',
   nomatchsummary: '[data-region="dim-nomatch-summary"]',
   nomatchlist: '[data-region="dim-nomatch-list"]',
+  empty: '[data-region="dim-vitrine-empty"]',
+  others: '[data-region="dim-areas-others"]',
+  otherslist: '[data-region="dim-areas-otherslist"]',
   status: '[data-region="dim-panel-status"]',
   area: '[data-region="dim-area"]',
   control: '[data-region="dim-poster-control"]',
@@ -52,7 +55,8 @@ const SELECTORS = {
   chip: '[data-action="dim-chip-remove"]',
   openfield: '[data-region="dim-open-field"]',
   psortfield: '[data-region="dim-psort-field"]',
-  direct: '[data-region="dim-direct"]'
+  direct: '[data-region="dim-direct"]',
+  directtitle: "#dim-direct-title"
 };
 const CLASSES = {
   posteropen: "dim-poster--open",

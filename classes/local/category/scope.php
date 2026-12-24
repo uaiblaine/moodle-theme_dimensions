@@ -91,6 +91,12 @@ final class scope {
     public ?array $relevant = null;
 
     /**
+     * @var array The categories offered for a match of the request's criterion alone, id => true: at rest the rule of
+     *   {@see offers} offers this viewer none of them. Filled by {@see population}.
+     */
+    public array $matchonly = [];
+
+    /**
      * The category ids the population statement lists: the open ones and the clamped ones.
      *
      * @return int[]
@@ -113,7 +119,8 @@ final class scope {
      * Whether a category is worth offering this viewer as an area: always, unless the rule of {@see offers} applies.
      *
      * It prunes what is offered and withholds nothing: a category this answers false for is still open, its
-     * courses still in the population.
+     * courses still in the population. Under a criterion an area holding a match is offered too
+     * ({@see population}).
      *
      * @param int $categoryid The category id.
      * @return bool

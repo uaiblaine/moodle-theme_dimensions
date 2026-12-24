@@ -52,6 +52,7 @@ import type {KeyboardEvent, MouseEvent, ReactNode} from 'react';
 import {redirect} from '@moodle/lms/core/location';
 import Pending from '@moodle/lms/core/pending';
 import {parse} from '../daterange/calendar';
+import {pagePress, pressThrough} from '../filterline/press';
 import Caption, {CAPTION} from './Caption';
 import DayDrawer from './DayDrawer';
 import DayView from './DayView';
@@ -279,6 +280,8 @@ const PublicCalendar = (props: PublicProps) => {
     );
 
     useEffect(() => {
+        // Followed from the start: a press begun before an answer lands is known by then.
+        pagePress();
         mounting.current = new Pending('theme_dimensions/calendar:mount');
         loadStrings()
             .then((values) => {
@@ -373,6 +376,8 @@ const PublicCalendar = (props: PublicProps) => {
             const answer = halves.length
                 ? await askHalves(props.urls, halves, days[0], days[days.length - 1])
                 : emptyPublicAnswer(days);
+            // An item drawn anew under the pointer loses its click.
+            await pressThrough();
             if (seq !== ticket.current) {
                 pending.resolve();
                 return;

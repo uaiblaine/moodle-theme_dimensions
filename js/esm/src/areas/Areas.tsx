@@ -128,7 +128,7 @@ const Areas = (props: Props) => {
         opened: setOpened,
         filtered: setFiltered,
         sync: synchronously,
-    }, optionsOf(props || {})) : null));
+    }, optionsOf(props || {}), setup.drawn?.summary) : null));
 
     // The first commit: the summary handed over, the server's panel adopted, every listener on.
     useLayoutEffect(() => {

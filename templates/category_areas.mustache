@@ -48,6 +48,12 @@
     is written beside the heading, hidden while that section is, so the client
     can offer it again; the root has no such section.
 
+    A category page the relevant areas' rule left with no poster draws the
+    section hidden (isbare): the client shows it with the areas where a search
+    made in place finds something. The root's own box, "no category to show", is
+    always in the document, hidden while there is a poster, for a search cleared
+    in place that takes every poster away.
+
     Under a search or a filter the section says so (data-filtered) and carries
     the sentence a zero panel's announcement ends with (data-elsewhere). Every
     poster wears its number as a pill; a poster with no result leaves its grid
@@ -82,6 +88,7 @@
         "filtered": true,
         "elsewhere": "There are results in one other area.",
         "hasposters": true,
+        "isbare": false,
         "posters": [
             {
                 "id": 8,
@@ -253,7 +260,7 @@
         "emptylabel": "There is no category to show here yet."
     }
 }}
-<section class="dim-areas{{#isopen}} dim-areas--open{{/isopen}}" data-region="dim-areas" data-categoryid="{{categoryid}}" data-filtered="{{#filtered}}1{{/filtered}}{{^filtered}}0{{/filtered}}" data-elsewhere="{{elsewhere}}" aria-labelledby="dim-areas-title">
+<section class="dim-areas{{#isopen}} dim-areas--open{{/isopen}}" data-region="dim-areas" data-categoryid="{{categoryid}}" data-filtered="{{#filtered}}1{{/filtered}}{{^filtered}}0{{/filtered}}" data-elsewhere="{{elsewhere}}" aria-labelledby="dim-areas-title"{{#isbare}} hidden{{/isbare}}>
     <div class="dim-areas__head">
         <h2 class="dim-areas__title" id="dim-areas-title">{{heading}}</h2>
         {{^isroot}}
@@ -305,10 +312,14 @@
         </ul>
     </details>
     {{/hasposters}}
-    {{^hasposters}}
-    <div class="dim-vitrine__empty" data-region="dim-vitrine-empty">
+    {{#isroot}}
+    <div class="dim-vitrine__empty" data-region="dim-vitrine-empty"{{#hasposters}} hidden{{/hasposters}}>
         <p>{{emptylabel}}</p>
     </div>
-    {{/hasposters}}
+    {{/isroot}}
+    <div class="dim-areas__others" data-region="dim-areas-others" hidden>
+        <p class="dim-areas__otherslabel" id="dim-areas-otherslabel">{{#str}}category_areas_others, theme_dimensions{{/str}}</p>
+        <ul class="dim-areas__nomatchlist" role="list" data-region="dim-areas-otherslist" aria-labelledby="dim-areas-otherslabel"></ul>
+    </div>
     <p class="visually-hidden" role="status" aria-live="polite" data-region="dim-panel-status"></p>
 </section>

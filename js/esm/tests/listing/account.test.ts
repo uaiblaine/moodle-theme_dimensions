@@ -454,6 +454,45 @@ describe('theme_dimensions/listing/account', () => {
         expect(watched).toEqual(['51']);
     });
 
+    it('keeps a star pressed while an answer was out over the cards it draws, in the grid and in a panel', async() => {
+        // Changes that must make it fail: either surface left as the answer, computed before the press, has it.
+        const star = (id: number): string => cardOf(id).replace('</article>', '<button type="button" data-action="dim-star" '
+            + `data-courseid="${id}" aria-pressed="false" data-star-add="Add" data-star-remove="Remove"></button></article>`);
+        const pressed = (within: Element): string | null | undefined =>
+            within.querySelector('[data-action="dim-star"]')?.getAttribute('aria-pressed');
+        page({}, star(61));
+        const area = document.querySelector('[data-region="dim-area"]') as HTMLElement;
+        area.dataset.categoryid = '9';
+        area.outerHTML = `<div data-region="dim-areas">${area.outerHTML}<div data-region="dim-panel">${star(61)}</div></div>`;
+        const areas = document.querySelector('[data-region="dim-areas"]') as HTMLElement;
+        const panel = areas.querySelector('[data-region="dim-panel"]') as HTMLElement;
+        const waiting: Record<string, (value: object) => void> = {};
+        fetched.mockImplementation((request: {methodname: string}) => new Promise((resolve) => {
+            waiting[request.methodname] = resolve;
+        }));
+        mockAmdModule('core/templates', {
+            renderForPromise: jest.fn(async(name: string, context: {id: number}) => ({html: star(context.id), js: ''})),
+            appendNodeContents: jest.fn((element: Element, html: string) => element.insertAdjacentHTML('beforeend', html)),
+        });
+        start();
+        areas.dispatchEvent(new CustomEvent('dim-areas:ask',
+            {detail: {poster: areas.querySelector('[data-region="dim-area"]'), psort: ''}}));
+        (document.querySelector('[data-region="dim-tree-link"]') as HTMLElement).click();
+        const grid = document.querySelector('[data-region="dim-vitrine-grid"]') as HTMLElement;
+        (grid.querySelector('[data-action="dim-star"]') as HTMLElement).click();
+        waiting.theme_dimensions_toggle_wishlist({favourite: true});
+        await jest.advanceTimersByTimeAsync(0);
+        const old = grid.firstElementChild;
+        waiting[ROWS]({cards: [{id: 61}], page: 0, total: 1, hasmore: false});
+        await jest.advanceTimersByTimeAsync(0);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(grid.firstElementChild).not.toBe(old);
+        expect(pressed(grid)).toBe('true');
+        panel.innerHTML = star(61);
+        areas.dispatchEvent(new CustomEvent('dim-areas:painted', {detail: {panel: panel}}));
+        expect(pressed(panel)).toBe('true');
+    });
+
     it('leaves the card\'s "More information" link to the course dialogue\'s module', () => {
         page();
         start();

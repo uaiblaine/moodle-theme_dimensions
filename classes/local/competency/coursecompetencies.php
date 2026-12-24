@@ -26,6 +26,7 @@ namespace theme_dimensions\local\competency;
 
 use core_competency\course_module_competency;
 use core_competency\user_competency;
+use theme_dimensions\local\coursestaff;
 
 /**
  * The extras of the course competencies page (admin/tool/lp/coursecompetencies.php), for the first paint and the web
@@ -39,9 +40,10 @@ use core_competency\user_competency;
  * - every viewer: each linked activity's own outcome (`competency_modulecomp.ruleoutcome`), for the activities core's
  *   page lists to that viewer ({@see \core_competency\api::list_course_modules_using_competency()} keeps the ones
  *   `cm_info::uservisible` admits; so does {@see outcomes()}), one statement for the course;
- * - a viewer who may see the whole class ({@see sees_class()}: {@see MANAGE} in the course, or {@see GRADE} where the
- *   course is not in separate groups mode or the viewer holds `moodle/site:accessallgroups`): the class distribution
- *   per competency, {@see courseclass::counts()}, counts only; a grader limited to their groups gets none;
+ * - a viewer who enters the course as staff and may see the whole class ({@see sees_class()}: {@see MANAGE} in the
+ *   course, or {@see GRADE} where the course is not in separate groups mode or the viewer holds
+ *   `moodle/site:accessallgroups`): the class distribution per competency, {@see courseclass::counts()}, counts only; a
+ *   grader limited to their groups gets none;
  * - a learner, the session user when core's page treats them as gradable (`is_enrolled()` with {@see GRADABLE}, core's
  *   `$gradable`) and may read their own course competencies (`user_competency::can_read_user_in_course()`, the rule
  *   `api::list_user_competencies_in_course()` applies before core's page inserts its rows): the state of each listed
@@ -90,6 +92,9 @@ final class coursecompetencies {
     /**
      * Whether the viewer may be shown the class distribution: the figures of the whole enrolled class.
      *
+     * A course role outlives the enrolment that gave it, and core's login lets a lapsed teacher in as a guest where the
+     * guest method has no password: {@see coursestaff::enters()} refuses them before any capability is read.
+     *
      * The figures are course-wide, so they go only to a viewer who may see the whole class: whoever holds
      * {@see MANAGE} in the course, or {@see GRADE} there and either a course whose effective group mode is not
      * separate groups or `moodle/site:accessallgroups`. A grader limited to their own groups sees only those groups'
@@ -98,11 +103,14 @@ final class coursecompetencies {
      *
      * Activity-level group restrictions are not read: the figures are per competency, over the enrolled set.
      *
-     * @param \stdClass $course The course, as the database holds it (its `groupmode` is read).
+     * @param \stdClass $course The course, as the database holds it (its `visible` and `groupmode` are read).
      * @param \core\context\course $context The course's context.
      * @return bool
      */
     public static function sees_class(\stdClass $course, \core\context\course $context): bool {
+        if (!coursestaff::enters($course)) {
+            return false;
+        }
         if (has_capability(self::MANAGE, $context)) {
             return true;
         }

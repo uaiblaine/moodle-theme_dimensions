@@ -21,7 +21,7 @@
  */
 
 import {fetchOne} from '@moodle/lms/core/ajax';
-import {arm} from '../../src/listing/star';
+import {arm, asking, repaint} from '../../src/listing/star';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
 
@@ -94,7 +94,111 @@ describe('theme_dimensions/listing/star', () => {
         answer({favourite: false});
         await settle();
         expect(faces(button)).toEqual(['false', false, 'Add to favourites']);
-        expect(button.dataset.busy).toBe('0');
+        button.click();
+        expect(fetched).toHaveBeenCalledTimes(2);
+        answer({favourite: false});
+        await settle();
+    });
+
+    it('keeps a press over the cards of an answer asked for before the server stored it, and over no later one', async() => {
+        // Changes that must make it fail: the answer's own star left; the press painted over an answer newer than it; a
+        // second trip for the course while its card is another one.
+        arm();
+        let answer: (value: {favourite: boolean}) => void = () => null;
+        fetched.mockImplementation(() => new Promise((resolve) => {
+            answer = resolve;
+        }));
+        const before = asking();
+        star().click();
+        const during = asking();
+        const drawn = star();
+        repaint([document.body], before);
+        expect(faces(drawn)).toEqual(['true', true, 'Remove from favourites']);
+        drawn.click();
+        expect(fetched).toHaveBeenCalledTimes(1);
+        answer({favourite: true});
+        await settle();
+        [before, during].forEach((asked) => {
+            const late = star();
+            repaint([document.body], asked);
+            expect(faces(late)[0]).toBe('true');
+        });
+        // The next answer is the server's word: another tab may have taken it back.
+        const later = star();
+        repaint([document.body], asking());
+        expect(faces(later)[0]).toBe('false');
+    });
+
+    it('keeps nothing of a press the server refused, the card drawn meanwhile included', async() => {
+        arm();
+        mockAmdModule('core/notification', {exception: jest.fn(() => Promise.resolve())});
+        let refuse: (error: Error) => void = () => null;
+        fetched.mockImplementation(() => new Promise((resolve, reject) => {
+            refuse = reject;
+        }));
+        const asked = asking();
+        star().click();
+        const drawn = star();
+        repaint([document.body], asked);
+        expect(faces(drawn)[0]).toBe('true');
+        refuse(new Error('refused'));
+        await settle();
+        expect(faces(drawn)).toEqual(['false', false, 'Add to favourites']);
+        const next = star();
+        repaint([document.body], asked);
+        expect(faces(next)[0]).toBe('false');
+    });
+
+    it.each([
+        ['ten seconds', () => {
+            jest.advanceTimersByTime(10000);
+        }],
+        ['the browser bringing the page back', () => {
+            window.dispatchEvent(Object.assign(new Event('pageshow'), {persisted: true}));
+        }],
+    ])('takes a new press, and the server\'s next word, once a call that never settles is given up: %s', (name, giveup) => {
+        // Changes that must make it fail: the course dead until a reload; its unconfirmed star painted over every answer.
+        jest.useFakeTimers();
+        try {
+            arm();
+            fetched.mockImplementation(() => new Promise(() => null));
+            star().click();
+            const waiting = star();
+            repaint([document.body], asking());
+            expect(faces(waiting)[0]).toBe('true');
+            waiting.click();
+            expect(fetched).toHaveBeenCalledTimes(1);
+            giveup();
+            const later = star();
+            repaint([document.body], asking());
+            expect(faces(later)[0]).toBe('false');
+            later.click();
+            expect(fetched).toHaveBeenCalledTimes(2);
+            jest.advanceTimersByTime(10000);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('leaves a newer press alone when the answer of one given up comes after all', async() => {
+        jest.useFakeTimers();
+        arm();
+        const answers: Array<(value: {favourite: boolean}) => void> = [];
+        fetched.mockImplementation(() => new Promise((resolve) => {
+            answers.push(resolve);
+        }));
+        const button = star();
+        button.click();
+        jest.advanceTimersByTime(10000);
+        jest.useRealTimers();
+        button.click();
+        expect(faces(button)[0]).toBe('false');
+        answers[0]({favourite: true});
+        await settle();
+        expect(faces(button)[0]).toBe('false');
+        answers[1]({favourite: false});
+        await settle();
+        expect(faces(button)[0]).toBe('false');
     });
 
     it('puts a refused star back and shows core\'s dialogue', async() => {
@@ -108,6 +212,5 @@ describe('theme_dimensions/listing/star', () => {
         await settle();
         expect(faces(button)).toEqual(['false', false, 'Add to favourites']);
         expect(Notification.exception).toHaveBeenCalledWith(error);
-        expect(button.dataset.busy).toBe('0');
     });
 });

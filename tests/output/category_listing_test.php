@@ -1686,6 +1686,7 @@ final class category_listing_test extends \advanced_testcase {
             [
                 'id', 'name', 'url', 'description', 'hasdescription', 'style', 'imageurl', 'hasimage',
                 'hasvideo', 'videourl', 'videotype', 'badges', 'hasbadges', 'badgeslabel', 'hasmark', 'markfolder',
+                'matchonly',
             ],
             array_keys($entry),
             'A directory entry carries exactly these keys, and no count among them.'

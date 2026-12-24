@@ -1350,19 +1350,26 @@ describe('the days\' scroller', () => {
     it('waits for a long animation while it still scrolls, past the fallback\'s time', async() => {
         const page = await mount(offered(trails([trail()], '2026-12-31')));
         const scroller = scrollerOf(page);
-        await act(async() => {
-            fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
-        });
-        for (let tick = 0; tick < 9; tick++) {
+        // The clock is the test's: on a busy machine a tick of the real one came later than the wait it has to beat.
+        jest.useFakeTimers();
+        try {
             await act(async() => {
-                await new Promise((resolve) => {
-                    setTimeout(resolve, 100);
-                });
-                fireEvent.scroll(scroller);
+                fireEvent.click(page.querySelector('[data-region="dim-cal-trailrow"][data-step="m72"]') as HTMLElement);
             });
+            for (let tick = 0; tick < 9; tick++) {
+                await act(async() => {
+                    jest.advanceTimersByTime(100);
+                    fireEvent.scroll(scroller);
+                });
+            }
+            expect(popped(page)).toBeNull();
+            await act(async() => {
+                jest.advanceTimersByTime(2000);
+            });
+            expect(popped(page)).toBe('Prática');
+        } finally {
+            jest.useRealTimers();
         }
-        expect(popped(page)).toBeNull();
-        await waitFor(() => expect(popped(page)).toBe('Prática'));
     });
 
     it('writes no month while the page\'s own request is on its way', async() => {
