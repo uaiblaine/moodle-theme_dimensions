@@ -26,6 +26,11 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../order_assertions.php');
 
 /**
  * Pins the invariants of the listing store and of the shared listing it paints with by reading their source.
@@ -46,6 +51,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class amd_source_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var string[] The shared listing's sources under js/esm/src/listing, without their extension. */
     private const LISTING = ['events', 'address', 'history', 'mounts', 'paint'];
 
@@ -568,9 +575,9 @@ final class amd_source_test extends \basic_testcase {
     public function test_the_term_is_marked_in_the_rows_this_module_draws(): void {
         $apply = $this->body('paintGrid');
         $this->assertStringContainsString('items.forEach((item) => markTitles(item, state.query));', $apply);
-        $this->assertLessThan(
-            (int) strpos($apply, 'markTitles('),
-            (int) strpos($apply, 'reveal(items);'),
+        $this->assert_position_before(
+            strpos($apply, 'reveal(items);'),
+            strpos($apply, 'markTitles('),
             'The rows are marked as they are revealed, on both paths.'
         );
         $this->assertStringContainsString('markTitles(root.querySelector(SELECTORS.grid), state.query);', $this->init_body());
@@ -595,9 +602,9 @@ final class amd_source_test extends \basic_testcase {
             $reveal,
             'The token is taken before the first frame.'
         );
-        $this->assertLessThan(
-            (int) strpos($reveal, 'pending.resolve()'),
-            (int) strpos($reveal, "classList.remove('dim-vitrine__item--enter')"),
+        $this->assert_position_before(
+            strpos($reveal, "classList.remove('dim-vitrine__item--enter')"),
+            strpos($reveal, 'pending.resolve()'),
             'And given back only after the class has come off.'
         );
         $this->assertStringContainsString('window.getComputedStyle(items[0]).transitionDuration', $reveal);

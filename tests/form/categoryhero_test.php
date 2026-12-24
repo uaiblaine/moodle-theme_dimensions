@@ -28,6 +28,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\unavailable_exception;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../local/order_assertions.php');
 
 /**
  * Tests of the category appearance form: the vocabulary is the form's, and nothing outside it passes.
@@ -38,6 +43,8 @@ use theme_dimensions\local\landingfields;
  */
 #[CoversClass(categoryhero::class)]
 final class categoryhero_test extends \advanced_testcase {
+    use order_assertions;
+
     /**
      * A submission inside the vocabulary.
      *
@@ -1197,9 +1204,9 @@ final class categoryhero_test extends \advanced_testcase {
         $this->assertStringContainsString('$coursecat = categoryhero_form::editable_category($id);', $source);
         $this->assertStringNotContainsString('require_capability(', $source);
         $this->assertStringNotContainsString('core_course_category::get(', $source);
-        $this->assertLessThan(
-            strpos($source, '$PAGE->'),
+        $this->assert_position_before(
             strpos($source, 'editable_category('),
+            strpos($source, '$PAGE->'),
             'The refusal comes before the page is set up.'
         );
     }

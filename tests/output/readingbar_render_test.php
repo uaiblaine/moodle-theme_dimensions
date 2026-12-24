@@ -27,8 +27,13 @@ namespace theme_dimensions\output;
 
 use theme_dimensions\local\focusmode;
 use theme_dimensions\local\guestnav;
+use theme_dimensions\local\order_assertions;
 use theme_dimensions\local\readingbar;
 use PHPUnit\Framework\Attributes\CoversClass;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../local/order_assertions.php');
 
 /**
  * Renders the real page header - Boost Union's layout, its navbar and the theme's renderer - of an activity page and
@@ -43,6 +48,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(core_renderer::class)]
 #[CoversClass(readingbar::class)]
 final class readingbar_render_test extends \advanced_testcase {
+    use order_assertions;
+
     /** @var string The context layer's root, as the template writes it. */
     private const LAYER = 'data-region="dimensions-ctxbar"';
 
@@ -385,9 +392,9 @@ final class readingbar_render_test extends \advanced_testcase {
             '~data-region="dimensions-ctxbar-edit"><form [^>]*class="[^"]*editmode-switch-form~',
             $navbar
         );
-        $this->assertLessThan(
-            strpos($navbar, self::LAYER),
+        $this->assert_position_before(
             strpos($navbar, 'editmode-switch-form'),
+            strpos($navbar, self::LAYER),
             'The navbar\'s own switch comes first, so a lookup by its label finds it.'
         );
         preg_match_all('~id="(editingswitch[^"]+)"~', $navbar, $ids);

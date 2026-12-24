@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins the invariants of amd/src/compactnav.js by reading its source, as readingbar_source_test does for the reading
  * bar: no unit test runs the AMD modules (Jest covers js/esm alone), and what the module measures is only visible
@@ -44,6 +48,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class compactnav_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * The module's source.
      *
@@ -130,13 +136,16 @@ final class compactnav_source_test extends \basic_testcase {
 
         $decide = $this->body('decide');
         $this->assertStringContainsString('bar.frame = 0;', $decide);
+        $this->assertNotFalse(strpos($decide, 'hidden()'), 'Read not found: hidden()');
+        $this->assertNotFalse(strpos($decide, 'bar.range.matches'), 'Read not found: bar.range.matches');
+        $this->assertNotFalse(strpos($decide, 'bar.container.clientWidth'), 'Read not found: bar.container.clientWidth');
         $lastread = max(
             strpos($decide, 'hidden()'),
             strpos($decide, 'bar.range.matches'),
             strpos($decide, 'bar.container.clientWidth')
         );
         $firstwrite = min(strpos($decide, 'setCompact('), strpos($decide, 'classList.add('));
-        $this->assertGreaterThan($lastread, $firstwrite);
+        $this->assert_position_before($lastread, $firstwrite);
         $this->assertMatchesRegularExpression(
             '~if \(count === null\) \{\s*return;\s*\}~',
             $decide,

@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins the invariants of amd/src/focusmode.js by reading its source, as readingbar_source_test does.
  *
@@ -45,6 +49,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class focusmode_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * The module's source.
      *
@@ -94,9 +100,9 @@ final class focusmode_source_test extends \basic_testcase {
     public function test_a_switch_is_the_body_class_after_the_menus_close(): void {
         $paint = $this->body('paint');
         $this->assertStringContainsString("document.body.classList.toggle(FOCUSCLASS, active);", $paint);
-        $this->assertLessThan(
-            strpos($paint, 'FOCUSCLASS'),
+        $this->assert_position_before(
             strpos($paint, 'closeMenus();'),
+            strpos($paint, 'FOCUSCLASS'),
             'The menus close before the chrome goes.'
         );
         $this->assertStringContainsString('announceResize();', $paint);
@@ -128,7 +134,7 @@ final class focusmode_source_test extends \basic_testcase {
         $this->assertStringContainsString("methodname: 'theme_dimensions_set_focus_mode'", $toggle);
         $this->assertStringContainsString('paint(!active);', $toggle);
         $this->assertStringContainsString('pending.resolve();', $toggle);
-        $this->assertLessThan(strpos($toggle, 'Ajax.call'), strpos($toggle, 'paint(active);'), 'The page switches first.');
+        $this->assert_position_before(strpos($toggle, 'paint(active);'), strpos($toggle, 'Ajax.call'), 'The page switches first.');
     }
 
     /**

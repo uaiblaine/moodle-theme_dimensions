@@ -27,6 +27,10 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * Pins js/esm/src/classreport by reading its sources, as plancards_source_test does for an AMD module: the sweep's
  * only runner is PHPUnit, so the view's guards that no server test reaches are held here. The behaviour itself is the
@@ -39,6 +43,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class classreport_source_test extends \basic_testcase {
+    use order_assertions;
+
     /**
      * A source of the view.
      *
@@ -242,7 +248,7 @@ final class classreport_source_test extends \basic_testcase {
         $rows = $this->source('../datareport/Rows.tsx');
         $failure = strpos($rows, 'if (error && (!loaded || total === 0)) {');
         $this->assertNotFalse($failure);
-        $this->assertGreaterThan($failure, strpos($rows, 'if (total === 0) {'));
+        $this->assert_position_before($failure, strpos($rows, 'if (total === 0) {'));
         $this->assertStringContainsString('failed.current[key] = again;', $this->source('ClassReportView.tsx'));
     }
 

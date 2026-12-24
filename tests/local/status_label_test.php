@@ -28,6 +28,10 @@ namespace theme_dimensions\local;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use theme_dimensions\local\category\branding;
 
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/order_assertions.php');
+
 /**
  * The theme's static status labels, pinned by reading their sheets.
  *
@@ -51,6 +55,8 @@ use theme_dimensions\local\category\branding;
  */
 #[CoversNothing]
 final class status_label_test extends \basic_testcase {
+    use order_assertions;
+
     /** @var float The least contrast a 1px edge keeps against its own ground, as family_tokens_test::EDGE_FLOOR. */
     private const EDGE_FLOOR = 1.25;
 
@@ -554,7 +560,7 @@ final class status_label_test extends \basic_testcase {
             $this->own_declarations($scss, "\n    .dim-badge--done {"),
             'The seal re-points the edge, the fill and the ink together.'
         );
-        $this->assertGreaterThan(
+        $this->assert_position_before(
             strpos($scss, "\n    .dim-badge {"),
             strpos($scss, "\n    .dim-badge--done {"),
             'The seal follows the label\'s base, at the same weight.'

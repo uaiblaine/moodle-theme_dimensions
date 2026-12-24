@@ -26,6 +26,11 @@
 namespace theme_dimensions\local\category;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
+use theme_dimensions\local\order_assertions;
+
+defined('MOODLE_INTERNAL') || die();
+
+require_once(__DIR__ . '/../order_assertions.php');
 
 /**
  * Pins the listing's half of the filter line component by reading the source.
@@ -46,6 +51,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class filterline_component_source_test extends \advanced_testcase {
+    use order_assertions;
+
     /** @var string The component's specifier, resolved by core's import map to js/esm/build/filterline/FilterLine.js. */
     private const SPECIFIER = '@moodle/lms/theme_dimensions/filterline/FilterLine';
 
@@ -240,7 +247,7 @@ final class filterline_component_source_test extends \advanced_testcase {
         foreach ($listeners as $listener) {
             $at = strpos($mount, $listener);
             $this->assertNotFalse($at, $listener . ' is missing.');
-            $this->assertLessThan($named, $at, $listener . ' comes after the line is named.');
+            $this->assert_position_before($at, $named, $listener . ' comes after the line is named.');
         }
         $this->assertStringContainsString("const pending = new Pending('theme_dimensions/listing:line');", $mount);
     }
@@ -374,7 +381,7 @@ final class filterline_component_source_test extends \advanced_testcase {
         $painters = ['Listing.paintFilterBadge(root, response);', 'Listing.paintGroups(root, response);',
             'Listing.paintFavourites(root, response);'];
         foreach ($painters as $painter) {
-            $this->assertLessThan($told, (int) strpos($apply, $painter), $painter . ' comes after the line is told.');
+            $this->assert_position_before(strpos($apply, $painter), $told, $painter . ' comes after the line is told.');
         }
     }
 
