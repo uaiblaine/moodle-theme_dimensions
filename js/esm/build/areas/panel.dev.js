@@ -67,6 +67,7 @@ import {
   failed,
   fitAreas,
   fitReveal,
+  focusShown,
   isExpandable,
   isFiltered,
   isZeroed,
@@ -92,7 +93,6 @@ import { dragRail, paintRail, railState, scrollRail } from "./rail";
 import { pagePress } from "../filterline/press";
 import { AREAS, LISTING } from "../listing/events";
 import { replaceKeeping } from "../listing/history";
-import { focusTarget } from "../listing/mounts";
 const EVENTS = { ...AREAS, ...LISTING };
 const labelled = /* @__PURE__ */ __name(async (context) => {
   const keys = Object.keys(LABELS);
@@ -445,17 +445,6 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({}), dra
   const focusTitle = /* @__PURE__ */ __name(() => {
     panel.querySelector(SELECTORS.title)?.focus({ preventScroll: true });
   }, "focusTitle");
-  const focusSummary = /* @__PURE__ */ __name(() => {
-    const box = areas.querySelector(SELECTORS.nomatch);
-    const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
-    const target = box && !box.hidden ? box.querySelector(SELECTORS.nomatchsummary) : left?.querySelector(SELECTORS.control);
-    const listing = areas.closest(SELECTORS.listing);
-    const page = [
-      areas.querySelector(`${SELECTORS.otherslist} a`),
-      document.querySelector(SELECTORS.directtitle)
-    ].find((one) => one && !one.closest("[hidden]"));
-    (target ?? page ?? (listing && focusTarget(listing)))?.focus({ preventScroll: true });
-  }, "focusSummary");
   const applyExpandable = /* @__PURE__ */ __name((poster) => {
     const id = poster ? Number(poster.dataset.categoryid) : 0;
     if (poster && st.expandable.has(id)) {
@@ -627,7 +616,7 @@ const createPanel = /* @__PURE__ */ __name((nodes, ui, mode = optionsOf({}), dra
     }
     const control = poster ? poster.querySelector(SELECTORS.control) : null;
     if (focus && zeroed) {
-      focusSummary();
+      focusShown(areas);
     } else if (focus && control) {
       control.focus({ preventScroll: true });
     }

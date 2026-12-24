@@ -496,9 +496,15 @@ final class filterline_component_source_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression(
             '~const measureFirst = \(width\?: number\): void => \{.*?st\.measuredOnce = true;.*?'
                 . 'st\.widths = stepWidths\(line, st\.fold, st\.width\);\s*refold\(\);\s*\} catch \(error\) \{\s*'
-                . 'st\.widths = \[\];\s*\}\s*unveil\(\);~s',
+                . 'st\.widths = \[\];\s*\}\s*(//[^\n]*\s*)?rerender\(\);~s',
             $component
         );
+        // Shown by the draw that folds it: the step that measures it asks for that draw, which comes later on a site.
+        $this->assertMatchesRegularExpression(
+            '~if \(!line \|\| !drawn\.current \|\| !st\.measuredOnce\) \{\s*return;\s*\}\s*unveil\(\);\s*place\(~',
+            $component
+        );
+        $this->assertSame(2, substr_count($component, 'unveil();'), 'The line is shown by its fold, or as it is unmounted.');
         $this->assertMatchesRegularExpression(
             '~measured\.current = signature;\s*(//[^\n]*\s*)?if \(st\.measuredOnce\) \{\s*remeasure\(\);~',
             $component

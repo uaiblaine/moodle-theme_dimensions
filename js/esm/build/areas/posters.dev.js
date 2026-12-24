@@ -19,6 +19,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+import { focusTarget } from "../listing/mounts";
 import { CLASSES, PANEL_ID, SELECTORS } from "./model";
 const PENDING = "\u2026";
 const setHidden = /* @__PURE__ */ __name((element, hidden) => {
@@ -307,12 +308,45 @@ const paintOthers = /* @__PURE__ */ __name((areas, accordion, filtered) => {
     const item = document.createElement("li");
     const link = document.createElement("a");
     link.href = entry.ctaurl || entry.url || "";
+    link.dataset.areaid = String(entry.id);
     link.textContent = [entry.name, entry.resultlabel].filter(Boolean).join(" \xB7 ");
     item.append(link);
     return item;
   }));
   setHidden(box, others.length === 0);
 }, "paintOthers");
+const focusShown = /* @__PURE__ */ __name((areas) => {
+  const box = areas.querySelector(SELECTORS.nomatch);
+  const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+  const target = box && !box.hidden ? box.querySelector(SELECTORS.nomatchsummary) : left?.querySelector(SELECTORS.control);
+  const listing = areas.closest(SELECTORS.listing);
+  const page = [
+    areas.querySelector(`${SELECTORS.otherslist} a`),
+    document.querySelector(SELECTORS.directtitle)
+  ].find((one) => one && !one.closest("[hidden]"));
+  (target ?? page ?? (listing && focusTarget(listing)))?.focus({ preventScroll: true });
+}, "focusShown");
+const focusHeld = /* @__PURE__ */ __name((areas) => {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && areas.contains(active) ? active : null;
+}, "focusHeld");
+const focusKept = /* @__PURE__ */ __name((areas, held, accordion) => {
+  const active = document.activeElement;
+  if (!held || active && active !== held && active !== document.body) {
+    return;
+  }
+  const missed = Number(held.closest(`${SELECTORS.nomatchlist} [data-categoryid]`)?.dataset.categoryid);
+  const found = accordion.some((entry) => Number(entry.id) === missed && Number(entry.count) > 0);
+  if (held.isConnected && !held.closest("[hidden]") && !found) {
+    return;
+  }
+  const again = held.dataset.areaid ? areas.querySelector(`${SELECTORS.otherslist} a[data-areaid="${held.dataset.areaid}"]`) : null;
+  if (again) {
+    again.focus({ preventScroll: true });
+  } else {
+    focusShown(areas);
+  }
+}, "focusKept");
 const loadedAllEmpty = /* @__PURE__ */ __name((areas, root) => {
   const box = areas.querySelector(SELECTORS.allempty);
   if (!box || !isFiltered(areas)) {
@@ -333,6 +367,9 @@ export {
   failed,
   fitAreas,
   fitReveal,
+  focusHeld,
+  focusKept,
+  focusShown,
   isExpandable,
   isFiltered,
   isZeroed,

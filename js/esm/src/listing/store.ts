@@ -31,7 +31,7 @@ import Pending from '@moodle/lms/core/pending';
 import {period} from '../daterange/calendar';
 import {markTitles} from '../areas/mark';
 import type {Entry} from '../areas/model';
-import {fitAreas, paintOthers} from '../areas/posters';
+import {fitAreas, focusHeld, focusKept, paintOthers} from '../areas/posters';
 import {pagePress} from '../filterline/press';
 import type {ListingState} from './address';
 import type {AreasClient} from './mounts';
@@ -250,16 +250,19 @@ const paintAreas = (response: Rows): void => {
         return;
     }
     const word = response.areas || {};
-    paintOthers(areas, (response.accordion || []) as Entry[], Boolean(word.filtered));
+    const accordion = (response.accordion || []) as Entry[];
+    const held = focusHeld(areas);
+    paintOthers(areas, accordion, Boolean(word.filtered));
     shell.answered(response);
     document.dispatchEvent(new CustomEvent(LISTING.criteria, {detail: {
-        accordion: response.accordion || [],
+        accordion: accordion,
         areas: word,
         filtered: Boolean(word.filtered),
         total: Number(response.total),
     }}));
     // Once the component has written the posters, synchronously.
     fitAreas(areas);
+    focusKept(areas, held, accordion);
 };
 
 /**

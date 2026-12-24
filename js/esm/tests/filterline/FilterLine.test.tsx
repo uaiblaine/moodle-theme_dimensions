@@ -27,6 +27,7 @@
  */
 
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
+import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 import FilterLine, {DRAWN, EVENTS} from '../../src/filterline/FilterLine';
 import * as Measure from '../../src/filterline/measure';
@@ -38,6 +39,11 @@ import type {Card, Page} from './page';
 jest.mock('../../src/filterline/lazy', () => ({
     importPreview: () => Promise.resolve(jest.requireActual('../../src/filterline/preview')),
 }));
+
+jest.mock('react-dom', () => {
+    const actual = jest.requireActual('react-dom');
+    return Object.assign({}, actual, {flushSync: jest.fn(actual.flushSync)});
+});
 
 jest.mock('../../src/filterline/measure', () => {
     const actual = jest.requireActual('../../src/filterline/measure');
@@ -61,6 +67,7 @@ beforeEach(() => {
     (Measure.stepWidths as jest.Mock).mockReset().mockImplementation(actual.stepWidths);
     (Measure.contentWidth as jest.Mock).mockReset().mockImplementation(actual.contentWidth);
     (Measure.placeList as jest.Mock).mockReset().mockImplementation(actual.placeList);
+    (flushSync as unknown as jest.Mock).mockReset().mockImplementation(jest.requireActual('react-dom').flushSync);
     window.matchMedia = jest.fn().mockImplementation((query: string) => ({
         media: query,
         matches: false,
@@ -764,6 +771,22 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         // A later entry leaves it as it is.
         await resize(1100);
         expect(page.line.style.visibility).toBe('visible');
+    });
+
+    it('stays hidden until its fold is drawn, where the draw comes after the step that measured it', async() => {
+        // Changes that must make it fail: the line shown by the step that measures it.
+        // As on a site: core serves react-dom apart from the renderer, and that copy's flushSync() draws nothing.
+        (flushSync as unknown as jest.Mock).mockImplementation((update: () => void) => update());
+        (Measure.stepWidths as jest.Mock).mockReturnValueOnce([900, 700, 300]);
+        const page = await mount();
+        const state = (): Array<boolean | string> => [page.line.classList.contains('dim-line--s2'), page.line.style.visibility];
+        let between: Array<boolean | string> = [];
+        await act(async() => {
+            observers.forEach((callback) => callback([{contentRect: {width: 500}}]));
+            between = state();
+        });
+        expect(between).toEqual([false, 'hidden']);
+        expect(state()).toEqual([true, '']);
     });
 
     it('gives the line back its visibility when it is unmounted before its first fold', async() => {

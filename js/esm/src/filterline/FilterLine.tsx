@@ -697,8 +697,7 @@ const FilterLine = ({form}: FilterLineProps) => {
         } catch (error) {
             st.widths = [];
         }
-        unveil();
-        // The layers are placed once the line is measured, whatever the fold ({@see foldkey}).
+        // The draw this asks for folds the line, then shows it and places the layers, whatever the fold ({@see foldkey}).
         rerender();
     };
 
@@ -1307,12 +1306,15 @@ const FilterLine = ({form}: FilterLineProps) => {
 
     /* The layers follow a new fold, and so do the rows' fades. Both read layout, so they wait for the first measure
        as it does - read in the first commit, they would force the page's first full layout themselves - and the key
-       changes when it is taken, the fold or no fold it gives. */
+       changes when it is taken, the fold or no fold it gives. The line hidden for that measure is shown here, folded:
+       core serves react-dom apart from the renderer, so its flushSync() draws nothing, and a line shown by the step that
+       measured it could be painted once at full width. */
     const foldkey = (st.measuredOnce ? 'm' : '') + (st.fold ? `${st.fold.step}${st.fold.over ? 'o' : ''}` : '');
     useLayoutEffect(() => {
         if (!line || !drawn.current || !st.measuredOnce) {
             return;
         }
+        unveil();
         place(line, panel.current, twolines(), twolines());
         place(line, layer.current, twolines(), twolines());
         place(line, menu.current, twolines(), false);

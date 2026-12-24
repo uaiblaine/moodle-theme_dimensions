@@ -33,6 +33,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {focusTarget} from '../listing/mounts';
 import {CLASSES, PANEL_ID, SELECTORS} from './model';
 import type {Entry, Shell, Word} from './model';
 
@@ -610,11 +611,75 @@ export const paintOthers = (areas: HTMLElement, accordion: Entry[], filtered: bo
         const item = document.createElement('li');
         const link = document.createElement('a');
         link.href = entry.ctaurl || entry.url || '';
+        link.dataset.areaid = String(entry.id);
         link.textContent = [entry.name, entry.resultlabel].filter(Boolean).join(' \u00b7 ');
         item.append(link);
         return item;
     }));
     setHidden(box, others.length === 0);
+};
+
+/**
+ * Put the focus on something the areas show, where what held it has just gone: the summary's own control, for a closed
+ * area without a result. An area that went with the search it was there for is in no summary: the focus goes to the first
+ * area left, else to the first one listed without a poster, else to the courses sitting here, else to the search. What is
+ * hidden takes no focus.
+ *
+ * @param {Element} areas The areas section.
+ * @returns {void}
+ */
+export const focusShown = (areas: HTMLElement): void => {
+    const box = areas.querySelector<HTMLElement>(SELECTORS.nomatch);
+    const left = Array.from(areas.querySelectorAll<HTMLElement>(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+    const target = box && !box.hidden
+        ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
+        : left?.querySelector<HTMLElement>(SELECTORS.control);
+    const listing = areas.closest<HTMLElement>(SELECTORS.listing);
+    const page = [areas.querySelector<HTMLElement>(`${SELECTORS.otherslist} a`),
+        document.querySelector<HTMLElement>(SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));
+    (target ?? page ?? (listing && focusTarget(listing)))?.focus({preventScroll: true});
+};
+
+/**
+ * What holds the focus inside the areas, read before an answer is painted.
+ *
+ * @param {Element} areas The areas section.
+ * @returns {HTMLElement|null} The element, or null where the focus is elsewhere.
+ */
+export const focusHeld = (areas: HTMLElement): HTMLElement | null => {
+    const active = document.activeElement;
+    return active instanceof HTMLElement && areas.contains(active) ? active : null;
+};
+
+/**
+ * Give the focus back where the answer just painted took away what held it: an area or the summary hidden, a link of the
+ * areas listed without a poster drawn anew, an entry the summary is about to drop. The same area's new link takes it, else
+ * something shown ({@see focusShown}). A reader who has moved on meanwhile keeps the focus where it is.
+ *
+ * @param {Element} areas The areas section.
+ * @param {HTMLElement|null} held What held the focus before the answer ({@see focusHeld}).
+ * @param {Array} accordion The answer's areas.
+ * @returns {void}
+ */
+export const focusKept = (areas: HTMLElement, held: HTMLElement | null, accordion: Entry[]): void => {
+    const active = document.activeElement;
+    if (!held || (active && active !== held && active !== document.body)) {
+        return;
+    }
+    // The component redraws the summary's list after this step, without the areas the answer found something in.
+    const missed = Number(held.closest<HTMLElement>(`${SELECTORS.nomatchlist} [data-categoryid]`)?.dataset.categoryid);
+    const found = accordion.some((entry) => Number(entry.id) === missed && Number(entry.count) > 0);
+    if (held.isConnected && !held.closest('[hidden]') && !found) {
+        return;
+    }
+    const again = held.dataset.areaid
+        ? areas.querySelector<HTMLElement>(`${SELECTORS.otherslist} a[data-areaid="${held.dataset.areaid}"]`)
+        : null;
+    if (again) {
+        again.focus({preventScroll: true});
+    } else {
+        focusShown(areas);
+    }
 };
 
 /**

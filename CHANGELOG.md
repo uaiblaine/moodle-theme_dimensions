@@ -32,6 +32,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - A favourite star pressed while a list or an open area is loading keeps its new state, on the showcase and on the
     learning plans page, where the keyboard's focus stays on it too. A star the server refuses goes back, and one it never
     answers for takes a press again after ten seconds.
+  - Category page: when an answer takes away the area, the summary or the link that held the keyboard's focus, the focus goes
+    to the same area's new link or to something shown, instead of the top of the page.
+  - The filter line shows once it is folded, not one frame before: on a narrow page it could flash at full width.
   - With "only relevant areas" on, a search on a category page that offers no area lists the areas where it found a course,
     instead of an empty page, and an area shown for a search alone goes away when the search is cleared or changed.
 - **The first click after a search is no longer lost** (2026100720; tier 2; no table change). On the category showcase,

@@ -16,7 +16,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 import Pending from "@moodle/lms/core/pending";
 import { period } from "../daterange/calendar";
 import { markTitles } from "../areas/mark";
-import { fitAreas, paintOthers } from "../areas/posters";
+import { fitAreas, focusHeld, focusKept, paintOthers } from "../areas/posters";
 import { pagePress } from "../filterline/press";
 import * as Listing from "./listing";
 import { AREAS, LISTING, SELECTORS } from "./events";
@@ -113,15 +113,18 @@ const paintAreas = /* @__PURE__ */ __name((response) => {
     return;
   }
   const word = response.areas || {};
-  paintOthers(areas, response.accordion || [], Boolean(word.filtered));
+  const accordion = response.accordion || [];
+  const held = focusHeld(areas);
+  paintOthers(areas, accordion, Boolean(word.filtered));
   shell.answered(response);
   document.dispatchEvent(new CustomEvent(LISTING.criteria, { detail: {
-    accordion: response.accordion || [],
+    accordion,
     areas: word,
     filtered: Boolean(word.filtered),
     total: Number(response.total)
   } }));
   fitAreas(areas);
+  focusKept(areas, held, accordion);
 }, "paintAreas");
 const requestRows = /* @__PURE__ */ __name(async (page, append) => {
   const ticket = ++seq;

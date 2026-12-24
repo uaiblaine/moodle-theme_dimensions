@@ -52,15 +52,14 @@ import {
 } from './model';
 import type {Answer, Entry, PanelContext, Summary, Word} from './model';
 import {
-    convertPoster, driven, failed, fitAreas, fitReveal, isExpandable, isFiltered, isZeroed, itemOf, loadedAllEmpty, paintAllEmpty,
-    paintPosters, paintReveal, paintSearchAll, pending, posterOf, setAttr, setClass, setExpandable, setHidden,
+    convertPoster, driven, failed, fitAreas, fitReveal, focusShown, isExpandable, isFiltered, isZeroed, itemOf, loadedAllEmpty,
+    paintAllEmpty, paintPosters, paintReveal, paintSearchAll, pending, posterOf, setAttr, setClass, setExpandable, setHidden,
     setPosterOpen, shellOf, shownItems, toButton, unveil,
 } from './posters';
 import {dragRail, paintRail, railState, scrollRail} from './rail';
 import {pagePress} from '../filterline/press';
 import {AREAS, LISTING} from '../listing/events';
 import {replaceKeeping} from '../listing/history';
-import {focusTarget} from '../listing/mounts';
 
 /**
  * The events the component and its page exchange, spelled once in listing/events.ts: the areas section's,
@@ -773,25 +772,6 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}),
     };
 
     /**
-     * Put the focus on the summary's own control, where a closed zeroed area has just gone. An area that went with the
-     * search it was there for is in no summary: the focus goes to the first area left, else to the first one listed
-     * without a poster, else to the courses sitting here, else to the search. What is hidden takes no focus.
-     *
-     * @returns {void}
-     */
-    const focusSummary = (): void => {
-        const box = areas.querySelector<HTMLElement>(SELECTORS.nomatch);
-        const left = Array.from(areas.querySelectorAll<HTMLElement>(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
-        const target = box && !box.hidden
-            ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
-            : left?.querySelector<HTMLElement>(SELECTORS.control);
-        const listing = areas.closest<HTMLElement>(SELECTORS.listing);
-        const page = [areas.querySelector<HTMLElement>(`${SELECTORS.otherslist} a`),
-            document.querySelector<HTMLElement>(SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));
-        (target ?? page ?? (listing && focusTarget(listing)))?.focus({preventScroll: true});
-    };
-
-    /**
      * Give a poster the opening state the latest criteria gave it, once it is no longer the open one.
      *
      * @param {Element|null} poster The poster.
@@ -1053,7 +1033,7 @@ export const createPanel = (nodes: Nodes, ui: Ui, mode: Options = optionsOf({}),
         }
         const control = poster ? poster.querySelector<HTMLElement>(SELECTORS.control) : null;
         if (focus && zeroed) {
-            focusSummary();
+            focusShown(areas);
         } else if (focus && control) {
             control.focus({preventScroll: true});
         }

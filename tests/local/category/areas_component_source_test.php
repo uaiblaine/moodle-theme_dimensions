@@ -475,15 +475,21 @@ final class areas_component_source_test extends \basic_testcase {
      * The focus an area leaves behind goes to something that can take it: what is inside a hidden section cannot, and
      * the search may be folded to its icon.
      *
-     * Changes that must make it fail: the hidden ones not passed over; the field focused where only its icon shows.
+     * Changes that must make it fail: the hidden ones not passed over; the field focused where only its icon shows; an
+     * answer that takes away what held the focus leaving it nowhere, or read once the answer has painted over it.
      *
      * @return void
      */
     public function test_the_focus_left_behind_goes_to_something_shown(): void {
-        $body = (string) preg_replace('~\s+~', ' ', $this->read('js/esm/src/areas/panel.ts'));
+        $body = (string) preg_replace('~\s+~', ' ', $this->read('js/esm/src/areas/posters.ts'));
         $this->assertStringContainsString("SELECTORS.directtitle)].find((one) => one && !one.closest('[hidden]'));", $body);
         $this->assertStringContainsString('(target ?? page ?? (listing && focusTarget(listing)))?.focus(', $body);
         $this->assertStringContainsString("import {focusTarget} from '../listing/mounts';", $body);
+        $this->assertStringContainsString('focusShown(areas);', $this->read('js/esm/src/areas/panel.ts'));
+        $this->assertMatchesRegularExpression(
+            '~const held = focusHeld\(areas\);\s*paintOthers\(.*?fitAreas\(areas\);\s*focusKept\(areas, held, accordion\);~s',
+            $this->read('js/esm/src/listing/store.ts')
+        );
     }
 
     /**
