@@ -313,7 +313,7 @@ final class areas_component_source_test extends \basic_testcase {
         $this->assertStringNotContainsString('SELECTORS.area', $shells);
         $this->assertMatchesRegularExpression(
             '~document\.dispatchEvent\(new CustomEvent\(LISTING\.criteria, \{detail: \{\s*'
-                . 'accordion: response\.accordion \|\| \[\],~',
+                . 'accordion: accordion,~',
             $shells
         );
         $account = $this->uncommented($this->read('js/esm/src/listing/account.ts'));
@@ -438,10 +438,9 @@ final class areas_component_source_test extends \basic_testcase {
      * @return void
      */
     public function test_a_result_with_no_poster_is_listed(): void {
-        $this->assertStringContainsString(
-            'paintOthers(areas, (response.accordion || []) as Entry[], Boolean(word.filtered));',
-            $this->read('js/esm/src/listing/store.ts')
-        );
+        $store = $this->read('js/esm/src/listing/store.ts');
+        $this->assertStringContainsString('const accordion = (response.accordion || []) as Entry[];', $store);
+        $this->assertStringContainsString('paintOthers(areas, accordion, Boolean(word.filtered));', $store);
         $this->assertStringContainsString('!posterOf(areas, Number(entry.id))', $this->read('js/esm/src/areas/posters.ts'));
         $this->assertMatchesRegularExpression(
             '~new CustomEvent\(LISTING\.criteria.*?\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);\s*$~s',
