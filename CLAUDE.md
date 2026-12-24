@@ -239,7 +239,6 @@ lib.php                        The SCSS callbacks and Boost Union's flavour CSS 
                                the user and category settings navigation nodes; the settings' updated callbacks;
                                the profile veto (control_view_profile); the pluginfile route; Boost Union's
                                settings-overview card and recommendations list; theme_dimensions_course_badges().
-locallib.php                   Required from config.php on every request. Keep it empty-ish.
 settings.php                   Adds a tabbed page into Boost Union's settings category.
 classes/local/yesno.php        The stored values (1, 0) of the theme's yes/no select settings.
 classes/local/pagebackground.php  Boost Union's page background image, printed by the extra SCSS callback only when

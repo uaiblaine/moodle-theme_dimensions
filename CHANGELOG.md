@@ -63,6 +63,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - A course edited no longer empties the events half of the public calendar's cache.
   - Where cron runs in a new container each time, the stylesheet task no longer rewrites the fallback sheets nor clears the
     theme's cached configuration on every run.
+- **The empty `locallib.php` is gone** (no version change). It held no code and was loaded by every page. Boost Union
+  5.3 moved its own functions into classes, and its child theme template dropped the file too. A function of this theme
+  goes in a class under `classes/`.
 - **The settings transfer checks a smart menu item's address more strictly** (2026100718; tier 3: the settings transfer;
   no table change):
   - Security: the import took some addresses outside its allowlist of schemes (`http`, `https`, `mailto`, `tel`). They are
