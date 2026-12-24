@@ -53,6 +53,7 @@ final class request_param_scan_test extends \basic_testcase {
         'classes/local/hook/after_config.php' => [7, 'The parameters core\'s course scripts read themselves.'],
         'classes/local/profilecourses.php' => [1, 'Core\'s own profile parameter, on a logged-in page.'],
         'classes/local/competency/ownerredirect.php' => [3, 'Learning plan pages, which core opens to accounts only.'],
+        'classes/local/competency/ownreport.php' => [3, 'Core\'s own report parameters; a throw leaves the page to core.'],
         'classes/local/competency/classreport.php' => [1, 'A teacher\'s report page.'],
         'classes/output/class_report_view.php' => [1, 'A teacher\'s report page.'],
         'classes/external/get_public_category_rows.php' => [1, 'A web service: a list fails that call alone.'],

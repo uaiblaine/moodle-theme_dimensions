@@ -29,6 +29,7 @@ use theme_dimensions\local\calendar\ical;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\request;
 use theme_dimensions\local\competency\ownerredirect;
+use theme_dimensions\local\competency\ownreport;
 use theme_dimensions\local\guesthome;
 use theme_dimensions\local\landing\redirector;
 
@@ -64,14 +65,16 @@ use theme_dimensions\local\landing\redirector;
  *   so the feed withholds what the page withholds. That script defines NO_MOODLE_COOKIES, but
  *   lib/setup.php still dispatches after_config for it;
  * - /admin/tool/lp/plan.php and /admin/tool/lp/user_competency_in_plan.php: the plan's owner
- *   alone is forwarded to local_dimensions' plan overview ({@see ownerredirect}).
+ *   alone is forwarded to local_dimensions' plan overview ({@see ownerredirect});
+ * - /report/competency/index.php: a learner core would refuse, because the report it picks is somebody else's, is
+ *   forwarded to their own report on the same page ({@see ownreport}).
  *
- * The category, calendar and plan branches read $SCRIPT and end the request with redirect(), so they
+ * The category, calendar, plan and report branches read $SCRIPT and end the request with redirect(), so they
  * have no unit test. Their guards are Behat scenarios: "Guessing the URL of an unlisted category
  * reveals nothing about it" (theme_dimensions_unlisted.feature), the visitor forward
  * (theme_dimensions_category.feature), the calendar redirect (theme_dimensions_calendar.feature)
- * and the plan owner's (theme_dimensions_competency.feature); the calendar decision itself is
- * coreview_test's, the plan's ownerredirect_test's.
+ * and the plan owner's and the learner's report (theme_dimensions_competency.feature); the calendar decision itself
+ * is coreview_test's, the plan's ownerredirect_test's, the report's ownreport_test's.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -80,8 +83,8 @@ use theme_dimensions\local\landing\redirector;
 class after_config {
     /**
      * Point the guest home, ghost an unreachable course or category, forward /enrol/index.php to the landing page,
-     * core's calendar to the theme's and a plan's owner to the plan overview, and serve core's iCal feed with the
-     * theme's withholding.
+     * core's calendar to the theme's, a plan's owner to the plan overview and a learner to their own competency
+     * report, and serve core's iCal feed with the theme's withholding.
      *
      * @param \core\hook\after_config $hook The hook.
      */
@@ -110,6 +113,19 @@ class after_config {
                 $target = ownerredirect::for_request($script);
             } catch (\Throwable $exception) {
                 // A forwarding convenience must never take core's plan pages down.
+                return;
+            }
+            if ($target !== null) {
+                redirect($target);
+            }
+            return;
+        }
+        if ($script === ownreport::SCRIPT) {
+            // Decide inside the try and redirect outside it, as in the branches below.
+            try {
+                $target = ownreport::for_request();
+            } catch (\Throwable $exception) {
+                // A forwarding convenience must never take core's report down.
                 return;
             }
             if ($target !== null) {

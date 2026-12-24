@@ -2657,6 +2657,23 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   `editplan.php` returns to `plan.php` without it, so the owner lands on the overview after editing (intended). The
   Behat page type "theme_dimensions > learning plan" is core's page WITH `noredirect=1`; "learning plan address" is the
   bare address the redirect scenario opens. Gates `ownerredirect_*`.
+- **A learner core's breakdown report would refuse is sent to their own (`local\competency\ownreport`, from
+  `after_config`).** `report/competency/index.php` without `user`, or with one the course does not rate, picks the
+  course's first learner, whom another learner may not read. `target()` redirects to the same script with `user=` the
+  viewer's own id (`id` kept, `mod` when positive), no setting: a GET, an account other than the guest (stopped before
+  any read), a real course, a request that does not already name the viewer (stopped before any read too; the later
+  checks would leave it to core as well, so that line saves reads and is not alone in preventing a loop), competencies
+  enabled, an activity of that course when `mod` names one. Core's page stays for a holder of `usercompetencyview` in
+  the course (the class report's readers) and for a learner named whom core lets the viewer read AND its list of
+  learners holds (core swaps any other for the first learner); a missing account and an unreadable one get the same
+  redirect. Never redirect where the report would refuse: core's two checks in
+  `api::list_user_competencies_in_course()`, its two in `api::list_course_module_competencies_in_course_module()` when
+  `mod` names an activity (`uservisible`, the view capability in the module) and its list of learners (`is_enrolled()`
+  with `coursecompetencygradable`, in the activity's context when one is named, suspended enrolments included) are
+  asked for the viewer, and a change to any of them in core is mirrored there; `require_login()` answers both addresses
+  alike and is not mirrored. Not solved: an active visible group without the viewer or the learner named, and a
+  switched role, still end on core's error.
+  Tests `ownreport_test` (the viewer is never the first learner) and one Behat scenario; gates `ownreport_*`.
 - **The evidence page (phase 3) has the same three layers.** `templates/tool_lp/user_evidence_list_page` renders from
   core's context alone (`tool_lp/user_evidence_actions` replaces `[data-region="user-evidence-list"]` with
   `templates.replaceNode()`, which runs the js block again: the re-arm point); every node is
