@@ -443,7 +443,8 @@ final class areas_component_source_test extends \basic_testcase {
         $this->assertStringContainsString('paintOthers(areas, accordion, Boolean(word.filtered));', $store);
         $this->assertStringContainsString('!posterOf(areas, Number(entry.id))', $this->read('js/esm/src/areas/posters.ts'));
         $this->assertMatchesRegularExpression(
-            '~new CustomEvent\(LISTING\.criteria.*?\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);\s*$~s',
+            '~new CustomEvent\(LISTING\.criteria.*?\}\)\);\s*//[^\n]*\s*fitAreas\(areas\);'
+                . '\s*focusKept\(areas, held, accordion\);\s*$~s',
             $this->body('paintAreas', 'listing/store'),
             'The section shows with the list, once the posters are written.'
         );
