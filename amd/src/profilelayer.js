@@ -64,6 +64,8 @@ const SELECTORS = {
     ITEM: '[role="menuitemradio"], [role="menuitem"]',
     MODES: '[role="radiogroup"][data-region="colourmode-menu"]',
     MODE: '[data-action="set-colourmode"]',
+    SCHEME: '[data-region="dimensions-layer-scheme"]',
+    SAMEPAGE: 'a.dimensions-layer-row[href^="#"]:not([href="#"])',
     PHONE: '[data-dimensions-phone]',
 };
 
@@ -372,8 +374,37 @@ const rove = (option) => {
 };
 
 /**
+ * Whether a colour scheme of a plugin paints the page over core's colour mode.
+ *
+ * The mark is the attribute local_accessibility writes on the html element; it leaves it out for its Dark, which is
+ * core's own mode.
+ *
+ * @returns {boolean}
+ */
+const hasScheme = () => document.documentElement.hasAttribute('data-a11y-colour');
+
+/**
+ * Say that a scheme is in force where core's modes stand, and choose none: a mode pressed under a scheme would be
+ * stored and change nothing.
+ *
+ * @param {HTMLElement} modes The colour mode control.
+ */
+const yieldToScheme = (modes) => {
+    modes.querySelectorAll(SELECTORS.MODE).forEach((option) => {
+        option.disabled = true;
+        option.classList.remove('active');
+        option.setAttribute('aria-checked', 'false');
+    });
+    const note = state.layer.querySelector(SELECTORS.SCHEME);
+    if (note) {
+        note.hidden = false;
+        modes.setAttribute('aria-describedby', note.id);
+    }
+};
+
+/**
  * Answer a press inside the layer: a close button, a back button, a row that opens a sub-view, a colour mode option,
- * or a phone entry, whose action belongs to a surface the layer would otherwise lie over.
+ * a phone entry, whose action belongs to a surface the layer would otherwise lie over, or a link into this page.
  *
  * A Look option is left to theme_dimensions/flavourchoice and a link to the browser.
  *
@@ -403,6 +434,12 @@ const onClick = (event) => {
     }
     if (event.target.closest(SELECTORS.PHONE)) {
         close();
+        return;
+    }
+    if (event.target.closest(SELECTORS.SAMEPAGE)) {
+        // The address is a fragment: another script answers it by opening something over this page, as an
+        // accessibility panel does. The layer leaves first and the focus is that surface's to take.
+        close(false);
     }
 };
 
@@ -507,6 +544,9 @@ export const init = () => {
             const chosen = modes.querySelector(`${SELECTORS.MODE}[aria-checked="true"]`);
             if (chosen) {
                 rove(chosen);
+            }
+            if (hasScheme()) {
+                yieldToScheme(modes);
             }
             document.body.classList.add(CLASSES.MODES);
         } catch (error) {

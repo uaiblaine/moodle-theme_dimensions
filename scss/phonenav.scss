@@ -30,6 +30,10 @@
    controls, the direct children of #usernavigation: the context layer draws the focus form and the edit switch again,
    and those stay.
 
+   The search, the notifications and the brand leave only when the user button would not fit, which text made larger
+   brings about: the module measures it and marks the nav the same way. The brand has no entry, its address being the
+   drawer's.
+
    From md up the navbar has room for every control and the entries go.
 
    Every top-level selector is the navbar's own class (tests/local/phonenav_source_test.php). */
@@ -40,6 +44,8 @@ $dimensions-phonenav-controls: (
     "mail": "#local-mail-navbar",
     "focus": ".dimensions-focus-entry",
     "edit": ".editmode-switch-form",
+    "search": "#searchinput-navbar",
+    "notifications": "#nav-notification-popover-container",
 );
 
 .navbar.fixed-top {
@@ -52,6 +58,14 @@ $dimensions-phonenav-controls: (
                 visibility: hidden;
                 transition: none;
             }
+        }
+
+        &.dimensions-phonenav-brand .navbar-brand {
+            position: absolute;
+            top: 0;
+            left: 0;
+            visibility: hidden;
+            transition: none;
         }
     }
 

@@ -5,6 +5,15 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Larger text on a phone, and the theme under a colour scheme** (2026100723; tier 2; no table change):
+  - On a phone, with the text at 150 % or more (or at any size on a 320 px screen), the user button left the screen, and
+    with it the only way to the profile layer. The search, then the notifications, then the site's name now leave the
+    navbar until the button fits, and the first two become entries of the profile layer. They come back when there is room.
+  - Profile layer: a link into the same page, as an accessibility plugin adds to the user menu, closes the layer, which
+    used to stay open and keep the keyboard's focus behind what the link opened.
+  - Profile layer: while an accessibility plugin's colour scheme is on, Light, Dark and System are off and a line says why;
+    "Light" was shown as chosen on a black page.
+  - Category page: under a light colour scheme the links above the title were dark blue on the dark header.
 - **Competency pages: the focus after a plan's action, and the activity filter on a phone** (2026100722; no table
   change):
   - Learning plans page: after an action from a plan's menu (complete, reopen, request or stop a review, approve, unlink,

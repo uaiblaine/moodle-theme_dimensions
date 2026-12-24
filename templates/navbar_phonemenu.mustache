@@ -26,13 +26,14 @@
     Each entry is the markup core's user_action_menu_item_link writes, so core's user menu module and Bootstrap's
     dropdown keyboard handling treat it as theirs. An entry that stands for an action (focus mode, edit mode) is a link
     to the page itself; the module runs the hidden control's own action instead. A counted entry carries an empty badge,
-    which the module fills from the hidden control's own count each time the menu opens.
+    which the module fills from the hidden control's own count each time the menu opens. A spare entry starts hidden: its
+    control stays in the navbar, and the module shows the entry only when the navbar has no room for the user button.
 
     Context variables required for this template (described without braces, because a Mustache
     comment closes at the first pair of closing braces it meets):
 
     * entries - The entries, each: key (messages, mail, focus or edit), url, isaction, icon (Font Awesome classes),
-      label (plain), counted (whether it shows an unread count)
+      label (plain), counted (whether it shows an unread count), spare (whether it is shown only for want of room)
 
     Example context (json):
     {
@@ -43,7 +44,8 @@
                 "isaction": false,
                 "icon": "fa-regular fa-comment",
                 "label": "Messages",
-                "counted": true
+                "counted": true,
+                "spare": false
             },
             {
                 "key": "focus",
@@ -51,7 +53,17 @@
                 "isaction": true,
                 "icon": "fa-solid fa-book-open-reader",
                 "label": "Focus mode",
-                "counted": false
+                "counted": false,
+                "spare": false
+            },
+            {
+                "key": "search",
+                "url": "https://example.com/search/index.php",
+                "isaction": false,
+                "icon": "fa-solid fa-magnifying-glass",
+                "label": "Search",
+                "counted": false,
+                "spare": true
             }
         ]
     }
@@ -59,7 +71,7 @@
 <template data-region="dimensions-phonemenu">
     {{#entries}}
     <a href="{{url}}" class="dropdown-item dimensions-phonemenu-item" role="menuitem" tabindex="-1"
-        data-dimensions-phone="{{key}}"{{#isaction}} data-action="dimensions-phonemenu-action"{{/isaction}}>
+        data-dimensions-phone="{{key}}"{{#isaction}} data-action="dimensions-phonemenu-action"{{/isaction}}{{#spare}} data-dimensions-spare hidden{{/spare}}>
         <i class="icon {{icon}} fa-fw" aria-hidden="true"></i>
         <span class="dimensions-phonemenu-label">{{label}}</span>
         {{#counted}}

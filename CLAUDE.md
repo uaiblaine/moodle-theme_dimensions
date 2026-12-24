@@ -871,6 +871,11 @@ rests on:
   the context bar's visibility transition keeps the control on screen for a slide's length (in a hidden pane, for
   good). The entries are decided from the PARENT's plugin output (`phonenav::entries()`), before the theme splices
   its focus button in.
+- **The user button is the last thing to leave the navbar.** Larger text (the browser's, or a plugin's) grows every
+  control: `phonemenu.js`'s `fit()` measures the button against the nav's box and, below md, takes out the search, the
+  notifications and the brand in that order until it fits, showing the first two as `phonenav::spares()` entries. It runs
+  on `resize` and on a `ResizeObserver` of the button and `#usernavigation` (the root's font size has no event), and never
+  while a spare control holds the focus: a phone's keyboard resizes the page under an open search.
 - **The context bar holds still only for a keyboard focus (`:focus-visible`).** Closing the course index from the
   layer leaves the focus on the layer's control: Boost's drawers module gives it back to the last-used toggle. A hold
   on any focus kept the bar stuck until a press elsewhere (gate `js_readingbar_pointer_focus`).
@@ -994,6 +999,11 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
   `scss/post.scss` hides the navbar's own colour mode menu and the divider after it at every width (gates
   `colourmode_layer_twin`, `js_profilelayer_twin_class_guarded`). It is the twin rule's only clause, keyed on the class
   the module writes and never on the layer's markup, so a page the module never ran on keeps the navbar's menu.
+- **A plugin's colour scheme outranks the mode.** `local_accessibility` (optional, never declared) marks the page with
+  `data-a11y-colour` and paints links through `--a11y-link`. Under that attribute `yieldToScheme()` disables the three
+  modes and shows the line that says why; a surface that keeps its own ground (the hero's crumbs) gives `--a11y-link` its
+  own ink, never an `!important`. A row whose address is a fragment closes the layer with `close(false)`: the surface it
+  opens takes the focus.
 - **Look is `flavourchoice.js`'s**, delegated from the document on `data-dimensions-flavour`; the layer's click
   handler must never `preventDefault()` a Look option. The checked option (`aria-checked="true"`) does nothing, as
   the user menu's `aria-current` one (gate `js_flavourchoice_checked_current`).

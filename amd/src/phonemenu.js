@@ -29,6 +29,10 @@
  * core's switch. A counted entry repeats the hidden control's unread count, read again each time the menu or the layer
  * opens, since core and local_mail update their own badges as messages arrive.
  *
+ * Text made larger, by the browser or by a plugin, grows every control and pushes the user button out of the screen,
+ * and with it the only way to the person's own menu. fit() measures it: while the button does not fit, the search, the
+ * notifications and the brand leave the navbar in that order, the first two for the entries the server marked spare.
+ *
  * @module     theme_dimensions/phonemenu
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -50,7 +54,18 @@ const SELECTORS = {
     LAYER: '[data-region="dimensions-profile"]',
     LAYERGROUP: '[data-region="dimensions-layer-phone"]',
     LAYERLIST: '[data-region="dimensions-layer-phone-list"]',
+    SPARECONTROLS: '#searchinput-navbar, #nav-notification-popover-container',
+    NAVIGATION: '#usernavigation',
 };
+
+/** What marks the nav for the stylesheet: this and the control's key. */
+const MARK = 'dimensions-phonenav-';
+
+/** What leaves the navbar for want of room, in this order; the brand has no entry, its address is the drawer's. */
+const SPARE = ['search', 'notifications', 'brand'];
+
+/** Below Bootstrap's md, where scss/phonenav.scss hides what the nav is marked with. */
+const PHONE = '(max-width: 767.98px)';
 
 /** The class amd/src/profilelayer.js writes on the layer once armed, and the events it dispatches on it. */
 const LAYER = {
@@ -65,12 +80,15 @@ const CONTROLS = {
     mail: '#usernavigation > #local-mail-navbar a',
     focus: '#usernavigation > .dimensions-focus-entry [data-action="dimensions-focus-enter"]',
     edit: '#usernavigation > .editmode-switch-form input[type="checkbox"]',
+    search: '#usernavigation > #searchinput-navbar button',
+    notifications: '#usernavigation > #nav-notification-popover-container .popover-region-toggle',
 };
 
 /** Where each counted control keeps its unread count. */
 const COUNTS = {
     messages: '#usernavigation > [data-region="popover-region-messages"] [data-region="count-container"]',
     mail: '#usernavigation > #local-mail-navbar .local-mail-navbar-count',
+    notifications: '#usernavigation > #nav-notification-popover-container [data-region="count-container"]',
 };
 
 /**
@@ -168,6 +186,21 @@ const intoMenu = (main, fragment) => {
 };
 
 /**
+ * Show the entries' group, in the layer or in the user menu, while it has one to show: with spare entries alone it is
+ * empty most of the time.
+ */
+const paintGroup = () => {
+    const shown = Array.from(document.querySelectorAll(SELECTORS.ENTRY)).some((entry) => !entry.hidden);
+    document.querySelectorAll(SELECTORS.MENUDIVIDER).forEach((divider) => {
+        divider.hidden = !shown;
+    });
+    const group = document.querySelector(SELECTORS.LAYERGROUP);
+    if (group) {
+        group.hidden = !shown || !group.querySelector(SELECTORS.ENTRY);
+    }
+};
+
+/**
  * Make the entries the first group of the armed profile layer: rows of the layer's list, out of the user menu.
  *
  * Each entry keeps its listeners, its data and its count; it loses the menu's item class, role and roving tab stop,
@@ -193,8 +226,53 @@ const intoLayer = (layer, entries) => {
         list.append(row);
     });
     document.querySelectorAll(SELECTORS.MENUDIVIDER).forEach((divider) => divider.remove());
-    group.hidden = false;
+    paintGroup();
     return true;
+};
+
+/**
+ * Whether the user button is out of the nav's box, on either side: the navbar never wraps, so it is what falls off.
+ *
+ * @param {HTMLElement} nav The navbar.
+ * @param {HTMLElement} toggle The user button.
+ * @returns {boolean}
+ */
+const overflows = (nav, toggle) => {
+    const room = nav.getBoundingClientRect();
+    const button = toggle.getBoundingClientRect();
+    return button.right > room.right + 1 || button.left < room.left - 1;
+};
+
+/**
+ * Take out of the navbar as many of the spare controls as the user button needs to fit, and put back the others.
+ *
+ * Nothing moves while one of them holds the focus: an open search would lose the text being typed when the keyboard
+ * of a phone resizes the page.
+ *
+ * @param {HTMLElement} nav The navbar.
+ * @param {HTMLElement} toggle The user button.
+ * @param {Map<string, HTMLElement>} spares The spare entries, by key.
+ */
+const fit = (nav, toggle, spares) => {
+    if (document.activeElement?.closest(SELECTORS.SPARECONTROLS)) {
+        return;
+    }
+    const leaves = (key, out) => {
+        nav.classList.toggle(MARK + key, out);
+        if (spares.has(key)) {
+            spares.get(key).hidden = !out;
+        }
+    };
+    SPARE.forEach((key) => leaves(key, false));
+    if (window.matchMedia(PHONE).matches) {
+        // A control without an entry stays: only the brand has another way to its address.
+        SPARE.filter((key) => key === 'brand' || spares.has(key)).forEach((key) => {
+            if (overflows(nav, toggle)) {
+                leaves(key, true);
+            }
+        });
+    }
+    paintGroup();
 };
 
 /**
@@ -228,11 +306,24 @@ export const init = () => {
     }
     // Only now that each entry is in the menu or the layer may the stylesheet hide the control it stands for.
     const nav = menu.closest('.navbar');
+    const spares = new Map();
     entries.forEach((entry) => {
-        nav.classList.add('dimensions-phonenav-' + entry.dataset.dimensionsPhone);
+        if ('dimensionsSpare' in entry.dataset) {
+            spares.set(entry.dataset.dimensionsPhone, entry);
+        } else {
+            nav.classList.add(MARK + entry.dataset.dimensionsPhone);
+        }
     });
 
     const toggle = document.querySelector(SELECTORS.TOGGLE);
+    if (toggle) {
+        const refit = () => fit(nav, toggle, spares);
+        window.addEventListener('resize', refit);
+        // The root's font size has no event of its own: the button and its row change size with it.
+        const watch = new ResizeObserver(refit);
+        [toggle, nav.querySelector(SELECTORS.NAVIGATION)].filter(Boolean).forEach((element) => watch.observe(element));
+        refit();
+    }
     const dropdown = toggle ? toggle.closest('.dropdown') : null;
     if (dropdown) {
         dropdown.addEventListener('show.bs.dropdown', () => {

@@ -43,6 +43,10 @@ namespace theme_dimensions\local;
  * and the stylesheet hides a control only once the user menu holds its entry (scss/phonenav.scss): with the script
  * off, or a user menu that is not there (a visitor's), the navbar stays as it was. Nothing here renders.
  *
+ * The notifications and the search stay in the navbar while there is room. Text made larger, by the browser or by a
+ * plugin, grows every control and pushes the user button out of the screen, and with it the only way to the person's
+ * own menu: {@see spares()} gives those two an entry as well, which the module uses only then.
+ *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -62,6 +66,15 @@ final class phonenav {
 
     /** @var string The entry that flips the edit mode switch. */
     public const EDIT = 'edit';
+
+    /** @var string The entry that opens the site's search, used only when the navbar has no room for its control. */
+    public const SEARCH = 'search';
+
+    /** @var string The entry that opens the notifications, used only when the navbar has no room for its control. */
+    public const NOTIFICATIONS = 'notifications';
+
+    /** @var string The mark of message_popup's notifications region in the navbar's plugin output. */
+    public const NOTIFICATIONS_MARK = 'id="nav-notification-popover-container"';
 
     /** @var string The mark of message_popup's messaging region in the navbar's plugin output. */
     public const MESSAGES_MARK = 'data-region="popover-region-messages"';
@@ -121,6 +134,40 @@ final class phonenav {
     }
 
     /**
+     * The entries of the controls that leave the navbar only when it has no room for the user button, in the order
+     * they leave (amd/src/phonemenu.js measures it).
+     *
+     * @param string $pluginoutput The navbar's plugin output as the subsystems and plugins rendered it.
+     * @return array Entries of the shape of {@see entries()}, each with spare set.
+     */
+    public static function spares(string $pluginoutput): array {
+        global $CFG;
+
+        $spares = [];
+        // What core asks before it draws the search in the navbar, in the search_box() of its renderer.
+        if (!empty($CFG->enableglobalsearch) && has_capability('moodle/search:query', \core\context\system::instance())) {
+            $spares[] = self::entry(
+                self::SEARCH,
+                new \moodle_url('/search/index.php'),
+                'fa-solid fa-magnifying-glass',
+                get_string('search'),
+                false
+            );
+        }
+        if (str_contains($pluginoutput, self::NOTIFICATIONS_MARK)) {
+            $spares[] = self::entry(
+                self::NOTIFICATIONS,
+                new \moodle_url('/message/output/popup/notifications.php'),
+                'fa-regular fa-bell',
+                get_string('notifications', 'message'),
+                true
+            );
+        }
+
+        return array_map(static fn(array $entry): array => ['spare' => true] + $entry, $spares);
+    }
+
+    /**
      * One entry, as the template reads it.
      *
      * An action that is not a page (focus mode and edit mode post a form) has no address of its own: the link is
@@ -141,6 +188,7 @@ final class phonenav {
             'icon' => $icon,
             'label' => $label,
             'counted' => $counted,
+            'spare' => false,
         ];
     }
 }

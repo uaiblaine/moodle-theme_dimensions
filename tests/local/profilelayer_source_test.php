@@ -294,6 +294,47 @@ final class profilelayer_source_test extends \basic_testcase {
     }
 
     /**
+     * A row whose address is a fragment closes the layer without taking the focus back: what answers it opens over
+     * this page, and a layer left open would hold the keyboard's focus behind it. A bare "#" is no address.
+     *
+     * @return void
+     */
+    public function test_a_link_into_this_page_closes_the_layer_and_leaves_the_focus(): void {
+        $this->assertSame('a.dimensions-layer-row[href^="#"]:not([href="#"])', $this->selector('SAMEPAGE'));
+        $click = $this->body('onClick');
+        $this->assertMatchesRegularExpression(
+            '~if \(event\.target\.closest\(SELECTORS\.SAMEPAGE\)\) \{\s*(?://[^\n]*\s*)*close\(false\);\s*\}~',
+            $click
+        );
+        $this->assertStringNotContainsString(
+            'event.preventDefault();',
+            substr($click, (int) strpos($click, 'SELECTORS.SAMEPAGE')),
+            'The press goes on to the script that answers the address.'
+        );
+    }
+
+    /**
+     * Under a plugin's colour scheme no mode is chosen or can be pressed, and the layer says why; the scheme is known
+     * by the attribute it writes on the page, never by asking for the plugin.
+     *
+     * @return void
+     */
+    public function test_the_modes_give_way_to_a_colour_scheme(): void {
+        $this->assertStringContainsString(
+            "const hasScheme = () => document.documentElement.hasAttribute('data-a11y-colour');",
+            $this->source()
+        );
+        $this->assertMatchesRegularExpression('~if \(hasScheme\(\)\) \{\s*yieldToScheme\(modes\);\s*\}~', $this->body('init'));
+        $yield = $this->body('yieldToScheme');
+        $this->assertStringContainsString('option.disabled = true;', $yield);
+        $this->assertStringContainsString("option.setAttribute('aria-checked', 'false');", $yield);
+        $this->assertStringContainsString('note.hidden = false;', $yield);
+        $this->assertStringContainsString("modes.setAttribute('aria-describedby', note.id);", $yield);
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/profile_layer.mustache');
+        $this->assertStringContainsString('data-region="dimensions-layer-scheme" hidden>', $template);
+    }
+
+    /**
      * The opening motion is covered by a Pending token, resolved when the animation ends, at once when there is none,
      * and after a bound in any case.
      *
@@ -410,7 +451,11 @@ final class profilelayer_source_test extends \basic_testcase {
             'layer.addEventListener(LAYER.ARMEDEVENT, () => intoLayer(layer, entries), {once: true});',
             $init
         );
-        $this->assertStringContainsString('group.hidden = false;', $this->body('intoLayer', 'phonemenu'));
+        $this->assertStringContainsString('paintGroup();', $this->body('intoLayer', 'phonemenu'));
+        $this->assertStringContainsString(
+            'group.hidden = !shown || !group.querySelector(SELECTORS.ENTRY);',
+            $this->body('paintGroup', 'phonemenu')
+        );
         $this->assertStringContainsString(
             'layer.dispatchEvent(new CustomEvent(EVENTS.ARMED, {bubbles: true}));',
             $this->body('init')
