@@ -771,20 +771,20 @@ class behat_theme_dimensions extends behat_base {
     }
 
     /**
-     * Assert that the raw response body of the current page contains a text.
+     * Assert that the export of the theme settings, as the raw response body of the current page, contains a text.
      *
      * A download is not a page: the browser kit driver has no DOM text to search, so the core "I should see" step
      * does not find the text of a JSON or zip response. This reads the response as it was sent.
      *
-     * @Then /^the response should contain "(?P<text>(?:[^"]|\\")*)"$/
+     * @Then /^the export of the theme settings should contain "(?P<text>(?:[^"]|\\")*)"$/
      * @param string $text The text, as written in the body.
      * @return void
      */
-    public function the_response_should_contain(string $text): void {
+    public function the_export_of_the_theme_settings_should_contain(string $text): void {
         $body = (string) $this->getSession()->getPage()->getContent();
         if (strpos($body, $this->escape($text)) === false) {
             throw new \Behat\Mink\Exception\ExpectationException(
-                "The response does not contain \"{$text}\".",
+                "The export does not contain \"{$text}\".",
                 $this->getSession()
             );
         }
