@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Competency pages: the focus after a plan's action, and the activity filter on a phone** (2026100722; no table
+  change):
+  - Learning plans page: after an action from a plan's menu (complete, reopen, request or stop a review, approve, unlink,
+    delete), the keyboard focus was lost to the top of the page. It now returns to that plan's menu, or, when the plan left
+    the list shown, to the menu of the plan that took its place.
+  - Competency breakdown report: on a phone the activity filter ran past its box and lost its end border. Its placeholder
+    is now "Filter by activity"; a screen reader still hears Moodle's full sentence as the field's name.
 - **A press while an answer lands, Enter in the search, and an error on every change of scope** (2026100721; tier 2; no table
   change):
   - On the category showcase, the learning plans page and the evidence of prior learning page, an answer that arrived between

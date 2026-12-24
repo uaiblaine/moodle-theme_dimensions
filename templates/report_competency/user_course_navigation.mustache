@@ -34,7 +34,11 @@
     Changed: the panel is the theme's (dim-comp-nav); the group selector sits in a div rather than a
     paragraph, because core's single_select markup is a form, which a paragraph cannot hold.
     The JavaScript is core's statement for statement, with the constructor's parameter capitalised
-    (Nav) and long lines wrapped, for the template lint a plugin's templates go through and core's do not.
+    (Nav) and long lines wrapped, for the template lint a plugin's templates go through and core's do not,
+    and with one argument changed: the activity filter's placeholder is the theme's short one
+    (competency_navactivity). Core's autocomplete gives its input an inline min-width of the placeholder's
+    length in ch, which no stylesheet undoes, and core's own sentence is wider than a phone. The field's
+    label keeps core's sentence.
 
     Context variables required for this template:
     * groupselector - HTML
@@ -102,7 +106,8 @@ require(['core/form-autocomplete', 'report_competency/user_course_navigation'], 
     autocomplete.enhance('#user-nav-{{uniqid}}', false, false, {{# quote }}{{# str }}jumptouser, tool_lp{{/ str }}{{/ quote }});
 {{/hasusers}}
 {{#hasmodules}}
-    autocomplete.enhance('#module-nav-{{uniqid}}', false, false, {{# quote }}{{# str }}filterbyactivity, tool_lp{{/ str }}{{/ quote }});
+    autocomplete.enhance('#module-nav-{{uniqid}}', false, false,
+        {{# quote }}{{# str }}competency_navactivity, theme_dimensions{{/ str }}{{/ quote }});
 {{/hasmodules}}
 });
 {{/js}}

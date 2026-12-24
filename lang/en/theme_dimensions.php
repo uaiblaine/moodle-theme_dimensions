@@ -1034,6 +1034,7 @@ $string['competency_evidencescope_prior'] = 'Prior learning';
 $string['competency_evidencesearch'] = 'Search records';
 $string['competency_evidencesearchchip'] = 'Search: {$a}';
 $string['competency_evidenceshow'] = 'Show results';
+$string['competency_navactivity'] = 'Filter by activity';
 $string['competency_notproficient'] = 'Not proficient';
 $string['competency_planactions'] = 'Actions for {$a}';
 $string['competency_planclearall'] = 'Clear all';

@@ -168,6 +168,8 @@ Feature: The competency pages and dialogues wear the theme and keep core's actio
     And ".plan-card" "css_element" should exist in the "//li[@data-region='plan-node'][contains(., 'Kitchen plan')]" "xpath_element"
     And "Garden plan" "link" should be visible
     And "Herb plan" "link" should not be visible
+    # Core's replace dropped the focus onto the body; the module gave it back to the plan's own menu.
+    And the focused element is "Actions for Kitchen plan" "link"
 
   Scenario: A learner stars a plan, keeps only favourites, filters by a tag and sorts by due date on their plans page
     Given the following config values are set as admin:
