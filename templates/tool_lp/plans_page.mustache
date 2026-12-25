@@ -232,7 +232,7 @@
 
     <ul class="block_dimensions dim-comp-plans-grid row list-unstyled">
         {{#plans}}
-        <li data-region="plan-node" data-id="{{id}}" data-userid="{{userid}}" class="dim-comp-plan {{dimitemclasses}}"
+        <li data-region="plan-node" data-id="{{id}}" data-userid="{{userid}}" class="dim-comp-plan {{dimitemclasses}}{{#canmanage}} dim-comp-plan-managed{{/canmanage}}"
             data-dim-status="{{#isactive}}active{{/isactive}}{{#isinreview}}review{{/isinreview}}{{!
             }}{{#iswaitingforreview}}review{{/iswaitingforreview}}{{#iscompleted}}complete{{/iscompleted}}{{!
             }}{{#isdraft}}draft{{/isdraft}}" data-dim-due="{{duedate}}" data-dim-modified="{{timemodified}}"{{!
