@@ -75,6 +75,20 @@ Feature: The competency pages and dialogues wear the theme and keep core's actio
     Then "body#page-admin-tool-lp-plan" "css_element" should exist
     And "#local-dimensions-viewplan-accordion" "css_element" should not exist
 
+  Scenario: A learner who is not the course's first opens the breakdown report and gets their own
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | student2 | Student   | second   |
+    And the following "course enrolments" exist:
+      | user     | course | role    |
+      | student2 | C1     | student |
+    # No learner named: core would pick the course's first learner, Student first, and refuse the report.
+    When I am on the "C1" "report_competency > breakdown" page logged in as "student2"
+    Then I should see "Student second" in the "region-main" "region"
+    And I should not see "Student first"
+    # The first learner's rating here is Good.
+    And "Not rated" "report_competency > breakdown rating" should exist in the "Salads" "report_competency > breakdown"
+
   Scenario: A teacher rates a competency from the breakdown report in the theme's dialogues
     Given I am on the "C1|student1" "theme_dimensions > competency breakdown" page logged in as "teacher1"
     Then ".dim-comp-report" "css_element" should exist

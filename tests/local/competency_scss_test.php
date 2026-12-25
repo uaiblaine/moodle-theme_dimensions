@@ -494,6 +494,34 @@ final class competency_scss_test extends \advanced_testcase {
     }
 
     /**
+     * On a row with a menu, the block's access pill moves beside the menu, at both pointer sizes.
+     *
+     * The block draws the pill at the card's top right corner, where the row menu sits: the template marks the rows
+     * that have a menu, under the same flag as the menu itself, and the sheet moves the pill on those rows alone.
+     *
+     * @return void
+     */
+    public function test_the_access_pill_sits_beside_the_row_menu(): void {
+        $template = file_get_contents($this->plugin_root() . '/templates/tool_lp/plans_page.mustache');
+        $this->assertStringContainsString(
+            'class="dim-comp-plan {{dimitemclasses}}{{#canmanage}} dim-comp-plan-managed{{/canmanage}}"',
+            $template,
+            'The plan item is not marked under the flag that draws its menu.'
+        );
+
+        $rules = [];
+        foreach ($this->rules($this->stylesheet()) as [$chain, $own]) {
+            $rules[$chain] = $this->declarations($own);
+        }
+        $pill = '.dim-comp-plans .dim-comp-plan-managed .dims-card-access-btn';
+        $this->assertSame('3.375rem', $rules[$pill]['right'] ?? null);
+        $this->assertSame('.75rem', $rules[$pill]['top'] ?? null);
+        $coarse = '@media (pointer: coarse) | ' . $pill;
+        $this->assertSame('3.625rem', $rules[$coarse]['right'] ?? null);
+        $this->assertSame('.875rem', $rules[$coarse]['top'] ?? null);
+    }
+
+    /**
      * The stylesheet wins on specificity and order, never on force.
      *
      * @return void

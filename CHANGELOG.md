@@ -8,9 +8,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 - **The class report draws the family's filter bar** (2026100725; tier 2; no table change), a generated copy of the kit the
   Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
   reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider
-  on a desktop; and the icons are the site's Font Awesome ones. The 23 strings only the old bar read
+  on a desktop; and the icons are the site's Font Awesome ones. The 24 strings only the old bar read
   (`competency_classreport_filters`, `competency_classreport_clearall` and the like) are gone, their words now under `kit_`:
   a site that customised one does it again there. The calendar and the category page keep their own bars for now.
+- **Competency pages: a learner's own breakdown report, and the plan card's access pill** (2026100724; no table
+  change):
+  - Competency breakdown report: a learner who opened the report without naming anybody, or with another learner's
+    id (a link a teacher shared), got the first learner's name in the heading and Moodle's permission error. They now
+    open their own report. Staff keep the page as it was, and so does anybody who may read the learner named when the
+    course rates that learner. There is no setting.
+  - Learning plans page, vertical cards: for whoever manages a plan, the row's menu covered the end of the card's
+    "View plan" pill. The pill now sits beside the menu.
 - **Larger text on a phone, and the theme under a colour scheme** (2026100723; tier 2; no table change):
   - On a phone, with the text at 150 % or more (or at any size on a 320 px screen), the user button left the screen, and
     with it the only way to the profile layer. The search, then the notifications, then the site's name now leave the
