@@ -402,6 +402,53 @@ final class post_scss_test extends \basic_testcase {
     }
 
     /**
+     * The compact logo's dark variant never paints the image Boost Union shows as its own dark mode logo.
+     *
+     * Boost Union draws that logo as a second image beside the light one and shows it in the dark colour mode. The
+     * variant moves an image's content out of its box and paints the theme's file behind it, so on that image it would
+     * replace the dark logo the site chose in Boost Union. The precondition reads the class from the theme's copy of
+     * the drawer template, which is the markup the rule meets.
+     *
+     * @return void
+     */
+    public function test_the_compact_variant_leaves_boost_unions_dark_mode_image_alone(): void {
+        $root = dirname(__DIR__, 2);
+        $template = (string) file_get_contents($root . '/templates/theme_boost/primary-drawer-mobile.mustache');
+        $this->assertMatchesRegularExpression(
+            '~<img [^>]*class="logo logodarkmode colormode-dark-only"~',
+            $template,
+            'Precondition: the dark mode image carries the logo class and one of its own.'
+        );
+
+        $scss = (string) file_get_contents($root . '/scss/post.scss');
+        $scope = "\nbody.dimensions-darklogo-compact {";
+        $at = strpos($scss, $scope);
+        $this->assertNotFalse($at, 'Missing scope: ' . $scope);
+        $this->assertSame(
+            1,
+            preg_match(
+                '/^[^{]*\{\s*([^{}]+)\{\s*overflow: hidden;\s*background: var\(--dimensions-logo-compact-dark, none\)/',
+                substr($scss, $at + strlen($scope) - 1),
+                $rule
+            ),
+            'The variant is painted by the first rule of the scope.'
+        );
+        $selectors = array_map('trim', explode(',', $rule[1]));
+        $this->assertContains('.navbar .navbar-brand .logo:not(.logodarkmode)', $selectors, 'The navbar\'s brand.');
+        foreach ($selectors as $selector) {
+            $this->assertStringEndsWith('.logo:not(.logodarkmode)', $selector);
+        }
+        $end = strpos($scss, "\n}\n", $at + 1);
+        $this->assertNotFalse($end);
+        $block = substr($scss, $at, $end - $at);
+        $this->assertSame(
+            count($selectors),
+            preg_match_all('/\.logo(?![\w-])/', $block),
+            'No other rule of the scope names the logo: it would paint Boost Union\'s dark mode image too.'
+        );
+    }
+
+    /**
      * The navbar's dividers are a quiet rule on a dark bar, and the colour mode menu leaves the navbar at every width
      * where the armed profile layer carries it.
      *
