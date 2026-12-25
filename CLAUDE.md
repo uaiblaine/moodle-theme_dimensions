@@ -379,9 +379,11 @@ classes/reportbuilder/local/   Its Report Builder entity (coursecompetency), sys
                                amd/src/classratings.js.
 classes/output/class_report_view.php, templates/competency_classreport_view.mustache  The class report's React shell:
                                core's {{#react}} mount, props of configuration and strings, core's table in <noscript>.
-js/esm/src/datareport/         The data report's shared parts, copied from local_evidencehub (Bar, FilterPanel, Grid,
-                               Cards, Pager, Rows, menus, cells, icons, layout, sizing, pending, str, types), without
-                               the scope, the sets, the selection and the dock; prefix dim-comp-rview.
+js/esm/src/datareport/         The data report's shared parts, copied from local_evidencehub (barprops, Grid, Cards, Pager,
+                               Rows, cells, layout, sizing, pending, str, types), without the selection and the dock;
+                               prefix dim-comp-rview.
+js/esm/src/dimensionskit/, classes/local/dimensionskit/, scss/dimensionskit.scss  The filter bar: a generated copy of the
+                               family's kit, never edited here ("The filter bar kit" under the class report's client).
 js/esm/src/classreport/        The class report's view (ClassReportView, Band, Bar, Grid, Cards, cells, filters,
                                repository, types); scss/competencyreport.scss, every rule under .dim-comp-rview.
 ```
@@ -2744,8 +2746,9 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   alone, holding back no other kind; a number that is not known is a dash or nothing, never 0. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
   the line that says so (class report, `data-report.md`). Jest: `js/esm/tests/classreport`,
   `js/esm/tests/competencyevidence` (the AMD source compiled in the test).
-- **An empty search folds with the click that leaves it, never under it** (`filterline/press.ts`, for the filter line and
-  the class report's bar; `amd/src/local/press.js`, its copy for the plans and evidence pages' AMD scripts). The buttons
+- **An empty search folds with the click that leaves it, never under it** (`filterline/press.ts`, for the filter line;
+  `amd/src/local/press.js`, its copy for the plans and evidence pages' AMD scripts; the class report's bar is the kit's,
+  which carries the rule). The buttons
   beside the field move with the fold, and a repaint replaces the chips, so at the press either lost the click. Change the
   two together (`press_source_test`); a new bar whose search folds on blur hands its fold to one of them. Jest:
   `js/esm/tests/press` (its AMD sources compiled by `js/esm/tests/amdmodule.ts`).
@@ -2759,9 +2762,10 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   status and popover facts. The one exception is the months the trails add beside the held ones, asked for by a drag.
 - **React writes `dangerouslySetInnerHTML` again at every render** (19: a new object is a new value), so a link inside is
   replaced under the pointer and loses the focus. The server's HTML goes through the memoised `Html` of `js/esm/src/html.tsx`,
-  the one file that may hold the prop (`esm_source_test` reads every other).
+  the one file that may hold the prop (`esm_source_test` reads every other; the kit's `Icon.tsx`, which remembers its
+  markup too, is the exception).
 - **A control that goes hands its focus on, never to the page**: a chip to the next one, else Filters, the search button or
-  the open field (`leave()` in `datareport/Bar.tsx`, `leaveRow()` and `hideControl()` in `amd/src/local/chiprow.js`); a
+  the open field (the kit's `useKeptFocus()`, `leaveRow()` and `hideControl()` in `amd/src/local/chiprow.js`); a
   retry to its region.
 - **A star pressed outlives an answer asked for before it**: `star.ts` keeps each press by course and `account.ts` paints it
   over the cards an answer draws (`repaint()`), until an answer asked for after the server stored it; a refused one is
@@ -2886,6 +2890,13 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   close dispatches `theme_dimensions/classratings:rated` on that root when no Report Builder table holds the cell; the
   view listens there and reads its rows (the page kept) and band again (`classratings_source_test` pins both literals).
   `?view=table` (exactly `table`, `PARAM_ALPHA`) renders part one's page whole. Cell HTML is the view's one HTML sink.
+- **The filter bar kit** (`local_dimensionskit`, which nothing here depends on; `moodle-dev/docs/designs/shared-filter-bar.md`):
+  `js/esm/src/dimensionskit/`, `classes/local/dimensionskit/`, `scss/dimensionskit.scss` and the `kit_` strings are written
+  by `mdl kit sync` and held by `tests/dimensionskit_copy_test.php`, whose BASELINE counts the bars still drawn by hand (the
+  plans and evidence pages'). A change is made in the kit, with its test, then synced. Only the class report draws it: its
+  `Bar.tsx` turns the answers into the bar's props and reads what the bar hands back as one change at a time
+  (`datareport/barprops.ts`). The bar brings no outer margin (the rows' region keeps the distance), and on a phone its panel
+  leaves `.dim-comp-rview`, so what the report draws in the panel takes no style from there.
 - The Behat feature `theme_dimensions_competency.feature` (`@theme_dimensions_competency`) rates through
   the breakdown report's dialogues (opened from the class report's cells) and requests a review from the learning
   plan's: the only gate that runs core's JavaScript against the copies.

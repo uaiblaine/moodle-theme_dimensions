@@ -30,6 +30,7 @@ import ClassReportView, {RATED, ROOT, preferenceOf} from '../../src/classreport/
 import {NONE, percent, tiles} from '../../src/classreport/Band';
 import {downloadHref} from '../../src/classreport/Bar';
 import type {Column, Filter, RowsAnswer, SummaryAnswer, ViewProps} from '../../src/classreport/types';
+import {assets} from './barpage';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
 
@@ -37,8 +38,6 @@ const fetched = fetchOne as jest.Mock;
 
 /** The strings, each its own name, so an assertion reads which string was drawn; a few carry placeholders. */
 const LABELS: Record<string, string> = new Proxy({
-    count: '{$a} learners',
-    count_one: '{$a} learner',
     columnlimit: 'At most {$a} competencies.',
     proficientof: '{$a->proficient} of {$a->learners} proficient',
     ofcells: '{$a->percent}% of {$a->cells} cells',
@@ -47,10 +46,7 @@ const LABELS: Record<string, string> = new Proxy({
     percent: '{$a}%',
     meterlabel: '{$a->title}: {$a->percent}%',
     range: '{$a->from}-{$a->to} of {$a->total}',
-    filterchip: '{$a->title}: {$a->value}',
-    removefilter: 'Remove filter {$a}',
     resize: 'Resize {$a}',
-    showcount: 'Show {$a}',
     cardline: '{$a->proficient}/{$a->shown}',
 }, {get: (target: Record<string, string>, name: string) => target[name] ?? name});
 
@@ -67,6 +63,7 @@ const PROPS: ViewProps = {
     tableurl: 'https://example.com/report/competency/index.php?id=7&view=table',
     downloadurl: 'https://example.com/reportbuilder/download.php?id=33',
     formats: [{value: 'csv', label: 'CSV'}],
+    assets,
     labels: LABELS,
 };
 
@@ -283,7 +280,7 @@ const press = (shell: HTMLElement, facet: number, option: string): void => {
  * @returns {number} The chips.
  */
 const chips = (shell: HTMLElement): number =>
-    shell.querySelectorAll('[data-region="dim-comp-rview-chips"] [aria-label^="Remove filter"]').length;
+    shell.querySelectorAll('[data-region="theme-dimensions-kit-chips"] [aria-label^="Remove filter"]').length;
 
 /**
  * A report whose first filter, "Good", could not be written.
@@ -300,6 +297,16 @@ const failedFilter = async(): Promise<{shell: HTMLElement, region: HTMLElement}>
     await waitFor(() => expect(region.querySelector('[role="alert"]')).not.toBeNull());
     return {shell, region};
 };
+
+/**
+ * A competency's box in the Columns menu.
+ *
+ * @param {HTMLElement} shell The shell.
+ * @param {number} n Which competency.
+ * @returns {HTMLElement} The box.
+ */
+const columnBox = (shell: HTMLElement, n: number): HTMLElement => Array.from(shell.querySelectorAll<HTMLElement>(
+    '[role="menuitemcheckbox"]')).find((item) => item.textContent === `Competency ${n}`) as HTMLElement;
 
 /**
  * Press the learner column's heading.
@@ -320,7 +327,7 @@ describe('the class report view', () => {
         expect(to(SUMMARY)[0].args).toEqual({courseid: 7, moduleid: 0, groupid: 12, search: ''});
         expect(fetched.mock.calls.every(([request]) => request.args.groupid !== -1)).toBe(true);
         expect(names(shell)).toEqual(['Ana', 'Bia']);
-        expect(shell.querySelector('[data-region="dim-comp-rview-total"]')?.textContent).toBe('2 learners');
+        expect(shell.querySelector('[data-region="theme-dimensions-kit-total"]')?.textContent).toBe('2 things');
     });
 
     /**
@@ -329,7 +336,7 @@ describe('the class report view', () => {
      * @param {HTMLElement} shell The shell.
      * @returns {boolean}
      */
-    const isopen = (shell: HTMLElement): boolean => shell.querySelector('.dim-comp-rview-search') !== null;
+    const isopen = (shell: HTMLElement): boolean => shell.querySelector('input[type="search"]') !== null;
 
     /**
      * Open the empty search, then press a control and let go, its click still to come.
@@ -406,7 +413,7 @@ describe('the class report view', () => {
     };
 
     const clearAll = (shell: HTMLElement): void =>
-        fireEvent.click(shell.querySelector('.dim-comp-rview-clearall') as HTMLElement);
+        fireEvent.click(shell.querySelector('.theme-dimensions-kit-clearall') as HTMLElement);
 
     it('reads the list without the search "Clear all" cleared, even when the write of the filters fails', async() => {
         const inforce = [chosen(FILTER, '1')];
@@ -514,7 +521,7 @@ describe('the class report view', () => {
         // Changes that must make it fail: the filter written alone, the columns left for the retry.
         const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
         fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
-        fireEvent.click(shell.querySelector('[data-region="dim-comp-rview-columns"] [data-column="comp:2"]') as HTMLElement);
+        fireEvent.click(columnBox(shell, 2));
         await act(async() => {
             to(PREFERENCE)[0].reject(new Error('down'));
         });
@@ -551,7 +558,7 @@ describe('the class report view', () => {
     it('writes a column change, then reads the rows and the band again, and not before the write lands', async() => {
         const shell = await mount(rowsAnswer(['Ana']), summaryAnswer());
         fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
-        const box = shell.querySelector('[data-region="dim-comp-rview-columns"] [data-column="comp:2"]') as HTMLElement;
+        const box = columnBox(shell, 2);
         expect(box.getAttribute('aria-checked')).toBe('true');
         fireEvent.click(box);
         expect(to(PREFERENCE)).toHaveLength(1);
@@ -569,27 +576,23 @@ describe('the class report view', () => {
     it('offers no more than the limit of competency columns and says why', async() => {
         const shell = await mount(rowsAnswer(['Ana'], {columns: catalogue(31, 30), competencies: 31}), summaryAnswer());
         fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
-        const menu = shell.querySelector('[data-region="dim-comp-rview-columns"]') as HTMLElement;
-        const extra = menu.querySelector('[data-column="comp:31"]') as HTMLElement;
-        const shown = menu.querySelector('[data-column="comp:5"]') as HTMLElement;
-        expect(extra.getAttribute('aria-disabled')).toBe('true');
-        expect(shown.getAttribute('aria-disabled')).toBe('false');
-        const note = menu.querySelector('.dim-comp-rview-menu-note') as HTMLElement;
-        expect(note.textContent).toBe('At most 30 competencies.');
-        expect(extra.getAttribute('aria-describedby')).toBe(note.id);
+        const [extra, shown] = [columnBox(shell, 31), columnBox(shell, 5)];
+        expect(extra).toHaveAttribute('aria-disabled', 'true');
+        expect(shown).not.toHaveAttribute('aria-disabled');
+        expect(extra).toHaveAccessibleDescription('At most 30 competencies.');
         fireEvent.click(extra);
         expect(to(PREFERENCE)).toHaveLength(0);
         // The control: one hidden makes room, and the unchecked one may be checked again.
         fireEvent.click(shown);
         expect(to(PREFERENCE)).toHaveLength(1);
-        expect(extra.getAttribute('aria-disabled')).toBe('false');
-        expect(menu.querySelector('.dim-comp-rview-menu-note')).toBeNull();
+        expect(extra).not.toHaveAttribute('aria-disabled');
+        expect(extra).not.toHaveAttribute('aria-describedby');
     });
 
     it('keeps the last competency column', async() => {
         const shell = await mount(rowsAnswer(['Ana'], {columns: catalogue(2, 1)}), summaryAnswer());
         fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
-        const last = shell.querySelector('[data-region="dim-comp-rview-columns"] [data-column="comp:1"]') as HTMLElement;
+        const last = columnBox(shell, 1);
         expect(last.getAttribute('aria-disabled')).toBe('true');
         fireEvent.click(last);
         expect(to(PREFERENCE)).toHaveLength(0);
@@ -791,8 +794,7 @@ describe('the class report view', () => {
         const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
         const region = shell.querySelector('[data-region="dim-comp-rview-rows"]') as HTMLElement;
         fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
-        const box = (): HTMLElement =>
-            shell.querySelector('[data-region="dim-comp-rview-columns"] [data-column="comp:2"]') as HTMLElement;
+        const box = (): HTMLElement => columnBox(shell, 2);
         fireEvent.click(box());
         press(shell, 0, 'Good');
         await act(async() => {
@@ -949,10 +951,10 @@ describe('the class report drawn from what was asked', () => {
         }
     });
 
-    it('hands the focus of a chip that goes to the next one, then to the Filters button, never to the page', async() => {
+    it('hands the focus of a chip that goes to the next one, then to the search, never to the page', async() => {
         const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
-        const row = region(shell, 'chips');
-        const filters = shell.querySelector('.dim-comp-rview-iconbtn[aria-haspopup="dialog"]') as HTMLElement;
+        const row = shell.querySelector('[data-region="theme-dimensions-kit-chips"]') as HTMLElement;
+        const search = shell.querySelector('button[aria-label="search"]') as HTMLElement;
         const leave = (control: HTMLElement): void => {
             act(() => control.focus());
             fireEvent.click(control);
@@ -960,15 +962,15 @@ describe('the class report drawn from what was asked', () => {
         };
         press(shell, 0, 'Good');
         press(shell, 1, 'Not rated');
-        const [first, second] = Array.from(row.querySelectorAll<HTMLElement>('.dim-comp-rview-chip'));
+        const [first, second] = Array.from(row.querySelectorAll<HTMLElement>('.theme-dimensions-kit-chip'));
         leave(first);
         expect(document.activeElement).toBe(second);
         leave(second);
-        expect(document.activeElement).toBe(filters);
+        expect(document.activeElement).toBe(search);
         press(shell, 0, 'Good');
         press(shell, 1, 'Not rated');
-        leave(row.querySelector('.dim-comp-rview-clearall') as HTMLElement);
-        expect(document.activeElement).toBe(filters);
+        leave(row.querySelector('.theme-dimensions-kit-clearall') as HTMLElement);
+        expect(document.activeElement).toBe(search);
     });
 });
 

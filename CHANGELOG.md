@@ -5,6 +5,12 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The class report draws the family's filter bar** (2026100727; tier 2; no table change), a generated copy of the kit the
+  Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
+  reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider
+  on a desktop; and the icons are the site's Font Awesome ones. The 24 strings only the old bar read
+  (`competency_classreport_filters`, `competency_classreport_clearall` and the like) are gone, their words now under `kit_`:
+  a site that customised one does it again there. The calendar and the category page keep their own bars for now.
 - **A place for one row of another plugin in the profile layer** (2026100726; tier 2; no table change). A plugin can answer the new hook
   `\theme_dimensions\hook\display_row` with one row for the layer's "Display" group: a link to something it opens over the
   page, with a label and what is in force ("3 on"). The row stands under the colour mode, before the look and the language,

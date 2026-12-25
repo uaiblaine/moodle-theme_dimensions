@@ -26,6 +26,7 @@
  */
 
 import type {Column, FilterOption, ViewMode} from '../datareport/types';
+import type {BarAssets} from '../kit';
 
 export type {Column, FilterOption, ViewMode};
 
@@ -52,6 +53,8 @@ export type ViewProps = {
     downloadurl: string,
     /** The site's enabled download formats. */
     formats: Format[],
+    /** The filter bar's words and icons. */
+    assets: BarAssets,
     labels: Record<string, string>,
 };
 

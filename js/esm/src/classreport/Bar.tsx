@@ -14,18 +14,20 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The class report's filter bar: the shared bar (datareport/Bar) with the report's vocabulary.
+ * The class report's filter bar: the family kit's bar with the report's facts and nouns.
  *
  * Filters draws one facet per shown competency, its rating: the scale's values and "Not rated", each option
  * with the learners it would list under every other criterion in force; they live in core's store
  * (core_reportbuilder_set_filters, filters.ts). The report's other filters (the learner's name, the identity
  * fields) are set in core's table view, which a note under the facets leads to, and appear here as chips that
- * remove them. Columns lists the learner, always shown, then every competency of the course (or the activity),
- * at most the props' maxcolumns of them shown at once. View is Automatic, Table or Cards, then core's table
+ * remove them, as does a rating the panel does not offer. Columns lists the learner, always shown, then every
+ * competency of the course (or the activity), at least one and at most the props' maxcolumns of them shown at
+ * once. View is Automatic, Table or Cards, then core's table
  * view. Download is a menu of the site's enabled formats, each a link to core's reportbuilder/download.php with
  * the report's own parameters (the activity, the page's group and the search in force), so the file holds what
  * the list shows; the report applies the stored filters and the columns itself. It is offered once rows have
- * arrived and while there are any. Shaped after local_evidencehub's hub/Bar.tsx.
+ * arrived and while there are any, and held while the filters on show are not the stored ones. Shaped after
+ * local_evidencehub's hub/Bar.tsx.
  *
  * @module     theme_dimensions/classreport/Bar
  * @copyright  2026 Anderson Blaine
@@ -33,14 +35,15 @@
  */
 
 import type {ReactElement} from 'react';
-import {Bar as DataBar} from '../datareport/Bar';
-import {fill, fillObject} from '../datareport/str';
-import type {Chip, DownloadLink, FacetDefinition} from '../datareport/types';
+import {barColumns, barView, facetChanges, singleValues} from '../datareport/barprops';
+import {FilterBar, fill} from '../kit';
+import type {BarAssets, Chip, Facet, Link} from '../kit';
 import {choosable, chosen, chosenLabel} from './filters';
 import type {Column, Filter, Format, ViewMode} from './types';
 
 type BarProps = {
     labels: Record<string, string>,
+    assets: BarAssets,
     narrow: boolean,
     total: number | null,
     filters: Filter[],
@@ -75,9 +78,6 @@ type BarProps = {
     onView: (view: ViewMode) => void,
 };
 
-/** Every view the report offers. */
-const VIEWS: ViewMode[] = ['auto', 'table', 'cards'];
-
 /**
  * A report filter as a facet of the panel.
  *
@@ -85,25 +85,14 @@ const VIEWS: ViewMode[] = ['auto', 'table', 'cards'];
  * @param {object} filter The filter, one the panel draws.
  * @returns {object} The facet.
  */
-const facet = (labels: Record<string, string>, filter: Filter): FacetDefinition => ({
-    name: filter.name,
-    title: filter.title,
-    options: filter.options,
+const facet = (labels: Record<string, string>, filter: Filter): Facet => ({
+    key: filter.name,
+    label: filter.title,
+    kind: 'single',
+    // A count of -1 is "not counted".
+    options: filter.options.map((option) => (option.count < 0 ? {value: option.value, label: option.label} : option)),
     find: {label: labels.searchoptions, nomatch: labels.nooptionmatch},
 });
-
-/**
- * What an applied filter reads as on its chip: its heading and its option, or its heading alone.
- *
- * @param {object} labels The strings.
- * @param {object} filter The filter, applied.
- * @returns {object} The chip.
- */
-const chip = (labels: Record<string, string>, filter: Filter): Chip => {
-    const value = chosenLabel(filter);
-
-    return {key: filter.name, text: value === '' ? filter.title : fillObject(labels.filterchip, {title: filter.title, value})};
-};
 
 /**
  * The address of one download: core's download.php with the format and the report's parameters, as core's own
@@ -133,73 +122,66 @@ export const downloadHref = (url: string, format: string, moduleid: number, grou
  * @returns {object} The bar.
  */
 export const Bar = (props: BarProps): ReactElement => {
-    const {labels, filters} = props;
+    const {labels, assets, filters} = props;
     const panelfilters = filters.filter(choosable);
-    const others = filters.filter((filter) => !choosable(filter));
-    /**
-     * The filter a facet or a chip names.
-     *
-     * @param {string} name The filter's name.
-     * @returns {object|undefined} The filter.
-     */
-    const named = (name: string): Filter | undefined => filters.find((filter) => filter.name === name);
-    const offers = props.downloadable && props.downloadurl !== '';
-    const downloads: DownloadLink[] = offers && !props.downloadheld ? props.formats.map((format) => ({
-        key: format.value,
+    const values = singleValues(panelfilters.map((filter) => [filter.name, chosenLabel(filter) === '' ? '' : chosen(filter)]));
+    // What the panel cannot say: a filter set in the table view, or a value the panel does not offer.
+    const chips: Chip[] = filters.filter((filter) => filter.applied && !values[filter.name]).map((filter) => ({
+        key: filter.name,
+        text: filter.title,
+        /**
+         * Release the filter.
+         *
+         * @returns {void}
+         */
+        onRemove: () => props.onRemoveFilter(filter),
+    }));
+    const downloads: Link[] = props.downloadable && props.downloadurl !== '' ? props.formats.map((format) => ({
         label: format.label,
         href: downloadHref(props.downloadurl, format.value, props.moduleid, props.groupid, props.appliedsearch),
     })) : [];
+    const limit = {least: 1, most: props.maxcolumns, note: fill(labels.columnlimit, String(props.maxcolumns))};
 
     return (
-        <DataBar
-            labels={labels}
+        <FilterBar
+            id="dim-comp-classreport-bar"
+            label={labels.bar}
+            assets={assets}
+            words={{things: labels.things, thingsOne: labels.thing}}
             narrow={props.narrow}
-            total={props.total}
+            count={{total: props.total}}
             facets={panelfilters.map((filter) => facet(labels, filter))}
-            values={Object.fromEntries(panelfilters.map((filter) => [filter.name, chosen(filter)]))}
-            panelnote={(
+            values={values}
+            onFacets={(next) => facetChanges(values, next).forEach(([name, value]) => {
+                const filter = filters.find((entry) => entry.name === name);
+                if (filter && value === '') {
+                    props.onRemoveFilter(filter);
+                } else if (filter) {
+                    props.onFilter(filter, value);
+                }
+            })}
+            panelNote={(
                 <>
-                    {panelfilters.length === 0 ? <p className="dim-comp-rview-note">{labels.nofacets}</p> : null}
-                    {others.length > 0 ? (
-                        <p className="dim-comp-rview-note">
-                            {labels.morefiltershelp}{' '}
-                            <a href={props.tableurl}>{labels.morefilters}</a>
-                        </p>
+                    {panelfilters.length === 0 ? <p>{labels.nofacets}</p> : null}
+                    {panelfilters.length < filters.length ? (
+                        <>{labels.morefiltershelp}{' '}<a href={props.tableurl}>{labels.morefilters}</a></>
                     ) : null}
                 </>
             )}
-            chips={filters.filter((filter) => filter.applied).map((filter) => chip(labels, filter))}
-            columns={props.columns}
-            limit={{most: props.maxcolumns, note: fill(labels.columnlimit, String(props.maxcolumns))}}
-            usedefault={props.usedefault}
-            haswidths={props.haswidths}
-            view={props.view}
-            views={VIEWS}
-            tableurl={props.tableurl}
-            downloads={downloads}
-            downloadheld={offers && props.downloadheld}
-            search={props.search}
-            searchmin={props.searchmin}
-            searching={props.searching}
-            onSearch={props.onSearch}
-            onFacet={(name, value) => {
-                const filter = named(name);
-                if (filter) {
-                    props.onFilter(filter, value);
-                }
-            }}
-            onRemoveChip={(name) => {
-                const filter = named(name);
-                if (filter) {
-                    props.onRemoveFilter(filter);
-                }
+            extraChips={chips}
+            columns={barColumns(props, limit)}
+            view={barView(props.view, [{label: labels.coretable, href: props.tableurl}], props.onView)}
+            downloads={props.downloadheld ? [] : downloads}
+            downloadsHeld={props.downloadheld && downloads.length > 0}
+            search={{
+                value: props.search,
+                min: props.searchmin,
+                placeholder: labels.search,
+                busy: props.searching,
+                onChange: props.onSearch,
             }}
             onClearFilters={props.onClearFilters}
             onClearAll={props.onClearAll}
-            onColumn={props.onColumn}
-            onDefaultColumns={props.onDefaultColumns}
-            onResetWidths={props.onResetWidths}
-            onView={props.onView}
         />
     );
 };
