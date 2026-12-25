@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **An account settles its state before a course's landing page** (2026100728; tier 3; no table change). An account with a forced
+  password change, a site policy to accept or a required profile field to fill in read the landing page of a course, and the
+  page's pictures, before doing so. It is now sent to do it first, as inside a course, and with `tool_mfa` the page no
+  longer opens before the second factor for an account with a forced password change. Whoever changes the password or accepts the
+  policy comes back to the page; Moodle's profile form ends in the preferences. Visitors and the guest account see no difference.
 - **The class report draws the family's filter bar** (2026100727; tier 2; no table change), a generated copy of the kit the
   Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
   reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider

@@ -32,6 +32,7 @@ use theme_dimensions\local\landing\request;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\output\opengraph;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -307,6 +308,104 @@ final class landing_test extends \core\tests\router\route_testcase {
 
         $this->assertSame(302, $response->getStatusCode(), substr((string) $response->getBody(), 0, 2000));
         $this->assertSame(redirector::ghost_url()->out(false), $response->getHeaderLine('Location'));
+    }
+
+    /**
+     * Leaves an account something to settle with the site, or settles it, and logs it in as a new request.
+     *
+     * @param string $what One of {@see self::unsettled()}.
+     * @param \stdClass $user The account.
+     * @param bool $issettled Whether it is settled.
+     */
+    private function settle(string $what, \stdClass $user, bool $issettled): void {
+        global $CFG, $DB, $PAGE;
+        if ($what === 'password') {
+            set_user_preference('auth_forcepasswordchange', $issettled ? null : 1, $user->id);
+        } else if ($what === 'policy') {
+            $CFG->sitepolicy = 'https://policy.example/';
+            $DB->set_field('user', 'policyagreed', (int) $issettled, ['id' => $user->id]);
+        } else {
+            if (!$DB->record_exists('user_info_field', ['shortname' => 'registry'])) {
+                $field = ['datatype' => 'text', 'shortname' => 'registry', 'name' => 'Registry', 'required' => 1];
+                $this->getDataGenerator()->create_custom_profile_field($field);
+            }
+            $fieldid = $DB->get_field('user_info_field', 'id', ['shortname' => 'registry'], MUST_EXIST);
+            $DB->delete_records('user_info_data', ['userid' => $user->id]);
+            if ($issettled) {
+                $data = ['userid' => $user->id, 'fieldid' => $fieldid, 'data' => '123', 'dataformat' => 0];
+                $DB->insert_record('user_info_data', (object) $data);
+            }
+        }
+        $this->setUser($DB->get_record('user', ['id' => $user->id], '*', MUST_EXIST));
+        $PAGE = new \moodle_page();
+    }
+
+    /**
+     * What an account may have to settle.
+     *
+     * @return array
+     */
+    public static function unsettled(): array {
+        return [
+            'a password to change' => ['password'], 'a policy to accept' => ['policy'], 'a profile to complete' => ['profile'],
+        ];
+    }
+
+    /**
+     * An account with something to settle is sent to settle it, with the page to come back to, before anything tells whether
+     * the course is open to it, unlisted or not there.
+     *
+     * The controls are the same requests by the same account once it is settled.
+     *
+     * @param string $what What is left to settle.
+     */
+    #[DataProvider('unsettled')]
+    public function test_an_account_settles_its_state_before_the_page(string $what): void {
+        global $DB, $SESSION;
+        $this->resetAfterTest();
+        $open = (int) $this->make_course(landingfields::MODEL_COURSE)->id;
+        $unlisted = (int) $this->make_course(landingfields::MODEL_COURSE, 'unlisted')->id;
+        $missing = (int) $DB->get_field_sql('SELECT MAX(id) FROM {course}') + 1000;
+        $user = $this->getDataGenerator()->create_user();
+        foreach ([$open, $unlisted, $missing] as $courseid) {
+            $this->settle($what, $user, false);
+            $answer = null;
+            try {
+                $answer = request::handle($courseid);
+            } catch (\moodle_exception $exception) {
+                $this->assertSame('redirecterrordetected', $exception->errorcode);
+            }
+            $this->assertNull($answer, "The course {$courseid} was answered.");
+            $this->assertSame(links::page($courseid)->out(false), $SESSION->wantsurl);
+        }
+        $this->settle($what, $user, true);
+        $this->assertNotNull(request::handle($open)->page);
+        foreach ([$unlisted, $missing] as $courseid) {
+            $this->settle($what, $user, true);
+            $this->assertSame(redirector::ghost_url()->out(false), request::handle($courseid)->redirect->out(false));
+        }
+    }
+
+    /**
+     * A visitor and the guest account have no state to settle: a public course opens for them, whatever the site asks of accounts.
+     */
+    public function test_a_visitor_and_the_guest_settle_nothing(): void {
+        global $CFG, $PAGE;
+        $this->resetAfterTest();
+        $courseid = (int) $this->make_course(landingfields::MODEL_COURSE, 'public')->id;
+        $CFG->sitepolicy = 'https://policy.example/';
+        $CFG->sitepolicyguest = 'https://policy.example/guests';
+        foreach ([null, guest_user()] as $user) {
+            $this->setUser($user);
+            $PAGE = new \moodle_page();
+            $this->assertNotNull(request::handle($courseid)->page);
+            // The file route asks the same, and goes on.
+            request::settle_account(false);
+        }
+        // The control: an account is asked by the same call.
+        $this->settle('policy', $this->getDataGenerator()->create_user(), false);
+        $this->expectExceptionMessage(get_string('redirecterrordetected', 'error'));
+        request::settle_account(false);
     }
 
     /**
