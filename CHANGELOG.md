@@ -9,6 +9,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   `\theme_dimensions\hook\display_row` with one row for the layer's "Display" group: a link to something it opens over the
   page, with a label and what is in force ("3 on"). The row stands under the colour mode, before the look and the language,
   and the same link of Moodle's user menu leaves "My area", so it is listed once. Without such a plugin nothing changes.
+- **Competency pages: a learner's own breakdown report, and the plan card's access pill** (2026100724; no table
+  change):
+  - Competency breakdown report: a learner who opened the report without naming anybody, or with another learner's
+    id (a link a teacher shared), got the first learner's name in the heading and Moodle's permission error. They now
+    open their own report. Staff keep the page as it was, and so does anybody who may read the learner named when the
+    course rates that learner. There is no setting.
+  - Learning plans page, vertical cards: for whoever manages a plan, the row's menu covered the end of the card's
+    "View plan" pill. The pill now sits beside the menu.
 - **Larger text on a phone, and the theme under a colour scheme** (2026100723; tier 2; no table change):
   - On a phone, with the text at 150 % or more (or at any size on a 320 px screen), the user button left the screen, and
     with it the only way to the profile layer. The search, then the notifications, then the site's name now leave the

@@ -1436,6 +1436,13 @@ body.path-admin-tool-lp table.managecompetencies {
     }
 }
 
+// The plan card of block_dimensions draws its access pill at the corner the row menu takes: on a row with a menu the
+// pill sits beside it, centred on it. Written with right, as the block writes it, so the RTL flip moves both together.
+.dim-comp-plans .dim-comp-plan-managed .dims-card-access-btn {
+    top: .75rem;
+    right: 3.375rem;
+}
+
 /* ---- The evidence page (templates/tool_lp/user_evidence_list_page) ------------ */
 /* One dated list of core's prior-learning evidence and the platform's records (amd/src/competencyevidence.js), under the
    learning plans page's bar, whose rules above serve both roots (.dim-comp-plans and .dim-comp-ev): the scope, the
@@ -1893,6 +1900,12 @@ body.path-admin-tool-lp table.managecompetencies {
         .dim-comp-bar-cluster {
             min-height: 2.75rem;
         }
+    }
+
+    // The taller trigger widens the row menu, so the pill beside it moves with it.
+    .dim-comp-plans .dim-comp-plan-managed .dims-card-access-btn {
+        top: .875rem;
+        right: 3.625rem;
     }
 }
 

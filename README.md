@@ -415,6 +415,10 @@ also what a browser without JavaScript gets.
   to the course, `moodle/competency:coursecompetencyview` or `moodle/competency:coursecompetencymanage`, and
   `moodle/competency:usercompetencyview` in the course context. Someone who reads learners only through a grant on each
   learner (a mentor, a parent) keeps Moodle's one-learner page.
+- **Learners**: a learner who opens the report without naming anyone, or naming somebody they may not read, gets their
+  own one-learner page, where Moodle's page picks the course's first learner and refuses. So does a learner naming
+  somebody they may read but the course does not rate. Teachers, and a mentor or a parent opening a learner of the
+  course they may read, are not affected, and there is no setting for it.
 - **Groups**: in a course with separate groups, a teacher without `moodle/site:accessallgroups` sees the learners of the
   group chosen in the page's group selector, among their own groups, and **none when they are in no group**.
 - **Rating**: a teacher holding `moodle/competency:competencygrade` opens Moodle's rating dialogue from a cell; when it
