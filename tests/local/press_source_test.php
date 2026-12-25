@@ -261,9 +261,11 @@ final class press_source_test extends \basic_testcase {
                 . 'if \(poller\.current !== one[^\n]*\bone\.asking\(\)\)+ \{\s*return;\s*\}\s*\}\s*setLive\(state\);~',
             $calendar('GuideView')
         );
-        foreach (['turn === ticket.current', 'turn === roomticket.current'] as $newest) {
+        // Anchored on the answer's own callback: the room's failure waits too, and must not answer for its success.
+        foreach (['html' => 'turn === ticket.current', 'answer' => 'turn === roomticket.current'] as $got => $newest) {
             $this->assertMatchesRegularExpression(
-                '~=> \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*if \(' . preg_quote($newest, '~') . '\)~',
+                '~\.then\(async\(' . $got . '\) => \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*if \('
+                    . preg_quote($newest, '~') . '\)~',
                 $calendar('EventPopover'),
                 $newest
             );
