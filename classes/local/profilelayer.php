@@ -24,7 +24,9 @@
 
 namespace theme_dimensions\local;
 
+use core\hook\manager;
 use theme_boost\colour_mode;
+use theme_dimensions\hook\display_row;
 
 /**
  * Whether the page gets the profile layer, and the template data it is drawn from.
@@ -49,6 +51,8 @@ use theme_boost\colour_mode;
  *   core's own item, which is the last of the menu (core appends it last and Boost Union re-appends it last) and
  *   is known by its address as well. Any other item at those addresses is an ordinary row.
  * - The language submenu and the theme's Look become rows of "Display", beside the colour mode control.
+ * - A row another plugin gives through {@see display_row} stands first in "Display"; the row of "My area" that leads to
+ *   the same element of the page is then left out.
  * - Every other row that has an address goes to "My area" in core's order; a Boost Union smart menu with children
  *   becomes a row that opens a sub-view of its items. Dividers, and items with no address (core's text and header
  *   items, an invalid custom line), are not drawn.
@@ -113,6 +117,9 @@ final class profilelayer {
 
     /** @var string The glyph of the Language row: core's i/language. */
     public const ICON_LANGUAGE = 'fa fa-language';
+
+    /** @var string The glyph of the row another plugin gives ({@see display_row}): core's e/accessibility_checker. */
+    public const ICON_DISPLAYROW = 'fa fa-universal-access';
 
     /** @var string The glyph of the Look row. */
     public const ICON_LOOK = 'fa fa-palette';
@@ -206,6 +213,15 @@ final class profilelayer {
 
         $subviews = $sorted['subviews'];
         $display = [];
+        $given = self::given_row();
+        if ($given !== null) {
+            $url = '#' . $given['target'];
+            $display[] = self::link_row($given['label'], $url, self::ICON_DISPLAYROW, false, $given['value']);
+            $sorted[self::GROUP_MYAREA] = array_filter(
+                $sorted[self::GROUP_MYAREA],
+                static fn(array $row): bool => $row['url'] !== $url
+            );
+        }
         $look = self::look($lookmenu);
         if ($look !== null) {
             $label = get_string('lookmenu', self::COMPONENT);
@@ -246,6 +262,29 @@ final class profilelayer {
             'foot' => $sorted['foot'] ?? false,
             'subviews' => $subviews,
         ];
+    }
+
+    /**
+     * The row another plugin gives for "Display", from one dispatch of {@see display_row}, or null.
+     *
+     * The hook keeps valid answers only. Whatever a listener throws is caught here: the layer is on every page of a
+     * logged-in account, so a broken listener costs its row and never the page.
+     *
+     * @return array|null target, label and value.
+     */
+    private static function given_row(): ?array {
+        global $USER;
+
+        $hook = new display_row((int) $USER->id);
+        try {
+            \core\di::get(manager::class)->dispatch($hook);
+        } catch (\Throwable $e) {
+            debugging('theme_dimensions: a display_row listener failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+
+            return null;
+        }
+
+        return $hook->get_row();
     }
 
     /**
@@ -579,10 +618,11 @@ final class profilelayer {
      * @param string $url The address, plain (the template escapes it once).
      * @param string $icon The Font Awesome classes, '' when the row has an icon of its own.
      * @param array|false $ownicon A smart menu item's own pix icon (key, component), or false.
+     * @param string $value The value in force, shown at the row's end ('' for none).
      * @return array label, url, icon, ownicon, subview and value.
      */
-    private static function link_row(string $label, string $url, string $icon, $ownicon): array {
-        return ['label' => $label, 'url' => $url, 'icon' => $icon, 'ownicon' => $ownicon, 'subview' => '', 'value' => ''];
+    private static function link_row(string $label, string $url, string $icon, $ownicon, string $value = ''): array {
+        return ['label' => $label, 'url' => $url, 'icon' => $icon, 'ownicon' => $ownicon, 'subview' => '', 'value' => $value];
     }
 
     /**

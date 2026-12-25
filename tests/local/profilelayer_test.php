@@ -26,6 +26,7 @@
 namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\hook\display_row;
 
 /**
  * Tests for the profile layer's decision and template data.
@@ -41,6 +42,18 @@ use PHPUnit\Framework\Attributes\CoversClass;
  */
 #[CoversClass(profilelayer::class)]
 final class profilelayer_test extends \advanced_testcase {
+    /**
+     * Nobody answers the theme's display_row hook, whatever plugin is installed beside it: profilelayer_displayrow_test
+     * tests the answers.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->redirectHook(display_row::class, static function (): void {
+        });
+    }
+
     /**
      * Put the user agent back: core_useragent is a singleton.
      *
