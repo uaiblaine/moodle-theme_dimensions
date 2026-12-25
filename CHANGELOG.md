@@ -5,6 +5,22 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Boost Union v5.3-r6: its dark mode logos and colours beside the theme's** (2026100729; tier 3; no table change).
+  **Requires Boost Union 2026100517 (v5.3-r6)**: update Boost Union with the theme, in one upgrade.
+  - The side menu's header shows Boost Union's new "Compact logo (Dark mode)" in dark mode, as its navbar does.
+  - Where a site sets both Boost Union's dark mode compact logo and the theme's "Compact logo for dark surfaces", dark
+    mode shows Boost Union's file (the theme's was painted over it), and the theme's file is used on a dark navbar in
+    light mode, which Boost Union's does not cover. A site with only one of the two sees no change. The two settings'
+    descriptions say so.
+  - Export and import of settings: a flavour's dark mode logo, dark mode compact logo and its fourteen dark mode
+    colours now travel with it; they were left out of an export and of an undo snapshot. The image report holds Boost
+    Union's four dark mode logos (the site's two and a flavour's two) to the logo's limits and links each file.
+  - An undo snapshot kept before this update still restores: a flavour it holds unchanged is recognised as such
+    although the snapshot knows nothing of the new dark mode fields, which a restore leaves as they are.
+  - Not changed: with the *Adaptive* dark palette, the dark colours the theme derives (links, the primary button, the
+    focus ring, activity icons) still win over the dark mode colours set in Boost Union; with *Moodle default* Boost
+    Union's apply as it documents.
+
 - **The class report draws the family's filter bar** (2026100727; tier 2; no table change), a generated copy of the kit the
   Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
   reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider
