@@ -85,12 +85,23 @@ final class imagereport {
         'theme_boost_union/favicon' => self::ROLE_FAVICON,
         'theme_boost_union/logo' => self::ROLE_LOGO,
         'theme_boost_union/logocompact' => self::ROLE_LOGO,
+        'theme_boost_union/logodarkmode' => self::ROLE_LOGO,
+        'theme_boost_union/logocompactdarkmode' => self::ROLE_LOGO,
         'theme_dimensions/logodark' => self::ROLE_LOGO,
         'theme_dimensions/logocompactdark' => self::ROLE_LOGO,
         'theme_boost_union_flavours/flavours_look_favicon' => self::ROLE_FAVICON,
         'theme_boost_union_flavours/flavours_look_logo' => self::ROLE_LOGO,
         'theme_boost_union_flavours/flavours_look_logocompact' => self::ROLE_LOGO,
+        'theme_boost_union_flavours/flavours_look_logodarkmode' => self::ROLE_LOGO,
+        'theme_boost_union_flavours/flavours_look_logocompactdarkmode' => self::ROLE_LOGO,
     ];
+
+    /**
+     * @var array Boost Union's file settings whose route reads a size before the revision
+     *      (\theme_boost_union\util\pluginfile::serve_pluginfile(), its first branch): the address of any other
+     *      setting's file with a size in it is a file not found.
+     */
+    private const SIZED = ['logo', 'logodarkmode', 'logocompact', 'logocompactdarkmode', 'favicon'];
 
     /** @var string Over the export's entry cap: the export is refused while the file is there. */
     public const NOTEXPORTED = 'notexported';
@@ -343,8 +354,7 @@ final class imagereport {
      */
     public static function setting_file_url(array $entry, \stored_file $file): \core\url {
         $revision = max(0, (int) theme_get_revision());
-        $sized = $entry['component'] === 'theme_boost_union'
-            && in_array($entry['name'], ['logo', 'logocompact', 'favicon'], true);
+        $sized = $entry['component'] === 'theme_boost_union' && in_array($entry['name'], self::SIZED, true);
         return \core\url::make_pluginfile_url(
             (int) $file->get_contextid(),
             (string) $file->get_component(),
