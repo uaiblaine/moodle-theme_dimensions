@@ -88,9 +88,10 @@ final class scale_ratchet_test extends \basic_testcase {
     /** @var array Every stylesheet under scss/, by its path there: a sheet not named here fails the test. */
     private const SHEETS = [
         'adaptivedark.scss', 'adaptivepalette.scss', 'calendar.scss', 'category.scss', 'categoryhero.scss', 'compactnav.scss',
-        'competency.scss', 'competencyreport.scss', 'coursenotice.scss', 'darkrepairs.scss', 'drawer.scss', 'focusmode.scss',
-        'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss', 'post.scss', 'pre.scss',
-        'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss', 'sheets.scss', 'tertiarynav.scss',
+        'competency.scss', 'competencyreport.scss', 'coursenotice.scss', 'darkrepairs.scss', 'dimensionskit.scss',
+        'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss',
+        'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss',
+        'sheets.scss', 'tertiarynav.scss',
     ];
 
     /**
@@ -248,6 +249,11 @@ final class scale_ratchet_test extends \basic_testcase {
             '18px' => 2,
             '7px' => 3,
         ],
+        'dimensionskit.scss' => [
+            // The tooltip's padding (tooltip.md).
+            '0.35rem' => 1,
+            '0.55rem' => 1,
+        ],
         'landing.scss' => [
             '-3.5rem' => 2,
             '0.0625rem' => 1,
@@ -335,14 +341,19 @@ final class scale_ratchet_test extends \basic_testcase {
             '100ms' => 1,
         ],
         'competencyreport.scss' => [
-            // The class report's tooltip delay (D51), and the shell's first paint swapping its skeleton for its
-            // sentence after 10 s, in a 100 ms step (local_evidencehub's preload, copied).
-            '100ms' => 3,
+            // The shell's first paint swapping its skeleton for its sentence after 10 s, in a 100 ms step
+            // (local_evidencehub's preload, copied).
+            '100ms' => 2,
             '10s' => 2,
-            // The data report's progress line (data-report.md, 1.1 s), the skeleton's pulse (skeleton.md, 1.3 s) and
-            // the search's spinner, the reference's values.
+            // The data report's progress line (data-report.md, 1.1 s) and the skeleton's pulse (skeleton.md, 1.3 s), the
+            // reference's values.
             '1100ms' => 1,
             '1300ms' => 1,
+        ],
+        'dimensionskit.scss' => [
+            // The kit's sheet is generated: a value here changes with a sync, never by hand. The tooltip's delay (D51)
+            // and the search's spinner.
+            '100ms' => 1,
             '700ms' => 1,
         ],
         'drawer.scss' => [
@@ -376,6 +387,10 @@ final class scale_ratchet_test extends \basic_testcase {
         ],
         'competency.scss' => [
             'var(--dim-ds-radius-pill)' => 6,
+        ],
+        'dimensionskit.scss' => [
+            // The Filters button's counter.
+            '50rem' => 1,
         ],
         'landing.scss' => [
             'var(--dim-ds-radius-pill)' => 3,

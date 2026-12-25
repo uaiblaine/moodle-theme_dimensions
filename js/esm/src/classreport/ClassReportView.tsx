@@ -740,6 +740,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             />
             <Bar
                 labels={labels}
+                assets={props.assets}
                 narrow={narrow}
                 total={rows === null ? null : rows.total}
                 filters={filters}

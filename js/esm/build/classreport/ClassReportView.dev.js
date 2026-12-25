@@ -492,6 +492,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       Bar,
       {
         labels,
+        assets: props.assets,
         narrow,
         total: rows === null ? null : rows.total,
         filters,
@@ -578,7 +579,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 805,
+        lineNumber: 806,
         columnNumber: 13
       }
     ),
@@ -599,7 +600,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 822,
+        lineNumber: 823,
         columnNumber: 17
       }
     ) : null

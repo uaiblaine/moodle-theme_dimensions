@@ -110,7 +110,8 @@ final class classreport_source_test extends \basic_testcase {
      */
     public function test_the_columns_stop_at_the_limit(): void {
         $bar = $this->source('Bar.tsx');
-        $this->assertMatchesRegularExpression('~limit=\{\{most: props\.maxcolumns, note: ~', $bar);
+        $this->assertStringContainsString('const limit = {least: 1, most: props.maxcolumns, note: ', $bar);
+        $this->assertStringContainsString('columns={barColumns(props, limit)}', $bar);
         $view = $this->source('ClassReportView.tsx');
         $this->assertMatchesRegularExpression('~if \(on && shown > props\.maxcolumns\) \{\s*return;\s*\}~', $view);
         $this->assertStringContainsString('maxcolumns={props.maxcolumns}', $view);
@@ -180,18 +181,18 @@ final class classreport_source_test extends \basic_testcase {
             '~if \(key === FILTERS && newest\.current\[key\] === again\) \{\s*setUnstored\(false\);~',
             $source
         );
-        $this->assertStringContainsString('offers && !props.downloadheld ? props.formats', $this->source('Bar.tsx'));
-        $bar = (string) file_get_contents(dirname(__DIR__, 2) . '/js/esm/src/datareport/Bar.tsx');
-        $this->assertStringContainsString('{props.downloads.length > 0 || props.downloadheld ? (', $bar);
-        $this->assertStringContainsString('onClick={() => (held ? undefined : toggle(which))}', $bar);
+        // Held in its place, and with no link to press: the kit draws the button either way.
+        $bar = $this->source('Bar.tsx');
+        $this->assertStringContainsString('downloads={props.downloadheld ? [] : downloads}', $bar);
+        $this->assertStringContainsString('downloadsHeld={props.downloadheld && downloads.length > 0}', $bar);
     }
 
     /**
      * An error goes as the next attempt starts, so a second one in a row is announced; a choice not saved is said as such; and
-     * the focus of a control that goes stays in the report.
+     * the focus of a retry that goes stays in the report.
      *
      * Changes that must make it fail: the line left standing through the retry; one sentence for both failures; the focus left
-     * to fall to the page with a chip or a retry.
+     * to fall to the page with a retry.
      *
      * @return void
      */
@@ -215,9 +216,6 @@ final class classreport_source_test extends \basic_testcase {
                 $file
             );
         }
-        $bar = (string) file_get_contents($parts . 'datareport/Bar.tsx');
-        $this->assertSame(3, substr_count($bar, 'leave(event.currentTarget, '), 'A filter\'s chip, the search\'s and "Clear all".');
-        $this->assertStringContainsString('(left?.[gone.at] ?? triggers.current.filters)?.focus();', $bar);
     }
 
     /**

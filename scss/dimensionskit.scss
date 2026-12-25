@@ -1,0 +1,1050 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/* mdl kit: start. Generated copy of local_dimensionskit: change it there, never here. */
+
+/* The tokens, on the bar, on every layer that can leave it, and on the -root class for a part drawn outside a bar.
+   Each reads the family's name, then Bootstrap's, then a literal, and no rule below holds a colour of its own. */
+.theme-dimensions-kit-bar,
+.theme-dimensions-kit-menu,
+.theme-dimensions-kit-fpanel,
+.theme-dimensions-kit-root {
+    --theme-dimensions-kit-surface: var(--dimensions-surface, var(--bs-body-bg, #fff));
+    --theme-dimensions-kit-surface-alt: var(--dimensions-surface-alt, var(--bs-tertiary-bg, #f8f9fa));
+    --theme-dimensions-kit-surface-inset: var(--dimensions-surface-inset, var(--bs-secondary-bg, #e9ecef));
+    --theme-dimensions-kit-line: var(--dimensions-line, var(--bs-border-color, #dee2e6));
+    --theme-dimensions-kit-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
+    --theme-dimensions-kit-ink: var(--dimensions-ink, var(--bs-body-color, #1d2125));
+    --theme-dimensions-kit-ink-muted: var(--dimensions-ink-muted, var(--bs-secondary-color, rgba(29, 33, 37, .75)));
+    --theme-dimensions-kit-ink-faint: var(--dimensions-ink-faint, var(--bs-tertiary-color, rgba(29, 33, 37, .5)));
+    --theme-dimensions-kit-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, #0f6cbf));
+    --theme-dimensions-kit-on-brand-fill: var(--dimensions-on-brand-fill, #fff);
+    --theme-dimensions-kit-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #062b4c));
+    --theme-dimensions-kit-brand-tint: var(--dimensions-brand-tint, var(--bs-primary-bg-subtle, #cfe2f2));
+    --theme-dimensions-kit-brand-edge: var(--dimensions-brand-edge, var(--bs-primary-border-subtle, #9fc4e5));
+    --theme-dimensions-kit-favourite: var(--dimensions-favourite, #e8590c);
+    --theme-dimensions-kit-danger-ink: var(--dimensions-danger-ink, var(--bs-danger-text-emphasis, #51140d));
+    --theme-dimensions-kit-danger-tint: var(--dimensions-danger-tint, var(--bs-danger-bg-subtle, #f4d6d2));
+    --theme-dimensions-kit-hover:
+        var(
+            --dimensions-hover,
+            color-mix(in srgb, var(--theme-dimensions-kit-brand-tint) 55%, var(--theme-dimensions-kit-surface))
+        );
+    --theme-dimensions-kit-pressed:
+        var(
+            --dimensions-pressed,
+            color-mix(in srgb, var(--theme-dimensions-kit-brand-tint) 85%, var(--theme-dimensions-kit-surface))
+        );
+    --theme-dimensions-kit-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, #000));
+    --theme-dimensions-kit-focus-width: var(--dimensions-focus-width, 2px);
+    --theme-dimensions-kit-radius-xs: var(--dimensions-radius-xs, 4px);
+    --theme-dimensions-kit-radius-sm: var(--dimensions-radius-sm, 6px);
+    --theme-dimensions-kit-radius-md: var(--dimensions-radius-md, 8px);
+    --theme-dimensions-kit-radius-lg: var(--dimensions-radius-lg, 12px);
+    --theme-dimensions-kit-radius-xl: var(--dimensions-radius-xl, 16px);
+    --theme-dimensions-kit-elevation-sm:
+        var(
+            --dimensions-elevation-sm,
+            0 1px 2px rgba(7, 0, 147, .08),
+            0 1px 3px rgba(7, 0, 147, .06)
+        );
+    --theme-dimensions-kit-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(7, 0, 147, .1));
+    --theme-dimensions-kit-shadow: var(--dimensions-shadow, rgba(0, 0, 0, .1));
+    --theme-dimensions-kit-motion-fast: var(--dimensions-motion-fast, 150ms);
+    --theme-dimensions-kit-motion-base: var(--dimensions-motion-base, 250ms);
+    --theme-dimensions-kit-motion-ease: var(--dimensions-motion-ease, cubic-bezier(.4, 0, .2, 1));
+    --theme-dimensions-kit-bar-inner: 2rem;
+}
+
+/* The dark mode's shadows, the only values of the kit's own that it must undo. */
+[data-bs-theme="dark"] .theme-dimensions-kit-bar,
+[data-bs-theme="dark"] .theme-dimensions-kit-menu,
+[data-bs-theme="dark"] .theme-dimensions-kit-fpanel,
+[data-bs-theme="dark"] .theme-dimensions-kit-root {
+    --theme-dimensions-kit-elevation-sm: var(--dimensions-elevation-sm, 0 1px 2px rgba(0, 0, 0, .5));
+    --theme-dimensions-kit-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(0, 0, 0, .55));
+    --theme-dimensions-kit-shadow: var(--dimensions-shadow, rgba(0, 0, 0, .5));
+}
+
+@media (pointer: coarse) {
+    .theme-dimensions-kit-bar,
+    .theme-dimensions-kit-menu,
+    .theme-dimensions-kit-fpanel,
+    .theme-dimensions-kit-root {
+        --theme-dimensions-kit-bar-inner: 2.25rem;
+    }
+}
+
+/* An icon as core's renderer wrote it, at the size of the control it is in. The outer element's font size is the
+   icon's size, so a control changes one property and an image icon follows it too. */
+.theme-dimensions-kit-icon {
+    display: inline-flex;
+    flex: none;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.theme-dimensions-kit-icon .icon {
+    font-size: 1em;
+    height: 1em;
+    margin: 0;
+    padding: 0;
+    width: 1em;
+}
+
+/* The bar. */
+.theme-dimensions-kit-bar {
+    align-items: center;
+    color: var(--theme-dimensions-kit-ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    position: relative;
+}
+
+.theme-dimensions-kit-bar-spacer {
+    flex: 1 1 0;
+}
+
+/* The row of controls is the panel's anchor, so the panel hangs under it and never under the chips. */
+.theme-dimensions-kit-bar-controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    position: relative;
+}
+
+.theme-dimensions-kit-bar-cluster {
+    align-items: center;
+    background: var(--theme-dimensions-kit-surface-inset);
+    border-radius: var(--theme-dimensions-kit-radius-lg);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    min-height: calc(var(--theme-dimensions-kit-bar-inner) + 0.5rem);
+}
+
+.theme-dimensions-kit-bar-count {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    padding-block: 0;
+    padding-inline: 0.75rem 0.5rem;
+    white-space: nowrap;
+}
+
+.theme-dimensions-kit-bar-count:empty {
+    padding: 0;
+}
+
+.theme-dimensions-kit-capsule {
+    align-items: center;
+    background: var(--theme-dimensions-kit-surface);
+    border: 1px solid var(--theme-dimensions-kit-line);
+    border-radius: var(--theme-dimensions-kit-radius-lg);
+    box-shadow: var(--theme-dimensions-kit-elevation-sm);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    position: relative;
+}
+
+/* A button and the menu that hangs under it, at its end. */
+.theme-dimensions-kit-anchor {
+    display: inline-flex;
+    position: relative;
+}
+
+/* The focus ring of every control the kit draws. */
+.theme-dimensions-kit-iconbtn:focus-visible,
+.theme-dimensions-kit-seg-cell:focus-visible,
+.theme-dimensions-kit-eraser:focus-visible,
+.theme-dimensions-kit-chip:focus-visible,
+.theme-dimensions-kit-clearall:focus-visible,
+.theme-dimensions-kit-fpanel-opt:focus-visible,
+.theme-dimensions-kit-search-field:focus-within {
+    outline: var(--theme-dimensions-kit-focus-width) solid var(--theme-dimensions-kit-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Inwards where the items touch each other, or their container clips. */
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item:focus-visible,
+.theme-dimensions-kit-fpanel-row:focus-visible {
+    outline: var(--theme-dimensions-kit-focus-width) solid var(--theme-dimensions-kit-focus-ring);
+    outline-offset: -2px;
+}
+
+/* Icon button. */
+.theme-dimensions-kit-iconbtn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    height: var(--theme-dimensions-kit-bar-inner);
+    justify-content: center;
+    min-width: var(--theme-dimensions-kit-bar-inner);
+    padding: 0 0.375rem;
+    position: relative;
+}
+
+.theme-dimensions-kit-iconbtn:hover {
+    background: var(--theme-dimensions-kit-surface-alt);
+    color: var(--theme-dimensions-kit-ink);
+}
+
+.theme-dimensions-kit-iconbtn[aria-disabled="true"],
+.theme-dimensions-kit-iconbtn[aria-disabled="true"]:hover {
+    background: transparent;
+    color: var(--theme-dimensions-kit-ink-faint);
+    cursor: default;
+}
+
+.theme-dimensions-kit-iconbtn[aria-pressed="true"],
+.theme-dimensions-kit-iconbtn[aria-expanded="true"] {
+    background: var(--theme-dimensions-kit-brand-tint);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+/* The star is the only toggle of the capsule. */
+.theme-dimensions-kit-iconbtn[aria-pressed="true"] > .theme-dimensions-kit-icon {
+    color: var(--theme-dimensions-kit-favourite);
+}
+
+.theme-dimensions-kit-chevron {
+    font-size: 0.75rem;
+}
+
+/* Counters. */
+.theme-dimensions-kit-counter {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.theme-dimensions-kit-badge {
+    background: var(--theme-dimensions-kit-brand-fill);
+    border-radius: 50rem;
+    color: var(--theme-dimensions-kit-on-brand-fill);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    height: 1rem;
+    inset-inline-end: -0.25rem;
+    line-height: 1rem;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    position: absolute;
+    text-align: center;
+    top: -0.25rem;
+}
+
+.theme-dimensions-kit-badge[hidden] {
+    display: none;
+}
+
+/* Tooltip: the balloon over its host with the arrow between them. Never while the host's own layer is open. */
+[data-theme-dimensions-kit-tip]::after,
+[data-theme-dimensions-kit-tip]::before {
+    inset-inline-start: 50%;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+[data-theme-dimensions-kit-tip]::after {
+    background: var(--theme-dimensions-kit-ink);
+    border-radius: var(--theme-dimensions-kit-radius-sm);
+    bottom: calc(100% + 0.5rem);
+    box-shadow: 0 0.5rem 1rem var(--theme-dimensions-kit-shadow);
+    color: var(--theme-dimensions-kit-surface);
+    content: attr(data-theme-dimensions-kit-tip);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
+    max-width: 16.25rem;
+    padding: 0.35rem 0.55rem;
+    text-align: center;
+    white-space: normal;
+    width: max-content;
+    z-index: 20;
+}
+
+[data-theme-dimensions-kit-tip]::before {
+    border: 5px solid transparent;
+    border-top-color: var(--theme-dimensions-kit-ink);
+    bottom: calc(100% - 0.125rem);
+    content: "";
+    z-index: 21;
+}
+
+/* A transform does not follow the direction, so the half step back needs its own. */
+.dir-rtl [data-theme-dimensions-kit-tip]::after,
+.dir-rtl [data-theme-dimensions-kit-tip]::before {
+    transform: translateX(50%);
+}
+
+/* The search ends the bar: its balloons end where their host does, and stay over the bar. */
+.theme-dimensions-kit-search [data-theme-dimensions-kit-tip]::after,
+.dir-rtl .theme-dimensions-kit-search [data-theme-dimensions-kit-tip]::after {
+    inset-inline: auto 0;
+    transform: none;
+}
+
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):hover::after,
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):hover::before,
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    opacity: 1;
+}
+
+/* One balloon at a time: under the pointer, the focused neighbour's goes. */
+.theme-dimensions-kit-capsule:hover [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):not(:hover)::after,
+.theme-dimensions-kit-capsule:hover [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):not(:hover)::before {
+    opacity: 0;
+}
+
+/* Segmented control. */
+.theme-dimensions-kit-seg {
+    background: var(--theme-dimensions-kit-surface-inset);
+    border: 1px solid transparent;
+    border-radius: var(--theme-dimensions-kit-radius-lg);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    position: relative;
+}
+
+.theme-dimensions-kit-seg-cell {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    min-height: var(--theme-dimensions-kit-bar-inner);
+    padding: 0 0.75rem;
+    position: relative;
+}
+
+.theme-dimensions-kit-seg-cell[aria-checked="true"] {
+    background: var(--theme-dimensions-kit-surface);
+    box-shadow: var(--theme-dimensions-kit-elevation-sm);
+    color: var(--theme-dimensions-kit-ink);
+    font-weight: 600;
+}
+
+.theme-dimensions-kit-seg-thumb {
+    background: var(--theme-dimensions-kit-surface);
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    box-shadow: var(--theme-dimensions-kit-elevation-sm);
+    color: var(--theme-dimensions-kit-ink);
+    inset-inline-start: 0;
+    position: absolute;
+    top: 0;
+}
+
+.theme-dimensions-kit-seg--thumb .theme-dimensions-kit-seg-cell[aria-checked="true"] {
+    background: transparent;
+    box-shadow: none;
+    color: var(--theme-dimensions-kit-ink);
+}
+
+/* The search in place. */
+.theme-dimensions-kit-search-field {
+    align-items: center;
+    background: var(--theme-dimensions-kit-surface-inset);
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.375rem;
+    height: var(--theme-dimensions-kit-bar-inner);
+    padding: 0 0.5rem;
+}
+
+.theme-dimensions-kit-search-field .theme-dimensions-kit-search-input {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: var(--theme-dimensions-kit-ink);
+    font-size: 0.875rem;
+    min-width: 60px;
+    outline: none;
+    padding: 0;
+    width: 190px;
+}
+
+/* iOS zooms the page into a field whose text is under 16px, and leaves it zoomed. */
+@media (pointer: coarse) {
+    .theme-dimensions-kit-search-field .theme-dimensions-kit-search-input,
+    .theme-dimensions-kit-fpanel-find .form-control,
+    .theme-dimensions-kit-fpanel-find .form-select {
+        font-size: 1rem;
+    }
+}
+
+/* The eraser is the one control that clears. */
+.theme-dimensions-kit-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.theme-dimensions-kit-eraser {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--theme-dimensions-kit-radius-xs);
+    color: var(--theme-dimensions-kit-ink-muted);
+    display: inline-flex;
+    flex: none;
+    height: 1.5rem;
+    justify-content: center;
+    margin-inline-end: -0.25rem;
+    padding: 0;
+    position: relative;
+    width: 1.5rem;
+}
+
+.theme-dimensions-kit-eraser:hover {
+    background: var(--theme-dimensions-kit-surface-alt);
+    color: var(--theme-dimensions-kit-ink);
+}
+
+.theme-dimensions-kit-spin {
+    border: 2px solid var(--theme-dimensions-kit-line);
+    border-radius: 50%;
+    border-top-color: var(--theme-dimensions-kit-brand-fill);
+    flex: none;
+    height: 1rem;
+    width: 1rem;
+}
+
+/* The suggestions: the menu's measures under the field, at the bar's end. The focus stays in the field, so the active
+   option wears the ring. */
+.theme-dimensions-kit-suggest {
+    background: var(--theme-dimensions-kit-surface);
+    border: 1px solid var(--theme-dimensions-kit-line);
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    box-shadow: var(--theme-dimensions-kit-elevation-md);
+    color: var(--theme-dimensions-kit-ink);
+    inset-inline-end: 0;
+    max-height: 22rem;
+    min-width: 100%;
+    overflow-y: auto;
+    padding: 0.25rem;
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    width: 20rem;
+    z-index: 21;
+}
+
+.theme-dimensions-kit-suggest-option {
+    align-items: center;
+    border-radius: var(--theme-dimensions-kit-radius-xs);
+    color: var(--theme-dimensions-kit-ink);
+    cursor: pointer;
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.theme-dimensions-kit-suggest-option:hover,
+.theme-dimensions-kit-suggest-option[aria-selected="true"] {
+    background: var(--theme-dimensions-kit-hover);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-suggest-option[aria-selected="true"] {
+    outline: var(--theme-dimensions-kit-focus-width) solid var(--theme-dimensions-kit-focus-ring);
+    outline-offset: -2px;
+}
+
+.theme-dimensions-kit-suggest-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.theme-dimensions-kit-suggest-group,
+.theme-dimensions-kit-suggest-count {
+    color: var(--theme-dimensions-kit-ink-muted);
+    flex: none;
+    font-size: 0.75rem;
+}
+
+.theme-dimensions-kit-suggest-group {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.theme-dimensions-kit-suggest-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.theme-dimensions-kit-suggest-mark {
+    background: var(--theme-dimensions-kit-brand-tint);
+    color: var(--theme-dimensions-kit-brand-ink);
+    font-weight: 600;
+    padding: 0;
+}
+
+/* Chips. */
+.theme-dimensions-kit-chips {
+    align-items: center;
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.theme-dimensions-kit-chips[hidden] {
+    display: none;
+}
+
+.theme-dimensions-kit-chip {
+    align-items: center;
+    background: var(--theme-dimensions-kit-brand-tint);
+    border: 1px solid var(--theme-dimensions-kit-brand-edge);
+    border-radius: var(--theme-dimensions-kit-radius-sm);
+    color: var(--theme-dimensions-kit-brand-ink);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    height: 1.75rem;
+    max-width: 100%;
+    padding-block: 0;
+    padding-inline: 0.5rem 0.375rem;
+}
+
+.theme-dimensions-kit-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.theme-dimensions-kit-chip .theme-dimensions-kit-icon {
+    font-size: 0.75rem;
+}
+
+.theme-dimensions-kit-clearall {
+    background: none;
+    border: 0;
+    color: var(--theme-dimensions-kit-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0 0.25rem;
+}
+
+.theme-dimensions-kit-clearall:hover {
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+/* The layers: a menu under its button, the panel under the row of controls, each at that box's end. */
+.theme-dimensions-kit-menu,
+.theme-dimensions-kit-fpanel {
+    background: var(--theme-dimensions-kit-surface);
+    border: 1px solid var(--theme-dimensions-kit-line);
+    box-shadow: var(--theme-dimensions-kit-elevation-md);
+    color: var(--theme-dimensions-kit-ink);
+    inset-inline-end: 0;
+    max-height: 70vh;
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    z-index: 20;
+}
+
+.theme-dimensions-kit-menu[hidden],
+.theme-dimensions-kit-fpanel[hidden] {
+    display: none;
+}
+
+/* Menu. */
+.theme-dimensions-kit-menu {
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    max-width: 24rem;
+    min-width: 13.75rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+    width: max-content;
+}
+
+.theme-dimensions-kit-menu-head {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.375rem 0.5rem 0.125rem;
+}
+
+/* No wider than its lines read well: the menu takes the width of its widest item. */
+.theme-dimensions-kit-menu-note {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    max-width: 16rem;
+    padding: 0.375rem 0.5rem;
+}
+
+.theme-dimensions-kit-menu-sep {
+    border-top: 1px solid var(--theme-dimensions-kit-line);
+    margin: 0.25rem 0;
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--theme-dimensions-kit-radius-xs);
+    color: var(--theme-dimensions-kit-ink);
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+    width: 100%;
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item[aria-checked="true"] {
+    font-weight: 600;
+}
+
+.theme-dimensions-kit-menu-item > .theme-dimensions-kit-icon:first-child {
+    color: var(--theme-dimensions-kit-ink-muted);
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item:hover {
+    background: var(--theme-dimensions-kit-hover);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-menu-item:hover > .theme-dimensions-kit-icon:first-child {
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item:active {
+    background: var(--theme-dimensions-kit-pressed);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item--danger,
+.theme-dimensions-kit-menu-item--danger > .theme-dimensions-kit-icon:first-child,
+.theme-dimensions-kit-menu-item--danger:hover > .theme-dimensions-kit-icon:first-child {
+    color: var(--theme-dimensions-kit-danger-ink);
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item--danger:hover {
+    background: var(--theme-dimensions-kit-danger-tint);
+    color: var(--theme-dimensions-kit-danger-ink);
+}
+
+.theme-dimensions-kit-menu .theme-dimensions-kit-menu-item[aria-disabled="true"],
+.theme-dimensions-kit-menu-item[aria-disabled="true"] > .theme-dimensions-kit-icon:first-child {
+    background: transparent;
+    color: var(--theme-dimensions-kit-ink-faint);
+    cursor: default;
+}
+
+/* Never narrower than its longest word (no min-width of 0): in a menu held to the screen's width the hint beside it
+   would be drawn over it. */
+.theme-dimensions-kit-menu-label {
+    flex: 1 1 auto;
+}
+
+.theme-dimensions-kit-fpanel-row > .theme-dimensions-kit-fpanel-label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.theme-dimensions-kit-menu-hint {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.theme-dimensions-kit-menu-hint--new {
+    color: var(--theme-dimensions-kit-brand-ink);
+    font-weight: 600;
+}
+
+.theme-dimensions-kit-tick {
+    color: var(--theme-dimensions-kit-brand-ink);
+    visibility: hidden;
+}
+
+[aria-checked="true"] > .theme-dimensions-kit-tick {
+    visibility: visible;
+}
+
+/* The check box of a choice, in a menu or a searched list. */
+.theme-dimensions-kit-box {
+    align-items: center;
+    border: 1px solid var(--theme-dimensions-kit-control-line);
+    border-radius: var(--theme-dimensions-kit-radius-xs);
+    display: inline-flex;
+    flex: none;
+    height: 1rem;
+    justify-content: center;
+    width: 1rem;
+}
+
+.theme-dimensions-kit-box > .theme-dimensions-kit-icon {
+    font-size: 0.75rem;
+    opacity: 0;
+}
+
+[aria-checked="true"] > .theme-dimensions-kit-box,
+[aria-pressed="true"] > .theme-dimensions-kit-box {
+    background: var(--theme-dimensions-kit-brand-fill);
+    border-color: var(--theme-dimensions-kit-brand-fill);
+    color: var(--theme-dimensions-kit-on-brand-fill);
+}
+
+[aria-checked="true"] > .theme-dimensions-kit-box > .theme-dimensions-kit-icon,
+[aria-pressed="true"] > .theme-dimensions-kit-box > .theme-dimensions-kit-icon {
+    opacity: 1;
+}
+
+/* Filter panel: the groups scroll, the foot stays in view. */
+.theme-dimensions-kit-fpanel {
+    border-radius: var(--theme-dimensions-kit-radius-lg);
+    display: flex;
+    flex-direction: column;
+    min-width: 18.75rem;
+    outline: none;
+    width: 24rem;
+}
+
+.theme-dimensions-kit-fpanel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem;
+}
+
+.theme-dimensions-kit-fpanel-group {
+    margin-bottom: 0.75rem;
+}
+
+.theme-dimensions-kit-fpanel-head {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0 0 0.375rem;
+}
+
+.theme-dimensions-kit-fpanel-opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.theme-dimensions-kit-fpanel-opt {
+    align-items: center;
+    background: var(--theme-dimensions-kit-surface);
+    border: 1px solid var(--theme-dimensions-kit-control-line);
+    border-radius: var(--theme-dimensions-kit-radius-sm);
+    color: var(--theme-dimensions-kit-ink);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    line-height: 1.25;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.5rem;
+    text-align: start;
+}
+
+.theme-dimensions-kit-fpanel-opt[aria-checked="true"],
+.theme-dimensions-kit-fpanel-opt[aria-pressed="true"] {
+    background: var(--theme-dimensions-kit-brand-tint);
+    border-color: var(--theme-dimensions-kit-brand-edge);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-fpanel-find {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.theme-dimensions-kit-fpanel-find .form-control {
+    flex: 1 1 10rem;
+    width: auto;
+}
+
+.theme-dimensions-kit-fpanel-find .form-select {
+    flex: 0 1 auto;
+    width: auto;
+}
+
+.theme-dimensions-kit-fpanel-list {
+    border: 1px solid var(--theme-dimensions-kit-line);
+    border-radius: var(--theme-dimensions-kit-radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin-top: 0.375rem;
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+}
+
+.theme-dimensions-kit-fpanel-row {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--theme-dimensions-kit-radius-xs);
+    color: var(--theme-dimensions-kit-ink);
+    display: flex;
+    flex: none;
+    font-size: 0.8125rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0 0.5rem;
+    text-align: start;
+}
+
+.theme-dimensions-kit-fpanel-row:hover {
+    background: var(--theme-dimensions-kit-hover);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-fpanel-row:active {
+    background: var(--theme-dimensions-kit-pressed);
+    color: var(--theme-dimensions-kit-brand-ink);
+}
+
+.theme-dimensions-kit-fpanel-row[aria-pressed="true"] {
+    font-weight: 600;
+}
+
+.theme-dimensions-kit-note {
+    color: var(--theme-dimensions-kit-ink-muted);
+    font-size: 0.8125rem;
+    margin: 0.25rem 0;
+}
+
+.theme-dimensions-kit-fpanel-foot {
+    border-top: 1px solid var(--theme-dimensions-kit-line);
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+    justify-content: space-between;
+    padding: 0.75rem;
+}
+
+.theme-dimensions-kit-fpanel-foot .btn {
+    min-height: 2rem;
+}
+
+/* The narrow step: the controls on a line of their own, then the scope, its cells sharing the width, then the
+   chips. A menu hangs from the controls' end, since under a button near the start it would leave the screen. */
+.theme-dimensions-kit-bar--narrow > .theme-dimensions-kit-bar-spacer {
+    display: none;
+}
+
+.theme-dimensions-kit-bar--narrow > .theme-dimensions-kit-bar-controls {
+    flex: 1 0 100%;
+}
+
+.theme-dimensions-kit-bar--narrow > .theme-dimensions-kit-seg {
+    flex: 1 0 100%;
+    order: 1;
+}
+
+/* An equal share each, but never less than the cell's words: in a side column a third of the line is too little. */
+.theme-dimensions-kit-bar--narrow > .theme-dimensions-kit-seg > .theme-dimensions-kit-seg-cell {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: min-content;
+    padding: 0 0.375rem;
+}
+
+.theme-dimensions-kit-bar--narrow > .theme-dimensions-kit-chips {
+    order: 2;
+}
+
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-capsule,
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-anchor {
+    position: static;
+}
+
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-menu {
+    max-width: 100%;
+}
+
+/* The line's width, which in a side column is less than the list's own. */
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-suggest {
+    width: auto;
+}
+
+.theme-dimensions-kit-bar--narrow.theme-dimensions-kit-bar--searching .theme-dimensions-kit-bar-cluster {
+    display: none;
+}
+
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-search-field,
+.theme-dimensions-kit-bar--narrow.theme-dimensions-kit-bar--searching .theme-dimensions-kit-search {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-search-field .theme-dimensions-kit-search-input {
+    flex: 1 1 auto;
+    width: auto;
+}
+
+.theme-dimensions-kit-fpanel--sheet {
+    border-radius: var(--theme-dimensions-kit-radius-xl) var(--theme-dimensions-kit-radius-xl) 0 0;
+    bottom: 0;
+    inset-inline: 0;
+    max-height: 80vh;
+    position: fixed;
+    top: auto;
+    width: auto;
+    z-index: 1050;
+}
+
+/* Motion: a toggle changes at fast, a hover arrives at fast and leaves at base, a layer enters from its button's
+   side and closes at once. */
+@media (prefers-reduced-motion: no-preference) {
+    .theme-dimensions-kit-iconbtn,
+    .theme-dimensions-kit-eraser,
+    .theme-dimensions-kit-seg-cell,
+    .theme-dimensions-kit-chip,
+    .theme-dimensions-kit-clearall,
+    .theme-dimensions-kit-fpanel-opt,
+    .theme-dimensions-kit-box {
+        transition:
+            background-color var(--theme-dimensions-kit-motion-fast) var(--theme-dimensions-kit-motion-ease),
+            border-color var(--theme-dimensions-kit-motion-fast) var(--theme-dimensions-kit-motion-ease),
+            color var(--theme-dimensions-kit-motion-fast) var(--theme-dimensions-kit-motion-ease);
+    }
+
+    .theme-dimensions-kit-menu .theme-dimensions-kit-menu-item,
+    .theme-dimensions-kit-menu-item > .theme-dimensions-kit-icon:first-child,
+    .theme-dimensions-kit-fpanel-row {
+        transition:
+            background-color var(--theme-dimensions-kit-motion-base) var(--theme-dimensions-kit-motion-ease),
+            color var(--theme-dimensions-kit-motion-base) var(--theme-dimensions-kit-motion-ease),
+            transform var(--theme-dimensions-kit-motion-base) var(--theme-dimensions-kit-motion-ease);
+    }
+
+    .theme-dimensions-kit-menu .theme-dimensions-kit-menu-item:hover,
+    .theme-dimensions-kit-menu-item:hover > .theme-dimensions-kit-icon:first-child,
+    .theme-dimensions-kit-fpanel-row:hover {
+        transition-duration: var(--theme-dimensions-kit-motion-fast);
+    }
+
+    .theme-dimensions-kit-menu-item:not([aria-disabled="true"]):hover > .theme-dimensions-kit-icon:first-child {
+        transform: translateX(0.125rem);
+    }
+
+    .dir-rtl .theme-dimensions-kit-menu-item:not([aria-disabled="true"]):hover > .theme-dimensions-kit-icon:first-child {
+        transform: translateX(-0.125rem);
+    }
+
+    .theme-dimensions-kit-chevron {
+        transition: transform var(--theme-dimensions-kit-motion-base) var(--theme-dimensions-kit-motion-ease);
+    }
+
+    .theme-dimensions-kit-box > .theme-dimensions-kit-icon {
+        transform: scale(.6);
+        transition:
+            opacity var(--theme-dimensions-kit-motion-fast) var(--theme-dimensions-kit-motion-ease),
+            transform var(--theme-dimensions-kit-motion-base) var(--theme-dimensions-kit-motion-ease);
+    }
+
+    [aria-checked="true"] > .theme-dimensions-kit-box > .theme-dimensions-kit-icon,
+    [aria-pressed="true"] > .theme-dimensions-kit-box > .theme-dimensions-kit-icon {
+        transform: none;
+    }
+
+    .theme-dimensions-kit-seg-thumb {
+        transition: transform var(--theme-dimensions-kit-motion-base) var(--theme-dimensions-kit-motion-ease);
+    }
+
+    [data-theme-dimensions-kit-tip]::after,
+    [data-theme-dimensions-kit-tip]::before {
+        transition: opacity var(--theme-dimensions-kit-motion-fast) ease;
+    }
+
+    .theme-dimensions-kit-menu:not([hidden]),
+    .theme-dimensions-kit-fpanel:not([hidden]),
+    .theme-dimensions-kit-search-field {
+        animation: theme-dimensions-kit-enter var(--theme-dimensions-kit-motion-fast) var(--theme-dimensions-kit-motion-ease);
+    }
+
+    .theme-dimensions-kit-fpanel--sheet:not([hidden]) {
+        animation-name: theme-dimensions-kit-rise;
+    }
+
+    .theme-dimensions-kit-spin {
+        animation: theme-dimensions-kit-spin 700ms linear infinite;
+    }
+}
+
+/* The rest before a tooltip shows is not motion: it holds with less motion too. */
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):hover::after,
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):hover::before,
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+[data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    transition-delay: 100ms;
+}
+
+.theme-dimensions-kit-iconbtn[aria-expanded="true"] > .theme-dimensions-kit-chevron {
+    transform: rotate(180deg);
+}
+
+@keyframes theme-dimensions-kit-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+}
+
+@keyframes theme-dimensions-kit-rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.25rem);
+    }
+}
+
+@keyframes theme-dimensions-kit-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* mdl kit: end. */
