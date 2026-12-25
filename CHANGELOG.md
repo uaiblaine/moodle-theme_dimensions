@@ -5,6 +5,10 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A place for one row of another plugin in the profile layer** (2026100726; tier 2; no table change). A plugin can answer the new hook
+  `\theme_dimensions\hook\display_row` with one row for the layer's "Display" group: a link to something it opens over the
+  page, with a label and what is in force ("3 on"). The row stands under the colour mode, before the look and the language,
+  and the same link of Moodle's user menu leaves "My area", so it is listed once. Without such a plugin nothing changes.
 - **Larger text on a phone, and the theme under a colour scheme** (2026100723; tier 2; no table change):
   - On a phone, with the text at 150 % or more (or at any size on a 320 px screen), the user button left the screen, and
     with it the only way to the profile layer. The search, then the notifications, then the site's name now leave the

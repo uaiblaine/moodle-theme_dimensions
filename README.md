@@ -562,7 +562,8 @@ the colour mode, the look and the language. The menu button opens the site's nav
   menu on the server: the picture with the title and further lines (*Identity fields* below), "View profile" and "Edit
   profile", a notice with the way back while an administrator is logged in as somebody, the user menu items under "My
   area" (Boost Union's user menu smart menus among them), Preferences and the role switch under "Account", the colour
-  mode, the look and the language under "Display", and Log out at its foot. At the side of the page, a bottom sheet on a
+  mode, the look and the language under "Display", and Log out at its foot. Another plugin can add one row to "Display"
+  by answering the hook `\theme_dimensions\hook\display_row`. At the side of the page, a bottom sheet on a
   phone. It is a dialog: the keyboard stays inside it while it is open, Escape leaves a sub-view first and then closes
   it, and closing gives the focus back to the user button. Boost Union's user menu stays on the page as the fallback.
   Visitors, the guest account and the Moodle app never get it. It stores nothing.
