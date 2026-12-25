@@ -5,6 +5,10 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Category page under a colour scheme** (tier 1; styles only: purge the caches). With a light scheme of
+  `local_accessibility`, such as "Cream", the name of an area was dark blue on its poster's own dark blue, and could not be
+  read. The same happened to the main button and to the order in force in an area's panel. The three now keep the ink of
+  the ground they stand on, as the links of the page's header already did.
 - **The class report draws the family's filter bar** (2026100727; tier 2; no table change), a generated copy of the kit the
   Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
   reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider
