@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **The class report draws the family's filter bar** (2026100725; tier 2; no table change), a generated copy of the kit the
+- **The class report draws the family's filter bar** (2026100727; tier 2; no table change), a generated copy of the kit the
   Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
   reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider
   on a desktop; and the icons are the site's Font Awesome ones. The 24 strings only the old bar read
