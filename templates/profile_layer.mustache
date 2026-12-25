@@ -23,7 +23,8 @@
     amd/src/profilelayer.js, armed by the renderer beside this print, takes the user button over and opens it; the
     data-region, data-view and data-action hooks below are what it addresses. Every destination it holds is a link
     to a page of its own (the profile, Preferences, core's ?lang= address, the Look choice page), so the layer adds
-    nothing a person needs JavaScript to reach.
+    nothing a person needs JavaScript to reach. The one exception is the row another plugin may give through
+    theme_dimensions\hook\display_row: a link to an element of the page itself, whose press closes the layer.
 
     The group dimensions-layer-phone is empty and hidden as printed: amd/src/phonemenu.js fills it with the navbar's
     controls that move to the user button on a phone (theme_dimensions\local\phonenav), once the layer is armed,
@@ -45,7 +46,7 @@
     * editurl - the address of "Edit profile", or false
     * loggedinas - false, or the notice under "log in as": text, returnurl, returnlabel
     * groups - each with key, label, first, modes (false, or cookieattributes and options), hasrows and rows
-      (label, url, icon, ownicon, subview, value)
+      (label, url, icon, ownicon, subview, value: shown at the row's end, with an arrow only on a row that opens a sub-view)
     * foot - false, or Log out (core's way back under "log in as"): url, label
     * subviews - each with key, title, radio, look and options (label, url, iscurrent, lang, flavour, mark)
 
@@ -103,6 +104,8 @@
                 },
                 "hasrows": true,
                 "rows": [
+                    {"label": "Reading aids", "url": "#reading-aids", "icon": "fa fa-universal-access", "ownicon": false,
+                        "subview": "", "value": "3 on"},
                     {"label": "Look", "url": "", "icon": "fa fa-palette", "ownicon": false, "subview": "look",
                         "value": "Harbour"},
                     {"label": "Language", "url": "", "icon": "fa fa-language", "ownicon": false,
@@ -206,7 +209,7 @@
                 {{#rows}}
                 <li>
                     {{^subview}}
-                    <a class="dimensions-layer-row" href="{{url}}">{{#ownicon}}{{#pix}} {{key}}, {{component}} {{/pix}}{{/ownicon}}{{^ownicon}}<i class="icon {{icon}} fa-fw" aria-hidden="true"></i>{{/ownicon}}<span>{{label}}</span></a>
+                    <a class="dimensions-layer-row" href="{{url}}">{{#ownicon}}{{#pix}} {{key}}, {{component}} {{/pix}}{{/ownicon}}{{^ownicon}}<i class="icon {{icon}} fa-fw" aria-hidden="true"></i>{{/ownicon}}<span>{{label}}</span>{{#value}} <span class="dimensions-layer-value">{{value}}</span>{{/value}}</a>
                     {{/subview}}
                     {{#subview}}
                     <button type="button" class="dimensions-layer-row" data-action="dimensions-layer-open" aria-controls="{{uniqid}}-view-{{subview}}"><i class="icon {{icon}} fa-fw" aria-hidden="true"></i><span>{{label}}</span>

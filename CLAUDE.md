@@ -354,6 +354,7 @@ classes/local/identity.php     Which field identifies a person (navbar name; the
 classes/local/profilelayer.php The profile layer: whether a page gets it and its data, from core's user menu;
                                templates/profile_layer.mustache, scss/profilelayer.scss, amd/src/profilelayer.js.
                                See "The profile layer".
+classes/hook/display_row.php   The theme's own hook: one row of another plugin in the profile layer's "Display" group.
 classes/local/drawernav.php    The mobile drawer of a logged-in account, the site's navigation alone: whether a page
                                gets it and its data, from core's primary navigation; templates/drawer_nav.mustache and
                                drawer_item.mustache, scss/drawer.scss, amd/src/drawer.js. drawersummary.php is its
@@ -960,6 +961,11 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
   everything else with an address is "My area" in core's order. A new kind of core item gets its place in `profilelayer::sort()` by its address.
 - **Colour mode, Look and Language are the layer's own builders** (`appearance()`, `look()`, `language()`), and
   nowhere else: the navigation drawer holds nothing about the person (section "The navigation drawer").
+- **One row of another plugin stands first in "Display"** (`classes/hook/display_row.php`, asked by `given_row()` once per
+  `context()`; gates `displayrow_*`). The hook judges the answer as it is given (an element's id, a visible label, bounded
+  UTF-8 texts) and keeps the last valid one; whatever a listener throws costs the row, never the page. The row of "My
+  area" at exactly `#<target>` leaves only then. The row needs `class="dimensions-layer-row"` and an address that starts
+  with `#`, by which the module closes the layer, and the space before its value, or the link's name runs the two together.
 - **"Edit profile" is a copy of core's rule for the profile page's `editprofile` node** (`lib/myprofilelib.php`),
   asked for one's own record on the site profile, with the own-profile capability asked first so the common case
   reads no user context. `profilelayer_test::test_edit_profile_follows_cores_profile_page` builds core's tree beside
