@@ -47,10 +47,10 @@ use theme_dimensions\local\category\rows;
  * asked, which matters:
  *
  * 1. validate_parameters().
- * 2. The cheap vocabulary and shape checks, before login - a negative page, a
- *    chip or sort outside its vocabulary, a date that is not one or a pair of
- *    them given backwards, anything but the term at the root, two filters
- *    naming one field. The chip's vocabulary is the state chips alone: the
+ * 2. The cheap vocabulary and shape checks, before login - a term longer than
+ *    the public service takes, a negative page, a chip or sort outside its
+ *    vocabulary, a date that is not one or a pair of them given backwards,
+ *    anything but the term at the root, two filters naming one field. The chip's vocabulary is the state chips alone: the
  *    favourites are `fav`, and the older spelling of them as a chip is read
  *    only off an address ({@see criteria::from_request()}), never here.
  * 3. require_login() and the guest account's refusal, which is the same
@@ -259,7 +259,13 @@ class get_category_rows extends external_api {
         ]);
 
         /* The cheap checks, before login: a malformed request is malformed for anybody, and
-           none of these answers anything about what exists on the site. */
+           none of these answers anything about what exists on the site. The term's cap is the
+           public service's: the search keeps its first hundred characters whatever arrives. */
+        if (strlen($params['query']) > get_public_category_rows::MAX_QUERY_BYTES) {
+            throw new \invalid_parameter_exception(
+                'The term is longer than ' . get_public_category_rows::MAX_QUERY_BYTES . ' bytes.'
+            );
+        }
         if ($params['page'] < 0) {
             throw new \invalid_parameter_exception('The page must not be negative.');
         }

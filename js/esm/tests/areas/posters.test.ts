@@ -22,11 +22,11 @@
 
 import {markTitles} from '../../src/areas/mark';
 import {
-    fitAreas, fitReveal, isZeroed, loadedAllEmpty, paintAllEmpty, paintOthers, paintPosters, paintReveal, paintSearchAll,
+    fitAreas, fitReveal, focusShown, isZeroed, loadedAllEmpty, paintAllEmpty, paintOthers, paintPosters, paintReveal, paintSearchAll,
     setHidden,
 } from '../../src/areas/posters';
 import {paintRail, railFrom} from '../../src/areas/rail';
-import {drawPage, posterEl} from './page';
+import {controlOf, drawPage, posterEl} from './page';
 
 describe('theme_dimensions/areas/posters', () => {
     it('sends a search cleared in place back to rest on every poster the answer does not name', () => {
@@ -127,6 +127,17 @@ describe('theme_dimensions/areas/posters', () => {
         paintReveal(areas, {filtered: true, moreresults: 1, morelabel: 'Show 1 more area'});
         expect(more.open).toBe(true);
         expect(more.querySelector('summary')?.textContent).toBe('Show 1 more area');
+    });
+
+    it('gives the focus to a poster behind the reveal only while the reveal is open', () => {
+        // Changes that must make it fail: a poster inside the closed reveal chosen, which leaves the focus on the page.
+        const {areas} = drawPage({posters: [{id: 8, name: 'A', count: 0, hidden: true}], more: [{id: 20, name: 'Late', count: 1}]});
+        const more = areas.querySelector('[data-region="dim-areas-more"]') as HTMLDetailsElement;
+        focusShown(areas);
+        expect(document.activeElement?.id).toBe('dim-direct-title');
+        more.open = true;
+        focusShown(areas);
+        expect(document.activeElement).toBe(controlOf(20));
     });
 
     it('shows "nothing anywhere" only with no panel open, and its second way out only with an address', () => {

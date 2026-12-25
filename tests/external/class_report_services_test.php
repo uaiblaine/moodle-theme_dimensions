@@ -1164,6 +1164,30 @@ final class class_report_services_test extends \advanced_testcase {
     }
 
     /**
+     * A search longer than the showcase's cap is refused by both readers; one exactly at the cap is answered, cut to what
+     * the report keeps.
+     *
+     * Changes that must make it fail: either service taking a search of any length; the cap counted in characters.
+     *
+     * @return void
+     */
+    public function test_a_search_over_the_cap_is_refused(): void {
+        $this->class_of_three();
+        $this->as_user($this->teacher);
+        $cap = get_public_category_rows::MAX_QUERY_BYTES;
+
+        foreach ([self::ROWS, self::SUMMARY] as $service) {
+            // The second holds half as many characters.
+            foreach ([str_repeat('a', $cap + 1), str_repeat('é', intdiv($cap, 2) + 1)] as $search) {
+                $answer = $this->call($service, ['courseid' => $this->course->id, 'search' => $search]);
+                $this->assert_refused($answer, 'invalidparameter', $service);
+            }
+            $kept = $this->answer($service, ['courseid' => $this->course->id, 'search' => str_repeat('a', $cap)]);
+            $this->assertSame(str_repeat('a', classreport::SEARCH_MAX), $kept['search'], 'The control: at the cap.');
+        }
+    }
+
+    /**
      * The rows of a download, read as core's download.php reads them, from the report's parameters.
      *
      * @param array $parameters The report's parameters.

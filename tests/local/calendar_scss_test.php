@@ -463,6 +463,40 @@ final class calendar_scss_test extends \advanced_testcase {
     }
 
     /**
+     * Waiting for an answer, the drawn calendar dims after a delay, so a quick answer never dims it; asked for less motion,
+     * it dims in one step and still after that delay.
+     *
+     * @return void
+     */
+    public function test_the_busy_dimming_does_not_animate_under_reduced_motion(): void {
+        $scss = $this->scss();
+        $busy = '\.dim-cal__body\[aria-busy="true"\] \{';
+        $this->assertSame(
+            1,
+            preg_match(
+                '~\n    ' . $busy . '\s*opacity: \.55;\s*'
+                . 'transition: opacity \S+ 150ms\) ease-in var\(--dim-ds-motion-fast, 150ms\);~',
+                $scss,
+                $dimmed,
+                PREG_OFFSET_CAPTURE
+            ),
+            'Control: the dimming waits its delay.'
+        );
+        $this->assertSame(
+            1,
+            preg_match(
+                '~@media \(prefers-reduced-motion: reduce\) \{\s*' . $busy . '([^}]*)\}~',
+                $scss,
+                $reduced,
+                PREG_OFFSET_CAPTURE
+            ),
+            'The dimming has a rule for reduced motion.'
+        );
+        $this->assertGreaterThan($dimmed[0][1], $reduced[0][1], 'It comes later, at the same weight.');
+        $this->assertSame('transition-timing-function: step-start;', trim($reduced[1][0]), 'One step, and the delay stands.');
+    }
+
+    /**
      * The space between the navbar and the calendar's title is halved: .main-inner pays 12px
      * above and 10px inside instead of Boost's 40px and 24px, under the body class and with no !important.
      *

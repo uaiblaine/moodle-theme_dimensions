@@ -328,6 +328,17 @@ describe('Poller', () => {
         expect(ask).toHaveBeenCalledTimes(2);
     });
 
+    it('says that what it asks about changed, and only then', () => {
+        const first = poller.asking();
+        poller.set([42], true, 'a');
+        const asked = poller.asking();
+        expect(asked).not.toBe(first);
+        poller.set([42], true, 'a');
+        expect(poller.asking()).toBe(asked);
+        poller.set([42], true, 'b');
+        expect(poller.asking()).not.toBe(asked);
+    });
+
     it('asks the changed set when the request on its way fails', async() => {
         poller.set([7], true);
         poller.set([8], true);

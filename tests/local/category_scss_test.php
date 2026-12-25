@@ -3350,9 +3350,9 @@ final class category_scss_test extends \basic_testcase {
     }
 
     /**
-     * The hero keeps its own dark ground under a plugin's colour scheme, so its crumbs keep the hero's ink: the scheme
-     * paints every link through --a11y-link, and the crumb gives that name its own value. Highlighted links stand on
-     * the scheme's own light ground instead, where the hero's white would be lost.
+     * The hero keeps its own dark ground under a plugin's colour scheme, so its crumbs and its description's links keep
+     * the hero's ink: the scheme paints every link through --a11y-link, and the hero gives that name its own value.
+     * Highlighted links stand on the scheme's own light ground instead, where the hero's white would be lost.
      *
      * @return void
      */
@@ -3361,6 +3361,12 @@ final class category_scss_test extends \basic_testcase {
         $this->assertMatchesRegularExpression(
             '~html:not\(\[data-a11y-links="highlight"\]\) & \.dim-hero__crumb a \{\s*--a11y-link: var\(--dim-hero-ink\);\s*\}~',
             $scss
+        );
+        $this->assertMatchesRegularExpression(
+            '~html:not\(\[data-a11y-links="highlight"\]\) & \.dim-hero__desc a,[^{}]*\{\s*'
+                . '--a11y-link: var\(--dim-hero-ink\);\s*\}~',
+            $scss,
+            'The links of the description.'
         );
         $this->assertSame(1, substr_count($scss, '--a11y-link:'), 'Given in that rule alone.');
     }

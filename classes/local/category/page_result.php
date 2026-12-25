@@ -134,8 +134,9 @@ final class page_result {
     public array $posters = [];
 
     /**
-     * @var bool Whether the rule of {@see offers} left out an area of the grouped page: a search made in place may then
-     *   match in one with no poster, so the page draws where the client lists it even with no poster at all.
+     * @var bool Whether the rule of {@see offers} left out an area of the grouped page, or of the root: a search made in
+     *   place may then match in one with no poster, so the page draws where the client lists it, and the root its
+     *   search line, even with no poster at all.
      */
     public bool $pruned = false;
 

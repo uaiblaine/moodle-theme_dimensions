@@ -31,8 +31,8 @@ namespace theme_dimensions\local\calendar;
  * the public categories ({@see EVENTS}, the key "category") and the public event courses ({@see COURSES}, the key
  * "open"). Nothing in either depends on who asks, so each half is the same for every visitor and is kept in two places:
  *
- * - the MUC application cache `publiccalendar`, shared by every web node, under a key naming the half, its token, the
- *   language and the window ({@see half()});
+ * - the MUC application cache `publiccalendar`, shared by every web node, under a key naming the half, the language
+ *   and the window, with the token it was computed under stored beside it ({@see half()});
  * - a CDN or any shared cache in front of the site, through the route that answers a half
  *   ({@see \theme_dimensions\route\controller\calendar_public}), whose address carries the token.
  *
@@ -117,10 +117,9 @@ final class publiccache {
     /**
      * Mint new tokens: the halves named stop being the answer for every page loaded from now on.
      *
-     * The answers kept under the old tokens are unreachable already (the token is in their key), so dropping them only
-     * gives the room back, and MUC drops all of them or none: a change of the courses' half alone leaves its old answers
-     * where they are, so a course edited on the site never costs the events' half a new read. They go with the events'
-     * next bump or any purge; the definition's time to live frees them sooner on Redis, never in the file store.
+     * The answers kept are left where they are: {@see half()} serves none whose token is not the current one, and the
+     * next answer for the same window is written over it. A purge would free nothing more, and MUC drops both halves
+     * or none, so it would cost the half that did not change a new read.
      *
      * @param string ...$halves The halves, {@see HALVES} when none is named.
      * @return void
@@ -130,9 +129,6 @@ final class publiccache {
         $halves = $halves ?: self::HALVES;
         foreach ($halves as $half) {
             self::mint($half, $now);
-        }
-        if (in_array(self::EVENTS, $halves, true)) {
-            \cache::make('theme_dimensions', self::ANSWERS)->purge();
         }
     }
 
@@ -154,7 +150,10 @@ final class publiccache {
     /**
      * One half for one window in the current language: from the shared cache, or computed and kept there.
      *
-     * The key carries the token, so an answer kept before a {@see bump()} is never read again.
+     * The entry carries the token it was computed under, and only an entry under the half's current token is served, so
+     * an answer kept before a {@see bump()} is never read again. The token is read before the sources: a request that
+     * computes while a bump runs, and writes after it, stores its late answer under the old token, which the next reader
+     * refuses. Two nodes that write one key under two tokens cost a new read, never an old answer.
      *
      * @param string $half {@see EVENTS} or {@see COURSES}.
      * @param window $window The days.
@@ -168,32 +167,31 @@ final class publiccache {
             return $half === self::EVENTS ? publicrange::events($window) : publicrange::courses($window);
         }
         $cache = \cache::make('theme_dimensions', self::ANSWERS);
-        $key = self::key($half, self::token($half), $window);
-        $answer = $cache->get($key);
-        if (is_array($answer)) {
-            return $answer;
+        $key = self::key($half, $window);
+        $token = self::token($half);
+        $kept = $cache->get($key);
+        if (is_array($kept) && ($kept['token'] ?? null) === $token) {
+            return $kept['answer'];
         }
         $answer = $half === self::EVENTS ? publicrange::events($window) : publicrange::courses($window);
-        $cache->set($key, $answer);
+        $cache->set($key, ['token' => $token, 'answer' => $answer]);
         return $answer;
     }
 
     /**
-     * The key a half is kept under: the half, its token, the current language and the window.
+     * The key a half is kept under: the half, the current language and the window.
      *
-     * The token is in the key although a bump also purges the cache, for the request that read the old token, then
-     * computed the half while a bump ran, and writes it after the purge: that late answer lands under the old token,
-     * where nothing reads it.
+     * Not the token, which the entry carries: a new token then writes over the old answer, so a renewal adds no entry.
+     * There is one entry per half, language and window asked for while it was {@see near()}; the file store, which
+     * never removes an entry by age, keeps the one of a window that has since left that reach until the next purge.
      *
      * @param string $half The half.
-     * @param string $token The token the answer was computed under.
      * @param window $window The days.
      * @return string Letters, digits and underscores (MUC's simple keys).
      */
-    public static function key(string $half, string $token, window $window): string {
+    public static function key(string $half, window $window): string {
         return implode('_', [
             $half,
-            $token,
             current_language(),
             str_replace('-', '', $window->from),
             str_replace('-', '', $window->to),

@@ -41,7 +41,9 @@ jobs:
   # This theme is a child of Boost Union, so Boost Union must be checked out
   # alongside it or the theme cannot be installed. The branch pinned here
   # follows $plugin->supported: Boost Union ships one stable branch per Moodle
-  # release, MOODLE_503_STABLE for 5.3.
+  # release, MOODLE_503_STABLE for 5.3. It follows the branch and not a release
+  # tag on purpose, alone among the third parties below: tests/local/upstream_test.php
+  # must redden the day Boost Union changes a file the theme keeps a copy of.
   #
   # local_unlistedcourses is a declared dependency in version.php: the course
   # renderer calls its access predicates.
@@ -78,8 +80,9 @@ jobs:
   # showcase prints its ratings on the course cards and in the course dialogue
   # where it is installed and rates some course, and reads nothing of it where
   # it is not. It is here so the rating tests run against the real plugin
-  # (upstream's MOODLE_405_STABLE, whose $plugin->supported is [405, 503]); the
-  # tests skip themselves where it is absent.
+  # (upstream's release tag v4.5.2 of MOODLE_405_STABLE, whose $plugin->supported
+  # is [405, 503]; a tag for the reason given under mod_jitsi); the tests skip
+  # themselves where it is absent.
   #
   # tool_imagepicker is optional and NOT in version.php: where it is installed every image
   # field of the theme (the landing page's picture fields, the category editor's images) is
@@ -110,7 +113,7 @@ jobs:
         uaiblaine/moodle-customfield_picture,master
         uaiblaine/moodle-local_page,main
         uaiblaine/moodle-block_compass,MOODLE_503_STABLE
-        marinaglancy/moodle-tool_courserating,MOODLE_405_STABLE
+        marinaglancy/moodle-tool_courserating,v4.5.2
         uaiblaine/moodle-mod_subcourse,MOODLE_503_STABLE
         uaiblaine/moodle-filter_shortcodes,master
         uaiblaine/moodle-tool_imagepicker,main

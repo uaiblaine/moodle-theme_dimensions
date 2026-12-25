@@ -44,8 +44,8 @@ import Pending from '@moodle/lms/core/pending';
 const CLICK_WAIT = 400;
 
 /**
- * How long a paint waits for a press that has not ended, in ms: longer than any press that means a click. A pointer
- * held down, or one whose release the page never hears of, does not freeze a list.
+ * How long a press lasts with no release heard, in ms: longer than any press that means a click. A pointer held down,
+ * or one whose release the page never hears of, freezes no list and keeps no fold waiting.
  */
 const HOLD_MAX = 2000;
 
@@ -113,13 +113,23 @@ export const followPress = (key: string): Press => {
             change?.();
         } finally {
             forget();
+            // A task later: the click's handlers, and what the browser does with it, come first. A paint the next press
+            // holds is not of these.
+            const through = held.splice(0);
+            if (through.length) {
+                window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
+            }
         }
-        // A task later: the click's handlers, and what the browser does with it, come first. A paint the next press holds
-        // is not of these.
-        const through = held.splice(0);
-        if (through.length) {
-            window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
-        }
+    };
+
+    /**
+     * The press is lost, its release never heard: it ends with no click to come, so what it held is let go at once.
+     *
+     * @returns {void}
+     */
+    const lose = (): void => {
+        held.splice(0).forEach((resolve) => resolve());
+        end();
     };
 
     /**
@@ -147,11 +157,7 @@ export const followPress = (key: string): Press => {
             return null;
         }
         return new Promise((resolve) => {
-            const bound = window.setTimeout(resolve, HOLD_MAX);
-            held.push(() => {
-                window.clearTimeout(bound);
-                resolve();
-            });
+            held.push(resolve);
         });
     };
 
@@ -160,6 +166,8 @@ export const followPress = (key: string): Press => {
             ['pointerdown', () => {
                 window.clearTimeout(timer);
                 pressed = true;
+                // The one timer is this press's: its release, its end or the next press takes the bound off.
+                timer = window.setTimeout(lose, HOLD_MAX);
             }],
             // The pointer is up: its click is still to come, or never will.
             ['pointerup', () => {

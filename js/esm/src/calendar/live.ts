@@ -335,6 +335,16 @@ export class Poller {
     }
 
     /**
+     * Which set is asked about: it moves with every change of what {@see set()} is told, and what was told to onChange
+     * under an earlier one is of a set the page has left.
+     *
+     * @returns {number}
+     */
+    asking(): number {
+        return this.generation;
+    }
+
+    /**
      * Ask now when on, seen and nothing is on its way; mark the last answer stale when it is old.
      *
      * @returns {void}

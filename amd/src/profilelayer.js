@@ -85,6 +85,9 @@ export const EVENTS = {
     HIDDEN: 'theme_dimensions/profilelayer:hidden',
 };
 
+/** What local_accessibility dispatches on the document once a feature of its panel is applied, a scheme included. */
+const SCHEMEEVENT = 'local_accessibility:changed';
+
 /** The id core's drawer template gives Boost's primary drawer, the navigation drawer's home. */
 const PRIMARY = 'theme_boost-drawers-primary';
 
@@ -232,6 +235,7 @@ const open = () => {
     }
     const main = state.layer.querySelector(SELECTORS.MAIN);
     showView(main);
+    followScheme();
     state.backdrop.hidden = false;
     state.layer.hidden = false;
     state.toggle.setAttribute('aria-expanded', 'true');
@@ -403,6 +407,18 @@ const yieldToScheme = (modes) => {
 };
 
 /**
+ * Give the modes up to a scheme applied since the page loaded.
+ *
+ * There is no way back to write: whatever takes a scheme off, in local_accessibility, loads the page again.
+ */
+const followScheme = () => {
+    const modes = state.layer.querySelector(SELECTORS.MODES);
+    if (modes && hasScheme()) {
+        yieldToScheme(modes);
+    }
+};
+
+/**
  * Answer a press inside the layer: a close button, a back button, a row that opens a sub-view, a colour mode option,
  * a phone entry, whose action belongs to a surface the layer would otherwise lie over, or a link into this page.
  *
@@ -559,6 +575,8 @@ export const init = () => {
     backdrop.addEventListener('click', () => close());
     // Another drawer opening takes the screen: the layer goes without taking the focus back.
     document.addEventListener(Drawers.eventTypes.drawerShow, () => close(false));
+    // The plugin's panel may stand over an open layer, whose modes then change under it.
+    document.addEventListener(SCHEMEEVENT, followScheme);
 
     // The last step: the user button leaves Boost Union's dropdown only when the layer is ready to answer it.
     takeOver(toggle, layer);

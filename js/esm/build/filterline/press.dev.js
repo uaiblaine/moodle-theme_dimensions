@@ -49,12 +49,16 @@ const followPress = /* @__PURE__ */ __name((key) => {
       change?.();
     } finally {
       forget();
-    }
-    const through = held.splice(0);
-    if (through.length) {
-      window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
+      const through = held.splice(0);
+      if (through.length) {
+        window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
+      }
     }
   }, "end");
+  const lose = /* @__PURE__ */ __name(() => {
+    held.splice(0).forEach((resolve) => resolve());
+    end();
+  }, "lose");
   const afterPress = /* @__PURE__ */ __name((change) => {
     if (!pressed) {
       change();
@@ -68,11 +72,7 @@ const followPress = /* @__PURE__ */ __name((key) => {
       return null;
     }
     return new Promise((resolve) => {
-      const bound = window.setTimeout(resolve, HOLD_MAX);
-      held.push(() => {
-        window.clearTimeout(bound);
-        resolve();
-      });
+      held.push(resolve);
     });
   }, "over");
   return {
@@ -80,6 +80,7 @@ const followPress = /* @__PURE__ */ __name((key) => {
       ["pointerdown", () => {
         window.clearTimeout(timer);
         pressed = true;
+        timer = window.setTimeout(lose, HOLD_MAX);
       }],
       // The pointer is up: its click is still to come, or never will.
       ["pointerup", () => {

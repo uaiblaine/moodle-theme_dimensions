@@ -35,8 +35,8 @@ use theme_dimensions\local\competency\classreportengine;
  * The band of the class report (theme_dimensions_class_report_summary).
  *
  * The figures are read over the rows the rows call would list ({@see classreportengine::summary()}): the same report,
- * built with the same activity, group and search behind the same door ({@see classreportengine::locate()}), so a
- * group-limited grader's figures are their rows'. Read-only.
+ * built with the same activity, group and search behind the same door ({@see classreportengine::locate()}) and the same
+ * cap on the search, so a group-limited grader's figures are their rows'. Read-only.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -75,6 +75,7 @@ final class class_report_summary extends external_api {
      * @param int $groupid A group, 0 for every group the reader may read; negative is refused.
      * @param string $search Part of a name.
      * @return array See execute_returns().
+     * @throws \invalid_parameter_exception For a search longer than the cap, before anything is read.
      * @throws \core_reportbuilder\exception\report_access_exception When the reader may not read the class report.
      * @throws \moodle_exception For a guest, and with competencies disabled.
      */
@@ -85,6 +86,12 @@ final class class_report_summary extends external_api {
             'groupid' => $groupid,
             'search' => $search,
         ]);
+        // The showcase's cap, in bytes, before the search is cleaned and cut to its first hundred characters.
+        if (strlen($params['search']) > get_public_category_rows::MAX_QUERY_BYTES) {
+            throw new \invalid_parameter_exception(
+                'The term is longer than ' . get_public_category_rows::MAX_QUERY_BYTES . ' bytes.'
+            );
+        }
         $context = classreportengine::locate($params['courseid']);
 
         return classreportengine::summary(

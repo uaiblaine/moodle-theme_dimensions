@@ -1,2 +1,2 @@
-# Leave the index under the old token in the shared store.
-s/            \$cache->delete\('index_' \. \$stored\['token'\]\);\n//;
+# Serve an index built under a token since replaced.
+s/ \|\| \(\$stored\['token'\] \?\? null\) !== \$token\) \{/) {/;

@@ -34,13 +34,13 @@ use theme_dimensions\local\competency\classreportengine;
 /**
  * A page of the class report's learners, read headlessly (theme_dimensions_class_report_rows).
  *
- * The course comes from the client and the whole access rule runs on it first ({@see classreportengine::locate()}:
- * the course, validate_context(), guests, competencies enabled, the class report's may_view()); then the report is
- * built with the activity, the group and the search as its own parameters, so its can_view(), its base conditions and
- * its group rule run, and the rows are the system report's own, through the table core builds for it
- * ({@see classreportengine::rows()}). A posted group goes through the report's group rule, which narrows a group the
- * reader may not read to no row. A client sets the filters with core_reportbuilder_set_filters and reads the rows
- * again. Writes nothing to the session: read-only.
+ * A search over the cap is refused before anything is read. The course comes from the client and the whole access rule
+ * runs on it before the report is built ({@see classreportengine::locate()}: the course, validate_context(), guests,
+ * competencies enabled, the class report's may_view()); then the report is built with the activity, the group and the
+ * search as its own parameters, so its can_view(), its base conditions and its group rule run, and the rows are the
+ * system report's own, through the table core builds for it ({@see classreportengine::rows()}). A posted group goes
+ * through the report's group rule, which narrows a group the reader may not read to no row. A client sets the filters
+ * with core_reportbuilder_set_filters and reads the rows again. Writes nothing to the session: read-only.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -94,6 +94,7 @@ final class class_report_rows extends external_api {
      * @param string $dir asc or desc.
      * @param bool $countfacets Whether to count the filter panel's options.
      * @return array See execute_returns().
+     * @throws \invalid_parameter_exception For a search longer than the cap, before anything is read.
      * @throws \core_reportbuilder\exception\report_access_exception When the reader may not read the class report.
      * @throws \moodle_exception For a guest, and with competencies disabled.
      */
@@ -119,6 +120,12 @@ final class class_report_rows extends external_api {
             'dir' => $dir,
             'countfacets' => $countfacets,
         ]);
+        // The showcase's cap, in bytes, before the search is cleaned and cut to its first hundred characters.
+        if (strlen($params['search']) > get_public_category_rows::MAX_QUERY_BYTES) {
+            throw new \invalid_parameter_exception(
+                'The term is longer than ' . get_public_category_rows::MAX_QUERY_BYTES . ' bytes.'
+            );
+        }
         $context = classreportengine::locate($params['courseid']);
         $report = classreportengine::report($context, $params['moduleid'], $params['groupid'], $params['search']);
 

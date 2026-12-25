@@ -600,7 +600,8 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **What core and Bootstrap leave unreadable is `scss/darkrepairs.scss`, under BOTH palettes:** the controls filled with
   the brand (a ticked box, a radio, a switch, a progress bar, a range, a native control's `accent-color`), whose fill is
   lifted to 3:1 on the lightest surface with the mark that reads on it; a focused button's ring, which core darkens to
-  black for a dark brand; and a table's coloured rows, black text on the page. A selected item (a pill, a page, a menu
+  black for a dark brand; and a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
+  for a light tint. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
 - **`darkcontrolcolor` (`$dimensions-dark-control`) replaces the brand in those fills**, in the course card's progress and in
   the design system's switch, never in a button or a link, and goes through the same lift. `darkpalette::control_scss()`
@@ -956,7 +957,9 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
   or core's `/course/loginas.php` to the foot only as the menu's LAST item (core appends it last, Boost Union
   re-appends it last; any other item at those addresses is a row), the language submenu (found by core's
   `languageselector` title: its id is a `uniqid()`, so there is no stabler mark) and the Look are "Display",
-  everything else with an address is "My area" in core's order. A new kind of core item gets its place in `profilelayer::sort()` by its address.
+  everything else with an address is "My area" in core's order, except a smart menu item (`itemdata`) whose address,
+  after Boost Union's substitution, `addressscheme::linkable()` refuses: it gets no row, there or in a sub-view (gates
+  `profilelayer_address_*`; section "The navigation drawer" says why). A new kind of core item gets its place in `profilelayer::sort()` by its address.
 - **Colour mode, Look and Language are the layer's own builders** (`appearance()`, `look()`, `language()`), and
   nowhere else: the navigation drawer holds nothing about the person (section "The navigation drawer").
 - **One row of another plugin stands first in "Display"** (`classes/hook/display_row.php`, asked by `given_row()` once per
@@ -1007,7 +1010,9 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
   the module writes and never on the layer's markup, so a page the module never ran on keeps the navbar's menu.
 - **A plugin's colour scheme outranks the mode.** `local_accessibility` (optional, never declared) marks the page with
   `data-a11y-colour` and paints links through `--a11y-link`. Under that attribute `yieldToScheme()` disables the three
-  modes and shows the line that says why; a surface that keeps its own ground (the hero's crumbs) gives `--a11y-link` its
+  modes and shows the line that says why, at load, at every opening and on the plugin's `local_accessibility:changed`
+  (gates `js_profilelayer_scheme_*`; nothing gives the modes back, because every way of taking a scheme off reloads the
+  page); a surface that keeps its own ground (the hero's crumbs and its description's links) gives `--a11y-link` its
   own ink, never an `!important`, and not under `data-a11y-links="highlight"`, which puts the scheme's ground behind links. A row whose address is a fragment closes the layer with `close(false)`: the surface it
   opens takes the focus.
 - **Look is `flavourchoice.js`'s**, delegated from the document on `data-dimensions-flavour`; the layer's click
@@ -1091,6 +1096,16 @@ keep Boost Union's list with the "New here?" card. The design record is `docs/na
   listening on Boost's primary drawer so the header's close button is covered; gates `js_drawer_escape_*`): its
   backdrop, events and focus return stay Boost's. Boost's drawers module listens for no key, and holds no focus trap;
   the theme adds none to Boost's drawer without the owner.
+- **An address reaches the drawer plain and is escaped once by the template.** A smart menu item's (a node with
+  `itemdata`) is judged after Boost Union's substitution by `addressscheme::linkable()` and becomes `#` when refused: a
+  course's name in it could otherwise leave the attribute or spell a script scheme (audit R16-S2). The custom menu's is
+  the site's own text and is not judged. Boost Union's list, which a visitor and the guest keep and which prints
+  `{{{url}}}`, gets its nodes from `drawernav::listed()`, called by the renderer wherever `dimensionsdrawer` is not set
+  (gates `drawer_address_*`, `drawer_listed_*`). Boost Union's navbar menus and user menu print the address themselves:
+  only upstream can change them, and the settings import refuses a free-text placeholder before the query
+  (`st_item_url_free_text`); a restore of a snapshot takes it, since it puts back what the site was running
+  (`st_item_url_restore_refused`, `st_item_url_restore_unjudged`).
+
 
 ## The user profile page
 
@@ -2010,7 +2025,9 @@ Server and data:
 - **One root scope per answer.** A scope loads every category and the viewer's access to each. Code that judges rows by
   the showcase's rule takes `population::gate_scope()` (the root scope without the areas worth offering) once and hands
   it on: `finder`, `display::many()`, `programs::answer()` and `calendar\trails` do (gates `related_one_scope`,
-  `trails_programs_one_scope`, `gate_scope_no_areas`).
+  `trails_programs_one_scope`, `gate_scope_no_areas`). A scope is its viewer's: `population::admitted()`,
+  `range::answer()`, `blocks::month_from_core()` and `live::answer()` answer a scope of another viewer nothing (gates
+  `cal_pop_admitted_viewer`, `cal_range_other_viewer`, `cal_blocks_other_viewer`, `cal_live_other_viewer`).
 - **`page_result::$hidden` is counted and drawn nowhere**, on purpose: the hero's counts are gone and the owner kept
   the hidden-courses counter for a later surface. Do not remove it as dead code. It is 0 at the root at rest.
 - **Dates are ISO strings on the wire, resolved once in `criteria` in the SITE timezone**: never `strtotime()` nor
@@ -2063,17 +2080,20 @@ Server and data:
   tell the viewer it exists. A hidden course is no offer (a category-level `viewhiddencourses` holder loses an area of
   hidden courses only). A system-context manager and a visitor are never judged. Its index of what the methods offer is the
   second cache beside the public calendar's (`categoryoffers`, owner 2026-12-01): configuration with no viewer in it,
-  matched per request against the viewer's cohorts, under a revision token the enrolment method and course events
-  and local_unlistedcourses' `course_state_updated` mint (internal false; a mint purges the index under the old
-  token), turned every hour and dropped at the first counted window to close; the enabled methods and
+  matched per request against the viewer's cohorts, one entry carrying the revision token it was built under, which
+  the enrolment method and course events and local_unlistedcourses' `course_state_updated` mint anew (internal false;
+  an index with another token is refused and written over, so no key carries a token: the file store never frees an
+  entry by age), turned every hour and dropped at the first counted window to close; the enabled methods and
   the default costs are its signature, because they change with no event. One request builds the index, under a core
-  lock that the others wait two seconds for (then they build their own and store nothing), and an entry lives two hours
+  lock that the others wait two seconds for (then they build their own and store nothing), and an entry is read for two hours
   at most. The unlisted probe asks about `PROBE_CAP` courses at most, an area's newest first, one an area in turn: past
   that an area can be left out though the plugin would name a course of it. The rule is the page's at rest: under a
-  criterion an area holding a match is offered whatever it said (`population::offer_matches()`, gates
-  `offers_matches_*`), and a search typed on a page at rest, which has no poster for such an area, lists it as a link
-  (`posters.ts::paintOthers()`); a page left with no poster at all draws the section hidden for it (`page_result::$pruned`,
-  `isbare`). A poster there for the matches alone carries `data-matchonly` (`scope::$matchonly`) and leaves with them.
+  criterion an area holding a match is offered whatever it said, on a flat page's side tree too
+  (`population::offer_matches()`, gates `offers_matches_*`, `offers_flat_tally_*`), and a search typed on a page at rest, which has no poster for such an area, lists it as a link
+  (`posters.ts::paintOthers()`); a category page left with no poster at all draws the section hidden for it (`page_result::$pruned`,
+  `isbare`), and the root so left keeps its search line, the panel's place and the boxes of a search
+  (`category_listing::searches_root()`, `nogrid`), without which the posters' component does not mount and a term is
+  answered nowhere. A poster there for the matches alone carries `data-matchonly` (`scope::$matchonly`) and leaves with them.
   `fitAreas()` shows the section exactly while something in it shows, else "Courses in" has the page. `offers::terms()` is
   the classifier's
   per-method rule without the viewer's terms and with a later window counted: change both together, and
@@ -2151,7 +2171,8 @@ Client and stylesheet:
   `daterange_component_source_test`, `covervideo_source_test`, `categorycoursemodal_source_test`,
   `categoryhero_source_test`, `navpills_source_test` (the row's ES source), `tests/local/category_scss_test.php`,
   `tests/local/esm_source_test.php`. The star: `listing_star_source_test` and `js/esm/tests/listing/star.test.ts`.
-- Jest, the behaviour gate of the ES tree: `js/esm/tests/{listing,areas,filterline,daterange,visitor,navpills}`;
+- Jest, the behaviour gate of the ES tree: `js/esm/tests/{listing,areas,filterline,daterange,visitor,navpills}`, and
+  `{press,profilelayer,phonemenu,competencyevidence,plancards}` for AMD modules, compiled by `js/esm/tests/amdmodule.ts`;
   recapture `js/esm/tests/visitor/page.ts` from an anonymous page and re-render `js/esm/tests/filterline/toolbar.ts`
   when the toolbar's or the posters' templates change, and redraw `js/esm/tests/navpills/page.ts` when
   `category_navpills.mustache` changes. The components' guards are mutation-checked by hand; the sweep runs
@@ -2216,12 +2237,13 @@ The plan is `docs/calendar/PROPOSAL.md` (section 11 for C2); the range service u
   whole answer; `merge()` is both, and `js/esm/src/calendar/publichalves.ts` must merge exactly as it does. The client
   GETs `route\controller\calendar_public` (`/calendar/public/{half}/{token}/{lang}/{from}/{to}`, `cookies: false`,
   `public, s-maxage` per half from two settings) from the prefixes the page puts in `urls.events`/`urls.courses`.
-  `local\calendar\publiccache` keeps each half in the MUC cache `publiccalendar` under a token per half
-  (`publiccalendarrev`), renewed by the observers in `db/events.php`, by `branding::forget_all()`, by the switches'
+  `local\calendar\publiccache` keeps each half in the MUC cache `publiccalendar`, keyed by half, language and window, with
+  the token it was computed under in the value; the token per half (`publiccalendarrev`) is renewed by the observers in `db/events.php`, by `branding::forget_all()`, by the switches'
   updated callback `theme_dimensions_public_calendar_changed()` and by age (`ROTATION`): a page loaded after a change
-  asks for addresses no cache holds, so no CDN is purged. A bump purges the cache only when it renews the events' half: a
-  course edited leaves the events' answers kept, and the courses' old ones until the next such purge (a day at most on
-  Redis, through the definition's `ttl`; the file store never frees them by age). The route answers only the current token (302 `no-store`
+  asks for addresses no cache holds, so no CDN is purged. A bump purges nothing: `half()` refuses an
+  entry whose token is not the current one and writes the new answer over it, so a renewal adds no entry and a change of one half
+  leaves the other's answers. Never put the token back in the key: the file store never frees an entry by age (audit
+  R16-S5), so it also keeps the entry of a window that has left `REACH_MONTHS`, until the next purge. The route answers only the current token (302 `no-store`
   otherwise), only the windows the client asks for (`canonical()`: a day, a week, a month's grid), and keeps none
   further than `REACH_MONTHS` from now (answered `no-store`). A cached half is as old as its token plus the CDN's
   lifetime, so a clock-dependent field in it (`held`, which nothing on the visitor path reads today) can be that much
@@ -2676,9 +2698,18 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   `api::list_user_competencies_in_course()`, its two in `api::list_course_module_competencies_in_course_module()` when
   `mod` names an activity (`uservisible`, the view capability in the module) and its list of learners (`is_enrolled()`
   with `coursecompetencygradable`, in the activity's context when one is named, suspended enrolments included) are
-  asked for the viewer, and a change to any of them in core is mirrored there; `require_login()` answers both addresses
-  alike and is not mirrored. Not solved: an active visible group without the viewer or the learner named, and a
-  switched role, still end on core's error.
+  asked for the viewer, and a change to any of them in core is mirrored there. **The redirect itself is an answer,
+  given before core's `require_login($course)`, so it is given only to a viewer that call would let in** (audit R16-S1:
+  it told a suspended learner that a hidden course exists, which of its activities they could see, and a mentor whether
+  a learner is enrolled there). In `require_login()`'s order, before anything the address names is looked up:
+  `session_stops()` (forced password change, profile not set up, site policy, maintenance), the course row (missing or
+  being deleted), a switched role (core's page), `borrowed_session_stops()` (under "log in as", a real user with no way
+  in; a session borrowed INSIDE a course needs no line, core answers it no capability outside the course nor in a
+  user's context, and a test pins that), then `coursestaff::enters()` (the course visible or `viewhiddencourses`, and
+  `is_viewing()` or an ACTIVE enrolment). Stricter than core where they differ, never looser: a suspended learner core
+  admits as a temporary guest keeps core's page. The list of learners still counts a suspended enrolment (core's
+  list does); only the viewer's ENTRY asks for an active one. Re-read `require_login()` on a core update that touches
+  it. Not solved: an active visible group without the viewer or the learner named still ends on core's error.
   Tests `ownreport_test` (the viewer is never the first learner) and one Behat scenario; gates `ownreport_*`.
 - **The evidence page (phase 3) has the same three layers.** `templates/tool_lp/user_evidence_list_page` renders from
   core's context alone (`tool_lp/user_evidence_actions` replaces `[data-region="user-evidence-list"]` with
@@ -2754,9 +2785,11 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   press loses its click. Never `replaceChildren()` a row of controls.
 - **An answer, a failure included, waits for the press on the page to be through** (`pagePress().over()` or `pressThrough()` in
   `filterline/press.ts`, `pressOver()` in its AMD copy): after the last await before the paint, before the check that the
-  request is still the newest; bounded at 2 s, null with no press. It covers whatever replaces what may be pressed or moves
+  request is still the newest; null with no press. A press whose release is never heard is given up 2 s after it began
+  (`lose()` in both copies): what it held is painted, a fold that waited runs, and nothing after it waits. It covers whatever replaces what may be pressed or moves
   it: the lists, the line that says a read or a write failed, the figures over the rows, and the calendar's range, live
-  status and popover facts. The one exception is the months the trails add beside the held ones, asked for by a drag.
+  status and popover facts. The one exception is the months the trails add beside the held ones, asked for by a drag; a request for them that
+  brings none (failed, or dropped for other filters) does wait, since its skeleton leaves with nothing in its place.
 - **React writes `dangerouslySetInnerHTML` again at every render** (19: a new object is a new value), so a link inside is
   replaced under the pointer and loses the focus. The server's HTML goes through the memoised `Html` of `js/esm/src/html.tsx`,
   the one file that may hold the prop (`esm_source_test` reads every other).

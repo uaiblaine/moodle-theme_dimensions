@@ -40,7 +40,8 @@ use theme_dimensions\local\calendar\scope;
  *    helper is the record of what this person opened. The helper already drops what the reader may not see,
  *    and the card decides again on the activity it is about to link ({@see self::from_recent_items()}): the
  *    course module as get_fast_modinfo() answers it now, uservisible, in a course the reader can access.
- *    The helper records nothing under "log in as", so that session falls through to step 2.
+ *    The helper answers nothing under "log in as", so that session falls through to step 2; handed a list all
+ *    the same, the card takes only the items of the course the session is confined to.
  * 2. Otherwise the course this person entered last (core's course_get_recent_courses(), its visible and
  *    enrolment rules). Under "log in as" inside a course, that course alone ({@see scope::loginas_course()}):
  *    core's list knows nothing of the session's reach.
@@ -148,7 +149,8 @@ final class drawersummary {
      * The card of the first item the reader may open now, or null.
      *
      * Decided on the course module this card links, not on the helper's say-so: the helper filtered its
-     * list when it was built, and the card asks again of the cm it is about to print.
+     * list when it was built, and the card asks again of the cm it is about to print. Under "log in as" inside a
+     * course, an item of another course is passed over, as in {@see self::recent_course()}.
      *
      * @param array $items Records with courseid and cmid, the helper's shape.
      * @return array|null See {@see self::empty_resume()}.
@@ -156,7 +158,11 @@ final class drawersummary {
     public static function from_recent_items(array $items): ?array {
         global $USER;
 
+        $loginascourse = scope::loginas_course();
         foreach ($items as $item) {
+            if ($loginascourse !== 0 && (int) $item->courseid !== $loginascourse) {
+                continue;
+            }
             $modinfo = get_fast_modinfo((int) $item->courseid);
             $cm = $modinfo->get_cms()[(int) $item->cmid] ?? null;
             if ($cm === null || !$cm->uservisible || $cm->url === null) {

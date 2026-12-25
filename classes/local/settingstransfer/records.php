@@ -223,6 +223,8 @@ final class records {
     private static function plan_table(table $handler, array $list, ?package $package, bool $replace): array {
         $name = $handler::name();
         $cleaned = [];
+        // Set before the records are cleaned: a rule of clean() may stand down on a restore.
+        $handler->restoring = $replace;
         foreach ($list as $n => $raw) {
             $cleaned[$n] = $handler->clean($raw);
         }
@@ -233,7 +235,6 @@ final class records {
         $restores = $replace && $handler->removable();
         // Whether a record is written over the row it was read from, and not over the one its key names.
         $byrow = $restores && $handler->renames();
-        $handler->restoring = $replace;
         [$own, $asstored, $byid] = $restores ? self::held_rows($handler, $list) : [[], [], []];
         $kept = [];
         $held = [];
@@ -267,8 +268,12 @@ final class records {
                 }
             }
             if ($restores && !isset($list[$n][self::ROWID])) {
-                // An earlier version kept one row of each name: another of that name is not one the snapshot lacks.
-                $held[(string) $handler->names($list[$n])] = true;
+                // An earlier version kept one row of each name: another of that name is not one the snapshot lacks. A record
+                // that names no row holds none, the row without a name included.
+                $called = $handler->names($list[$n]);
+                if ($called !== null) {
+                    $held[$called] = true;
+                }
             }
             if ($restores && !isset($byid[$n])) {
                 $untold = $untold || !in_array($row['status'], [plan::NEW, plan::CHANGES, plan::UNCHANGED], true);

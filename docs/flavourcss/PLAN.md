@@ -217,7 +217,8 @@ reads no cache, and the builder never read the MUC entry.
   entry is stamped.
 - **The restore** (`builder::restore()`): designer mode, theme and flavour checks as in step 1; the
   file present answers "present"; a stamped entry is written to the localcache file and the tempdir
-  fallback, the MUC entry left as it is; the stale-write guard of step 7 runs on the two files. It
+  fallback, the MUC entry left as it is; the stale-write guard of step 7 removes the localcache file
+  alone: without the lock, the shared entry and fallback may be another process's compile by then. It
   compiles nothing and sets no global, so it takes no lock and runs in the cron process.
 - **The planner** asks the restore first for every missing sheet and starts a child only when it
   answers null. The builder asks it too, under the lock, after the re-check of step 4: a sheet

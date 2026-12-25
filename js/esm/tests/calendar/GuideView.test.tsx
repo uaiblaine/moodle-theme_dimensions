@@ -24,6 +24,7 @@
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {fetchOne} from '@moodle/lms/core/ajax';
 import Calendar from '../../src/calendar/Calendar';
+import {STALE_MS} from '../../src/calendar/live';
 import {forget} from '../../src/calendar/description';
 import {forgetRooms} from '../../src/calendar/room';
 import type {Course, Item, Lenses, Props} from '../../src/calendar/model';
@@ -660,6 +661,138 @@ describe('the legend and the rooms', () => {
         const popover = await waitFor(() => page.querySelector('[data-region="dim-cal-popover"]') as HTMLElement);
         expect(popover.querySelector('[data-region="dim-cal-poproom"]')).toBeNull();
         expect(fetched.mock.calls.some(([call]) => call.methodname === 'theme_dimensions_get_guide_room')).toBe(false);
+    });
+});
+
+describe('the live status under a press', () => {
+    /** The live service's requests not answered yet, in order. */
+    let asks: Array<(name: string) => void> = [];
+
+    /** The same requests, to be failed instead. */
+    let fails: Array<() => void> = [];
+
+    /**
+     * Mount the Guide narrowed to a category, a room of it on now, the live service's answers held.
+     *
+     * @returns {Promise} The page.
+     */
+    const live = async(): Promise<HTMLElement> => {
+        asks = [];
+        fails = [];
+        fetched.mockImplementation(({methodname, args}: {methodname: string, args: {from: string, to: string}}) => {
+            if (methodname === 'theme_dimensions_get_guide_live') {
+                return new Promise((resolve, reject) => {
+                    fails.push(() => reject(new Error('No service')));
+                    asks.push((name) => resolve({items: [], now: at(DAY, 10), unscheduled: [
+                        {cmid: 50, courseid: 11, coursename: 'Fundamentos', name: name, url: 'https://example.com/r', since: at(DAY, 9)},
+                    ]}));
+                });
+            }
+            return Promise.resolve(methodname === 'theme_dimensions_get_calendar_range'
+                ? {...answer([...ITEMS, ROOM_ITEM], args.from, args.to), courses: [course(11, 3, 'Fundamentos')]} : {});
+        });
+        const page = await mount(guided([...ITEMS, ROOM_ITEM], {state: {
+            off: [], categoryid: 3, recursive: true, model: [], modality: [], city: '', actiononly: false, colour: 'key',
+        }}));
+        expect(asks).toHaveLength(1);
+        return page;
+    };
+
+    /**
+     * Let what is on its way land.
+     *
+     * @returns {Promise}
+     */
+    const land = (): Promise<void> => act(async() => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    /**
+     * The rooms with no schedule the page draws.
+     *
+     * @param {object} page The page.
+     * @returns {string}
+     */
+    const rooms = (page: HTMLElement): string =>
+        [...page.querySelectorAll('[data-region="dim-cal-guideoff"]')].map((one) => one.textContent).join(' ');
+
+    afterEach(() => {
+        fireEvent.pointerCancel(document.body);
+    });
+
+    it('draws the state it held once the press is through, and never one of a category the reader has left', async() => {
+        // Changes that must make it fail: a held state drawn whatever became of the filter it answers.
+        const page = await live();
+        const off = page.querySelector('[data-chip="category"] button') as HTMLElement;
+        fireEvent.pointerDown(off);
+        await act(async() => asks[0]('Old room'));
+        await land();
+        expect(rooms(page)).toBe('');
+        await act(async() => {
+            fireEvent.click(off);
+        });
+        await land();
+        expect(page.querySelector('[data-chip="category"]')).toBeNull();
+        expect(asks).toHaveLength(2);
+        expect(rooms(page)).toBe('');
+        // The control: the new category's answer, held by a press that changes nothing.
+        fireEvent.pointerDown(document.body);
+        await act(async() => asks[1]('New room'));
+        await land();
+        expect(rooms(page)).toBe('');
+        fireEvent.click(document.body);
+        await land();
+        expect(rooms(page)).toContain('New room');
+    });
+
+    it('keeps the stale line of a held state though the category is left under the press', async() => {
+        // Changes that must make it fail: a held stale state dropped with the set it was asked about, never told again.
+        const page = await live();
+        await act(async() => asks[0]('Old room'));
+        await land();
+        expect(rooms(page)).toContain('Old room');
+        const stale = (): Element | null => page.querySelector('[data-region="dim-cal-guidestale"]');
+        const later = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + STALE_MS);
+        const off = page.querySelector('[data-chip="category"] button') as HTMLElement;
+        fireEvent.pointerDown(off);
+        await act(async() => {
+            document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await land();
+        expect(stale()).toBeNull();
+        await act(async() => {
+            fireEvent.click(off);
+        });
+        await land();
+        expect(page.querySelector('[data-chip="category"]')).toBeNull();
+        // The request out at the press fails, and so does the new category's.
+        await act(async() => fails[1]());
+        await land();
+        expect(asks).toHaveLength(3);
+        await act(async() => fails[2]());
+        await land();
+        later.mockRestore();
+        expect(stale()).not.toBeNull();
+        expect(rooms(page)).toBe('');
+    });
+
+    it('never draws a held state over one that came after it', async() => {
+        // Changes that must make it fail: the state let go by the press's end told after a newer one that met no press.
+        const page = await live();
+        fireEvent.pointerDown(document.body);
+        await act(async() => asks[0]('Old room'));
+        await act(async() => {
+            // The press ends, and before what it held is let go the page is seen again and answered.
+            fireEvent.click(document.body);
+            document.dispatchEvent(new Event('visibilitychange'));
+            asks[1]('New room');
+            for (let round = 0; round < 12; round++) {
+                await Promise.resolve();
+            }
+        });
+        await land();
+        expect(rooms(page)).toContain('New room');
+        expect(rooms(page)).not.toContain('Old room');
     });
 });
 

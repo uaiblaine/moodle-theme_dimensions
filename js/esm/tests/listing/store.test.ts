@@ -23,6 +23,7 @@
 import {current, init as start} from '../../src/listing/store';
 import {AREAS, LISTING} from '../../src/listing/events';
 import type {Rows, Shell} from '../../src/listing/store';
+import {pagePress} from '../../src/filterline/press';
 
 /** What the stand-in shell was told, in order. */
 let told: string[];
@@ -436,6 +437,50 @@ describe('theme_dimensions/listing/store', () => {
         } finally {
             onCard('pointercancel');
             jest.useRealTimers();
+        }
+    });
+
+    it('holds nothing for a press whose release was never heard, once it has been given up', async() => {
+        // Changes that must make it fail: the bound letting the held answer go and leaving the press on, which makes the
+        // next answer wait as long again and a fold wait for an event that may never come.
+        const PRESS = 'theme_dimensions/press:page';
+        const closed = jest.spyOn(M.util, 'js_complete');
+        const waits = (): number => closed.mock.calls.filter(([key]) => key === PRESS).length;
+        page();
+        start(shellOf(), 7);
+        choose('sort', 'recent');
+        // The bridge's loading of core/templates, before the clock is the test's.
+        answers[0].resolve(rowsOf(1));
+        await settle();
+        choose('sort', 'name');
+        jest.useFakeTimers();
+        const turn = async(): Promise<void> => {
+            for (let round = 0; round < 12; round++) {
+                await Promise.resolve();
+            }
+        };
+        const fold = jest.fn();
+        try {
+            onCard('pointerdown');
+            pagePress().afterPress(fold);
+            answers[1].resolve(rowsOf(2));
+            jest.advanceTimersByTime(1999);
+            await turn();
+            expect([fold.mock.calls.length, waits(), grid().length]).toEqual([0, 0, 1]);
+            jest.advanceTimersByTime(1);
+            await turn();
+            expect([fold.mock.calls.length, waits(), grid().length]).toEqual([1, 1, 2]);
+
+            // Asked for by Back: a press on a control would end the lost one by its click.
+            window.history.replaceState(null, '', '/course/index.php?categoryid=7&sort=name&q=fire');
+            window.dispatchEvent(new PopStateEvent('popstate'));
+            answers[2].resolve(rowsOf(3));
+            await turn();
+            expect(grid()).toHaveLength(3);
+        } finally {
+            onCard('pointercancel');
+            jest.useRealTimers();
+            closed.mockRestore();
         }
     });
 

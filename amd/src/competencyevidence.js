@@ -946,6 +946,9 @@ const choose = (root, group, id) => {
 /**
  * A row of a searched list: a pressed toggle with a decorative check box, its name as text.
  *
+ * A press draws the rows again, so the focus goes to the option's new row, or to the list's search field when the
+ * option has none: released, it may not match the search or may stand past ROWS.
+ *
  * @param {HTMLElement} root The region.
  * @param {object} group The group of GROUPS.
  * @param {object} option The facet's option.
@@ -962,13 +965,14 @@ const listRow = (root, group, option, redraw) => {
     box.append(make('i', 'fa fa-check'));
     row.append(box, make('span', '', option.name));
     row.addEventListener('click', async() => {
+        // The redraw takes this row out of the list; the field stands right before it (buildPanel()).
+        const list = row.parentElement;
+        const field = list.previousElementSibling;
         choose(root, group, option.id);
         await redraw();
-        const again = [...row.parentNode.querySelectorAll('button')]
+        const again = [...list.querySelectorAll('button')]
             .find((other) => other.getAttribute('data-value') === String(option.id));
-        if (again) {
-            again.focus();
-        }
+        (again || field).focus();
     });
     return row;
 };
@@ -1234,6 +1238,11 @@ const wireScope = (root) => {
  * @param {boolean} focus Whether the field (open) or the button (closed) takes the focus.
  */
 const setSearchOpen = (root, open, focus) => {
+    // The fold a press put off may come after tool_lp replaced the region: a late paint of the old one would take the
+    // records out of the live list.
+    if (!root.isConnected) {
+        return;
+    }
     const button = root.querySelector(SELECTORS.SEARCHOPEN);
     const field = root.querySelector(SELECTORS.FIELD);
     button.hidden = open;

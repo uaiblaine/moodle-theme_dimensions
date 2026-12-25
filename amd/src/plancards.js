@@ -630,6 +630,10 @@ const armScope = (root, nodes) => {
  * @param {boolean} focus Whether the field (open) or the button (closed) takes the focus.
  */
 const setSearchOpen = (root, open, focus) => {
+    // The fold a press put off may come after tool_lp replaced the region: a late paint of the old one would cancel the live one's.
+    if (!root.isConnected) {
+        return;
+    }
     const button = root.querySelector(SELECTORS.OPEN);
     const field = root.querySelector(SELECTORS.FIELD);
     button.hidden = open;

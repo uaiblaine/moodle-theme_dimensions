@@ -185,7 +185,9 @@
     $switch-track-hover: dim-adaptive-ground($gray-400);
     $switch-thumb: dim-adaptive-ink($gray-700, $switch-track, 3);
     $switch-on: dim-adaptive-lift(dim-control-base(), $dimensions-dark-card, 3);
-    $switch-on-hover: lighten($switch-on, 6%);
+    // A step lighter, or a shade for a track so light that the step would not show (core's measure reads up to 1.2 % over).
+    $switch-lighter: lighten($switch-on, 6%);
+    $switch-on-hover: if(_contrast-reaches($switch-on, $switch-lighter, 1.12), $switch-lighter, shade-color($switch-on, 10%));
     $switch-on-thumb: dim-adaptive-ground(tint-color($primary, 90%));
     :root[data-bs-theme="dark"] {
         .mds-switch-track {

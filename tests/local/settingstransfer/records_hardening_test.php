@@ -805,6 +805,44 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
+     * A record without a row's id whose title is not text names no row, so it holds none: the untitled flavour is shown
+     * among the rows the snapshot seems to lack, kept like the others because that record's own row cannot be told. A record
+     * with a blank title, which names it, is the control: the flavour is that record's, and is not listed for deletion.
+     *
+     * @return void
+     */
+    public function test_a_record_that_names_no_row_does_not_hold_the_untitled_one(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::FLAVOURS => [['title' => 'Named']]])));
+        $older = $this->without_ids(
+            $this->apply_all($this->source($this->file([self::FLAVOURS => [['title' => 'Untitled since']]])))
+        );
+        $DB->set_field(self::FLAVOURS, 'title', '', ['title' => 'Untitled since']);
+        $retitled = function ($title) use ($older): result {
+            $document = json_decode(snapshots::get($older->snapshot)->get_content(), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertCount(1, $document['records'][self::FLAVOURS], 'Precondition: one record, of the named flavour.');
+            $document['records'][self::FLAVOURS][0]['title'] = $title;
+            foreach (['components', 'files'] as $map) {
+                $document[$map] = (object) $document[$map];
+            }
+            $changed = new result();
+            $changed->snapshot = (int) snapshots::store(json_encode($document), time())->get_itemid();
+            return $changed;
+        };
+
+        $this->assertEqualsCanonicalizing(
+            [['', false, plan::UNCHANGED], ['Named', true, plan::REMOVES]],
+            $this->restore_rows($retitled(''), self::FLAVOURS),
+            'Control: a blank title names the untitled flavour.'
+        );
+        $this->assertEqualsCanonicalizing(
+            [['', false, plan::INVALID], ['Named', true, plan::UNMAPPABLE], ['', true, plan::UNMAPPABLE]],
+            $this->restore_rows($retitled(5), self::FLAVOURS)
+        );
+    }
+
+    /**
      * Two rows of one name are two records of a snapshot, each put back over its own row: untouched they read unchanged;
      * with the first renamed and the second edited, each gets its own content back; and one deleted since is created
      * again beside the other.
@@ -1080,6 +1118,150 @@ final class records_hardening_test extends \advanced_testcase {
         $this->apply_all($this->source($this->file([self::MENUS => $records])));
         $this->assertSame(count($accepted), $DB->count_records(self::MENUS), 'Control: each accepted address is written.');
         $this->assertSame(count($accepted), $DB->count_records(self::ITEMS));
+    }
+
+    /**
+     * A placeholder for text a person typed (the names of the course and of the person, the username) is refused before the
+     * first ? or # of an item's address, where Boost Union puts the text unencoded: the menu is invalid and nothing is
+     * written, whatever the item's type. The controls, written as given: the same placeholders in the query and in the
+     * fragment, and the placeholders of the site's own values anywhere.
+     *
+     * @return void
+     */
+    public function test_a_free_text_placeholder_before_the_query_writes_nothing(): void {
+        global $DB;
+
+        $type = \theme_boost_union\smartmenu\smartmenu_item::TYPESTATICWITHPLACEHOLDERS;
+        $static = \theme_boost_union\smartmenu\smartmenu_item::TYPESTATIC;
+        $refused = [];
+        $accepted = [];
+        foreach (['{coursefullname}', '{courseshortname}', '{userfullname}', '{userusername}'] as $text) {
+            $refused[] = [$text, $type];
+            $refused[] = ['/a/' . $text, $type];
+            $refused[] = ['https://' . $text . '.example.com/x?a=b', $type];
+            $refused[] = ['/a/' . $text . '#top', $static];
+            $accepted[] = '/course/view.php?name=' . $text;
+            $accepted[] = '/x#' . $text;
+        }
+        foreach (['{courseid}', '{editingtoggle}', '{userid}', '{pagecontextid}', '{pagepath}', '{sesskey}'] as $value) {
+            $accepted[] = '/x/' . $value . '/y?a=' . $value . '#' . $value;
+        }
+        $accepted[] = '{courseurl}&section=1';
+        $accepted[] = '{pageurl}';
+        $records = [];
+        foreach ($refused as $n => [$url, $itemtype]) {
+            $records[] = $this->menu('Bad ' . $n, ['items' => [$this->item('I', ['url' => $url, 'type' => $itemtype])]]);
+        }
+        $source = $this->source($this->file([self::MENUS => $records]));
+        $plan = applier::preview($source);
+        $reason = get_string('settingstransfer_reason_field', 'theme_dimensions', 'items');
+        foreach ($refused as $n => [$url]) {
+            $row = $plan->row(records::key(self::MENUS, $n));
+            $this->assertSame([plan::INVALID, $reason], [$row['status'], $row['reason']], $url);
+        }
+        $this->apply_all($source);
+        $this->assertSame(0, $DB->count_records(self::MENUS));
+        $this->assertSame(0, $DB->count_records(self::ITEMS));
+
+        $records = [];
+        foreach ($accepted as $n => $url) {
+            $records[] = $this->menu('Good ' . $n, ['items' => [$this->item('I' . $n, ['url' => $url, 'type' => $type])]]);
+        }
+        $this->apply_all($this->source($this->file([self::MENUS => $records])));
+        $this->assertEqualsCanonicalizing($accepted, $DB->get_fieldset_select(self::ITEMS, 'url', '1 = 1'), 'Control: written.');
+    }
+
+    /**
+     * A menu the site already runs with such an address: its export carries the address, and an import refuses that menu
+     * whole and writes the file's others. A restore puts it back, the address included: it leaves it alone while the site
+     * holds it as it was, rewrites it once it differs, and creates it again once it was deleted.
+     *
+     * @return void
+     */
+    public function test_a_menu_already_running_with_a_free_text_address(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::MENUS => [
+            $this->menu('Named', ['items' => [$this->item('Wiki', [
+                'type' => \theme_boost_union\smartmenu\smartmenu_item::TYPESTATICWITHPLACEHOLDERS,
+            ])]]),
+            $this->menu('Plain', ['items' => [$this->item('Page')]]),
+        ]])));
+        $DB->set_field(self::ITEMS, 'url', '/wiki/{coursefullname}', ['title' => 'Wiki']);
+        $exported = records::export(['theme_boost_union'])['records'][self::MENUS];
+        $this->assertSame('/wiki/{coursefullname}', $exported[0]['items'][0]['url'], 'The export carries it.');
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Created')]])));
+        $this->assertSame([
+            ['Named', false, plan::UNCHANGED], ['Plain', false, plan::UNCHANGED], ['Created', true, plan::REMOVES],
+        ], $this->restore_rows($result, self::MENUS));
+
+        $id = (int) $DB->get_field(self::MENUS, 'id', ['title' => 'Named'], MUST_EXIST);
+        $DB->set_field(self::MENUS, 'cssclass', 'edited', ['id' => $id]);
+        $DB->set_field(self::ITEMS, 'url', '/wiki', ['menu' => $id]);
+        $import = applier::preview($this->source($this->file([self::MENUS => [$exported[0]]])));
+        $this->assertSame(plan::INVALID, $import->row(records::key(self::MENUS, 0))['status'], 'An import refuses it.');
+        $this->assertSame([
+            ['Named', false, plan::CHANGES], ['Plain', false, plan::UNCHANGED], ['Created', true, plan::REMOVES],
+        ], $this->restore_rows($result, self::MENUS));
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertNotSame('edited', $DB->get_field(self::MENUS, 'cssclass', ['id' => $id]));
+        $this->assertSame('/wiki/{coursefullname}', $DB->get_field(self::ITEMS, 'url', ['menu' => $id]));
+
+        $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Created')]])));
+        \theme_boost_union\smartmenu\smartmenu::instance($id)->delete_menu();
+        $this->assertSame([
+            ['Named', false, plan::NEW], ['Plain', false, plan::UNCHANGED], ['Created', true, plan::REMOVES],
+        ], $this->restore_rows($result, self::MENUS));
+        $this->apply_all(source::snapshot($result->snapshot));
+        $id = (int) $DB->get_field(self::MENUS, 'id', ['title' => 'Named'], MUST_EXIST);
+        $this->assertSame('/wiki/{coursefullname}', $DB->get_field(self::ITEMS, 'url', ['menu' => $id]));
+
+        foreach (['Named', 'Plain'] as $title) {
+            \theme_boost_union\smartmenu\smartmenu::instance(
+                (int) $DB->get_field(self::MENUS, 'id', ['title' => $title], MUST_EXIST)
+            )->delete_menu();
+        }
+        $this->apply_all($this->source($this->file([self::MENUS => $exported])));
+        $titles = $DB->get_fieldset_select(self::MENUS, 'title', '1 = 1');
+        $this->assertSame(['Plain'], array_values($titles), 'The import writes the other menu alone.');
+    }
+
+    /**
+     * On a restore only the free-text rule stands down: an address the site ran with a script scheme, or with a character
+     * that leaves an attribute, is refused there too and its row kept. The control, in the same restore: a menu whose
+     * address carries a free-text placeholder alone is put back.
+     *
+     * @return void
+     */
+    public function test_a_restore_still_refuses_a_script_scheme_and_an_unsafe_character(): void {
+        global $DB;
+
+        $running = [
+            'Script' => 'javascript:alert({coursefullname})',
+            'Quoted' => '/a"b/{coursefullname}',
+            'Named' => '/wiki/{coursefullname}',
+        ];
+        $records = [];
+        foreach (array_keys($running) as $title) {
+            $records[] = $this->menu($title, ['items' => [$this->item($title . ' item')]]);
+        }
+        $this->apply_all($this->source($this->file([self::MENUS => $records])));
+        foreach ($running as $title => $url) {
+            $DB->set_field(self::ITEMS, 'url', $url, ['title' => $title . ' item']);
+        }
+        $result = $this->apply_all($this->source($this->file([self::MENUS => [$this->menu('Created')]])));
+        foreach (array_keys($running) as $title) {
+            $DB->set_field(self::MENUS, 'cssclass', 'edited', ['title' => $title]);
+        }
+
+        $this->assertSame([
+            ['Script', false, plan::INVALID], ['Quoted', false, plan::INVALID], ['Named', false, plan::CHANGES],
+            ['Created', true, plan::REMOVES],
+        ], $this->restore_rows($result, self::MENUS));
+        $this->apply_all(source::snapshot($result->snapshot));
+        $this->assertSame('edited', $DB->get_field(self::MENUS, 'cssclass', ['title' => 'Script']));
+        $this->assertSame('edited', $DB->get_field(self::MENUS, 'cssclass', ['title' => 'Quoted']));
+        $this->assertNotSame('edited', $DB->get_field(self::MENUS, 'cssclass', ['title' => 'Named']), 'Control.');
     }
 
     /**

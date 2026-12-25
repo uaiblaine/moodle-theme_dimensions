@@ -278,6 +278,20 @@ rule; a category the user may not manage is a row "not allowed for you".
 
 - **A menu's items travel inside it** (`items`, in order) and are recreated only when they differ from the
   site's; an unchanged menu keeps its item ids. An item has no key of its own, so "the menu, as a unit" is the key.
+- **An item's address is held to a stricter rule than Boost Union's form.** The form refuses three script schemes and
+  takes any other text; the import takes a relative address or one of `http`, `https`, `mailto` and `tel`, with nothing
+  in it that leaves an attribute, and refuses `{coursefullname}`, `{courseshortname}`, `{userfullname}` and
+  `{userusername}` before the first `?` or `#`, whatever the item's type: Boost Union puts the name into the address
+  unencoded, after every check. Any other brace there is refused too, so a placeholder Boost Union adds fails closed. In the query and the fragment, Boost Union's documented use, they are taken, and the
+  placeholders of the site's own values (ids, `{courseurl}`, `{pageurl}`, `{pagepath}`, `{editingtoggle}`, `{sesskey}`)
+  anywhere. A menu the site already runs with such an address is still exported and kept in a snapshot:
+  - imported, on this site or another, that menu is one invalid row (its reason names `items`) and nothing of it is
+    written, its other items included; the file's other menus and records are written as usual;
+  - restored, it is put back, the address included: this one rule stands down for a snapshot, which holds what the site
+    was running, and the drawer and the profile layer judge the address again when they print it. The scheme, the
+    attribute characters and every other rule of the vocabulary hold on a restore too.
+  Moving the placeholder to the query of the address in Boost Union's form, before the export, lets the menu be
+  imported.
 - **Only a snapshot removes rows.** A row of this site that the file does not hold becomes a "removed by the
   restore" row only when the source is a snapshot (`source::SNAPSHOT`, a file this site wrote), never on a flag in
   the file: an uploaded file creates and updates, whatever it carries. Snippets are never removed (a snippet row is

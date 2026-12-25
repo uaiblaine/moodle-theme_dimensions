@@ -229,4 +229,52 @@ final class esm_source_test extends \basic_testcase {
             (string) file_get_contents($this->root() . '/src/html.tsx')
         );
     }
+
+    /**
+     * The modules of js/esm/src that import one of them, by whatever relative path names it.
+     *
+     * @param string $target The imported module's path under js/esm/src, without its extension.
+     * @return string[] Their paths, without the extension.
+     */
+    private function importers(string $target): array {
+        $importers = [];
+        foreach ($this->modules() as $module => $file) {
+            foreach ($this->specifiers((string) file_get_contents($this->root() . '/src/' . $file)) as $specifier) {
+                if (!str_starts_with($specifier, '.')) {
+                    continue;
+                }
+                $parts = [];
+                foreach (explode('/', dirname($file) . '/' . preg_replace('~\.(?:[jt]sx?)$~', '', $specifier)) as $part) {
+                    if ($part === '..') {
+                        array_pop($parts);
+                    } else if ($part !== '.') {
+                        $parts[] = $part;
+                    }
+                }
+                if (implode('/', $parts) === $target) {
+                    $importers[] = $module;
+                    break;
+                }
+            }
+        }
+        return $importers;
+    }
+
+    /**
+     * The server's HTML is written by the modules known to be given some: each was read for where its HTML comes from.
+     *
+     * A cell of a data report goes through that view's line, so who imports it is held as well.
+     *
+     * Changes that must make it fail: another module importing either, from any directory. It is added here once what
+     * it writes is known to be escaped or cleaned by the server.
+     *
+     * @return void
+     */
+    public function test_the_servers_html_is_written_by_the_modules_known_to_hold_it(): void {
+        $this->assertSame(['calendar/EventPopover', 'calendar/TrailView', 'datareport/cells'], $this->importers('html'));
+        $this->assertSame(
+            ['classreport/Cards', 'classreport/Grid', 'classreport/cells'],
+            $this->importers('datareport/cells')
+        );
+    }
 }

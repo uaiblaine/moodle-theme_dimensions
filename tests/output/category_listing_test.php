@@ -2407,6 +2407,12 @@ final class category_listing_test extends \advanced_testcase {
         $none = category_listing::results($page(3, [0, 0]), $root, 0);
         $this->assertTrue($none['allempty'], 'No poster holds a match: nothing anywhere, whatever the hero counts.');
 
+        // Every area left out by the relevant areas' rule: a term that finds nothing names no area, and is answered.
+        $bare = category_listing::results($page(0, []), $root, 0);
+        $this->assertSame([true, true, ''], [$bare['filtered'], $bare['allempty'], $bare['nomatchlabelall']]);
+        $rest = category_listing::results($page(0, []), new criteria(0), 0);
+        $this->assertSame([false, false], [$rest['filtered'], $rest['allempty']], 'The control: the root at rest.');
+
         // The control: a category page, whose total is the courses sitting directly in it.
         $category = new criteria(7, ['search' => 'fogo']);
         $this->assertSame(101, category_listing::results($page(0, [0, 5, 0]), $category, 0)['autoopen']);

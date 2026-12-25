@@ -33,13 +33,17 @@ namespace theme_dimensions\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class addressscheme {
+    /** @var array The schemes a link of the site's navigation may name. */
+    public const LINKS = ['http', 'https', 'mailto', 'tel'];
+
     /**
      * Whether an address is relative or names one of the schemes allowed.
      *
-     * An address that starts with a slash is one of this site, as \core\url builds it. In any other, whatever stands before
-     * the first colon of its path is compared as it stands, slashes included, which is stricter than a browser on purpose:
-     * a relative address with a colon in its path has to start with a slash. A colon in the query or the fragment names
-     * nothing.
+     * An address that starts with a slash is one of this site, `//host` and `/\host` included, only because the caller
+     * passes it through \core\url, which puts the site's address before it: printed as it stands, a browser reads those
+     * two as another host. In any other, whatever stands before the first colon of its path is compared as it stands,
+     * slashes included, which is stricter than a browser on purpose: a relative address with a colon in its path has to
+     * start with a slash. A colon in the query or the fragment names nothing.
      *
      * The caller refuses what a browser strips or decodes before it reads the scheme: control characters, blanks at
      * either end and character references.
@@ -55,5 +59,19 @@ final class addressscheme {
         $path = substr($address, 0, strcspn($address, '?#'));
         $colon = strpos($path, ':');
         return $colon === false || in_array(strtolower(substr($path, 0, $colon)), $schemes, true);
+    }
+
+    /**
+     * Whether an address \core\url built may be printed as a link of the site's navigation: relative or of one of
+     * {@see self::LINKS}, and without a numeric character reference.
+     *
+     * Core's s(), behind every double stash, leaves such a reference as it is, so a browser would decode one into the
+     * colon of a scheme this rule never saw.
+     *
+     * @param string $address The address, unescaped.
+     * @return bool
+     */
+    public static function linkable(string $address): bool {
+        return !str_contains($address, '&#') && self::allowed($address, self::LINKS);
     }
 }

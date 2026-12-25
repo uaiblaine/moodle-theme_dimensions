@@ -332,6 +332,40 @@ describe.each(BARS)('theme_dimensions/%s: leaving an empty search', (module, tem
         expect(isopen()).toBe(false);
     });
 
+    it('folds, and paints, after a press whose release is never heard', async() => {
+        // Changes that must make it fail: the press left on once its bound has passed.
+        const list = document.querySelector('[data-region="dim-comp-ev-list"], .dim-comp-plans-grid') as HTMLElement;
+        const answers: (() => void)[] = [];
+        if (list.querySelector('[data-region="plan-node"]')) {
+            document.dispatchEvent(new CustomEvent('block_dimensions/favourite:changed',
+                {detail: {type: 'plan', id: 4, isfavourite: true}}));
+            part('fav').click();
+            await settled();
+        } else {
+            held = answers;
+            await filtered();
+        }
+        const changes: MutationRecord[] = [];
+        const watch = new MutationObserver((records) => changes.push(...records));
+        open();
+        jest.useFakeTimers();
+        fireEvent.pointerDown(part('filters'));
+        mousedown(part('filters'));
+        await jest.advanceTimersByTimeAsync(1999);
+        expect(isopen()).toBe(true);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(isopen()).toBe(false);
+
+        // What lands from here on waits for nothing: no time passes.
+        watch.observe(list, {childList: true, subtree: true, attributes: true});
+        answers.splice(0).forEach((give) => give());
+        document.dispatchEvent(new CustomEvent('block_dimensions/favourite:changed',
+            {detail: {type: 'plan', id: 4, isfavourite: false}}));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(changes.length).toBeGreaterThan(0);
+        watch.disconnect();
+    });
+
     it.each(['pointerCancel', 'contextMenu', 'dragEnd'] as const)('folds on %s, after which no click comes', (event) => {
         open();
         fireEvent.pointerDown(part('filters'));

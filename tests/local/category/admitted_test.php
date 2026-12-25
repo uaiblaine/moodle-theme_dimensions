@@ -33,7 +33,7 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/fixture.php');
 
 /**
- * A row outside the scope's admitted categories and any row for an anonymous scope are not admitted.
+ * A row outside the scope's admitted categories, and any row for an anonymous or another viewer's scope, are not admitted.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -111,5 +111,35 @@ final class admitted_test extends \advanced_testcase {
 
         $scope->anonymous = true;
         $this->assertSame([], population::admitted($scope, $rows));
+    }
+
+    /**
+     * A scope built for another viewer admits nothing: what that viewer may browse is not the current user's.
+     *
+     * The course is visible and listed, in a category hidden from students, so the scope's own clamp is all that keeps it
+     * from the student. The control is the same scope and row asked by the viewer it was built for.
+     *
+     * Changes that must make it fail: the scope's viewer not compared with the current user.
+     *
+     * @return void
+     */
+    public function test_a_scope_of_another_viewer_admits_nothing(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $hidden = $generator->create_category(['visible' => 0]);
+        $course = $generator->create_course(['category' => $hidden->id, 'visible' => 1]);
+        $this->assertSame(1, (int) get_course($course->id)->visible, 'Precondition: the category alone hides it.');
+        $seer = $this->user_with('moodle/category:viewhiddencategories', \core\context\coursecat::instance($hidden->id));
+        $student = $generator->create_user();
+
+        $this->become($seer);
+        $scope = population::gate_scope();
+        $rows = $this->rows([(int) $course->id]);
+        $this->assertSame([(int) $course->id], array_keys(population::admitted($scope, $rows)), 'The control: its own viewer.');
+
+        $this->become($student);
+        $this->assertSame([], population::admitted($scope, $rows));
+        $this->assertSame([], population::admitted(population::gate_scope(), $rows), 'As the student\'s own scope answers.');
     }
 }

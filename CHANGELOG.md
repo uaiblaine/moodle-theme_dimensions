@@ -5,6 +5,78 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit R16: the learner's redirect, a name in a menu address, and caches that kept old answers** (2026100728; tier 3:
+  access to a course, the settings transfer, the calendar's and the showcase's caches, a web service; no table change).
+  Security and data:
+  - Competency breakdown report: the redirect that takes a learner to their own report ran before Moodle's own check of
+    the course, so it answered for a hidden course, a course being deleted, an enrolment suspended, ended or not yet
+    started, a switched role, and a session Moodle would first send to a password change, a profile to complete, a
+    policy to accept or the maintenance page. The address it answered with told an account that the course exists and
+    that it is on its list. It now redirects only a session Moodle's page would let in; everybody else gets Moodle's
+    own answer.
+  - Mobile drawer and settings import: a course's name that Boost Union puts into the address of a smart menu item can
+    no longer break out of the link, or turn it into a script, in the theme's drawer or in the list a visitor and the
+    guest keep. The settings import refuses an item whose address carries the name of the course or of the person, or
+    the username, before its "?" or "#"; after them it is accepted as before. A menu that already has such an address
+    is exported, but is not imported until the address is changed; restoring an earlier state of the settings puts
+    such a menu back as the site had it. In the profile layer, an item of the user menu whose address a course's name
+    turned into a script is not listed. Boost Union's own menus in the navbar and the user menu print the address as
+    before: that is Boost Union's to change.
+  - Showcase and calendar: a set of categories or calendars worked out for one person is never used to answer another.
+    No page did so; the four functions a page hands such a set to (the showcase's admission, the calendar's range and
+    month block, the Guide's live status) now refuse it themselves. The readers beneath them trust their caller.
+  - Relevant areas: the list of what is on offer was rebuilt by every request during the last second of an enrolment
+    window, and by every request for good where a guest access method carried a past end date (from a course upload or
+    a restored backup). It is now built once and served.
+  - Public calendar: the shared cache no longer grows with every renewal of its answers (each hour for the courses,
+    each day for the events, and at each change). On a site that keeps Moodle's cache in files, the old answers stayed
+    on the disk until a cache purge. A new answer now takes the place of the old one, and a changed event no longer
+    makes the courses be read again. The list behind "relevant areas" had the same leftover, after a quiet night or a
+    change made while the list was being built, and now keeps one copy, written over each time.
+  - Flavour sheets built ahead of the visitor: a server that only copied a sheet from the shared cache while the
+    theme's caches were being reset could delete the temporary sheet another server had just compiled, so visitors of
+    that flavour waited for a new compile. It now removes only its own copy.
+  - Category showcase and class report: the account's search services refuse a term longer than 1000 bytes, as the
+    public one does. A search never used more than its first 100 characters.
+  - Restoring an earlier state of the settings kept before 2026100717: a flavour without a title is listed among the
+    rows that cannot be told and are kept, instead of being left out of the preview. Two checks now hold by themselves
+    what their callers already did: the landing page's video address refuses a blank or a line break at either end, and
+    the drawer's "Continue where you left off" card passes over an activity of another course under "Log in as" started
+    inside a course.
+- **Audit R16, what people see:**
+  - Course index with "relevant areas" on: an account for whom no area had anything lost the search line with the
+    areas, though a search would still find courses. The line stays, and a term that finds nothing says so. On a
+    category page drawn as a plain list, under a search or a filter, the list of categories beside the courses now
+    offers an area that holds a match, as the page organised by area already did.
+  - Category page, filter line: after an answer, the search's suggestions showed the previous answer's counts and the
+    line was measured with the previous numbers; both now read the answer just drawn, and the line is measured again
+    when the Filters button appears or goes. When an area that held the focus goes, the focus no longer lands on an
+    area hidden behind the closed "more areas" line.
+  - Lists, bars and calendar: a press whose release the browser never reports is given up after two seconds, once;
+    every answer after it used to wait two seconds more, and an empty search left by that press stayed open until the
+    next press. On the learning plans and evidence of prior learning pages, such a search no longer folds in a list
+    Moodle has just replaced.
+  - Calendar: a live status that waited for a press to end is dropped when a newer one has arrived or, for a fresh
+    answer, when the reader has changed the category meanwhile; the notice that the status is out of date is kept. A
+    room whose details cannot be read waits for the press in course before its placeholder goes, and so does the
+    Trails view's next month when it cannot be loaded or is no longer wanted, so the bars no longer shift under the
+    pointer. With reduced motion asked for, the calendar dims in one step while it waits, after the same short delay.
+  - Profile layer: a colour scheme chosen in an accessibility plugin's panel without a page load turns Light, Dark and
+    System off as well, at once in an open layer and at the next opening of a closed one. On a phone, the search and
+    the notifications no longer leave an empty item in the layer's list while the navbar has room for them, and an open
+    notifications panel no longer stays on the screen when its button leaves the navbar.
+  - Evidence of prior learning page: in a filter with more than eight options, a press on an option lost the keyboard
+    focus and raised a script error. The focus stays on the option, or goes to the filter's search field.
+  - Learning plans page, horizontal cards: for whoever manages a plan, the favourite star and the row's menu were drawn
+    one over the other. The star sits beside the menu and the plan's name ends before it.
+  - Dark mode: inline code in a coloured table row was dark pink on the row's dark ground; with a dark brand colour
+    under Moodle's default palette, the edit mode switch that is on could not be told from the page; a table's coloured
+    rows had a light pastel border; a disabled slider lost its grey thumb; and a switch that is on showed no change when
+    pointed at with a black or very bright brand. All five are repaired, under both palettes where both had the defect.
+  - Category page: under a light colour scheme of an accessibility plugin, a link in the category's description was
+    dark blue on the dark header. It keeps the header's white.
+  - CI: `tool_courserating` is installed from its release tag, as `mod_jitsi` is; Boost Union follows its branch on
+    purpose, and the workflow says why.
 - **A place for one row of another plugin in the profile layer** (2026100726; tier 2; no table change). A plugin can answer the new hook
   `\theme_dimensions\hook\display_row` with one row for the layer's "Display" group: a link to something it opens over the
   page, with a label and what is in force ("3 on"). The row stands under the colour mode, before the look and the language,

@@ -200,6 +200,36 @@ final class drawersummary_test extends \advanced_testcase {
     }
 
     /**
+     * The recent items of another course are passed over by the card itself under "log in as" inside a course, whoever
+     * made the list. The same list in a session started at the site level is the control: its first item is linked.
+     *
+     * @return void
+     */
+    public function test_a_session_confined_to_a_course_links_no_activity_of_another(): void {
+        $this->resetAfterTest();
+        [$course, $student, $pages] = $this->course_with_pages();
+        [$other, , $otherpages] = $this->course_with_pages();
+        self::getDataGenerator()->enrol_user($student->id, $other->id, 'student');
+        $elsewhere = (object) ['courseid' => $other->id, 'cmid' => $otherpages[0]->cmid];
+        $here = (object) ['courseid' => $course->id, 'cmid' => $pages[1]->cmid];
+        $address = static fn(\stdClass $item): string =>
+            (new \core\url('/mod/page/view.php', ['id' => $item->cmid]))->out(false);
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $student->id, \context_system::instance(), false);
+        $this->assertSame($address($elsewhere), drawersummary::from_recent_items([$elsewhere, $here])['url'], 'Control.');
+
+        $this->setAdminUser();
+        \core\session\manager::loginas((int) $student->id, \context_course::instance($course->id), false);
+        $this->assertTrue(
+            get_fast_modinfo($other->id)->get_cm($elsewhere->cmid)->uservisible,
+            'Precondition: the activity itself would let the person in.'
+        );
+        $this->assertSame($address($here), drawersummary::from_recent_items([$elsewhere, $here])['url']);
+        $this->assertNull(drawersummary::from_recent_items([$elsewhere]));
+    }
+
+    /**
      * The block switched off is a block with nothing to say.
      *
      * @return void
