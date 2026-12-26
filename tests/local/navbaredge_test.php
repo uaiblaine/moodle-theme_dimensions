@@ -256,6 +256,60 @@ final class navbaredge_test extends \advanced_testcase {
     }
 
     /**
+     * The dark page's colour is read by the same rule, from its own setting.
+     *
+     * @return void
+     */
+    public function test_only_a_hexadecimal_dark_colour_is_read(): void {
+        $this->resetAfterTest();
+
+        set_config(navbaredge::SETTING_COLOUR, '#ffb000', navbaredge::COMPONENT);
+        $this->assertNull(navbaredge::dark_colour(), 'Unset, whatever the light one is.');
+        set_config(navbaredge::SETTING_COLOUR_DARK, '1D4F91', navbaredge::COMPONENT);
+        $this->assertSame('#1d4f91', navbaredge::dark_colour());
+        $this->assertSame('#ffb000', navbaredge::colour(), 'The light one is still its own.');
+        foreach (['', 'red', '#abcd', '#fff;} body {display:none'] as $stored) {
+            set_config(navbaredge::SETTING_COLOUR_DARK, $stored, navbaredge::COMPONENT);
+            $this->assertNull(navbaredge::dark_colour(), $stored);
+        }
+    }
+
+    /**
+     * Each dark colour is named after its light one plus the suffix Boost Union's tabs look for, on the same page, and is
+     * hidden with it.
+     *
+     * The suffix is read from Boost Union's own module: a release that renames it leaves two plain rows, and reddens this.
+     *
+     * @return void
+     */
+    public function test_each_dark_colour_pairs_with_its_light_one(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $module = (string) file_get_contents($CFG->dirroot . '/theme/boost_union/amd/src/darkmodetabs.js');
+        $this->assertSame(1, preg_match("~^const SUFFIX = '(\w+)';~m", $module, $matches), 'Boost Union names its suffix.');
+
+        $page = admin_get_root(true, true)->locate('theme_dimensions');
+        $names = array_map(static fn($setting): string => $setting->name, array_values((array) $page->settings));
+        $pairs = [
+            navbaredge::SETTING_COLOUR => navbaredge::SETTING_COLOUR_DARK,
+            readingbar::SETTING_COLOUR => readingbar::SETTING_COLOUR_DARK,
+        ];
+        foreach ($pairs as $light => $dark) {
+            $this->assertSame($light . $matches[1], $dark);
+            $at = array_search($light, $names, true);
+            $this->assertNotFalse($at, "{$light} is on the page.");
+            $this->assertSame($dark, $names[$at + 1], "{$dark} comes right after it, for a page without JavaScript.");
+        }
+
+        $hidden = $page->get_dependencies_for_javascript()['s_theme_dimensions_' . readingbar::SETTING_CONTEXT];
+        $this->assertContains('s_theme_dimensions_' . readingbar::SETTING_COLOUR, $hidden['notchecked']['1'], 'Control.');
+        $this->assertContains('s_theme_dimensions_' . readingbar::SETTING_COLOUR_DARK, $hidden['notchecked']['1']);
+    }
+
+    /**
      * The ground is the brand colour on the theme's navbar, and Boost Union's navbar colour once the navbar is handed back.
      *
      * @return void
@@ -304,7 +358,8 @@ final class navbaredge_test extends \advanced_testcase {
         $this->assertNotFalse($start, 'The dark half starts where the band is copied.');
         $rules = substr($source, $start, strpos($source, '/* The dark page', $start) - $start);
         $code = '@import "functions"; @import "variables"; $dim-ds-blue-600: #070093; $primary: ' . $primary
-            . "; \$dark-surface-page: {$page}; \$dimensions-dark-palette: {$palette};" . $before . $edge . $rules
+            . "; \$dark-surface-page: {$page}; \$dimensions-dark-palette: {$palette};" . $before
+            . '$dimensions-navbar-tint: null !default;' . $edge . $rules
             . '.probe { b: #{$dimensions-navbar-band}; }';
         $compiler = new \core_scss();
         $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss']);
@@ -356,6 +411,110 @@ final class navbaredge_test extends \advanced_testcase {
     }
 
     /**
+     * The hue of a six-digit hex colour, in degrees.
+     *
+     * @param string $hex A colour that is not a grey.
+     * @return float
+     */
+    private function hue(string $hex): float {
+        [$r, $g, $b] = array_map('hexdec', str_split(ltrim($hex, '#'), 2));
+        $max = max($r, $g, $b);
+        $span = $max - min($r, $g, $b);
+        $this->assertGreaterThan(0, $span, "{$hex} is a grey, which has no hue.");
+        $sixth = match ($max) {
+            $r => fmod(($g - $b) / $span + 6, 6),
+            $g => ($b - $r) / $span + 2,
+            default => ($r - $g) / $span + 4,
+        };
+
+        return $sixth * 60;
+    }
+
+    /**
+     * A colour chosen for the dark page that reads on its navbar is the band there as it is; the light page keeps its own,
+     * and so do the heroes, whose navy is the same in both modes.
+     *
+     * @return void
+     */
+    public function test_a_chosen_dark_colour_that_reads_is_the_dark_band(): void {
+        $light = "\n\$dimensions-navbar-edge-ground: light !default;\n\$dimensions-navbar-edge-keeps-brand: false !default;\n";
+        $edge = "\$dimensions-navbar-edge-color: #1d4f91 !default;\n";
+        $dark = "\$dimensions-navbar-edge-color-dark: #ffb000 !default;\n";
+
+        // Beside a derived light colour, and beside a chosen one, which today is the band in both modes.
+        $this->assertNull($this->modes('#0f6cbf', '')['dark'], 'Control: the default brand needs no dark band.');
+        $modes = $this->modes('#0f6cbf', $dark);
+        $this->assertSame('#ffb000', $modes['dark']);
+        $this->assertSame($this->modes('#0f6cbf', '')['band'], $modes['band'], 'The light band is not the dark colour\'s.');
+        $this->assertSame($modes['band'], $modes['hero'], 'The heroes keep the band they had.');
+
+        $this->assertNull($this->modes('#070093', $light . $edge)['dark'], 'Control: a chosen light colour stands alone.');
+        $modes = $this->modes('#070093', $light . $edge . $dark);
+        $this->assertSame(['#1d4f91', '#ffb000'], [$modes['band'], $modes['dark']]);
+
+        // Where the band is derived again for the dark page, the choice takes that one's place.
+        $derived = $this->modes('#070093', $light)['dark'];
+        $this->assertNotNull($derived, 'Control: navy on a light navbar turns.');
+        $this->assertNotSame('#ffb000', $derived);
+        $this->assertSame('#ffb000', $this->modes('#070093', $light . $dark)['dark']);
+    }
+
+    /**
+     * A colour chosen for the dark page that does not read there keeps its hue and is lifted to the contrast.
+     *
+     * @return void
+     */
+    public function test_a_chosen_dark_colour_that_does_not_read_is_lifted_in_its_hue(): void {
+        foreach (['#5a0f0f', '#0f3d0f', '#3a0a5a'] as $chosen) {
+            foreach (['core' => '#1d2125', 'adaptive' => '#232425'] as $palette => $page) {
+                $this->assertLessThan(self::MIN, $this->contrast($chosen, $page), "Precondition: {$chosen} sinks.");
+                $before = "\n\$dimensions-navbar-edge-color-dark: {$chosen} !default;\n"
+                    . "\$dimensions-navbar-edge-keeps-brand: false !default;\n";
+
+                $dark = $this->modes('#0f6cbf', $before, $page, $palette)['dark'];
+
+                $this->assertNotNull($dark, $chosen);
+                $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($dark, $page), "{$dark} on {$page}");
+                $this->assertEqualsWithDelta($this->hue($chosen), $this->hue($dark), 3, "{$dark} for {$chosen}");
+            }
+        }
+    }
+
+    /**
+     * The dark colour is measured on what the dark navbar is painted with: the brand colour where the adaptive palette
+     * keeps it, Boost Union's tint over that, and the page's surface everywhere else.
+     *
+     * @return void
+     */
+    public function test_the_dark_colour_is_measured_on_the_navbars_own_ground(): void {
+        $adaptive = fn(string $chosen, string $before = '', string $primary = '#0f6cbf'): ?string =>
+            $this->modes($primary, "\n\$dimensions-navbar-edge-color-dark: {$chosen};\n{$before}\n", '#232425', 'adaptive')['dark'];
+
+        // It reads on the page and not on the brand colour.
+        $chosen = '#2f8fe0';
+        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($chosen, '#232425'), 'Precondition.');
+        $this->assertLessThan(self::MIN, $this->contrast($chosen, '#0f6cbf'), 'Precondition.');
+        $this->assertSame($chosen, $adaptive($chosen, '$dimensions-navbar-edge-keeps-brand: false;'), 'Control: on the page.');
+        $core = $this->modes('#0f6cbf', "\n\$dimensions-navbar-edge-color-dark: {$chosen};\n");
+        $this->assertSame($chosen, $core['dark'], 'Control: core\'s palette never keeps the brand.');
+        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($adaptive($chosen), '#0f6cbf'), 'On the brand.');
+
+        // It reads on the brand colour and not on the tint.
+        $chosen = '#8bc34a';
+        $this->assertLessThan(self::MIN, $this->contrast($chosen, '#2e7d32'), 'Precondition.');
+        $this->assertSame($chosen, $adaptive($chosen, '', '#070093'), 'Control: without a tint.');
+        $tinted = $adaptive($chosen, '$dimensions-navbar-tint: #2e7d32;', '#070093');
+        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($tinted, '#2e7d32'), 'On the tint.');
+
+        // A see-through white tint is a dark grey over the page, where an amber reads as it is.
+        $this->assertSame('#ffb000', $adaptive('#ffb000', '$dimensions-navbar-tint: rgba(255, 255, 255, .1);'));
+        $this->assertNotSame('#ffb000', $adaptive('#ffb000', '$dimensions-navbar-tint: #fff;'), 'Control: on a solid white.');
+
+        // Boost Union's setting accepts a word that is no colour to Sass; it falls back to the brand colour.
+        $this->assertSame('#8bc34a', $adaptive('#8bc34a', '$dimensions-navbar-tint: inherit;', '#070093'));
+    }
+
+    /**
      * The setting refuses a colour the stylesheet would not read, and keeps an empty one.
      *
      * @return void
@@ -367,7 +526,13 @@ final class navbaredge_test extends \advanced_testcase {
         $this->setAdminUser();
 
         $settings = admin_get_root(true, true)->locate('theme_dimensions')->settings;
-        foreach ([navbaredge::SETTING_COLOUR, readingbar::SETTING_COLOUR] as $name) {
+        $names = [
+            navbaredge::SETTING_COLOUR,
+            navbaredge::SETTING_COLOUR_DARK,
+            readingbar::SETTING_COLOUR,
+            readingbar::SETTING_COLOUR_DARK,
+        ];
+        foreach ($names as $name) {
             $setting = $settings->{'theme_dimensions' . $name} ?? $settings->{$name};
             foreach (['red', 'rgb(1, 2, 3)', '#abcd', "#abc;}"] as $refused) {
                 $this->assertNotSame('', $setting->write_setting($refused), $refused);
@@ -404,6 +569,14 @@ final class navbaredge_test extends \advanced_testcase {
         $this->assertStringContainsString('$dimensions-navbar-edge-color: #1d4f91 !default;', $pre);
         $this->assertStringContainsString('$dimensions-navbar-edge-ground: light !default;', $pre);
         $this->assertStringContainsString('$dimensions-navbar-edge-keeps-brand: false !default;', $pre);
+
+        $this->assertStringNotContainsString('-color-dark', $pre, 'Control: no dark colour was chosen.');
+        set_config(navbaredge::SETTING_COLOUR_DARK, '#7FB2E6', navbaredge::COMPONENT);
+        $pre = theme_dimensions_get_pre_scss($theme);
+        $this->assertStringContainsString("\n\$dimensions-navbar-edge-color-dark: #7fb2e6 !default;\n", $pre);
+        $this->assertStringContainsString('$dimensions-navbar-edge-color: #1d4f91 !default;', $pre, 'Beside the light one.');
+        set_config(navbaredge::SETTING_COLOUR_DARK, 'red', navbaredge::COMPONENT);
+        $this->assertStringNotContainsString('-color-dark', theme_dimensions_get_pre_scss($theme), 'Not a hexadecimal colour.');
 
         set_config('navbarcolor', 'coloreddark', 'theme_boost_union');
         $this->assertStringNotContainsString('keeps-brand', navbaredge::scss(), 'The adaptive palette keeps this one.');

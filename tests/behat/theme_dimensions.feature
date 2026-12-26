@@ -21,3 +21,20 @@ Feature: Extending Boost Union with the Dimensions grandchild theme
     Then I should see "Guest account"
     And I should see "Guest home page"
     And I should not see "Login page to show"
+
+  # The tabs are Boost Union's (theme_boost_union/darkmodetabs), which finds the pair by the two settings' names.
+  @javascript
+  Scenario: The navbar edge colour takes a colour for the dark mode on the tabs of its row
+    Given I log in as "admin"
+    When I navigate to "Appearance > Boost Union > Dimensions" in site administration
+    And I click on "Identity" "link" in the "#adminsettings .nav-tabs" "css_element"
+    Then "#admin-navbaredgecolor-darkmodetabs-dark-tab" "css_element" should exist
+    And "#id_s_theme_dimensions_navbaredgecolordarkmode" "css_element" should not be visible
+    When I click on "#admin-navbaredgecolor-darkmodetabs-dark-tab" "css_element"
+    And I set the field "s_theme_dimensions_navbaredgecolordarkmode" to "#ffb000"
+    And I press "Save changes"
+    Then I should see "Changes saved"
+    When I click on "Identity" "link" in the "#adminsettings .nav-tabs" "css_element"
+    And I click on "#admin-navbaredgecolor-darkmodetabs-dark-tab" "css_element"
+    Then the field "s_theme_dimensions_navbaredgecolordarkmode" matches value "#ffb000"
+    And the field "s_theme_dimensions_navbaredgecolor" matches value ""

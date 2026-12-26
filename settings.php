@@ -244,6 +244,16 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
 
+        // Setting: The edge's colour on a dark page. Boost Union's theme_boost_union/darkmodetabs merges a setting and the
+        // one named after it plus "darkmode" into the tabs of one row, so the name is the contract. Empty by default, and
+        // compiled into the stylesheet ({@see navbaredge::dark_colour()}), so a change rebuilds it.
+        $name = 'theme_dimensions/' . navbaredge::SETTING_COLOUR_DARK;
+        $title = get_string('navbaredgecolordarkmode', 'theme_dimensions', null, true);
+        $description = get_string('navbaredgecolordarkmode_desc', 'theme_dimensions', null, true);
+        $setting = new hexcolour_setting($name, $title, $description, '');
+        $setting->set_updatedcallback('theme_reset_all_caches');
+        $tab->add($setting);
+
         // Setting: The visitor's navbar actions. Default on, and read as on unless an explicit '0' was
         // stored ({@see guestnav::enabled()}), so no upgrade step writes it.
         $name = 'theme_dimensions/' . guestnav::SETTING;
@@ -278,6 +288,16 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $tab->add($setting);
         $page->hide_if('theme_dimensions/' . readingbar::SETTING_COLOUR, 'theme_dimensions/' . readingbar::SETTING_CONTEXT);
 
+        // Setting: The context bar's colour on a dark page, the pair of the one above by its name as the edge's is. Empty by
+        // default, and compiled into the stylesheet ({@see readingbar::context_colour_dark()}), so a change rebuilds it.
+        $name = 'theme_dimensions/' . readingbar::SETTING_COLOUR_DARK;
+        $title = get_string('navbarcontextcolordarkmode', 'theme_dimensions', null, true);
+        $description = get_string('navbarcontextcolordarkmode_desc', 'theme_dimensions', null, true);
+        $setting = new hexcolour_setting($name, $title, $description, '');
+        $setting->set_updatedcallback('theme_reset_all_caches');
+        $tab->add($setting);
+        $page->hide_if('theme_dimensions/' . readingbar::SETTING_COLOUR_DARK, 'theme_dimensions/' . readingbar::SETTING_CONTEXT);
+
         // Setting: The page kinds whose navbar hides on scroll down. None by default ({@see readingbar::autohide_kinds()}).
         $name = 'theme_dimensions/' . readingbar::SETTING_AUTOHIDE;
         $title = get_string('navbarautohide', 'theme_dimensions', null, true);
@@ -291,6 +311,13 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $title = get_string('navbarcompact', 'theme_dimensions', null, true);
         $description = get_string('navbarcompact_desc', 'theme_dimensions', null, true);
         $setting = new admin_setting_configcheckbox($name, $title, $description, 1);
+        $tab->add($setting);
+
+        // Create dark mode heading. Its description says which dark settings are Boost Union's.
+        $name = 'theme_dimensions/darkmodeheading';
+        $title = get_string('darkmodeheading', 'theme_dimensions', null, true);
+        $description = get_string('darkmodeheading_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_heading($name, $title, $description);
         $tab->add($setting);
 
         // Setting: The dark palette, core's or the adaptive one ({@see darkpalette}). Compiled into the stylesheet, so a

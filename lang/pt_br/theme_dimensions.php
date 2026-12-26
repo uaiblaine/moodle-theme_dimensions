@@ -1107,6 +1107,8 @@ $string['darkcontrolcolor_desc'] = 'A cor que preenche os controles em uma pági
 Vazia, a cor é derivada da cor da marca. Um flavour do Boost Union com cor da marca própria sempre a deriva dessa cor.
 
 <div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
+$string['darkmodeheading'] = 'Modo escuro';
+$string['darkmodeheading_desc'] = 'Como este tema desenha as páginas no modo escuro. Os logos escuros do site ("Logo" e "Compact logo") e as cores escuras ("Primary brand color", "Link brand color", "Button brand color" e as demais) são definidos na página "Look" do Boost Union, na aba "Dark mode" de cada configuração. Uma cor desta página com as abas "Light mode" e "Dark mode", como "Cor da borda da barra de navegação", é definida para o modo escuro na sua própria linha.';
 $string['darkpalette'] = 'Paleta escura';
 $string['darkpalette_adaptive'] = 'Adaptativa';
 $string['darkpalette_core'] = 'Padrão do Moodle';
@@ -1571,6 +1573,18 @@ $string['navbarcontextcolor_desc'] = 'A cor de fundo da barra de contexto, para 
 * **Uma cor**: em hexadecimal, como #1d4f91.
 
 O texto sobre ela fica branco ou escuro, o que mantiver o contraste legível (WCAG AA).';
+$string['navbarcontextcolordarkmode'] = 'Cor da barra de contexto (modo escuro)';
+$string['navbarcontextcolordarkmode_desc'] = 'A cor de fundo da barra de contexto enquanto a página está no modo escuro. Uma cor hexadecimal como #2b3a4a.
+
+* O texto sobre ela fica branco ou escuro, o que ficar mais legível.
+* Uma cor sobre a qual nenhum dos dois fica legível é movida, um pouco mais clara ou mais escura, até o contraste ficar legível (WCAG AA); qualquer outra é usada como está.
+* O modo claro mantém a sua cor.
+
+**Exemplo**: com #ffd54a para o modo claro e #1d4f91 aqui, a barra de contexto fica amarela com texto escuro em uma página clara e azul com texto branco em uma escura.
+
+Vazia, a barra tem a mesma cor nos dois modos.
+
+<div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['navbardrawer'] = 'Menu lateral das contas conectadas';
 $string['navbardrawer_desc'] = 'No celular, o menu lateral de uma conta conectada.
 
@@ -1614,6 +1628,19 @@ $string['navbaredgecolor_desc'] = 'A cor da linha ou da banda sob a barra de nav
 **Exemplo**: #ffb000 desenha uma banda âmbar sob uma barra azul-marinho.
 
 Vazia, a cor é derivada da cor da marca: para a linha e a banda, um tom mais claro ou mais escuro dela que se destaca da barra com o contraste de 3:1 que o WCAG pede de um elemento gráfico; para uma sombra, a própria cor da marca.';
+$string['navbaredgecolordarkmode'] = 'Cor da borda da barra de navegação (modo escuro)';
+$string['navbaredgecolordarkmode_desc'] = 'A cor da linha ou da banda sob a barra de navegação enquanto a página está no modo escuro. Uma cor hexadecimal como #7fb2e6.
+
+* A banda de progresso de leitura das páginas de atividade e da página do curso também é desenhada nela.
+* Uma cor que não se destaca da barra escura é clareada ou escurecida até se destacar, com o contraste de 3:1 que o WCAG pede de um elemento gráfico; qualquer outra é usada como está.
+* Uma sombra não a usa: em uma página escura toda sombra é preta.
+* O modo claro mantém a sua cor.
+
+**Exemplo**: com #1d4f91 para o modo claro e #7fb2e6 aqui, uma banda azul-escura fica azul-clara em uma página escura.
+
+Vazia, a cor do modo claro é usada como está; se ela também estiver vazia, vale a cor derivada da cor da marca, derivada de novo se não se destacar da barra escura.
+
+<div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['navbarguestactions'] = 'Acesso e cadastro para visitantes';
 $string['navbarguestactions_desc'] = 'Troca o link "Acessar" da barra de navegação por dois botões para visitantes: "Acessar" e "Criar conta".
 

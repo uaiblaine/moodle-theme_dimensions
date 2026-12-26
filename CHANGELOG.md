@@ -9,6 +9,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   surfaces* and *Compact logo for dark surfaces* leave the *Identity* tab. Boost Union's "Logo (Dark mode)" and "Compact
   logo (Dark mode)", on its *Look* page, now do both jobs: they are what dark mode shows, and the compact one is also drawn
   on a dark navbar in light mode.
+  - **A dark mode colour for the navbar's edge and for the context bar.** On the *Identity* tab, *Navbar edge colour* and
+    *Context bar colour* now have the tabs "Light mode" and "Dark mode", as Boost Union's own colours do. The dark one is
+    optional and empty by default, and nothing changes until it is set. A colour that would not read on the dark page is
+    moved until it does. *Dark palette* and *Control colour in dark mode* stand under a new *Dark mode* heading, which
+    says what is set on Boost Union's *Look* page.
   - The upgrade moves the files: a logo uploaded to the theme becomes Boost Union's where Boost Union had none, and the
     navbar looks as before. Where Boost Union already had a dark mode logo, that one stays and the theme's file is
     deleted: on such a site a dark navbar in light mode changes to Boost Union's file. Download the theme's

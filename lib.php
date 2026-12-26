@@ -188,6 +188,12 @@ function theme_dimensions_get_pre_scss($theme) {
         $scss .= "\n\$dimensions-ctxbar-color: {$contextcolour} !default;\n";
     }
 
+    // And its colour on a dark page, which keeps the light page's ground while none was chosen.
+    $contextcolourdark = \theme_dimensions\local\readingbar::context_colour_dark();
+    if ($contextcolourdark !== null) {
+        $scss .= "\n\$dimensions-ctxbar-color-dark: {$contextcolourdark} !default;\n";
+    }
+
     // The navbar's lower edge, its colour and the ground a derived colour is measured on (local\navbaredge), before
     // scss/post.scss's own defaults; each line is a !default, so a flavour's raw initial SCSS may choose its own.
     $scss .= \theme_dimensions\local\navbaredge::scss();

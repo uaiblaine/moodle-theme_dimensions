@@ -49,6 +49,12 @@ final class navbaredge {
     /** @var string The edge's colour, an admin_setting_configcolourpicker that ships empty. */
     public const SETTING_COLOUR = 'navbaredgecolor';
 
+    /**
+     * @var string The edge's colour on a dark page, a hexcolour_setting that ships empty. Its name is the light one's with
+     *      the suffix Boost Union's theme_boost_union/darkmodetabs pairs two settings by.
+     */
+    public const SETTING_COLOUR_DARK = 'navbaredgecolordarkmode';
+
     /** @var string A 1px line. */
     public const THIN = 'thin';
 
@@ -130,7 +136,26 @@ final class navbaredge {
      * @return string|null A lowercase colour such as #1d4f91.
      */
     public static function colour(): ?string {
-        $stored = trim((string) get_config(self::COMPONENT, self::SETTING_COLOUR));
+        return self::hex(self::SETTING_COLOUR);
+    }
+
+    /**
+     * The edge's own colour on a dark page, held to the same rule, or null for the one the light colour gives.
+     *
+     * @return string|null A lowercase colour such as #7fb2e6.
+     */
+    public static function dark_colour(): ?string {
+        return self::hex(self::SETTING_COLOUR_DARK);
+    }
+
+    /**
+     * A stored colour as the stylesheet may read it, or null for anything but a hexadecimal one.
+     *
+     * @param string $setting One of the SETTING_COLOUR constants.
+     * @return string|null
+     */
+    private static function hex(string $setting): ?string {
+        $stored = trim((string) get_config(self::COMPONENT, $setting));
         if (!preg_match('/\A#?(?:[0-9a-f]{3}){1,2}\z/i', $stored)) {
             return null;
         }
@@ -183,7 +208,7 @@ final class navbaredge {
     }
 
     /**
-     * The pre SCSS lines choosing the edge, its colour and its ground, written before scss/post.scss's own defaults.
+     * The pre SCSS lines choosing the edge, its colour in either mode and its ground, written before scss/post.scss's own defaults.
      *
      * Each line is left out at its default (the band, no colour, the brand colour's ground), so a site that never saved
      * the settings compiles the same stylesheet as one that saved the defaults.
@@ -199,6 +224,10 @@ final class navbaredge {
         $colour = self::colour();
         if ($colour !== null) {
             $scss .= "\n\$dimensions-navbar-edge-color: {$colour} !default;\n";
+        }
+        $dark = self::dark_colour();
+        if ($dark !== null) {
+            $scss .= "\n\$dimensions-navbar-edge-color-dark: {$dark} !default;\n";
         }
         $ground = self::ground();
         if ($ground !== self::GROUND_PRIMARY) {

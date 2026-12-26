@@ -657,6 +657,15 @@ button brand, the four Bootstrap colours, the seven activity icon colours). The 
   `:root[data-bs-theme="dark"]` (0,2,0) and wins: the link colour, the `*-text-emphasis` inks, the focus ring, the
   primary button and the activity icons are the theme's derivations, whatever Boost Union's dark colours say. Whether
   an explicit dark colour of Boost Union should beat the derived one there is an open decision of the owner's (2026-12-25).
+- **A theme colour gets Boost Union's "Light mode"/"Dark mode" tabs by its name alone.**
+  `theme_boost_union/darkmodetabs` pairs the row `#admin-<name>darkmode` with `#admin-<name>` on any page that builds the
+  admin tree and follows `hide_if`, so a dark variant is a setting named `<name>darkmode`, added right after its light
+  one (two plain rows without JavaScript), with the same `hide_if`. `navbaredgecolordarkmode` and
+  `navbarcontextcolordarkmode` are the two; empty, each compiles nothing. The edge's is held to the band's 3:1 on
+  `dimensions-navbar-dark-ground()`, what the dark navbar is painted with; the context bar's to the layer's 4.6:1, and
+  its rule writes again every property of the layer that carries the ground or the ink.
+  `test_each_dark_colour_pairs_with_its_light_one` reads the suffix from Boost Union's module; re-read the module's row
+  ids on every Boost Union update.
 - **The settings transfer mirrors the flavour's dark columns and areas** (`records\flavours::AREAS` and `COLOURS`, the
   image report's `ROLES` and `SIZED`), and `records_test::test_the_flavour_record_names_every_column_and_area_of_boost_union`
   reads the table's columns and the flavour form's file managers: it reddens on the Boost Union update that adds one.
