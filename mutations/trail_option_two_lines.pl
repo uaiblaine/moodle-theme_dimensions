@@ -1,2 +1,2 @@
-# The upgrade appends a trail line after an administrator's own third line, which then becomes the trail.
-s/if \(count\(array_filter\(\$lines, 'strlen'\)\) !== 2\) \{\n(\s*)return false;\n(\s*)\}(\n\s*\$lines\[\] = get_string\(\$stringkey)/$3/;
+# The upgrade appends a line after an administrator's own, which then takes the place the theme's line needed.
+s/if \(count\(array_filter\(\$lines, 'strlen'\)\) !== \$value - 1\) \{/if (false) {/;

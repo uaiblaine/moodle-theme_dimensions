@@ -266,6 +266,8 @@ classes/local/landing/guestaccess.php  The guest entry: who is offered it (enabl
 classes/output/landing_guestentry.php  The entry's interstitial: the landing page's head tags and one POST form.
 classes/local/guesthome.php    The guest account's home page: an in-memory defaulthomepage, from after_config.
 classes/local/landing/request.php The whole landing page decision, once, for both entries: a redirect or a page.
+classes/output/course_page.php  What request and landing_hero take: any page drawn at a course's landing address.
+classes/local/contest.php      The selection model: when a stored 4 is one, its line, the fields its page ignores.
 classes/local/landing/pricenotes.php  The price block of a paid way in: amount, access period, core's gateways, surcharge note,
                                Stripe's terms.
 classes/local/payment/         paygw_stripe's adapter (stripeterms), the per-account cache of terms (accountterms), the
@@ -1303,6 +1305,26 @@ a preview of unsaved edits is the obvious wrong assumption. `$OUTPUT->render_fro
 inside `definition()` is fine — core does the same in `course/editsection_form.php` — and
 `course/edit.php` is the form's only consumer, with every `$PAGE` call that would object
 to an early theme init already made before the form is built.
+
+## The page models
+
+`dimensions_model` stores the POSITION of its line: course 1, event 2, trail 3, selection 4 (stage T1 of
+`moodle-dev/docs/designs/official-notices/PLAN.md`; part 1 is the model alone, drawn as a course's page).
+
+- **Never compare a stored value with `MODEL_CONTEST`; ask `contest::is()`.** A site may have a fourth line of its own, so
+  a 4 is a selection only while the setting `landingcontestline` says the theme wrote the line and mod_noticeboard is
+  enabled. Without either it is what an unknown value always was: a course's page, no kind on its card.
+- **A line is offered through `landingfields::hides_option()`**, which asks the trail and the selection.
+- **`page_model_source_test` finds every member that asks the model**, in PHP and in the client, and reddens on one it
+  does not know: decide there what a selection is, then add it to `ASKED`.
+- **What the form hides from a selection (`contest::UNUSED`), `coherent()` reads as empty, and nothing is erased.**
+  `relatedpairs` is left alone on purpose: the course form saves back the value it reads from `values()`. A narrow read
+  (`values_many()`'s `$only`) without the model cannot know, so it names `SHORTNAME_MODEL` too.
+- **A textarea's form element is `customfield_<shortname>_editor`**, its description `customfield_<shortname>_static`: a
+  hideIf on the plain name does nothing, silently.
+- **The enrolment area and the phone's bar are partials every page model draws** (`landing_enrol` with `landing_methods`
+  and `landing_visitorways`, `landing_bar`), their context `landing_page`'s. `landing_html_test` compares the HTML of the
+  three models, state by state, with the copies in `tests/fixtures/landing`; its docblock says how to take them again.
 
 ## The landing page defaults for new courses
 

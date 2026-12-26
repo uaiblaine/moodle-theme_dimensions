@@ -44,7 +44,6 @@ use theme_dimensions\local\landingfields;
 use theme_dimensions\local\plaintext;
 use theme_dimensions\local\programs\states as programs_states;
 use theme_dimensions\local\trail\progress;
-use theme_dimensions\local\trail\trail;
 use theme_dimensions\route\controller\calendar_public;
 
 /**
@@ -548,7 +547,7 @@ class calendar_page implements renderable, templatable {
     private static function options(string $shortname): array {
         $options = [];
         foreach (landingfields::option_lines($shortname) ?? [] as $index => $line) {
-            if (!trail::hides_option($shortname, $index + 1)) {
+            if (!landingfields::hides_option($shortname, $index + 1)) {
                 $options[] = ['value' => $index + 1, 'label' => plaintext::format($line)];
             }
         }

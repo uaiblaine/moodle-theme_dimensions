@@ -219,7 +219,7 @@ card that offers only the ways in the reader can actually use, with the price an
 
 - **Where.** `/theme_dimensions/landing/<courseid>` on a site whose router is configured (and
   `/theme/dimensions/landing.php?id=<courseid>` otherwise); `/enrol/index.php?id=N` forwards to it for a course with a
-  model. A course opts in by choosing a page model (*Course*, *Event* or *Trail*) in the *Course landing page* custom
+  model. A course opts in by choosing a page model (*Course*, *Event*, *Trail* or *Selection*) in the *Course landing page* custom
   fields of its settings, which also hold the modality, workload, audience, programme, certification, venue, a reviewed
   public description, a presentation video address, up to four badges and a share picture.
 - **A short address you can dictate.** Each page gets a public address that can be read out over the phone
@@ -817,12 +817,29 @@ Reference
 | auth_loginsteps | Its own shell for the second factor and privileged session pages, while that shell is the site's door. The theme asks it by class name and never requires it. |
 | [local_page](https://github.com/uaiblaine/moodle-local_page) | The pages strip on a category page. Without it the strip is simply not drawn. |
 | [mod_subcourse](https://github.com/uaiblaine/moodle-mod_subcourse) | The *Trail* page model: a course whose Subcourse activities are the courses of a trail, in order. Without it, or with the module disabled, the Trail line of the page model is not offered (it stays in the field, whose lines are positions) and a course saved as a trail reads as a course. |
+| mod_noticeboard | The *Selection* page model: a public contest, a prize or an internal selection, whose notices and schedule are the activity's. The theme shows such a course as a course for now; its own page comes in a later version. Its settings hide the landing page fields that page will not use, and their stored values are kept and ignored. Without the activity, or with it disabled, the line is not offered and a course saved as a selection reads as a course. See [The Selection line](#the-selection-line-on-a-site-with-a-line-of-its-own). |
 | [filter_shortcodes](https://github.com/uaiblaine/moodle-filter_shortcodes) | The `[relatedcourses]` shortcode. Without it the theme's `db/shortcodes.php` is never read; with the filter off, a text holding the shortcode shows it as written. The theme's recommendation in Boost Union's overview says which. |
 | [tool_imagepicker](https://github.com/uaiblaine/moodle-tool_imagepicker) | A crop dialog in every image field of the theme: the landing page's share picture and badges, and the category editor's background image, card cover and badges. The share picture is cropped to the 1200 x 630 shape of a link preview and stored at that size; the other images are stored at most at the size they are shown at, and their crop dialog offers a choice of aspect ratios with the ideal one for the place recommended (1:1 for a badge, 16:9 for the background image and the card cover, each with a free crop). Core's course image in the course settings is the picker too (2:1 recommended), while the site allows one course image of web image types, as it does by default. Without it, those fields are core's file manager, and the link preview image is still made by the theme (1200 x 630, a JPEG under the 600 KB WhatsApp accepts). The theme asks it by class name and never requires it. |
 | [tool_courserating](https://github.com/marinaglancy/moodle-tool_courserating) | The course ratings on the showcase's cards and in its course dialogue: a star, the average and the number of ratings for every reader who sees the card, and in the dialogue the plugin's rating block with a link to its reviews. The theme only reads the plugin's summary table, one statement per page of cards, and keeps nothing of its own. Without it, or where it rates no course, nothing is drawn or read. The theme asks it by class name and never requires it. |
 | tool_muprog (with tool_certificate for certificates) | The learner's own program page (*My programs* > a program) drawn by the theme, and programs in the calendar's Trails view. A manager's view of another person's program, and any program over 60 items, keep tool_muprog's own page. Where tool_certificate issues the program's certificate, the page says so and links the certificate issued to that person for that allocation. The theme asks both by class name and never requires them. |
 | [paygw_stripe](https://moodle.org/plugins/paygw_stripe) | The wording of a Stripe price on the showcase's cards, in the course dialogue and on the landing page: a subscription's period after the amount, the first period free, taxes included or not, discount codes accepted, payment by invoice, and the *Subscription* option of the *Price* filter. The theme reads, from core's payment accounts, the gateway's type, period, first-period-free, tax behaviour and discount-code settings and nothing else of its configuration (never its keys or webhook secrets), keeps them per payment account in the cache `paymentterms`, and reads nothing while paygw_stripe is not installed or not enabled. A setting it does not recognise yields the plain amount. Payment itself stays core's and the gateway's. The theme never requires it. |
 | [mod_jitsi](https://github.com/SergioComeron/moodle-mod_jitsi) | A Jitsi room's opening drawn in the calendar for as long as the room is open, as BigBlueButton's: when the room closes at most 12 hours after it opens, the opening is a bar to its closing in every view; a longer window, or none, stays a point. The Live view's room popover answers for its rooms too, with the room's opening, closing and the course's contacts, never its tokens. Without it, only BigBlueButton's rooms are read. The theme reads its table only where it exists and never requires it. |
+
+#### The Selection line on a site with a line of its own
+
+The page model is a custom field, and Moodle stores the position of its line, not its words. The theme writes *Selection*
+as the fourth line on a new site, and on an upgrade when the field has exactly three. It remembers that in
+`theme_dimensions/landingcontestline`, which the export of the settings leaves out. A site with a fourth line of its own
+keeps it: the courses that use it do not change, and the site has no selections. To have them there:
+
+1. Give the courses that use the fourth line another page model.
+2. In *Site administration > Courses > Course custom fields*, edit the page model's options so that the fourth line is
+   the selection's. A line of your own may follow it.
+3. Tell the theme that the fourth line is the selection's:
+   `php admin/cli/cfg.php --component=theme_dimensions --name=landingcontestline --set=1`, then purge the caches.
+
+A field with only one or two lines works the same way: complete it up to the fourth line, in the order Course, Event,
+Trail, Selection.
 
 ### Installation
 

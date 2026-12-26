@@ -24,6 +24,7 @@
 
 namespace theme_dimensions\local\hook\course;
 
+use theme_dimensions\local\contest;
 use theme_dimensions\local\focusmode;
 use theme_dimensions\local\focusmodefields;
 use theme_dimensions\local\imagepicker;
@@ -35,7 +36,6 @@ use theme_dimensions\local\landingfields;
 use theme_dimensions\local\plaintext;
 use theme_dimensions\local\related\choice;
 use theme_dimensions\local\related\finder;
-use theme_dimensions\local\trail\trail;
 
 /**
  * Adjusts the parts of the course settings form made of the fields this theme provisions.
@@ -43,9 +43,10 @@ use theme_dimensions\local\trail\trail;
  * Seven edits, not expressible through the custom field configuration itself: a course which already has a landing page
  * gains its public address and a link to the page, an event whose enrolment methods set no deadline is told so, the
  * landing page fields that only apply to some models, modalities and formats are hidden while they do not, the trail
- * model is not offered while trails are unavailable, the related courses' manual choice is an autocomplete of the
- * course's competencies, the focus mode box leaves the form while focus mode's master switch is off, and the picture
- * fields and core's course image are tool_imagepicker's crop element where that optional plugin is installed.
+ * and the selection are not offered while the activity each is made of is missing, the related courses' manual choice
+ * is an autocomplete of the course's competencies, the focus mode box leaves the form while focus mode's master switch
+ * is off, and the picture fields and core's course image are tool_imagepicker's crop element where that optional plugin
+ * is installed.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -120,11 +121,11 @@ class after_form_definition {
     }
 
     /**
-     * Leave the trail line out of the page model select while trails are not available.
+     * Leave out of the page model select the lines this site cannot serve ({@see landingfields::hides_option()}).
      *
-     * Only the choice goes; the line stays in the field's configuration ({@see trail::hides_option()}). A
-     * course already saved as a trail keeps the choice, so the form still shows what the course holds and a
-     * save leaves it as it is: the page reads such a course as a course without steps.
+     * Only the choice goes; the line stays in the field's configuration. A course already saved with one keeps the
+     * choice, so the form still shows what the course holds and a save leaves it as it is: the page reads such a
+     * course as a plain course.
      *
      * @param \stdClass $course The course being edited (no id when it is being created).
      * @param \MoodleQuickForm $mform The course form.
@@ -132,21 +133,20 @@ class after_form_definition {
      */
     private static function hide_unavailable_model(\stdClass $course, \MoodleQuickForm $mform): void {
         $name = 'customfield_' . landingfields::SHORTNAME_MODEL;
-        if (!$mform->elementExists($name) || !trail::hides_option(landingfields::SHORTNAME_MODEL, landingfields::MODEL_TRAIL)) {
-            return;
-        }
-        if (!empty($course->id) && landingfields::model((int) $course->id) === landingfields::MODEL_TRAIL) {
+        if (!$mform->elementExists($name)) {
             return;
         }
         $element = $mform->getElement($name);
         if (!$element instanceof \MoodleQuickForm_select) {
             return;
         }
+        $saved = empty($course->id) ? 0 : landingfields::model((int) $course->id);
         // Rebuilt rather than removeOption(): that one searches the element's values, which are unset until the
         // form receives its data, after this hook.
         $offered = [];
         foreach ($element->_options as $option) {
-            if ((int) $option['attr']['value'] !== landingfields::MODEL_TRAIL) {
+            $value = (int) $option['attr']['value'];
+            if ($value === $saved || !landingfields::hides_option(landingfields::SHORTNAME_MODEL, $value)) {
                 $offered[$option['attr']['value']] = $option['text'];
             }
         }
@@ -217,6 +217,10 @@ class after_form_definition {
             $mform->setDefault(choice::ELEMENT, choice::chosen(choice::decode($stored), $linked));
         }
         $mform->hideIf(choice::ELEMENT, $select, 'neq', (string) landingfields::RELATED_MANUAL);
+        $model = 'customfield_' . landingfields::SHORTNAME_MODEL;
+        if ($mform->elementExists($model) && contest::is(landingfields::MODEL_CONTEST)) {
+            $mform->hideIf(choice::ELEMENT, $model, 'eq', (string) landingfields::MODEL_CONTEST);
+        }
 
         $mform->addElement('hidden', choice::MARKER, 1);
         $mform->setType(choice::MARKER, PARAM_INT);
@@ -312,11 +316,12 @@ class after_form_definition {
      * - Live classes belong to tutored courses: hidden while the format is self-paced.
      * - When the live classes happen: hidden while the box is not ticked.
      * - The in-person meetings belong to hybrid offerings: hidden otherwise.
+     * - A selection's page draws none of {@see contest::UNUSED}, nor the related courses.
      *
-     * The in-person workload belongs to hybrid offerings too and is not hidden: it is a
-     * customfield_number (a float element), and a hideIf on it stops the course form from saving
-     * under JavaScript (core_course/formatchooser). Its description, the validation and the page
-     * limit it to hybrid offerings instead.
+     * The two workloads are not hidden where they do not apply: each is a customfield_number (a float
+     * element), and a hideIf on it stops the course form from saving under JavaScript
+     * (core_course/formatchooser). The in-person one's description, the validation and the page limit it
+     * to hybrid offerings instead, and the page reads neither on a selection.
      *
      * A hidden field keeps its value and is submitted with it, which is why the page reads the
      * fields through {@see landingfields::coherent()} and the validation refuses only what the
@@ -343,14 +348,22 @@ class after_form_definition {
             [landingfields::SHORTNAME_LIVECLASSESWHEN, $liveclasses, 'notchecked', '1'],
             [landingfields::SHORTNAME_MEETINGS, $modality, 'neq', (string) landingfields::MODALITY_HYBRID],
         ];
+        if (contest::is(landingfields::MODEL_CONTEST)) {
+            $numbers = [landingfields::SHORTNAME_WORKLOAD, landingfields::SHORTNAME_INPERSONWORKLOAD];
+            foreach ([...array_diff(contest::UNUSED, $numbers), landingfields::SHORTNAME_RELATED] as $shortname) {
+                $rules[] = [$shortname, $model, 'eq', (string) landingfields::MODEL_CONTEST];
+            }
+        }
         foreach ($rules as [$shortname, $dependenton, $condition, $value]) {
-            $element = 'customfield_' . $shortname;
+            // A textarea's control is named after its editor (customfield_textarea), its description as any other's.
+            $name = 'customfield_' . $shortname;
+            $element = $name . (landingfields::FIELD_TYPES[$shortname] === 'textarea' ? '_editor' : '');
             if (!$mform->elementExists($element) || !$mform->elementExists($dependenton)) {
                 continue;
             }
             $mform->hideIf($element, $dependenton, $condition, $value);
-            if ($mform->elementExists($element . '_static')) {
-                $mform->hideIf($element . '_static', $dependenton, $condition, $value);
+            if ($mform->elementExists($name . '_static')) {
+                $mform->hideIf($name . '_static', $dependenton, $condition, $value);
             }
         }
     }
