@@ -183,23 +183,29 @@ final class darklogoupgrade_test extends \advanced_testcase {
     }
 
     /**
-     * Half of a setting in Boost Union is not a free one: a value whose file is gone, and a file no value names.
+     * Half a setting in Boost Union shows nothing, so the upload takes its place and what the half held goes.
+     *
+     * A value whose file is gone, and a file no value names; a setting that shows its file is the control, in
+     * {@see self::test_a_logo_set_in_boost_union_is_kept()}.
      *
      * @return void
      */
-    public function test_half_a_setting_in_boost_union_is_left_as_it_is(): void {
+    public function test_half_a_setting_in_boost_union_gives_way_to_the_upload(): void {
         $this->upload('theme_dimensions', 'logodark', 'dark.png', self::OURS);
         $this->upload('theme_dimensions', 'logocompactdark', 'dark.png', self::OURS);
         set_config('logodarkmode', '/gone.png', 'theme_boost_union');
         $this->upload('theme_boost_union', 'logocompactdarkmode', 'night.png', self::THEIRS);
         unset_config('logocompactdarkmode', 'theme_boost_union');
+        $stray = ['0/night.png' => sha1(self::THEIRS)];
+        $this->assertSame($stray, $this->area('theme_boost_union', 'logocompactdarkmode'), 'Precondition: a file alone.');
 
-        $this->assertTrue(darklogoupgrade::run(), 'Control: the run saw the theme\'s two files.');
+        $this->assertTrue(darklogoupgrade::run());
 
-        $this->assertSame('/gone.png', get_config('theme_boost_union', 'logodarkmode'));
-        $this->assertSame([], $this->area('theme_boost_union', 'logodarkmode'));
-        $this->assertFalse(get_config('theme_boost_union', 'logocompactdarkmode'));
-        $this->assertSame(['0/night.png' => sha1(self::THEIRS)], $this->area('theme_boost_union', 'logocompactdarkmode'));
+        $ours = ['0/dark.png' => sha1(self::OURS)];
+        $this->assertSame('/dark.png', get_config('theme_boost_union', 'logodarkmode'));
+        $this->assertSame($ours, $this->area('theme_boost_union', 'logodarkmode'));
+        $this->assertSame('/dark.png', get_config('theme_boost_union', 'logocompactdarkmode'));
+        $this->assertSame($ours, $this->area('theme_boost_union', 'logocompactdarkmode'));
         $this->assert_nothing_left();
     }
 
