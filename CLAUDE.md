@@ -20,7 +20,7 @@ the privacy provider is a request, userlist and user preference provider: the st
 and, on deletion, cleared to 0 with the branding kept.
 Supports Moodle **5.3 only** (`$plugin->requires = 2026100500`, `$plugin->supported = [503, 503]`),
 on Boost Union's `MOODLE_503_STABLE` branch (v5.3-r1 onwards). Hard-depends on
-`theme_boost_union` (2026100515 or later: the release that moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100517) and, since 2026100643, the two
+`theme_boost_union` (2026100517 or later, v5.3-r6: the release that added the dark mode logos and colours, whose flavour columns and file areas the settings transfer writes; 2026100515 had moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100517) and, since 2026100643, the two
 competency companions `local_dimensions` (2026100543) and `block_dimensions` (2026100508), declared before any
 code of the theme calls them (`docs/competency/PLAN.md`, phase 0);
 `customfield_picture`, `auth_loginsteps`, `local_page`, `tool_courserating`, `tool_imagepicker` and `filter_shortcodes` (which reads `db/shortcodes.php`) are optional and asked for at run time,
@@ -255,6 +255,7 @@ classes/local/lookcohorts.php  One cohort per offered look, holding the people w
 classes/local/addressscheme.php  The one rule on an address's scheme, for an allowlist; pure, stricter than parse_url().
 classes/local/darklogo.php     The logo variants for dark surfaces: the address (the extra SCSS callback's), the logo in
                                force (Boost Union's flavour lookup, renderer only), the body classes, the two file areas.
+                               Beside Boost Union's own dark mode logos: section "Boost Union's dark mode settings".
 classes/local/profileaccess.php   Who may reach another user's profile. Only ever PREVENTs.
 classes/recommendation/*.php   The theme's items in Boost Union's recommendations overview.
 classes/local/landing/publicfiles.php  The file route of the public landing page: every check is in resolve().
@@ -379,9 +380,11 @@ classes/reportbuilder/local/   Its Report Builder entity (coursecompetency), sys
                                amd/src/classratings.js.
 classes/output/class_report_view.php, templates/competency_classreport_view.mustache  The class report's React shell:
                                core's {{#react}} mount, props of configuration and strings, core's table in <noscript>.
-js/esm/src/datareport/         The data report's shared parts, copied from local_evidencehub (Bar, FilterPanel, Grid,
-                               Cards, Pager, Rows, menus, cells, icons, layout, sizing, pending, str, types), without
-                               the scope, the sets, the selection and the dock; prefix dim-comp-rview.
+js/esm/src/datareport/         The data report's shared parts, copied from local_evidencehub (barprops, Grid, Cards, Pager,
+                               Rows, cells, layout, sizing, pending, str, types), without the selection and the dock;
+                               prefix dim-comp-rview.
+js/esm/src/dimensionskit/, classes/local/dimensionskit/, scss/dimensionskit.scss  The filter bar: a generated copy of the
+                               family's kit, never edited here ("The filter bar kit" under the class report's client).
 js/esm/src/classreport/        The class report's view (ClassReportView, Band, Bar, Grid, Cards, cells, filters,
                                repository, types); scss/competencyreport.scss, every rule under .dim-comp-rview.
 ```
@@ -618,6 +621,41 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   calendar's and the reading bar's own derivations, and Boost Union's branded grey tones.
 - **`:root[data-colourmode="light"] { color-scheme: light only; }`** in both palettes: a person who chose light keeps it
   under a browser that darkens light pages itself. Nothing is declared while colour modes are off.
+
+## Boost Union's dark mode settings
+
+Boost Union 2026100517 (v5.3-r6) added dark mode settings to its Look page and to a flavour: two logos (`logodarkmode`,
+`logocompactdarkmode`, a flavour's `look_logodarkmode` and `look_logocompactdarkmode`) and fourteen colours (brand, link,
+button brand, the four Bootstrap colours, the seven activity icon colours). The theme keeps its own dark settings
+(`logodark`, `logocompactdark`, `darkpalette`, `darkcontrolcolor`); none is removed without the owner's yes.
+
+- **Boost Union's dark logo follows the colour mode; the theme's follows the surface.** Boost Union prints a second
+  image, `<img class="logo logodarkmode colormode-dark-only">` (`#logoimagedarkmode` on its login page), and hides the
+  light one with `.colormode-dark-hide`, both `display: none !important` keyed on `html[data-bs-theme]`. The theme
+  paints its file behind the light image on a dark surface, which is also the `.navbar-dark` bar in the light mode.
+  The compact consumers of `scss/post.scss` are `.logo:not(.logodarkmode)`, so Boost Union's dark image is never
+  painted over (gates `darklogo_bu_image_navbar`, `darklogo_bu_image_drawer`). With both set: dark mode shows Boost
+  Union's file everywhere it draws one, and the theme's file is left the dark navbar and drawer band of the light mode.
+  The full logo needs no rule: its consumer keys on `#logoimage`, which Boost Union hides in dark mode.
+- **A flavour's own logo still disarms the theme's variant** (`darklogo::site_logo_in_force()`), whether or not the
+  flavour has a dark mode logo: Boost Union's "same level" rule (a dark value applies only beside a light value on the
+  same level, flavour over site) is its renderer's, and the theme asks nothing about it.
+- **The theme's copy of the mobile drawer carries Boost Union's dark image** (merged from upstream with its snapshot):
+  `{{# output.get_compact_logo_url_darkmode }}` is a renderer method the theme inherits and does not override.
+- **Colours, by palette.** Boost Union emits `$bu-*-darkmode` variables and maps from its pre SCSS and re-points
+  `--bs-*` and `--mds-*` under `[data-bs-theme=dark]` (0,1,0) in its post SCSS. Under `darkpalette = core` they apply as
+  Boost Union documents; `scss/darkrepairs.scss` still lifts the control fills from the light `$primary` or
+  `darkcontrolcolor`. Under `darkpalette = adaptive`, `scss/adaptivepalette.scss` re-points the same properties on
+  `:root[data-bs-theme="dark"]` (0,2,0) and wins: the link colour, the `*-text-emphasis` inks, the focus ring, the
+  primary button and the activity icons are the theme's derivations, whatever Boost Union's dark colours say. Whether
+  an explicit dark colour of Boost Union should beat the derived one there is an open decision of the owner's (2026-12-25).
+- **The settings transfer mirrors the flavour's dark columns and areas** (`records\flavours::AREAS` and `COLOURS`, the
+  image report's `ROLES` and `SIZED`), and `records_test::test_the_flavour_record_names_every_column_and_area_of_boost_union`
+  reads the table's columns and the flavour form's file managers: it reddens on the Boost Union update that adds one.
+  The site-level settings need nothing: the catalogue reads the admin tree.
+- **Re-read on every Boost Union update:** the dark mode sections of `scss/boost_union/post.scss` (the helper classes
+  and the selectors' weight), `templates/theme_boost/navbar.mustache` and `templates/core/loginform.mustache` for the
+  two classes and the two ids named above, and `flavours/edit.php` for a new column or area.
 
 ## The name in the navbar
 
@@ -1012,8 +1050,10 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
   `data-a11y-colour` and paints links through `--a11y-link`. Under that attribute `yieldToScheme()` disables the three
   modes and shows the line that says why, at load, at every opening and on the plugin's `local_accessibility:changed`
   (gates `js_profilelayer_scheme_*`; nothing gives the modes back, because every way of taking a scheme off reloads the
-  page); a surface that keeps its own ground (the hero's crumbs and its description's links) gives `--a11y-link` its
-  own ink, never an `!important`, and not under `data-a11y-links="highlight"`, which puts the scheme's ground behind links. A row whose address is a fragment closes the layer with `close(false)`: the surface it
+  page); a link that keeps its own ground gives `--a11y-link` that ground's ink, never an `!important`, and not under
+  `data-a11y-links="highlight"`, which puts the scheme's ground behind links. A `.btn` is left alone by the scheme; any
+  other link filled with a colour of ours needs the rule and a line in `category_scss_test`'s list (the hero's crumbs and
+  its description's links, a poster's name outside the list, the panel's main link and its order in force). A row whose address is a fragment closes the layer with `close(false)`: the surface it
   opens takes the focus.
 - **Look is `flavourchoice.js`'s**, delegated from the document on `data-dimensions-flavour`; the layer's click
   handler must never `preventDefault()` a Look option. The checked option (`aria-checked="true"`) does nothing, as
@@ -2775,8 +2815,9 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   alone, holding back no other kind; a number that is not known is a dash or nothing, never 0. Rows under a failure stay only where they answer the criteria in force (evidence) or sit under
   the line that says so (class report, `data-report.md`). Jest: `js/esm/tests/classreport`,
   `js/esm/tests/competencyevidence` (the AMD source compiled in the test).
-- **An empty search folds with the click that leaves it, never under it** (`filterline/press.ts`, for the filter line and
-  the class report's bar; `amd/src/local/press.js`, its copy for the plans and evidence pages' AMD scripts). The buttons
+- **An empty search folds with the click that leaves it, never under it** (`filterline/press.ts`, for the filter line;
+  `amd/src/local/press.js`, its copy for the plans and evidence pages' AMD scripts; the class report's bar is the kit's,
+  which carries the rule). The buttons
   beside the field move with the fold, and a repaint replaces the chips, so at the press either lost the click. Change the
   two together (`press_source_test`); a new bar whose search folds on blur hands its fold to one of them. Jest:
   `js/esm/tests/press` (its AMD sources compiled by `js/esm/tests/amdmodule.ts`).
@@ -2792,9 +2833,10 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   brings none (failed, or dropped for other filters) does wait, since its skeleton leaves with nothing in its place.
 - **React writes `dangerouslySetInnerHTML` again at every render** (19: a new object is a new value), so a link inside is
   replaced under the pointer and loses the focus. The server's HTML goes through the memoised `Html` of `js/esm/src/html.tsx`,
-  the one file that may hold the prop (`esm_source_test` reads every other).
+  the one file that may hold the prop (`esm_source_test` reads every other; the kit's `Icon.tsx`, which remembers its
+  markup too, is the exception).
 - **A control that goes hands its focus on, never to the page**: a chip to the next one, else Filters, the search button or
-  the open field (`leave()` in `datareport/Bar.tsx`, `leaveRow()` and `hideControl()` in `amd/src/local/chiprow.js`); a
+  the open field (the kit's `useKeptFocus()`, `leaveRow()` and `hideControl()` in `amd/src/local/chiprow.js`); a
   retry to its region.
 - **A star pressed outlives an answer asked for before it**: `star.ts` keeps each press by course and `account.ts` paints it
   over the cards an answer draws (`repaint()`), until an answer asked for after the server stored it; a refused one is
@@ -2919,6 +2961,13 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   close dispatches `theme_dimensions/classratings:rated` on that root when no Report Builder table holds the cell; the
   view listens there and reads its rows (the page kept) and band again (`classratings_source_test` pins both literals).
   `?view=table` (exactly `table`, `PARAM_ALPHA`) renders part one's page whole. Cell HTML is the view's one HTML sink.
+- **The filter bar kit** (`local_dimensionskit`, which nothing here depends on; `moodle-dev/docs/designs/shared-filter-bar.md`):
+  `js/esm/src/dimensionskit/`, `classes/local/dimensionskit/`, `scss/dimensionskit.scss` and the `kit_` strings are written
+  by `mdl kit sync` and held by `tests/dimensionskit_copy_test.php`, whose BASELINE counts the bars still drawn by hand (the
+  plans and evidence pages'). A change is made in the kit, with its test, then synced. Only the class report draws it: its
+  `Bar.tsx` turns the answers into the bar's props and reads what the bar hands back as one change at a time
+  (`datareport/barprops.ts`). The bar brings no outer margin (the rows' region keeps the distance), and on a phone its panel
+  leaves `.dim-comp-rview`, so what the report draws in the panel takes no style from there.
 - The Behat feature `theme_dimensions_competency.feature` (`@theme_dimensions_competency`) rates through
   the breakdown report's dialogues (opened from the class report's cells) and requests a review from the learning
   plan's: the only gate that runs core's JavaScript against the copies.

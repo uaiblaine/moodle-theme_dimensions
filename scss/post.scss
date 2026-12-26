@@ -1227,17 +1227,22 @@ $dimensions-menu-logout-hover: dimensions-menu-readable($dim-ds-red-500, $dimens
    file is the image's own background, contained in the same box. Opacity cannot do it - it hides the
    element's background with its image - and a background on the brand link is larger than the image,
    which Boost Union sizes at 100% of the bar's height under core's max-height. The two logos sit
-   centred in their boxes (object-fit contain, or the image's own ratio), so the dark one does too. */
+   centred in their boxes (object-fit contain, or the image's own ratio), so the dark one does too.
+   Boost Union's own dark mode logo (its Look settings, since 2026100517) is a second <img>, .logodarkmode, which
+   it shows in place of the light one in the dark colour mode: that image is the site's dark logo already and is
+   left alone, so the variant here paints what Boost Union's swap does not reach - a dark navbar in the light
+   mode, and the dark mode of a site with no dark mode logo in Boost Union. */
 body.dimensions-darklogo-compact {
-    .navbar .navbar-brand .logo,
-    .drawer-primary [data-region="site-home-link"] .logo {
+    .navbar .navbar-brand .logo:not(.logodarkmode),
+    .drawer-primary [data-region="site-home-link"] .logo:not(.logodarkmode) {
         overflow: hidden;
         background: var(--dimensions-logo-compact-dark, none) center / contain no-repeat;
         object-position: calc(50% + var(--dimensions-logo-compact-shift, 0%)) 50%;
     }
 }
 
-/* Boost Union's login page draws the full logo, on the page's own surface. */
+/* Boost Union's login page draws the full logo, on the page's own surface. Its dark mode logo there is another
+   element, #logoimagedarkmode, shown in place of this one in the dark colour mode. */
 body.dimensions-darklogo-full #logoimage {
     overflow: hidden;
     background: var(--dimensions-logo-dark, none) center / contain no-repeat;

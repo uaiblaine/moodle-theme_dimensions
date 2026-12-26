@@ -126,6 +126,10 @@ function theme_dimensions_get_main_scss_content($theme) {
     // $fa-var-* from the Boost SCSS compiled above it.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/competency.scss');
 
+    // And the filter bar of the class competency report: a generated copy of the family's kit (js/esm/src/dimensionskit),
+    // every rule under a class of its own; it reads the family tokens post.scss declares.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/dimensionskit.scss');
+
     // And the class competency report's React view (js/esm/src/classreport), every rule nested under the root class
     // only its shell writes; it reads the family tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/competencyreport.scss');
@@ -519,7 +523,7 @@ function theme_dimensions_myprofile_navigation(\core_user\output\myprofile\tree 
  *
  * file_pluginfile() hands any component carrying an underscore to <component>_pluginfile()
  * with no login check of its own, which is what makes an anonymous image route possible
- * under forcelogin. Every check of the landing and branding routes is in publicfiles::resolve()
+ * under forcelogin. Every check of the landing and branding routes is in publicfiles::serve(), publicfiles::resolve()
  * and branding::resolve(); a request they refuse gets a bare 404. Core's sending options are not
  * passed on to those two routes: each decides cacheability itself.
  *
@@ -604,7 +608,8 @@ function theme_dimensions_extend_navigation_category_settings(
  * solid set core 5.3 bundles. Core merges this map in
  * {@see \core\output\icon_system_fontawesome::get_icon_name_map()} and adds the family, so "fa-house" draws as
  * "fa fa-house"; each key has its SVG under pix/ for an icon system that is not the font, as core's plugin checks
- * require. The map is cached by core and rebuilt on a cache purge, which a version bump runs.
+ * require. The filter bar kit's keys follow ({@see \theme_dimensions\local\dimensionskit\assets::icon_map()}), which have
+ * the font's glyph alone. The map is cached by core and rebuilt on a cache purge, which a version bump runs.
  *
  * @return array Icon key => Font Awesome class.
  */
@@ -614,7 +619,7 @@ function theme_dimensions_get_fontawesome_icon_map(): array {
         'theme_dimensions:navpill/certifications' => 'fa-award',
         'theme_dimensions:navpill/home' => 'fa-house',
         'theme_dimensions:navpill/programs' => 'fa-diagram-project',
-    ];
+    ] + \theme_dimensions\local\dimensionskit\assets::icon_map();
 }
 
 /**

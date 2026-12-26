@@ -3350,24 +3350,60 @@ final class category_scss_test extends \basic_testcase {
     }
 
     /**
-     * The hero keeps its own dark ground under a plugin's colour scheme, so its crumbs and its description's links keep
-     * the hero's ink: the scheme paints every link through --a11y-link, and the hero gives that name its own value.
-     * Highlighted links stand on the scheme's own light ground instead, where the hero's white would be lost.
+     * The links of the category page that keep a ground of their own under a plugin's colour scheme: the rule's selector
+     * and the ink it gives.
      *
+     * @return array
+     */
+    public static function links_on_their_own_ground(): array {
+        return [
+            'the links of the hero\'s description' => ['.dim-hero__desc a', '--dim-hero-ink'],
+            'the crumbs of the hero' => ['.dim-hero__crumb a', '--dim-hero-ink'],
+            'the name on a poster, not in the list, where it stands on the page' => [
+                '.dim-vitrine--cards .dim-poster__control',
+                '--dim-poster-ink',
+            ],
+            'the order in force in an area\'s panel, as its script marks it' => [
+                '.dim-panel__sortopt[aria-checked="true"]',
+                '--dim-cta-ink',
+            ],
+            'the order in force in an area\'s panel, as a page without the script marks it' => [
+                '.dim-panel__sortopt[aria-current="true"]',
+                '--dim-cta-ink',
+            ],
+            'the main link of an area\'s panel, not the outlined one' => [
+                '.dim-panel__cta:not(.dim-panel__cta--ghost)',
+                '--dim-cta-ink',
+            ],
+        ];
+    }
+
+    /**
+     * A link that keeps its own ground under a plugin's colour scheme keeps its ink too: the scheme paints every link
+     * through --a11y-link, and the rule gives that name the ink of the ground. Highlighted links stand on the scheme's
+     * own light ground instead, where a white ink would be lost.
+     *
+     * @dataProvider links_on_their_own_ground
+     * @param string $selector The link.
+     * @param string $ink The property that holds its ink.
      * @return void
      */
-    public function test_the_heros_crumbs_keep_its_ink_under_a_colour_scheme(): void {
+    public function test_a_link_on_its_own_ground_keeps_its_ink_under_a_colour_scheme(string $selector, string $ink): void {
         $scss = $this->stylesheet('category.scss');
+        $unlesshighlighted = 'html:not([data-a11y-links="highlight"]) & ';
         $this->assertMatchesRegularExpression(
-            '~html:not\(\[data-a11y-links="highlight"\]\) & \.dim-hero__crumb a \{\s*--a11y-link: var\(--dim-hero-ink\);\s*\}~',
+            '~' . preg_quote($unlesshighlighted . $selector, '~') . '(?:,[^{}]*)? \{\s*--a11y-link: var\(' . $ink . '\);\s*\}~',
             $scss
         );
-        $this->assertMatchesRegularExpression(
-            '~html:not\(\[data-a11y-links="highlight"\]\) & \.dim-hero__desc a,[^{}]*\{\s*'
-                . '--a11y-link: var\(--dim-hero-ink\);\s*\}~',
-            $scss,
-            'The links of the description.'
+        $this->assertSame(
+            count(self::links_on_their_own_ground()),
+            substr_count($scss, $unlesshighlighted),
+            'A rule for another link joins the list above.'
         );
-        $this->assertSame(1, substr_count($scss, '--a11y-link:'), 'Given in that rule alone.');
+        // No rule gives the scheme's ink another value without that condition.
+        $this->assertSame(
+            substr_count($scss, '--a11y-link:'),
+            preg_match_all('~' . preg_quote($unlesshighlighted, '~') . '[^{}\n]+ \{\s*--a11y-link:~', $scss)
+        );
     }
 }

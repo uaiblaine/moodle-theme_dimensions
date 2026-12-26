@@ -775,6 +775,125 @@ final class records_test extends \advanced_testcase {
     }
 
     /**
+     * A flavour's dark mode logos and dark mode colours (Boost Union 2026100517) leave in an export and come back with
+     * an import, each in its own area and column.
+     *
+     * Every dark value differs from its light partner, and the light logo is the control beside the dark ones: a write
+     * into the partner's area or column would show. The site is changed between the export and the import, so what is
+     * read at the end is what the import wrote.
+     *
+     * @return void
+     */
+    public function test_a_flavours_dark_mode_logos_and_colours_round_trip(): void {
+        global $DB;
+
+        $flavour = $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_flavour([
+            'title' => 'Night harbour',
+        ]);
+        $id = (int) $flavour->id;
+        $colours = [
+            'look_brandcolor' => '#112233',
+            'look_brandcolordarkmode' => '#aabbcc',
+            'look_linkcolordarkmode' => '#bbccdd',
+            'look_aicolinterfacedarkmode' => '#ddeeff',
+        ];
+        $files = [
+            'flavours_look_logo' => ['look_logo', 'light.png', "\x89PNG light logo"],
+            'flavours_look_logodarkmode' => ['look_logodarkmode', 'night.png', "\x89PNG dark mode logo"],
+            'flavours_look_logocompactdarkmode' => ['look_logocompactdarkmode', 'nightmark.png', "\x89PNG dark compact"],
+        ];
+        $system = \context_system::instance()->id;
+        $fs = get_file_storage();
+        $stored = static function (string $area) use ($fs, $system, $id): array {
+            $found = [];
+            foreach ($fs->get_area_files($system, 'theme_boost_union', $area, $id, 'id', false) as $file) {
+                $found[$file->get_filename()] = $file->get_contenthash();
+            }
+            return $found;
+        };
+        foreach ($colours as $column => $value) {
+            $DB->set_field(self::FLAVOURS, $column, $value, ['id' => $id]);
+        }
+        foreach ($files as $area => [$column, $filename, $bytes]) {
+            $fs->create_file_from_string([
+                'contextid' => $system,
+                'component' => 'theme_boost_union',
+                'filearea' => $area,
+                'itemid' => $id,
+                'filepath' => '/',
+                'filename' => $filename,
+            ], $bytes);
+            $DB->set_field(self::FLAVOURS, $column, $filename, ['id' => $id]);
+        }
+
+        $built = exporter::build(catalogue::for_user(), format::COMPONENTS);
+        $exported = $built['document']['records'][self::FLAVOURS][0];
+        foreach ($colours as $column => $value) {
+            $this->assertSame($value, $exported[$column] ?? null, 'Exported: ' . $column);
+        }
+        foreach ($files as $area => [, $filename]) {
+            $this->assertSame([$filename], array_column($exported['files'][$area] ?? [], 'filename'), 'Exported: ' . $area);
+        }
+        $zip = file_get_contents(exporter::zip($built));
+
+        foreach (array_keys($colours) as $column) {
+            $DB->set_field(self::FLAVOURS, $column, '#000000', ['id' => $id]);
+        }
+        foreach ($files as $area => [$column]) {
+            $fs->delete_area_files($system, 'theme_boost_union', $area, $id);
+            $DB->set_field(self::FLAVOURS, $column, null, ['id' => $id]);
+            $this->assertSame([], $stored($area), 'Precondition: ' . $area . ' is empty before the import.');
+        }
+        $this->apply_all(source::draft($this->draft($zip, null, 'settings.zip')));
+
+        $after = $DB->get_record(self::FLAVOURS, ['id' => $id], '*', MUST_EXIST);
+        foreach ($colours as $column => $value) {
+            $this->assertSame($value, $after->$column, 'Imported: ' . $column);
+        }
+        foreach ($files as $area => [$column, $filename, $bytes]) {
+            $this->assertSame([$filename => sha1($bytes)], $stored($area), 'Imported: ' . $area);
+            $this->assertSame($filename, $after->$column, 'The file name read back: ' . $column);
+        }
+    }
+
+    /**
+     * The flavour record names every column and every file area Boost Union's flavours have: a column or an area it
+     * lacks is lost by an export and by an import with no word, which is how a Boost Union update breaks a transfer.
+     *
+     * The columns are read from the table and the areas from Boost Union's flavour form, so the test reddens on the
+     * update that adds one. Each column is carried as a field, is the file name of an area (the write reads it back
+     * from the files), or is one of the two left out on purpose; a field the table lacks would be dropped by the
+     * write, so the comparison runs both ways.
+     *
+     * @return void
+     */
+    public function test_the_flavour_record_names_every_column_and_area_of_boost_union(): void {
+        global $CFG, $DB;
+
+        $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_flavour(['title' => 'Every column']);
+        $exported = exporter::build(catalogue::for_user(), format::COMPONENTS)['document']['records'][self::FLAVOURS][0];
+        $carried = array_values(array_diff(array_keys($exported), ['files']));
+        $this->assertContains('look_brandcolor', $carried, 'Precondition: the exported record holds the fields.');
+
+        $named = array_merge($carried, array_values(flavours::AREAS), ['id', 'sort']);
+        $columns = array_keys($DB->get_columns(self::FLAVOURS));
+        sort($named);
+        sort($columns);
+        $this->assertSame($columns, $named);
+
+        $form = (string) file_get_contents($CFG->dirroot . '/theme/boost_union/classes/form/flavour_edit_form.php');
+        $this->assertGreaterThan(
+            0,
+            preg_match_all('/\'filemanager\',\s*\'(flavours_[a-z_]+)\'/', $form, $found),
+            'Precondition: the form declares its file managers as the pattern reads them.'
+        );
+        $areas = array_keys(flavours::AREAS);
+        sort($areas);
+        sort($found[1]);
+        $this->assertSame($found[1], $areas);
+    }
+
+    /**
      * An item whose course filter (category, or the role of an enrolment) lost every key is written hidden, as an empty
      * filter would list every course; an item whose filter maps stays visible.
      *

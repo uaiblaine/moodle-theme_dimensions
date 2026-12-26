@@ -169,7 +169,7 @@ final class competencyreport_scss_test extends \basic_testcase {
         $this->assertSame(1, $roots, 'One root block holds every rule.');
         $nested = array_filter($this->rules($this->stylesheet()), static fn(array $rule): bool =>
             str_starts_with($rule[0], self::ROOT . ' | '));
-        $this->assertGreaterThan(100, count($nested), 'Almost nothing is nested, so this proves nothing.');
+        $this->assertGreaterThan(80, count($nested), 'Almost nothing is nested, so this proves nothing.');
     }
 
     /**
@@ -200,7 +200,7 @@ final class competencyreport_scss_test extends \basic_testcase {
                 }
             }
         }
-        $this->assertGreaterThan(100, $read, 'Almost no token was read, so this proves nothing.');
+        $this->assertGreaterThan(50, $read, 'Almost no token was read, so this proves nothing.');
     }
 
     /**

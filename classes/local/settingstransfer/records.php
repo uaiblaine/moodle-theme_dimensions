@@ -362,6 +362,9 @@ final class records {
     /**
      * Whether a snapshot's record is, field by field and file by file, the row this site holds.
      *
+     * Only the fields the record carries are compared: a snapshot kept before its table gained a field says nothing
+     * of that field, and a restore writes nothing to it ({@see records\table::clean_fields()}).
+     *
      * @param table $handler The table.
      * @param array $raw The record as the file holds it.
      * @param \stdClass $siterow The row.
@@ -370,7 +373,7 @@ final class records {
     private static function as_stored(table $handler, array $raw, \stdClass $siterow): bool {
         $files = $raw['files'] ?? [];
         unset($raw['files'], $raw[self::ROWID]);
-        if (json_encode($raw) !== json_encode($handler->export($siterow))) {
+        if (json_encode($raw) !== json_encode(array_intersect_key($handler->export($siterow), $raw))) {
             return false;
         }
         $now = $handler->files($siterow);

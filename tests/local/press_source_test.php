@@ -28,12 +28,13 @@ namespace theme_dimensions\local;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * An empty search folds as the click that leaves it arrives, on the three bars beside the showcase's filter line: the
- * class report's, the learning plans page's and the evidence page's. The buttons beside the field move with the fold, so
- * at the press it put another element under the pointer and the click was lost.
+ * An empty search folds as the click that leaves it arrives, on the two AMD bars beside the showcase's filter line: the
+ * learning plans page's and the evidence page's. The buttons beside the field move with the fold, so at the press it put
+ * another element under the pointer and the click was lost.
  *
- * The behaviour is Jest's (js/esm/tests/press, js/esm/tests/classreport); this holds the sources on every leg, and the
- * two copies of the rule alike. The filter line's own is filterline_component_source_test's.
+ * The behaviour is Jest's (js/esm/tests/press); this holds the sources on every leg, and the two copies of the rule
+ * alike. The filter line's own is filterline_component_source_test's, and the class report's bar is the family kit's,
+ * which carries the rule itself.
  *
  * @package    theme_dimensions
  * @category   test
@@ -53,33 +54,6 @@ final class press_source_test extends \basic_testcase {
         $this->assertFileExists($file);
 
         return (string) file_get_contents($file);
-    }
-
-    /**
-     * The class report's bar follows the page's presses and hands them its fold.
-     *
-     * Changes that must make it fail: the blur closing the search at once; the listeners not put on the document, or
-     * left there; a fold that waits closing a search the reader is back in.
-     *
-     * @return void
-     */
-    public function test_the_class_reports_bar_folds_with_the_click(): void {
-        $bar = $this->source('js/esm/src/datareport/Bar.tsx');
-        $this->assertStringContainsString("import {followPress} from '../filterline/press';", $bar);
-        $this->assertMatchesRegularExpression(
-            "~onBlur=\{\(\) => \{\s*if \(props\.search === ''\) \{\s*press\.afterPress\(\(\) => closeSearch\(false\)\);~",
-            $bar
-        );
-        $this->assertSame(1, substr_count($bar, 'closeSearch(false)'), 'Nothing else folds it without the focus.');
-        $this->assertStringContainsString('onFocus={press.forget}', $bar);
-        $this->assertStringContainsString(
-            'press.listeners.forEach(([type, listener]) => document.addEventListener(type, listener, true));',
-            $bar
-        );
-        $this->assertMatchesRegularExpression(
-            '~document\.removeEventListener\(type, listener, true\)\);\s*press\.stop\(\);~',
-            $bar
-        );
     }
 
     /**

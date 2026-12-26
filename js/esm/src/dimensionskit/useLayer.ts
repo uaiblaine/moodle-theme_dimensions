@@ -1,0 +1,111 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * The one open layer of a bar: which it is, and what closes it.
+ *
+ * Generated copy of local_dimensionskit: change it there and run mdl kit sync, never here.
+ *
+ * @module     theme_dimensions/dimensionskit/useLayer
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+import {useCallback, useEffect, useState} from 'react';
+import type {RefObject} from 'react';
+
+export type LayerName = 'filters' | 'organise' | 'columns' | 'view' | 'download';
+
+export type OpenLayer = {
+    layer: LayerName | null,
+    /** Open one, or none; the focus stays where the reader put it. */
+    setLayer: (layer: LayerName | null) => void,
+    /** Close the open one and give the focus back to its button. */
+    closeLayer: () => void,
+};
+
+/**
+ * Follow the open layer of a bar. A layer's id is the bar's, a hyphen and its name, which its button's aria-controls
+ * names.
+ *
+ * @param {string} id The bar's id.
+ * @param {object} root The bar.
+ * @returns {object} The layer and what changes it.
+ */
+export const useLayer = (id: string, root: RefObject<HTMLElement | null>): OpenLayer => {
+    const [layer, setLayer] = useState<LayerName | null>(null);
+    const layerid = layer === null ? null : `${id}-${layer}`;
+
+    /**
+     * The open layer's button.
+     *
+     * @returns {object|null} The button.
+     */
+    const trigger = useCallback((): HTMLElement | null => (
+        layerid === null ? null : root.current?.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(layerid)}"]`) ?? null
+    ), [layerid, root]);
+
+    /**
+     * Close the open layer and give the focus back to its button.
+     *
+     * @returns {void}
+     */
+    const closeLayer = useCallback((): void => {
+        trigger()?.focus();
+        setLayer(null);
+    }, [trigger]);
+
+    useEffect(() => {
+        if (layerid === null) {
+            return undefined;
+        }
+        /**
+         * Close the layer when the reader goes elsewhere, in this bar, in another or on the page.
+         *
+         * @param {object} event The press or the focus.
+         * @returns {void}
+         */
+        const elsewhere = (event: Event): void => {
+            const target = event.target as Node;
+            if (!document.getElementById(layerid)?.contains(target) && !trigger()?.contains(target)) {
+                setLayer(null);
+            }
+        };
+        /**
+         * Escape closes it wherever the focus is: a press in the layer may have left it on nothing.
+         *
+         * @param {object} event The keyboard event.
+         * @returns {void}
+         */
+        const escape = (event: globalThis.KeyboardEvent): void => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                closeLayer();
+            }
+        };
+        // Captured, so a handler that stops the event does not hide it.
+        document.addEventListener('pointerdown', elsewhere, true);
+        document.addEventListener('focusin', elsewhere, true);
+        document.addEventListener('keydown', escape);
+
+        return () => {
+            document.removeEventListener('pointerdown', elsewhere, true);
+            document.removeEventListener('focusin', elsewhere, true);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [layerid, trigger, closeLayer]);
+
+    return {layer, setLayer, closeLayer};
+};

@@ -27,10 +27,16 @@ namespace theme_dimensions\local;
 /**
  * The site's logo variants for dark surfaces: where their files live, when they apply, and the stylesheet that paints them.
  *
- * Neither core nor Boost Union has a dark logo, so the theme pairs two file settings of its own with Boost Union's
- * two: {@see self::FULL} with `theme_boost_union | logo`, {@see self::COMPACT} with `theme_boost_union | logocompact`.
+ * The theme pairs two file settings of its own with Boost Union's two: {@see self::FULL} with
+ * `theme_boost_union | logo`, {@see self::COMPACT} with `theme_boost_union | logocompact`.
  * A dark file is a variant, never a logo of its own: without its light partner it is not used, and the page shows
  * what Boost Union shows today (the site name, for the compact one).
+ *
+ * Boost Union has dark mode logos of its own since 2026100517 (`logodarkmode`, `logocompactdarkmode`, and a flavour's),
+ * drawn as a second image it shows in place of the light one in the dark colour mode. The two do not answer the same
+ * question: Boost Union's follows the colour mode, the theme's follows the surface, which is also dark under a
+ * `.navbar-dark` bar in the light mode. Where both are set, Boost Union's image is what the dark mode shows and the
+ * stylesheet leaves it alone (scss/post.scss); the theme's file then paints the dark bar of the light mode only.
  *
  * The stylesheet decides which surface is dark (scss/post.scss: the colour mode, a `.navbar-dark` bar, the nearest
  * `data-bs-theme` pin); this class decides

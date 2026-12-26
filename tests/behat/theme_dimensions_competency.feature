@@ -124,13 +124,13 @@ Feature: The competency pages and dialogues wear the theme and keep core's actio
     # No learner named: the class report's React view, one row per learner, one column per competency.
     Then I should see "Student first" in the "[data-region='dim-comp-rview-rows']" "css_element"
     And I should see "Student second" in the "[data-region='dim-comp-rview-rows']" "css_element"
-    And I should see "2 learners" in the "[data-region='dim-comp-rview-total']" "css_element"
+    And I should see "2 learners" in the "[data-region='theme-dimensions-kit-total']" "css_element"
     And I should see "Salads" in the "[data-region='dim-comp-rview-rows'] thead" "css_element"
     And I should see "Desserts" in the "[data-region='dim-comp-rview-rows'] thead" "css_element"
     And I should see "Good" in the "Student first" "table_row"
     # Columns writes the reader's choice, then the view reads the rows again without the hidden competency.
     When I press "Columns"
-    And I click on "Desserts" "button" in the "[data-region='dim-comp-rview-columns']" "css_element"
+    And I click on "Desserts" "button" in the "[data-region='theme-dimensions-kit-bar'] [role='menu'][aria-label='Columns']" "css_element"
     Then I should not see "Desserts" in the "[data-region='dim-comp-rview-rows']" "css_element"
     And I should see "Salads" in the "[data-region='dim-comp-rview-rows'] thead" "css_element"
     And I press "Columns"

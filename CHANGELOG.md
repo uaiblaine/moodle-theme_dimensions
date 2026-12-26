@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Audit R16: the learner's redirect, a name in a menu address, and caches that kept old answers** (2026100728; tier 3:
+- **Audit R16: the learner's redirect, a name in a menu address, and caches that kept old answers** (2026100730; tier 3:
   access to a course, the settings transfer, the calendar's and the showcase's caches, a web service; no table change).
   Security and data:
   - Competency breakdown report: the redirect that takes a learner to their own report ran before Moodle's own check of
@@ -77,6 +77,37 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     dark blue on the dark header. It keeps the header's white.
   - CI: `tool_courserating` is installed from its release tag, as `mod_jitsi` is; Boost Union follows its branch on
     purpose, and the workflow says why.
+- **Boost Union v5.3-r6: its dark mode logos and colours beside the theme's** (2026100729; tier 3; no table change).
+  **Requires Boost Union 2026100517 (v5.3-r6)**: update Boost Union with the theme, in one upgrade.
+  - The side menu's header shows Boost Union's new "Compact logo (Dark mode)" in dark mode, as its navbar does.
+  - Where a site sets both Boost Union's dark mode compact logo and the theme's "Compact logo for dark surfaces", dark
+    mode shows Boost Union's file (the theme's was painted over it), and the theme's file is used on a dark navbar in
+    light mode, which Boost Union's does not cover. A site with only one of the two sees no change. The two settings'
+    descriptions say so.
+  - Export and import of settings: a flavour's dark mode logo, dark mode compact logo and its fourteen dark mode
+    colours now travel with it; they were left out of an export and of an undo snapshot. The image report holds Boost
+    Union's four dark mode logos (the site's two and a flavour's two) to the logo's limits and links each file.
+  - An undo snapshot kept before this update still restores: a flavour it holds unchanged is recognised as such
+    although the snapshot knows nothing of the new dark mode fields, which a restore leaves as they are.
+  - Not changed: with the *Adaptive* dark palette, the dark colours the theme derives (links, the primary button, the
+    focus ring, activity icons) still win over the dark mode colours set in Boost Union; with *Moodle default* Boost
+    Union's apply as it documents.
+
+- **An account settles its state before a course's landing page** (2026100728; tier 3; no table change). An account with a forced
+  password change, a site policy to accept or a required profile field to fill in read the landing page of a course, and the
+  page's pictures, before doing so. It is now sent to do it first, as inside a course, and with `tool_mfa` the page no
+  longer opens before the second factor for an account with a forced password change. Whoever changes the password or accepts the
+  policy comes back to the page; Moodle's profile form ends in the preferences. Visitors and the guest account see no difference.
+- **Category page under a colour scheme** (tier 1; styles only: purge the caches). With a light scheme of
+  `local_accessibility`, such as "Cream", the name of an area was dark blue on its poster's own dark blue, and could not be
+  read. The same happened to the main button and to the order in force in an area's panel. The three now keep the ink of
+  the ground they stand on, as the links of the page's header already did.
+- **The class report draws the family's filter bar** (2026100727; tier 2; no table change), a generated copy of the kit the
+  Dimensions plugins share, so nothing else has to be installed. What a reader sees change: the search closes when the
+  reader leaves it, with its text kept on a chip that reads "Search: ..." (it read "Name: ..."); the filters' panel is wider
+  on a desktop; and the icons are the site's Font Awesome ones. The 24 strings only the old bar read
+  (`competency_classreport_filters`, `competency_classreport_clearall` and the like) are gone, their words now under `kit_`:
+  a site that customised one does it again there. The calendar and the category page keep their own bars for now.
 - **A place for one row of another plugin in the profile layer** (2026100726; tier 2; no table change). A plugin can answer the new hook
   `\theme_dimensions\hook\display_row` with one row for the layer's "Display" group: a link to something it opens over the
   page, with a label and what is in force ("3 on"). The row stands under the colour mode, before the look and the language,

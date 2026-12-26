@@ -29,6 +29,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use report_competency\output\report;
 use theme_dimensions\local\competency\classreport;
+use theme_dimensions\local\dimensionskit\assets;
 
 /**
  * Report/competency/index.php in class mode: one React mount whose props carry configuration and strings and no
@@ -123,7 +124,7 @@ final class class_report_view_test extends \advanced_testcase {
         $props = $this->props($html);
         $this->assertSame(
             ['courseid', 'moduleid', 'groupid', 'reportid', 'perpage', 'perpages', 'searchmin', 'maxcolumns', 'tableurl',
-                'downloadurl', 'formats', 'labels'],
+                'downloadurl', 'formats', 'assets', 'labels'],
             array_keys($props)
         );
         $this->assertSame((int) $this->course->id, $props['courseid']);
@@ -137,9 +138,14 @@ final class class_report_view_test extends \advanced_testcase {
             $this->assertStringNotContainsString($record, $encoded, "A prop carries {$record}.");
         }
         $this->assertStringNotContainsString('"userid"', $encoded);
-        // Every prop but the labels and the formats is a number, a list of numbers or one of the page's addresses.
+        // The filter bar's words and icons as its kit exports them, and nothing beside them.
+        $kit = assets::export();
+        $this->assertSame(['strings', 'icons'], array_keys($props['assets']));
+        $this->assertSame($kit['strings'], $props['assets']['strings']);
+        $this->assertSame(array_keys($kit['icons']), array_keys($props['assets']['icons']));
+        // Every other prop but the labels and the formats is a number, a list of numbers or one of the page's addresses.
         foreach ($props as $name => $value) {
-            if (in_array($name, ['labels', 'formats', 'tableurl', 'downloadurl'], true)) {
+            if (in_array($name, ['assets', 'labels', 'formats', 'tableurl', 'downloadurl'], true)) {
                 continue;
             }
             $this->assertTrue(is_int($value) || (is_array($value) && array_filter($value, 'is_int') === $value), $name);

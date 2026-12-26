@@ -198,7 +198,8 @@ final class esm_source_test extends \basic_testcase {
     }
 
     /**
-     * HTML from the server reaches the page through one component, which remembers what it wrote.
+     * HTML from the server reaches the page through one component, which remembers what it wrote, and the filter bar's icons
+     * through the kit's.
      *
      * React writes the HTML of an element that takes it again at every render, so a link in it, pressed as the view draws
      * itself, is replaced and loses its click and the focus. The files are read from the tree, so a new one is held too.
@@ -222,7 +223,8 @@ final class esm_source_test extends \basic_testcase {
                 $byhand[] = $file;
             }
         }
-        $this->assertSame(['html.tsx' => 1], $raw);
+        // The kit's copy writes the icons its assets rendered, from one component that remembers them too.
+        $this->assertSame(['dimensionskit/Icon.tsx' => 1, 'html.tsx' => 1], $raw);
         $this->assertSame(['datareport/str.ts'], $byhand);
         $this->assertStringContainsString(
             'export const Html = memo(Raw);',

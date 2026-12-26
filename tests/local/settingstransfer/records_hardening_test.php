@@ -183,6 +183,30 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
+     * A copy of a snapshot as a version kept it before Boost Union's flavours had dark mode colours: its flavour
+     * records without those fields.
+     *
+     * @param result $result The import that kept the snapshot.
+     * @return result One naming the copy.
+     */
+    private function without_dark_mode(result $result): result {
+        $file = snapshots::get($result->snapshot);
+        $document = json_decode($file->get_content(), true, 512, JSON_THROW_ON_ERROR);
+        $this->assertNotEmpty($document['records'][self::FLAVOURS], 'Precondition: the snapshot holds the flavours.');
+        foreach ($document['records'][self::FLAVOURS] as $n => $record) {
+            $dark = array_filter(array_keys($record), static fn($field): bool => str_ends_with((string) $field, 'darkmode'));
+            $this->assertCount(14, $dark, 'Precondition: the record carries the dark mode colours.');
+            $document['records'][self::FLAVOURS][$n] = array_diff_key($record, array_flip($dark));
+        }
+        foreach (['components', 'files'] as $map) {
+            $document[$map] = (object) $document[$map];
+        }
+        $older = new result();
+        $older->snapshot = (int) snapshots::store(json_encode($document), time())->get_itemid();
+        return $older;
+    }
+
+    /**
      * Assert that every row of an import read back as written.
      *
      * @param result $result The outcome.
@@ -369,6 +393,8 @@ final class records_hardening_test extends \advanced_testcase {
             'look_brandcolor' => 'red; } x{',
             'look_aicolcontent' => "#fff\n",
             'look_navbartint' => 'url(javascript:1)',
+            'look_brandcolordarkmode' => 'red; } x{',
+            'look_aicolinterfacedarkmode' => 'url(javascript:1)',
             'look_backgroundimagepos' => 'center center; } x{',
             'look_navbarcolor' => 'purple',
             'look_brandedgraytones' => 'maybe',
@@ -389,6 +415,7 @@ final class records_hardening_test extends \advanced_testcase {
             'look_brandcolor' => '#0f6cbf',
             'look_linkcolor' => 'rgb(1, 2, 3)',
             'look_navbartint' => 'red',
+            'look_linkcolordarkmode' => '#abcdef',
             'look_backgroundimagepos' => 'left top',
             'look_navbarcolor' => 'coloreddark',
             'look_brandedgraytones' => 'yes',
@@ -602,6 +629,39 @@ final class records_hardening_test extends \advanced_testcase {
         $titles = $DB->get_fieldset_select(self::MENUS, 'title', '1 = 1');
         $this->assertEqualsCanonicalizing(['Provider gone', 'Item bare', 'Changed since', 'Nowhere'], $titles);
         $this->assertSame(3, $DB->count_records(self::ITEMS), 'Their items too.');
+    }
+
+    /**
+     * A snapshot kept before a table gained fields still knows its rows: a flavour the form refuses today is unchanged
+     * while the fields the snapshot carries are the row's, whatever the fields it never knew hold now. The flavour
+     * edited since is the control: refused, and kept.
+     *
+     * @return void
+     */
+    public function test_a_snapshot_older_than_a_tables_new_fields_knows_its_rows(): void {
+        global $DB;
+
+        $this->apply_all($this->source($this->file([self::FLAVOURS => [
+            ['title' => 'Legacy', 'look_linkcolor' => '#112233'],
+            ['title' => 'Edited', 'look_linkcolor' => '#112233'],
+        ]])));
+        // A colour the form refuses, as a row written before the form checked it holds one.
+        $DB->set_field(self::FLAVOURS, 'look_brandcolor', 'red; } x{', []);
+        $result = $this->apply_all($this->source($this->file([self::FLAVOURS => [['title' => 'Created']]])));
+        $older = $this->without_dark_mode($result);
+        $DB->set_field(self::FLAVOURS, 'look_linkcolor', '#445566', ['title' => 'Edited']);
+        $DB->set_field(self::FLAVOURS, 'look_linkcolordarkmode', '#abcdef', ['title' => 'Legacy']);
+
+        $this->assertEqualsCanonicalizing([
+            ['Legacy', false, plan::UNCHANGED], ['Edited', false, plan::INVALID], ['Created', true, plan::REMOVES],
+        ], $this->restore_rows($older, self::FLAVOURS));
+        $this->apply_all(source::snapshot($older->snapshot));
+        $this->assertEqualsCanonicalizing(
+            ['Legacy', 'Edited'],
+            $DB->get_fieldset_select(self::FLAVOURS, 'title', '1 = 1'),
+            'Neither refused row is deleted.'
+        );
+        $this->assertSame('#abcdef', $DB->get_field(self::FLAVOURS, 'look_linkcolordarkmode', ['title' => 'Legacy']));
     }
 
     /**

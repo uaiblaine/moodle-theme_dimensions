@@ -885,29 +885,16 @@ $string['compass_kind_events'] = 'events';
 $string['compass_kind_trail'] = 'trail';
 $string['compass_kind_trails'] = 'trails';
 $string['competency_classreport_alllearners'] = 'All learners';
-$string['competency_classreport_always'] = 'Always shown';
-$string['competency_classreport_any'] = 'Any';
 $string['competency_classreport_bandlabel'] = 'Figures of the class';
+$string['competency_classreport_bar'] = 'Class report filters';
 $string['competency_classreport_bycompetency'] = 'By competency';
 $string['competency_classreport_cap'] = 'The report shows the first {$a->shown} of the {$a->total} competencies, in the course\'s order. A learner\'s breakdown, opened from their name, lists every competency, and the activity filter keeps the competencies of one activity.';
 $string['competency_classreport_caption'] = 'Learners and their competency ratings';
 $string['competency_classreport_cardline'] = 'Proficient in {$a->proficient} of {$a->shown} competencies, {$a->rated} rated';
-$string['competency_classreport_cards'] = 'Cards';
-$string['competency_classreport_clearall'] = 'Clear all';
-$string['competency_classreport_clearfilters'] = 'Clear filters';
-$string['competency_classreport_cleartext'] = 'Clear the search';
 $string['competency_classreport_column'] = '{$a}';
 $string['competency_classreport_columnlimit'] = 'At most {$a} competencies can be shown at once. Hide one to show another.';
-$string['competency_classreport_columns'] = 'Columns';
-$string['competency_classreport_count'] = '{$a} learners';
-$string['competency_classreport_count_one'] = '{$a} learner';
-$string['competency_classreport_defaultcolumns'] = 'Default columns';
-$string['competency_classreport_download'] = 'Download';
 $string['competency_classreport_empty'] = 'No learner to list yet.';
 $string['competency_classreport_filter'] = 'Rating in {$a}';
-$string['competency_classreport_filterchip'] = '{$a->title}: {$a->value}';
-$string['competency_classreport_filters'] = 'Filters';
-$string['competency_classreport_filterson'] = 'Filters, {$a} in force';
 $string['competency_classreport_grid'] = 'Learners by competency';
 $string['competency_classreport_learner'] = 'Learner';
 $string['competency_classreport_learners'] = 'Learners';
@@ -921,7 +908,6 @@ $string['competency_classreport_meterlabel'] = '{$a->title}: {$a->percent}% prof
 $string['competency_classreport_more'] = 'More';
 $string['competency_classreport_morefilters'] = 'Open the table view';
 $string['competency_classreport_morefiltershelp'] = 'Filters by name and by the identity fields are set in the table view.';
-$string['competency_classreport_moreoptions'] = '{$a} more: search to narrow the list.';
 $string['competency_classreport_mountfailed'] = 'The report view did not load. The table view shows the same learners.';
 $string['competency_classreport_next'] = 'Next';
 $string['competency_classreport_nocompetencies'] = 'No competency column is shown.';
@@ -944,24 +930,17 @@ $string['competency_classreport_proficientof'] = '{$a->proficient} of {$a->learn
 $string['competency_classreport_proficienttile'] = 'Proficient';
 $string['competency_classreport_range'] = '{$a->from}-{$a->to} of {$a->total}';
 $string['competency_classreport_ratingsgiven'] = 'Ratings given';
-$string['competency_classreport_removefilter'] = 'Remove filter {$a}';
-$string['competency_classreport_resetwidths'] = 'Reset column widths';
 $string['competency_classreport_resize'] = 'Resize the column {$a}';
 $string['competency_classreport_retry'] = 'Retry';
 $string['competency_classreport_saveerror'] = 'Your last choice was not saved, so this list does not follow it.';
 $string['competency_classreport_scrollhint'] = 'Scroll the table sideways to see every competency.';
 $string['competency_classreport_search'] = 'Search by name';
-$string['competency_classreport_searchchip'] = 'Name: {$a}';
 $string['competency_classreport_searchoptions'] = 'Search the {$a} ratings';
-$string['competency_classreport_show'] = 'Show';
-$string['competency_classreport_showcount'] = 'Show {$a} learners';
-$string['competency_classreport_table'] = 'Table';
 $string['competency_classreport_tableview'] = 'Table view';
+$string['competency_classreport_thing'] = 'learner';
+$string['competency_classreport_things'] = 'learners';
 $string['competency_classreport_unratedsub'] = 'With no rating in the competencies shown';
 $string['competency_classreport_unratedtile'] = 'Not rated yet';
-$string['competency_classreport_view'] = 'View';
-$string['competency_classreport_viewauto'] = 'Automatic';
-$string['competency_classreport_viewautohint'] = 'Cards on a narrow screen';
 $string['competency_courseclass'] = 'In the class';
 $string['competency_courseclassnone'] = 'No learner to rate in this course yet.';
 $string['competency_courseclassnote'] = 'Counts the learners enrolled in this course who can be rated in it.';
@@ -1260,6 +1239,43 @@ $string['identitytitle_desc'] = 'The field shown as the title beside the photo i
 
 When the field is empty, or is a profile field the person may not see, the full name is shown.';
 $string['invalidcourseid'] = 'This course is not available.';
+$string['kit_allgroupings'] = 'Every grouping';
+$string['kit_alwaysshown'] = 'Always shown';
+$string['kit_any'] = 'Any';
+$string['kit_cards'] = 'Cards';
+$string['kit_clearall'] = 'Clear all';
+$string['kit_clearfilters'] = 'Clear filters';
+$string['kit_cleartext'] = 'Clear text';
+$string['kit_columns'] = 'Columns';
+$string['kit_columnsets'] = 'Sets';
+$string['kit_count'] = '{$a->count} {$a->things}';
+$string['kit_defaultcolumns'] = 'Default columns';
+$string['kit_download'] = 'Download';
+$string['kit_facetchip'] = '{$a->facet}: {$a->value}';
+$string['kit_favourites'] = 'Favourites';
+$string['kit_favouritescount'] = 'Favourites ({$a})';
+$string['kit_filters'] = 'Filters';
+$string['kit_filtersinforce'] = 'Filters: {$a} in force';
+$string['kit_groupby'] = 'Group by';
+$string['kit_grouping'] = 'Grouping';
+$string['kit_list'] = 'List';
+$string['kit_more'] = '{$a} more: refine the search.';
+$string['kit_moregrouping'] = '{$a} more: refine the search or pick a grouping.';
+$string['kit_new'] = 'New';
+$string['kit_nomatch'] = 'No option matches.';
+$string['kit_organise'] = 'Organise';
+$string['kit_removefilter'] = 'Remove filter {$a}';
+$string['kit_resetwidths'] = 'Reset column widths';
+$string['kit_searchchip'] = 'Search: {$a}';
+$string['kit_searchoptions'] = 'Search {$a} options';
+$string['kit_show'] = 'Show results';
+$string['kit_showcount'] = 'Show {$a}';
+$string['kit_sortby'] = 'Sort by';
+$string['kit_startfilter'] = 'Start with a filter';
+$string['kit_table'] = 'Table';
+$string['kit_view'] = 'View';
+$string['kit_viewauto'] = 'Automatic';
+$string['kit_viewautohint'] = 'Cards on a narrow screen';
 $string['landing_accesscourse'] = 'Access course';
 $string['landing_accessheading'] = 'Access';
 $string['landing_address'] = 'Public address';
@@ -1503,12 +1519,14 @@ $string['logocompactdark_desc'] = 'A version of Boost Union\'s "Compact logo" fo
 
 * **Where**: a dark navbar (this theme\'s included), the panel and band of this theme\'s login page, and the side menu in dark mode.
 * **Proportions**: keep those of the light file; it is drawn in the same box.
+* **With Boost Union\'s "Compact logo (Dark mode)"**: in dark mode Boost Union\'s file is shown, and this one only on a dark navbar in light mode.
 
 Used only while Boost Union has a "Compact logo". A flavour\'s compact logo is never replaced.';
 $string['logodark'] = 'Logo for dark surfaces';
 $string['logodark_desc'] = 'A version of Boost Union\'s "Logo" for dark backgrounds, shown on Boost Union\'s login page in dark mode.
 
 * **Proportions**: keep those of the light file; it is drawn in the same box.
+* **With Boost Union\'s "Logo (Dark mode)"**: Boost Union\'s file is shown in dark mode, and this one is not used.
 
 Used only while Boost Union has a "Logo". A flavour\'s logo is never replaced.';
 $string['lookcohortdescription'] = 'Made by the Dimensions theme: its members are exactly the people who chose this look. Restrict a smart menu by it to show the menu to them; the theme keeps the membership, and core refuses to edit or delete the cohort while the theme owns it.';

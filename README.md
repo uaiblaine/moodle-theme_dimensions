@@ -642,6 +642,15 @@ white block is darker than the page and a shadowed card lighter, light buttons k
 keeps its colour. A person who chose the light mode keeps it under a browser that would darken a light page itself.
 The measurements are in [docs/adaptive-dark/STUDY.md](docs/adaptive-dark/STUDY.md).
 
+Boost Union has dark mode settings of its own on its *Look* page (from v5.3-r6), and they work beside the theme's:
+
+- **Logos.** Boost Union's *Logo (Dark mode)* and *Compact logo (Dark mode)* are what dark mode shows. The theme's
+  *Logo for dark surfaces* and *Compact logo for dark surfaces* follow the surface instead of the mode: the compact one
+  is also drawn on a dark navbar in light mode, which Boost Union's does not cover. A site with a dark navbar sets the
+  theme's; a site that only needs another logo in dark mode can set either.
+- **Colours.** With *Moodle default*, Boost Union's dark mode colours apply as Boost Union documents. With *Adaptive*,
+  the colours the theme derives for links, the primary button, the focus ring and activity icons win over them.
+
 </details>
 
 
@@ -795,7 +804,7 @@ Reference
 
 | Plugin | Version | Why |
 |---|---|---|
-| [theme_boost_union](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union) | 2026100515 or later, its Moodle 5.3 version (`MOODLE_503_STABLE`, after v5.3-r6: the release that moved its library functions into classes and its smart menus onto providers) | The parent theme. |
+| [theme_boost_union](https://github.com/moodle-an-hochschulen/moodle-theme_boost_union) | 2026100517 or later, its Moodle 5.3 version (`MOODLE_503_STABLE`, v5.3-r6: the release that added its dark mode logos and colours, which the settings export carries) | The parent theme. |
 | [local_unlistedcourses](https://github.com/uaiblaine/moodle-local_unlistedcourses) | 2026100517 or later | Decides which courses and categories are listed, unlisted or public; the category showcase, the public pages and the listings ask it. It also says which courses the reader waits for in a program (enrol_muprog) and where their program page is (from 2026100673). |
 | [local_dimensions](https://github.com/uaiblaine/moodle-local_dimensions) | 2026100543 or later, its Moodle 5.3 version (`main`) | Competency Dimensions: the custom fields of competencies and learning plan templates, and the learner's plan overview, where the theme sends a plan's owner (the overview opening a competency named in its address, and its link back to Moodle's plan page, from 2026100543). Required from 2026100643. |
 | [block_dimensions](https://github.com/uaiblaine/moodle-block_dimensions) | 2026100508 or later, its Moodle 5.3 version (`main`) | The learning plan card the theme's learning plans page draws (`block_dimensions\plan_cards`, from 2026100644), its favourite star and plan tag filters (from 2026100645). Required from 2026100643 with local_dimensions, which it depends on. |
