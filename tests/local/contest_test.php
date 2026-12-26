@@ -306,12 +306,27 @@ final class contest_test extends \advanced_testcase {
         }
         $this->assertSame(self::STORED, $values->model);
         $this->assertSame('In a sentence', $values->publicdescription);
+        $this->assertSame(landingfields::RELATED_OFF, $values->related);
         $this->assertSame('pairs', $values->relatedpairs, 'The form saves back what it reads here.');
 
         unset_config(contest::LINE_CONFIG, landingfields::COMPONENT);
         $values = landingfields::values((int) $course->id);
         $this->assertSame(landingfields::MODALITY_HYBRID, $values->modality);
         $this->assertStringContainsString('What for', $values->programme);
+    }
+
+    /**
+     * A reading of a few fields knows a selection too, as the related courses' cards and a trail's steps read the hours; and
+     * it answers for those fields alone.
+     */
+    public function test_a_narrow_reading_knows_a_selection(): void {
+        $this->need_activity();
+        $selection = (int) $this->full_course()->id;
+        $course = (int) $this->full_course(landingfields::MODEL_COURSE)->id;
+        $read = landingfields::values_many([$selection, $course], false, [landingfields::SHORTNAME_WORKLOAD]);
+        $this->assertNull($read[$selection]->workload);
+        $this->assertSame(60.0, $read[$course]->workload);
+        $this->assertSame([landingfields::SHORTNAME_WORKLOAD], array_keys($read[$course]->names));
     }
 
     /**

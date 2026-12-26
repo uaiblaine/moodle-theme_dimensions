@@ -1314,9 +1314,7 @@ class landing_page implements course_page {
                holding moodle/site:trustcontent ships uncleaned HTML: fine behind login, stored script on the open
                internet. One more statement, on a public page only. */
             $courseid = (int) $this->course->id;
-            // With the model: a selection's texts are the activity's, and these are read as empty.
-            $shortnames = [...self::SECTION_SHORTNAMES, landingfields::SHORTNAME_MODEL];
-            $values = landingfields::values_many([$courseid], true, $shortnames, true)[$courseid];
+            $values = landingfields::values_many([$courseid], true, self::SECTION_SHORTNAMES, true)[$courseid];
         }
         $sections = [];
         $order = [

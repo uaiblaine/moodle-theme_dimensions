@@ -1,2 +1,2 @@
-# The cleaned reading of a public page brings back the texts a selection reads as empty.
-s/\[\.\.\.self::SECTION_SHORTNAMES, landingfields::SHORTNAME_MODEL\]/self::SECTION_SHORTNAMES/;
+# A narrow reading does not know the course is a selection, and brings back what a selection reads as empty.
+s/\$only\[\] = self::SHORTNAME_MODEL;//;

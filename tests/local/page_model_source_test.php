@@ -49,8 +49,8 @@ final class page_model_source_test extends \basic_testcase {
         // Knows it.
         'classes/local/contest.php' => ['is', 'named_as', 'hides_option'],
         'classes/local/landingfields.php' => [
-            'const', 'definitions', 'create_field', 'typed_values', 'coherent', 'is_held', 'model', 'add_trail_option',
-            'add_contest_option',
+            'const', 'definitions', 'create_field', 'values_many', 'typed_values', 'coherent', 'is_held', 'model',
+            'add_trail_option', 'add_contest_option',
         ],
         'classes/local/hook/course/after_form_definition.php' => [
             'hide_unavailable_model', 'offer_related_choice', 'hide_inapplicable_fields', 'add_landing_link',
@@ -61,7 +61,7 @@ final class page_model_source_test extends \basic_testcase {
         'classes/local/calendar/range.php' => ['const', 'courses'],
         // Drawn as a course's page until its own exists.
         'classes/local/landing/request.php' => ['handle'],
-        'classes/output/landing_page.php' => ['export', 'is_event', 'sections'],
+        'classes/output/landing_page.php' => ['export', 'is_event'],
         // Whether the course has a page at all: any line of the field.
         'classes/local/landing/publicfiles.php' => ['resolve'],
         'classes/local/landing/redirector.php' => ['enrol_page_target'],

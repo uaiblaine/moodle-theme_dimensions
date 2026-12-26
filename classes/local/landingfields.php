@@ -841,8 +841,8 @@ class landingfields {
      *
      * A caller that reads only some of the values names their fields in $only (a listing's card:
      * {@see category\cards::CARD_SHORTNAMES}): the other fields are neither read nor turned into
-     * controllers, and the keys they fill keep their empty values. Without $only every field is read,
-     * as values() needs.
+     * controllers, and the keys they fill keep their empty values. The page model is always read, because what
+     * the other values say depends on it ({@see coherent()}). Without $only every field is read, as values() needs.
      *
      * $clean asks for the textareas cleaned whatever their trust mark, as a page served to the open internet needs
      * them: HTMLPurifier then runs inside format_text(), before the text filters, so what a filter adds (a shortcode's
@@ -850,7 +850,7 @@ class landingfields {
      *
      * @param int[] $courseids The courses.
      * @param bool $filters Whether the textareas go through the text filters (the landing page) or not (a listing).
-     * @param string[]|null $only The shortnames to read, null for every field; `names` then holds these alone.
+     * @param string[]|null $only The shortnames to read beside the page model, null for every field; `names` holds these alone.
      * @param bool $clean Whether the textareas are cleaned past their trust mark (a public landing page).
      * @param bool $visitor Whether the plain text fields (city, venue, ...) are read as a visitor's answer: the
      *      language's multilang filter alone, as {@see visitor::name()} does, never the other text filters.
@@ -869,6 +869,11 @@ class landingfields {
         $results = [];
         if (!$courseids) {
             return $results;
+        }
+
+        $silent = $only !== null && !in_array(self::SHORTNAME_MODEL, $only, true);
+        if ($silent) {
+            $only[] = self::SHORTNAME_MODEL;
         }
 
         $fields = [];
@@ -931,6 +936,9 @@ class landingfields {
                     ?? ($defaults[$fieldid] ??= data_controller::create(0, (object) ['instanceid' => $courseid], $field));
             }
             $results[$courseid] = self::typed_values($courseid, $controllers, $table, $names, $filters, $badges, $clean, $visitor);
+            if ($silent) {
+                unset($results[$courseid]->names[self::SHORTNAME_MODEL]);
+            }
         }
         return $results;
     }
@@ -1132,7 +1140,7 @@ class landingfields {
      * - live classes belong to tutored courses: none on an event or a self-paced course;
      * - the in-person workload and meetings belong to hybrid offerings that are not self-paced;
      * - when the live classes happen is said only where there are live classes;
-     * - a selection's page draws none of {@see contest::UNUSED}.
+     * - a selection's page draws none of {@see contest::UNUSED}, nor the related courses.
      *
      * @param \stdClass $values The typed values as stored.
      * @return \stdClass The same object, with what contradicts the rest emptied.
@@ -1142,6 +1150,7 @@ class landingfields {
             $values->modality = 0;
             $values->format = 0;
             $values->liveclasses = false;
+            $values->related = self::RELATED_OFF;
             foreach (['workload', 'audience', 'programme', 'certification', 'city', 'venue', 'address', 'videourl'] as $key) {
                 $values->$key = null;
             }
@@ -1422,11 +1431,16 @@ class landingfields {
      * @return bool Whether the option was appended.
      */
     public static function add_contest_option(): bool {
-        if (!self::append_option(self::SHORTNAME_MODEL, 'landingfield_model_contest', self::MODEL_CONTEST)) {
-            return false;
+        global $DB;
+
+        // One step: a line written and not remembered would be taken for the site's own from then on.
+        $transaction = $DB->start_delegated_transaction();
+        $appended = self::append_option(self::SHORTNAME_MODEL, 'landingfield_model_contest', self::MODEL_CONTEST);
+        if ($appended) {
+            contest::remember_line();
         }
-        contest::remember_line();
-        return true;
+        $transaction->allow_commit();
+        return $appended;
     }
 
     /**

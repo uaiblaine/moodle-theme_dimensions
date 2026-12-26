@@ -1319,7 +1319,7 @@ to an early theme init already made before the form is built.
   does not know: decide there what a selection is, then add it to `ASKED`.
 - **What the form hides from a selection (`contest::UNUSED`), `coherent()` reads as empty, and nothing is erased.**
   `relatedpairs` is left alone on purpose: the course form saves back the value it reads from `values()`. A narrow read
-  (`values_many()`'s `$only`) without the model cannot know, so it names `SHORTNAME_MODEL` too.
+  (`values_many()`'s `$only`) always reads the model as well, or it could not know.
 - **A textarea's form element is `customfield_<shortname>_editor`**, its description `customfield_<shortname>_static`: a
   hideIf on the plain name does nothing, silently.
 - **The enrolment area and the phone's bar are partials every page model draws** (`landing_enrol` with `landing_methods`
