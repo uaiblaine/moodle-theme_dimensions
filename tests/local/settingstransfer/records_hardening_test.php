@@ -183,8 +183,8 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
-     * A copy of a snapshot as a version kept it before Boost Union's flavours had dark mode colours: its flavour
-     * records without those fields.
+     * A copy of a snapshot as a version kept it before Boost Union's flavours had dark mode colours and logos: its
+     * flavour records without those fields, and without those file areas in the list of their files.
      *
      * @param result $result The import that kept the snapshot.
      * @return result One naming the copy.
@@ -193,9 +193,13 @@ final class records_hardening_test extends \advanced_testcase {
         $file = snapshots::get($result->snapshot);
         $document = json_decode($file->get_content(), true, 512, JSON_THROW_ON_ERROR);
         $this->assertNotEmpty($document['records'][self::FLAVOURS], 'Precondition: the snapshot holds the flavours.');
+        $darkmode = static fn($name): bool => str_ends_with((string) $name, 'darkmode');
         foreach ($document['records'][self::FLAVOURS] as $n => $record) {
-            $dark = array_filter(array_keys($record), static fn($field): bool => str_ends_with((string) $field, 'darkmode'));
+            $dark = array_filter(array_keys($record), $darkmode);
             $this->assertCount(14, $dark, 'Precondition: the record carries the dark mode colours.');
+            $areas = array_filter(array_keys($record['files']), $darkmode);
+            $this->assertCount(2, $areas, 'Precondition: the record lists the dark mode logo areas, empty or not.');
+            $record['files'] = (object) array_diff_key($record['files'], array_flip($areas));
             $document['records'][self::FLAVOURS][$n] = array_diff_key($record, array_flip($dark));
         }
         foreach (['components', 'files'] as $map) {
@@ -632,9 +636,10 @@ final class records_hardening_test extends \advanced_testcase {
     }
 
     /**
-     * A snapshot kept before a table gained fields still knows its rows: a flavour the form refuses today is unchanged
-     * while the fields the snapshot carries are the row's, whatever the fields it never knew hold now. The flavour
-     * edited since is the control: refused, and kept.
+     * A snapshot kept before a table gained fields and file areas still knows its rows: a flavour the form refuses
+     * today is unchanged while the fields and the areas the snapshot carries are the row's, whatever the fields and
+     * the areas it never knew hold now. The flavours edited since, one in a field and one in an area the snapshot
+     * lists, are the controls: refused, and kept.
      *
      * @return void
      */
@@ -644,6 +649,7 @@ final class records_hardening_test extends \advanced_testcase {
         $this->apply_all($this->source($this->file([self::FLAVOURS => [
             ['title' => 'Legacy', 'look_linkcolor' => '#112233'],
             ['title' => 'Edited', 'look_linkcolor' => '#112233'],
+            ['title' => 'Relogoed', 'look_linkcolor' => '#112233'],
         ]])));
         // A colour the form refuses, as a row written before the form checked it holds one.
         $DB->set_field(self::FLAVOURS, 'look_brandcolor', 'red; } x{', []);
@@ -651,17 +657,34 @@ final class records_hardening_test extends \advanced_testcase {
         $older = $this->without_dark_mode($result);
         $DB->set_field(self::FLAVOURS, 'look_linkcolor', '#445566', ['title' => 'Edited']);
         $DB->set_field(self::FLAVOURS, 'look_linkcolordarkmode', '#abcdef', ['title' => 'Legacy']);
+        // A logo uploaded since: in an area the older snapshot never listed, and in one it lists as empty.
+        $logo = static function (string $title, string $area): array {
+            global $DB;
+            return [
+                'contextid' => \context_system::instance()->id,
+                'component' => 'theme_boost_union',
+                'filearea' => $area,
+                'itemid' => (int) $DB->get_field(self::FLAVOURS, 'id', ['title' => $title], MUST_EXIST),
+                'filepath' => '/',
+                'filename' => 'since.png',
+            ];
+        };
+        $fs = get_file_storage();
+        $night = $fs->create_file_from_string($logo('Legacy', 'flavours_look_logodarkmode'), "\x89PNG uploaded since");
+        $fs->create_file_from_string($logo('Relogoed', 'flavours_look_logo'), "\x89PNG uploaded since");
 
         $this->assertEqualsCanonicalizing([
-            ['Legacy', false, plan::UNCHANGED], ['Edited', false, plan::INVALID], ['Created', true, plan::REMOVES],
+            ['Legacy', false, plan::UNCHANGED], ['Edited', false, plan::INVALID], ['Relogoed', false, plan::INVALID],
+            ['Created', true, plan::REMOVES],
         ], $this->restore_rows($older, self::FLAVOURS));
         $this->apply_all(source::snapshot($older->snapshot));
         $this->assertEqualsCanonicalizing(
-            ['Legacy', 'Edited'],
+            ['Legacy', 'Edited', 'Relogoed'],
             $DB->get_fieldset_select(self::FLAVOURS, 'title', '1 = 1'),
-            'Neither refused row is deleted.'
+            'No refused row is deleted.'
         );
         $this->assertSame('#abcdef', $DB->get_field(self::FLAVOURS, 'look_linkcolordarkmode', ['title' => 'Legacy']));
+        $this->assertTrue($fs->file_exists_by_hash($night->get_pathnamehash()), 'The logo of an area it never knew stays.');
     }
 
     /**
