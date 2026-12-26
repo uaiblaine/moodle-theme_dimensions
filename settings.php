@@ -38,7 +38,6 @@ use theme_dimensions\local\category\publicaccess;
 use theme_dimensions\local\compactnav;
 use theme_dimensions\local\competency\ownerredirect;
 use theme_dimensions\local\competency\plancards;
-use theme_dimensions\local\darklogo;
 use theme_dimensions\local\darkpalette;
 use theme_dimensions\local\drawernav;
 use theme_dimensions\local\focusmode;
@@ -309,38 +308,6 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
         $title = get_string('darkcontrolcolor', 'theme_dimensions', null, true);
         $description = get_string('darkcontrolcolor_desc', 'theme_dimensions', null, true);
         $setting = new hexcolour_setting($name, $title, $description, '');
-        $setting->set_updatedcallback('theme_reset_all_caches');
-        $tab->add($setting);
-
-        // Setting: The full logo's variant for dark surfaces, the partner of Boost Union's logo ({@see darklogo}).
-        // Images only, as Boost Union's own logo settings; the stylesheet carries its address, so a change
-        // rebuilds it.
-        $name = 'theme_dimensions/' . darklogo::FULL;
-        $title = get_string('logodark', 'theme_dimensions', null, true);
-        $description = get_string('logodark_desc', 'theme_dimensions', null, true);
-        $setting = new admin_setting_configstoredfile(
-            $name,
-            $title,
-            $description,
-            darklogo::FULL,
-            0,
-            ['maxfiles' => 1, 'accepted_types' => 'web_image']
-        );
-        $setting->set_updatedcallback('theme_reset_all_caches');
-        $tab->add($setting);
-
-        // Setting: The compact logo's variant for dark surfaces, the partner of Boost Union's compact logo.
-        $name = 'theme_dimensions/' . darklogo::COMPACT;
-        $title = get_string('logocompactdark', 'theme_dimensions', null, true);
-        $description = get_string('logocompactdark_desc', 'theme_dimensions', null, true);
-        $setting = new admin_setting_configstoredfile(
-            $name,
-            $title,
-            $description,
-            darklogo::COMPACT,
-            0,
-            ['maxfiles' => 1, 'accepted_types' => 'web_image']
-        );
         $setting->set_updatedcallback('theme_reset_all_caches');
         $tab->add($setting);
 

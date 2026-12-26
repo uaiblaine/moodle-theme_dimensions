@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **One place of upload for the dark logos: Boost Union's** (2026100731; tier 3; no table change). The theme's *Logo for dark
+  surfaces* and *Compact logo for dark surfaces* leave the *Identity* tab. Boost Union's "Logo (Dark mode)" and "Compact
+  logo (Dark mode)", on its *Look* page, now do both jobs: they are what dark mode shows, and the compact one is also drawn
+  on a dark navbar in light mode.
+  - The upgrade moves the files: a logo uploaded to the theme becomes Boost Union's where Boost Union had none, and the
+    navbar looks as before. Where Boost Union already had a dark mode logo, that one stays and the theme's file is
+    deleted: on such a site a dark navbar in light mode changes to Boost Union's file. Download the theme's
+    file before the upgrade if you want to keep it.
+  - As before, a dark logo is used only beside Boost Union's light one, and a flavour's own logo is never replaced.
+  - Export and import of settings: a file or an undo snapshot made before this version may still name the two settings. They
+    are listed as not being settings of this site and nothing is written for them; the rest of the file applies.
+  - `/pluginfile.php/.../theme_dimensions/logodark/...` and `logocompactdark` answer 404. A CDN rule written for them has
+    nothing left to match.
+
 - **Boost Union v5.3-r6: its dark mode logos and colours beside the theme's** (2026100729; tier 3; no table change).
   **Requires Boost Union 2026100517 (v5.3-r6)**: update Boost Union with the theme, in one upgrade.
   - The side menu's header shows Boost Union's new "Compact logo (Dark mode)" in dark mode, as its navbar does.

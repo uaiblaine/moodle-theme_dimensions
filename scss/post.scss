@@ -1229,9 +1229,8 @@ $dimensions-menu-logout-hover: dimensions-menu-readable($dim-ds-red-500, $dimens
    which Boost Union sizes at 100% of the bar's height under core's max-height. The two logos sit
    centred in their boxes (object-fit contain, or the image's own ratio), so the dark one does too.
    Boost Union's own dark mode logo (its Look settings, since 2026100517) is a second <img>, .logodarkmode, which
-   it shows in place of the light one in the dark colour mode: that image is the site's dark logo already and is
-   left alone, so the variant here paints what Boost Union's swap does not reach - a dark navbar in the light
-   mode, and the dark mode of a site with no dark mode logo in Boost Union. */
+   it shows in place of the light one in the dark colour mode: that image is the same file already and is left alone,
+   so the variant here paints what Boost Union's swap does not reach, a dark navbar in the light mode. */
 body.dimensions-darklogo-compact {
     .navbar .navbar-brand .logo:not(.logodarkmode),
     .drawer-primary [data-region="site-home-link"] .logo:not(.logodarkmode) {

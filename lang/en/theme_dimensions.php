@@ -1514,21 +1514,6 @@ $string['loginshell_mfa_subtitle'] = 'Just confirm it is you';
 $string['loginshell_mfa_title'] = 'Two-step verification';
 $string['loginshell_musudo_subtitle'] = 'Confirm your identity to use your management privileges';
 $string['loginshell_musudo_title'] = 'Privileged session';
-$string['logocompactdark'] = 'Compact logo for dark surfaces';
-$string['logocompactdark_desc'] = 'A version of Boost Union\'s "Compact logo" for dark backgrounds.
-
-* **Where**: a dark navbar (this theme\'s included), the panel and band of this theme\'s login page, and the side menu in dark mode.
-* **Proportions**: keep those of the light file; it is drawn in the same box.
-* **With Boost Union\'s "Compact logo (Dark mode)"**: in dark mode Boost Union\'s file is shown, and this one only on a dark navbar in light mode.
-
-Used only while Boost Union has a "Compact logo". A flavour\'s compact logo is never replaced.';
-$string['logodark'] = 'Logo for dark surfaces';
-$string['logodark_desc'] = 'A version of Boost Union\'s "Logo" for dark backgrounds, shown on Boost Union\'s login page in dark mode.
-
-* **Proportions**: keep those of the light file; it is drawn in the same box.
-* **With Boost Union\'s "Logo (Dark mode)"**: Boost Union\'s file is shown in dark mode, and this one is not used.
-
-Used only while Boost Union has a "Logo". A flavour\'s logo is never replaced.';
 $string['lookcohortdescription'] = 'Made by the Dimensions theme: its members are exactly the people who chose this look. Restrict a smart menu by it to show the menu to them; the theme keeps the membership, and core refuses to edit or delete the cohort while the theme owns it.';
 $string['lookcohortname'] = 'Look: {$a}';
 $string['lookheading'] = 'Look';

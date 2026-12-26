@@ -644,10 +644,10 @@ The measurements are in [docs/adaptive-dark/STUDY.md](docs/adaptive-dark/STUDY.m
 
 Boost Union has dark mode settings of its own on its *Look* page (from v5.3-r6), and they work beside the theme's:
 
-- **Logos.** Boost Union's *Logo (Dark mode)* and *Compact logo (Dark mode)* are what dark mode shows. The theme's
-  *Logo for dark surfaces* and *Compact logo for dark surfaces* follow the surface instead of the mode: the compact one
-  is also drawn on a dark navbar in light mode, which Boost Union's does not cover. A site with a dark navbar sets the
-  theme's; a site that only needs another logo in dark mode can set either.
+- **Logos.** Boost Union's *Logo (Dark mode)* and *Compact logo (Dark mode)* are what dark mode shows. The theme also
+  draws the compact one on a dark navbar in light mode, its own navbar included, where Boost Union alone would show the
+  light logo. Keep the proportions of the light file: it is drawn in the same box. A dark file is used only beside its light
+  one, and a flavour's own logo is never replaced.
 - **Colours.** With *Moodle default*, Boost Union's dark mode colours apply as Boost Union documents. With *Adaptive*,
   the colours the theme derives for links, the primary button, the focus ring and activity icons win over them.
 
@@ -853,7 +853,7 @@ php theme/dimensions/cli/build_flavour_css.php --all
 | Tab | What it holds |
 |---|---|
 | General settings | The *Look* section's `theme_dimensions/selectableflavours` (the flavours a logged-in person may choose as their own look; saving the list gives each listed look a cohort, *Look: ...*, and empties the cohort of a look taken off it) and `theme_dimensions/lookmenufavicons` (off by default). The *Guest account* section's guest home page (`theme_dimensions/guesthomepage`, `theme_dimensions/guesthomepageurl`). |
-| Identity | The navbar style: dark in the brand colour, or *Leave it to Boost Union*; the navbar's lower edge (`theme_dimensions/navbaredge`: a 1px line, the 3px band, the default, a 5px band, a soft, medium or strong shadow, or none) and its colour (`theme_dimensions/navbaredgecolor`, empty by default: a step of the brand colour that stands out from the navbar); the visitor's actions, the side menu (`theme_dimensions/navbardrawer`), the context bar while reading and its colour (`theme_dimensions/navbarcontextcolor`), auto-hide, the compact navbar on tablets, the logos for dark surfaces, the dark palette (`theme_dimensions/darkpalette`: *Moodle default*, the default, or *Adaptive*) and the control colour in dark mode (`theme_dimensions/darkcontrolcolor`). Under *Who the person is shown as*: `theme_dimensions/identitynavbar`, `theme_dimensions/identitytitle`, `theme_dimensions/identitylines`, `theme_dimensions/identitypatterns` and `theme_dimensions/profilelayer` (on by default). |
+| Identity | The navbar style: dark in the brand colour, or *Leave it to Boost Union*; the navbar's lower edge (`theme_dimensions/navbaredge`: a 1px line, the 3px band, the default, a 5px band, a soft, medium or strong shadow, or none) and its colour (`theme_dimensions/navbaredgecolor`, empty by default: a step of the brand colour that stands out from the navbar); the visitor's actions, the side menu (`theme_dimensions/navbardrawer`), the context bar while reading and its colour (`theme_dimensions/navbarcontextcolor`), auto-hide, the compact navbar on tablets, the dark palette (`theme_dimensions/darkpalette`: *Moodle default*, the default, or *Adaptive*) and the control colour in dark mode (`theme_dimensions/darkcontrolcolor`). Under *Who the person is shown as*: `theme_dimensions/identitynavbar`, `theme_dimensions/identitytitle`, `theme_dimensions/identitylines`, `theme_dimensions/identitypatterns` and `theme_dimensions/profilelayer` (on by default). |
 | Focus mode | The master switch, the default width, the excluded page types and the default for new courses. |
 | Course landing page | The banner's format (`theme_dimensions/landingheroformat`: in the content column, the default, or full width); the page model, modality and study format a new course starts with; existing courses never change. `theme_dimensions/relatedcount`: how many related courses a landing page shows at most (4 by default). |
 | Category showcase | The showcase switch, the public pages and their live listing, the page size, the grouping by state, the tree depth, the filter groups, `theme_dimensions/categoryrelevantareas` (off by default: offer only the areas with something for the person), the cover video size limit and the site-wide hero image. |

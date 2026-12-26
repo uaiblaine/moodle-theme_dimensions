@@ -61,7 +61,7 @@ are from the code (file names given) or were measured on a development site, and
 | `/theme/yui_combo.php?...` | Yes | 360 days, `immutable` | Full URL with query string | core (measured) |
 | `/lib/ajax/service-nologin.php?...&cachekey=<n>` (strings) | Yes | 90 days, `immutable` | Full URL with query string | core `lib/ajax/service.php` (measured) |
 | `/theme_dimensions/calendar/public/{events,courses}/...` | Yes, by design | `s-maxage` from the theme's settings (events 1 day, courses 5 minutes by default) | Full URL | theme `classes/route/controller/calendar_public.php` (from code) |
-| `/pluginfile.php/1/theme_dimensions/<area>/<rev>/<file>` (dark logos, category hero fallback) | Only with care (see below) | 60 days, `public` | Full URL | core `theme_config::setting_file_serve()` (from code) |
+| `/pluginfile.php/1/theme_dimensions/<area>/<rev>/<file>` (category hero fallback) | Only with care (see below) | 60 days, `public` | Full URL | core `theme_config::setting_file_serve()` (from code) |
 | `/pluginfile.php/<ctx>/theme_dimensions/{hero,cover,ogimage,badge,summary}/...` (landing page files) | **No** | browser only: 7 days (`summary` 1 hour), `private` | | theme `classes/local/landing/publicfiles.php` (from code) |
 | `/pluginfile.php/<ctx>/theme_dimensions/category.../...` (category branding) | **No** | browser only: 7 days, `private` | | theme `classes/local/category/branding.php` (from code) |
 | Every page: landing `/theme_dimensions/landing/<id>`, guest entry `...?guest=1`, public category `/theme_dimensions/category/<id>`, calendar `/theme_dimensions/calendar`, every logged-in page, the legacy `/theme/dimensions/*.php` scripts | **No** | `private, max-age=0` or `no-store` | | core `lib/weblib.php` (measured on a core page) |
@@ -302,7 +302,7 @@ starts_with(http.request.uri.path, "/pluginfile.php/1/theme_dimensions/")
   example 30 days. With an explicit Edge TTL Cloudflare removes `Set-Cookie` and caches
   ([cache behavior][cf-behavior]); that is safe here only because these are system-context theme settings,
   the same bytes for everybody under a revision. `1` is the system context's id on almost every site:
-  confirm it in the address of your dark logo. Use this rule only with theme designer mode off (it sends
+  confirm it in the address of your logo. Use this rule only with theme designer mode off (it sends
   revision `-1`, which would then be kept). Never widen it to other contexts: the landing page and branding
   files of courses and categories are `private` for a reason.
 

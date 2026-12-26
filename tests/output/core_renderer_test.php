@@ -955,7 +955,7 @@ final class core_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * Give the site both of Boost Union's light logos, and both dark files unless told otherwise.
+     * Give the site both of Boost Union's light logos, and both of its dark ones unless told otherwise.
      *
      * @param bool $dark Whether to store the dark files' settings too.
      * @return void
@@ -964,8 +964,8 @@ final class core_renderer_test extends \advanced_testcase {
         set_config('logo', '/light.png', 'theme_boost_union');
         set_config('logocompact', '/lightcompact.png', 'theme_boost_union');
         if ($dark) {
-            set_config(darklogo::FULL, '/dark.png', 'theme_dimensions');
-            set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_dimensions');
+            set_config(darklogo::FULL, '/dark.png', 'theme_boost_union');
+            set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_boost_union');
         }
     }
 

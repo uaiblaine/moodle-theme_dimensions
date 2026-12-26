@@ -349,7 +349,7 @@ work, so an administrator fixes them before exporting. It informs and never bloc
   | SVG | above 200 KB; no pixel rule |
   | BMP, TIFF | always: a format browsers receive uncompressed |
   | Favicon (Boost Union's setting, a flavour's) | above 100 KB; a side above 512 px; not square |
-  | Logo and compact logo (Boost Union's, the dark logos, a flavour's) | above 300 KB; longest side above 1024 px |
+  | Logo and compact logo (Boost Union's, its dark mode logos, a flavour's) | above 300 KB; longest side above 1024 px |
 
   A role's byte limit replaces its format's, the smaller where both apply (an SVG logo: 200 KB); its pixel limit
   replaces 2560. The roles are a map of known areas (`imagereport::ROLES`); any other area is "other".
