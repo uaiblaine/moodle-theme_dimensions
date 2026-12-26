@@ -26,7 +26,7 @@
  * whose router is later switched off would keep sending cached visitors to a
  * route nothing answers. Scrapers learn the canonical from the page itself.
  *
- * No require_login(): that call is what sends a non-enrolled user to the
+ * No require_login() with the course: that call is what sends a non-enrolled user to the
  * standard enrolment page, and this page serves non-enrolled users and, for a
  * public course, visitors who are not logged in at all.
  *

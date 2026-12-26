@@ -34,7 +34,8 @@ use theme_dimensions\local\landingfields;
  * course image and for every image embedded in the summary, and a scraper finds no og:image.
  * This route serves the same stored files (it copies nothing) under the theme's own component,
  * which file_pluginfile()'s generic branch hands to theme_dimensions_pluginfile() with no login
- * check of its own. So every check is in {@see resolve()}: the course must be public at request
+ * check of its own. So {@see serve()} asks an account for what it still owes the site, as the page does,
+ * and every other check is in {@see resolve()}: the course must be public at request
  * time (the page that minted the URL is not trusted), the course id in the path must be the
  * context's own instance (so a URL cannot pair one course's context with another's id), and a
  * hashed area must name the current content.
@@ -649,6 +650,8 @@ final class publicfiles {
      * @return void
      */
     public static function serve(\core\context $context, string $filearea, array $args): void {
+        // An account settles what it owes the site first, as on the page; the address of a file is no place to come back to.
+        request::settle_account(false);
         $file = self::resolve($context, $filearea, $args);
         if ($file === null) {
             self::refuse();

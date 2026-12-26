@@ -1045,8 +1045,10 @@ it, `scss/profilelayer.scss` styles it and `amd/src/profilelayer.js` opens it. T
   the module writes and never on the layer's markup, so a page the module never ran on keeps the navbar's menu.
 - **A plugin's colour scheme outranks the mode.** `local_accessibility` (optional, never declared) marks the page with
   `data-a11y-colour` and paints links through `--a11y-link`. Under that attribute `yieldToScheme()` disables the three
-  modes and shows the line that says why; a surface that keeps its own ground (the hero's crumbs) gives `--a11y-link` its
-  own ink, never an `!important`, and not under `data-a11y-links="highlight"`, which puts the scheme's ground behind links. A row whose address is a fragment closes the layer with `close(false)`: the surface it
+  modes and shows the line that says why; a link that keeps its own ground gives `--a11y-link` that ground's ink, never an
+  `!important`, and not under `data-a11y-links="highlight"`, which puts the scheme's ground behind links. A `.btn` is left
+  alone by the scheme; any other link filled with a colour of ours needs the rule and a line in `category_scss_test`'s list
+  (the hero's crumbs, a poster's name outside the list, the panel's main link and its order in force). A row whose address is a fragment closes the layer with `close(false)`: the surface it
   opens takes the focus.
 - **Look is `flavourchoice.js`'s**, delegated from the document on `data-dimensions-flavour`; the layer's click
   handler must never `preventDefault()` a Look option. The checked option (`aria-checked="true"`) does nothing, as
