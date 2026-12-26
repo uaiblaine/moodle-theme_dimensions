@@ -405,8 +405,8 @@ final class post_scss_test extends \basic_testcase {
      * The compact logo's dark variant never paints the image Boost Union shows as its own dark mode logo.
      *
      * Boost Union draws that logo as a second image beside the light one and shows it in the dark colour mode. The
-     * variant moves an image's content out of its box and paints the theme's file behind it, so on that image it would
-     * replace the dark logo the site chose in Boost Union. The precondition reads the class from the theme's copy of
+     * variant moves an image's content out of its box and paints the site's dark file behind it, which on that image would
+     * replace what Boost Union resolved for the page. The precondition reads the class from the theme's copy of
      * the drawer template, which is the markup the rule meets.
      *
      * @return void

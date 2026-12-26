@@ -188,6 +188,12 @@ function theme_dimensions_get_pre_scss($theme) {
         $scss .= "\n\$dimensions-ctxbar-color: {$contextcolour} !default;\n";
     }
 
+    // And its colour on a dark page, which keeps the light page's ground while none was chosen.
+    $contextcolourdark = \theme_dimensions\local\readingbar::context_colour_dark();
+    if ($contextcolourdark !== null) {
+        $scss .= "\n\$dimensions-ctxbar-color-dark: {$contextcolourdark} !default;\n";
+    }
+
     // The navbar's lower edge, its colour and the ground a derived colour is measured on (local\navbaredge), before
     // scss/post.scss's own defaults; each line is a !default, so a flavour's raw initial SCSS may choose its own.
     $scss .= \theme_dimensions\local\navbaredge::scss();
@@ -223,9 +229,9 @@ function theme_dimensions_get_extra_scss($theme) {
     $scss .= theme_dimensions_get_settings_extra_scss();
 
     // And the addresses of the logo variants for dark surfaces, as Boost does its background image: the
-    // stylesheet is rebuilt when a file setting changes. Config and file settings only, never the page:
-    // this callback also runs on the command line.
-    $scss .= \theme_dimensions\local\darklogo::scss($theme);
+    // stylesheet is rebuilt when a file setting changes. Config only, never the page: this callback also runs
+    // on the command line.
+    $scss .= \theme_dimensions\local\darklogo::scss();
 
     return $scss;
 }
@@ -518,8 +524,7 @@ function theme_dimensions_myprofile_navigation(\core_user\output\myprofile\tree 
 }
 
 /**
- * Serve the theme's file areas: the public landing page's, the category branding's, the hero fallback's and the
- * dark logos'.
+ * Serve the theme's file areas: the public landing page's, the category branding's and the hero fallback's.
  *
  * file_pluginfile() hands any component carrying an underscore to <component>_pluginfile()
  * with no login check of its own, which is what makes an anonymous image route possible
@@ -547,13 +552,6 @@ function theme_dimensions_pluginfile($course, $cm, $context, $filearea, $args, $
     );
     if ($context->contextlevel == CONTEXT_COURSECAT && in_array($filearea, $brandingareas, true)) {
         $branding::serve($context, $filearea, $args);
-        return;
-    }
-    // The site's logo variants for dark surfaces: theme settings' own files in the system context, public
-    // like Boost Union's logos, which every visitor's navbar and login page draw.
-    if (\theme_dimensions\local\darklogo::serves($context, $filearea)) {
-        $theme = \core\output\theme_config::load('dimensions');
-        $theme->setting_file_serve($filearea, $args, $forcedownload, $options);
         return;
     }
     // The site-wide fallback of a category's hero image: a theme setting's own file in the system context,

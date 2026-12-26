@@ -1104,16 +1104,18 @@ $string['darkcontrolcolor_desc'] = 'A cor que preenche os controles em uma pági
 
 **Exemplo**: com a marca verde-escura #024600, os controles aparecem em um verde pálido no modo escuro. #03a51a os deixa em um verde vivo.
 
-Vazia, a cor é derivada da cor da marca. Um flavour do Boost Union com cor da marca própria sempre a deriva dessa cor.
+Vazia, os controles usam a cor da marca para o modo escuro do Boost Union, clareada do mesmo jeito, e, sem ela, uma cor derivada da cor da marca. Um flavour do Boost Union com cor da marca própria nunca usa a cor definida aqui: os controles seguem a cor da marca para o modo escuro do próprio flavour, ou a sua cor da marca.
 
 <div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
+$string['darkmodeheading'] = 'Modo escuro';
+$string['darkmodeheading_desc'] = 'Como este tema desenha as páginas no modo escuro. Os logos escuros do site ("Logo" e "Compact logo") e as cores escuras ("Primary brand color", "Link brand color", "Button brand color" e as demais) são definidos na página "Look" do Boost Union, na aba "Dark mode" de cada configuração. Uma cor desta página com as abas "Light mode" e "Dark mode", como "Cor da borda da barra de navegação", é definida para o modo escuro na sua própria linha.';
 $string['darkpalette'] = 'Paleta escura';
 $string['darkpalette_adaptive'] = 'Adaptativa';
 $string['darkpalette_core'] = 'Padrão do Moodle';
 $string['darkpalette_desc'] = 'As cores do modo escuro.
 
 * **Padrão do Moodle**: os cinzas escuros do Moodle; a cor da marca e as cores de estado são clareadas até ficarem legíveis, o que as deixa mais pálidas.
-* **Adaptativa**: cada cor clara ganha a sua equivalente escura e mantém o matiz: fundos e painéis coloridos escurecem, textos e links clareiam, cartões ficam mais claros que a página. Como o modo escuro adaptativo do Safari, em todos os navegadores.
+* **Adaptativa**: cada cor clara ganha a sua equivalente escura e mantém o matiz: fundos e painéis coloridos escurecem, textos e links clareiam, cartões ficam mais claros que a página. Como o modo escuro adaptativo do Safari, em todos os navegadores. Uma cor para o modo escuro definida no Boost Union, para o site ou em um flavour, é usada no lugar da derivada, e só é clareada onde não ficaria legível.
 
 **Quando usar cada uma**
 
@@ -1514,21 +1516,6 @@ $string['loginshell_mfa_subtitle'] = 'Falta só confirmar que é você';
 $string['loginshell_mfa_title'] = 'Verificação em duas etapas';
 $string['loginshell_musudo_subtitle'] = 'Confirme sua identidade para usar os privilégios de gestão';
 $string['loginshell_musudo_title'] = 'Sessão privilegiada';
-$string['logocompactdark'] = 'Logo compacto para fundos escuros';
-$string['logocompactdark_desc'] = 'Uma versão do "Logotipo compacto" do Boost Union para fundos escuros.
-
-* **Onde**: uma barra de navegação escura (a deste tema inclusive), o painel e a faixa da página de acesso deste tema, e o menu lateral no modo escuro.
-* **Proporções**: mantenha as do arquivo claro; ele é desenhado na mesma caixa.
-* **Com o "Logotipo compacto" de modo escuro do Boost Union**: no modo escuro aparece o arquivo do Boost Union, e este só em uma barra de navegação escura no modo claro.
-
-Usado só enquanto o Boost Union tiver um "Logotipo compacto". O logotipo compacto de um flavour nunca é substituído.';
-$string['logodark'] = 'Logo para fundos escuros';
-$string['logodark_desc'] = 'Uma versão do "Logotipo" do Boost Union para fundos escuros, mostrada na página de acesso do Boost Union no modo escuro.
-
-* **Proporções**: mantenha as do arquivo claro; ele é desenhado na mesma caixa.
-* **Com o "Logotipo" de modo escuro do Boost Union**: no modo escuro aparece o arquivo do Boost Union, e este não é usado.
-
-Usado só enquanto o Boost Union tiver um "Logotipo". O logotipo de um flavour nunca é substituído.';
 $string['lookcohortdescription'] = 'Criada pelo tema Dimensions: seus membros são exatamente as pessoas que escolheram este visual. Restrinja um menu inteligente por ela para mostrar o menu a elas; o tema mantém os membros, e o núcleo recusa editar ou excluir a coorte enquanto ela for do tema.';
 $string['lookcohortname'] = 'Visual: {$a}';
 $string['lookheading'] = 'Visual';
@@ -1586,6 +1573,18 @@ $string['navbarcontextcolor_desc'] = 'A cor de fundo da barra de contexto, para 
 * **Uma cor**: em hexadecimal, como #1d4f91.
 
 O texto sobre ela fica branco ou escuro, o que mantiver o contraste legível (WCAG AA).';
+$string['navbarcontextcolordarkmode'] = 'Cor da barra de contexto (modo escuro)';
+$string['navbarcontextcolordarkmode_desc'] = 'A cor de fundo da barra de contexto enquanto a página está no modo escuro. Uma cor hexadecimal como #2b3a4a.
+
+* O texto sobre ela fica branco ou escuro, o que ficar mais legível.
+* Uma cor sobre a qual nenhum dos dois fica legível é movida, um pouco mais clara ou mais escura, até o contraste ficar legível (WCAG AA); qualquer outra é usada como está.
+* O modo claro mantém a sua cor.
+
+**Exemplo**: com #ffd54a para o modo claro e #1d4f91 aqui, a barra de contexto fica amarela com texto escuro em uma página clara e azul com texto branco em uma escura.
+
+Vazia, a barra tem a mesma cor nos dois modos.
+
+<div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['navbardrawer'] = 'Menu lateral das contas conectadas';
 $string['navbardrawer_desc'] = 'No celular, o menu lateral de uma conta conectada.
 
@@ -1629,6 +1628,19 @@ $string['navbaredgecolor_desc'] = 'A cor da linha ou da banda sob a barra de nav
 **Exemplo**: #ffb000 desenha uma banda âmbar sob uma barra azul-marinho.
 
 Vazia, a cor é derivada da cor da marca: para a linha e a banda, um tom mais claro ou mais escuro dela que se destaca da barra com o contraste de 3:1 que o WCAG pede de um elemento gráfico; para uma sombra, a própria cor da marca.';
+$string['navbaredgecolordarkmode'] = 'Cor da borda da barra de navegação (modo escuro)';
+$string['navbaredgecolordarkmode_desc'] = 'A cor da linha ou da banda sob a barra de navegação enquanto a página está no modo escuro. Uma cor hexadecimal como #7fb2e6.
+
+* A banda de progresso de leitura das páginas de atividade e da página do curso também é desenhada nela.
+* Uma cor que não se destaca da barra escura é clareada ou escurecida até se destacar, com o contraste de 3:1 que o WCAG pede de um elemento gráfico; qualquer outra é usada como está.
+* Uma sombra não a usa: em uma página escura toda sombra é preta.
+* O modo claro mantém a sua cor.
+
+**Exemplo**: com #1d4f91 para o modo claro e #7fb2e6 aqui, uma banda azul-escura fica azul-clara em uma página escura.
+
+Vazia, a cor do modo claro é usada como está; se ela também estiver vazia, vale a cor derivada da cor da marca, derivada de novo se não se destacar da barra escura.
+
+<div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['navbarguestactions'] = 'Acesso e cadastro para visitantes';
 $string['navbarguestactions_desc'] = 'Troca o link "Acessar" da barra de navegação por dois botões para visitantes: "Acessar" e "Criar conta".
 

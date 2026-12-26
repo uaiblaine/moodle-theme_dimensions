@@ -1104,16 +1104,18 @@ $string['darkcontrolcolor_desc'] = 'The colour that fills controls on a dark pag
 
 **Example**: with the dark green brand #024600, the controls are drawn in a pale green in dark mode. #03a51a makes them a vivid green.
 
-Empty, the colour is derived from the brand colour. A Boost Union flavour with a brand colour of its own always derives it from that one.
+Empty, the controls take the dark mode brand colour of Boost Union, lightened in the same way, and without one a colour derived from the brand colour. A Boost Union flavour with a brand colour of its own never takes the colour set here: its controls follow its own dark mode brand colour, or its brand colour.
 
 <div class="alert alert-info mb-0" markdown="span">No effect while "Enable colour modes" is off in the Boost theme settings: the site is always light.</div>';
+$string['darkmodeheading'] = 'Dark mode';
+$string['darkmodeheading_desc'] = 'How this theme draws the pages in the dark colour mode. The site\'s dark logos ("Logo" and "Compact logo") and dark colours ("Primary brand color", "Link brand color", "Button brand color" and the others) are set on Boost Union\'s "Look" page, on the "Dark mode" tab of each setting. A colour of this page with the tabs "Light mode" and "Dark mode", such as "Navbar edge colour", is set for the dark mode on its own row.';
 $string['darkpalette'] = 'Dark palette';
 $string['darkpalette_adaptive'] = 'Adaptive';
 $string['darkpalette_core'] = 'Moodle default';
 $string['darkpalette_desc'] = 'The colours of the dark colour mode.
 
 * **Moodle default**: Moodle\'s dark greys; brand and status colours are lightened until they read, which makes them paler.
-* **Adaptive**: each light colour gets its dark counterpart and keeps its hue: backgrounds and tinted panels darken, text and links lighten, cards stand lighter than the page. Like Safari\'s adaptive dark mode, in every browser.
+* **Adaptive**: each light colour gets its dark counterpart and keeps its hue: backgrounds and tinted panels darken, text and links lighten, cards stand lighter than the page. Like Safari\'s adaptive dark mode, in every browser. A dark mode colour set in Boost Union, for the site or in a flavour, is used instead of the derived one, and lightened only where it would not read.
 
 **When to use each one**
 
@@ -1514,21 +1516,6 @@ $string['loginshell_mfa_subtitle'] = 'Just confirm it is you';
 $string['loginshell_mfa_title'] = 'Two-step verification';
 $string['loginshell_musudo_subtitle'] = 'Confirm your identity to use your management privileges';
 $string['loginshell_musudo_title'] = 'Privileged session';
-$string['logocompactdark'] = 'Compact logo for dark surfaces';
-$string['logocompactdark_desc'] = 'A version of Boost Union\'s "Compact logo" for dark backgrounds.
-
-* **Where**: a dark navbar (this theme\'s included), the panel and band of this theme\'s login page, and the side menu in dark mode.
-* **Proportions**: keep those of the light file; it is drawn in the same box.
-* **With Boost Union\'s "Compact logo (Dark mode)"**: in dark mode Boost Union\'s file is shown, and this one only on a dark navbar in light mode.
-
-Used only while Boost Union has a "Compact logo". A flavour\'s compact logo is never replaced.';
-$string['logodark'] = 'Logo for dark surfaces';
-$string['logodark_desc'] = 'A version of Boost Union\'s "Logo" for dark backgrounds, shown on Boost Union\'s login page in dark mode.
-
-* **Proportions**: keep those of the light file; it is drawn in the same box.
-* **With Boost Union\'s "Logo (Dark mode)"**: Boost Union\'s file is shown in dark mode, and this one is not used.
-
-Used only while Boost Union has a "Logo". A flavour\'s logo is never replaced.';
 $string['lookcohortdescription'] = 'Made by the Dimensions theme: its members are exactly the people who chose this look. Restrict a smart menu by it to show the menu to them; the theme keeps the membership, and core refuses to edit or delete the cohort while the theme owns it.';
 $string['lookcohortname'] = 'Look: {$a}';
 $string['lookheading'] = 'Look';
@@ -1586,6 +1573,18 @@ $string['navbarcontextcolor_desc'] = 'The background colour of the context bar, 
 * **A colour**: in hexadecimal, such as #1d4f91.
 
 The text on it turns white or dark, whichever keeps the contrast readable (WCAG AA).';
+$string['navbarcontextcolordarkmode'] = 'Context bar colour (Dark mode)';
+$string['navbarcontextcolordarkmode_desc'] = 'The background colour of the context bar while the page is in dark mode. A hexadecimal colour such as #2b3a4a.
+
+* The text on it turns white or dark, whichever reads better.
+* A colour neither text reads on is moved, a little lighter or darker, until the contrast is readable (WCAG AA); any other is used as it is.
+* The light mode keeps its colour.
+
+**Example**: with #ffd54a for the light mode and #1d4f91 here, the context bar is yellow with dark text on a light page and blue with white text on a dark one.
+
+Empty, the bar has the same colour in both modes.
+
+<div class="alert alert-info mb-0" markdown="span">No effect while "Enable colour modes" is off in the Boost theme settings: the site is always light.</div>';
 $string['navbardrawer'] = 'Side menu for logged-in accounts';
 $string['navbardrawer_desc'] = 'On a phone, the side menu of a logged-in account.
 
@@ -1629,6 +1628,19 @@ $string['navbaredgecolor_desc'] = 'The colour of the line or band under the navb
 **Example**: #ffb000 draws an amber band under a navy navbar.
 
 Empty, the colour is derived from the brand colour: for the line and the band, a lighter or darker step of it that stands out from the navbar at the 3:1 contrast WCAG asks of a graphic; for a shadow, the brand colour itself.';
+$string['navbaredgecolordarkmode'] = 'Navbar edge colour (Dark mode)';
+$string['navbaredgecolordarkmode_desc'] = 'The colour of the line or band under the navbar while the page is in dark mode. A hexadecimal colour such as #7fb2e6.
+
+* The reading progress band of activity pages and the course page is drawn in it too.
+* A colour that does not stand out from the dark navbar is made lighter or darker until it does, at the 3:1 contrast WCAG asks of a graphic; any other is used as it is.
+* A shadow does not take it: on a dark page every shadow is black.
+* The light mode keeps its colour.
+
+**Example**: with #1d4f91 for the light mode and #7fb2e6 here, a dark blue band turns light blue on a dark page.
+
+Empty, the colour of the light mode is used as it is; where that one is empty too, the colour derived from the brand colour, derived again if it does not stand out from the dark navbar.
+
+<div class="alert alert-info mb-0" markdown="span">No effect while "Enable colour modes" is off in the Boost theme settings: the site is always light.</div>';
 $string['navbarguestactions'] = 'Log in and sign-up for visitors';
 $string['navbarguestactions_desc'] = 'Replaces the navbar\'s "Log in" link with two buttons for visitors: "Log in" and "Create account".
 

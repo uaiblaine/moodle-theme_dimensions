@@ -27,6 +27,8 @@
    derives from its light colour: a ground (a surface, a tint, a light line) darkens and keeps its hue, an ink (text,
    a link, a thin bar, a ring) lightens and keeps its hue, lifted until it reads 4.5:1 on its own ground (3:1 for a
    line, a ring or an icon); an ink that may stand on any surface is measured on the lightest, the course card's.
+   A dark colour an administrator set in Boost Union takes the derived one's place in its role and keeps the same floor
+   (dim-dark-chosen()): Boost Union's own rules, on [data-bs-theme=dark] alone, are outranked here.
    Saturated fills stay as they are, as Safari keeps them: the brand fill, the enrolled pill, the shadows. The surfaces
    and Bootstrap's body colours were moved in the pre SCSS (core and Bootstrap default them with !default); what derives
    from a theme colour is re-pointed here, on :root, over core's [data-bs-theme=dark]. */
@@ -43,12 +45,16 @@
         --#{$prefix}gray-900: #{dim-adaptive-ink($gray-900, $dimensions-dark-card)};
 
         /* Links. */
-        --#{$prefix}link-color: #{dim-adaptive-ink($link-color, $dimensions-dark-card)};
-        --#{$prefix}link-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dimensions-dark-card))};
-        --#{$prefix}link-hover-color: #{dim-adaptive-ink($link-color, $dimensions-dark-card, 7)};
-        --#{$prefix}link-hover-color-rgb: #{to-rgb(dim-adaptive-ink($link-color, $dimensions-dark-card, 7))};
+        $link: dim-dark-ink("link", $link-color, $dimensions-dark-card);
+        $link-hover: dim-dark-ink("link", $link-color, $dimensions-dark-card, 7);
+        --#{$prefix}link-color: #{$link};
+        --#{$prefix}link-color-rgb: #{to-rgb($link)};
+        --#{$prefix}link-hover-color: #{$link-hover};
+        --#{$prefix}link-hover-color-rgb: #{to-rgb($link-hover)};
 
-        /* Each tone's tint, the ink drawn on it and its line, from Bootstrap's light triple. */
+        /* Each tone's tint, the ink drawn on it and its line, from Bootstrap's light triple. A chosen colour
+           gives the tint and the line its own hue, through the two tints Bootstrap makes of a light one, and its ink reads
+           on any surface as well: the family draws the brand's on the card. */
         $tones: (
             "primary": ($primary-bg-subtle, $primary-text-emphasis, $primary-border-subtle),
             "secondary": ($secondary-bg-subtle, $secondary-text-emphasis, $secondary-border-subtle),
@@ -58,14 +64,17 @@
             "danger": ($danger-bg-subtle, $danger-text-emphasis, $danger-border-subtle),
         );
         @each $name, $tone in $tones {
-            $tint: dim-adaptive-ground(nth($tone, 1));
+            $chosen: dim-dark-chosen($name);
+            $tint: dim-adaptive-ground(if($chosen == null, nth($tone, 1), tint-color($chosen, 80%)));
+            $ink: dim-dark-ink($name, nth($tone, 2), $tint);
             --#{$prefix}#{$name}-bg-subtle: #{$tint};
-            --#{$prefix}#{$name}-text-emphasis: #{dim-adaptive-ink(nth($tone, 2), $tint)};
-            --#{$prefix}#{$name}-border-subtle: #{dim-adaptive-ground(nth($tone, 3))};
+            --#{$prefix}#{$name}-text-emphasis: #{if($chosen == null, $ink, dim-adaptive-lift($ink, $dimensions-dark-card, 4.5))};
+            $line: if($chosen == null, nth($tone, 3), tint-color($chosen, 60%));
+            --#{$prefix}#{$name}-border-subtle: #{dim-adaptive-ground($line)};
         }
 
         /* The focus ring, a line: 3:1 as it is drawn, at its opacity. */
-        --#{$prefix}focus-ring-color: #{dim-adaptive-ink(rgba($primary, $focus-ring-opacity), $dimensions-dark-card, 3)};
+        --#{$prefix}focus-ring-color: #{dim-dark-ink("primary", rgba($primary, $focus-ring-opacity), $dimensions-dark-card, 3)};
     }
 
     :root[data-bs-theme="dark"],
@@ -105,7 +114,7 @@
         --dimensions-card-ink: #{lighten($body-color-dark, 6%)};
         --dimensions-card-ink-muted: #{lighten(dim-adaptive-ink-raw(mix(#1d2125, #f8f9fa, 75%)), 6%)};
         --dimensions-card-fill: #{dim-adaptive-lift(dim-control-base(), $track, 3)};
-        --dimensions-card-extra-icon: #{dim-adaptive-ink($primary, $card, 3)};
+        --dimensions-card-extra-icon: #{dim-dark-ink("primary", $primary, $card, 3)};
 
         /* The state pills from their light pairs; the enrolled fill is a saturated fill, kept (R4). */
         --dimensions-state-enrolled-bg: var(--dim-ds-blue-600);
@@ -135,7 +144,8 @@
      its label the lifted card's colour, as Safari paints a button on the dashboard's cards; the fill is lifted until
      that label reads 4.5:1 (a red's inversion is a mid tone, a light brand's a dark one). An outline button keeps
      the surface as its fill, with the colour as label, 4.5:1 on any surface, and a softer edge, 3:1. The primary
-     button is Boost Union's own button colour when the site sets one. Through Bootstrap's mixins, so the
+     button is Boost Union's own button colour when the site sets one. A chosen dark colour is the fill itself, not
+     inverted, under the same two floors. Through Bootstrap's mixins, so the
      disabled trio is stated too.
    - The brand-coloured navbar keeps its colour, Boost Union's navbar tint included (R4, a large saturated fill), where
      Boost Union repaints it with the page in the dark mode; its selected pill is the white surface's ground with the
@@ -149,9 +159,12 @@
         @if $name == "primary" and variable-exists(bu-button-brand-color) {
             $solid: $bu-button-brand-color;
         }
-        $fill: dim-adaptive-lift(dim-adaptive-fill($solid), $label, 4.5);
+        $chosen-fill: dim-dark-chosen(if($name == "primary", "button", $name));
+        $chosen-outline: dim-dark-chosen($name);
+        $fill: dim-adaptive-lift(if($chosen-fill == null, dim-adaptive-fill($solid), $chosen-fill), $label, 4.5);
         $hover: lighten($fill, 6%);
-        $outline: dim-adaptive-lift(dim-adaptive-fill($value), $dimensions-dark-card, 4.5);
+        $outline-base: if($chosen-outline == null, dim-adaptive-fill($value), $chosen-outline);
+        $outline: dim-adaptive-lift($outline-base, $dimensions-dark-card, 4.5);
         $edge: dim-adaptive-lift(mix($outline, $dark-surface-raised, 65%), $dimensions-dark-card, 3);
         $faded: mix($fill, $dark-surface-raised, 55%);
         :root[data-bs-theme="dark"] .btn-#{$name} {
@@ -230,10 +243,14 @@
     }
 
     /* An activity icon keeps its light hue, as Safari leaves an image alone, where core tints it by 30 %: only a hue
-       that would read under 3:1 on the page is tinted, and as little as it takes (core's dark-readable()). Core
+       that would read under 3:1 on the page is tinted, and as little as it takes (core's dark-readable()). The dark colour
+       Boost Union holds for the purpose takes its place, lifted to the same 3:1. Core
        recolours the icon with an SVG filter, so its selectors are repeated under the dark root, which outranks them. */
     @each $type, $value in $activity-icon-colors {
         $icon: dark-readable($value, $body-bg-dark, 3);
+        @if variable-exists(bu-activity-icon-colors-darkmode) and map-has-key($bu-activity-icon-colors-darkmode, $type) {
+            $icon: dim-adaptive-lift(map-get($bu-activity-icon-colors-darkmode, $type), $body-bg-dark, 3);
+        }
         :root[data-bs-theme="dark"] .activityiconcontainer.#{$type}:not(.isbranded) {
             .activityicon:not(.nofilter),
             .icon:not(.nofilter) {
@@ -257,10 +274,12 @@
 
     /* A translucent tint keeps its alpha and takes the ground of its colour, as Safari paints it (format_mtube's
        --subtle-primary, the brand at 10 % and 40 %, declared on the root): the brand itself at 10 % would sink into the
-       dark page. */
+       dark page. A chosen dark brand is that ground already, once lifted as a line is. */
+    $chosen: dim-dark-chosen("primary");
+    $subtle: dim-dark-ink("primary", $primary, $dimensions-dark-card, 3);
     :root[data-bs-theme="dark"] {
-        --subtle-primary: #{dim-adaptive-ground(rgba($primary, .1))};
-        --subtle-primary-1: #{dim-adaptive-ground(rgba($primary, .4))};
+        --subtle-primary: #{if($chosen == null, dim-adaptive-ground(rgba($primary, .1)), rgba($subtle, .1))};
+        --subtle-primary-1: #{if($chosen == null, dim-adaptive-ground(rgba($primary, .4)), rgba($subtle, .4))};
     }
 
     /* The course notice's chips are the grounds and inks of their light pairs, as Safari paints them, where the dark
