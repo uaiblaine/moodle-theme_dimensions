@@ -633,8 +633,9 @@ status colours keep their hue instead of turning pale.
 <summary>How it works</summary>
 
 *Dark palette* (`theme_dimensions/darkpalette`, *Identity* tab) offers *Moodle default*, the default, and *Adaptive*.
-*Control colour in dark mode* (`theme_dimensions/darkcontrolcolor`, empty by default: derived from the brand colour) sets
-the fill of checkboxes, switches, progress bars and sliders under either palette; a colour that would not read is lightened.
+*Control colour in dark mode* (`theme_dimensions/darkcontrolcolor`, empty by default) sets the fill of checkboxes,
+switches, progress bars and sliders under either palette; empty, it is Boost Union's dark mode brand colour when one is set
+and derived from the brand colour otherwise. A colour that would not read is lightened.
 The adaptive derivation is Sass (`scss/adaptivedark.scss`): Apple's public lightness inversion, a ground darkened and a
 little more saturated, and an ink lifted until it reads 4.5:1 (3:1 for a line) on its ground, within about 0.5 OKLab
 units (x100) of what Safari paints. Every Boost Union flavour gets its own dark palette from its own brand colour. A
@@ -649,7 +650,9 @@ Boost Union has dark mode settings of its own on its *Look* page (from v5.3-r6),
   light logo. Keep the proportions of the light file: it is drawn in the same box. A dark file is used only beside its light
   one, and a flavour's own logo is never replaced.
 - **Colours.** With *Moodle default*, Boost Union's dark mode colours apply as Boost Union documents. With *Adaptive*,
-  the colours the theme derives for links, the primary button, the focus ring and activity icons win over them.
+  each one that is set replaces the colour the theme would derive for its role (links, the brand's text and focus ring, the
+  primary button, the success, info, warning and danger colours, the activity icons) and is lightened only where it would
+  not read; the roles left empty stay derived.
 
 </details>
 

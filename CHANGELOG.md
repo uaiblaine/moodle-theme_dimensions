@@ -5,7 +5,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **One place of upload for the dark logos: Boost Union's** (2026100731; tier 3; no table change). The theme's *Logo for dark
+- **Dark mode with Boost Union: one place for the dark logos, its dark colours respected, Light and Dark tabs**
+  (2026100731; tier 3; no table change). The theme's *Logo for dark
   surfaces* and *Compact logo for dark surfaces* leave the *Identity* tab. Boost Union's "Logo (Dark mode)" and "Compact
   logo (Dark mode)", on its *Look* page, now do both jobs: they are what dark mode shows, and the compact one is also drawn
   on a dark navbar in light mode.
@@ -14,6 +15,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     optional and empty by default, and nothing changes until it is set. A colour that would not read on the dark page is
     moved until it does. *Dark palette* and *Control colour in dark mode* stand under a new *Dark mode* heading, which
     says what is set on Boost Union's *Look* page.
+  - **A dark mode colour set in Boost Union now wins under the *Adaptive* dark palette.** A dark mode colour set on
+    Boost Union's *Look* page or in a flavour (brand, link, button, success, info, warning, danger or an activity icon's)
+    replaces the colour the theme derives for that role. It is lightened, keeping its hue, only where it would not
+    read; a role left empty is derived as before, and a site without dark mode colours sees no change. A link or a
+    primary button with a light colour of its own does not follow the dark brand colour, as in Boost Union.
+  - *Control colour in dark mode*, left empty, now falls back to Boost Union's dark mode brand colour under either dark
+    palette, and to the brand colour without one.
   - The upgrade moves the files: a logo uploaded to the theme becomes Boost Union's where Boost Union had none, and the
     navbar looks as before. Where Boost Union already had a dark mode logo, that one stays and the theme's file is
     deleted: on such a site a dark navbar in light mode changes to Boost Union's file. Download the theme's

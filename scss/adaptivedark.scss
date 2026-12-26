@@ -19,8 +19,14 @@
 $dimensions-dark-palette: core !default;
 
 // The colour an administrator chose for the filled controls of a dark page, or null to derive one from the brand colour.
-// Written by the pre SCSS callback as the palette is (local\darkpalette::control_scss()).
+// Written by the pre SCSS callback as the palette is (local\darkpalette::control_scss()). Without one, Boost Union's dark
+// brand colour takes its place: its pre SCSS, a parent theme's, is compiled before this file, and its value is already the
+// one of the flavour being compiled.
 $dimensions-dark-control: null !default;
+
+@if $dimensions-dark-control == null and variable-exists(bu-brandcolor-darkmode) {
+    $dimensions-dark-control: $bu-brandcolor-darkmode !global;
+}
 
 // The colour Boost Union paints a coloured navbar with, or null for the brand colour (local\darkpalette::navbar_tint_scss()).
 $dimensions-navbar-tint: null !default;
@@ -102,7 +108,7 @@ $dimensions-navbar-tint: null !default;
 
 // The colour a filled control starts from under the adaptive palette, before it is lifted to its ground's contrast.
 //
-// @return {Color} The administrator's own colour as it was chosen, or the brand's fill.
+// @return {Color} The colour an administrator chose, for the controls or as the dark brand, or the light brand's fill.
 @function dim-control-base() {
     @if $dimensions-dark-control != null {
         @return $dimensions-dark-control;
@@ -166,6 +172,51 @@ $dimensions-navbar-tint: null !default;
         $lifted: rgba(hsl(hue($color), saturation($color), _dim-percent(lightness($color) + $step * 1%)), alpha($color));
     }
     @return $lifted;
+}
+
+// The dark colour an administrator set in Boost Union for a role, or null where the palette derives one.
+//
+// Boost Union's pre SCSS writes only the colours that are set, the flavour's included. A role with a light colour of its own
+// (a link, the primary button) never takes the dark brand colour, as Boost Union's links do not: its own hue would be lost.
+//
+// @param {String} $role link, button, primary, success, info, warning or danger.
+// @return {Color|Null} The colour as it was typed, before any contrast floor.
+@function dim-dark-chosen($role) {
+    @if $role == "link" {
+        @if variable-exists(bu-linkcolor-darkmode) {
+            @return $bu-linkcolor-darkmode;
+        }
+        @return if(variable-exists(bu-linkcolor-configured), null, dim-dark-chosen("primary"));
+    }
+    @if $role == "button" {
+        @if variable-exists(bu-button-brand-color-darkmode) {
+            @return $bu-button-brand-color-darkmode;
+        }
+        @return if(variable-exists(bu-button-brand-color), null, dim-dark-chosen("primary"));
+    }
+    @if $role == "primary" {
+        @return if(variable-exists(bu-brandcolor-darkmode), $bu-brandcolor-darkmode, null);
+    }
+    @return if(variable-exists(bu-bootstrapcolors-darkmode), map-get($bu-bootstrapcolors-darkmode, $role), null);
+}
+
+// The ink of a role: the dark colour an administrator set, or the one derived from its light colour, either lifted until
+// it reads on its ground. A chosen colour is dark mode's already, so it is lifted and never inverted.
+//
+// @param {String} $role As dim-dark-chosen() takes it.
+// @param {Color} $light The role's light colour; a chosen colour is drawn at its opacity (the focus ring's).
+// @param {Color} $ground The adapted ground it is drawn on.
+// @param {Number} $min The contrast to reach.
+// @return {Color}
+@function dim-dark-ink($role, $light, $ground, $min: 4.5) {
+    $chosen: dim-dark-chosen($role);
+    @if $chosen == null {
+        @return dim-adaptive-ink($light, $ground, $min);
+    }
+    @if alpha($light) < 1 {
+        $chosen: rgba($chosen, alpha($light));
+    }
+    @return dim-adaptive-lift($chosen, $ground, $min);
 }
 
 // The adaptive palette's surfaces and body colours, from the light ones the theme draws: the page, a white card, the

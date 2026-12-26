@@ -607,8 +607,11 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   black for a dark brand; and a table's coloured rows, black text on the page. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
 - **`darkcontrolcolor` (`$dimensions-dark-control`) replaces the brand in those fills**, in the course card's progress and in
-  the design system's switch, never in a button or a link, and goes through the same lift. `darkpalette::control_scss()`
-  hands on a hex alone and nothing for a flavour with its own `look_brandcolor`: the choice belongs to the site's brand.
+  the design system's switch, never in a button or a link, and goes through the same lift. Empty, `scss/adaptivedark.scss`
+  defaults it to Boost Union's `$bu-brandcolor-darkmode`, under both palettes, and without that the fills derive from
+  `$primary`. `darkpalette::control_scss()` hands on a hex alone and nothing for a flavour with its own `look_brandcolor`: the
+  choice belongs to the site's brand, and such a flavour's controls follow its own dark brand colour, which Boost Union writes
+  for that flavour alone, or its light one.
 - **Images and tints, measured on a MooTube course page (2026-12-14):** an activity icon keeps its light hue (Safari
   leaves an image alone; core tints it 30 %), tinted only below 3:1 by core's `dark-readable()`; a translucent tint
   keeps its alpha over its colour's ground (format_mtube's `--subtle-primary`); the course notice's chips are their
@@ -650,13 +653,15 @@ button brand, the four Bootstrap colours, the seven activity icon colours). The 
   same level, flavour over site) is its renderer's, and the theme asks nothing about it.
 - **The theme's copy of the mobile drawer carries Boost Union's dark image** (merged from upstream with its snapshot):
   `{{# output.get_compact_logo_url_darkmode }}` is a renderer method the theme inherits and does not override.
-- **Colours, by palette.** Boost Union emits `$bu-*-darkmode` variables and maps from its pre SCSS and re-points
-  `--bs-*` and `--mds-*` under `[data-bs-theme=dark]` (0,1,0) in its post SCSS. Under `darkpalette = core` they apply as
-  Boost Union documents; `scss/darkrepairs.scss` still lifts the control fills from the light `$primary` or
-  `darkcontrolcolor`. Under `darkpalette = adaptive`, `scss/adaptivepalette.scss` re-points the same properties on
-  `:root[data-bs-theme="dark"]` (0,2,0) and wins: the link colour, the `*-text-emphasis` inks, the focus ring, the
-  primary button and the activity icons are the theme's derivations, whatever Boost Union's dark colours say. Whether
-  an explicit dark colour of Boost Union should beat the derived one there is an open decision of the owner's (2026-12-25).
+- **Colours, by palette.** Boost Union emits `$bu-*-darkmode` variables and maps from its pre SCSS, only for the colours that
+  are set, and re-points `--bs-*` and `--mds-*` under `[data-bs-theme=dark]` (0,1,0) in its post SCSS. Under `darkpalette =
+  core` they apply as Boost Union documents, and its dark brand colour also fills the controls when `darkcontrolcolor` is
+  empty. Under `darkpalette = adaptive`, `scss/adaptivepalette.scss` re-points the same `--bs-*` properties on
+  `:root[data-bs-theme="dark"]` (0,2,0), from the chosen colour where there is one (`dim-dark-chosen()`; the owner's
+  decision), lifted to the role's floor and never inverted, and from the light colour otherwise. A link or a primary button
+  with a light colour of its own never takes the dark brand colour, as in Boost Union. A tone's tint and line take the chosen
+  colour's hue. `--mds-*` stays Boost Union's raw value, because the theme may not declare it. A new role goes through
+  `dim-dark-ink()`, with a case in `adaptivepalette_scss_test`'s `roles()`.
 - **A theme colour gets Boost Union's "Light mode"/"Dark mode" tabs by its name alone.**
   `theme_boost_union/darkmodetabs` pairs the row `#admin-<name>darkmode` with `#admin-<name>` on any page that builds the
   admin tree and follows `hide_if`, so a dark variant is a setting named `<name>darkmode`, added right after its light
