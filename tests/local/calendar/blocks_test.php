@@ -439,4 +439,33 @@ final class blocks_test extends \advanced_testcase {
         $this->assertSame($from, $month['answer']['from']);
         $this->assertSame($to, $month['answer']['to']);
     }
+
+    /**
+     * Core's month context is not counted under a scope built for another viewer: the range is asked, and answers it nothing.
+     *
+     * The control is the same context and scope asked by the viewer the scope was built for.
+     *
+     * Changes that must make it fail: the scope's viewer not compared with the current user.
+     *
+     * @return void
+     */
+    public function test_a_scope_of_another_viewer_counts_no_month(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/calendar/lib.php');
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        self::site_event('Site', self::at(12));
+        $this->as_viewer(self::getDataGenerator()->create_user());
+        $now = self::at(10, 9);
+        [$context] = calendar_get_view(\calendar_information::create($now, SITEID, null), 'monthblock', true);
+        $month = self::month_start()->format('Y-m');
+        $window = window::from_iso(...page::grid($month, (int) calendar_get_starting_weekday()));
+        $scope = scope::for_viewer();
+        self::forget_calendar();
+        $own = blocks::month_from_core($context, $month, $window, $scope, keys::ALL);
+        $this->assertNotNull($own, 'The control: its own viewer.');
+
+        $this->as_viewer(self::getDataGenerator()->create_user());
+        $this->assertNull(blocks::month_from_core($context, $month, $window, $scope, keys::ALL));
+    }
 }

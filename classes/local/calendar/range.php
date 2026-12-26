@@ -131,8 +131,11 @@ final class range {
     /**
      * The whole answer for one window.
      *
+     * A scope of another viewer is answered nothing: the calendar API reads the events of the sets it names (that
+     * viewer's own events among them), and the visibility of each is asked of the current user.
+     *
      * @param window $window The days.
-     * @param scope $scope The viewer's calendar sets.
+     * @param scope $scope The current user's calendar sets.
      * @param string[] $on The keys that are on ({@see keys::parse()}).
      * @param filters $filters The "More" filters.
      * @param bool $withediting Whether `editing` carries core's editing answers ({@see editing::entries()}): on for the
@@ -141,6 +144,21 @@ final class range {
      *     Guide's count of added courses ({@see scope::for_guide()}): total, shown and cut, all zero and false elsewhere.
      */
     public static function answer(window $window, scope $scope, array $on, filters $filters, bool $withediting = true): array {
+        global $USER;
+
+        if ($scope->viewerid !== (int) $USER->id) {
+            return [
+                'from' => $window->from,
+                'to' => $window->to,
+                'truncated' => false,
+                'events' => [],
+                'courses' => [],
+                'categories' => [],
+                'days' => self::days($window, []),
+                'editing' => [],
+                'added' => ['total' => 0, 'shown' => 0, 'cut' => false],
+            ];
+        }
         $enrolments = null;
         $items = [];
         $truncated = false;

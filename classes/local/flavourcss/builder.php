@@ -34,7 +34,7 @@ namespace theme_dimensions\local\flavourcss;
  * One guard keeps it from writing a wrong sheet, which would be worse than a slow one: the MUC key carries no
  * revision, so a sheet compiled before a reset and written after it would outlive the reset. The revisions are read
  * from the database before the compile and again after the writes, and a sheet whose revision moved in between is
- * removed from all three stores.
+ * removed from all three stores; a restore, which compiled nothing, removes only this machine's file.
  *
  * The file names, the cache key and the store sequence are copies of Boost Union's styles.php helpers,
  * which cannot be included (the file runs its request at the top level); {@see \theme_dimensions\local\upstream}
@@ -59,7 +59,7 @@ final class builder {
     /** @var int Another process held the theme's lock for the whole timeout. */
     const BUSY = 4;
 
-    /** @var int A revision moved during the compile; nothing was written. */
+    /** @var int A revision moved meanwhile; what was written for the old one was removed, as {@see self::forget()} says. */
     const STALE = 5;
 
     /** @var int The shared MUC entry held the sheet for the current revisions; this machine's files were written from it. */
@@ -197,7 +197,7 @@ final class builder {
      *
      * Compiles nothing and sets no flavour global, so it runs in any process, the planner's cron process included,
      * and takes no lock: css_store_css() writes through a rename, and a visitor compiling meanwhile writes the same
-     * sheet. The stale-write guard still holds for the two files.
+     * sheet. The stale-write guard still holds for this machine's file ({@see self::forget()}).
      *
      * @param int $flavourid The flavour.
      * @param string $direction 'ltr' or 'rtl'.
@@ -244,7 +244,7 @@ final class builder {
         }
         self::store(\core\output\theme_config::load(self::THEME), $rev, $subrev, $flavourid, $direction, $css, false);
 
-        // As after a compile: a reset that purged the entry while the files were written leaves them unread.
+        // As after a compile: a reset landed while the files were written, so this machine's is a sheet of old revisions.
         if (($this->revisions)() !== [$rev, $subrev]) {
             self::forget($rev, $subrev, $flavourid, $direction, false);
             return self::STALE;
@@ -410,32 +410,31 @@ final class builder {
     }
 
     /**
-     * Remove a sheet just stored from the three places, when a reset may have purged before it was written.
+     * Remove a sheet just stored, when a reset may have purged before it was written.
      *
-     * A sheet restored from the MUC entry leaves the entry alone: this process did not write it, and by now it may
-     * be a visitor's compile at the new revisions.
+     * A process that compiled removes it from the three places. One that restored it from the MUC entry compiled nothing
+     * and may hold no lock, so it removes its own machine's file alone: by now the entry and the fallback, both shared,
+     * may be a visitor's compile at the new revisions, and a fallback the restore wrote is a whole sheet of the revisions
+     * before, which is what an unversioned fallback is for.
      *
      * @param int $rev The global revision it was stored under.
      * @param int $subrev The sub-revision it was stored under.
      * @param int $flavourid The flavour.
      * @param string $direction 'ltr' or 'rtl'.
-     * @param bool $muc Delete the MUC entry too.
+     * @param bool $muc This process compiled the sheet: delete the MUC entry and the fallback too.
      * @return void
      */
     private static function forget(int $rev, int $subrev, int $flavourid, string $direction, bool $muc = true): void {
         global $CFG;
 
+        $files = [self::sheet_path($rev, $subrev, $flavourid, $direction)];
         if ($muc) {
             \cache::make('core', 'postprocessedcss')->delete(self::cache_key($flavourid, $direction));
+            $files[] = "{$CFG->tempdir}/theme/" . self::THEME . '/' . self::filename(self::type($direction), 0, $flavourid);
         }
-        $files = [
-            self::sheet_path($rev, $subrev, $flavourid, $direction),
-            "{$CFG->tempdir}/theme/" . self::THEME . '/' . self::filename(self::type($direction), 0, $flavourid),
-        ];
         foreach ($files as $file) {
-            if (file_exists($file)) {
-                unlink($file);
-            }
+            // The reset that brought us here, or another machine, may have removed it already: nothing left to do then.
+            @unlink($file);
         }
     }
 

@@ -58,11 +58,11 @@ use local_unlistedcourses\discoverability;
  * to anybody, whether guest access is, and which cohorts a restricted one admits. That is
  * configuration, never an answer about a viewer, and the cohort MEMBERSHIP it is matched against is
  * read per request, because tool_dynamic_cohorts writes members without events (the reason
- * local_unlistedcourses caches nothing across requests). The index is kept under a revision token,
- * as {@see \theme_dimensions\local\calendar\publiccache} keeps its halves: the observers of
- * db/events.php mint a new one after a method or a course changes, a token older than
- * {@see ROTATION} is replaced for the writes no event announces, and an index stops serving once a
- * method it counted has closed. The site's list of enabled methods and the paying methods' default
+ * local_unlistedcourses caches nothing across requests). The index carries the revision token it was
+ * built under, as {@see \theme_dimensions\local\calendar\publiccache} keeps its halves, and serves only
+ * while that token is the current one: the observers of db/events.php mint a new one after a method or a
+ * course changes, a token older than {@see ROTATION} is replaced for the writes no event announces, and
+ * an index stops serving once a method it counted has closed. The site's list of enabled methods and the paying methods' default
  * costs are part of the index's signature, because a configuration change fires no event.
  *
  * Every store is shared (database, MUC application cache): a cold node reads the same index, and
@@ -110,6 +110,14 @@ final class offers {
 
     /** @var string The key of the revision token in {@see CACHE}. */
     private const TOKEN_KEY = 'token';
+
+    /**
+     * @var string The key of the index in {@see CACHE}, stored with the token it was built under beside it.
+     *
+     * Not a key per token: a new index is written over the old one, so every store holds one, the file store
+     * included, which never removes an entry by age.
+     */
+    private const INDEX_KEY = 'index';
 
     /**
      * Whether the rule is switched on for the site.
@@ -361,6 +369,7 @@ final class offers {
      * and the index are read again once it is held, since the request before may have stored it. While
      * courses are being edited one after another the token read then may be newer still, and that reader
      * builds in its turn: each build is one statement, and nobody waits longer than {@see LOCK_WAIT}.
+     * The index is stored with the token read before the build, so one built across a {@see bump()} is refused.
      *
      * @return array ['categories' => categoryid => ['enrol' => bool, 'guest' => bool, 'cohorts' => cohortid => true,
      *   'after' => courseid => true, 'unlisted' => courseid => true], 'signature' => string, 'validuntil' => int]. An
@@ -382,7 +391,10 @@ final class offers {
             $index = self::kept($token, $signature, $now);
             if ($index === null) {
                 $index = self::build($now, $signature);
-                \cache::make('theme_dimensions', self::CACHE)->set('index_' . $token, $index);
+                \cache::make('theme_dimensions', self::CACHE)->set(
+                    self::INDEX_KEY,
+                    ['token' => $token, 'index' => $index]
+                );
             }
         } finally {
             $lock->release();
@@ -391,16 +403,22 @@ final class offers {
     }
 
     /**
-     * The index stored under a token, or null when there is none that may still be served.
+     * The stored index, or null when there is none that may still be served.
      *
-     * @param string $token The revision token.
+     * Served through the second it is valid until: a window is still open in the second it ends ({@see terms()}).
+     *
+     * @param string $token The current revision token, which it must have been built under.
      * @param string $signature The configuration it must have been built under.
      * @param int $now The time now.
      * @return array|null
      */
     private static function kept(string $token, string $signature, int $now): ?array {
-        $index = \cache::make('theme_dimensions', self::CACHE)->get('index_' . $token);
-        if (is_array($index) && ($index['signature'] ?? null) === $signature && (int) ($index['validuntil'] ?? 0) > $now) {
+        $stored = \cache::make('theme_dimensions', self::CACHE)->get(self::INDEX_KEY);
+        if (!is_array($stored) || ($stored['token'] ?? null) !== $token) {
+            return null;
+        }
+        $index = $stored['index'] ?? null;
+        if (is_array($index) && ($index['signature'] ?? null) === $signature && (int) ($index['validuntil'] ?? 0) >= $now) {
             return $index;
         }
         return null;
@@ -456,9 +474,10 @@ final class offers {
                 $entry['enrol'] = true;
             }
             $index['categories'][$categoryid] = $entry;
-            // The index stops serving when a method it counted closes, so a closed window is never offered for long.
+            // The index stops serving when a method it counted closes, so a closed window is never offered for long. A
+            // guest instance counts past its end date, which core reads nowhere: a past one closes nothing.
             $end = (int) $row->enrolenddate;
-            if ($end > 0 && $end < $index['validuntil']) {
+            if ($end >= $now && $end < $index['validuntil']) {
                 $index['validuntil'] = $end;
             }
         }
@@ -505,18 +524,14 @@ final class offers {
     /**
      * Write a fresh token. Random rather than counted: MUC has no atomic increment.
      *
+     * The index is left where it is: {@see kept()} refuses it from now on, and the next one is written over it.
+     *
      * @param int $now The time it is minted at.
      * @return string The token.
      */
     private static function mint(int $now): string {
-        $cache = \cache::make('theme_dimensions', self::CACHE);
-        $stored = $cache->get(self::TOKEN_KEY);
-        if (is_array($stored) && isset($stored['token'])) {
-            // The index under the old token is unreachable from now on: purged, so the store holds one at a time.
-            $cache->delete('index_' . $stored['token']);
-        }
         $token = bin2hex(random_bytes(4));
-        $cache->set(self::TOKEN_KEY, ['token' => $token, 'minted' => $now]);
+        \cache::make('theme_dimensions', self::CACHE)->set(self::TOKEN_KEY, ['token' => $token, 'minted' => $now]);
         return $token;
     }
 

@@ -671,7 +671,8 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
      *
      * They wait for no press on the page, as every other answer of the calendar does ({@see jump()}): each bar held keeps its
      * node and its place, the scroll moved by what comes before it, and a drag on the overview, one long press, is what asks
-     * for them. A trail that only the new months hold may still put its row between two.
+     * for them. A trail that only the new months hold may still put its row between two. A request that brings no month
+     * does wait: its skeleton leaves with nothing in its place, and a scroll at that end moves back by its days.
      *
      * @param {string} target The month beside what is held, YYYY-MM.
      * @returns {void}
@@ -689,7 +690,11 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
         setWin((was) => ({...was, loading: ahead}));
         const pending = new Pending('theme_dimensions/calendar:trailmonth');
         fetch(ahead ? target : monthAfter(target, 1 - count), count)
-            .then((got) => {
+            .then(async(got) => {
+                if (scoped.current !== askedwith) {
+                    // Dropped below: it brings no month.
+                    await pressThrough();
+                }
                 setWin((was) => {
                     if (was.generation !== set || scoped.current !== askedwith) {
                         return was;
@@ -703,9 +708,10 @@ const TrailView = ({look, month, answer, today, now, phone, captionid, chosen = 
                 });
                 return got;
             })
-            .catch(() => {
+            .catch(async() => {
                 // The scroll asks for this month no more; a target that needs it tries again, a few times at most.
                 failed.current = target;
+                await pressThrough();
             })
             .finally(() => {
                 busy.current = false;

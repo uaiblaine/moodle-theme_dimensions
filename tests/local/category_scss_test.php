@@ -3357,6 +3357,7 @@ final class category_scss_test extends \basic_testcase {
      */
     public static function links_on_their_own_ground(): array {
         return [
+            'the links of the hero\'s description' => ['.dim-hero__desc a', '--dim-hero-ink'],
             'the crumbs of the hero' => ['.dim-hero__crumb a', '--dim-hero-ink'],
             'the name on a poster, not in the list, where it stands on the page' => [
                 '.dim-vitrine--cards .dim-poster__control',

@@ -279,6 +279,53 @@ describe('theme_dimensions/filterline/FilterLine', () => {
         expect((page.line.querySelector('[data-region="dim-filtercount"]') as HTMLElement).hidden).toBe(true);
     });
 
+    it('offers an answer\'s own counts in the suggestions, and measures its own words', async() => {
+        // Changes that must make it fail: the cells written after the counts are remembered, or after the widths are read.
+        const page = await mount([], empty);
+        await resize(1200);
+        const label = page.line.querySelector('label[for="dim-chip-7-enrolled"]') as HTMLElement;
+        const before = label.textContent;
+        const measured: Array<string | null> = [];
+        (Measure.stepWidths as jest.Mock).mockClear().mockImplementation(() => {
+            measured.push(label.textContent);
+            return [900, 700, 300];
+        });
+        await tell(page.line, EVENTS.answer, {
+            scope: [
+                {id: 'dim-chip-7-all', value: '', label: 'All', count: 1234, hascount: true, checked: false},
+                {id: 'dim-chip-7-enrolled', value: 'enrolled', label: 'My courses', count: 1111, hascount: true, checked: false},
+            ],
+            filtercount: 0,
+            filtercountlabel: '',
+        });
+        expect(before).not.toBe('My courses 1111');
+        expect(measured).toEqual(['My courses 1111']);
+
+        fireEvent.pointerDown(page.field);
+        await act(async() => page.field.focus());
+        const offered = Array.from(page.line.querySelectorAll('[role="option"]'))
+            .find((option) => option.querySelector('.dim-line__optionlabel')?.textContent === 'My courses');
+        expect(offered?.querySelector('.dim-line__optioncount')?.textContent).toBe('1111');
+    });
+
+    it('measures the line again when the Filters control goes or returns, and not for an answer that leaves it', async() => {
+        const page = await mount();
+        await resize(1200);
+        const filters = page.line.querySelector<HTMLElement>('[data-region="dim-filters"]') as HTMLElement;
+        await tell(page.line, EVENTS.answer, {filtercount: 0, filtercountlabel: ''});
+        const measured: boolean[] = [];
+        (Measure.stepWidths as jest.Mock).mockImplementation(() => {
+            measured.push(filters.hidden);
+            return [900, 700, 300];
+        });
+        await tell(page.line, EVENTS.answer, {filtergroups: false});
+        expect(measured).toEqual([true]);
+        await tell(page.line, EVENTS.answer, {filtergroups: false});
+        expect(measured).toEqual([true]);
+        await tell(page.line, EVENTS.answer, {filtergroups: true});
+        expect(measured).toEqual([true, false]);
+    });
+
     it('takes a press on a cell of the scope beside the panel\'s own radios of the same name', async() => {
         // Changes that must make it fail: the scope\'s radios drawn by React, which refuses a group it does not own whole.
         const page = await mount();

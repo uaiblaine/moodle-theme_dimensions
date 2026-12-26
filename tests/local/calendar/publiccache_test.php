@@ -39,7 +39,7 @@ require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->dirroot . '/theme/dimensions/lib.php');
 
 /**
- * The tokens (stable, renewed by every change a half can show and by age), the halves kept under them, the windows kept.
+ * The tokens (stable, renewed by every change a half can show and by age), the halves kept with them, the windows kept.
  *
  * Every "renewed" has its control: an event that a half cannot show leaves the token as it was.
  *
@@ -241,27 +241,85 @@ final class publiccache_test extends \advanced_testcase {
     }
 
     /**
-     * A course changed leaves the events' half kept; a category event changed renews it.
+     * A change of one half leaves the other half kept; its own change renews it.
      *
      * @return void
      */
-    public function test_a_course_change_keeps_the_events_half(): void {
+    public function test_a_change_of_one_half_keeps_the_other(): void {
         $this->seed();
         $this->become(null);
         $window = window::from_iso(...page::grid(self::month_start()->format('Y-m'), 1));
-        $ask = static fn(): array => publiccache::half(publiccache::EVENTS, $window);
-        $ask();
+        $others = [publiccache::EVENTS => publiccache::COURSES, publiccache::COURSES => publiccache::EVENTS];
+        foreach ($others as $half => $other) {
+            $ask = static fn(): array => publiccache::half($half, $window);
+            $ask();
 
-        publiccache::bump(publiccache::COURSES);
-        $this->assertSame(0, $this->reads($ask), 'Still kept.');
-        publiccache::bump(publiccache::EVENTS);
-        $this->assertGreaterThan(0, $this->reads($ask), 'Control: its own change renews it.');
+            publiccache::bump($other);
+            $this->assertSame(0, $this->reads($ask), "The {$half} half is still kept.");
+            publiccache::bump($half);
+            $this->assertGreaterThan(0, $this->reads($ask), "Control: the {$half} half's own change renews it.");
+        }
     }
 
     /**
-     * An answer written late under the token it was computed with, after a bump, is never read.
+     * A new token, by age or by a change, writes over the entry of the old one: no entry is left behind.
      *
-     * The control is the same write under the current token, which is read.
+     * The control is another window, which is an entry of its own.
+     *
+     * @return void
+     */
+    public function test_a_new_token_leaves_no_entry_of_the_old_one(): void {
+        $this->seed();
+        $this->become(null);
+        $clock = $this->mock_clock_with_frozen();
+        $month = self::month_start()->format('Y-m');
+        $window = window::from_iso(...page::grid($month, 1));
+        $day = window::from_iso("{$month}-10", "{$month}-10");
+        $cache = \cache::make('theme_dimensions', 'publiccalendar');
+        foreach (publiccache::HALVES as $half) {
+            $causes = [
+                'age' => static fn() => $clock->bump(publiccache::ROTATION[$half]),
+                'a change' => static fn() => publiccache::bump($half),
+            ];
+            foreach ($causes as $cause => $renew) {
+                $cache->purge();
+                publiccache::half($half, $window);
+                $old = publiccache::token($half);
+                $keys = self::kept_keys();
+                $this->assertCount(1, $keys, "The {$half} half is one entry.");
+                $this->assertSame($old, $cache->get(publiccache::key($half, $window))['token']);
+
+                $renew();
+                publiccache::half($half, $window);
+                $new = publiccache::token($half);
+                $this->assertNotSame($old, $new, "The {$half} token was renewed by {$cause}.");
+                $this->assertSame($keys, self::kept_keys(), "Renewed by {$cause}, the {$half} half is the same one entry.");
+                $this->assertSame($new, $cache->get(publiccache::key($half, $window))['token'], 'And it holds the new token.');
+
+                publiccache::half($half, $day);
+                $this->assertCount(2, self::kept_keys(), 'Control: another window is another entry.');
+            }
+        }
+    }
+
+    /**
+     * Every key the shared cache's store holds for the halves, whatever its shape.
+     *
+     * The loader publishes no list of its keys, so the store is asked.
+     *
+     * @return string[]
+     */
+    private static function kept_keys(): array {
+        $cache = \cache::make('theme_dimensions', 'publiccalendar');
+        $keys = (new \ReflectionMethod($cache, 'get_store'))->invoke($cache)->find_all();
+        sort($keys);
+        return $keys;
+    }
+
+    /**
+     * An answer written late with the token it was computed under, after a bump, is never read, and is written over.
+     *
+     * The control is the same write with the current token, which is read.
      *
      * @return void
      */
@@ -273,10 +331,49 @@ final class publiccache_test extends \advanced_testcase {
         publiccache::bump(publiccache::EVENTS);
         $cache = \cache::make('theme_dimensions', 'publiccalendar');
         $stale = ['stale' => true] + publicrange::events($window);
-        $cache->set(publiccache::key(publiccache::EVENTS, $old, $window), $stale);
+        $key = publiccache::key(publiccache::EVENTS, $window);
+        $current = publiccache::token(publiccache::EVENTS);
+        $cache->set($key, ['token' => $old, 'answer' => $stale]);
         $this->assertArrayNotHasKey('stale', publiccache::half(publiccache::EVENTS, $window), 'The late answer is not read.');
-        $cache->set(publiccache::key(publiccache::EVENTS, publiccache::token(publiccache::EVENTS), $window), $stale);
-        $this->assertArrayHasKey('stale', publiccache::half(publiccache::EVENTS, $window), 'Control: under the current token.');
+        $this->assertSame($current, $cache->get($key)['token'], 'It is written over.');
+        $cache->set($key, ['token' => $current, 'answer' => $stale]);
+        $this->assertArrayHasKey('stale', publiccache::half(publiccache::EVENTS, $window), 'Control: with the current token.');
+    }
+
+    /**
+     * A half computed while a bump runs is stored with the token read before its sources, so the next reader refuses it.
+     *
+     * The clock stages the bump: half() reads it once for the window's distance and once inside token(), where the old
+     * token is already in hand. The control is the read after it, which computes again and is kept.
+     *
+     * @return void
+     */
+    public function test_a_half_computed_across_a_bump_is_stored_with_the_old_token(): void {
+        $this->seed();
+        $this->become(null);
+        $window = window::from_iso(...page::grid(self::month_start()->format('Y-m'), 1));
+        $old = publiccache::token(publiccache::EVENTS);
+        $now = time();
+        $calls = 0;
+        $clock = $this->createStub(\core\clock::class);
+        $clock->method('time')->willReturnCallback(static function () use (&$calls, $now): int {
+            $calls++;
+            if ($calls === 2) {
+                publiccache::bump(publiccache::EVENTS);
+            }
+            return $now;
+        });
+        \core\di::set(\core\clock::class, $clock);
+
+        publiccache::half(publiccache::EVENTS, $window);
+        $current = publiccache::token(publiccache::EVENTS);
+        $this->assertNotSame($old, $current, 'The bump ran meanwhile.');
+        $key = publiccache::key(publiccache::EVENTS, $window);
+        $this->assertSame($old, \cache::make('theme_dimensions', 'publiccalendar')->get($key)['token']);
+
+        $ask = static fn(): array => publiccache::half(publiccache::EVENTS, $window);
+        $this->assertGreaterThan(0, $this->reads($ask), 'The next reader refuses it and computes.');
+        $this->assertSame(0, $this->reads($ask), 'Control: that answer is kept.');
     }
 
     /**
@@ -366,11 +463,11 @@ final class publiccache_test extends \advanced_testcase {
                 "The {$half} half of a window in 1950 is computed again: no entry was kept."
             );
             $cache = \cache::make('theme_dimensions', 'publiccalendar');
-            $this->assertFalse($cache->get(publiccache::key($half, publiccache::token($half), $far)));
+            $this->assertFalse($cache->get(publiccache::key($half, $far)));
 
             publiccache::half($half, $near);
             $this->assertIsArray(
-                $cache->get(publiccache::key($half, publiccache::token($half), $near)),
+                $cache->get(publiccache::key($half, $near)),
                 "Control: the current month's {$half} half is kept."
             );
         }

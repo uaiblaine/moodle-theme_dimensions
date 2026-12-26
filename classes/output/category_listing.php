@@ -563,8 +563,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
      * criterion it reads - and every number here comes from the accordion already in hand: nothing
      * costs a statement. The root has no course of its own (a course never sits directly in the
      * pseudo-category, and under a search its total is the whole site's matches rather than a
-     * partition; at rest it is 0, not counted), so there
-     * "nothing anywhere" means no area holds a match, and no area is opened by itself.
+     * partition; at rest it is 0, not counted), so there "nothing anywhere" means no area holds a
+     * match, the root with no area to name included, and no area is opened by itself.
      *
      * - The "nothing in N areas" sentence, in two counts: every zero area (`nomatchlabelall`) and
      *   one fewer (`nomatchlabelless`), the one to print while the open poster is one of them and
@@ -593,7 +593,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
         // The root's total is the whole site's matches (0 at rest, not counted): no course sits directly here.
         $direct = $isroot ? 0 : $result->total;
         $entries = array_values($result->accordion);
-        $filtered = $criteria->has_filters() && $entries !== [];
+        // The root under a term with no area to name found nothing in any: that is an answer, not a page at rest.
+        $filtered = $criteria->has_filters() && ($entries !== [] || $isroot);
         $more = array_slice($entries, population::DIRECTORY_SLICE);
         $moreresults = 0;
         $zero = [];
@@ -907,6 +908,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
             'filtered' => $filtered,
             'elsewhere' => $results['elsewhere'],
             'hasposters' => $entries !== [],
+            // No grid, no panel's place and no box of a search: a root with no poster keeps them while it can be searched.
+            'nogrid' => $entries === [] && !($isroot && $this->searches_root()),
             // Nothing to show until a search made in place finds an area; the root says so in its own box instead.
             'isbare' => !$isroot && $entries === [],
             'posters' => $slice['directory'],
@@ -1068,9 +1071,8 @@ class category_listing implements \core\output\named_templatable, \core\output\r
         return (object) [
             'categoryid' => 0,
             'isdirectory' => true,
-            /* The search line: the one control of the root, since the search is the one criterion
-               it reads. Drawn whenever there is a poster to search across. */
-            'search' => $this->result->directory
+            // The search line: the one control of the root, since the search is the one criterion it reads.
+            'search' => $this->searches_root()
                 ? category_toolbar::search_line($this->criteria, $this->result->anonymous)
                 : null,
             'areas' => $this->areas($this->result->directory, true, $output),
@@ -1090,6 +1092,20 @@ class category_listing implements \core\output\named_templatable, \core\output\r
                 'canpersist' => false,
             ], JSON_INVALID_UTF8_SUBSTITUTE),
         ];
+    }
+
+    /**
+     * Whether the root draws its search line, and with it the places a search made there answers in.
+     *
+     * With a poster, there is something to search across. Without one, the relevant areas' rule
+     * may have left out every area, whose courses a search still finds; and a term already in the
+     * address needs its box, to be read and changed. A root with none of the three has no area at
+     * all to search.
+     *
+     * @return bool
+     */
+    private function searches_root(): bool {
+        return $this->result->directory !== [] || $this->result->pruned || $this->criteria->rawsearch !== '';
     }
 
     /**

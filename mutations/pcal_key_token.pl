@@ -1,2 +1,2 @@
-# Keep a half under a key without its token: a late answer of an old token is read.
-s/^            \$token,\n//m;
+# Serve a kept half whatever token it was computed under: a late answer of an old token is read.
+s/ && \(\$kept\['token'\] \?\? null\) === \$token\)/)/;

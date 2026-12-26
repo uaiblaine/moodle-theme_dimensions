@@ -26,6 +26,8 @@
 namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_boost_union\smartmenu\smartmenu;
+use theme_boost_union\smartmenu\smartmenu_item;
 use theme_dimensions\hook\display_row;
 
 /**
@@ -415,6 +417,97 @@ final class profilelayer_test extends \advanced_testcase {
         $this->assertSame(['Catalogue', 'Old issues'], array_column($library['options'], 'label'));
         // Core's language submenu is not a smart menu: the language comes from its own builder.
         $this->assertArrayNotHasKey(profilelayer::VIEW_LANGUAGE, $views, 'English alone offers no language sub-view.');
+    }
+
+    /**
+     * The user menu of a course's page, as core and Boost Union export it, with real smart menus in it whose addresses take
+     * the course's names: a menu shown as a sub-menu and one whose items stand in the list itself.
+     *
+     * @param \stdClass $course The course.
+     * @return array The user menu.
+     */
+    private function smart_usermenu(\stdClass $course): array {
+        global $PAGE, $OUTPUT;
+        $union = self::getDataGenerator()->get_plugin_generator('theme_boost_union');
+        foreach ([smartmenu::MODE_SUBMENU, smartmenu::MODE_INLINE] as $mode) {
+            $menu = $union->create_smartmenu([
+                'title' => 'Smart',
+                'location' => [smartmenu::LOCATION_USER],
+                'mode' => $mode,
+            ]);
+            foreach (
+                [
+                    'Scheme' => '{courseshortname}',
+                    'Query' => '/wiki/view.php?name={courseshortname}&id=2',
+                    'Fixed' => 'https://example.com/a?b=1&c=2',
+                ] as $title => $url
+            ) {
+                $union->create_smartmenu_item([
+                    'menu' => $menu->id,
+                    'title' => $title . $mode,
+                    'type' => smartmenu_item::TYPESTATICWITHPLACEHOLDERS,
+                    'url' => $url,
+                ]);
+            }
+        }
+        $PAGE = new \moodle_page();
+        $PAGE->set_course($course);
+        $PAGE->set_url('/course/view.php', ['id' => $course->id]);
+        $PAGE->set_pagelayout('standard');
+        $PAGE->force_theme('dimensions');
+        $PAGE->initialise_theme_and_output();
+        $OUTPUT = $PAGE->get_renderer('core', null, RENDERER_TARGET_GENERAL);
+
+        return (new \theme_boost_union\output\navigation\primary($PAGE))->export_for_template($OUTPUT)['user'];
+    }
+
+    /**
+     * A smart menu item whose address a course's name turned into a script gives no row, in the list and in a sub-view;
+     * its neighbours stay, and so does an address of any scheme the site wrote in its custom user menu.
+     *
+     * Changes that must make it fail: the address of a smart menu item not judged; that of any other item judged too.
+     *
+     * @return void
+     */
+    public function test_a_course_name_never_becomes_the_scheme_of_a_row(): void {
+        global $CFG;
+        $this->resetAfterTest();
+        $user = $this->person();
+        $course = self::getDataGenerator()->create_course(['shortname' => 'javascript:%0Aalert(1)']);
+        self::getDataGenerator()->enrol_user($user->id, $course->id, 'student');
+        $CFG->customusermenuitems = 'App|moodlemobile://open';
+        $this->assertFalse(addressscheme::linkable('moodlemobile://open'), 'Precondition: a scheme the rule refuses.');
+
+        $usermenu = $this->smart_usermenu($course);
+        $listed = $usermenu['items'];
+        foreach ($usermenu['submenus'] as $submenu) {
+            $listed = array_merge($listed, (array) ($submenu->items ?? []));
+        }
+        $scripts = array_filter($listed, static function ($item): bool {
+            $url = ((object) $item)->url ?? null;
+            // The slashes \core\url adds open a comment, which the encoded line break ends: the script still runs.
+            return $url instanceof \moodle_url && $url->out(false) === 'javascript://%0Aalert(1)';
+        });
+        $this->assertCount(2, $scripts, 'Precondition: Boost Union builds the script\'s address, in both modes.');
+
+        $context = $this->context($usermenu);
+
+        $rows = array_column(array_merge(...array_column($context['groups'], 'rows')), 'url', 'label');
+        $this->assertSame('moodlemobile://open', $rows['App'] ?? null, 'Control: the site\'s own address is not judged.');
+        $views = array_values(array_filter(
+            $context['subviews'],
+            static fn(array $view): bool => str_starts_with($view['key'], profilelayer::VIEW_MENU_PREFIX)
+        ));
+        $this->assertCount(1, $views, 'Precondition: the sub-menu is a sub-view.');
+        $places = [
+            smartmenu::MODE_INLINE => $rows,
+            smartmenu::MODE_SUBMENU => array_column($views[0]['options'], 'url', 'label'),
+        ];
+        foreach ($places as $mode => $links) {
+            $this->assertArrayNotHasKey('Scheme' . $mode, $links, 'A name is no scheme.');
+            $this->assertStringStartsWith($CFG->wwwroot . '/wiki/view.php?name=javascript', $links['Query' . $mode] ?? '');
+            $this->assertSame('https://example.com/a?b=1&c=2', $links['Fixed' . $mode] ?? null, 'Control: a fixed address.');
+        }
     }
 
     /**

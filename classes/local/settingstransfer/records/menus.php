@@ -62,7 +62,22 @@ use theme_dimensions\local\settingstransfer\package;
  */
 final class menus extends table {
     /** @var array The schemes an item's address may name; an address without one is relative to the site. */
-    private const SCHEMES = ['http', 'https', 'mailto', 'tel'];
+    private const SCHEMES = addressscheme::LINKS;
+
+    /**
+     * @var array The placeholders of Boost Union's items that stand for an id, a word or an address the site builds. The
+     *      others stand for text a person typed: the names of the course and of the person, and the username.
+     */
+    private const SITE_VALUES = [
+        '{courseid}',
+        '{courseurl}',
+        '{editingtoggle}',
+        '{userid}',
+        '{pagecontextid}',
+        '{pagepath}',
+        '{pageurl}',
+        '{sesskey}',
+    ];
 
     /** @var array The id lists of a rule that fails closed, by field. */
     private const RULES = ['roles' => 'role', 'cohorts' => 'cohort'];
@@ -202,6 +217,21 @@ final class menus extends table {
     }
 
     /**
+     * Whether an address carries, before its first ? or #, a placeholder that stands for text a person typed: any brace
+     * the placeholders of {@see self::SITE_VALUES} do not account for, so one Boost Union adds is refused until it is listed.
+     *
+     * Boost Union substitutes after every check here has read the address, and encodes nothing: there a course's name could
+     * hold a quote that leaves the href, or a scheme. In the query and the fragment \core\url encodes it.
+     *
+     * @param string $address The address.
+     * @return bool
+     */
+    private static function names_free_text(string $address): bool {
+        $path = substr($address, 0, strcspn($address, '?#'));
+        return strpbrk(str_replace(self::SITE_VALUES, '', $path), '{}') !== false;
+    }
+
+    /**
      * A CSS class list as Boost Union prints it into a class attribute: letters, digits, '-', '_' and spaces.
      *
      * Boost Union's form takes any PARAM_TEXT; the import takes a class list and nothing else, so a file cannot carry
@@ -240,17 +270,22 @@ final class menus extends table {
     /**
      * The vocabularies of the item form, read from Boost Union's own option lists.
      *
+     * On a restore the free-text rule alone stands down: a restore puts back what the site was running, and the drawer and
+     * the profile layer judge the address again when they print it. Every other rule holds.
+     *
+     * @param bool $restoring Whether the record is a snapshot of this site being put back.
      * @return array field => values offered, or a closure.
      */
-    private static function item_vocabulary(): array {
+    private static function item_vocabulary(bool $restoring): array {
         $notbefore = static fn($value): bool => is_int($value) && $value >= 0;
-        // An address is an allowlist: a relative one (placeholders included) or one of the schemes below
+        // An address is an allowlist: a relative one (placeholders included) or one of the schemes above
         // ({@see addressscheme::allowed()}). \core\url() in Boost Union's navigation code throws on an address it cannot
         // read, which would break every page that draws the navigation, so the address is given to it here first. It prints
         // the path as given, which the more menu's template puts in an href with a triple stash between double quotes
         // ({@see attribute_safe()}). A blank at either end is refused too, since a browser strips it before it reads the
-        // scheme; a blank inside stays in the attribute and names none.
-        $address = static function ($value): bool {
+        // scheme; a blank inside stays in the attribute and names none. A placeholder for free text is refused before the
+        // first ? or #, whatever the item's type ({@see self::names_free_text()}), except on a restore.
+        $address = static function ($value) use ($restoring): bool {
             if (!is_string($value)) {
                 return false;
             }
@@ -260,7 +295,7 @@ final class menus extends table {
             if (trim($value, ' ') !== $value || !self::attribute_safe($value)) {
                 return false;
             }
-            if (!addressscheme::allowed($value, self::SCHEMES)) {
+            if (!addressscheme::allowed($value, self::SCHEMES) || (!$restoring && self::names_free_text($value))) {
                 return false;
             }
             try {
@@ -344,7 +379,7 @@ final class menus extends table {
             return $cleaned;
         }
         $items = [];
-        $vocabulary = self::item_vocabulary();
+        $vocabulary = self::item_vocabulary($this->restoring);
         foreach ($raw['items'] as $item) {
             $result = is_array($item)
                 ? $this->clean_fields($item, self::item_fields(), $vocabulary)

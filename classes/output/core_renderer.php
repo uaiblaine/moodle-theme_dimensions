@@ -205,6 +205,12 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
             $context['dimensionsdrawer'] = drawernav::context((array) $context['mobileprimarynav'], $this->page);
         }
 
+        /* Boost Union's own list, which every other session keeps, prints an address as it stands: a smart menu item's
+           is handed to it judged and escaped. */
+        if (is_array($context) && isset($context['mobileprimarynav']) && !isset($context['dimensionsdrawer'])) {
+            $context['mobileprimarynav'] = drawernav::listed((array) $context['mobileprimarynav']);
+        }
+
         /* The category's navigation is the theme's row of nav pills wherever core would draw its own (D97): the hero
            draws it on the showcase, and a destination page gets it after its header ({@see self::full_header()}).
            Boost Union's band is switched off, keyed on the key its layout writes for it, while a hero is armed (it

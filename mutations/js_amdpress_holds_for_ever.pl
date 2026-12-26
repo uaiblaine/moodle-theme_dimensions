@@ -1,2 +1,2 @@
-# Hold a paint of the AMD pages for as long as the pointer is down.
-s/window\.setTimeout\(resolve, HOLD_MAX\)/0/;
+# Keep a press of the AMD pages whose release is never heard for ever.
+s/window\.setTimeout\(lose, HOLD_MAX\)/0/;

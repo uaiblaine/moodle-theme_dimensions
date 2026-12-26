@@ -276,4 +276,29 @@ final class range_test extends \advanced_testcase {
         $this->assertContains($eventcourse, $kept(clean_param('Rio <b>Norte</b>', PARAM_TEXT)));
         $this->assertNotContains($eventcourse, $kept('Rio Sul'));
     }
+
+    /**
+     * A scope built for another viewer is answered nothing, in the shape of every answer.
+     *
+     * The control is the same scope asked by the viewer it was built for, whose own event is in the answer.
+     *
+     * Changes that must make it fail: the scope's viewer not compared with the current user.
+     *
+     * @return void
+     */
+    public function test_a_scope_of_another_viewer_is_answered_nothing(): void {
+        $this->seed();
+        $this->as_viewer($this->student);
+        $scope = scope::for_viewer();
+        $own = range::answer(self::month_window(), $scope, keys::ALL, new filters());
+        $this->assertContains($this->ids['user'], self::item_ids($own['events']), 'The control: a personal event.');
+
+        $this->as_viewer(self::getDataGenerator()->create_user());
+        $answer = range::answer(self::month_window(), $scope, keys::ALL, new filters());
+        $this->assertSame([[], [], [], []], [$answer['events'], $answer['courses'], $answer['categories'], $answer['editing']]);
+        $this->assertSame(array_keys($own), array_keys($answer));
+        $this->assertSame(array_column($own['days'], 'date'), array_column($answer['days'], 'date'));
+        $this->assertSame(0, array_sum(array_map(static fn(array $day): int => array_sum($day['counts']), $answer['days'])));
+        $this->assertSame(array_keys($own['added']), array_keys($answer['added']));
+    }
 }

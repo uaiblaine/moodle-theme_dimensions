@@ -22,15 +22,15 @@
     sub-panel's anchor, which amd/src/drawer.js turns into a sliding panel; without the module the link
     still reaches the panel, drawn below the root. A row without children is the node's own link.
 
-    The text and the address are printed raw, as Boost Union's and core's drawers print them: core's node
-    text, the custom menu's escaped label, or Boost Union's smart menu markup, and addresses already in
-    their escaped spelling. Every other value is printed escaped.
+    The text is printed raw, as Boost Union's and core's drawers print it: core's node text, the custom
+    menu's escaped label, or Boost Union's smart menu markup. Every other value is printed escaped, the
+    address included: a smart menu item's may hold a course's name.
 
     Context variables required for this template (described without braces, because a Mustache comment
     closes at the first pair of closing braces it meets):
 
     * text - The node's label, HTML
-    * url - The node's address, escaped spelling
+    * url - The node's address, plain
     * icon - The Font Awesome classes of the leading glyph, empty for none
     * iscurrent - Whether the row is the page being shown
     * haschildren - Whether the row opens a sub-panel
@@ -63,7 +63,7 @@
 </a>
 {{/haschildren}}
 {{^haschildren}}
-<a class="dimensions-drawer-item{{#iscurrent}} is-current{{/iscurrent}}" href="{{{url}}}"{{#iscurrent}} aria-current="page"{{/iscurrent}}{{#tooltip}} title="{{.}}"{{/tooltip}}{{#attributes}} {{name}}="{{value}}"{{/attributes}}>
+<a class="dimensions-drawer-item{{#iscurrent}} is-current{{/iscurrent}}" href="{{url}}"{{#iscurrent}} aria-current="page"{{/iscurrent}}{{#tooltip}} title="{{.}}"{{/tooltip}}{{#attributes}} {{name}}="{{value}}"{{/attributes}}>
     {{#icon}}<i class="icon {{icon}} fa-fw dimensions-drawer-icon" aria-hidden="true"></i>{{/icon}}
     <span class="dimensions-drawer-text">{{{text}}}</span>
 </a>

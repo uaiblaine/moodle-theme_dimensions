@@ -53,11 +53,12 @@ $definitions = [
     // The category of a course, for the cover of a card without an image; db/events.php deletes an entry.
     // What the showcase's areas have on offer (local\category\offers::index()): per category, whether an enrolment
     // method or guest access is on offer, which cohorts a restricted method admits, which courses an
-    // enrol_coursecompleted method names and which unlisted courses have an offer, plus the revision token it is kept
-    // under. Configuration only, the same for everybody, no person in it; a cohort's members and what
+    // enrol_coursecompleted method names and which unlisted courses have an offer, with the revision token it was built
+    // under, and the current token. Configuration only, the same for everybody, no person in it; a cohort's members and what
     // local_unlistedcourses names to a viewer are read per request. Shared by every node: the observers of
-    // db/events.php mint a new token, which every node then reads, and the index under the old one is purged; the
-    // ttl, twice the token's life, takes the one a build stored after its token was replaced.
+    // db/events.php mint a new token, which every node then reads, and an index built under another token is refused
+    // and written over, so the cache holds two entries however many tokens are minted and nothing has to purge them.
+    // The ttl is twice the token's life, so what it refuses or removes was no longer served.
     'categoryoffers' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,
@@ -146,10 +147,10 @@ $definitions = [
         'simpledata' => false,
     ],
     // The public calendar's two halves (local\calendar\publiccache::half()): what a visitor is shown, the same for
-    // everybody, keyed by the half, its token, the language and the window. A bump of a token makes the entries under
-    // the old one unreachable; the events' next bump purges them. The time to live is the longest a token stands: a store
-    // that expires keys by itself (Redis) frees them then, and one that only refuses an old entry when it is asked for
-    // again (the file store) keeps them until a purge.
+    // everybody, keyed by the half, the language and the window, each entry carrying the token it was computed under. An
+    // entry under another token than the current one is refused and written over, so the number of entries does not grow
+    // with the tokens and nothing has to purge them. The time to live is the longest a token stands, so what it removes
+    // was refused already: on Redis core's hourly task (cachestore_redis) removes it, and the file store only refuses it.
     'publiccalendar' => [
         'mode' => \core_cache\store::MODE_APPLICATION,
         'simplekeys' => true,

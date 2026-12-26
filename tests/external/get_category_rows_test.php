@@ -171,6 +171,11 @@ final class get_category_rows_test extends \advanced_testcase {
             $this->refusal(['categoryid' => $id, 'page' => -1])->errorcode,
             'A negative page.'
         );
+        // The public service's cap, in bytes: the second term holds half as many characters.
+        $cap = get_public_category_rows::MAX_QUERY_BYTES;
+        foreach ([str_repeat('a', $cap + 1), str_repeat('é', intdiv($cap, 2) + 1)] as $term) {
+            $this->assertSame('invalidparameter', $this->refusal(['categoryid' => $id, 'query' => $term])->errorcode);
+        }
         $this->assertSame(
             'invalidparameter',
             $this->refusal(['categoryid' => $id, 'chip' => 'nosuchchip'])->errorcode,
@@ -228,6 +233,8 @@ final class get_category_rows_test extends \advanced_testcase {
         $this->data(['categoryid' => $id, 'datefrom' => '2026-09-17', 'dateto' => '2026-09-17']);
         $this->newpage();
         $this->data(['categoryid' => $id, 'fav' => true]);
+        $this->newpage();
+        $this->data(['categoryid' => $id, 'query' => str_repeat('a', $cap)]);
     }
 
     /**

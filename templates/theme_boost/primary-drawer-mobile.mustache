@@ -76,7 +76,9 @@
     * The drawer of a logged-in account (theme_dimensions/drawer_nav) in place of Boost Union's list,
       drawn from the layout context key dimensionsdrawer, which the core renderer writes only while
       theme_dimensions\local\drawernav applies. Boost Union's list below is untouched and is what
-      every other session gets, the visitor's card included.
+      every other session gets, the visitor's card included. It prints each address as it stands, so the
+      core renderer hands it the nodes of theme_dimensions\local\drawernav::listed(), a smart menu item's
+      address escaped and judged.
 
     Re-diff it against Boost Union's template on every Boost Union update and carry their changes over
     (scripts/upstream-merge.sh merges them against the snapshot): the list inside the inverted section is

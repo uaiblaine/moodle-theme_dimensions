@@ -463,13 +463,14 @@ final class builder_test extends \advanced_testcase {
     }
 
     /**
-     * A reset landing while the restore writes the files undoes them, and leaves the MUC entry it did not write.
+     * A reset landing while the restore writes removes this machine's file, and leaves the shared entry and fallback.
      *
-     * The control is the same restore with steady revisions, which keeps the files.
+     * The fallback the restore wrote is a whole sheet of the revisions before, which is what it is for. The control is
+     * the same restore with steady revisions, which keeps the file.
      *
      * @return void
      */
-    public function test_a_reset_landing_during_a_restore_removes_the_files_and_keeps_the_entry(): void {
+    public function test_a_reset_landing_during_a_restore_removes_this_machines_file_alone(): void {
         $id = $this->flavour();
         $entry = builder::stamp(self::REV, self::SUBREV) . self::SHEET;
         $this->seed_entry($id, $entry);
@@ -482,12 +483,87 @@ final class builder_test extends \advanced_testcase {
         $this->assertSame(builder::STALE, $this->builder(null, null, $moving)->restore($id));
         $this->assertSame(2, $reads);
         $this->assertFileDoesNotExist(builder::sheet_path(self::REV, self::SUBREV, $id, 'ltr'));
-        $this->assertFileDoesNotExist(make_temp_directory('theme/dimensions') . "/all_{$id}.css");
+        $this->assertSame($entry, file_get_contents(make_temp_directory('theme/dimensions') . "/all_{$id}.css"));
         $this->assertSame($entry, \cache::make('core', 'postprocessedcss')->get("dimensions_{$id}_ltr"));
 
         $still = fn(): array => [self::REV, self::SUBREV];
         $this->assertSame(builder::RESTORED, $this->builder(null, null, $still)->restore($id));
         $this->assert_stored($id, 'ltr');
+    }
+
+    /**
+     * A restore a reset overtook never deletes a fallback sheet that was there before it: another process compiled it.
+     *
+     * The control is a compile a reset overtook, which wrote the fallback itself and removes it.
+     *
+     * @return void
+     */
+    public function test_a_stale_restore_leaves_the_fallback_it_did_not_write(): void {
+        $id = $this->flavour();
+        $this->seed_entry($id, builder::stamp(self::REV, self::SUBREV) . self::SHEET);
+        $fallback = make_temp_directory('theme/dimensions') . "/all_{$id}.css";
+        file_put_contents($fallback, 'kept');
+        $moving = function (int $steady): \Closure {
+            $reads = 0;
+            return function () use (&$reads, $steady): array {
+                $reads++;
+                return [$reads <= $steady ? self::REV : self::REV + 1, self::SUBREV];
+            };
+        };
+
+        $this->assertSame(builder::STALE, $this->builder(null, null, $moving(1))->restore($id));
+        $this->assertFileDoesNotExist(builder::sheet_path(self::REV, self::SUBREV, $id, 'ltr'));
+        $this->assertSame('kept', file_get_contents($fallback));
+
+        \cache::make('core', 'postprocessedcss')->purge();
+        $this->assertSame(builder::STALE, $this->builder(null, null, $moving(2))->build($id));
+        $this->assertFileDoesNotExist($fallback, 'Control: a compile removes the fallback it wrote.');
+    }
+
+    /**
+     * A file the reset or another machine removed first is no warning: there is nothing left to undo.
+     *
+     * The control is the file of the second restore, still there, which is removed.
+     *
+     * @return void
+     */
+    public function test_an_undo_finding_the_file_gone_raises_no_warning(): void {
+        $id = $this->flavour();
+        $this->seed_entry($id, builder::stamp(self::REV, self::SUBREV) . self::SHEET);
+        $sheet = builder::sheet_path(self::REV, self::SUBREV, $id, 'ltr');
+        $warnings = [];
+        // PHPUnit takes warnings out of the level for its own handler, so the level a request runs at is set here.
+        $level = error_reporting(E_ALL);
+        set_error_handler(static function (int $number, string $message) use (&$warnings): bool {
+            // A silenced warning still reaches a handler, with its level taken out of error_reporting().
+            if (error_reporting() & $number) {
+                $warnings[] = $message;
+            }
+            return true;
+        });
+        try {
+            foreach ([true, false] as $gone) {
+                $reads = 0;
+                $there = null;
+                $moving = function () use (&$reads, &$there, $gone, $sheet): array {
+                    $reads++;
+                    if ($reads > 1) {
+                        $there = file_exists($sheet);
+                        if ($gone) {
+                            unlink($sheet);
+                        }
+                    }
+                    return [$reads <= 1 ? self::REV : self::REV + 1, self::SUBREV];
+                };
+                $this->assertSame(builder::STALE, $this->builder(null, null, $moving)->restore($id));
+                $this->assertTrue($there, 'The restore wrote the file before the revisions were read again.');
+                $this->assertFileDoesNotExist($sheet);
+            }
+        } finally {
+            restore_error_handler();
+            error_reporting($level);
+        }
+        $this->assertSame([], $warnings);
     }
 
     /**

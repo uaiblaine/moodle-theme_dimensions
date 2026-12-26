@@ -519,14 +519,20 @@ final class ownreport_test extends \advanced_testcase {
     /**
      * A user without an enrolment keeps core's page, even holding the learner's role in the course.
      *
+     * The role is given the right to view the course without taking part, so the user enters as core lets them and
+     * only core's list of learners, which reads enrolments, leaves them out.
+     *
      * @return void
      */
     public function test_a_user_who_is_not_enrolled_keeps_cores_page(): void {
         $context = course_context::instance($this->course->id);
         $outsider = $this->getDataGenerator()->create_user();
         role_assign($this->role('student'), $outsider->id, $context->id);
+        assign_capability('moodle/course:view', CAP_ALLOW, $this->role('student'), $context->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
 
         $this->setUser($outsider);
+        $this->assertTrue(is_viewing($context), 'Core lets them into the course.');
         $this->assertTrue(has_capability(classreport::GRADABLE, $context), 'The capability alone would admit them.');
         $this->assertNull($this->decide());
 
@@ -666,5 +672,200 @@ final class ownreport_test extends \advanced_testcase {
         $reads = $DB->perf_get_reads();
         $this->assertNull(ownreport::for_request());
         $this->assertSame($reads, $DB->perf_get_reads(), 'A visitor reads no table.');
+    }
+
+    /**
+     * Suspend, or give back, the viewer's enrolment in the course.
+     *
+     * @param int $status ENROL_USER_SUSPENDED or ENROL_USER_ACTIVE.
+     * @param int $timeend When the enrolment ends, 0 for never.
+     * @return void
+     */
+    private function set_viewer_enrolment(int $status, int $timeend = 0): void {
+        global $DB;
+
+        $instance = $DB->get_record('enrol', ['courseid' => $this->course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($instance, $this->viewer->id, $status, 0, $timeend);
+    }
+
+    /**
+     * A course hidden from the viewer keeps core's page, which answers every hidden course alike.
+     *
+     * @return void
+     */
+    public function test_a_course_hidden_from_the_viewer_keeps_cores_page(): void {
+        global $DB;
+
+        $context = course_context::instance($this->course->id);
+        $this->assertNotNull($this->decide());
+
+        $DB->set_field('course', 'visible', 0, ['id' => $this->course->id]);
+        $this->assertFalse(has_capability('moodle/course:viewhiddencourses', $context));
+        $this->assertTrue(is_enrolled($context, $this->viewer->id, classreport::GRADABLE, true), 'Still an active learner.');
+        $this->assertNull($this->decide());
+
+        assign_capability('moodle/course:viewhiddencourses', CAP_ALLOW, $this->role('student'), $context->id, true);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->assertNotNull($this->decide(), 'Control: the same hidden course, shown to the viewer by core.');
+    }
+
+    /**
+     * A learner whose enrolment is suspended or has ended keeps core's page, whatever the address names.
+     *
+     * Core's list of learners counts such an enrolment and the role outlives it, so the capabilities still answer
+     * yes: the redirect would tell them that the activity exists and is theirs to see, and that a learner they read is
+     * enrolled.
+     *
+     * @return void
+     */
+    public function test_a_learner_without_an_active_enrolment_keeps_cores_page(): void {
+        $context = course_context::instance($this->course->id);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $this->grant_viewer_over((int) $this->last->id);
+        $asked = [
+            'nobody named' => [],
+            'an activity' => ['moduleid' => (int) $page->cmid],
+            'a learner the viewer may not read' => ['named' => (int) $this->first->id],
+        ];
+        foreach ($asked as $case => $overrides) {
+            $this->assertNotNull($this->decide($overrides), "Control, active: {$case}.");
+        }
+
+        $this->set_viewer_enrolment(ENROL_USER_SUSPENDED);
+        $this->assertTrue(is_enrolled($context, $this->viewer->id, classreport::GRADABLE), 'Core still lists them.');
+        $this->assertTrue(has_any_capability(classreport::COURSEVIEW, $context), 'The role outlives the enrolment.');
+        $this->assertFalse(is_enrolled($context, $this->viewer->id, '', true));
+        foreach ($asked as $case => $overrides) {
+            $this->assertNull($this->decide($overrides), "Suspended: {$case}.");
+        }
+
+        $this->set_viewer_enrolment(ENROL_USER_ACTIVE, \core\di::get(\core\clock::class)->time() - DAYSECS);
+        foreach ($asked as $case => $overrides) {
+            $this->assertNull($this->decide($overrides), "Ended: {$case}.");
+        }
+
+        $this->set_viewer_enrolment(ENROL_USER_ACTIVE);
+        $this->assertNotNull($this->decide(), 'Control: the enrolment given back.');
+    }
+
+    /**
+     * A course being deleted keeps core's page, which answers with an error.
+     *
+     * @return void
+     */
+    public function test_a_course_being_deleted_keeps_cores_page(): void {
+        global $DB;
+
+        $this->assertNotNull($this->decide());
+        $DB->set_field('course', 'deletioninprogress', 1, ['id' => $this->course->id]);
+        $this->assertNull($this->decide());
+    }
+
+    /**
+     * Staff who switched to a learner's role keep core's page: core lists its learners from the role they left.
+     *
+     * @return void
+     */
+    public function test_a_switched_role_keeps_cores_page(): void {
+        $context = course_context::instance($this->course->id);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        // A learner's role of the teacher's own, so that only the switch stands between them and the redirect.
+        $this->getDataGenerator()->enrol_user($teacher->id, $this->course->id, 'student');
+        $this->setUser($teacher);
+        $this->assertTrue(has_capability(classreport::USERVIEW, $context));
+
+        role_switch($this->role('student'), $context);
+        $this->assertTrue(is_role_switched($this->course->id));
+        $this->assertFalse(has_capability(classreport::USERVIEW, $context), 'The switched role reads no learner.');
+        $this->assertTrue(is_enrolled($context, null, classreport::GRADABLE, true), 'And is rated, by the capability.');
+        $this->assertTrue(has_any_capability(classreport::COURSEVIEW, $context));
+        $this->assertNull($this->decide());
+    }
+
+    /**
+     * A session logged in as a learner inside one course is redirected nowhere: core's fact, which needs no guard.
+     *
+     * Core answers such a session no capability outside the course and none in a user's context, so its own report
+     * refuses the learner in the session's course and the course's competencies in any other. The test holds that fact:
+     * the day core lets such a session read, the redirect needs the confinement of require_login() mirrored.
+     *
+     * @return void
+     */
+    public function test_a_session_borrowed_inside_a_course_is_redirected_nowhere(): void {
+        $generator = $this->getDataGenerator();
+        $other = $generator->create_course();
+        $generator->create_and_enrol($other, 'student', ['lastname' => 'Alpha']);
+        $generator->enrol_user($this->viewer->id, $other->id, 'student');
+        $teacher = $generator->create_and_enrol($other, 'editingteacher');
+        $generator->enrol_user($teacher->id, $this->course->id, 'editingteacher');
+
+        $this->setUser($this->viewer);
+        $this->assertNotNull($this->decide(['courseid' => (int) $other->id]), 'Control: the learner in their own session.');
+
+        $this->setUser($teacher);
+        \core\session\manager::loginas($this->viewer->id, course_context::instance($other->id));
+        $this->assertTrue(\core\session\manager::is_loggedinas());
+        $this->assertFalse(\core_competency\user_competency::can_read_user_in_course((int) $this->viewer->id, (int) $other->id));
+        $this->assertNull($this->decide(['courseid' => (int) $other->id]), 'The course of the session.');
+        $this->assertFalse(has_any_capability(classreport::COURSEVIEW, course_context::instance($this->course->id)));
+        $this->assertNull($this->decide(), 'Another course, which the real user teaches too.');
+    }
+
+    /**
+     * A session logged in as a learner is redirected only where the real user has a way into the course.
+     *
+     * @return void
+     */
+    public function test_a_borrowed_session_needs_the_real_users_way_in(): void {
+        $real = $this->getDataGenerator()->create_user();
+        $this->setUser($real);
+        \core\session\manager::loginas($this->viewer->id, system_context::instance());
+        $this->assertTrue(\core\session\manager::is_loggedinas());
+        $this->assertNull($this->decide());
+
+        $this->getDataGenerator()->enrol_user($real->id, $this->course->id, 'editingteacher');
+        $this->assertNotNull($this->decide(), 'Control: the real user enrolled in the course.');
+    }
+
+    /**
+     * A session core's require_login() stops before the course is not redirected: each step answers with its own page.
+     *
+     * @return void
+     */
+    public function test_a_session_core_stops_before_the_course_keeps_cores_page(): void {
+        global $CFG, $SESSION, $USER;
+
+        $this->assertNotNull($this->decide());
+
+        set_user_preference('auth_forcepasswordchange', 1);
+        $this->assertNull($this->decide(), 'A password that must be changed.');
+        unset_user_preference('auth_forcepasswordchange');
+        $this->assertNotNull($this->decide());
+
+        // Core keeps "fully set up" in the session for an hour.
+        $lastname = $USER->lastname;
+        $USER->lastname = '';
+        unset($SESSION->fullysetupstrict);
+        $this->assertNull($this->decide(), 'A profile that is not fully set up.');
+        $USER->lastname = $lastname;
+        $this->assertNotNull($this->decide());
+
+        $CFG->sitepolicy = 'https://example.com/policy';
+        $this->assertEmpty($USER->policyagreed);
+        $this->assertNull($this->decide(), 'A site policy not agreed to.');
+        $USER->policyagreed = 1;
+        $this->assertNotNull($this->decide());
+
+        set_config('maintenance_enabled', 1);
+        $this->assertNull($this->decide(), 'Maintenance mode.');
+        assign_capability(
+            'moodle/site:maintenanceaccess',
+            CAP_ALLOW,
+            (int) $CFG->defaultuserroleid,
+            system_context::instance()->id,
+            true
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->assertNotNull($this->decide(), 'Control: maintenance mode, for somebody core lets through.');
     }
 }

@@ -942,6 +942,8 @@ describe('the days\' scroller', () => {
     });
 
     afterEach(() => {
+        // A press a failed test left in course is not the next one's.
+        fireEvent.pointerCancel(document.body);
         viewport = 1000;
         ['scrollLeft', 'scrollWidth', 'clientWidth', 'scrollTo'].forEach((name) => {
             delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name];
@@ -1325,6 +1327,66 @@ describe('the days\' scroller', () => {
             fireEvent.click(page.querySelector('[data-action="dim-cal-next"]') as HTMLElement);
         });
         expect(held.map((call) => call.args.month)).toEqual(['2026-12', '2026-12']);
+    });
+
+    /**
+     * Press the page once a scroll to the end has asked for December, end the request, then let the click come.
+     *
+     * @param {Function} end What ends the request with no month brought.
+     * @param {boolean} pressed Whether the page is pressed meanwhile.
+     * @returns {Promise} The columns drawn as the request ends, before the click is dealt with, and after it.
+     */
+    const columnsAround = async(end: (page: HTMLElement) => Promise<void>, pressed: boolean): Promise<string[]> => {
+        hold();
+        const page = await mount(offered(trails([trail()])));
+        const columns = (): string => String(page.querySelector<HTMLElement>('[data-region="dim-cal-trailgrid"]')
+            ?.style.getPropertyValue('--dim-cal-trail-days'));
+        await scrollTo(scrollerOf(page), 780);
+        // November's 30 days, and the skeleton of December, on its way.
+        expect(columns()).toBe('33');
+        if (pressed) {
+            fireEvent.pointerDown(document.body);
+        }
+        await end(page);
+        const seen = [columns()];
+        fireEvent.click(document.body);
+        seen.push(columns());
+        await act(async() => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        seen.push(columns());
+        document.body.replaceChildren();
+        return seen;
+    };
+
+    it('keeps the skeleton of a month that failed under a press until its click is through', async() => {
+        const fail = (): Promise<void> => act(async() => {
+            held[0].reject(new Error('offline'));
+        });
+        expect(await columnsAround(fail, true)).toEqual(['33', '33', '30']);
+        // The control: with no press it goes at once.
+        expect(await columnsAround(fail, false)).toEqual(['30', '30', '30']);
+    });
+
+    it('keeps the skeleton of a month dropped under a press until its click is through', async() => {
+        const drop = async(page: HTMLElement): Promise<void> => {
+            await act(async() => {
+                fireEvent.change(page.querySelector('[data-action="dim-cal-trail"]') as HTMLElement, {target: {value: '8'}});
+            });
+            await act(async() => {
+                held[0].resolve(trails([trail()], '2026-12-31', '2026-12-01'));
+            });
+        };
+        expect(await columnsAround(drop, true)).toEqual(['33', '33', '30']);
+        // The control: with no press it goes at once.
+        expect(await columnsAround(drop, false)).toEqual(['30', '30', '30']);
+    });
+
+    it('adds a month that comes under a press without waiting for it', async() => {
+        const come = (): Promise<void> => act(async() => {
+            held[0].resolve(trails([trail()], '2026-12-31', '2026-12-01'));
+        });
+        expect(await columnsAround(come, true)).toEqual(['61', '61', '61']);
     });
 
     it('aims a target on its way again when a month is prepended under it', async() => {

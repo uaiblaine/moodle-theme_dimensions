@@ -126,6 +126,40 @@ final class phonenav_source_test extends \basic_testcase {
     }
 
     /**
+     * An open notifications popover leaves the screen with its control, below md, and no other control's: core declares
+     * the popover's container visible, so the control's own hidden state does not reach it.
+     *
+     * @return void
+     */
+    public function test_an_open_popover_leaves_with_the_notifications_control(): void {
+        global $CFG;
+
+        $compiler = new \core_scss();
+        $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss']);
+        $css = $compiler->compileString(
+            '@import "functions"; @import "variables"; @import "mixins";'
+                . file_get_contents(dirname(__DIR__, 2) . '/scss/phonenav.scss')
+        )->getCss();
+        $this->assertSame(
+            1,
+            preg_match_all('~([^{}]*\.popover-region-container)\s*\{([^}]*)\}~', $css, $rules, PREG_SET_ORDER),
+            'One control has a popover of its own to hide.'
+        );
+        $selector = trim($rules[0][1]);
+        $this->assertStringStartsWith('.navbar.fixed-top.dimensions-phonenav-' . phonenav::NOTIFICATIONS . ' ', $selector);
+        $this->assertStringContainsString($this->scss_controls()[phonenav::NOTIFICATIONS] . ' ', $selector);
+        $this->assertMatchesRegularExpression('~\bdisplay:\s*none\b~', $rules[0][2]);
+
+        // The premise, in core's own sheet; and nothing there gives the container a display of its own to beat.
+        $core = (string) file_get_contents($CFG->dirroot . '/theme/boost/scss/moodle/popover-region.scss');
+        $this->assertMatchesRegularExpression('~\n\.popover-region-container \{\s*@include visible\(\);~', $core);
+        $this->assertDoesNotMatchRegularExpression('~\.popover-region-container \{[^{}]*\bdisplay:~', $core);
+        $media = strrpos(substr($css, 0, (int) strpos($css, $selector)), '@media');
+        $this->assertNotFalse($media);
+        $this->assertStringStartsWith('@media (max-width: 767.98px)', substr($css, $media), 'From md up the control is there.');
+    }
+
+    /**
      * Every top-level selector is the navbar's own class.
      *
      * @return void

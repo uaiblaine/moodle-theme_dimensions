@@ -34,8 +34,8 @@
  * read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters, the columns): the
  * rows say so, the control keeps the choice, and the next thing the reader does, the retry included, sends it again
  * first. What else was asked meanwhile is read whether it lands or not. While the filters chosen are not stored, the rows
- * are not those the chips name, and their download is held back. An error goes as the next attempt starts, so a second one
- * in a row is announced again.
+ * are not those the chips name, and their download is held back; it is held too while the columns on show are not the
+ * stored ones, which are the file's. An error goes as the next attempt starts, so a second one in a row is announced again.
  *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
@@ -163,9 +163,11 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     const [rowserror, setRowserror] = useState(false);
     // Whether the rows on screen, none included, answer for something other than what was asked last.
     const [unread, setUnread] = useState(false);
-    // Whether what the error says is that a choice was not saved, and whether the filters chosen are not stored (yet).
+    // Whether what the error says is that a choice was not saved, and whether a choice on show (the filters, the
+    // columns) is not stored (yet); the kinds of choice that are not, one answer of one kind leaving the other's.
     const [unsaved, setUnsaved] = useState(false);
     const [unstored, setUnstored] = useState(false);
+    const unstoredkinds = useRef<Record<string, boolean>>({});
     const [summary, setSummary] = useState<SummaryAnswer | null>(null);
     const [bandloading, setBandloading] = useState(true);
     const [banderror, setBanderror] = useState(false);
@@ -497,9 +499,9 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             setRowserror(false);
             setUnsaved(false);
         }
-        if (key === FILTERS) {
-            setUnstored(true);
-        }
+        // The download is the server's: it gives the stored filters and the stored columns, not the ones on show.
+        unstoredkinds.current[key] = true;
+        setUnstored(true);
         // A read in flight was asked before this choice: its answer is not drawn, and another is owed for it.
         owed.current = owed.current || rowshold.current !== null || bandhold.current !== null;
         rowsseq.current += 1;
@@ -507,8 +509,9 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         inTurn(write).then(() => {
             query.current = {...query.current, ...change};
             owed.current = true;
-            if (key === FILTERS && newest.current[key] === again) {
-                setUnstored(false);
+            if (newest.current[key] === again) {
+                delete unstoredkinds.current[key];
+                setUnstored(Object.keys(unstoredkinds.current).length > 0);
             }
             return;
         }).catch(() => {

@@ -291,17 +291,22 @@ final class blocks {
      * id, classified by {@see keys::classify_exported()}, those of a key that is off dropped and those of a category
      * the range withholds dropped ({@see core_events::admitted_categories()}); the grid's days outside the month
      * fetched by the range's own source; the course and open keys from {@see event_courses}, as range::answer()
-     * takes them; then counted by {@see range::days()}. Null when the context is not this month's days, one by one:
-     * the caller then asks the range.
+     * takes them; then counted by {@see range::days()}. Null when the context is not this month's days, one by one,
+     * or the scope is another viewer's: the caller then asks the range, which answers such a scope nothing.
      *
      * @param mixed $corecontext The context block_calendar_month handed the renderer.
      * @param string $month The month, YYYY-MM.
      * @param window $window The grid.
-     * @param scope $scope The viewer's calendar sets.
+     * @param scope $scope The current user's calendar sets.
      * @param string[] $on The keys that are on.
      * @return array|null ['from', 'to', 'days' => range::days()'s answer], or null.
      */
     public static function month_from_core($corecontext, string $month, window $window, scope $scope, array $on): ?array {
+        global $USER;
+
+        if ($scope->viewerid !== (int) $USER->id) {
+            return null;
+        }
         $data = json_decode(json_encode($corecontext), true);
         if (!is_array($data) || empty($data['weeks']) || !is_array($data['weeks'])) {
             return null;

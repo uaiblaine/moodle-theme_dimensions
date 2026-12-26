@@ -1161,4 +1161,36 @@ final class live_test extends \advanced_testcase {
         $listed = $unscheduled();
         $this->assertSame([(int) $room->cmid], array_column($listed, 'cmid'), 'The control: read and listed.');
     }
+
+    /**
+     * A scope built for another viewer is answered nothing, in the shape of every answer, even about an activity the
+     * current user may see.
+     *
+     * The control is the same scope asked by the viewer it was built for. The other person holds the student's role in the
+     * course without an enrolment, so core shows them the quiz while their own scope does not hold its course.
+     *
+     * Changes that must make it fail: the scope's viewer not compared with the current user.
+     *
+     * @return void
+     */
+    public function test_a_scope_of_another_viewer_is_answered_nothing(): void {
+        [$course, $teacher] = $this->course();
+        $now = time();
+        $quiz = self::getDataGenerator()->create_module('quiz', ['course' => $course->id]);
+        $cmid = (int) $quiz->cmid;
+        $other = self::getDataGenerator()->create_user();
+        self::getDataGenerator()->role_assign('student', $other->id, \core\context\course::instance((int) $course->id));
+
+        $this->as_viewer($teacher);
+        $scope = scope::for_live();
+        $own = live::answer($scope, [$cmid], $now);
+        $this->assertSame([$cmid], array_column($own['items'], 'cmid'), 'The control: its own viewer.');
+
+        $this->as_viewer($other);
+        $this->assertTrue(get_fast_modinfo($course)->get_cm($cmid)->uservisible, 'Precondition: core shows them the quiz.');
+        $this->assertSame([], live::answer(scope::for_live(), [$cmid], $now)['items'], 'Precondition: not in their scope.');
+        $answer = live::answer($scope, [$cmid], $now);
+        $this->assertSame(['items' => [], 'unscheduled' => [], 'now' => $now], $answer);
+        $this->assertSame(array_keys($own), array_keys($answer));
+    }
 }
