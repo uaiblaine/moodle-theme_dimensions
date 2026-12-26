@@ -27,7 +27,8 @@
    palette in force derives one and lifted until it reads 3:1 on the lightest surface (WCAG 1.4.11); the mark on it is
    the black or white that reads best. A selected item (a pill, a page, a menu row) keeps the brand: it carries a label
    that reads on it. */
-// An administrator's own colour takes the brand's place and is lifted the same way, so it cannot sink either.
+// An administrator's own colour, or Boost Union's dark brand colour without one (scss/adaptivedark.scss), takes the brand's
+// place and is lifted the same way, so it cannot sink either.
 // Core's own derivation, asked for 2 % more: its contrast reads up to 1.2 % over WCAG's.
 $control-fill: dark-readable(if($dimensions-dark-control == null, $primary, $dimensions-dark-control), $min: 3.06);
 
@@ -89,7 +90,7 @@ $control-mark: color-contrast($control-fill);
     }
 }
 
-/* An administrator's colour fills the course card's progress and the design system's switch too, never a disabled one.
+/* That colour fills the course card's progress and the design system's switch too, never a disabled one.
    Without one, post.scss and core draw them; the adaptive palette always does (scss/adaptivepalette.scss). */
 @if $dimensions-dark-control != null and $dimensions-dark-palette != adaptive {
     :root[data-bs-theme="dark"],

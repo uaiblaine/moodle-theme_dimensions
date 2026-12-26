@@ -1104,7 +1104,7 @@ $string['darkcontrolcolor_desc'] = 'A cor que preenche os controles em uma pági
 
 **Exemplo**: com a marca verde-escura #024600, os controles aparecem em um verde pálido no modo escuro. #03a51a os deixa em um verde vivo.
 
-Vazia, a cor é derivada da cor da marca. Um flavour do Boost Union com cor da marca própria sempre a deriva dessa cor.
+Vazia, os controles usam a cor da marca para o modo escuro do Boost Union, clareada do mesmo jeito, e, sem ela, uma cor derivada da cor da marca. Um flavour do Boost Union com cor da marca própria nunca usa a cor definida aqui: os controles seguem a cor da marca para o modo escuro do próprio flavour, ou a sua cor da marca.
 
 <div class="alert alert-info mb-0" markdown="span">Sem efeito enquanto "Habilitar modos de cores" estiver desligado nas configurações do tema Boost: o site fica sempre claro.</div>';
 $string['darkpalette'] = 'Paleta escura';
@@ -1113,7 +1113,7 @@ $string['darkpalette_core'] = 'Padrão do Moodle';
 $string['darkpalette_desc'] = 'As cores do modo escuro.
 
 * **Padrão do Moodle**: os cinzas escuros do Moodle; a cor da marca e as cores de estado são clareadas até ficarem legíveis, o que as deixa mais pálidas.
-* **Adaptativa**: cada cor clara ganha a sua equivalente escura e mantém o matiz: fundos e painéis coloridos escurecem, textos e links clareiam, cartões ficam mais claros que a página. Como o modo escuro adaptativo do Safari, em todos os navegadores.
+* **Adaptativa**: cada cor clara ganha a sua equivalente escura e mantém o matiz: fundos e painéis coloridos escurecem, textos e links clareiam, cartões ficam mais claros que a página. Como o modo escuro adaptativo do Safari, em todos os navegadores. Uma cor para o modo escuro definida no Boost Union, para o site ou em um flavour, é usada no lugar da derivada, e só é clareada onde não ficaria legível.
 
 **Quando usar cada uma**
 

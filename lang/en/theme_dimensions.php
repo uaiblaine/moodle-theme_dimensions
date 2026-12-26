@@ -1104,7 +1104,7 @@ $string['darkcontrolcolor_desc'] = 'The colour that fills controls on a dark pag
 
 **Example**: with the dark green brand #024600, the controls are drawn in a pale green in dark mode. #03a51a makes them a vivid green.
 
-Empty, the colour is derived from the brand colour. A Boost Union flavour with a brand colour of its own always derives it from that one.
+Empty, the controls take the dark mode brand colour of Boost Union, lightened in the same way, and without one a colour derived from the brand colour. A Boost Union flavour with a brand colour of its own never takes the colour set here: its controls follow its own dark mode brand colour, or its brand colour.
 
 <div class="alert alert-info mb-0" markdown="span">No effect while "Enable colour modes" is off in the Boost theme settings: the site is always light.</div>';
 $string['darkpalette'] = 'Dark palette';
@@ -1113,7 +1113,7 @@ $string['darkpalette_core'] = 'Moodle default';
 $string['darkpalette_desc'] = 'The colours of the dark colour mode.
 
 * **Moodle default**: Moodle\'s dark greys; brand and status colours are lightened until they read, which makes them paler.
-* **Adaptive**: each light colour gets its dark counterpart and keeps its hue: backgrounds and tinted panels darken, text and links lighten, cards stand lighter than the page. Like Safari\'s adaptive dark mode, in every browser.
+* **Adaptive**: each light colour gets its dark counterpart and keeps its hue: backgrounds and tinted panels darken, text and links lighten, cards stand lighter than the page. Like Safari\'s adaptive dark mode, in every browser. A dark mode colour set in Boost Union, for the site or in a flavour, is used instead of the derived one, and lightened only where it would not read.
 
 **When to use each one**
 

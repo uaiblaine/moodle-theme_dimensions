@@ -82,7 +82,8 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             . '$dimensions-dark-palette: ' . $palette . ';' . $before
             . file_get_contents($scss . 'adaptivedark.scss')
             . '@import "functions"; @import "variables"; @import "variables-dark"; @import "maps"; @import "mixins";'
-            . '@import "moodle/colour-mode"; $activity-icon-colors: (); @mixin recolor-icon($color, $opacity) {}'
+            . '@import "moodle/colour-mode"; $activity-icon-colors: () !default; '
+            . '@mixin recolor-icon($color, $opacity) { --recoloured: #{$color}; }'
             . implode("\n", $primitives[0])
             . file_get_contents($scss . 'adaptivepalette.scss')
             . file_get_contents($scss . 'darkrepairs.scss')
@@ -334,6 +335,27 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
     }
 
     /**
+     * The colour of a filled control, of the card's progress and of the design system's switch that is on.
+     *
+     * @param string $before Sass written before the palette's files.
+     * @param string $palette The dark palette.
+     * @return array The three fills by name, '' for one the sheet does not draw, and the surfaces.
+     */
+    private function control_fills(string $before, string $palette): array {
+        $css = $this->compile('#024600', $before, $palette);
+        $this->assertSame(1, preg_match('/accent-color: ([^;]+);/', $css, $accent));
+        $card = $this->properties($css)['--dimensions-card-fill'] ?? '';
+        $switch = preg_match(
+            '/\.mds-switch-input:checked(?::not\(:disabled\))? \+ \.mds-switch-control \.mds-switch-track[^{]*\{\s*'
+            . 'background-color: ([^;]+);/',
+            $css,
+            $track
+        );
+        $found = ['control' => $accent[1], 'card' => $card, 'switch' => $switch ? $track[1] : ''];
+        return [$found, $this->properties($css, '.surfaces')];
+    }
+
+    /**
      * An administrator's own colour fills the controls as it was chosen where it reads, and is lifted where it does not.
      *
      * @param string $palette The dark palette.
@@ -341,19 +363,10 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
     #[TestWith(['adaptive'])]
     #[TestWith(['core'])]
     public function test_a_chosen_control_colour_is_kept_or_lifted(string $palette): void {
-        $fills = function (string $chosen) use ($palette): array {
-            $css = $this->compile('#024600', $chosen === '' ? '' : "\$dimensions-dark-control: {$chosen};", $palette);
-            $this->assertSame(1, preg_match('/accent-color: ([^;]+);/', $css, $accent));
-            $card = $this->properties($css)['--dimensions-card-fill'] ?? '';
-            $switch = preg_match(
-                '/\.mds-switch-input:checked(?::not\(:disabled\))? \+ \.mds-switch-control \.mds-switch-track[^{]*\{\s*'
-                . 'background-color: ([^;]+);/',
-                $css,
-                $track
-            );
-            $found = ['control' => $accent[1], 'card' => $card, 'switch' => $switch ? $track[1] : ''];
-            return [$found, $this->properties($css, '.surfaces')];
-        };
+        $fills = fn(string $chosen): array => $this->control_fills(
+            $chosen === '' ? '' : "\$dimensions-dark-control: {$chosen};",
+            $palette
+        );
 
         [$chosen] = $fills('#03a51a');
         $this->assertSame(['control' => '#03a51a', 'card' => '#03a51a', 'switch' => '#03a51a'], $chosen);
@@ -372,6 +385,240 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             $this->assertSame('', $derived['card'], 'The one of post.scss.');
             $this->assertSame('', $derived['switch'], "Core's own switch.");
         }
+    }
+
+    /**
+     * Without a control colour, Boost Union's dark brand colour fills the controls, lifted where it does not read; with one,
+     * it changes nothing in them.
+     *
+     * @param string $palette The dark palette.
+     */
+    #[TestWith(['adaptive'])]
+    #[TestWith(['core'])]
+    public function test_the_controls_fall_back_to_the_dark_brand(string $palette): void {
+        $all = static fn(string $colour): array => ['control' => $colour, 'card' => $colour, 'switch' => $colour];
+
+        [$both] = $this->control_fills('$dimensions-dark-control: #03a51a; $bu-brandcolor-darkmode: #8ab4f8;', $palette);
+        $this->assertSame($all('#03a51a'), $both, 'The control colour wins.');
+
+        [$brand] = $this->control_fills('$bu-brandcolor-darkmode: #8ab4f8;', $palette);
+        $this->assertSame($all('#8ab4f8'), $brand, 'The dark brand, as it was chosen.');
+
+        [$dark, $surfaces] = $this->control_fills('$bu-brandcolor-darkmode: #7a1010;', $palette);
+        foreach ($dark as $name => $fill) {
+            $this->assert_same_hue('#7a1010', $fill, $name);
+            foreach ($surfaces as $surface => $ground) {
+                $this->assertGreaterThanOrEqual(3.0, $this->contrast($ground, $fill), "{$name} on {$surface}");
+            }
+        }
+
+        [$derived] = $this->control_fills('', $palette);
+        $this->assertNotContains('#8ab4f8', $derived, 'Control: neither is set.');
+        $this->assert_same_hue('#024600', $derived['control'], 'Control: the light brand, green.');
+    }
+
+    /**
+     * The Sass Boost Union's pre SCSS writes for dark colours that are set.
+     *
+     * @param array $colours Role => colour: brand, link, button, a Bootstrap colour or content, an activity's purpose.
+     * @return string
+     */
+    private function chosen(array $colours): string {
+        $scss = '$activity-icon-colors: ("assessment": #eb66a2, "content": #399be2);';
+        $variables = [
+            'brand' => 'bu-brandcolor-darkmode',
+            'link' => 'bu-linkcolor-darkmode',
+            'button' => 'bu-button-brand-color-darkmode',
+        ];
+        foreach (array_intersect_key($variables, $colours) as $role => $variable) {
+            $scss .= "\${$variable}: {$colours[$role]};";
+        }
+        $map = static function (array $names) use ($colours): string {
+            $pairs = [];
+            foreach (array_intersect_key($colours, array_flip($names)) as $name => $colour) {
+                $pairs[] = "\"{$name}\": {$colour}";
+            }
+            return '(' . implode(', ', $pairs) . ')';
+        };
+        return $scss . '$bu-bootstrapcolors-darkmode: ' . $map(['success', 'info', 'warning', 'danger']) . ';'
+            . '$bu-activity-icon-colors-darkmode: ' . $map(['content']) . ';';
+    }
+
+    /**
+     * What each role a dark colour can be set for compiles to.
+     *
+     * @param string $css The CSS.
+     * @return array Name => colour.
+     */
+    private function roles(string $css): array {
+        $root = $this->properties($css);
+        $icon = $this->properties($css, '.activityiconcontainer.content:not(.isbranded) .icon:not(.nofilter)');
+        $roles = [
+            'link' => $root['--bs-link-color'],
+            'link hover' => $root['--bs-link-hover-color'],
+            'ring' => $root['--bs-focus-ring-color'],
+            'card icon' => $root['--dimensions-card-extra-icon'],
+            'subtle' => $root['--subtle-primary'],
+            'subtle strong' => $root['--subtle-primary-1'],
+            'activity' => $root['--activitycontent'],
+            'activity filter' => $icon['--recoloured'],
+        ];
+        foreach (['primary', 'success', 'info', 'warning', 'danger'] as $tone) {
+            $roles["{$tone} ink"] = $root["--bs-{$tone}-text-emphasis"];
+            $roles["{$tone} tint"] = $root["--bs-{$tone}-bg-subtle"];
+            $roles["{$tone} line"] = $root["--bs-{$tone}-border-subtle"];
+        }
+        foreach (['primary', 'success', 'danger'] as $tone) {
+            $roles["{$tone} fill"] = $this->properties($css, '.btn-' . $tone)['--bs-btn-bg'];
+            $roles["{$tone} outline"] = $this->properties($css, '.btn-outline-' . $tone)['--bs-btn-color'];
+        }
+        return $roles;
+    }
+
+    /**
+     * The hue of a colour in degrees, its opacity aside.
+     *
+     * @param string $colour A hex or an rgba().
+     * @return float
+     */
+    private function hue(string $colour): float {
+        [$red, $green, $blue] = $this->drawn(preg_replace('/^rgba\((.+),[^,]+\)$/', 'rgb($1)', $colour));
+        $range = max($red, $green, $blue) - min($red, $green, $blue);
+        $this->assertGreaterThan(0.0, $range, "{$colour} has a hue.");
+        return match (max($red, $green, $blue)) {
+            $red => fmod(60 * ($green - $blue) / $range + 360, 360),
+            $green => 60 * ($blue - $red) / $range + 120,
+            $blue => 60 * ($red - $green) / $range + 240,
+        };
+    }
+
+    /**
+     * Asserts that two colours share a hue, but for the rounding of their channels.
+     *
+     * @param string $expected A colour.
+     * @param string $actual Another.
+     * @param string $message What is compared.
+     */
+    private function assert_same_hue(string $expected, string $actual, string $message): void {
+        $apart = abs($this->hue($expected) - $this->hue($actual));
+        $this->assertLessThan(8.0, min($apart, 360 - $apart), "{$message}: {$actual} keeps the hue of {$expected}.");
+    }
+
+    /**
+     * A dark colour set in Boost Union that reads is the colour drawn, in every role the palette derives one for.
+     */
+    public function test_a_chosen_dark_colour_that_reads_is_drawn_as_it_is(): void {
+        $colours = [
+            'brand' => '#8ab4f8', 'link' => '#f5ccff', 'button' => '#ffd27a', 'success' => '#81c995', 'info' => '#78d9ec',
+            'warning' => '#fdd663', 'danger' => '#f6aea9', 'content' => '#c58af9',
+        ];
+        $expected = [
+            'link' => '#f5ccff', 'link hover' => '#f5ccff', 'ring' => 'rgba(138, 180, 248, 0.75)', 'card icon' => '#8ab4f8',
+            'subtle' => 'rgba(138, 180, 248, 0.1)', 'subtle strong' => 'rgba(138, 180, 248, 0.4)',
+            'activity' => '#c58af9', 'activity filter' => '#c58af9',
+            'primary ink' => '#8ab4f8', 'success ink' => '#81c995', 'info ink' => '#78d9ec', 'warning ink' => '#fdd663',
+            'danger ink' => '#f6aea9', 'primary fill' => '#ffd27a', 'primary outline' => '#8ab4f8', 'success fill' => '#81c995',
+            'success outline' => '#81c995', 'danger fill' => '#f6aea9', 'danger outline' => '#f6aea9',
+        ];
+        $css = $this->compile('#024600', $this->chosen($colours));
+        $drawn = $this->roles($css);
+        $derived = $this->roles($this->compile('#024600', $this->chosen([])));
+        foreach ($expected as $role => $colour) {
+            $this->assertSame($colour, $drawn[$role], $role);
+            $this->assertNotSame($colour, $derived[$role], "Control: {$role} with no dark colour set.");
+        }
+        $this->assertStringContainsString('--bs-link-color-rgb: 245, 204, 255;', $css);
+        $this->assertStringContainsString('--bs-link-hover-color-rgb: 245, 204, 255;', $css);
+    }
+
+    /**
+     * Dark colours that do not read on the adaptive surfaces: two that sink into them, and one that reads on its own tint
+     * and not on the card.
+     *
+     * @return array
+     */
+    public static function sinking(): array {
+        return [
+            'dark red' => ['#7a1010'],
+            'near-black' => ['#0a0a12'],
+            'mid blue' => ['#6c94dc'],
+        ];
+    }
+
+    /**
+     * A chosen dark colour that does not read is lifted to its role's contrast on every surface, and keeps its hue, as do the
+     * tint and the line of its tone.
+     *
+     * @param string $colour The colour set for every role.
+     */
+    #[DataProvider('sinking')]
+    public function test_a_chosen_dark_colour_that_sinks_is_lifted(string $colour): void {
+        $roles = array_fill_keys(
+            ['brand', 'link', 'button', 'success', 'info', 'warning', 'danger', 'content'],
+            $colour
+        );
+        $css = $this->compile('#024600', $this->chosen($roles));
+        $surfaces = $this->properties($css, '.surfaces');
+        $drawn = $this->roles($css);
+        foreach ($drawn as $role => $value) {
+            $this->assert_same_hue($colour, $value, $role);
+        }
+
+        $floors = ['link' => 4.5, 'link hover' => 7.0, 'ring' => 3.0, 'card icon' => 3.0];
+        foreach (['primary', 'success', 'info', 'warning', 'danger'] as $tone) {
+            $floors["{$tone} ink"] = 4.5;
+            $ratio = $this->contrast($drawn["{$tone} tint"], $drawn["{$tone} ink"]);
+            $this->assertGreaterThanOrEqual(4.5, $ratio, "{$tone} ink on its tint");
+        }
+        foreach (['primary', 'success', 'danger'] as $tone) {
+            $floors["{$tone} outline"] = 4.5;
+            $label = $this->properties($css, '.btn-' . $tone)['--bs-btn-color'];
+            $this->assertGreaterThanOrEqual(4.5, $this->contrast($drawn["{$tone} fill"], $label), "{$tone} label");
+        }
+        foreach ($floors as $role => $min) {
+            foreach ($surfaces as $surface => $ground) {
+                $ratio = $this->contrast($ground, $drawn[$role]);
+                $this->assertGreaterThanOrEqual($min, $ratio, sprintf('%s %s on %s: %.2f', $role, $drawn[$role], $surface, $ratio));
+            }
+        }
+        foreach (['activity', 'activity filter'] as $role) {
+            $this->assertGreaterThanOrEqual(3.0, $this->contrast($surfaces['--page'], $drawn[$role]), $role);
+        }
+    }
+
+    /**
+     * The dark brand colour is the links' and the primary button's too, unless they have a light colour of their own: theirs
+     * is then derived from that one.
+     */
+    public function test_the_dark_brand_reaches_only_what_follows_the_brand(): void {
+        $brand = $this->chosen(['brand' => '#a7c7fa']);
+        $follows = $this->roles($this->compile('#024600', $brand));
+        $this->assertSame('#a7c7fa', $follows['link']);
+        $this->assertSame('#a7c7fa', $follows['primary fill']);
+
+        $own = '$link-color: #a02020; $bu-linkcolor-configured: true; $bu-button-brand-color: #a05a00;';
+        $kept = $this->roles($this->compile('#024600', $own . $brand));
+        $derived = $this->roles($this->compile('#024600', $own . $this->chosen([])));
+        foreach (['link', 'link hover', 'primary fill'] as $role) {
+            $this->assertSame($derived[$role], $kept[$role], $role);
+        }
+        $this->assertSame('#a7c7fa', $kept['primary ink'], 'Control: the brand colour is set.');
+        $this->assertSame('#a7c7fa', $kept['primary outline'], 'The outline button is the brand\'s.');
+    }
+
+    /**
+     * A role with no dark colour set is derived as if none were: one colour moves its own role alone, and Boost Union's empty
+     * maps, which it always writes, move nothing.
+     */
+    public function test_a_role_without_a_chosen_colour_is_derived(): void {
+        $none = $this->compile('#0f6cbf', $this->chosen([]));
+        $before = $this->roles($none);
+        $after = $this->roles($this->compile('#0f6cbf', $this->chosen(['success' => '#f5ccff'])));
+        $moved = ['success ink', 'success tint', 'success line', 'success fill', 'success outline'];
+        $this->assertEqualsCanonicalizing($moved, array_keys(array_diff_assoc($after, $before)));
+
+        $icons = '$activity-icon-colors: ("assessment": #eb66a2, "content": #399be2);';
+        $this->assertSame($this->compile('#0f6cbf', $icons), $none);
     }
 
     /**
