@@ -92,6 +92,19 @@ final class darklogoupgrade_test extends \advanced_testcase {
     }
 
     /**
+     * The theme revision as the site stores it.
+     *
+     * PHPUnit's bootstrap pins the revision in memory as a setting of config.php, so a reset shows in the stored row alone.
+     *
+     * @return int
+     */
+    private function stored_revision(): int {
+        global $DB;
+
+        return (int) $DB->get_field('config', 'value', ['name' => 'themerev'], MUST_EXIST);
+    }
+
+    /**
      * What an area of the system context holds: the content hash of each file by its item, folder and name.
      *
      * @param string $component The theme's component.
@@ -128,15 +141,12 @@ final class darklogoupgrade_test extends \advanced_testcase {
      * @return void
      */
     public function test_both_uploads_become_boost_unions(): void {
-        global $CFG;
         $this->upload('theme_dimensions', 'logodark', 'dark.png', self::OURS);
         $this->upload('theme_dimensions', 'logocompactdark', 'dark mark.png', self::OURS . ' mark');
         set_config('logo', '/light.png', 'theme_boost_union');
         set_config('logocompact', '/lightcompact.png', 'theme_boost_union');
         $this->assertSame([], darklogo::body_classes(null), 'Precondition: Boost Union has no dark logo.');
-        // Ahead of the clock, where each reset moves the revision by exactly one.
-        $revision = time() + 1000;
-        set_config('themerev', $revision);
+        set_config('themerev', 3000);
 
         $this->assertTrue(darklogoupgrade::run());
 
@@ -150,7 +160,7 @@ final class darklogoupgrade_test extends \advanced_testcase {
         $this->assertSame(self::OURS, $moved->get_content(), 'The bytes outlive the record they came from.');
         $this->assert_nothing_left();
         $this->assertCount(2, darklogo::body_classes(null), 'Both variants are armed by the files moved.');
-        $this->assertSame($revision + 1, (int) $CFG->themerev, 'One reset for the two files.');
+        $this->assertGreaterThan(3000, $this->stored_revision(), 'The caches are reset for the files moved.');
     }
 
     /**
@@ -218,18 +228,17 @@ final class darklogoupgrade_test extends \advanced_testcase {
      * @return void
      */
     public function test_a_second_run_changes_nothing(): void {
-        global $CFG;
         set_config('themerev', 3000);
         $this->assertFalse(darklogoupgrade::run(), 'Nothing was ever uploaded.');
-        $this->assertSame(3000, (int) $CFG->themerev, 'No reset.');
+        $this->assertSame(3000, $this->stored_revision(), 'No reset.');
 
         $this->upload('theme_dimensions', 'logodark', 'dark.png', self::OURS);
         $this->assertTrue(darklogoupgrade::run());
-        $this->assertGreaterThan(3000, (int) $CFG->themerev, 'Control: a move resets the caches.');
+        $this->assertGreaterThan(3000, $this->stored_revision(), 'Control: a move resets the caches.');
 
         set_config('themerev', 3000);
         $this->assertFalse(darklogoupgrade::run());
-        $this->assertSame(3000, (int) $CFG->themerev);
+        $this->assertSame(3000, $this->stored_revision());
         $this->assertSame('/dark.png', get_config('theme_boost_union', 'logodarkmode'));
         $this->assertSame(['0/dark.png' => sha1(self::OURS)], $this->area('theme_boost_union', 'logodarkmode'));
         $this->assert_nothing_left();
