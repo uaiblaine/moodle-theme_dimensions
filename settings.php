@@ -54,6 +54,7 @@ use theme_dimensions\local\profilelayer;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\readingbar;
 use theme_dimensions\local\related\band;
+use theme_dimensions\local\workshop;
 use theme_dimensions\local\yesno;
 
 defined('MOODLE_INTERNAL') || die();
@@ -501,6 +502,37 @@ if ($hassiteconfig || has_capability('theme/boost_union:configure', context_syst
                 yesno::YES
             );
         }
+
+        // Add tab to settings page.
+        $page->add($tab);
+
+        // Create Workshop tab.
+        $tab = new admin_settingpage(
+            'theme_dimensions_workshop',
+            get_string('workshoptab', 'theme_dimensions', null, true)
+        );
+
+        // Create Workshop heading.
+        $name = 'theme_dimensions/workshopheading';
+        $title = get_string('workshopheading', 'theme_dimensions', null, true);
+        $setting = new admin_setting_heading($name, $title, null);
+        $tab->add($setting);
+
+        // Setting: The theme's layout of the Workshop activity.
+        // It ships off (workshop::enabled() reads an unset value as off too), and it decides whether the layout's
+        // stylesheet is compiled at all, so a change rebuilds the theme's CSS.
+        $name = 'theme_dimensions/' . workshop::SETTING;
+        $title = get_string('workshopdesign', 'theme_dimensions', null, true);
+        $description = get_string('workshopdesign_desc', 'theme_dimensions', null, true);
+        $setting = new admin_setting_configselect(
+            $name,
+            $title,
+            $description,
+            yesno::NO,
+            $yesnooption
+        );
+        $setting->set_updatedcallback('theme_reset_all_caches');
+        $tab->add($setting);
 
         // Add tab to settings page.
         $page->add($tab);

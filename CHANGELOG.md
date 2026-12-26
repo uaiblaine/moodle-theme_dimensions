@@ -5,6 +5,17 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Workshop activity: the work beside its assessment, and a page that fits the phone** (2026100733; tier 2: a renderer,
+  a stylesheet and a setting; no table, service or permission change). New setting *Theme's layout for the Workshop
+  activity* (`theme_dimensions/workshopdesign`), **off by default**; off, the activity keeps Moodle's own pages and
+  the stylesheet is not compiled.
+  - On a screen 992 pixels wide or more, the page that assesses a colleague's work or an example keeps the work in a
+    column on the left, which scrolls on its own, and the instructions and the criteria on the right, in the four
+    grading strategies. The keyboard reaches the work's column, and a screen reader names it "Work being assessed".
+    In focus mode this page uses the content's full width.
+  - A grid rubric is drawn as one card per criterion on that page, and the levels of a list rubric are evenly spaced.
+  - On a phone, the activity page no longer scrolls sideways, and the phase board takes less than half the height: a
+    phase with nothing to do shows its name alone.
 - **Audit R16: the learner's redirect, a name in a menu address, and caches that kept old answers** (2026100730; tier 3:
   access to a course, the settings transfer, the calendar's and the showcase's caches, a web service; no table change).
   Security and data:

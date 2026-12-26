@@ -1,0 +1,32 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_work
+
+    The work under assessment, as a region that takes the keyboard's focus: scss/workshop.scss makes it a column that
+    scrolls on its own on a wide screen.
+
+    Context variables required for this template:
+    * work - string, the work's markup from mod_workshop's renderer, already safe
+
+    Example context (json):
+    {
+        "work": "<div class=\"submission-full\"><div class=\"header\"><h3 class=\"title\">Reading week plan</h3></div><div class=\"content\">Two lessons of fifty minutes.</div></div>"
+    }
+}}
+<div class="dimensions-workshop-work" role="region" tabindex="0" aria-label="{{#str}} workshopwork, theme_dimensions {{/str}}">
+    {{{work}}}
+</div>
