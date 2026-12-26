@@ -49,6 +49,10 @@ use theme_dimensions\output\opengraph;
  *    course that is unlisted, hidden or not there at all, so that an anonymous
  *    client cannot tell which ids exist. wantsurl brings somebody entitled back
  *    here after logging in.
+ *    An account is asked instead for what it still owes the site - a password to change, the site's policy, a profile to
+ *    complete - by require_login() with no course, which sends it there and back here. It comes before every other answer, so
+ *    that a course that is open, ghosted or missing answers such an account alike, and it is the call to which tool_mfa
+ *    leaves an account with a forced password change.
  * 2. The front page: everybody is enrolled there.
  * 3. A logged-in user who must not learn that the course exists gets the ghost
  *    page, decided by the predicate the standard enrolment page is ghosted with,
@@ -100,6 +104,18 @@ final class request {
     }
 
     /**
+     * Asks an account for what it still owes the site, by core's own login gate with no course. A visitor and the guest
+     * account owe nothing.
+     *
+     * @param bool $comesback Whether the person comes back to the address of $PAGE afterwards, as a page asks and a file does not.
+     */
+    public static function settle_account(bool $comesback = true): void {
+        if (isloggedin() && !isguestuser()) {
+            require_login(null, false, null, $comesback);
+        }
+    }
+
+    /**
      * Decide a request for a course's landing page.
      *
      * Sets up $PAGE and, for a public course, the head tags; the caller renders
@@ -109,7 +125,8 @@ final class request {
      * @param int $courseid The course id from the request.
      * @param bool $guest Whether the address asks for the guest entry (guest=1, {@see links::guest_page()}).
      * @return self A redirect target or a page.
-     * @throws \moodle_exception For a hidden course, a login-as session, or a category the user may not see.
+     * @throws \moodle_exception For a hidden course, a login-as session, or a category the user may not see,
+     *     and what core's login gate throws for an account it cannot send anywhere.
      */
     public static function handle(int $courseid, bool $guest = false): self {
         global $CFG, $PAGE, $SESSION, $USER;
@@ -124,6 +141,10 @@ final class request {
             $SESSION->wantsurl = $landingurl->out(false);
             return self::redirect_to(new \core\url(get_login_url()));
         }
+
+        // The address to come back to is this page's: under the router core would derive it from r.php.
+        $PAGE->set_url($landingurl);
+        self::settle_account();
 
         /* A logged-in session is answered the same for a missing id as for a course it must not learn about:
            the lookup below throws for the first and the ghost redirects for the second, which would tell

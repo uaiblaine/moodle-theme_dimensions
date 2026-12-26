@@ -132,6 +132,40 @@ final class publicfiles_test extends \advanced_testcase {
     }
 
     /**
+     * A file is not sent to an account with something to settle, and its address is no place to come back to.
+     *
+     * serve() ends the process once it answers, so what follows the question is read from the source beside this.
+     */
+    public function test_an_account_settles_its_state_before_a_file(): void {
+        global $SESSION;
+        $this->resetAfterTest();
+        [$course, $file] = $this->course();
+        $user = $this->getDataGenerator()->create_user();
+        set_user_preference('auth_forcepasswordchange', 1, $user->id);
+        $this->setUser($user);
+        $context = \core\context\course::instance($course->id);
+        $this->assertNotNull(publicfiles::resolve($context, publicfiles::AREA_HERO, self::args($course, $file)));
+        $this->expectExceptionMessage(get_string('redirecterrordetected', 'error'));
+        try {
+            publicfiles::serve($context, publicfiles::AREA_HERO, self::args($course, $file));
+        } finally {
+            $this->assertObjectNotHasProperty('wantsurl', $SESSION);
+        }
+    }
+
+    /**
+     * The route asks an account for its state before it looks at what the address names.
+     */
+    public function test_the_route_asks_for_the_state_first(): void {
+        $method = new \ReflectionMethod(publicfiles::class, 'serve');
+        $start = $method->getStartLine();
+        $source = implode('', array_slice(file($method->getFileName()), $start, $method->getEndLine() - $start));
+        $asked = strpos($source, 'request::settle_account(false)');
+        $this->assertNotFalse($asked);
+        $this->assertLessThan(strpos($source, 'resolve('), $asked);
+    }
+
+    /**
      * Drop the plugin's per-request memos: PHPUnit resets the sequences, so the ids of this test
      * repeat the previous test's, and an answer memoised there would answer here.
      *

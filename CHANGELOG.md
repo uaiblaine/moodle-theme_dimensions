@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **An account settles its state before a course's landing page** (2026100728; tier 3; no table change). An account with a forced
+  password change, a site policy to accept or a required profile field to fill in read the landing page of a course, and the
+  page's pictures, before doing so. It is now sent to do it first, as inside a course, and with `tool_mfa` the page no
+  longer opens before the second factor for an account with a forced password change. Whoever changes the password or accepts the
+  policy comes back to the page; Moodle's profile form ends in the preferences. Visitors and the guest account see no difference.
 - **Category page under a colour scheme** (tier 1; styles only: purge the caches). With a light scheme of
   `local_accessibility`, such as "Cream", the name of an area was dark blue on its poster's own dark blue, and could not be
   read. The same happened to the main button and to the order in force in an area's panel. The three now keep the ink of

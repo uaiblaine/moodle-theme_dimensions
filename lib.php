@@ -523,7 +523,7 @@ function theme_dimensions_myprofile_navigation(\core_user\output\myprofile\tree 
  *
  * file_pluginfile() hands any component carrying an underscore to <component>_pluginfile()
  * with no login check of its own, which is what makes an anonymous image route possible
- * under forcelogin. Every check of the landing and branding routes is in publicfiles::resolve()
+ * under forcelogin. Every check of the landing and branding routes is in publicfiles::serve(), publicfiles::resolve()
  * and branding::resolve(); a request they refuse gets a bare 404. Core's sending options are not
  * passed on to those two routes: each decides cacheability itself.
  *
