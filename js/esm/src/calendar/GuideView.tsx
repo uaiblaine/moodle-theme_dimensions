@@ -709,17 +709,22 @@ const GuideView = ({
          */
         const ask = (cmids: number[]): Promise<LiveAnswer> =>
             (asker.current ? asker.current(cmids) : Promise.reject(new Error('No asker')));
+        let told = 0;
         /**
          * Hold the state told, and tell the page. It may add rows (the rooms with no schedule), so not under a press.
          *
          * @param {object} state The live status.
-         * @returns {Promise} Settled once told, or dropped because the view went meanwhile.
+         * @returns {Promise} Settled once told, or dropped because meanwhile the view went, a later state came or, for a
+         *     fresh state, what is asked about changed.
          */
         const hold = async(state: LiveState): Promise<void> => {
+            const turn = ++told;
+            const asking = one.asking();
             const press = pagePress().over();
             if (press) {
                 await press;
-                if (poller.current !== one) {
+                // A stale state of a set since left is kept: the poller tells it once per outage, and it draws no fact.
+                if (poller.current !== one || turn !== told || (!state.stale && asking !== one.asking())) {
                     return;
                 }
             }

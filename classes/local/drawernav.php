@@ -121,7 +121,7 @@ final class drawernav {
         }
         $row = [
             'text' => get_string('calendar', 'calendar'),
-            'url' => self::calendar_url()->out(),
+            'url' => self::calendar_url()->out(false),
             'icon' => self::ICONS[self::CALENDAR],
             'iscurrent' => (string) $page->pagetype === \theme_dimensions\local\calendar\page::PAGETYPE,
             'haschildren' => false,
@@ -300,7 +300,7 @@ final class drawernav {
 
         $item = [
             'text' => $text,
-            'url' => self::url($node['url'] ?? null),
+            'url' => self::address($node),
             'icon' => ($withicon && !$ownicon) ? (self::ICONS[(string) ($node['key'] ?? '')] ?? self::DEFAULT_ICON) : '',
             'iscurrent' => !$haschildren && !empty($node['isactive']),
             'haschildren' => $haschildren,
@@ -349,7 +349,7 @@ final class drawernav {
         if ($title === '') {
             $title = self::plain((string) ($node['tooltip'] ?? ''));
         }
-        $url = self::url($node['url'] ?? null);
+        $url = self::address($node);
         $items = self::items($children, $id, $title, $level, $panels, $counter);
 
         $panels[$slot] = [
@@ -368,24 +368,52 @@ final class drawernav {
     }
 
     /**
-     * A node's address as its drawer prints it.
+     * A node's address, plain: the template escapes it once.
      *
-     * The template prints the address raw, as Boost Union's drawer does, so a moodle_url is spelled the
-     * way its __toString() would (out(), escaped) and a string - the custom menu's, already escaped, and
-     * Boost Union's - is left as it came.
+     * Read as core's own reader of these nodes does (core\navigation\output\primary::resolve_node_href()): a \core\url is
+     * spelled unescaped, and a string, the custom menu's, comes escaped and is decoded.
      *
-     * @param mixed $url The node's url: a moodle_url, a string or null.
-     * @return string
+     * A smart menu item's address holds what Boost Union put in the place of its placeholders, a course's name or a
+     * person's, so it is judged as it came out ({@see addressscheme::linkable()}): one that may not be a link becomes
+     * '#', Boost Union's own address for an item without one. Every other node's address is the site's own text.
+     *
+     * @param array $node The node.
+     * @return string The address, '' for a node without one.
      */
-    private static function url($url): string {
-        if ($url instanceof \moodle_url) {
-            return $url->out();
+    private static function address(array $node): string {
+        $url = $node['url'] ?? null;
+        if ($url instanceof \core\url) {
+            $address = $url->out(false);
+        } else {
+            $address = is_scalar($url) ? html_entity_decode((string) $url, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
         }
-        if (is_scalar($url)) {
-            return (string) $url;
+        if (isset($node['itemdata']) && !addressscheme::linkable($address)) {
+            return '#';
         }
 
-        return '';
+        return $address;
+    }
+
+    /**
+     * The mobile primary navigation for Boost Union's own list, which a visitor, the guest account and a site with the
+     * drawer switched off keep: the nodes as they came, each smart menu item's address safe to print.
+     *
+     * That list prints an address as it stands, so it is handed the escaped spelling of {@see self::address()}.
+     *
+     * @param array $nodes The layout context's mobileprimarynav.
+     * @return array The nodes, copied.
+     */
+    public static function listed(array $nodes): array {
+        return array_map(static function ($node) {
+            $row = (array) $node;
+            if (isset($row['itemdata'])) {
+                $row['url'] = s(self::address($row));
+            }
+            if (!empty($row['children'])) {
+                $row['children'] = self::listed((array) $row['children']);
+            }
+            return is_object($node) ? (object) $row : $row;
+        }, $nodes);
     }
 
     /**

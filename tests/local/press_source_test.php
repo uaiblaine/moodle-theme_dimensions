@@ -198,7 +198,7 @@ final class press_source_test extends \basic_testcase {
         foreach (['js/esm/src/filterline/press.ts', 'amd/src/local/press.js'] as $path) {
             $source = $this->source($path);
             $this->assertStringContainsString("\nconst HOLD_MAX = 2000;", $source, $path);
-            $this->assertStringContainsString('window.setTimeout(resolve, HOLD_MAX);', $source, $path);
+            $this->assertStringContainsString('window.setTimeout(lose, HOLD_MAX);', $source, $path);
             $this->assertStringContainsString('setTimeout(() => through.forEach((resolve) => resolve()), 0);', $source, $path);
             $this->assertMatchesRegularExpression('~if \(!press(?:ed|\.on)\) \{\s*return null;~', $source, $path);
         }
@@ -208,7 +208,7 @@ final class press_source_test extends \basic_testcase {
      * The calendar's answers wait for the press too: they draw items anew, or move what stands under them.
      *
      * Changes that must make it fail: either page's range drawn under the press, or checked before the wait; the trails of
-     * other months, the Guide's live status, or the popover's description and room put in under it.
+     * other months, the Guide's live status, or the popover's description and room, its failure included, put in under it.
      *
      * @return void
      */
@@ -231,17 +231,24 @@ final class press_source_test extends \basic_testcase {
             $calendar('TrailView')
         );
         $this->assertMatchesRegularExpression(
-            '~const press = pagePress\(\)\.over\(\);\s*if \(press\) \{\s*await press;\s*'
-                . 'if \(poller\.current !== one\) \{\s*return;\s*\}\s*\}\s*setLive\(state\);~',
+            '~const press = pagePress\(\)\.over\(\);\s*if \(press\) \{\s*await press;\s*(?://[^\n]*\s*)*'
+                . 'if \(poller\.current !== one[^\n]*\bone\.asking\(\)\)+ \{\s*return;\s*\}\s*\}\s*setLive\(state\);~',
             $calendar('GuideView')
         );
-        foreach (['turn === ticket.current', 'turn === roomticket.current'] as $newest) {
+        // Anchored on the answer's own callback: the room's failure waits too, and must not answer for its success.
+        foreach (['html' => 'turn === ticket.current', 'answer' => 'turn === roomticket.current'] as $got => $newest) {
             $this->assertMatchesRegularExpression(
-                '~=> \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*if \(' . preg_quote($newest, '~') . '\)~',
+                '~\.then\(async\(' . $got . '\) => \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*if \('
+                    . preg_quote($newest, '~') . '\)~',
                 $calendar('EventPopover'),
                 $newest
             );
         }
+        $this->assertMatchesRegularExpression(
+            '~\.catch\(async\(\) => \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*if \(turn === roomticket\.current\)~',
+            $calendar('EventPopover'),
+            'The room that failed.'
+        );
         $this->assertMatchesRegularExpression(
             '~export const pressThrough = async\(\): Promise<void> => \{\s*await pagePress\(\)\.over\(\);\s*\};~',
             $this->source('js/esm/src/filterline/press.ts')

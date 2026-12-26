@@ -95,6 +95,20 @@ final class after_form_validation_test extends \advanced_testcase {
     }
 
     /**
+     * An address that is not its own trim is refused by the check itself, which the landing page asks too: core's pattern
+     * for a URL accepts a final line break. The same address without it is the control.
+     */
+    public function test_an_address_with_a_final_line_break_is_not_embeddable(): void {
+        $this->resetAfterTest();
+        $url = 'https://www.youtube.com/watch?v=Fs7Aph2027x';
+        $this->assertSame($url . "\n", clean_param($url . "\n", PARAM_URL), 'Precondition: core accepts the line break.');
+
+        $this->assertTrue(after_form_validation::embeddable($url), 'Control.');
+        $this->assertFalse(after_form_validation::embeddable($url . "\n"));
+        $this->assertFalse(after_form_validation::embeddable(' ' . $url));
+    }
+
+    /**
      * Disabling every player turns a pass into a refusal: the check is live, not a list of hosts.
      *
      * Every player has to go, not only media_youtube: media_videojs embeds YouTube

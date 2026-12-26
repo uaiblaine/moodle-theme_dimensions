@@ -468,7 +468,9 @@ const EventPopover = (props: EventPopoverProps) => {
                 }
                 return answer;
             })
-            .catch(() => {
+            .catch(async() => {
+                // Taking the skeleton away moves what stands under it, as the facts do.
+                await pressThrough();
                 if (turn === roomticket.current) {
                     setAccess(null);
                 }

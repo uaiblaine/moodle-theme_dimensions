@@ -1223,17 +1223,22 @@ const FilterLine = ({form}: FilterLineProps) => {
     // The first commit's effect, once: every later change reaches the listeners through api.
     }, []);
 
+    // Every draw, ahead of what reads the cells below: the widths are measured from them, and the suggestions' counts remembered.
+    useLayoutEffect(() => {
+        paintCells(track.current, model && model.scope ? model.scope.name : '', model && model.scope ? model.scope.cells : []);
+    });
+
     // A width the tries measured so far already decide (see settled() in ./steps) only refolds; a narrower one measures the rest.
     api.current.remeasureWidth = (() => (settled(st.widths, st.width) ? refold() : remeasure())) as (...args: never[]) => void;
 
     /* What changes a control's width: the words, which slots there are, and how many characters a count has - never
        its value, because every count on the line is drawn in tabular figures (the pills', the result count and the
-       Filters badge's), so an answer that moves 12 to 15 keeps every width. The star's count is visually hidden and
-       takes no width. */
+       Filters badge's), so an answer that moves 12 to 15 keeps every width. The Filters control itself comes and goes
+       with the groups of its panel. The star's count is visually hidden and takes no width. */
     const signature = model ? JSON.stringify([
         model.scope ? model.scope.cells.map((cell) => [cell.label, String(cell.count).length, cell.hascount]) : null,
         model.total.length,
-        [model.filters.hascount, String(model.filters.count).length],
+        [model.filters.available, model.filters.hascount, String(model.filters.count).length],
     ]) : '';
     const measured = useRef<string>(signature);
     useLayoutEffect(() => {
@@ -1277,7 +1282,6 @@ const FilterLine = ({form}: FilterLineProps) => {
         if (!line || !toolbar) {
             return;
         }
-        paintCells(track.current, model && model.scope ? model.scope.name : '', model && model.scope ? model.scope.cells : []);
         paint(line, st.fold);
         drawSearch();
         toolbar.classList.toggle(SHEET, sheeted());

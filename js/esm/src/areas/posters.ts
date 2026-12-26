@@ -623,14 +623,15 @@ export const paintOthers = (areas: HTMLElement, accordion: Entry[], filtered: bo
  * Put the focus on something the areas show, where what held it has just gone: the summary's own control, for a closed
  * area without a result. An area that went with the search it was there for is in no summary: the focus goes to the first
  * area left, else to the first one listed without a poster, else to the courses sitting here, else to the search. What is
- * hidden takes no focus.
+ * hidden, or behind the closed reveal, takes no focus.
  *
  * @param {Element} areas The areas section.
  * @returns {void}
  */
 export const focusShown = (areas: HTMLElement): void => {
     const box = areas.querySelector<HTMLElement>(SELECTORS.nomatch);
-    const left = Array.from(areas.querySelectorAll<HTMLElement>(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+    const left = Array.from(areas.querySelectorAll<HTMLElement>(SELECTORS.area))
+        .find((poster) => !itemOf(poster).hidden && !poster.closest('details:not([open])'));
     const target = box && !box.hidden
         ? box.querySelector<HTMLElement>(SELECTORS.nomatchsummary)
         : left?.querySelector<HTMLElement>(SELECTORS.control);

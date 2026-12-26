@@ -22,8 +22,8 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * read that fails says so with a retry. A write that fails stays pending, kind by kind (the filters, the columns): the
  * rows say so, the control keeps the choice, and the next thing the reader does, the retry included, sends it again
  * first. What else was asked meanwhile is read whether it lands or not. While the filters chosen are not stored, the rows
- * are not those the chips name, and their download is held back. An error goes as the next attempt starts, so a second one
- * in a row is announced again.
+ * are not those the chips name, and their download is held back; it is held too while the columns on show are not the
+ * stored ones, which are the file's. An error goes as the next attempt starts, so a second one in a row is announced again.
  *
  * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
  * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
@@ -88,6 +88,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   const [unread, setUnread] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [unstored, setUnstored] = useState(false);
+  const unstoredkinds = useRef({});
   const [summary, setSummary] = useState(null);
   const [bandloading, setBandloading] = useState(true);
   const [banderror, setBanderror] = useState(false);
@@ -305,17 +306,17 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       setRowserror(false);
       setUnsaved(false);
     }
-    if (key === FILTERS) {
-      setUnstored(true);
-    }
+    unstoredkinds.current[key] = true;
+    setUnstored(true);
     owed.current = owed.current || rowshold.current !== null || bandhold.current !== null;
     rowsseq.current += 1;
     bandseq.current += 1;
     inTurn(write).then(() => {
       query.current = { ...query.current, ...change };
       owed.current = true;
-      if (key === FILTERS && newest.current[key] === again) {
-        setUnstored(false);
+      if (newest.current[key] === again) {
+        delete unstoredkinds.current[key];
+        setUnstored(Object.keys(unstoredkinds.current).length > 0);
       }
       return;
     }).catch(() => {
@@ -437,7 +438,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   if (rows !== null) {
     body = cards ? /* @__PURE__ */ jsxDEV(Cards, { labels, columns: competencies, identity, rows: list, single: narrow }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 707,
+      lineNumber: 710,
       columnNumber: 13
     }) : /* @__PURE__ */ jsxDEV(
       Grid,
@@ -457,7 +458,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 709,
+        lineNumber: 712,
         columnNumber: 13
       }
     );
@@ -484,7 +485,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 734,
+        lineNumber: 737,
         columnNumber: 13
       }
     ),
@@ -555,7 +556,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 741,
+        lineNumber: 744,
         columnNumber: 13
       }
     ),
@@ -579,7 +580,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 806,
+        lineNumber: 809,
         columnNumber: 13
       }
     ),
@@ -600,13 +601,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 823,
+        lineNumber: 826,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-    lineNumber: 733,
+    lineNumber: 736,
     columnNumber: 9
   });
 }, "ClassReportView");

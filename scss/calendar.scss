@@ -1236,6 +1236,13 @@ body.dim-calendar {
         transition: opacity var(--dim-ds-motion-fast, 150ms) ease-in var(--dim-ds-motion-fast, 150ms);
     }
 
+    // The dimming comes in one step, but still after the delay: without it a quick answer would flash.
+    @media (prefers-reduced-motion: reduce) {
+        .dim-cal__body[aria-busy="true"] {
+            transition-timing-function: step-start;
+        }
+    }
+
     .dim-cal__body--drawer {
         grid-template-columns: minmax(0, 1fr) 24.5rem;
     }

@@ -32,7 +32,7 @@ import Pending from 'core/pending';
 /** How long a release waits for its click, in ms; press.ts says why. */
 const CLICK_WAIT = 400;
 
-/** How long a paint waits for a press that has not ended, in ms; press.ts says why. */
+/** How long a press lasts with no release heard, in ms; press.ts says why. */
 const HOLD_MAX = 2000;
 
 /** The press in course, the change that waits for it and the paints it holds. */
@@ -63,18 +63,27 @@ const end = () => {
         if (pending) {
             pending.resolve();
         }
+        // A task later: the click's handlers, and what the browser does with it, come first.
+        const through = press.held.splice(0);
+        if (through.length) {
+            window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
+        }
     }
-    // A task later: the click's handlers, and what the browser does with it, come first.
-    const through = press.held.splice(0);
-    if (through.length) {
-        window.setTimeout(() => through.forEach((resolve) => resolve()), 0);
-    }
+};
+
+/**
+ * The press is lost, its release never heard: it ends with no click to come, so what it held is let go at once.
+ */
+const lose = () => {
+    press.held.splice(0).forEach((resolve) => resolve());
+    end();
 };
 
 /**
  * Run a change of layout now, or once the press in course has ended; the last one given wins.
  *
- * It may run up to 400 ms after the release: it checks for itself that it is still wanted.
+ * It may run up to 400 ms after the release, or 2 s after a press whose release is never heard: it checks for itself that
+ * it is still wanted.
  *
  * @param {Function} change The change.
  */
@@ -97,11 +106,7 @@ export const pressOver = () => {
         return null;
     }
     return new Promise((resolve) => {
-        const bound = window.setTimeout(resolve, HOLD_MAX);
-        press.held.push(() => {
-            window.clearTimeout(bound);
-            resolve();
-        });
+        press.held.push(resolve);
     });
 };
 
@@ -116,6 +121,8 @@ export const follow = () => {
     document.addEventListener('pointerdown', () => {
         window.clearTimeout(press.timer);
         press.on = true;
+        // The one timer is this press's: its release, its end or the next press takes the bound off.
+        press.timer = window.setTimeout(lose, HOLD_MAX);
     }, true);
     // The pointer is up: its click is still to come, or never will.
     document.addEventListener('pointerup', () => {

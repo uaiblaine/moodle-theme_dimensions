@@ -54,6 +54,7 @@ const SELECTORS = {
     LAYER: '[data-region="dimensions-profile"]',
     LAYERGROUP: '[data-region="dimensions-layer-phone"]',
     LAYERLIST: '[data-region="dimensions-layer-phone-list"]',
+    LAYERROW: '[data-region="dimensions-layer-phone-list"] > li',
     SPARECONTROLS: '#searchinput-navbar, #nav-notification-popover-container',
     NAVIGATION: '#usernavigation',
 };
@@ -204,7 +205,8 @@ const paintGroup = () => {
  * Make the entries the first group of the armed profile layer: rows of the layer's list, out of the user menu.
  *
  * Each entry keeps its listeners, its data and its count; it loses the menu's item class, role and roving tab stop,
- * which the layer's lists of links do not have. The group is shown below md only (scss/profilelayer.scss).
+ * which the layer's lists of links do not have. A hidden entry's row is hidden with it, or the list would count an item
+ * with nothing in it. The group is shown below md only (scss/profilelayer.scss).
  *
  * @param {HTMLElement} layer The armed layer.
  * @param {HTMLElement[]} entries The entries.
@@ -222,6 +224,7 @@ const intoLayer = (layer, entries) => {
         entry.removeAttribute('role');
         entry.removeAttribute('tabindex');
         const row = document.createElement('li');
+        row.hidden = entry.hidden;
         row.append(entry);
         list.append(row);
     });
@@ -261,6 +264,11 @@ const fit = (nav, toggle, spares) => {
         nav.classList.toggle(MARK + key, out);
         if (spares.has(key)) {
             spares.get(key).hidden = !out;
+            // In the layer the entry has a list item of its own; in the user menu its parent is the whole panel.
+            const row = spares.get(key).closest(SELECTORS.LAYERROW);
+            if (row) {
+                row.hidden = !out;
+            }
         }
     };
     SPARE.forEach((key) => leaves(key, false));

@@ -500,7 +500,7 @@ final class profilelayer {
                 continue;
             }
 
-            $url = self::url($item->url ?? null);
+            $url = self::url($item);
             if ($url === null) {
                 continue;
             }
@@ -697,7 +697,7 @@ final class profilelayer {
     private static function menu_view(string $key, string $title, \stdClass $submenu, array $byid): array {
         $options = [];
         foreach (self::menu_items((array) ($submenu->items ?? []), $byid) as $item) {
-            $url = self::url($item->url ?? null);
+            $url = self::url($item);
             if ($url !== null) {
                 $options[] = self::option(self::label($item), $url->out(false), false);
             }
@@ -798,20 +798,25 @@ final class profilelayer {
     }
 
     /**
-     * An item's address as a moodle_url, or null for an item without one.
+     * An item's address as a moodle_url, or null for an item without one and for a smart menu item that may not be a link.
      *
-     * @param mixed $url A moodle_url, a string or null.
+     * A Boost Union smart menu item (the one kind with itemdata) holds in its address what stood for its placeholders, a
+     * course's name or a person's, so it is judged as it came out ({@see addressscheme::linkable()}). Core's own items and
+     * the site's custom user menu are their authors' own text, and are not judged.
+     *
+     * @param \stdClass $item The item; its url is a moodle_url, a string or null.
      * @return \moodle_url|null
      */
-    private static function url($url): ?\moodle_url {
-        if ($url instanceof \moodle_url) {
-            return $url;
-        }
+    private static function url(\stdClass $item): ?\moodle_url {
+        $url = $item->url ?? null;
         if (is_string($url) && $url !== '' && $url !== '#') {
-            return new \moodle_url($url);
+            $url = new \moodle_url($url);
+        }
+        if (!$url instanceof \moodle_url) {
+            return null;
         }
 
-        return null;
+        return isset($item->itemdata) && !addressscheme::linkable($url->out(false)) ? null : $url;
     }
 
     /**

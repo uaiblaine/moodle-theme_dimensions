@@ -551,7 +551,10 @@ final class offers_test extends \advanced_testcase {
     }
 
     /**
-     * An index stops serving when a method it counted closes, with no event at all.
+     * An index stops serving when a method it counted closes, with no event at all, and serves the window's last second.
+     *
+     * Core's methods still take enrolments in the second they end, so the area is offered then, from the index in hand:
+     * the lock is what a rebuild takes.
      *
      * @return void
      */
@@ -571,8 +574,40 @@ final class offers_test extends \advanced_testcase {
         $index = offers::index();
         $this->assertSame($clock->time() + 100, $index['validuntil'], 'Valid until the window closes.');
 
-        $clock->bump(101);
+        self::record_locks();
+        $clock->bump(100);
+        $this->assertSame($index, offers::index(), 'The second it ends.');
+        $this->assertSame([], recording_lock_factory::$log, 'Served, not rebuilt.');
+        $this->assertSame([(int) $area->id], $this->tree((int) $root->id));
+
+        $clock->bump(1);
         $this->assertArrayNotHasKey((int) $area->id, offers::index()['categories'], 'Rebuilt past the close.');
+        $this->assertSame(['get:index', 'release:index'], recording_lock_factory::$log);
+    }
+
+    /**
+     * A guest instance with a past end date, which core reads nowhere, leaves the index one that can be served.
+     *
+     * The guest form has no such field; an upload of courses or a restored backup can write one. The area is offered
+     * whatever the date says, and the index stands until its token turns.
+     *
+     * @return void
+     */
+    public function test_a_guest_instances_past_end_date_does_not_expire_the_index(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $this->enable_enrol('guest');
+        [$area, $course] = $this->area(self::getDataGenerator()->create_category(), 'Guest');
+        $this->enable_instance((int) $course->id, 'guest', ['enrolenddate' => $clock->time() - 10]);
+        self::record_locks();
+        offers::bump();
+
+        $index = offers::index();
+        $this->assertArrayHasKey((int) $area->id, $index['categories'], 'Precondition: the instance is counted.');
+        $this->assertSame(['get:index', 'release:index'], recording_lock_factory::$log, 'Precondition: built under the lock.');
+        $this->assertSame($clock->time() + offers::ROTATION, $index['validuntil']);
+        $this->assertSame($index, offers::index());
+        $this->assertCount(2, recording_lock_factory::$log, 'Served warm, it takes no lock.');
     }
 
     /**
@@ -691,19 +726,119 @@ final class offers_test extends \advanced_testcase {
     }
 
     /**
-     * A new revision token purges the index kept under the old one, so the shared store holds one index at a time.
+     * However the token is renewed, the shared store holds one index, and it is the new token's.
+     *
+     * A token that is gone stands for one past the definition's ttl, which the file store refuses to read and never
+     * removes: nothing then tells which index was the old token's. The control is an entry of another key, which counts.
      *
      * @return void
      */
-    public function test_a_new_token_purges_the_old_index(): void {
+    public function test_a_new_token_leaves_one_index_in_the_store(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $cache = \cache::make('theme_dimensions', 'categoryoffers');
+        $causes = [
+            'age' => static fn() => $clock->bump(offers::ROTATION),
+            'a change' => static fn() => offers::bump(),
+            'its loss' => static fn() => $cache->delete('token'),
+        ];
+        offers::index();
+        $keys = self::kept_keys();
+        $this->assertCount(2, $keys, 'Precondition: the token and the index.');
+        foreach ($causes as $cause => $renew) {
+            $old = $cache->get('token')['token'];
+            $renew();
+            offers::index();
+            $new = $cache->get('token')['token'];
+            $this->assertNotSame($old, $new, "The token was renewed by {$cause}.");
+            $this->assertSame($keys, self::kept_keys(), "Renewed by {$cause}, the store holds the same two entries.");
+            $this->assertSame($new, $cache->get('index')['token'], 'And the index is the new token\'s.');
+        }
+        $cache->set('another', 1);
+        $this->assertCount(3, self::kept_keys(), 'Control: another key is another entry.');
+    }
+
+    /**
+     * Every key the shared cache's store holds for the index and its token, whatever its shape.
+     *
+     * The loader publishes no list of its keys, so the store is asked.
+     *
+     * @return string[]
+     */
+    private static function kept_keys(): array {
+        $cache = \cache::make('theme_dimensions', 'categoryoffers');
+        $keys = (new \ReflectionMethod($cache, 'get_store'))->invoke($cache)->find_all();
+        sort($keys);
+        return $keys;
+    }
+
+    /**
+     * An index stored with a token that is not the current one is never served, and is written over.
+     *
+     * The control is the same index stored with the current token, which is served.
+     *
+     * @return void
+     */
+    public function test_an_index_under_an_old_token_is_never_served(): void {
         $this->resetAfterTest();
         $cache = \cache::make('theme_dimensions', 'categoryoffers');
-        offers::index();
+        $built = offers::index();
         $old = $cache->get('token')['token'];
-        $this->assertIsArray($cache->get('index_' . $old), 'Control: the index is kept under its token.');
+        $stale = ['categories' => [77 => ['enrol' => true]]] + $built;
         offers::bump();
-        $this->assertFalse($cache->get('index_' . $old));
-        $this->assertNotSame($old, $cache->get('token')['token']);
+        $current = $cache->get('token')['token'];
+
+        $cache->set('index', ['token' => $old, 'index' => $stale]);
+        $this->assertArrayNotHasKey(77, offers::index()['categories'], 'The old token\'s is refused.');
+        $this->assertSame($current, $cache->get('index')['token'], 'And written over.');
+
+        $cache->set('index', ['token' => $current, 'index' => $stale]);
+        $this->assertSame($stale, offers::index(), 'Control: with the current token.');
+    }
+
+    /**
+     * An index built while a change is announced is stored with the token read before it, so the next reader builds again.
+     *
+     * The database stands for the other request: it answers the build's statement and mints a token meanwhile. The
+     * control is the read after the next one, which is served.
+     *
+     * @return void
+     */
+    public function test_an_index_built_across_a_change_is_not_served_after_it(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->enable_enrol('self');
+        self::record_locks();
+        $cache = \cache::make('theme_dimensions', 'categoryoffers');
+        // A first index leaves the configuration read, so the build's statement is all that is asked of the database.
+        offers::index();
+        offers::bump();
+        $old = $cache->get('token')['token'];
+        $real = $DB;
+        $statements = 0;
+        $double = $this->createStub(\moodle_database::class);
+        $double->method('get_in_or_equal')->willReturnCallback(static fn(...$args) => $real->get_in_or_equal(...$args));
+        $double->method('get_recordset_sql')->willReturnCallback(static function (...$args) use ($real, &$statements) {
+            $statements++;
+            $rows = $real->get_recordset_sql(...$args);
+            offers::bump();
+            return $rows;
+        });
+        try {
+            $DB = $double;
+            offers::index();
+        } finally {
+            $DB = $real;
+        }
+        $this->assertSame(1, $statements, 'Precondition: it was built, once.');
+        $this->assertNotSame($old, $cache->get('token')['token'], 'Precondition: a change was announced meanwhile.');
+        $this->assertSame($old, $cache->get('index')['token']);
+
+        recording_lock_factory::$log = [];
+        offers::index();
+        $this->assertSame(['get:index', 'release:index'], recording_lock_factory::$log, 'The next reader builds.');
+        offers::index();
+        $this->assertCount(2, recording_lock_factory::$log, 'Control: that index is served.');
     }
 
     /**
@@ -897,7 +1032,7 @@ final class offers_test extends \advanced_testcase {
         offers::bump();
         $theirs = ['categories' => [77 => ['enrol' => true]]] + $built;
         recording_lock_factory::$ongranted = static function () use ($cache, $theirs): void {
-            $cache->set('index_' . $cache->get('token')['token'], $theirs);
+            $cache->set('index', ['token' => $cache->get('token')['token'], 'index' => $theirs]);
         };
         $this->assertSame($theirs, offers::index(), 'What the request before stored, not a second build.');
     }
@@ -922,11 +1057,11 @@ final class offers_test extends \advanced_testcase {
         offers::bump();
 
         $this->assertArrayHasKey((int) $area->id, offers::index()['categories'], 'It still answers.');
-        $this->assertFalse($cache->get('index_' . $cache->get('token')['token']), 'And stores nothing.');
+        $this->assertFalse($cache->get('index'), 'And stores nothing.');
 
         self::record_locks();
         offers::index();
-        $this->assertIsArray($cache->get('index_' . $cache->get('token')['token']));
+        $this->assertSame($cache->get('token')['token'], $cache->get('index')['token']);
     }
 
     /**
@@ -1067,5 +1202,150 @@ final class offers_test extends \advanced_testcase {
         $this->assertSame(1, $pruned->query('//section[@data-region="dim-direct"][not(@hidden)]')->length, 'The page is these.');
 
         $this->assertSame(0, $page($area)->query($section)->length, 'Control: no area was left out of this page.');
+    }
+
+    /**
+     * A flat page under a criterion offers, in its tree, the areas holding a match, though the rule offers them nothing at rest.
+     *
+     * The controls: the same page at rest, and the area with no match, which stays out.
+     *
+     * Changes that must make it fail: the matches of a flat page not tallied for its tree, in either page-cutting mode.
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_a_flat_pages_tree_offers_the_areas_holding_a_match(bool $statesort): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $area = $generator->create_category(['parent' => $top->id, 'name' => 'Nothing on offer']);
+        $course = $generator->create_course(['category' => $area->id, 'fullname' => 'Zymurgy basics']);
+        $this->area($top, 'No match');
+        $this->rule_on($statesort);
+        $this->become($generator->create_user());
+        $flat = function (array $options) use ($top): page_result {
+            self::forget();
+            return population::resolve(new criteria((int) $top->id, $options + ['sort' => criteria::SORT_NAME]));
+        };
+
+        $this->assertSame([], $flat([])->subcategories, 'Control: at rest.');
+        $found = $flat(['search' => 'Zymurgy']);
+        $this->assertSame([(int) $course->id], $found->ids());
+        $this->assertSame([(int) $area->id], array_column($found->subcategories, 'id'));
+
+        // Chosen, the area is still named: the filter's chip and the count line read its name off the tree.
+        $chosen = $flat(['search' => 'Zymurgy', 'cat' => (int) $area->id]);
+        $this->assertSame([(int) $area->id], array_column($chosen->subcategories, 'id'));
+        $this->assertSame([], $flat(['search' => 'zzzz'])->subcategories, 'No match, no area.');
+    }
+
+    /**
+     * The tally of a flat page's matches is one statement of the SQL cut, asked only where the rule prunes and a term narrows.
+     *
+     * The controls: with the rule off, or at rest, the page costs what it cost without the tally; the PHP cut holds its
+     * population, so it counts for nothing in either case.
+     *
+     * Changes that must make it fail: the tally taken with the rule off, or at rest.
+     *
+     * @return void
+     */
+    public function test_only_a_narrowed_flat_page_under_the_rule_pays_for_the_tally(): void {
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $area = $generator->create_category(['parent' => $top->id, 'name' => 'Nothing on offer']);
+        $generator->create_course(['category' => $area->id, 'fullname' => 'Zymurgy basics']);
+        $this->become($generator->create_user());
+        $cost = function (bool $rule, bool $statesort, string $term) use ($top): int {
+            $this->rule_on($statesort);
+            set_config(offers::SETTING, $rule ? '1' : '0', 'theme_dimensions');
+            $page = static fn() => population::resolve(new criteria((int) $top->id, [
+                'sort' => criteria::SORT_NAME,
+                'search' => $term,
+            ]));
+            // A warm-up first: the settings just written leave core's caches cold, and the index is built once.
+            $page();
+            return $this->reads($page);
+        };
+
+        $this->assertSame($cost(true, false, '') + 1, $cost(true, false, 'Zymurgy'), 'One grouped statement.');
+        $this->assertSame($cost(false, false, ''), $cost(false, false, 'Zymurgy'), 'None with the rule off.');
+        $this->assertSame($cost(false, false, '') + 2, $cost(true, false, ''), 'None at rest: the rule\'s two, and no more.');
+        $this->assertSame($cost(true, true, ''), $cost(true, true, 'Zymurgy'), 'None in the PHP cut.');
+    }
+
+    /**
+     * The root whose every area the rule leaves out keeps its search line, and answers there a term that matches nothing.
+     *
+     * The page at rest says that there is no area to show; a term it finds nothing for is told so instead, in the box the
+     * client shows for a term typed in place, beside the panel's place, without which the posters' component does not
+     * mount. The controls: a term that matches, which draws its area, and a root with no category this person may open,
+     * which has nothing to search and draws no line until an address brings a term.
+     *
+     * Changes that must make it fail: the areas left out not recorded at the root; the search line drawn for posters
+     * alone; the search's boxes or the panel's place left out with the posters; "no area" said beside "nothing matches".
+     *
+     * @param bool $statesort Whether the page is cut in PHP.
+     * @return void
+     */
+    #[DataProvider('statesort_provider')]
+    public function test_a_root_left_with_no_area_still_searches(bool $statesort): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $generator = self::getDataGenerator();
+        $top = $generator->create_category(['name' => 'Top']);
+        $generator->create_course(['category' => $top->id, 'fullname' => 'Zymurgy basics']);
+        $this->rule_on($statesort);
+        $student = $generator->create_user();
+        $PAGE->set_url('/course/index.php');
+        $renderer = $PAGE->get_renderer('core');
+        $root = function (string $term) use ($renderer): array {
+            self::forget();
+            $criteria = new criteria(0, ['search' => $term, 'withposters' => true]);
+            $result = population::resolve($criteria);
+            $listing = new \theme_dimensions\output\category_listing(
+                \core_course_category::top(),
+                $criteria,
+                $result,
+                \theme_dimensions\output\category_toolbar::VIEW_CARDS
+            );
+            $dom = new \DOMDocument();
+            @$dom->loadHTML('<meta charset="utf-8">' . $renderer->render_from_template(
+                'theme_dimensions/category_directory',
+                $listing->export_for_template($renderer)
+            ));
+            return [$result, new \DOMXPath($dom)];
+        };
+        $drawn = static fn(\DOMXPath $page): array => [
+            'line' => $page->query('//form//input[@name="q"]')->length,
+            'posters' => $page->query('//article[@data-region="dim-area"]')->length,
+            'panel' => $page->query('//ul[@data-region="dim-areas-grid"]/li[@data-region="dim-panel"][@hidden]')->length,
+            'nothing' => $page->query('//div[@data-region="dim-areas-empty"][not(@hidden)]')->length,
+            'noarea' => $page->query('//div[@data-region="dim-vitrine-empty"][not(@hidden)]')->length,
+        ];
+
+        $this->become($student);
+        [$result, $page] = $root('');
+        $this->assertSame([[], true], [$result->directory, $result->pruned], 'Precondition: every area is left out.');
+        $this->assertSame(['line' => 1, 'posters' => 0, 'panel' => 1, 'nothing' => 0, 'noarea' => 1], $drawn($page));
+
+        [, $page] = $root('zzzz');
+        $told = ['line' => 1, 'posters' => 0, 'panel' => 1, 'nothing' => 1, 'noarea' => 0];
+        $this->assertSame($told, $drawn($page), 'It says that nothing matched.');
+
+        [$result, $page] = $root('Zymurgy');
+        $this->assertSame([(int) $top->id], array_column($result->directory, 'id'), 'Control: a match draws its area.');
+        $this->assertSame(['line' => 1, 'posters' => 1, 'panel' => 1, 'nothing' => 0, 'noarea' => 0], $drawn($page));
+
+        $this->setAdminUser();
+        foreach (\core_course_category::top()->get_children() as $category) {
+            $category->hide();
+        }
+        $this->become($student);
+        [$result, $page] = $root('');
+        $this->assertFalse($result->pruned, 'Control: nothing was left out of a root with nothing to open.');
+        $this->assertSame(['line' => 0, 'posters' => 0, 'panel' => 0, 'nothing' => 0, 'noarea' => 1], $drawn($page));
+        $this->assertSame(1, $drawn($root('zz')[1])['line'], 'An address with a term keeps its box.');
     }
 }

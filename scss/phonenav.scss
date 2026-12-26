@@ -60,6 +60,12 @@ $dimensions-phonenav-controls: (
             }
         }
 
+        /* Core declares an open popover's container visible, and the list inside it too, which the hidden control around
+           them does not undo: display takes both, and no rule of core's gives the container one. */
+        &.dimensions-phonenav-notifications #usernavigation > #nav-notification-popover-container .popover-region-container {
+            display: none;
+        }
+
         &.dimensions-phonenav-brand .navbar-brand {
             position: absolute;
             top: 0;

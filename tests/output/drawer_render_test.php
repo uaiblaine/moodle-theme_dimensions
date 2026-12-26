@@ -28,6 +28,8 @@ namespace theme_dimensions\output;
 use theme_dimensions\local\drawernav;
 use theme_dimensions\local\guestnav;
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_boost_union\smartmenu\smartmenu;
+use theme_boost_union\smartmenu\smartmenu_item;
 
 /**
  * Renders the real page header - Boost Union's layout, its navbar and this theme's drawer override - and the
@@ -208,6 +210,141 @@ final class drawer_render_test extends \advanced_testcase {
         $this->assertStringNotContainsString(self::DRAWER, $guest);
         $this->assertStringContainsString('data-region="dimensions-guestcard"', $guest);
         $this->assertTrue(guestnav::enabled(), 'Precondition: the visitor\'s feature is on.');
+    }
+
+    /**
+     * A course page's primary drawer, real smart menu items in it whose addresses take the course's names.
+     *
+     * The full name closes an attribute and opens a handler, and holds a < and an &; the short name is a script's scheme.
+     *
+     * @param \stdClass|null $user The account, or null for the guest.
+     * @return \DOMXPath The drawer as a browser would build it.
+     */
+    private function named_drawer(?\stdClass $user): \DOMXPath {
+        global $PAGE, $OUTPUT;
+        $generator = self::getDataGenerator();
+        $course = $generator->create_course([
+            'fullname' => 'A & B < C" onmouseover="alert(1)',
+            'shortname' => 'javascript:%0Aalert(1)',
+        ]);
+        if ($user === null) {
+            $this->setGuestUser();
+        } else {
+            $generator->enrol_user($user->id, $course->id, 'student');
+            $this->setUser($user);
+        }
+        $union = $generator->get_plugin_generator('theme_boost_union');
+        foreach ([smartmenu::MODE_SUBMENU, smartmenu::MODE_INLINE] as $mode) {
+            $menu = $union->create_smartmenu(['title' => 'Menu', 'location' => [smartmenu::LOCATION_MAIN], 'mode' => $mode]);
+            foreach (
+                [
+                    'Quote' => '/wiki/{coursefullname}',
+                    'Scheme' => '{courseshortname}',
+                    'Query' => '/wiki/view.php?name={coursefullname}&id=2',
+                    'Fixed' => 'https://example.com/a?b=1&c=2',
+                ] as $title => $url
+            ) {
+                $union->create_smartmenu_item([
+                    'menu' => $menu->id,
+                    'title' => $title . $mode,
+                    'type' => smartmenu_item::TYPESTATICWITHPLACEHOLDERS,
+                    'url' => $url,
+                ]);
+            }
+        }
+        $PAGE = new \moodle_page();
+        $PAGE->set_course($course);
+        $PAGE->set_url('/course/view.php', ['id' => $course->id]);
+        $PAGE->set_pagelayout('standard');
+        $PAGE->force_theme('dimensions');
+        $PAGE->initialise_theme_and_output();
+        $OUTPUT = $PAGE->get_renderer('core', null, RENDERER_TARGET_GENERAL);
+        $PAGE->set_title('Course');
+        $PAGE->set_heading('Course');
+        $html = $OUTPUT->header();
+
+        $document = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $drawer = $document->getElementById('theme_boost-drawers-primary');
+        $this->assertNotNull($drawer, 'Precondition: the page draws the primary drawer.');
+        $alone = new \DOMDocument();
+        $alone->appendChild($alone->importNode($drawer, true));
+        return new \DOMXPath($alone);
+    }
+
+    /**
+     * Assert where the smart menu items of {@see self::named_drawer()} lead, in both modes.
+     *
+     * @param \DOMXPath $drawer The drawer.
+     * @return void
+     */
+    private function assert_named_addresses(\DOMXPath $drawer): void {
+        global $CFG;
+        $this->assertSame(0, $drawer->query('//*[@onmouseover]')->length, 'No name leaves its attribute.');
+        foreach ([smartmenu::MODE_SUBMENU, smartmenu::MODE_INLINE] as $mode) {
+            $found = [];
+            foreach (['Quote', 'Scheme', 'Query', 'Fixed'] as $title) {
+                $links = $drawer->query('//a[.//span[normalize-space(.) = "' . $title . $mode . '"]]');
+                $this->assertSame(1, $links->length, 'Precondition: one link of ' . $title . $mode);
+                $found[$title] = $links->item(0)->getAttribute('href');
+            }
+            $this->assertStringStartsWith($CFG->wwwroot . '/wiki/A ', $found['Quote'], 'Still a link of this site.');
+            $this->assertStringEndsWith('C" onmouseover="alert(1)', $found['Quote'], 'The name whole, inside the address.');
+            $this->assertSame('#', $found['Scheme'], 'A name is no scheme.');
+            $this->assertStringStartsWith($CFG->wwwroot . '/wiki/view.php?name=A%20', $found['Query'], 'Control.');
+            $this->assertStringEndsWith('&id=2', $found['Query'], 'Control: escaped once.');
+            $this->assertSame('https://example.com/a?b=1&c=2', $found['Fixed'], 'Control: a fixed address, escaped once.');
+        }
+    }
+
+    /**
+     * A sub-panel's link to its parent's own address is escaped, once, like a row's.
+     *
+     * @return void
+     */
+    public function test_the_address_of_a_sub_panels_parent_is_escaped(): void {
+        $this->resetAfterTest();
+        $this->setUser(self::getDataGenerator()->create_user());
+        $renderer = $this->renderer();
+        $address = 'https://example.com/a"b?c=1&d=2';
+        $child = (object) ['text' => 'Child', 'url' => 'https://example.com/child', 'haschildren' => false, 'children' => []];
+        $parent = (object) ['text' => 'Parent', 'url' => (new \core\url($address))->out(), 'haschildren' => true,
+            'children' => [$child]];
+
+        $html = $renderer->render_from_template(
+            'theme_dimensions/drawer_nav',
+            drawernav::context([$parent], $renderer->get_page())
+        );
+
+        $this->assertStringContainsString('<a class="dimensions-drawer-openparent" href="' . s($address) . '">', $html);
+    }
+
+    /**
+     * A course's name in a smart menu address neither leaves the link's attribute nor becomes its scheme, in the drawer of
+     * a logged-in account.
+     *
+     * @return void
+     */
+    public function test_a_course_name_in_an_address_stays_inside_the_link(): void {
+        $this->resetAfterTest();
+        $drawer = $this->named_drawer(self::getDataGenerator()->create_user());
+        $this->assertSame(1, $drawer->query('//*[@id="dimensions-drawer"]')->length, 'Precondition: the theme\'s drawer.');
+        $this->assert_named_addresses($drawer);
+    }
+
+    /**
+     * The same in Boost Union's list, which the guest account keeps and which prints an address as it stands.
+     *
+     * @return void
+     */
+    public function test_a_course_name_in_an_address_stays_inside_the_guests_link(): void {
+        $this->resetAfterTest();
+        $drawer = $this->named_drawer(null);
+        $this->assertSame(0, $drawer->query('//*[@id="dimensions-drawer"]')->length, 'Precondition: Boost Union\'s list.');
+        $this->assert_named_addresses($drawer);
     }
 
     /**

@@ -26,9 +26,11 @@ namespace theme_dimensions\local\competency;
 
 use core\context\course as course_context;
 use core\context\module as module_context;
+use core\context\system as system_context;
 use core\context\user as user_context;
 use core_competency\api;
 use core_competency\user_competency;
+use theme_dimensions\local\coursestaff;
 
 /**
  * Whether a request to core's competency breakdown report goes to the viewer's own report.
@@ -42,17 +44,20 @@ use core_competency\user_competency;
  * account for its first learner. Nor does a grant over that first learner when nobody is named: a rated learner who
  * names nobody gets their own report, and reaches the other one by naming it.
  *
- * The decision is taken before core's require_login(), and that is acceptable because the only branch it opens is
- * "it is the viewer's own report", for somebody enrolled in the course: every other answer leaves the request to core.
- * An account that does not exist and a learner the viewer may not read get the same redirect, so it tells nothing
- * about an id. The redirect authorises nothing: core's page asks its own checks of the address it lands on, its
- * require_login() included, which answers both addresses alike and is not asked here.
+ * The decision is taken before core's require_login($course), so it is taken only for a viewer that call would let
+ * into the course: no step of it pending on the session ({@see self::session_stops()}), the course visible to them,
+ * an active enrolment or the right to view the course without one ({@see coursestaff::enters()}), no switched role
+ * and, under "log in as", a real user with a way in of their own ({@see self::borrowed_session_stops()}). Whoever
+ * core would stop keeps core's answer, the same one for every course, activity and learner the address names: a
+ * redirect there would tell a suspended learner that a hidden course exists, which of its activities they could
+ * see, and a mentor whether the learner they read is enrolled in it. Past that entry, the only branch opened is "it
+ * is the viewer's own report". An account that does not exist and a learner the viewer may not read get the same
+ * redirect, so it tells nothing about an id. The redirect authorises nothing: core's page asks its own checks of the
+ * address it lands on, its require_login() included.
  *
  * What it does not solve, each ending on the page core showed before: the active group is not read, so in a course
  * with visible groups whose active group leaves out the viewer, or the readable learner named, core still falls to
- * that group's first learner; and
- * core lists its learners from the role assignments, so staff who switched their role to a learner's are sent to a
- * report core does not accept for them.
+ * that group's first learner.
  *
  * Called from {@see \theme_dimensions\local\hook\after_config}, which redirects outside its catch. Nothing is stored.
  *
@@ -88,8 +93,9 @@ final class ownreport {
     /**
      * Where a request to core's breakdown report goes, if anywhere.
      *
-     * The guards that need no table come first, in an order where the guest and a visitor stop before any read. The
-     * capabilities are asked of the session's user, as core's page asks them. Null means "leave the request to core".
+     * The guards that need no table come first, in an order where the guest and a visitor stop before any read; then
+     * core's entry into the course, before anything the address names is looked up. The capabilities and the entry are
+     * asked of the session's user, as core's page asks them. Null means "leave the request to core".
      *
      * @param string $method The request's method; only a GET is redirected.
      * @param int $courseid The course id the script reads.
@@ -107,6 +113,8 @@ final class ownreport {
         int $userid,
         bool $guest
     ): ?\core\url {
+        global $DB;
+
         if (strtoupper($method) !== 'GET') {
             return null;
         }
@@ -125,8 +133,25 @@ final class ownreport {
         if (!api::is_enabled()) {
             return null;
         }
-        $coursecontext = course_context::instance($courseid, IGNORE_MISSING);
-        if (!$coursecontext) {
+        // From here to the activity, core's require_login($course) in its own order: whoever it would stop keeps its
+        // answer, before anything the address names is looked up.
+        if (self::session_stops()) {
+            return null;
+        }
+        $course = $DB->get_record('course', ['id' => $courseid], 'id, visible, deletioninprogress');
+        if (!$course || !empty($course->deletioninprogress)) {
+            return null;
+        }
+        $coursecontext = course_context::instance($courseid);
+        // A switched role enters a hidden course and is listed by core from the role it left: core's page.
+        if (is_role_switched($courseid)) {
+            return null;
+        }
+        if (self::borrowed_session_stops($coursecontext)) {
+            return null;
+        }
+        // The course visible to the viewer, and an active way in: a suspended, ended or future enrolment is not one.
+        if (!coursestaff::enters($course)) {
             return null;
         }
         // Core lists the learners of the activity's context when one is named.
@@ -161,7 +186,7 @@ final class ownreport {
         if (!user_competency::can_read_user_in_course($userid, $courseid)) {
             return null;
         }
-        // Suspended enrolments count, because core's list of learners counts them.
+        // Core's list of learners, which counts a suspended enrolment beside the active one asked above.
         if (!is_enrolled($learnercontext, $userid, classreport::GRADABLE)) {
             return null;
         }
@@ -179,6 +204,55 @@ final class ownreport {
             $params['mod'] = $moduleid;
         }
         return new \core\url(self::SCRIPT, $params);
+    }
+
+    /**
+     * Whether core's require_login() would stop the session before it looks at the course.
+     *
+     * Its steps between "logged in" and the course, each of which answers with a page of its own whatever the address
+     * names: a password that must be changed, a profile that is not fully set up, a site policy not agreed to and
+     * maintenance mode. The session is the viewer's, as there.
+     *
+     * @return bool
+     */
+    private static function session_stops(): bool {
+        global $CFG, $USER;
+
+        if (get_user_preferences('auth_forcepasswordchange') && !\core\session\manager::is_loggedinas()) {
+            return true;
+        }
+        if (user_not_fully_set_up($USER, true)) {
+            return true;
+        }
+        // An administrator is past the two below.
+        if (is_siteadmin()) {
+            return false;
+        }
+        if (empty($USER->policyagreed) && (new \core_privacy\local\sitepolicy\manager())->get_redirect_url(false)) {
+            return true;
+        }
+        return !empty($CFG->maintenance_enabled)
+            && !has_capability('moodle/site:maintenanceaccess', system_context::instance());
+    }
+
+    /**
+     * Whether core's require_login($course) would stop a session logged in as somebody else.
+     *
+     * The real user must have a way into the course asked for, or core answers a notice. A session borrowed inside one
+     * course needs no line here: core answers it no capability outside that course and none in a user's context, so
+     * the checks on the report refuse it everywhere, as core's page does.
+     *
+     * @param course_context $coursecontext The course's context.
+     * @return bool
+     */
+    private static function borrowed_session_stops(course_context $coursecontext): bool {
+        if (!\core\session\manager::is_loggedinas()) {
+            return false;
+        }
+        $realuser = \core\session\manager::get_realuser();
+        return !is_enrolled($coursecontext, $realuser->id, '', true)
+            && !is_viewing($coursecontext, $realuser->id)
+            && !is_siteadmin($realuser->id);
     }
 
     /**

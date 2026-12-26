@@ -563,9 +563,14 @@ final class population {
            count line beside it answer the same request, and before the partition below, so a
            header counts its child's whole subtree while the page under it lists none of it. A
            panel's request under a criterion takes the same tally for its strip: only the subareas
-           holding a result are offered then. */
+           holding a result are offered then. So does a flat page whose tree offers the areas of
+           the matches (tree_offers_matches()). */
         $tally = [];
-        if ($criteria->is_grouped() || ($criteria->withcategories && $criteria->has_filters())) {
+        if (
+            $criteria->is_grouped()
+            || ($criteria->withcategories && $criteria->has_filters())
+            || self::tree_offers_matches($scope, $criteria)
+        ) {
             foreach ($ids as $courseid) {
                 $categoryid = (int) $kept[$courseid]->category;
                 $tally[$categoryid] = ($tally[$categoryid] ?? 0) + 1;
@@ -899,11 +904,28 @@ final class population {
         $result->counts = ['total' => $result->total];
         self::offer_matches($scope, $plain, $tally);
         $result->directory = self::directory($scope);
+        $result->pruned = self::leaves_out_areas($scope);
         if ($term !== '') {
             self::root_counts($scope, $result, $tally);
         }
         self::open_panel($criteria, $result, $result->directory, true);
         return $result;
+    }
+
+    /**
+     * Whether the request needs its matches tallied by category for its tree alone ({@see offer_matches()}).
+     *
+     * Only where the rule of {@see offers} prunes and something narrows the page: any other tree names the same areas
+     * whatever matched. It is asked of the web service's requests too, whose answers draw no tree but name the chosen
+     * category from it (the filter's chip and the count line). Under a chosen category the tally spans that
+     * category's subtree, as the listing does.
+     *
+     * @param scope $scope The admitted subtree.
+     * @param criteria $criteria The request.
+     * @return bool
+     */
+    private static function tree_offers_matches(scope $scope, criteria $criteria): bool {
+        return $scope->relevant !== null && $criteria->has_filters();
     }
 
     /**
@@ -1315,13 +1337,20 @@ final class population {
      * what records() selects (id, category, visible, liststate and the context preload columns); the list
      * goes to the plugin's probe as the population's does, so keep it to a page.
      *
-     * An anonymous scope admits nothing here, and a row outside the scope's admitted categories is dropped.
+     * An anonymous scope admits nothing here, a row outside the scope's admitted categories is dropped, and a scope of
+     * another viewer is answered nothing: its clamps and enrolments are that viewer's, and the capabilities and the
+     * plugin's rule read the current user, so its rows would be judged half as one viewer and half as another.
      *
-     * @param scope $scope An admitted scope whose categories hold every row's category.
+     * @param scope $scope An admitted scope of the current user, whose categories hold every row's category.
      * @param \stdClass[] $records The rows, keyed by course id.
      * @return \stdClass[] The rows this viewer may see, same keys, same order.
      */
     public static function admitted(scope $scope, array $records): array {
+        global $USER;
+
+        if ($scope->viewerid !== (int) $USER->id) {
+            return [];
+        }
         // A row whose category the scope never admitted (outside a narrowed root) is not this scope's to answer,
         // because gate() reads a missing clamp as no clamp.
         $known = array_flip($scope->population_categories());
@@ -1929,12 +1958,22 @@ final class population {
     private static function posters_and_panel(scope $scope, criteria $criteria, page_result $result): void {
         if ($criteria->withposters && self::partitions($criteria)) {
             $result->posters = self::posters($scope, $result->accordion, $criteria->has_filters());
-            $result->pruned = (bool) array_filter(
-                $scope->children,
-                static fn(int $childid): bool => $scope->is_open($childid) && !$scope->is_relevant($childid)
-            );
+            $result->pruned = self::leaves_out_areas($scope);
         }
         self::open_panel($criteria, $result, $result->posters, false);
+    }
+
+    /**
+     * Whether the rule of {@see offers} leaves out an area this viewer may browse, among the page's direct children.
+     *
+     * @param scope $scope The admitted subtree, after {@see offer_matches()}.
+     * @return bool
+     */
+    private static function leaves_out_areas(scope $scope): bool {
+        return (bool) array_filter(
+            $scope->children,
+            static fn(int $childid): bool => $scope->is_open($childid) && !$scope->is_relevant($childid)
+        );
     }
 
     /**
@@ -2539,10 +2578,16 @@ final class population {
            no population, so the anonymous tree's "holds a public course somewhere" rule, the
            accordion's per-child numbers and the partition's own total are questions about rows
            nobody holds; a tally of one row per category answers all three. A logged-in viewer of
-           a flat organisation needs none of them and pays nothing - except a panel's request
-           under a criterion, whose strip offers only the subareas holding a result. */
+           a flat organisation needs none of them and pays nothing - except under a criterion, for
+           a panel's request, whose strip offers only the subareas holding a result, and for a tree
+           that offers the areas of the matches (tree_offers_matches()). */
         $tally = [];
-        if ($scope->anonymous || self::partitions($criteria) || ($criteria->withcategories && $criteria->has_filters())) {
+        if (
+            $scope->anonymous
+            || self::partitions($criteria)
+            || ($criteria->withcategories && $criteria->has_filters())
+            || self::tree_offers_matches($scope, $criteria)
+        ) {
             $tally = $DB->get_records_sql_menu(
                 "SELECT c.category, COUNT(1) FROM {course} c {$join} WHERE {$where} GROUP BY c.category",
                 $params

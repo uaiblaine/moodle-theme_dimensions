@@ -34,6 +34,9 @@ global $CFG;
 require_once(__DIR__ . '/fixture.php');
 require_once($CFG->dirroot . '/course/lib.php');
 require_once($CFG->dirroot . '/course/format/topics/lib.php');
+require_once($CFG->dirroot . '/course/format/weeks/lib.php');
+require_once($CFG->dirroot . '/course/format/social/lib.php');
+require_once($CFG->dirroot . '/course/format/singleactivity/lib.php');
 require_once($CFG->dirroot . '/course/format/tests/fixtures/format_theunittest.php');
 require_once(__DIR__ . '/../../fixtures/own_view_url_format.php');
 

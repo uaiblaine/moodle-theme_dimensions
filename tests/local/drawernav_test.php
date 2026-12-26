@@ -26,6 +26,7 @@
 namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for the mobile drawer's decision and template data.
@@ -230,9 +231,9 @@ final class drawernav_test extends \advanced_testcase {
         $this->assertSame('fa fa-graduation-cap', $mycourses['icon']);
         $this->assertTrue($mycourses['iscurrent']);
         $this->assertSame(
-            (new \moodle_url('/my/courses.php', ['a' => 1, 'b' => 2]))->out(),
+            (new \moodle_url('/my/courses.php', ['a' => 1, 'b' => 2]))->out(false),
             $mycourses['url'],
-            'A moodle_url is spelled escaped, as the template prints it raw.'
+            'Plain: the template escapes it.'
         );
         $this->assertSame(drawernav::DEFAULT_ICON, $custom['icon']);
         $this->assertSame([], $context['panels']);
@@ -267,6 +268,72 @@ final class drawernav_test extends \advanced_testcase {
         $this->assertStringContainsString('fa-star', $faq['text']);
         $this->assertSame(drawernav::DEFAULT_ICON, $contact['icon'], 'Control: an item without one gets the default.');
         $this->assertSame([['name' => 'target', 'value' => '__blank']], $contact['attributes'], 'Only the allowlisted attributes.');
+    }
+
+    /**
+     * The addresses a smart menu item is given once Boost Union has put a name into it, and what the drawer links to.
+     *
+     * @return array[] The address as \core\url takes it, and the expected plain address.
+     */
+    public static function smart_address_provider(): array {
+        return [
+            'a script' => ['javascript:%0Aalert(1)', '#'],
+            'a script, in capitals' => ['JavaScript:alert(1)', '#'],
+            'a script behind a blank' => [' javascript:alert(1)', '#'],
+            'a script spelled with a character reference' => ['javascript&#58;alert(1)', '#'],
+            'data' => ['data:text/html,x', '#'],
+            'a scheme no link of the navigation names' => ['ftp://example.com/a', '#'],
+            'control: https' => ['https://example.com/a?b=1&c=2#d', 'https://example.com/a?b=1&c=2#d'],
+            'control: a mail' => ['mailto:someone@example.com', 'mailto:someone@example.com'],
+            'control: relative, a colon in the query' => ['course/view.php?name=a:b', 'course/view.php?name=a%3Ab'],
+            'control: no address' => ['#', '#'],
+        ];
+    }
+
+    /**
+     * A smart menu item's address of a scheme outside the allowlist is no link, as a row and as its panel's own address:
+     * it becomes the '#' Boost Union gives an item without one.
+     *
+     * @param string $given The address, a name already in it.
+     * @param string $expected The plain address.
+     * @return void
+     */
+    #[DataProvider('smart_address_provider')]
+    public function test_a_smart_menu_address_links_only_to_an_allowed_scheme(string $given, string $expected): void {
+        $this->resetAfterTest();
+        $this->setUser(self::getDataGenerator()->create_user());
+
+        $leaf = $this->smartitem('Leaf', $given);
+        $leaf['url'] = new \core\url($given);
+        $top = $this->smartitem('Top', $given, [$leaf]);
+        $top['url'] = new \core\url($given);
+        $context = $this->context([$this->smartmenu('Menu', [$top])]);
+
+        $this->assertSame($expected, $context['panels'][0]['items'][0]['url']);
+        $this->assertSame($expected, $context['panels'][0]['url']);
+        $this->assertSame($expected !== '#', $context['panels'][0]['hasurl']);
+
+        $listed = drawernav::listed([$this->smartmenu('Menu', [$top])]);
+        $this->assertSame(s($expected), $listed[0]->children[0]['url'], 'The list Boost Union draws: escaped.');
+        $this->assertSame(s($expected), $listed[0]->children[0]['children'][0]['url']);
+    }
+
+    /**
+     * The custom menu's address comes escaped and is held plain, and its scheme is the site's own choice.
+     *
+     * @return void
+     */
+    public function test_a_custom_menu_address_is_decoded_and_not_judged(): void {
+        $this->resetAfterTest();
+        $this->setUser(self::getDataGenerator()->create_user());
+        $custom = static fn(string $url): \stdClass => (object) ['sort' => 3, 'text' => 'Custom', 'isactive' => false,
+            'url' => (new \core\url($url))->out(), 'haschildren' => false, 'children' => []];
+        $nodes = [$custom('https://example.com/x?a=1&b=2'), $custom('moodlemobile://open')];
+        $this->assertSame('https://example.com/x?a=1&amp;b=2', $nodes[0]->url, 'Precondition: escaped, as core exports it.');
+
+        $items = $this->context($nodes)['sections'][0]['items'];
+        $this->assertSame(['https://example.com/x?a=1&b=2', 'moodlemobile://open'], array_column($items, 'url'));
+        $this->assertEquals($nodes, drawernav::listed($nodes), 'Boost Union\'s list gets it as it came.');
     }
 
     /**

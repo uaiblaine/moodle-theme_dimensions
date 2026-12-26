@@ -41,7 +41,7 @@
 
     * rootid - The root panel's id
     * sections - id, label, items (see theme_dimensions/drawer_item)
-    * panels - id, parentid, level, title, backaria, items, hasurl, url, openlabel
+    * panels - id, parentid, level, title, backaria, items, hasurl, url (plain), openlabel
 
     Example context (json):
     {
@@ -161,7 +161,7 @@
                 {{#items}}<li class="dimensions-drawer-row">{{> theme_dimensions/drawer_item }}</li>{{/items}}
             </ul>
             {{#hasurl}}
-            <a class="dimensions-drawer-openparent" href="{{{url}}}">{{openlabel}}</a>
+            <a class="dimensions-drawer-openparent" href="{{url}}">{{openlabel}}</a>
             {{/hasurl}}
         </div>
         {{/panels}}

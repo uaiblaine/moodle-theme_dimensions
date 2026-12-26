@@ -494,10 +494,11 @@ final class competency_scss_test extends \advanced_testcase {
     }
 
     /**
-     * On a row with a menu, the block's access pill moves beside the menu, at both pointer sizes.
+     * On a row with a menu, the access pill of a vertical card moves beside the menu, at both pointer sizes.
      *
-     * The block draws the pill at the card's top right corner, where the row menu sits: the template marks the rows
-     * that have a menu, under the same flag as the menu itself, and the sheet moves the pill on those rows alone.
+     * The block draws that pill at the card's top right corner, where the row menu sits: the template marks the rows
+     * that have a menu, under the same flag as the menu itself, and the sheet moves the pill on those rows alone. A
+     * horizontal card's pill carries the same class and stands at the top left, so the rule leaves it out.
      *
      * @return void
      */
@@ -513,12 +514,48 @@ final class competency_scss_test extends \advanced_testcase {
         foreach ($this->rules($this->stylesheet()) as [$chain, $own]) {
             $rules[$chain] = $this->declarations($own);
         }
-        $pill = '.dim-comp-plans .dim-comp-plan-managed .dims-card-access-btn';
+        $pill = '.dim-comp-plans .dim-comp-plan-managed .dims-card-access-btn:not(.dims-card-access-btn-horizontal)';
         $this->assertSame('3.375rem', $rules[$pill]['right'] ?? null);
         $this->assertSame('.75rem', $rules[$pill]['top'] ?? null);
         $coarse = '@media (pointer: coarse) | ' . $pill;
         $this->assertSame('3.625rem', $rules[$coarse]['right'] ?? null);
         $this->assertSame('.875rem', $rules[$coarse]['top'] ?? null);
+        foreach (array_keys($rules) as $chain) {
+            $this->assertDoesNotMatchRegularExpression(
+                '~\.dims-card-access-btn(?!:not\(\.dims-card-access-btn-horizontal\)|-)~',
+                $chain,
+                'The horizontal card keeps its pill where the block draws it.'
+            );
+        }
+    }
+
+    /**
+     * On a horizontal card block_dimensions draws the favourite star at the top right corner, which the row menu takes: on
+     * a managed plan the star moves beside the menu, and the title of a card that has a star ends before it.
+     *
+     * @return void
+     */
+    public function test_the_star_of_a_horizontal_card_sits_beside_the_row_menu(): void {
+        $rules = [];
+        foreach ($this->rules($this->stylesheet()) as [$chain, $own]) {
+            $rules[$chain] = $this->declarations($own);
+        }
+        $star = '.dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal > .dims-fav-btn';
+        $title = $star . ' ~ .card-body .card-title';
+        $blocks = '.block_dimensions .plan-card.plan-card-horizontal > .dims-fav-btn';
+        $this->assertGreaterThan(0, self::specificity($star) <=> self::specificity($blocks), 'It outweighs the block\'s rule.');
+
+        // In px: the menu is its trigger, a padding of 2 and a line of 1 on each side, 8 from the card's edge; the star is a
+        // 32 disc placed from inside the card's line of 1; the body's own padding is 16.
+        foreach (['' => 32, '@media (pointer: coarse) | ' => 36] as $media => $trigger) {
+            $menu = 8 + $trigger + 6;
+            $near = 1 + 16 * (float) ($rules[$media . $star]['right'] ?? '0');
+            preg_match_all('~([+-]?) ?([\d.]+)rem~', $rules[$media . $title]['padding-right'] ?? '', $terms, PREG_SET_ORDER);
+            $padding = array_sum(array_map(static fn(array $term): float => (float) ($term[1] . $term[2]), $terms));
+            $text = 1 + 16 + 16 * $padding;
+            $this->assertGreaterThanOrEqual($menu + 8, $near, "{$media}The star clears the menu.");
+            $this->assertGreaterThanOrEqual($near + 32 + 4, $text, "{$media}The title clears the star.");
+        }
     }
 
     /**

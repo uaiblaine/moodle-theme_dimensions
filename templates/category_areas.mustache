@@ -51,8 +51,11 @@
     A category page the relevant areas' rule left with no poster draws the
     section hidden (isbare): the client shows it with the areas where a search
     made in place finds something. The root's own box, "no category to show", is
-    always in the document, hidden while there is a poster, for a search cleared
-    in place that takes every poster away.
+    always in the document, hidden while there is a poster or while the "nothing
+    matches" box speaks, for a search cleared in place that takes every poster
+    away. A root that rule left with no poster keeps its search line, so it keeps
+    the grid, the panel's place and the boxes of a search too (nogrid is off): the
+    client answers a term there as on any root.
 
     Under a search or a filter the section says so (data-filtered) and carries
     the sentence a zero panel's announcement ends with (data-elsewhere). Every
@@ -88,6 +91,7 @@
         "filtered": true,
         "elsewhere": "There are results in one other area.",
         "hasposters": true,
+        "nogrid": false,
         "isbare": false,
         "posters": [
             {
@@ -267,7 +271,7 @@
         <a class="dim-areas__skip" href="#dim-direct-title" data-region="dim-direct-skip"{{^hasdirectlink}} hidden{{/hasdirectlink}}>{{directlinklabel}}</a>
         {{/isroot}}
     </div>
-    {{#hasposters}}
+    {{^nogrid}}
     <ul class="dim-vitrine__grid dim-areas__grid" role="list" data-region="dim-areas-grid">
         {{#posters}}
         <li class="dim-areas__item"{{#hidden}} hidden{{/hidden}}>{{> theme_dimensions/category_directory_card }}</li>
@@ -311,9 +315,9 @@
             {{/nomatch.areas}}
         </ul>
     </details>
-    {{/hasposters}}
+    {{/nogrid}}
     {{#isroot}}
-    <div class="dim-vitrine__empty" data-region="dim-vitrine-empty"{{#hasposters}} hidden{{/hasposters}}>
+    <div class="dim-vitrine__empty" data-region="dim-vitrine-empty"{{#hasposters}} hidden{{/hasposters}}{{^hasposters}}{{#allempty}} hidden{{/allempty}}{{/hasposters}}>
         <p>{{emptylabel}}</p>
     </div>
     {{/isroot}}

@@ -89,6 +89,10 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             . '.surfaces { --page: #{$dark-surface-page}; --white: #{$dark-surface-raised}; '
             . '--recessed: #{$dark-surface-recessed}; --secondary: #{$body-secondary-bg-dark}; '
             . ($palette === 'adaptive' ? '--card: #{$dimensions-dark-card}; ' : '') . '}'
+            . '.rows { --primary: #{$primary-bg-subtle-dark}; --secondary: #{$secondary-bg-subtle-dark}; '
+            . '--success: #{$success-bg-subtle-dark}; --info: #{$info-bg-subtle-dark}; '
+            . '--warning: #{$warning-bg-subtle-dark}; --danger: #{$danger-bg-subtle-dark}; '
+            . '--light: #{$body-tertiary-bg-dark}; }'
         )->getCss();
     }
 
@@ -308,9 +312,18 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             'checked' => $rule('.form-check-input:checked')['background-color'],
             'checked edge' => $rule('.form-check-input:checked')['border-color'],
             'bar' => $bar['background-color'],
-            'range' => $rule('.form-range::-webkit-slider-thumb')['background-color'],
-            'range, Firefox' => $rule('.form-range::-moz-range-thumb')['background-color'],
+            'range' => $rule('.form-range:not(:disabled)::-webkit-slider-thumb')['background-color'],
+            'range, Firefox' => $rule('.form-range:not(:disabled)::-moz-range-thumb')['background-color'],
+            'range, pressed' => $rule('.form-range:not(:disabled)::-webkit-slider-thumb:active')['background-color'],
+            'range, pressed, Firefox' => $rule('.form-range:not(:disabled)::-moz-range-thumb:active')['background-color'],
         ];
+        $this->assertNotSame($fills['range'], $fills['range, pressed'], 'A pressed thumb shows it.');
+        $this->assertNotSame($fills['range, Firefox'], $fills['range, pressed, Firefox'], 'A pressed thumb shows it.');
+        $this->assertDoesNotMatchRegularExpression(
+            '/\.form-range(?!:not\(:disabled\))/',
+            $css,
+            'A disabled range keeps the grey of Bootstrap.'
+        );
         foreach ($this->properties($css, '.surfaces') as $surface => $ground) {
             foreach ($fills as $name => $fill) {
                 $ratio = $this->contrast($ground, $fill);
@@ -331,6 +344,62 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             $this->assertGreaterThanOrEqual(4.5, $this->contrast($bar['background-color'], $mark[1]), $selector);
         }
         $this->assertSame('var(--dimensions-focus-ring)', $rule('.btn:focus-visible')['outline-color'] ?? '');
+    }
+
+    /**
+     * The brands under each dark palette, and a chosen control colour just short of white, which a lighter step barely moves.
+     *
+     * @return array
+     */
+    public static function switches(): array {
+        $chosen = '$dimensions-dark-control: #f7f7f7;';
+        return self::palettes() + [
+            'near white chosen, adaptive' => ['#0f6cbf', 'adaptive', $chosen],
+            'near white chosen, core' => ['#0f6cbf', 'core', $chosen],
+        ];
+    }
+
+    /**
+     * The design system's switch that is on reads on every dark surface, its thumb reads on its track, and it shows a
+     * hover on the control and on the input, core's edit switch's, for any brand, with a control colour chosen or not.
+     *
+     * @param string $brand The brand colour.
+     * @param string $palette The dark palette.
+     * @param string $before Sass written before the palette's files.
+     */
+    #[DataProvider('switches')]
+    public function test_a_switch_that_is_on_reads_on_a_dark_page(string $brand, string $palette, string $before = ''): void {
+        $css = $this->compile($brand, $before, $palette);
+        $colour = function (string $selector) use ($css): string {
+            $found = preg_match(
+                '/' . preg_quote(':root[data-bs-theme="dark"] ' . $selector, '/')
+                . '(?:,[^{]*)?\s*\{\s*background-color: ([^;]+);/',
+                $css,
+                $value
+            );
+            $this->assertSame(1, $found, $selector);
+            return $value[1];
+        };
+        $on = '.mds-switch-input:checked' . ($palette === 'core' ? ':not(:disabled)' : '') . ' + .mds-switch-control ';
+        $thumb = $colour($on . '.mds-switch-thumb');
+        $hover = '.mds-switch-input:checked:not(:disabled)';
+        $tracks = [
+            'rest' => $colour($on . '.mds-switch-track'),
+            'control hovered' => $colour($hover . ' + .mds-switch-control:hover .mds-switch-track'),
+            'input hovered' => $colour($hover . ':hover + .mds-switch-control .mds-switch-track'),
+        ];
+        foreach ($tracks as $state => $track) {
+            foreach ($this->properties($css, '.surfaces') as $surface => $ground) {
+                $ratio = $this->contrast($ground, $track);
+                $this->assertGreaterThanOrEqual(3.0, $ratio, sprintf('%s %s on %s: %.2f', $state, $track, $surface, $ratio));
+            }
+            $ratio = $this->contrast($track, $thumb);
+            $this->assertGreaterThanOrEqual(3.0, $ratio, sprintf('The thumb %s on %s %s: %.2f', $thumb, $state, $track, $ratio));
+        }
+        // A step a person sees: a lighter one moves a track near the top of the scale by next to nothing.
+        $step = $this->contrast($tracks['rest'], $tracks['control hovered']);
+        $this->assertGreaterThanOrEqual(1.1, $step, "{$tracks['control hovered']} over {$tracks['rest']}");
+        $this->assertSame($tracks['control hovered'], $tracks['input hovered']);
     }
 
     /**
@@ -370,12 +439,13 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         $this->assertNotContains('#03a51a', $derived, 'Control: nothing chosen.');
         if ($palette === 'core') {
             $this->assertSame('', $derived['card'], 'The one of post.scss.');
-            $this->assertSame('', $derived['switch'], "Core's own switch.");
         }
+        $this->assertSame($derived['control'], $derived['switch'], 'The switch takes the fill of the other controls.');
     }
 
     /**
-     * A table's coloured row takes the mode's ink and ground, never Bootstrap's light tint with black text.
+     * A table's coloured row takes the mode's ink and ground, never Bootstrap's light tint with black text, and the
+     * table's own line.
      *
      * @param string $palette The dark palette.
      */
@@ -385,6 +455,7 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         $css = $this->compile('#0f6cbf', '', $palette);
         foreach (['primary', 'secondary', 'success', 'info', 'warning', 'danger'] as $tone) {
             $row = $this->properties($css, ':root[data-bs-theme="dark"] .table-' . $tone);
+            $this->assertSame('var(--bs-border-color)', $row['--bs-table-border-color'] ?? '', $tone);
             foreach (['', 'striped-', 'active-', 'hover-'] as $state) {
                 $this->assertSame("var(--bs-{$tone}-text-emphasis)", $row["--bs-table-{$state}color"], $tone . $state);
                 $this->assertSame("var(--bs-{$tone}-bg-subtle)", $row["--bs-table-{$state}bg"], $tone . $state);
@@ -393,5 +464,42 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
         $light = $this->properties($css, ':root[data-bs-theme="dark"] .table-light');
         $this->assertSame('var(--bs-body-color)', $light['--bs-table-color']);
         $this->assertSame('var(--bs-tertiary-bg)', $light['--bs-table-bg']);
+        $this->assertSame('var(--bs-border-color)', $light['--bs-table-border-color'] ?? '');
+    }
+
+    /**
+     * Inline code reads on a coloured row's dark ground, in core's colour for code in a table and in the literal that
+     * stands in for it on a core without one.
+     *
+     * Core's colour for code on a light tint is the control: it is lost on these grounds, and only a selector of four
+     * classes outweighs the two that set it (table-code.scss: three classes and two elements, two classes and one).
+     *
+     * @param string $brand The brand colour.
+     * @param string $palette The dark palette.
+     */
+    #[DataProvider('palettes')]
+    public function test_code_reads_on_a_coloured_row(string $brand, string $palette): void {
+        global $CFG;
+
+        // The preset's colour for code on a dark page, which Bootstrap's default is not.
+        $css = $this->compile($brand, '@import "design-system"; $code-color-dark: $mds-color-pink-200;', $palette);
+        $moodle = new \core_scss();
+        $moodle->setImportPaths([$CFG->dirroot . '/theme/boost/scss']);
+        $codes = $this->properties($moodle->compileString(
+            '@import "design-system"; .code { --table: #{$mds-color-pink-100}; --tinted: #{$mds-color-pink-700}; }'
+        )->getCss(), '.code');
+        $values = $this->properties($css);
+        foreach ($this->properties($css, '.rows') as $name => $ground) {
+            $tone = ltrim($name, '-');
+            $ground = $values["--bs-{$tone}-bg-subtle"] ?? $ground;
+            $selector = ':root[data-bs-theme="dark"] .table > * :is(.table-' . $tone . ', .table-' . $tone . ' *)';
+            $code = $this->properties($css, $selector)['--bs-code-color'] ?? '';
+            $this->assertSame(1, preg_match('/^var\(--bs-table-code-color, (#[0-9a-f]{6})\)$/', $code, $literal), $code);
+            $this->assertLessThan(4.5, $this->contrast($ground, $codes['--tinted']), "Control: {$tone}.");
+            foreach ([$codes['--table'], $literal[1]] as $ink) {
+                $ratio = $this->contrast($ground, $ink);
+                $this->assertGreaterThanOrEqual(4.5, $ratio, sprintf('%s on %s %s: %.2f', $ink, $tone, $ground, $ratio));
+            }
+        }
     }
 }

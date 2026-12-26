@@ -317,7 +317,7 @@ const paintOthers = /* @__PURE__ */ __name((areas, accordion, filtered) => {
 }, "paintOthers");
 const focusShown = /* @__PURE__ */ __name((areas) => {
   const box = areas.querySelector(SELECTORS.nomatch);
-  const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden);
+  const left = Array.from(areas.querySelectorAll(SELECTORS.area)).find((poster) => !itemOf(poster).hidden && !poster.closest("details:not([open])"));
   const target = box && !box.hidden ? box.querySelector(SELECTORS.nomatchsummary) : left?.querySelector(SELECTORS.control);
   const listing = areas.closest(SELECTORS.listing);
   const page = [

@@ -115,14 +115,22 @@ final class live {
     }
 
     /**
-     * The answer of the live service for a viewer's scope.
+     * The answer of the live service for the current user's scope.
      *
-     * @param scope $scope The viewer's Guide scope ({@see scope::for_live()}).
+     * A scope of another viewer is answered nothing: it admits the courses of that viewer, while the visibility of each
+     * activity, the count and the alert are asked of the current user.
+     *
+     * @param scope $scope The current user's Guide scope ({@see scope::for_live()}).
      * @param int[] $cmids The course modules asked about, at most {@see MAX}.
      * @param int $now The instant.
      * @return array ['items' => ..., 'unscheduled' => ..., 'now' => int], {@see \theme_dimensions\external\get_guide_live}.
      */
     public static function answer(scope $scope, array $cmids, int $now): array {
+        global $USER;
+
+        if ($scope->viewerid !== (int) $USER->id) {
+            return ['items' => [], 'unscheduled' => [], 'now' => $now];
+        }
         $memo = [];
         return [
             'items' => self::items($scope, $cmids, $now, $memo),

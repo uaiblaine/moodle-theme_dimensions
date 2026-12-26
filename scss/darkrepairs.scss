@@ -37,6 +37,15 @@ $control-fill: dark-readable(if($dimensions-dark-control == null, $primary, $dim
 
 $control-mark: color-contrast($control-fill);
 
+// A pressed thumb and a hovered switch: a step lighter, or darker for a fill on which that step would not show (core's
+// measure reads up to 1.2 % over).
+$control-fill-tint: tint-color($control-fill, 15%);
+$control-fill-active: if(
+    _contrast-reaches($control-fill, $control-fill-tint, 1.12),
+    $control-fill-tint,
+    shade-color($control-fill, 15%)
+);
+
 // Bootstrap's own drawing of a mark, in the colour that reads on the fill.
 //
 // @param {String} $image Bootstrap's image.
@@ -75,11 +84,19 @@ $control-mark: color-contrast($control-fill);
         color: $control-mark;
     }
 
-    .form-range::-webkit-slider-thumb {
+    /* Never a disabled one: this rule outranks Bootstrap's grey for it, and its pressed thumb, which is given again. The
+       engines' names stay in rules of their own, because a browser drops a list with a name it does not know. */
+    .form-range:not(:disabled)::-webkit-slider-thumb {
         background-color: $control-fill;
     }
-    .form-range::-moz-range-thumb {
+    .form-range:not(:disabled)::-moz-range-thumb {
         background-color: $control-fill;
+    }
+    .form-range:not(:disabled)::-webkit-slider-thumb:active {
+        background-color: $control-fill-active;
+    }
+    .form-range:not(:disabled)::-moz-range-thumb:active {
+        background-color: $control-fill-active;
     }
 
     /* Core rings a focused button in its own colour darkened by 40 %, which is black for a dark one. */
@@ -89,14 +106,20 @@ $control-mark: color-contrast($control-fill);
     }
 }
 
-/* An administrator's colour fills the course card's progress and the design system's switch too, never a disabled one.
-   Without one, post.scss and core draw them; the adaptive palette always does (scss/adaptivepalette.scss). */
+/* An administrator's colour fills the course card's progress too. Without one, post.scss draws it; the adaptive palette
+   always does (scss/adaptivepalette.scss). */
 @if $dimensions-dark-control != null and $dimensions-dark-palette != adaptive {
     :root[data-bs-theme="dark"],
     :root[data-bs-theme="dark"] body,
     :root[data-bs-theme="dark"] .modal {
         --dimensions-card-fill: #{$control-fill};
     }
+}
+
+/* The design system's switch that is on, never a disabled one: core gives the edit switch the raw brand, which a dark one
+   loses on the page, and its thumb a tint that sinks into it. The adaptive palette draws the whole switch itself. Core's
+   edit switch hovers on the input, the others on the control. */
+@if $dimensions-dark-palette != adaptive {
     :root[data-bs-theme="dark"] .mds-switch-input:checked:not(:disabled) + .mds-switch-control {
         .mds-switch-track {
             background-color: $control-fill;
@@ -106,11 +129,19 @@ $control-mark: color-contrast($control-fill);
             background-color: $control-mark;
         }
     }
+    :root[data-bs-theme="dark"] .mds-switch-input:checked:not(:disabled) + .mds-switch-control:hover .mds-switch-track,
+    :root[data-bs-theme="dark"] .mds-switch-input:checked:not(:disabled):hover + .mds-switch-control .mds-switch-track {
+        background-color: $control-fill-active;
+        color: $control-fill-active;
+    }
 }
 
 /* ---- A table's coloured rows ---- */
 /* Bootstrap writes a coloured row as a light tint with black text in both modes, and Boost's cells take the row's text and
-   not its tint, so on a dark page the text is black on the page. The row takes the mode's own pair. */
+   not its tint, so on a dark page the text is black on the page. The row takes the mode's own pair, and the table's line,
+   where Bootstrap's is a light pastel. Core darkens inline code for the light tint (table-code.scss, from 5.3.2): here it
+   takes the dark mode's colour for code in a table, or its colour for code where core has no such name. The selector
+   carries four classes because core's carry three. */
 @each $tone in ("primary", "secondary", "success", "info", "warning", "danger", "light") {
     $ink: if($tone == "light", var(--#{$prefix}body-color), var(--#{$prefix}#{$tone}-text-emphasis));
     $ground: if($tone == "light", var(--#{$prefix}tertiary-bg), var(--#{$prefix}#{$tone}-bg-subtle));
@@ -123,5 +154,9 @@ $control-mark: color-contrast($control-fill);
         --#{$prefix}table-striped-bg: #{$ground};
         --#{$prefix}table-active-bg: #{$ground};
         --#{$prefix}table-hover-bg: #{$ground};
+        --#{$prefix}table-border-color: var(--#{$prefix}border-color);
+    }
+    :root[data-bs-theme="dark"] .table > * :is(.table-#{$tone}, .table-#{$tone} *) {
+        --#{$prefix}code-color: var(--#{$prefix}table-code-color, #{$code-color-dark});
     }
 }
