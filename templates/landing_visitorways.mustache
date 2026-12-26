@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/landing_visitorways
+
+    What a visitor is told, before logging in, of the ways an account would have into a course: the
+    price of each paid one, with no payment button, then the seats and the deadline of the open ones.
+    Two flat lists, never a way in: nothing here is pressed.
+
+    Example context (json):
+    {
+        "prices": [
+            {
+                "name": "Student",
+                "amount": "R$ 290.00",
+                "access": "Access for 365 days after payment",
+                "gateways": "Pay with PayPal or Stripe",
+                "surcharge": true,
+                "hasnotes": true
+            }
+        ],
+        "hasprices": true,
+        "offers": [
+            {
+                "name": "In-person",
+                "hasseats": true,
+                "seats": "120 seats",
+                "hasuntil": true,
+                "until": "Enrolment until 05/11/26",
+                "urgent": null
+            }
+        ],
+        "hasoffers": true
+    }
+}}
+{{#hasprices}}
+    <ul class="dimensions-landing__prices list-unstyled" data-region="dimensions-landing-prices">
+        {{#prices}}
+            <li>
+                {{#name}}<span class="dimensions-landing__offername">{{.}}</span>{{/name}}
+                {{> theme_dimensions/landing_price }}
+            </li>
+        {{/prices}}
+    </ul>
+{{/hasprices}}
+{{#hasoffers}}
+    <ul class="dimensions-landing__offers list-unstyled">
+        {{#offers}}
+            <li>
+                {{#name}}<span class="dimensions-landing__offername">{{.}}</span>{{/name}}
+                {{> theme_dimensions/landing_offer }}
+            </li>
+        {{/offers}}
+    </ul>
+{{/hasoffers}}
