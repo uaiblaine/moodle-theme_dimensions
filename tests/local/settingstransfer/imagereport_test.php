@@ -244,6 +244,61 @@ final class imagereport_test extends \advanced_testcase {
     }
 
     /**
+     * Boost Union's dark mode logos (2026100517), the site's two and a flavour's two, are logos to the report: held to
+     * the logo's width, and shown from the route that reads a size before the revision.
+     *
+     * The picture is wider than a logo may be and narrower than any other image may be, so only the role flags it: the
+     * control is the same picture as Boost Union's page background, which is in the export and not in the report.
+     *
+     * @return void
+     */
+    public function test_boost_unions_dark_mode_logos_are_held_as_logos(): void {
+        $system = \context_system::instance()->id;
+        $wide = self::png(imagereport::LOGO_SIDE + 1, 10);
+        foreach (['logodarkmode', 'logocompactdarkmode', 'backgroundimage'] as $area) {
+            $this->store($system, 'theme_boost_union', $area, 0, $area . '.png', $wide);
+            set_config($area, '/' . $area . '.png', 'theme_boost_union');
+        }
+        $flavour = $this->getDataGenerator()->get_plugin_generator('theme_boost_union')->create_flavour(['title' => 'Night']);
+        foreach (['flavours_look_logodarkmode', 'flavours_look_logocompactdarkmode'] as $area) {
+            $this->store($system, 'theme_boost_union', $area, (int) $flavour->id, $area . '.png', $wide);
+        }
+
+        $report = imagereport::build(catalogue::for_user());
+        $background = array_filter(
+            $report['population'],
+            static fn(string $path): bool => str_starts_with($path, 'files/theme_boost_union/backgroundimage/')
+        );
+        $this->assertCount(1, $background, 'Control: the page background is in the export.');
+        $this->assertNull($this->row($report, 'files/theme_boost_union/backgroundimage/'), 'Control: and is not flagged.');
+
+        foreach (['logodarkmode', 'logocompactdarkmode'] as $area) {
+            $row = $this->row($report, 'files/theme_boost_union/' . $area . '/');
+            $this->assertNotNull($row, 'The site\'s ' . $area . ' is held to the logo\'s width.');
+            // The order Boost Union's file callback reads for these areas: size, revision, file name.
+            $this->assertMatchesRegularExpression(
+                '~/pluginfile\.php/' . $system . '/theme_boost_union/' . $area . '/0x0/\d+/' . $area . '\.png$~',
+                $row['imageurl']
+            );
+        }
+        foreach (['flavours_look_logodarkmode', 'flavours_look_logocompactdarkmode'] as $area) {
+            $rows = array_values(array_filter(
+                $report['rows'],
+                static fn(array $row): bool => str_contains($row['path'], '/' . $area . '/')
+            ));
+            $this->assertCount(1, $rows, 'The flavour\'s ' . $area . ' is held to the logo\'s width.');
+            $this->assertMatchesRegularExpression(
+                '~/theme_boost_union/' . $area . '/' . (int) $flavour->id . '/0x0/\d+/' . $area . '\.png$~',
+                $rows[0]['imageurl']
+            );
+            $light = $area === 'flavours_look_logodarkmode' ? 'logosetting' : 'logocompactsetting';
+            $title = \theme_boost_union\util\settings::get_setting_darkmode_title($light);
+            $this->assertNotSame(get_string($light, 'theme_boost_union'), $title, 'Precondition: the two titles differ.');
+            $this->assertStringEndsWith(': ' . $title, $rows[0]['where'], 'The area is named as the flavour form names it.');
+        }
+    }
+
+    /**
      * A category's branding is reported only to a user who may edit that category, as it is exported.
      *
      * @return void

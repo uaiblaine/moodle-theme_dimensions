@@ -32,12 +32,13 @@ use theme_dimensions\local\settingstransfer\package;
  *
  * Boost Union has no API for a flavour: its page inserts or updates the row inline. write() mirrors the page's create
  * and edit branches (theme/boost_union/flavours/edit.php, the `create` and `edit` cases): the row with its cohort and
- * category lists JSON-encoded as strings, a new row at the next `sort`, the four `flavours_look_*` areas saved from a
+ * category lists JSON-encoded as strings, a new row at the next `sort`, the six `flavours_look_*` areas saved from a
  * draft with the page's options, the file names read back with \theme_boost_union\flavours\flavours::get_filename(), then
  * theme_reset_all_caches() and the flavours cache purge by event. remove() mirrors its `delete` case. Keep in step with
- * that page on every Boost Union update.
+ * that page on every Boost Union update: a column or an area the page gains and this class lacks is lost by a transfer
+ * with no word (the dark mode logos and colours of Boost Union 2026100517 were added that way).
  *
- * Left out: `id`, `sort` (a created row takes the next position) and the four `look_*` file names, which the write
+ * Left out: `id`, `sort` (a created row takes the next position) and the six `look_*` file names, which the write
  * derives from the files. A cohort list or category list that loses every key applies to nothing (Boost Union reads an
  * empty list as no match), which is closed already; the preview says which keys were lost.
  *
@@ -46,10 +47,12 @@ use theme_dimensions\local\settingstransfer\package;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class flavours extends table {
-    /** @var array The four file areas, by the column that holds the file name. */
+    /** @var array The six file areas, by the column that holds the file name. */
     public const AREAS = [
         'flavours_look_logo' => 'look_logo',
+        'flavours_look_logodarkmode' => 'look_logodarkmode',
         'flavours_look_logocompact' => 'look_logocompact',
+        'flavours_look_logocompactdarkmode' => 'look_logocompactdarkmode',
         'flavours_look_favicon' => 'look_favicon',
         'flavours_look_backgroundimage' => 'look_backgroundimage',
     ];
@@ -60,6 +63,12 @@ final class flavours extends table {
         'look_bootstrapcolorsuccess', 'look_bootstrapcolorinfo', 'look_bootstrapcolorwarning', 'look_bootstrapcolordanger',
         'look_aicoladministration', 'look_aicolassessment', 'look_aicolcollaboration', 'look_aicolcommunication',
         'look_aicolcontent', 'look_aicolinteractivecontent', 'look_aicolinterface', 'look_navbarcolor', 'look_navbartint',
+        'look_brandcolordarkmode', 'look_linkcolordarkmode', 'look_buttonbrandcolordarkmode',
+        'look_bootstrapcolorsuccessdarkmode', 'look_bootstrapcolorinfodarkmode', 'look_bootstrapcolorwarningdarkmode',
+        'look_bootstrapcolordangerdarkmode',
+        'look_aicoladministrationdarkmode', 'look_aicolassessmentdarkmode', 'look_aicolcollaborationdarkmode',
+        'look_aicolcommunicationdarkmode', 'look_aicolcontentdarkmode', 'look_aicolinteractivecontentdarkmode',
+        'look_aicolinterfacedarkmode',
     ];
 
     /** @var bool Whether a flavour was created by this import, for the purge event. */
@@ -196,7 +205,7 @@ final class flavours extends table {
     }
 
     /**
-     * The four areas, with the options of the flavour form's file managers.
+     * The six areas, with the options of the flavour form's file managers.
      *
      * @return array area => options.
      */
@@ -254,7 +263,7 @@ final class flavours extends table {
     }
 
     /**
-     * The files of a flavour's four areas.
+     * The files of a flavour's six areas.
      *
      * @param \stdClass $row The row.
      * @return array area => stored files.
@@ -286,7 +295,10 @@ final class flavours extends table {
     public function area_title(string $area): string {
         return match ($area) {
             'flavours_look_logo' => get_string('logo', 'admin'),
+            'flavours_look_logodarkmode' => \theme_boost_union\util\settings::get_setting_darkmode_title('logosetting'),
             'flavours_look_logocompact' => get_string('logocompact', 'admin'),
+            'flavours_look_logocompactdarkmode' =>
+                \theme_boost_union\util\settings::get_setting_darkmode_title('logocompactsetting'),
             'flavours_look_favicon' => get_string('faviconsetting', 'theme_boost_union'),
             'flavours_look_backgroundimage' => get_string('backgroundimagesetting', 'theme_boost_union'),
             default => throw new \coding_exception('No file area ' . $area . ' in ' . self::name()),

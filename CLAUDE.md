@@ -20,7 +20,7 @@ the privacy provider is a request, userlist and user preference provider: the st
 and, on deletion, cleared to 0 with the branding kept.
 Supports Moodle **5.3 only** (`$plugin->requires = 2026100500`, `$plugin->supported = [503, 503]`),
 on Boost Union's `MOODLE_503_STABLE` branch (v5.3-r1 onwards). Hard-depends on
-`theme_boost_union` (2026100515 or later: the release that moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100517) and, since 2026100643, the two
+`theme_boost_union` (2026100517 or later, v5.3-r6: the release that added the dark mode logos and colours, whose flavour columns and file areas the settings transfer writes; 2026100515 had moved `locallib.php` into `theme_boost_union\util\*` and the smart menus onto providers), `local_unlistedcourses` (2026100517) and, since 2026100643, the two
 competency companions `local_dimensions` (2026100543) and `block_dimensions` (2026100508), declared before any
 code of the theme calls them (`docs/competency/PLAN.md`, phase 0);
 `customfield_picture`, `auth_loginsteps`, `local_page`, `tool_courserating`, `tool_imagepicker` and `filter_shortcodes` (which reads `db/shortcodes.php`) are optional and asked for at run time,
@@ -255,6 +255,7 @@ classes/local/lookcohorts.php  One cohort per offered look, holding the people w
 classes/local/addressscheme.php  The one rule on an address's scheme, for an allowlist; pure, stricter than parse_url().
 classes/local/darklogo.php     The logo variants for dark surfaces: the address (the extra SCSS callback's), the logo in
                                force (Boost Union's flavour lookup, renderer only), the body classes, the two file areas.
+                               Beside Boost Union's own dark mode logos: section "Boost Union's dark mode settings".
 classes/local/profileaccess.php   Who may reach another user's profile. Only ever PREVENTs.
 classes/recommendation/*.php   The theme's items in Boost Union's recommendations overview.
 classes/local/landing/publicfiles.php  The file route of the public landing page: every check is in resolve().
@@ -619,6 +620,41 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   calendar's and the reading bar's own derivations, and Boost Union's branded grey tones.
 - **`:root[data-colourmode="light"] { color-scheme: light only; }`** in both palettes: a person who chose light keeps it
   under a browser that darkens light pages itself. Nothing is declared while colour modes are off.
+
+## Boost Union's dark mode settings
+
+Boost Union 2026100517 (v5.3-r6) added dark mode settings to its Look page and to a flavour: two logos (`logodarkmode`,
+`logocompactdarkmode`, a flavour's `look_logodarkmode` and `look_logocompactdarkmode`) and fourteen colours (brand, link,
+button brand, the four Bootstrap colours, the seven activity icon colours). The theme keeps its own dark settings
+(`logodark`, `logocompactdark`, `darkpalette`, `darkcontrolcolor`); none is removed without the owner's yes.
+
+- **Boost Union's dark logo follows the colour mode; the theme's follows the surface.** Boost Union prints a second
+  image, `<img class="logo logodarkmode colormode-dark-only">` (`#logoimagedarkmode` on its login page), and hides the
+  light one with `.colormode-dark-hide`, both `display: none !important` keyed on `html[data-bs-theme]`. The theme
+  paints its file behind the light image on a dark surface, which is also the `.navbar-dark` bar in the light mode.
+  The compact consumers of `scss/post.scss` are `.logo:not(.logodarkmode)`, so Boost Union's dark image is never
+  painted over (gates `darklogo_bu_image_navbar`, `darklogo_bu_image_drawer`). With both set: dark mode shows Boost
+  Union's file everywhere it draws one, and the theme's file is left the dark navbar and drawer band of the light mode.
+  The full logo needs no rule: its consumer keys on `#logoimage`, which Boost Union hides in dark mode.
+- **A flavour's own logo still disarms the theme's variant** (`darklogo::site_logo_in_force()`), whether or not the
+  flavour has a dark mode logo: Boost Union's "same level" rule (a dark value applies only beside a light value on the
+  same level, flavour over site) is its renderer's, and the theme asks nothing about it.
+- **The theme's copy of the mobile drawer carries Boost Union's dark image** (merged from upstream with its snapshot):
+  `{{# output.get_compact_logo_url_darkmode }}` is a renderer method the theme inherits and does not override.
+- **Colours, by palette.** Boost Union emits `$bu-*-darkmode` variables and maps from its pre SCSS and re-points
+  `--bs-*` and `--mds-*` under `[data-bs-theme=dark]` (0,1,0) in its post SCSS. Under `darkpalette = core` they apply as
+  Boost Union documents; `scss/darkrepairs.scss` still lifts the control fills from the light `$primary` or
+  `darkcontrolcolor`. Under `darkpalette = adaptive`, `scss/adaptivepalette.scss` re-points the same properties on
+  `:root[data-bs-theme="dark"]` (0,2,0) and wins: the link colour, the `*-text-emphasis` inks, the focus ring, the
+  primary button and the activity icons are the theme's derivations, whatever Boost Union's dark colours say. Whether
+  an explicit dark colour of Boost Union should beat the derived one there is an open decision of the owner's (2026-12-25).
+- **The settings transfer mirrors the flavour's dark columns and areas** (`records\flavours::AREAS` and `COLOURS`, the
+  image report's `ROLES` and `SIZED`), and `records_test::test_the_flavour_record_names_every_column_and_area_of_boost_union`
+  reads the table's columns and the flavour form's file managers: it reddens on the Boost Union update that adds one.
+  The site-level settings need nothing: the catalogue reads the admin tree.
+- **Re-read on every Boost Union update:** the dark mode sections of `scss/boost_union/post.scss` (the helper classes
+  and the selectors' weight), `templates/theme_boost/navbar.mustache` and `templates/core/loginform.mustache` for the
+  two classes and the two ids named above, and `flavours/edit.php` for a new column or area.
 
 ## The name in the navbar
 

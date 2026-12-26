@@ -1519,12 +1519,14 @@ $string['logocompactdark_desc'] = 'Uma versão do "Logotipo compacto" do Boost U
 
 * **Onde**: uma barra de navegação escura (a deste tema inclusive), o painel e a faixa da página de acesso deste tema, e o menu lateral no modo escuro.
 * **Proporções**: mantenha as do arquivo claro; ele é desenhado na mesma caixa.
+* **Com o "Logotipo compacto" de modo escuro do Boost Union**: no modo escuro aparece o arquivo do Boost Union, e este só em uma barra de navegação escura no modo claro.
 
 Usado só enquanto o Boost Union tiver um "Logotipo compacto". O logotipo compacto de um flavour nunca é substituído.';
 $string['logodark'] = 'Logo para fundos escuros';
 $string['logodark_desc'] = 'Uma versão do "Logotipo" do Boost Union para fundos escuros, mostrada na página de acesso do Boost Union no modo escuro.
 
 * **Proporções**: mantenha as do arquivo claro; ele é desenhado na mesma caixa.
+* **Com o "Logotipo" de modo escuro do Boost Union**: no modo escuro aparece o arquivo do Boost Union, e este não é usado.
 
 Usado só enquanto o Boost Union tiver um "Logotipo". O logotipo de um flavour nunca é substituído.';
 $string['lookcohortdescription'] = 'Criada pelo tema Dimensions: seus membros são exatamente as pessoas que escolheram este visual. Restrinja um menu inteligente por ela para mostrar o menu a elas; o tema mantém os membros, e o núcleo recusa editar ou excluir a coorte enquanto ela for do tema.';
