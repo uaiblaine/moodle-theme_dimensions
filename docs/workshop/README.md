@@ -28,6 +28,20 @@ and number of errors, an example, an assessment that is only read, and the teach
 On a phone the work and the form still follow each other: stage 1 does not shorten the way to the first criterion there,
 and must not lengthen it, which is why the wider padding is for the two columns alone.
 
+## Stage 1b: the panel of live allocation
+
+`workshopallocation_live` shows a participant what to do next over the work just saved, and a teacher who was left without
+work. The owner drew the panel; the plugin keeps core's look under any theme, and this theme brings the drawing.
+
+| Decision | Reason |
+|---|---|
+| Styles alone, no template of the plugin overridden | The plugin renders the content again in the browser and changes the state on the root; a copy here would go stale without a sign. |
+| Behind the same switch | With it off the activity is Moodle's, and so is what a plugin adds to it. |
+| The label at 0.75rem and 600, the corners at 12 pixels | The drawing has 13 pixels and 8; the fleet's Design System decided both (`eyebrow-label.md`, `panel-popover-sheet.md`). |
+| *Examples first* takes the mark of *assess*; *closed* the clock, muted | Neither is in the drawing. |
+
+Seen in Chrome and in WebKit at 1440 and 390 pixels, light and dark, in the eight cases the plugin can show.
+
 ## Known and left alone
 
 - A date of any activity can be wider than a phone's screen, since core keeps it on one line

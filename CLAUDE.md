@@ -3187,6 +3187,12 @@ decisions: `docs/workshop/README.md`.
   outweighed. `mb-3` cannot be outweighed at all, so a grid rubric's form rows leave the layout (`display: contents`).
 - **What only makes sense beside the form stands in the `lg` block.** On a phone each pixel of padding lengthens the way to
   the criteria: compare the height of `.submission-full` at 390px with core's after any change.
+- **The panel of `workshopallocation_live` is styled by the names its own test pins** (`data-state` on the root,
+  `data-region` on `saved`, `label`, `title` and `description`), with no template overridden: the plugin renders its content
+  again in the browser after a search. CI has no such plugin, so a name changed there reddens nothing here. The one place
+  reached by position is the box of the texts (`.d-flex > :first-child`).
+- **A mark is a file of `pix/workshop/` used as a mask** (`--dim-live-mark`, `--dim-live-tone`); `workshop_scss_test` compares
+  the files with the ones the sheet draws, since a missing file is silent. An unknown state shows the clock.
 - To test a grid rubric on a stack with developer debugging, set `$CFG->debug = 0` for that request: core passes a course
   id to `format_text()` (`form/rubric/assessment_form.php`) and the notice ends the page.
 

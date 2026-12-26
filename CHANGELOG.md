@@ -5,6 +5,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Workshop activity: the look of the live allocation panel** (2026100734; tier 1: a stylesheet and five icons). Where a
+  site has the plugin *Live allocation* (`workshopallocation_live`) and *Theme's layout for the Workshop activity* is on:
+  - The panel a participant reads after submitting carries one icon per state and a quieter description. On a computer its
+    button stays beside a long text; on a phone it goes under it.
+  - The teacher's summary over the plugin's settings lists each situation under a mark of attention.
+  - On every page of the activity, the header of a work or of an assessment can be read in dark mode, as it already
+    could on the two pages that assess.
 - **Workshop activity: the work beside its assessment, and a page that fits the phone** (2026100733; tier 2: a renderer,
   a stylesheet and a setting; no table, service or permission change). New setting *Theme's layout for the Workshop
   activity* (`theme_dimensions/workshopdesign`), **off by default**; off, the activity keeps Moodle's own pages and

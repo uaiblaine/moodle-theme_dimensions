@@ -107,4 +107,22 @@ final class workshop_scss_test extends \advanced_testcase {
         set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
         $this->assertStringNotContainsString(workshop::DESK_CLASS, theme_dimensions_get_main_scss_content($theme));
     }
+
+    /**
+     * Every mark the sheet draws is a file of the theme, and every file of the marks is drawn.
+     *
+     * A mask whose file is missing shows nothing, or a plain square in some browsers, and no build reports it.
+     */
+    public function test_every_mark_is_a_file_of_the_theme(): void {
+        preg_match_all('~url\(\[\[pix:theme\|([\w/-]+)\]\]\)~', self::sheet(), $found);
+        $drawn = array_values(array_unique($found[1]));
+        sort($drawn);
+        $files = array_map(
+            static fn(string $file): string => 'workshop/' . basename($file, '.svg'),
+            (array) glob(dirname(__DIR__, 2) . '/pix/workshop/*.svg')
+        );
+        sort($files);
+        $this->assertNotEmpty($files);
+        $this->assertSame($files, $drawn);
+    }
 }

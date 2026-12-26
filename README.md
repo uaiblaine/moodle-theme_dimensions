@@ -542,6 +542,9 @@ strategies, for a colleague's work and for an example. A grid rubric is shown th
 
 On a phone, the activity page fits the screen and its phase board takes less than half the height.
 
+Where the site has the plugin *Live allocation* (`workshopallocation_live`), its panel, which tells a participant what to
+do after submitting, and its summary for the teacher take the same look. The theme does not need the plugin.
+
 Only the drawing changes. Grades, dates, permissions and forms are Moodle's own, and the switch can be turned on or off
 at any time.
 
