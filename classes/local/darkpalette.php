@@ -86,7 +86,8 @@ final class darkpalette {
     }
 
     /**
-     * The colour chosen for the filled controls of a dark page, or null for the one derived from the brand colour.
+     * The colour chosen for the filled controls of a dark page, or null for the brand's: Boost Union's dark brand colour, or
+     * one derived from the light one.
      *
      * Only a hexadecimal colour is handed on, with its hash, as readingbar::context_colour() does and for the same reason:
      * the value is written into the SCSS before it is compiled, so a value no validation saw is read as unset.
@@ -105,7 +106,9 @@ final class darkpalette {
      * The pre SCSS line carrying that colour, written before scss/adaptivedark.scss's own default.
      *
      * Empty when none was chosen, and for a flavour with a brand colour of its own: the choice belongs to the site's brand,
-     * so such a flavour derives its controls from its own. A flavour's raw initial SCSS may set the variable instead.
+     * so such a flavour's controls follow its own: scss/adaptivedark.scss falls back to its dark brand colour, which Boost
+     * Union's pre SCSS writes for the flavour alone, and to its light one without it. A flavour's raw initial SCSS may set
+     * the variable instead.
      *
      * @return string
      */

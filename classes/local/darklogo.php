@@ -25,26 +25,25 @@
 namespace theme_dimensions\local;
 
 /**
- * The site's logo variants for dark surfaces: where their files live, when they apply, and the stylesheet that paints them.
+ * The site's logo variants for dark surfaces: the files they are, when they apply, and the stylesheet that paints them.
  *
- * The theme pairs two file settings of its own with Boost Union's two: {@see self::FULL} with
- * `theme_boost_union | logo`, {@see self::COMPACT} with `theme_boost_union | logocompact`.
- * A dark file is a variant, never a logo of its own: without its light partner it is not used, and the page shows
- * what Boost Union shows today (the site name, for the compact one).
+ * The files are Boost Union's dark mode logos, `theme_boost_union | logodarkmode` ({@see self::FULL}, the partner of its
+ * `logo`) and `logocompactdarkmode` ({@see self::COMPACT}, the partner of its `logocompact`): the theme has no upload of its
+ * own. A dark file is a variant, never a logo of its own: without its light partner it is not used, which is Boost
+ * Union's rule as well, and the page shows what Boost Union shows (the site name, for the compact one).
  *
- * Boost Union has dark mode logos of its own since 2026100517 (`logodarkmode`, `logocompactdarkmode`, and a flavour's),
- * drawn as a second image it shows in place of the light one in the dark colour mode. The two do not answer the same
- * question: Boost Union's follows the colour mode, the theme's follows the surface, which is also dark under a
- * `.navbar-dark` bar in the light mode. Where both are set, Boost Union's image is what the dark mode shows and the
- * stylesheet leaves it alone (scss/post.scss); the theme's file then paints the dark bar of the light mode only.
+ * Boost Union draws those files as a second image, shown in place of the light one in the dark colour mode. That follows
+ * the colour mode; the theme follows the surface, which is also dark under a `.navbar-dark` bar in the light mode. So in
+ * the dark mode Boost Union's image is what the page shows and the stylesheet leaves it alone (scss/post.scss), and
+ * the variant here paints the dark bar of the light mode with the same file.
  *
  * The stylesheet decides which surface is dark (scss/post.scss: the colour mode, a `.navbar-dark` bar, the nearest
  * `data-bs-theme` pin); this class decides
  * whether the rules that paint the variant are armed, which takes two facts recorded in two different places:
  *
- * - {@see self::url()}: the file, its light partner and an address {@see styleurl::safe()} accepts. Config and file
- *   settings only, never the page, because the extra SCSS callback asks it while the stylesheet is compiled, which
- *   also happens on the command line ({@see self::scss()}).
+ * - {@see self::url()}: the file, its light partner and an address {@see styleurl::safe()} accepts. Config only, never the
+ *   page, because the extra SCSS callback asks it while the stylesheet is compiled, which also happens on the command
+ *   line ({@see self::scss()}).
  * - {@see self::site_logo_in_force()}: the logo the page shows is the site's own, the way Boost Union's renderer
  *   resolves it (get_logo_url() and get_compact_logo_url()): an applicable flavour's look_logo or look_logocompact
  *   first, then the multi-tenancy extension's override, then the site setting. A page shows the flavour's logo while
@@ -58,17 +57,23 @@ namespace theme_dimensions\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class darklogo {
-    /** @var string The full logo's dark variant: its setting and its file area, the name being the same. */
-    public const FULL = 'logodark';
+    /** @var string The full logo's dark variant: Boost Union's setting and its file area, the name being the same. */
+    public const FULL = 'logodarkmode';
 
-    /** @var string The compact logo's dark variant: its setting and its file area. */
-    public const COMPACT = 'logocompactdark';
+    /** @var string The compact logo's dark variant: Boost Union's setting and its file area. */
+    public const COMPACT = 'logocompactdarkmode';
 
-    /** @var string[] Both variants, which are also the file areas theme_dimensions_pluginfile() serves for them. */
-    public const AREAS = [self::FULL, self::COMPACT];
+    /** @var string[] Both variants. */
+    public const VARIANTS = [self::FULL, self::COMPACT];
 
     /** @var array Each variant => its light partner, a setting of theme_boost_union. */
     private const LIGHT = [self::FULL => 'logo', self::COMPACT => 'logocompact'];
+
+    /**
+     * @var array Each variant => the size its address asks for, the defaults of Boost Union's get_logo_url_darkmode() and
+     *      get_compact_logo_url_darkmode(): the page's two uses of one file are then one address and one download.
+     */
+    private const SIZE = [self::FULL => '0x200', self::COMPACT => '300x300'];
 
     /** @var array Each variant => the flavour's field that replaces its light partner (theme_boost_union_flavours). */
     private const FLAVOUR_FIELD = [self::FULL => 'look_logo', self::COMPACT => 'look_logocompact'];
@@ -98,51 +103,41 @@ final class darklogo {
      * The dark variant's address for a stylesheet, or null when it must not be painted.
      *
      * Null without the dark file, without its light partner in Boost Union, and for an address
-     * {@see styleurl::safe()} refuses. The address is the theme's own file route, carrying the theme revision, as core
-     * addresses every theme setting file; it is made absolute, because core answers it protocol-relative.
+     * {@see styleurl::safe()} refuses. The dark file is asked first, so a site without one pays one config read.
+     *
+     * The address is the one Boost Union's renderer composes for the site's own dark mode logo, on the file route Boost
+     * Union serves without a login. Its renderer is not asked: it answers nothing while the colour modes are off, where a
+     * navbar may still be dark, and it reads the page.
      *
      * @param string $variant {@see self::FULL} or {@see self::COMPACT}.
-     * @param \core\output\theme_config $theme This theme's configuration: the renderer's page theme, or the one the SCSS
-     *        callback is handed. Loaded by name when it is another theme's.
      * @return string|null
      */
-    public static function url(string $variant, \core\output\theme_config $theme): ?string {
-        global $CFG;
-
+    public static function url(string $variant): ?string {
+        $file = (string) get_config('theme_boost_union', $variant);
+        if ($file === '') {
+            return null;
+        }
         if (empty(get_config('theme_boost_union', self::LIGHT[$variant]))) {
             return null;
         }
-        if ($theme->name !== 'dimensions') {
-            $theme = \core\output\theme_config::load('dimensions');
-        }
-        $url = $theme->setting_file_url($variant, $variant);
-        if ($url === null) {
-            return null;
-        }
-        if (str_starts_with($url, '//')) {
-            $url = parse_url($CFG->wwwroot, PHP_URL_SCHEME) . ':' . $url;
-        }
+
+        // Boost Union's route reads a size before the revision, and a segment that is no size as "do not resize", which
+        // is what a vector image needs.
+        $vector = in_array(pathinfo($file, PATHINFO_EXTENSION), ['svg', 'svgz'], true);
+        $url = \core\url::make_pluginfile_url(
+            \core\context\system::instance()->id,
+            'theme_boost_union',
+            $variant,
+            ($vector ? '1' : self::SIZE[$variant]) . '/',
+            theme_get_revision(),
+            $file
+        )->out(false);
 
         // A stylesheet context like the inline styles styleurl was written for: a quote would close url("..."), and
         // PARAM_URL already refuses the braces Sass would read as an interpolation.
         $url = styleurl::safe($url);
 
         return ($url === '') ? null : $url;
-    }
-
-    /**
-     * Whether theme_dimensions_pluginfile() serves this request as a dark logo: one of the two areas, in the system
-     * context, where the settings keep their files.
-     *
-     * No capability: the logos are public, as Boost Union's are, because every visitor's navbar and login page draw
-     * them.
-     *
-     * @param \core\context $context The context the address names.
-     * @param string $filearea The file area it names.
-     * @return bool
-     */
-    public static function serves(\core\context $context, string $filearea): bool {
-        return $context->contextlevel == CONTEXT_SYSTEM && in_array($filearea, self::AREAS, true);
     }
 
     /**
@@ -192,14 +187,13 @@ final class darklogo {
      * A variant is armed only while its address exists and the logo in force is the site's own; the address is asked
      * first, so a site without a dark file pays one config read per variant.
      *
-     * @param \core\output\theme_config $theme This theme's configuration.
      * @param \stdClass|null $flavour The flavour that applies to the page.
      * @return string[]
      */
-    public static function body_classes(\core\output\theme_config $theme, ?\stdClass $flavour): array {
+    public static function body_classes(?\stdClass $flavour): array {
         $classes = [];
-        foreach (self::AREAS as $variant) {
-            if (self::url($variant, $theme) !== null && self::site_logo_in_force($variant, $flavour)) {
+        foreach (self::VARIANTS as $variant) {
+            if (self::url($variant) !== null && self::site_logo_in_force($variant, $flavour)) {
                 $classes[] = self::BODY_CLASSES[$variant];
             }
         }
@@ -214,13 +208,12 @@ final class darklogo {
      * and only with an address: a stylesheet compiled before the file existed leaves the light image where it is.
      * scss/post.scss hands them to the dark surfaces and its consumers read them under the body classes.
      *
-     * @param \core\output\theme_config $theme This theme's configuration, as the SCSS callback is handed it.
      * @return string SCSS, '' when no variant is available.
      */
-    public static function scss(\core\output\theme_config $theme): string {
+    public static function scss(): string {
         $declarations = '';
-        foreach (self::AREAS as $variant) {
-            $url = self::url($variant, $theme);
+        foreach (self::VARIANTS as $variant) {
+            $url = self::url($variant);
             if ($url === null) {
                 continue;
             }

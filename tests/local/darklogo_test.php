@@ -28,7 +28,7 @@ namespace theme_dimensions\local;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
- * Tests for the logo variants for dark surfaces: the address, the logo in force, the stylesheet and the file route.
+ * Tests for the logo variants for dark surfaces: the address, the logo in force, the stylesheet and the retired file route.
  *
  * Every refusal is asserted beside a control that passes in the same test, so a method answering null, false or ''
  * for everything reddens as surely as one answering for everything.
@@ -44,7 +44,7 @@ final class darklogo_test extends \advanced_testcase {
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
     /**
-     * This theme's configuration as the SCSS callback and the renderer get it, read after the settings were written.
+     * This theme's configuration as the SCSS callback gets it, read after the settings were written.
      *
      * @return \core\output\theme_config
      */
@@ -53,7 +53,7 @@ final class darklogo_test extends \advanced_testcase {
     }
 
     /**
-     * Give the site both of Boost Union's light logos and both dark files.
+     * Give the site both of Boost Union's light logos and both of its dark ones.
      *
      * The settings hold what an admin_setting_configstoredfile writes: the file's path and name.
      *
@@ -62,8 +62,27 @@ final class darklogo_test extends \advanced_testcase {
     private function all_logos(): void {
         set_config('logo', '/light.png', 'theme_boost_union');
         set_config('logocompact', '/lightcompact.png', 'theme_boost_union');
-        set_config(darklogo::FULL, '/dark.png', 'theme_dimensions');
-        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_dimensions');
+        set_config(darklogo::FULL, '/dark.png', 'theme_boost_union');
+        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_boost_union');
+    }
+
+    /**
+     * Store a small picture in the system context, in an area a theme setting keeps its file in.
+     *
+     * @param string $component The theme's component.
+     * @param string $filearea The file area.
+     * @param string $filename The file's name.
+     * @return \stored_file
+     */
+    private function store(string $component, string $filearea, string $filename): \stored_file {
+        return get_file_storage()->create_file_from_string([
+            'contextid' => \core\context\system::instance()->id,
+            'component' => $component,
+            'filearea' => $filearea,
+            'itemid' => 0,
+            'filepath' => '/',
+            'filename' => $filename,
+        ], base64_decode(self::PNG));
     }
 
     /**
@@ -87,23 +106,48 @@ final class darklogo_test extends \advanced_testcase {
     }
 
     /**
-     * No dark file, no address; the dark file with its light partner, an absolute one on the theme's own route.
+     * No dark file, no address; the dark file with its light partner, an absolute one on Boost Union's own route.
+     *
+     * The size is the one Boost Union's renderer asks for by default, so the page's second image and this background are
+     * one download; a vector image gets the segment Boost Union's route reads as "do not resize".
      *
      * @return void
      */
     public function test_the_address_needs_the_dark_file(): void {
         $this->resetAfterTest();
+        set_config('logo', '/light.png', 'theme_boost_union');
         set_config('logocompact', '/lightcompact.png', 'theme_boost_union');
 
-        $this->assertNull(darklogo::url(darklogo::COMPACT, $this->theme()), 'No dark file.');
+        $this->assertNull(darklogo::url(darklogo::COMPACT), 'No dark file.');
+        $this->assertNull(darklogo::url(darklogo::FULL), 'No dark file.');
 
-        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_dimensions');
-        $url = darklogo::url(darklogo::COMPACT, $this->theme());
-        $this->assertNotNull($url, 'Control: the dark file with its light partner.');
-        $this->assertStringStartsWith('https://www.example.com/moodle/pluginfile.php/', $url);
-        $this->assertStringContainsString('/theme_dimensions/' . darklogo::COMPACT . '/', $url);
-        $this->assertStringEndsWith('/darkcompact.png', $url);
-        $this->assertSame(1, substr_count($url, 'www.example.com'), 'Absolute, and the host once.');
+        $this->all_logos();
+        $base = 'https://www.example.com/moodle/pluginfile.php/' . \core\context\system::instance()->id . '/theme_boost_union/';
+        $revision = theme_get_revision();
+        $this->assertSame("{$base}logocompactdarkmode/300x300/{$revision}/darkcompact.png", darklogo::url(darklogo::COMPACT));
+        $this->assertSame("{$base}logodarkmode/0x200/{$revision}/dark.png", darklogo::url(darklogo::FULL));
+
+        set_config(darklogo::COMPACT, '/darkcompact.svg', 'theme_boost_union');
+        $this->assertSame("{$base}logocompactdarkmode/1/{$revision}/darkcompact.svg", darklogo::url(darklogo::COMPACT));
+    }
+
+    /**
+     * The theme's retired settings paint nothing: a value left behind by another door is not an address.
+     *
+     * @return void
+     */
+    public function test_a_retired_setting_is_not_a_dark_logo(): void {
+        $this->resetAfterTest();
+        set_config('logo', '/light.png', 'theme_boost_union');
+        set_config('logocompact', '/lightcompact.png', 'theme_boost_union');
+        set_config('logodark', '/dark.png', 'theme_dimensions');
+        set_config('logocompactdark', '/darkcompact.png', 'theme_dimensions');
+
+        $this->assertSame('', darklogo::scss());
+        $this->assertSame([], darklogo::body_classes(null));
+
+        $this->all_logos();
+        $this->assertCount(2, darklogo::body_classes(null), 'Control: Boost Union\'s dark files are.');
     }
 
     /**
@@ -117,11 +161,11 @@ final class darklogo_test extends \advanced_testcase {
         $this->resetAfterTest();
         set_config('logo', '/light.png', 'theme_boost_union');
         unset_config('logocompact', 'theme_boost_union');
-        set_config(darklogo::FULL, '/dark.png', 'theme_dimensions');
-        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_dimensions');
+        set_config(darklogo::FULL, '/dark.png', 'theme_boost_union');
+        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_boost_union');
 
-        $this->assertNull(darklogo::url(darklogo::COMPACT, $this->theme()), 'The compact logo is not set.');
-        $this->assertNotNull(darklogo::url(darklogo::FULL, $this->theme()), 'Control: the full logo is.');
+        $this->assertNull(darklogo::url(darklogo::COMPACT), 'The compact logo is not set.');
+        $this->assertNotNull(darklogo::url(darklogo::FULL), 'Control: the full logo is.');
     }
 
     /**
@@ -137,12 +181,12 @@ final class darklogo_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->all_logos();
 
-        $this->assertNotNull(darklogo::url(darklogo::COMPACT, $this->theme()), 'Control: the ordinary site address.');
+        $this->assertNotNull(darklogo::url(darklogo::COMPACT), 'Control: the ordinary site address.');
 
         $CFG->wwwroot = "https://www.example.com/a')x";
-        $this->assertNull(darklogo::url(darklogo::COMPACT, $this->theme()));
-        $this->assertNull(darklogo::url(darklogo::FULL, $this->theme()));
-        $this->assertSame('', darklogo::scss($this->theme()));
+        $this->assertNull(darklogo::url(darklogo::COMPACT));
+        $this->assertNull(darklogo::url(darklogo::FULL));
+        $this->assertSame('', darklogo::scss());
     }
 
     /**
@@ -179,17 +223,17 @@ final class darklogo_test extends \advanced_testcase {
         set_config('logo', '/light.png', 'theme_boost_union');
         set_config('logocompact', '/lightcompact.png', 'theme_boost_union');
 
-        $this->assertSame([], darklogo::body_classes($this->theme(), null), 'No dark file.');
+        $this->assertSame([], darklogo::body_classes(null), 'No dark file.');
 
-        set_config(darklogo::FULL, '/dark.png', 'theme_dimensions');
-        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_dimensions');
+        set_config(darklogo::FULL, '/dark.png', 'theme_boost_union');
+        set_config(darklogo::COMPACT, '/darkcompact.png', 'theme_boost_union');
         $this->assertSame(
             ['dimensions-darklogo-full', 'dimensions-darklogo-compact'],
-            darklogo::body_classes($this->theme(), null)
+            darklogo::body_classes(null)
         );
 
         $flavour = $this->flavour(['look_logocompact' => 'org.png']);
-        $this->assertSame(['dimensions-darklogo-full'], darklogo::body_classes($this->theme(), $flavour));
+        $this->assertSame(['dimensions-darklogo-full'], darklogo::body_classes($flavour));
     }
 
     /**
@@ -208,8 +252,8 @@ final class darklogo_test extends \advanced_testcase {
 
         $this->all_logos();
         $scss = theme_dimensions_get_extra_scss($this->theme());
-        $compact = darklogo::url(darklogo::COMPACT, $this->theme());
-        $full = darklogo::url(darklogo::FULL, $this->theme());
+        $compact = darklogo::url(darklogo::COMPACT);
+        $full = darklogo::url(darklogo::FULL);
         $this->assertStringContainsString('--dimensions-logo-compact-dark-src: url("' . $compact . '");', $scss);
         $this->assertStringContainsString('--dimensions-logo-compact-dark-shift: ', $scss);
         $this->assertStringContainsString('--dimensions-logo-dark-src: url("' . $full . '");', $scss);
@@ -225,64 +269,62 @@ final class darklogo_test extends \advanced_testcase {
     }
 
     /**
-     * The file route takes both areas from the system context, and nothing else as a dark logo.
+     * The address names Boost Union's stored file, as Boost Union's route reads it: size, revision, file name.
+     *
+     * A send cannot be read in a PHPUnit process (core closes the output buffers and writes headers, which warn), so
+     * this is the lookup \theme_boost_union\util\pluginfile::serve_pluginfile() makes on the path the address carries. The
+     * name needs encoding, which the route undoes before it looks.
      *
      * @return void
      */
-    public function test_the_route_takes_both_areas_and_no_other(): void {
+    public function test_the_address_names_boost_unions_stored_file(): void {
+        global $CFG;
         $this->resetAfterTest();
-        $system = \core\context\system::instance();
-        $category = \core\context\coursecat::instance((int) $this->getDataGenerator()->create_category()->id);
+        $this->all_logos();
 
-        $this->assertSame([darklogo::FULL, darklogo::COMPACT], darklogo::AREAS);
-        foreach (darklogo::AREAS as $area) {
-            $this->assertTrue(darklogo::serves($system, $area), "The {$area} area.");
-            $this->assertFalse(darklogo::serves($category, $area), "The {$area} area under a category is not a setting file.");
+        foreach ([darklogo::FULL => 'night (1).png', darklogo::COMPACT => 'noite café.png'] as $variant => $filename) {
+            $file = $this->store('theme_boost_union', $variant, $filename);
+            set_config($variant, '/' . $filename, 'theme_boost_union');
+
+            $path = rawurldecode(substr(darklogo::url($variant), strlen($CFG->wwwroot . '/pluginfile.php')));
+            [, $contextid, $component, $filearea, $size, $revision, $name] = explode('/', $path);
+            $this->assertMatchesRegularExpression('/^\d+x\d+$/', $size);
+            $this->assertSame((string) theme_get_revision(), $revision);
+            $hash = sha1("/{$contextid}/{$component}/{$filearea}/0/" . clean_param($name, PARAM_FILE));
+            $this->assertSame($file->get_pathnamehash(), $hash, "The {$variant} address names its stored file.");
         }
-        $this->assertFalse(darklogo::serves($system, 'logo'), 'Boost Union\'s own area is not this theme\'s.');
-        $this->assertFalse(darklogo::serves($system, darklogo::COMPACT . 'x'));
-        // What the route hands such an area instead refuses it.
-        $this->assertNull(landing\publicfiles::resolve($system, 'logo', [theme_get_revision(), 'dark.png']));
     }
 
     /**
-     * The route reaches the theme's setting files for both areas: the address names the stored file.
+     * The theme's file route no longer serves the two retired areas, whatever they still hold.
      *
-     * A send cannot be read in a PHPUnit process (core closes the output buffers and writes headers, which warn), so
-     * this is the lookup theme_config::setting_file_serve() makes, on the path the address carries, beside the
-     * wiring of the branch that hands the request to it.
+     * The callback is asked as core asks it. A request it does not recognise falls to the landing page's route, whose
+     * refusal ends the process, so the person asking owes the site a policy: that route sends them to it before it looks
+     * at the file, and the setting route never does. What it then answers for the stored file is asked of its resolver.
      *
      * @return void
      */
-    public function test_the_route_reaches_the_setting_files(): void {
+    public function test_the_retired_areas_are_not_served(): void {
         global $CFG;
         require_once($CFG->dirroot . '/theme/dimensions/lib.php');
         $this->resetAfterTest();
-        $this->all_logos();
         $system = \core\context\system::instance();
+        $CFG->sitepolicy = 'https://policy.example/';
 
-        // Wired: without it the request would fall to the landing page's route, which ends the process.
-        $source = file_get_contents($CFG->dirroot . '/theme/dimensions/lib.php');
-        $this->assertStringContainsString('darklogo::serves($context, $filearea)', $source);
+        foreach (['logodark', 'logocompactdark'] as $area) {
+            $args = [(string) theme_get_revision(), 'dark.png'];
+            $this->setUser($this->getDataGenerator()->create_user());
+            $GLOBALS['PAGE'] = new \moodle_page();
+            $code = '';
+            try {
+                theme_dimensions_pluginfile(get_site(), null, $system, $area, $args, false);
+            } catch (\moodle_exception $e) {
+                $code = $e->errorcode;
+            }
+            $this->assertSame('redirecterrordetected', $code, "The {$area} area reached the landing page's route.");
 
-        $names = [darklogo::FULL => 'dark.png', darklogo::COMPACT => 'darkcompact.png'];
-        foreach ($names as $area => $filename) {
-            $file = get_file_storage()->create_file_from_string([
-                'contextid' => $system->id,
-                'component' => 'theme_dimensions',
-                'filearea' => $area,
-                'itemid' => 0,
-                'filepath' => '/',
-                'filename' => $filename,
-            ], base64_decode(self::PNG));
-
-            // The address, as theme_config::setting_file_serve() reads it: the revision dropped, item 0.
-            $path = substr(darklogo::url($area, $this->theme()), strlen($CFG->wwwroot . '/pluginfile.php'));
-            [, $contextid, $component, $filearea, , $name] = explode('/', $path);
-            $hash = sha1("/{$contextid}/{$component}/{$filearea}/0/{$name}");
-            $this->assertSame($file->get_pathnamehash(), $hash, "The {$area} address names its stored file.");
-
-            $this->assertTrue(darklogo::serves($system, $area), "The route takes the {$area} area.");
+            $this->assertNotNull($this->store('theme_dimensions', $area, 'dark.png'), 'Precondition: the file is there.');
+            $this->assertNull(landing\publicfiles::resolve($system, $area, $args), "The {$area} area is refused there.");
         }
     }
 }

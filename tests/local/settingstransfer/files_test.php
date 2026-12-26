@@ -595,6 +595,48 @@ final class files_test extends \advanced_testcase {
     }
 
     /**
+     * The theme's retired dark logos (2026100731), which an older export or snapshot still names, are not settings of this
+     * site: neither an import nor a restore writes their value or their file, and what else the file holds is written.
+     *
+     * @return void
+     */
+    public function test_a_retired_dark_logo_is_neither_imported_nor_restored(): void {
+        $file = 'theme_dimensions/logodark';
+        $value = 'theme_dimensions/logocompactdark';
+        $this->assertNull(catalogue::for_user()->entry($file), 'Precondition: the setting is gone.');
+        $logopath = 'files/' . self::LOGO . '/1';
+        $darkpath = 'files/' . $file . '/1';
+        $manifest = $this->manifest([
+            self::LOGO => [$this->entry($logopath, self::NEW, 'new.png')],
+            $file => [$this->entry($darkpath, self::OLD, 'dark.png')],
+        ], [$value => '/dark.png']);
+        $packed = [$logopath => self::NEW, $darkpath => self::OLD];
+        $snapshot = snapshots::store($manifest, 1000, array_map(static fn(string $bytes): array => [$bytes], $packed));
+        $sources = [
+            'import' => $this->draft($this->zip(['manifest.json' => $manifest] + $packed)),
+            'restore' => source::snapshot((int) $snapshot->get_itemid()),
+        ];
+
+        foreach ($sources as $door => $source) {
+            $this->put(self::LOGO, ['old.png' => self::OLD]);
+            $plan = applier::preview($source);
+            $this->assertSame(plan::UNKNOWN, $plan->row($file)['status'], $door);
+            $this->assertSame(plan::UNKNOWN, $plan->row($value)['status'], $door);
+
+            $result = $this->apply($source, [self::LOGO, $file, $value]);
+            $this->assertSame(result::NOTAPPLIED, $result->rows[$file]['outcome'], $door);
+            $this->assertSame(result::NOTAPPLIED, $result->rows[$value]['outcome'], $door);
+            $this->assertSame(1, $result->applied, $door);
+            $this->assertSame(['new.png' => sha1(self::NEW)], $this->area(self::LOGO), "Control: the {$door} wrote the logo.");
+            foreach ([$file, $value] as $key) {
+                $this->assertFalse(get_config('theme_dimensions', explode('/', $key)[1]), $door);
+                $this->assertSame([], $this->area($key), $door);
+            }
+            $this->assertSame([], $this->area('theme_boost_union/logodarkmode'), "The {$door} guesses no successor.");
+        }
+    }
+
+    /**
      * An entry whose bytes are another size than its manifest says is invalid on its own, with a matching control.
      *
      * @return void

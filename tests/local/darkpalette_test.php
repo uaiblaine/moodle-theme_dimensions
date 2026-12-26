@@ -201,4 +201,45 @@ final class darkpalette_test extends \advanced_testcase {
             unset($GLOBALS['themeboostunionappliedflavour']);
         }
     }
+
+    /**
+     * With the site's control colour set aside, the dark brand colour the stylesheet falls back to is the flavour's own, and
+     * none for a flavour with a brand colour and no dark one, whatever the site's is.
+     */
+    public function test_a_branded_flavour_falls_back_to_its_own_dark_brand(): void {
+        global $CFG, $DB;
+        $this->resetAfterTest();
+        require_once($CFG->dirroot . '/theme/boost_union/lib.php');
+        $theme = \core\output\theme_config::load('boost_union');
+        $handed = static function () use ($theme): array {
+            $scss = \theme_boost_union\util\scss::get_pre_scss($theme) . darkpalette::control_scss();
+            preg_match_all('/^\$(bu-brandcolor-darkmode|dimensions-dark-control): (#[0-9a-f]+)/m', $scss, $lines);
+            return array_combine($lines[1], $lines[2]);
+        };
+        // Boost Union caches a flavour by its id for the whole process, and a reset hands the ids out again: these are nobody's.
+        $flavour = static function (int $id, array $colours) use ($DB): int {
+            $DB->insert_record_raw('theme_boost_union_flavours', $colours + [
+                'id' => $id, 'title' => 'Look', 'sort' => 1,
+            ], false, false, true);
+            return $id;
+        };
+
+        set_config('brandcolor', '#024600', 'theme_boost_union');
+        set_config('brandcolordarkmode', '#8ab4f8', 'theme_boost_union');
+        set_config(darkpalette::SETTING_CONTROL, '#03a51a', 'theme_dimensions');
+        $site = ['bu-brandcolor-darkmode' => '#8ab4f8', 'dimensions-dark-control' => '#03a51a'];
+        $this->assertSame($site, $handed(), 'The site.');
+        try {
+            $GLOBALS['themeboostunionappliedflavour'] = $flavour(990000001, []);
+            $this->assertSame($site, $handed(), 'A flavour with no brand colour.');
+            $GLOBALS['themeboostunionappliedflavour'] = $flavour(990000002, [
+                'look_brandcolor' => '#654321', 'look_brandcolordarkmode' => '#f5ccff',
+            ]);
+            $this->assertSame(['bu-brandcolor-darkmode' => '#f5ccff'], $handed(), 'A flavour with both.');
+            $GLOBALS['themeboostunionappliedflavour'] = $flavour(990000003, ['look_brandcolor' => '#654321']);
+            $this->assertSame([], $handed(), 'A flavour with a brand colour alone.');
+        } finally {
+            unset($GLOBALS['themeboostunionappliedflavour']);
+        }
+    }
 }

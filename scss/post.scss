@@ -77,6 +77,7 @@ $dim-dark-info-fg: #7fd8e4; // 8.8:1.
    reading progress (scss/readingbar.scss), 3px high, and is drawn on a reading page alone. */
 $dimensions-navbar-edge: band !default;
 $dimensions-navbar-edge-color: null !default;
+$dimensions-navbar-edge-color-dark: null !default;
 $dimensions-navbar-edge-ground: primary !default;
 $dimensions-navbar-edge-keeps-brand: true !default;
 $dimensions-navbar-band-min-contrast: 3;
@@ -109,6 +110,19 @@ $dimensions-navbar-band-min-contrast: 3;
     }
     @if $name == dark {
         @return $dark;
+    }
+    @return $primary;
+}
+
+/* The navbar's ground on a dark page: the page's own surface, or, where the adaptive palette keeps the brand navbar, what
+   it paints there (scss/adaptivepalette.scss): Boost Union's navbar tint, over the page when it is see-through, else the
+   brand colour, as for a tint that is no colour to Sass (inherit, which Boost Union's setting accepts). */
+@function dimensions-navbar-dark-ground() {
+    @if not ($dimensions-dark-palette == adaptive and $dimensions-navbar-edge-keeps-brand) {
+        @return $dark-surface-page;
+    }
+    @if type-of($dimensions-navbar-tint) == color {
+        @return opaque($dark-surface-page, $dimensions-navbar-tint);
     }
     @return $primary;
 }
@@ -650,17 +664,29 @@ textarea:focus-visible,
 }
 
 /* On a dark page the navbar is the page's own surface, but for the brand navbar the adaptive palette keeps
-   (scss/adaptivepalette.scss), so a derived band that does not stand out from that surface is derived again from it. The
-   mode sits in :where() to weigh no more than :root, so a flavour's --dimensions-navbar-band still wins.
+   (scss/adaptivepalette.scss), so a derived band that does not stand out from that surface is derived again from it. A
+   colour chosen for the dark page is the band there, moved only as far as the band's contrast on the navbar's own ground
+   asks. The mode sits in :where() to weigh no more than :root, so a flavour's --dimensions-navbar-band still wins.
    The heroes and the landing page's kicker draw the band's colour on their own navy, in both modes: when the band would
    not read there, or changes with the mode, they take a colour of their own. Neither is written where the band serves
    all of them, the default. */
 $dimensions-navbar-band-dark: $dimensions-navbar-band;
 
-@if $dimensions-navbar-edge-color == null and
+@if $dimensions-navbar-edge-color-dark != null {
+    $dimensions-navbar-band-dark: dimensions-navbar-band-derived(
+        $dimensions-navbar-edge-color-dark,
+        dimensions-navbar-dark-ground()
+    );
+}
+
+@if $dimensions-navbar-edge-color-dark == null and
+    $dimensions-navbar-edge-color == null and
     not ($dimensions-dark-palette == adaptive and $dimensions-navbar-edge-keeps-brand) and
     contrast-ratio($dimensions-navbar-band, $dark-surface-page) < $dimensions-navbar-band-min-contrast {
     $dimensions-navbar-band-dark: dimensions-navbar-band-derived($primary, $dark-surface-page);
+}
+
+@if $dimensions-navbar-band-dark != $dimensions-navbar-band {
     :root:where([data-bs-theme="dark"]) {
         --dimensions-navbar-band: #{$dimensions-navbar-band-dark};
     }
@@ -1229,9 +1255,8 @@ $dimensions-menu-logout-hover: dimensions-menu-readable($dim-ds-red-500, $dimens
    which Boost Union sizes at 100% of the bar's height under core's max-height. The two logos sit
    centred in their boxes (object-fit contain, or the image's own ratio), so the dark one does too.
    Boost Union's own dark mode logo (its Look settings, since 2026100517) is a second <img>, .logodarkmode, which
-   it shows in place of the light one in the dark colour mode: that image is the site's dark logo already and is
-   left alone, so the variant here paints what Boost Union's swap does not reach - a dark navbar in the light
-   mode, and the dark mode of a site with no dark mode logo in Boost Union. */
+   it shows in place of the light one in the dark colour mode: that image is the same file already and is left alone,
+   so the variant here paints what Boost Union's swap does not reach, a dark navbar in the light mode. */
 body.dimensions-darklogo-compact {
     .navbar .navbar-brand .logo:not(.logodarkmode),
     .drawer-primary [data-region="site-home-link"] .logo:not(.logodarkmode) {

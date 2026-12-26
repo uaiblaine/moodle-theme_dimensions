@@ -753,7 +753,7 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         // Boost Union's layout/login.php calls this method too, so the login layout carries them.
         $additionalclasses = array_merge(
             $additionalclasses,
-            darklogo::body_classes($this->page->theme, $this->darklogo_flavour())
+            darklogo::body_classes($this->darklogo_flavour())
         );
 
         // The navbar that follows the reading: the band's track, and auto-hide's offsets where it is on.
