@@ -3699,6 +3699,12 @@ body.dim-category {
         }
     }
 
+    // The poster keeps the area's own band under a plugin's colour scheme, so its name keeps the poster's ink
+    // (.dim-hero__crumb a, above). In the list the name stands on the page, whose ground is the scheme's.
+    html:not([data-a11y-links="highlight"]) & .dim-vitrine--cards .dim-poster__control {
+        --a11y-link: var(--dim-poster-ink);
+    }
+
     // The ring is drawn on the CARD, which is what the control stands for.
     .dim-poster__card:has(.dim-poster__control:focus-visible) {
         outline: 3px solid var(--dim-ring);
@@ -4422,6 +4428,12 @@ body.dim-category {
         }
     }
 
+    // The checked one keeps the brand's action colour under a plugin's colour scheme (.dim-hero__crumb a, above).
+    html:not([data-a11y-links="highlight"]) & .dim-panel__sortopt[aria-checked="true"],
+    html:not([data-a11y-links="highlight"]) & .dim-panel__sortopt[aria-current="true"] {
+        --a11y-link: var(--dim-cta-ink);
+    }
+
     .dim-panel__close {
         display: grid;
         flex: 0 0 44px;
@@ -4869,6 +4881,11 @@ body.dim-category {
     }
 
     // "See all as a list": the same control, quiet.
+    // Filled with the brand's action colour, which a plugin's colour scheme leaves (.dim-hero__crumb a, above).
+    html:not([data-a11y-links="highlight"]) & .dim-panel__cta:not(.dim-panel__cta--ghost) {
+        --a11y-link: var(--dim-cta-ink);
+    }
+
     .dim-panel__cta--ghost {
         border: 1px solid var(--dim-control-line);
         background: var(--dim-surface);
