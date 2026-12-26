@@ -334,6 +334,9 @@ final class landingdefaults_test extends \advanced_testcase {
         if (trail::available()) {
             $expected[3] = get_string('landingfield_model_trail', landingfields::COMPONENT);
         }
+        if (contest::available()) {
+            $expected[4] = get_string('landingfield_model_contest', landingfields::COMPONENT);
+        }
         $this->assertSame($expected, landingdefaults::choices(landingfields::SHORTNAME_MODEL));
 
         $field = landingfields::get_field(landingfields::SHORTNAME_MODEL);
