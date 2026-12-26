@@ -31,6 +31,7 @@
    differently does not report it. Every value the layer paints with is derived here, from Bootstrap's own colour
    functions, so the stylesheet names no colour by hand. */
 $dimensions-ctxbar-color: null !default;
+$dimensions-ctxbar-color-dark: null !default;
 $dimensions-ctxbar-min-contrast: 4.6;
 
 /* The ink that reads better on a ground: white or core's darkest grey. */
@@ -164,12 +165,12 @@ body.dimensions-readingbar {
 /* templates/navbar_readingbar.mustache, printed inside #usernavigation and laid over the whole nav: the
    nav is fixed, so it is the containing block, and nothing between the two is positioned (core's and
    Boost Union's compiled sheets set no position on #usernavigation, .navbar-nav or .container-fluid).
-   It keeps off the band. Its ground and ink are the pair derived above, at every width and in either
-   colour mode; the type everything in it reads is that ink, through the navbar's own brand colour property
-   (the nav sets no colour of its own, so inherit would walk up to the body), and the
-   pills' hairline, hover and the focus ring are the same ink, so they read on whatever ground was chosen. The
-   hairline and the hover are the layer's own properties, set on each pill after the mixin: the family's
-   --dimensions-pill-* names are post.scss's alone (tests/local/family_tokens_test.php). */
+   It keeps off the band. Its ground and ink are the pair derived above, at every width and in either colour mode
+   unless the dark one was given a ground of its own (the rule after this one); the type everything in it reads is
+   that ink, through the navbar's own brand colour property (the nav sets no colour of its own, so inherit would walk
+   up to the body), and the pills' hairline, hover and the focus ring are the same ink, so they read on whatever
+   ground was chosen. The hairline and the hover are the layer's own properties, set on each pill after the mixin:
+   the family's --dimensions-pill-* names are post.scss's alone (tests/local/family_tokens_test.php). */
 .navbar.fixed-top .dimensions-ctxbar {
     --dim-ctxbar-ground: #{$dimensions-ctxbar-ground};
     --dim-ctxbar-line: #{transparentize($dimensions-ctxbar-ink, .55)};
@@ -189,6 +190,20 @@ body.dimensions-readingbar {
     color: var(--bs-navbar-brand-color, var(--bs-body-color));
     visibility: hidden;
     opacity: 0;
+}
+
+/* The ground an administrator chose for the dark colour mode, with the ink, the line and the hover that go with it, derived
+   as the light page's are. Every property above that carries the ground or the ink is written again here, or the layer
+   would mix two inks. */
+@if $dimensions-ctxbar-color-dark != null {
+    $ground: dimensions-ctxbar-ground($dimensions-ctxbar-color-dark, $primary);
+    $ink: dimensions-ctxbar-ink($ground);
+    :root[data-bs-theme="dark"] .navbar.fixed-top .dimensions-ctxbar {
+        --dim-ctxbar-ground: #{$ground};
+        --dim-ctxbar-line: #{transparentize($ink, .55)};
+        --dim-ctxbar-hover: #{transparentize($ink, .88)};
+        --bs-navbar-brand-color: #{$ink};
+    }
 }
 
 .navbar.fixed-top .dimensions-ctxbar-text {

@@ -64,6 +64,12 @@ final class readingbar {
     /** @var string The context bar's own colour, an admin_setting_configcolourpicker that ships empty. */
     public const SETTING_COLOUR = 'navbarcontextcolor';
 
+    /**
+     * @var string The context bar's own colour on a dark page, a hexcolour_setting that ships empty. Its name is the light
+     *      one's with the suffix Boost Union's theme_boost_union/darkmodetabs pairs two settings by.
+     */
+    public const SETTING_COLOUR_DARK = 'navbarcontextcolordarkmode';
+
     /** @var string The page kind of an activity's own page. */
     public const KIND_ACTIVITY = 'activity';
 
@@ -177,7 +183,26 @@ final class readingbar {
      * @return string|null A lowercase colour such as #1d4f91.
      */
     public static function context_colour(): ?string {
-        $stored = trim((string) get_config(self::COMPONENT, self::SETTING_COLOUR));
+        return self::hex(self::SETTING_COLOUR);
+    }
+
+    /**
+     * The context bar's own colour on a dark page, held to the same rule, or null for the light page's ground.
+     *
+     * @return string|null A lowercase colour such as #2b3a4a.
+     */
+    public static function context_colour_dark(): ?string {
+        return self::hex(self::SETTING_COLOUR_DARK);
+    }
+
+    /**
+     * A stored colour as the stylesheet may read it, or null for anything but a hexadecimal one.
+     *
+     * @param string $setting One of the SETTING_COLOUR constants.
+     * @return string|null
+     */
+    private static function hex(string $setting): ?string {
+        $stored = trim((string) get_config(self::COMPONENT, $setting));
         if (!preg_match('/\A#?(?:[0-9a-f]{3}){1,2}\z/i', $stored)) {
             return null;
         }

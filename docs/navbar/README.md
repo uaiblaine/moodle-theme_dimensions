@@ -471,12 +471,14 @@ module running.
 ## The brand on dark surfaces (owner's request, 2026-10-18)
 
 Where the site name stands as the brand, an uploaded logo must have a version for dark surfaces.
-Neither core 5.3 nor Boost Union `upgrade-503` has one (no setting, no file area, no renderer method
-names a dark logo), so the theme adds it until Boost Union does.
+Boost Union has one for the dark colour mode since v5.3-r6 (2026100517), and it is the one place of
+upload: the theme had two file settings of its own until 2026100731, whose upgrade moved the files to
+Boost Union's.
 
-- Two file settings beside Boost Union's: `logodark` (pairs with Boost Union's `logo`) and
-  `logocompactdark` (pairs with `logocompact`). A dark file is a variant: with no light logo the
-  navbar shows the site name, as today, and the dark file is not used.
+- The files are Boost Union's `logodarkmode` (pairs with its `logo`) and `logocompactdarkmode` (pairs
+  with `logocompact`). A dark file is a variant: with no light logo the navbar shows the site name, and
+  the dark file is not used. Boost Union shows it in the dark colour mode, as an image of its own; the
+  theme paints it where the surface is dark in the light mode.
 - "Dark" is decided by the SURFACE, not only by the site's colour mode: the navy navbar carries
   `data-bs-theme="dark"` in light mode, and Boost Union writes `data-bs-theme="light"` on one of its
   navbar colours. The nearest `data-bs-theme` wins, which inherited custom properties give for free:
@@ -488,7 +490,7 @@ names a dark logo), so the theme adds it until Boost Union does.
   spellings were dropped on reading the rules that size the brand: opacity on the `<img>` hides its background
   with its image, and a background on the brand link is larger than the image (Boost Union sizes the link and the
   image at 100% of the bar, core caps the image at the bar less its padding, 52px of 60). So the dark file should
-  keep the light file's proportions; the settings say so. The mobile drawer heading and the theme's login page use
+  keep the light file's proportions. The mobile drawer heading and the theme's login page use
   the same rule with no template change; the login page's panel and band are navy in either mode, so they take the
   dark variant whatever `data-bs-theme` says. Boost Union's login page shows the full logo (`#logoimage`) on the
   page's own surface, so it swaps in dark mode only.
@@ -496,14 +498,14 @@ names a dark logo), so the theme adds it until Boost Union does.
   `dimensions-darklogo-compact` and `dimensions-darklogo-full`, because a flavour sets `look_logo` and
   `look_logocompact` separately and Boost Union resolves each logo on its own field.
 - The URLs reach the stylesheet through the extra SCSS callback, as Boost does with its background image:
-  theme CSS is rebuilt when a file setting changes. They are pluginfile URLs the theme mints, absolute, passed
-  through `styleurl::safe()` like every url printed in a CSS context, and declared on the root with the shift
-  that moves the light image, both only while the variant can be painted; `scss/post.scss` hands them to the
-  dark surfaces.
+  theme CSS is rebuilt when a file setting changes. They are Boost Union's pluginfile URLs, composed as its renderer
+  composes them, absolute, passed through `styleurl::safe()` like every url printed in a CSS context, and declared
+  on the root with the shift that moves the light image, both only while the variant can be painted;
+  `scss/post.scss` hands them to the dark surfaces.
 - A Boost Union flavour or the multi-tenancy extension that overrides the logo wins: the dark rule
   is armed by a body class written only while the logo in force is the site's own, so a flavour's
-  logo is never replaced by the site's dark one. A flavour cannot carry a dark logo of its own until
-  Boost Union adds one.
+  logo is never replaced by the site's dark one. A flavour's own dark mode logo is shown by Boost Union in
+  the dark mode; the theme does not paint it on a dark navbar in the light mode.
 
 ## Later phases (from the canvas)
 
