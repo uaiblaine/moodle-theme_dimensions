@@ -91,7 +91,8 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     colours now travel with it; they were left out of an export and of an undo snapshot. The image report holds Boost
     Union's four dark mode logos (the site's two and a flavour's two) to the logo's limits and links each file.
   - An undo snapshot kept before this update still restores: a flavour it holds unchanged is recognised as such
-    although the snapshot knows nothing of the new dark mode fields, which a restore leaves as they are.
+    although the snapshot knows nothing of the new dark mode fields and logos, which a restore leaves as they are: a
+    dark mode logo uploaded to that flavour since no longer makes it read as changed.
   - Not changed: with the *Adaptive* dark palette, the dark colours the theme derives (links, the primary button, the
     focus ring, activity icons) still win over the dark mode colours set in Boost Union; with *Moodle default* Boost
     Union's apply as it documents.

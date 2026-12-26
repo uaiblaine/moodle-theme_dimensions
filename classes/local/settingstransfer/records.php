@@ -362,8 +362,10 @@ final class records {
     /**
      * Whether a snapshot's record is, field by field and file by file, the row this site holds.
      *
-     * Only the fields the record carries are compared: a snapshot kept before its table gained a field says nothing
-     * of that field, and a restore writes nothing to it ({@see records\table::clean_fields()}).
+     * Only the fields and the file areas the record carries are compared: a snapshot kept before its table gained a
+     * field or an area says nothing of it, and a restore writes nothing to it ({@see records\table::clean_fields()};
+     * {@see self::plan_record()} reads the areas the record lists, and a snapshot lists every area it knew, empty
+     * ones included).
      *
      * @param table $handler The table.
      * @param array $raw The record as the file holds it.
@@ -378,6 +380,9 @@ final class records {
         }
         $now = $handler->files($siterow);
         foreach (array_keys($handler->areas()) as $area) {
+            if (!array_key_exists($area, $files)) {
+                continue;
+            }
             $signature = filesetting::signature(filesetting::describe('', $now[$area] ?? []));
             if ($signature !== filesetting::signature($files[$area] ?? [])) {
                 return false;
