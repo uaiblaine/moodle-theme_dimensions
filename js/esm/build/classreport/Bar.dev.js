@@ -14,7 +14,7 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * view. Download is a menu of the site's enabled formats, each a link to core's reportbuilder/download.php with
  * the report's own parameters (the activity, the page's group and the search in force), so the file holds what
  * the list shows; the report applies the stored filters and the columns itself. It is offered once rows have
- * arrived and while there are any, and held while the filters on show are not the stored ones. Shaped after
+ * arrived and while there are any, and held while the filters or the columns on show are not the stored ones. Shaped after
  * local_evidencehub's hub/Bar.tsx.
  *
  * @module     theme_dimensions/classreport/Bar

@@ -75,6 +75,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     pointed at with a black or very bright brand. All five are repaired, under both palettes where both had the defect.
   - Category page: under a light colour scheme of an accessibility plugin, a link in the category's description was
     dark blue on the dark header. It keeps the header's white.
+  - Class report of an activity: while a choice of columns was being saved, or had failed to save, the download gave
+    the columns stored before, not the ones on the page. The download waits until the choice is saved, as it already
+    did for the filters.
   - CI: `tool_courserating` is installed from its release tag, as `mod_jitsi` is; Boost Union follows its branch on
     purpose, and the workflow says why.
 - **Boost Union v5.3-r6: its dark mode logos and colours beside the theme's** (2026100729; tier 3; no table change).

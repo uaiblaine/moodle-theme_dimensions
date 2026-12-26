@@ -157,8 +157,8 @@ final class classreport_source_test extends \basic_testcase {
 
     /**
      * The report is drawn from what was asked, never from the last answer: the panel's counts stay owed until an answer
-     * brings them, a sort turns round the order asked for, and the stored filters' download is held back, its button in its
-     * place, while the filters on show are others.
+     * brings them, a sort turns round the order asked for, and the stored choices' download is held back, its button in its
+     * place, while the filters or the columns on show are others.
      *
      * Changes that must make it fail: the counts of a dropped or failed read forgotten; the order read off the answer; the
      * download offered under chips that name other rows, or its button taken out, which moves the ones beside it.
@@ -177,8 +177,10 @@ final class classreport_source_test extends \basic_testcase {
         );
         $this->assertMatchesRegularExpression('~sort=\{current\.sort\}\s*direction=\{current\.direction\}~', $source);
         $this->assertStringContainsString('downloadheld={unstored}', $source);
+        // Held for either kind of choice not stored, the filters or the columns: Jest holds the behaviour.
+        $this->assertStringContainsString('unstoredkinds.current[key] = true;', $source);
         $this->assertMatchesRegularExpression(
-            '~if \(key === FILTERS && newest\.current\[key\] === again\) \{\s*setUnstored\(false\);~',
+            '~if \(newest\.current\[key\] === again\) \{\s*delete unstoredkinds\.current\[key\];~',
             $source
         );
         // Held in its place, and with no link to press: the kit draws the button either way.

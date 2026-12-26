@@ -918,6 +918,38 @@ describe('the class report drawn from what was asked', () => {
         expect(links()).toBe(1);
     });
 
+    it('holds the download back while the columns on show are not stored, through a failure, until they are', async() => {
+        // Changes that must make it fail: the hold kept for the filters alone, so the file has columns the list does not show.
+        const shell = await mount(rowsAnswer(['Ana']), summaryAnswer());
+        const links = (): number => shell.querySelectorAll('a[href*="download=csv"]').length;
+        expect(links()).toBe(1);
+        fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
+        fireEvent.click(columnBox(shell, 2));
+        expect(to(PREFERENCE)).toHaveLength(1);
+        expect(links()).toBe(0);
+        await fail(to(PREFERENCE)[0]);
+        expect(links()).toBe(0);
+        fireEvent.click(region(shell, 'rows').querySelector('[role="alert"] button') as HTMLElement);
+        await answer(to(PREFERENCE)[1], {usedefault: false, columns: ['comp:1'], widths: []});
+        // The server holds the choice by now, so the file has the columns on show.
+        expect(links()).toBe(1);
+    });
+
+    it('keeps the download held for the columns when the filters land first, and gives it back with the last', async() => {
+        // Changes that must make it fail: one kind's answer taken for both, the file offered with the other still unstored.
+        const shell = await mount(rowsAnswer(['Ana'], {filters: TWO}), summaryAnswer());
+        const links = (): number => shell.querySelectorAll('a[href*="download=csv"]').length;
+        press(shell, 0, 'Good');
+        fireEvent.click(shell.querySelector('button[aria-label="columns"]') as HTMLElement);
+        fireEvent.click(columnBox(shell, 2));
+        expect(links()).toBe(0);
+        await answer(to(FILTERS)[0], true);
+        expect(to(PREFERENCE)).toHaveLength(1);
+        expect(links()).toBe(0);
+        await answer(to(PREFERENCE)[0], {usedefault: false, columns: ['comp:1'], widths: []});
+        expect(links()).toBe(1);
+    });
+
     it('takes an error away as the next attempt starts, so a second one is announced, and never says "no match"', async() => {
         const shell = await mount(rowsAnswer([], {filters: TWO}), summaryAnswer());
         fireEvent(shell, new CustomEvent(RATED));
