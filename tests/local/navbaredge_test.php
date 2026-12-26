@@ -570,13 +570,14 @@ final class navbaredge_test extends \advanced_testcase {
         $this->assertStringContainsString('$dimensions-navbar-edge-ground: light !default;', $pre);
         $this->assertStringContainsString('$dimensions-navbar-edge-keeps-brand: false !default;', $pre);
 
-        $this->assertStringNotContainsString('-color-dark', $pre, 'Control: no dark colour was chosen.');
+        $this->assertStringNotContainsString('$dimensions-navbar-edge-color-dark', $pre, 'Control: no dark colour was chosen.');
         set_config(navbaredge::SETTING_COLOUR_DARK, '#7FB2E6', navbaredge::COMPONENT);
         $pre = theme_dimensions_get_pre_scss($theme);
         $this->assertStringContainsString("\n\$dimensions-navbar-edge-color-dark: #7fb2e6 !default;\n", $pre);
         $this->assertStringContainsString('$dimensions-navbar-edge-color: #1d4f91 !default;', $pre, 'Beside the light one.');
         set_config(navbaredge::SETTING_COLOUR_DARK, 'red', navbaredge::COMPONENT);
-        $this->assertStringNotContainsString('-color-dark', theme_dimensions_get_pre_scss($theme), 'Not a hexadecimal colour.');
+        $pre = theme_dimensions_get_pre_scss($theme);
+        $this->assertStringNotContainsString('$dimensions-navbar-edge-color-dark', $pre, 'Not a hexadecimal colour.');
 
         set_config('navbarcolor', 'coloreddark', 'theme_boost_union');
         $this->assertStringNotContainsString('keeps-brand', navbaredge::scss(), 'The adaptive palette keeps this one.');

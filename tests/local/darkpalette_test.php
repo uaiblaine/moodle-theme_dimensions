@@ -219,7 +219,7 @@ final class darkpalette_test extends \advanced_testcase {
         // Boost Union caches a flavour by its id for the whole process, and a reset hands the ids out again: these are nobody's.
         $flavour = static function (int $id, array $colours) use ($DB): int {
             $DB->insert_record_raw('theme_boost_union_flavours', $colours + [
-                'id' => $id, 'title' => 'Look', 'sort' => 1, 'timecreated' => 1, 'timemodified' => 1,
+                'id' => $id, 'title' => 'Look', 'sort' => 1,
             ], false, false, true);
             return $id;
         };
