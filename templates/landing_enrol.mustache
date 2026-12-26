@@ -1,0 +1,212 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/landing_enrol
+
+    The enrolment area of a course page's card: what the page says of the reader's own state (a held
+    event, an enrolment, an application, a suspension, an end), the ways in
+    (theme_dimensions/landing_methods), and the button of somebody who manages the course.
+
+    A visitor is asked to log in only where a login could lead somewhere
+    (showlogin), and is told the price of every paid way an account would be offered
+    (prices), with no payment button. Where guest access is the only way in, its button is the
+    primary action under the access heading, with a quiet login link for a
+    learner already enrolled; with neither, the card carries
+    the closed sentence. Guest access is primary for a logged-in reader too
+    when nothing else on the card enrols.
+
+    Example context (json):
+    {
+        "courseid": 42,
+        "trailcontinue": {
+            "url": "https://example.com/mod/subcourse/view.php?id=7",
+            "label": "Continue: Public Budgeting"
+        },
+        "trailcalendarurl": "https://example.com/r.php/theme_dimensions/calendar?view=trail&month=2026-11&trail=5",
+        "isheld": false,
+        "isheldonly": false,
+        "isvisitor": false,
+        "showlogin": false,
+        "isguestaccess": false,
+        "isenrolled": false,
+        "ispending": false,
+        "iswaitlisted": false,
+        "issuspended": false,
+        "isprogramlocked": false,
+        "isexpired": true,
+        "isconditional": false,
+        "isscheduled": false,
+        "isopen": true,
+        "isclosed": false,
+        "showclosed": false,
+        "manage": {
+            "url": "https://example.com/course/view.php?id=42",
+            "label": "Access the course",
+            "note": "Shown only to those who manage this course."
+        },
+        "heldon": null,
+        "heldonnote": null,
+        "programnote": null,
+        "programurl": null,
+        "expirednote": "Your enrolment ended on 30/09/2026.",
+        "prerequisite": null,
+        "conditionalnote": null,
+        "scheduleduntil": "12/02/2027",
+        "scheduledheading": "Your access starts on 12/11/2026",
+        "scheduledendnote": "Available until 12/02/2027.",
+        "tracksheading": "Choose how to take part",
+        "loginurl": "https://example.com/login/index.php",
+        "courseurl": "https://example.com/course/view.php?id=42",
+        "appliednote": null,
+        "prices": [
+            {
+                "name": "Student",
+                "amount": "R$ 290.00",
+                "access": "Access for 365 days after payment",
+                "gateways": "Pay with PayPal or Stripe",
+                "surcharge": true,
+                "hasnotes": true
+            }
+        ],
+        "hasprices": true,
+        "offers": [
+            {
+                "name": "In-person",
+                "hasseats": true,
+                "seats": "120 seats",
+                "hasuntil": true,
+                "until": "Enrolment until 05/11/26",
+                "urgent": null
+            }
+        ],
+        "hasoffers": true,
+        "methods": [
+            {
+                "instanceid": 3,
+                "isself": true,
+                "isapply": false,
+                "isfee": false,
+                "isguest": false,
+                "isfallback": false,
+                "primary": true,
+                "trackname": "In-person",
+                "offer": {
+                    "hasseats": true,
+                    "seats": "40 seats",
+                    "hasuntil": true,
+                    "until": "Enrolment until 26/10/26",
+                    "urgent": "Closes in 2 days"
+                },
+                "requirespassword": false,
+                "enrolurl": "https://example.com/enrol/index.php?id=42&amp;action=enrol&amp;sesskey=x",
+                "pageurl": "https://example.com/theme/dimensions/landing.php?id=42",
+                "dataform": "enrol_self\\form\\enrol_form",
+                "datatitle": "Self enrolment"
+            }
+        ],
+        "choicenames": false
+    }
+}}
+{{#isheldonly}}
+    <h2 class="dimensions-landing__cardtitle">{{#str}} landing_enrolheading, theme_dimensions {{/str}}</h2>
+    <p class="dimensions-landing__held">{{heldonnote}}</p>
+    <p class="dimensions-landing__note">{{#str}} landing_heldnote, theme_dimensions {{/str}}</p>
+{{/isheldonly}}
+{{#isenrolled}}
+    {{#trail}}
+        <h2 class="dimensions-landing__cardtitle">{{#str}} landing_trail_enrolled, theme_dimensions {{/str}}</h2>
+    {{/trail}}
+    {{^trail}}
+        <h2 class="dimensions-landing__cardtitle">{{#str}} landing_alreadyenrolled, theme_dimensions {{/str}}</h2>
+    {{/trail}}
+    {{#trailcontinue}}
+        <a class="btn btn-primary dimensions-landing__btn" href="{{url}}" data-region="dimensions-landing-continue">{{label}}</a>
+    {{/trailcontinue}}
+    {{^trailcontinue}}
+        <a class="btn btn-primary dimensions-landing__btn" href="{{courseurl}}">
+            {{#str}} landing_accesscourse, theme_dimensions {{/str}}
+        </a>
+    {{/trailcontinue}}
+{{/isenrolled}}
+{{#ispending}}
+    <h2 class="dimensions-landing__cardtitle">{{#str}} landing_pendingheading, theme_dimensions {{/str}}</h2>
+    <p class="dimensions-landing__pending">{{appliednote}}</p>
+{{/ispending}}
+{{#iswaitlisted}}
+    <h2 class="dimensions-landing__cardtitle">{{#str}} landing_waitlistedheading, theme_dimensions {{/str}}</h2>
+    <p class="dimensions-landing__pending">{{appliednote}}</p>
+{{/iswaitlisted}}
+{{#isscheduled}}
+    <h2 class="dimensions-landing__cardtitle">{{scheduledheading}}</h2>
+    <p class="dimensions-landing__pending">{{#str}} landing_schedulednote, theme_dimensions {{/str}}</p>
+    {{#scheduleduntil}}
+        <p class="dimensions-landing__note">{{scheduledendnote}}</p>
+    {{/scheduleduntil}}
+{{/isscheduled}}
+{{#isvisitor}}
+    <h2 class="dimensions-landing__cardtitle">{{#isguestaccess}}{{#str}} landing_accessheading, theme_dimensions {{/str}}{{/isguestaccess}}{{^isguestaccess}}{{#str}} landing_enrolheading, theme_dimensions {{/str}}{{/isguestaccess}}</h2>
+    {{> theme_dimensions/landing_visitorways }}
+    {{#showlogin}}
+        <a class="btn btn-primary dimensions-landing__btn" href="{{loginurl}}">
+            {{#str}} landing_loginbutton, theme_dimensions {{/str}}
+        </a>
+        <p class="dimensions-landing__note">{{#str}} landing_loginnote, theme_dimensions {{/str}}</p>
+    {{/showlogin}}
+{{/isvisitor}}
+{{#isopen}}
+    <h2 class="dimensions-landing__cardtitle">{{#tracksheading}}{{.}}{{/tracksheading}}{{^tracksheading}}{{#str}} landing_enrolheading, theme_dimensions {{/str}}{{/tracksheading}}</h2>
+{{/isopen}}
+{{#isclosed}}
+    <h2 class="dimensions-landing__cardtitle">{{#str}} landing_enrolheading, theme_dimensions {{/str}}</h2>
+{{/isclosed}}
+{{#issuspended}}
+    <p class="dimensions-landing__pending">{{#str}} landing_suspendednote, theme_dimensions {{/str}}</p>
+{{/issuspended}}
+{{#isprogramlocked}}
+    <p class="dimensions-landing__pending">{{programnote}}</p>
+    <a class="btn {{#isopen}}btn-outline-primary{{/isopen}}{{^isopen}}btn-primary{{/isopen}} dimensions-landing__btn"
+       href="{{programurl}}" data-region="dimensions-landing-program">
+        {{#str}} landing_programbutton, theme_dimensions {{/str}}
+    </a>
+{{/isprogramlocked}}
+{{#isexpired}}
+    <p class="dimensions-landing__pending">{{expirednote}}</p>
+{{/isexpired}}
+{{#isconditional}}
+    <p class="dimensions-landing__pending">{{conditionalnote}}</p>
+    <a class="btn btn-outline-primary dimensions-landing__btn" href="{{prerequisite.url}}">
+        {{#str}} landing_prerequisitebutton, theme_dimensions {{/str}}
+    </a>
+{{/isconditional}}
+{{#showclosed}}
+    <p class="dimensions-landing__closed">{{#str}} landing_closed, theme_dimensions {{/str}}</p>
+{{/showclosed}}
+{{#isenrolled}}{{#isheld}}
+    <p class="dimensions-landing__note">{{heldonnote}}</p>
+{{/isheld}}{{/isenrolled}}
+{{> theme_dimensions/landing_methods }}
+{{#manage}}
+    <div class="dimensions-landing__manage" data-region="dimensions-landing-manage">
+        <a class="btn btn-outline-primary dimensions-landing__btn" href="{{url}}">{{label}}</a>
+        <p class="dimensions-landing__note">{{note}}</p>
+    </div>
+{{/manage}}
+{{#trailcalendarurl}}
+    <a class="btn btn-outline-primary dimensions-landing__btn dimensions-landing__trailcalendar" href="{{trailcalendarurl}}" data-region="dimensions-landing-trailcalendar">
+        <i class="fa fa-calendar" aria-hidden="true"></i> {{#str}} landing_trail_calendar, theme_dimensions {{/str}}
+    </a>
+{{/trailcalendarurl}}
