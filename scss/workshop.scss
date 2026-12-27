@@ -1,0 +1,441 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// The Workshop activity in the theme's layout. The file is compiled only while the switch is on, and then reaches every
+// page of the site, so every rule is scoped under one of the two body classes classes/local/workshop.php adds:
+// dimensions-workshop on every page of the activity, dimensions-workshop-desk on the two that assess a work.
+
+/* ---- The desk: the work beside its assessment ---------------------------- */
+/* Core prints one column: the page's heading, the work, the instructions, the assessment and, for a teacher, the form
+   that evaluates it. Only the work moves: it takes the first column of a grid whose second holds everything after it.
+   The work spans more rows than the page can have, so what follows always finds the second column free. */
+body.dimensions-workshop-desk {
+    @include media-breakpoint-up(lg) {
+        [role="main"] {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+            column-gap: 1.25rem;
+            align-items: start;
+
+            > * {
+                grid-column: 2;
+            }
+
+            > h3:first-child {
+                grid-column: 1 / -1;
+            }
+        }
+
+        /* The column scrolls on its own: the navbar's height and one step of space above it, one step below. It takes
+           the focus itself (templates/workshop_work.mustache), so its ring is drawn inside: the box clips. */
+        .dimensions-workshop-work {
+            grid-column: 1;
+            grid-row: 2 / span 40;
+            position: sticky;
+            top: calc(#{$navbar-height} + 1rem);
+            max-height: calc(100vh - #{$navbar-height} - 2rem);
+            overflow: auto;
+            border: 1px solid var(--dimensions-line);
+            border-radius: var(--dimensions-radius-lg);
+
+            &:focus-visible {
+                outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+                outline-offset: -2px;
+            }
+
+            .submission-full {
+                margin: 0;
+                border: 0;
+            }
+        }
+
+        /* A field's label over the field, in the assessment and in the teacher's form: beside it, half a page leaves both
+           too little. */
+        [role="main"] .fitem.row {
+            > .col-md-3,
+            > .col-md-9 {
+                flex: 0 0 100%;
+                max-width: 100%;
+            }
+
+            /* Core indents a label to clear the arrow of a section that folds. */
+            > .col-form-label {
+                padding-inline-start: calc(var(--bs-gutter-x) * 0.5);
+            }
+        }
+    }
+
+    /* The two frames side by side: the same room inside both. A phone keeps core's, where each pixel lengthens the way to
+       the criteria. */
+    @include media-breakpoint-up(lg) {
+        .submission-full .header,
+        .submission-full .content,
+        .submission-full .attachments,
+        .assessment-full .header {
+            padding: 0.5rem 0.75rem;
+        }
+
+        /* Core places the picture itself, against the header's edge. */
+        .submission-full .header .author .picture,
+        .assessment-full .header .reviewer .picture {
+            top: 0.5rem;
+            inset-inline-start: 0.75rem;
+        }
+
+        /* One date a line, under the author's name: side by side the second wraps under the picture. */
+        .submission-full .header .userdate.created,
+        .submission-full .header .userdate.modified {
+            display: block;
+            margin-inline-start: 5rem;
+            padding: 0;
+            border: 0;
+        }
+
+        /* With the name hidden there is no picture to keep clear of. */
+        .submission-full.anonymous .header .title,
+        .submission-full.anonymous .header .userdate.created,
+        .submission-full.anonymous .header .userdate.modified {
+            margin-inline-start: 0;
+        }
+    }
+
+    /* Paper does not scroll: the whole work is printed. */
+    @media print {
+        .dimensions-workshop-work {
+            position: static;
+            max-height: none;
+            overflow: visible;
+        }
+    }
+
+    /* What the author wrote may be wider than half a page: a table scrolls, a long address breaks, a picture shrinks.
+       break-word and not anywhere, which would let a table squeeze its columns to a letter each before it scrolls. */
+    .submission-full {
+        .content,
+        .attachments {
+            overflow-x: auto;
+            overflow-wrap: break-word;
+        }
+
+        img:not(.icon) {
+            max-width: 100%;
+            height: auto;
+        }
+    }
+
+    /* A criterion's text under its heading, in line with its levels. */
+    .assessmentform .description {
+        margin-inline: 0;
+    }
+
+    /* A list rubric separates its levels with line breaks inside a flexible row, which spaces them unevenly: each level
+       takes a line of its own instead. An assessment that is only read carries no class of its strategy. */
+    .assessmentform.rubric.list [data-fieldtype="group"],
+    .mform.frozen [data-fieldtype="group"] {
+        .form-check-inline {
+            display: flex;
+            flex: 0 0 100%;
+            gap: 0.5rem;
+            margin: 0 0 0.5rem;
+        }
+
+        br {
+            display: none;
+        }
+    }
+
+    /* A grid rubric is a table as wide as its levels. Beside the work each criterion is a card and each level a line,
+       as in the list layout. The form's id is core's: its own rules for these cells are written on it. */
+    .assessmentform.rubric.grid #id_rubric-grid-wrapper,
+    .mform.frozen #id_rubric-grid-wrapper {
+        .rubric-grid,
+        .rubric-grid tbody,
+        .rubric-grid tr,
+        .rubric-grid td {
+            display: block;
+            width: 100%;
+            border: 0;
+        }
+
+        .rubric-grid th {
+            display: none;
+        }
+
+        /* The criteria alone: the table's first row holds only the two headings hidden above, and carries no class. */
+        .rubric-grid .r0,
+        .rubric-grid .r1 {
+            margin-bottom: 0.75rem;
+            padding: 0.75rem;
+            border: 1px solid var(--dimensions-line);
+            border-radius: var(--dimensions-radius-lg);
+        }
+
+        .rubric-grid td {
+            padding: 0;
+            text-align: start;
+
+            /* A level is a form row, whose margin is a utility class no rule outweighs: taken out of the layout, the row
+               leaves only its field, in line with the criterion's text. */
+            .fitem {
+                display: contents;
+                text-align: start;
+
+                > * {
+                    width: 100%;
+                    padding: 0 0 0.25rem;
+                }
+            }
+        }
+    }
+}
+
+/* Focus mode reads in one narrow column; two of them need the content's full width, whichever width was chosen. */
+body.dimensions-focusmode.dimensions-workshop-desk #page.drawers .main-inner {
+    max-width: var(--dim-ds-layout-max);
+}
+
+/* ---- The activity's page on a phone -------------------------------------- */
+body.dimensions-workshop {
+    @include media-breakpoint-down(md) {
+        /* Core keeps a date on one line, which is wider than the screen. */
+        .activity-dates .date-item {
+            display: block;
+            white-space: normal;
+        }
+
+        /* Core gives every phase a least height and its script the height of the tallest, written in the element: capping
+           it at the content's own height undoes both, and a phase with nothing to do keeps only its name. */
+        .userplan {
+            /* Core opens the board's lower edge on a narrow screen. */
+            border-bottom: 1px solid var(--dimensions-line);
+
+            dl,
+            dt,
+            dd {
+                float: none;
+                width: 100%;
+            }
+
+            dt,
+            dd {
+                min-height: 0;
+                max-height: max-content;
+            }
+
+            dl:has(> dd:empty) dd {
+                display: none;
+            }
+        }
+    }
+}
+
+/* ---- A work and an assessment, on every page that prints them ------------ */
+body.dimensions-workshop {
+    .submission-full,
+    .assessment-full {
+        border-color: var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        background-color: var(--dimensions-surface);
+
+        /* Core paints the header a fixed grey and its dates a fixed dark, which a dark page cannot read. */
+        .header {
+            border-radius: var(--dimensions-radius-lg) var(--dimensions-radius-lg) 0 0;
+            background-color: var(--dimensions-surface-inset);
+            color: var(--dimensions-ink);
+
+            .userdate.created,
+            .userdate.modified {
+                border-color: var(--dimensions-line);
+                color: var(--dimensions-ink-muted);
+                font-size: 0.75rem;
+            }
+
+            /* The circle of a person without a picture has the header's own grey. */
+            .userinitials {
+                background-color: var(--dimensions-surface);
+            }
+        }
+    }
+}
+
+/* ---- The panel of workshopallocation_live -------------------------------- */
+/* Where a site has that plugin and an activity uses it: what a participant does next, over the work just saved, and the
+   teacher's summary over the plugin's form. The plugin draws both as core's card. It names the state on the panel's root
+   (data-state) and each part (data-region), and its own test pins the names; no template of it is overridden here. */
+body.dimensions-workshop {
+    [data-region="workshopallocation_live-panel"],
+    [data-region="workshopallocation_live-overview"] {
+        --bs-card-border-color: var(--dimensions-line);
+        --bs-card-border-radius: var(--dimensions-radius-lg);
+        --bs-card-inner-border-radius: calc(var(--dimensions-radius-lg) - 1px);
+        --bs-card-color: var(--dimensions-ink);
+    }
+
+    /* A mark is a mask over the tone's colour, so one file serves the light and the dark theme. The tones are the ones made
+       for a graphic: the inks of a success or a warning are nearly black at this size, and the rating's is the only amber. */
+    [data-region="workshopallocation_live-panel"] [data-region="saved"]::before,
+    [data-region="workshopallocation_live-panel"] [data-region="label"]::before,
+    [data-region="workshopallocation_live-overview"] li::before {
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        background-color: var(--dim-live-tone);
+        mask: var(--dim-live-mark) center / contain no-repeat;
+    }
+
+    [data-region="workshopallocation_live-panel"] {
+        --dim-live-mark: url([[pix:theme|workshop/waiting]]);
+        --dim-live-tone: var(--dimensions-accent);
+
+        &[data-state="assess"],
+        &[data-state="examples"] {
+            --dim-live-mark: url([[pix:theme|workshop/assess]]);
+        }
+
+        &[data-state="notopen"] {
+            --dim-live-mark: url([[pix:theme|workshop/notopen]]);
+        }
+
+        /* What waiting alone does not end: a search that takes long, and a participant no group of the activity holds. */
+        &[data-state="slow"],
+        &[data-state="outside"] {
+            --dim-live-mark: url([[pix:theme|workshop/slow]]);
+            --dim-live-tone: var(--dim-ds-accent-rating);
+        }
+
+        &[data-state="closed"] {
+            --dim-live-tone: var(--dimensions-ink-muted);
+        }
+
+        [data-region="saved"],
+        [data-region="label"] {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+
+            &::before {
+                content: "";
+            }
+        }
+
+        [data-region="saved"] {
+            --dim-live-mark: url([[pix:theme|workshop/saved]]);
+            --dim-live-tone: var(--dim-ds-text-success);
+            padding: 0.5rem 0.75rem;
+            font-size: 0.875rem;
+
+            /* Core's own tick, which the mark replaces. */
+            .icon {
+                display: none;
+            }
+        }
+
+        [data-region="label"] {
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        [data-region="description"] {
+            color: var(--dimensions-ink-muted);
+            font-size: 0.875rem;
+        }
+
+        /* Core gives the body of a card less room than its header on a phone, and their marks stand one over the other. */
+        [data-region="content"] {
+            padding: 0.75rem;
+        }
+
+        @include media-breakpoint-up(md) {
+            [data-region="saved"] {
+                padding: 0.75rem 1rem;
+            }
+
+            [data-region="content"] {
+                padding: 1rem;
+            }
+        }
+
+        /* The plugin's own ring stands where the mark does while the page searches, and brings half of the gap. */
+        &[data-state="searching"] [data-region="label"] {
+            gap: 0.25rem;
+
+            &::before {
+                content: none;
+            }
+        }
+
+        .spinner-border {
+            color: var(--dim-live-tone);
+        }
+
+        /* The texts give way before the button does: a long sentence wraps beside it, and only a phone puts it below. */
+        [data-region="content"] > .d-flex > :first-child {
+            flex: 1 1 18rem;
+            min-width: 0;
+        }
+    }
+
+    [data-region="workshopallocation_live-overview"] {
+        --dim-live-mark: url([[pix:theme|workshop/slow]]);
+        --dim-live-tone: var(--dim-ds-accent-rating);
+
+        .h5 {
+            margin-bottom: 0.75rem;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        /* One situation to look at per line, each clear of its mark and the gap after it. */
+        ul {
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            position: relative;
+            padding-block: 0.75rem;
+            padding-inline-start: calc(1rem + 0.5rem);
+            border-top: 1px solid var(--dimensions-line);
+
+            &::before {
+                content: "";
+                position: absolute;
+                top: 1rem;
+                inset-inline-start: 0;
+            }
+
+            /* The list brings a margin of its own. */
+            &:last-child {
+                padding-bottom: 0.25rem;
+            }
+
+            strong {
+                font-weight: 600;
+            }
+        }
+
+        ul + p {
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--dimensions-line);
+            color: var(--dimensions-ink-muted);
+            font-size: 0.875rem;
+
+            /* The colour alone does not tell a link from a muted text around it. */
+            a {
+                text-decoration: underline;
+            }
+        }
+    }
+}

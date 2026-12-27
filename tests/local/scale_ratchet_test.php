@@ -91,7 +91,7 @@ final class scale_ratchet_test extends \basic_testcase {
         'competency.scss', 'competencyreport.scss', 'coursenotice.scss', 'darkrepairs.scss', 'dimensionskit.scss',
         'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss',
         'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss',
-        'sheets.scss', 'tertiarynav.scss',
+        'sheets.scss', 'tertiarynav.scss', 'workshop.scss',
     ];
 
     /**
@@ -274,6 +274,10 @@ final class scale_ratchet_test extends \basic_testcase {
         ],
         'loginshell.scss' => [
             '0.625rem' => 2,
+        ],
+        'workshop.scss' => [
+            // The room core keeps for the author's picture, which it places over the header's edge.
+            '5rem' => 1,
         ],
     ];
 

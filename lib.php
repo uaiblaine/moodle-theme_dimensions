@@ -73,6 +73,12 @@ function theme_dimensions_get_main_scss_content($theme) {
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/focusmode.scss');
     }
 
+    // And the Workshop activity's layout, only while its switch is on (the setting rebuilds the theme's CSS when it changes).
+    // After focus mode's sheet, whose reading width it widens on the pages with two columns.
+    if (\theme_dimensions\local\workshop::enabled()) {
+        $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop.scss');
+    }
+
     // Then the category showcase, scoped under the body class its renderer adds.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/category.scss');
 

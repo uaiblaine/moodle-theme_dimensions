@@ -343,6 +343,10 @@ classes/local/phonenav.php     Which navbar controls become entries on a phone (
                                the user menu's while no layer is armed); templates/navbar_phonemenu, amd/src/phonemenu.js
                                (moves them, marks the nav), scss/phonenav.scss (hides below md).
 scss/focusmode.scss            Focus mode styles, compiled only while the master switch is on; the two skins.
+classes/local/workshop.php     The Workshop layout: the switch, the desk pages, the body classes.
+classes/output/mod_workshop_renderer.php  The work under assessment wrapped in a focusable region.
+templates/workshop_work.mustache   That region.
+scss/workshop.scss             The Workshop layout, compiled only while its switch is on, after focusmode.scss.
 amd/src/focusmode.js           The switch in place (class, header actions, focus, the web service) and the width.
 amd/src/helpmodal.js           A help popover too long for its cap opens as a core/modal when activated; armed on every page
                                by standard_top_of_body_html(); shares post.scss's help rhythm; helpmodal_source_test.
@@ -3203,6 +3207,39 @@ version's decisions; the switch in place and the owner's decisions D1-D5 of 2026
   class, and every top-level selector of `focusmode.scss` is tested for one. The mixin's
   `min-height` is stated on the border box, because Moodle puts every element on it — a bare
   `1.2em` is under the natural height of a labelled pill and does nothing.
+
+## The Workshop activity
+
+`theme_dimensions/workshopdesign`, off by default. Off means off three times: the sheet is not compiled (`lib.php`), no
+page carries a class (`workshop::body_classes()`) and the renderer returns core's markup to the byte. Stages and
+decisions: `docs/workshop/README.md`.
+
+- **Two body classes scope everything.** `dimensions-workshop` is on every page of the activity, and
+  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`. The sheet reaches the whole site, so a rule
+  outside both restyles every page (`workshop_scss_test`).
+- **The renderer adds one element, a region with `tabindex="0"`.** The work scrolls on its own, and an element that
+  scrolls is reached from the keyboard only when it takes the focus itself. Nothing else of the activity's markup is
+  overridden, and stage 1 has no JavaScript.
+- **The work spans 40 grid rows on purpose**: core prints the instructions, each assessment and the teacher's form as
+  siblings, in a number that varies, and all of them must find the second column free.
+- **`max-height: max-content` undoes a height core's script writes in the element** (`workshopview.js`, the phase board),
+  since stylelint bars `!important`; `min-height: 0` undoes the sheet's own 180px.
+- **A grid rubric's criteria are the rows `.r0` and `.r1`.** Core writes the two headings outside any row, so the browser
+  makes a row for them without a class; a frame on every `tr` draws an empty card there.
+- **An assessment that is only read is another element**: core prints `<div class="mform frozen">` in place of the form,
+  without `.assessmentform` or its strategy, so a rule for a rubric is written for both.
+- Core's selectors for these pages reach (0,5,0) and its form ones carry an id: a rule that does nothing is usually
+  outweighed. `mb-3` cannot be outweighed at all, so a grid rubric's form rows leave the layout (`display: contents`).
+- **What only makes sense beside the form stands in the `lg` block.** On a phone each pixel of padding lengthens the way to
+  the criteria: compare the height of `.submission-full` at 390px with core's after any change.
+- **The panel of `workshopallocation_live` is styled by the names its own test pins** (`data-state` on the root,
+  `data-region` on `saved`, `label`, `title` and `description`), with no template overridden: the plugin renders its content
+  again in the browser after a search. CI has no such plugin, so a name changed there reddens nothing here. The one place
+  reached by position is the box of the texts (`.d-flex > :first-child`).
+- **A mark is a file of `pix/workshop/` used as a mask** (`--dim-live-mark`, `--dim-live-tone`); `workshop_scss_test` compares
+  the files with the ones the sheet draws, since a missing file is silent. An unknown state shows the clock.
+- To test a grid rubric on a stack with developer debugging, set `$CFG->debug = 0` for that request: core passes a course
+  id to `format_text()` (`form/rubric/assessment_form.php`) and the notice ends the page.
 
 ## Testing notes
 
