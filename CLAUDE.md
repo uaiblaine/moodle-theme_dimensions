@@ -616,8 +616,8 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **What core and Bootstrap leave unreadable is `scss/darkrepairs.scss`, under BOTH palettes:** the controls filled with
   the brand (a ticked box, a radio, a switch, a progress bar, a range, a native control's `accent-color`), whose fill is
   lifted to 3:1 on the lightest surface with the mark that reads on it; a focused button's ring, which core darkens to
-  black for a dark brand; and a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
-  for a light tint. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
+  black for a dark brand; a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
+  for a light tint; and the links that switch the phase on the Workshop's board, which core keeps light. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
 - **`darkcontrolcolor` (`$dimensions-dark-control`) replaces the brand in those fills**, in the course card's progress and in
   the design system's switch, never in a button or a link, and goes through the same lift. Empty, `scss/adaptivedark.scss`

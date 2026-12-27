@@ -91,8 +91,8 @@ refused for having none. The module writes core's own message in the sheet; on a
 
 ## Known and left alone
 
-- The phase board, which a teacher still sees, keeps core's fixed light colours in dark mode, where some of its texts fall
-  under the contrast minimum. Its replacement is stage 3.
+- The phase board, which a teacher still sees, keeps core's fixed light colours in dark mode. Its texts can be read there:
+  the links that switch the phase take the ink of their cell (`scss/darkrepairs.scss`). Its replacement is stage 3.
 - While a teacher writes at the very end of the page, the work's column is pushed up and its title slides under the
   navbar. A shorter column would prevent it at the cost of 40 pixels of reading everywhere.
 - On a wide screen a refused grid rubric shows no message, as in core (stage 2, above).

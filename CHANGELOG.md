@@ -29,6 +29,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     grades and marks it is made of, and assessors are named only where Moodle names them.
   - Teachers, and anybody who may manage part of the activity, keep Moodle's page.
   - The page of somebody else's work is headed "Submission", where Moodle says "My submission".
+- **Workshop activity: the links that switch the phase can be read in dark mode** (2026100742; tier 1: a stylesheet). Moodle
+  paints the board of phases in light colours in both modes, and those links took the light ink of a dark page. They take
+  the ink of their cell now, whether or not the theme's layout for the activity is on.
 - **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
   - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
     one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.

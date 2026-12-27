@@ -776,4 +776,25 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             }
         }
     }
+
+    /**
+     * The links that switch the phase of a Workshop take the ink of their cell, which core paints light in both modes.
+     *
+     * Core's own colours are the premise: the day the board follows the mode this fails, and the rule can go.
+     *
+     * @param string $palette The dark palette.
+     */
+    #[TestWith(['adaptive'])]
+    #[TestWith(['core'])]
+    public function test_the_links_of_the_workshops_phases_read(string $palette): void {
+        global $CFG;
+        $core = (string) file_get_contents($CFG->dirroot . '/mod/workshop/styles.css');
+        $this->assertSame(1, preg_match('~\n\.path-mod-workshop \.userplan dt \{([^}]*)\}~', $core, $cell));
+        $this->assertSame(1, preg_match('~\bbackground-color: (#[0-9a-f]{6});~', $cell[1], $ground));
+        $this->assertSame(1, preg_match('~(?<!-)\bcolor: (#[0-9a-f]{6});~', $cell[1], $ink));
+        $this->assertGreaterThanOrEqual(4.5, $this->contrast($ground[1], $ink[1]), 'The ink core gives the cell reads on it.');
+
+        $rule = preg_quote(':root[data-bs-theme="dark"] .path-mod-workshop .userplan dt a', '~') . ' \{\s*color: inherit;\s*\}';
+        $this->assertMatchesRegularExpression("~{$rule}~", $this->compile('#0f6cbf', '', $palette));
+    }
 }
