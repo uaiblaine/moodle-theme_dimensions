@@ -483,7 +483,7 @@ final class request_contest_test extends \advanced_testcase {
      */
     public function test_the_deadline_is_said_once(): void {
         $this->setTimezone(self::ZONE, 'Asia/Tokyo');
-        $user = self::getDataGenerator()->create_user();
+        $user = self::getDataGenerator()->create_user(['timezone' => 'Asia/Tokyo']);
         $card = fn(?\stdClass $who): string => explode('dimensions-contest__intro', $this->open($who))[0];
         $this->add_method('self', ['customint3' => 40, 'customint6' => 1, 'enrolenddate' => self::at('2040-12-12 23:59')]);
         foreach ([$user, null] as $who) {
@@ -510,7 +510,7 @@ final class request_contest_test extends \advanced_testcase {
         $end = self::at('2040-12-12 23:59');
         $enrolid = $this->add_method('self', ['customint6' => 1, 'enrolenddate' => $end]);
         $bar = fn(string $page): string => preg_match('~<div class="[^"]*landing__bar[ "].*?</div>~', $page, $m) ? $m[0] : '';
-        $user = self::getDataGenerator()->create_user();
+        $user = self::getDataGenerator()->create_user(['timezone' => 'Asia/Tokyo']);
         $this->assertStringContainsString('Enrolment until 12/12', $bar($this->open($user)), 'No stage: what the theme says.');
         $this->add_stage('Registration', time() - DAYSECS, $end, $enrolid);
         foreach ([$user, null] as $who) {
