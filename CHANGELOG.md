@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
+  - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
+    one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.
+  - The dates at the top of any activity wrap where they do not fit. A long one made the whole page scroll sideways on a
+    phone, and two side by side did on a tablet. The Workshop no longer needs its own layout switched on for this.
 - **Calendar: a videoconference that crosses midnight stays on the calendar after midnight** (no version change; tier 3: a
   new read; no table, service or permission change). A BigBlueButton or Jitsi room open from 23:00 to 01:00 left the
   calendar at midnight with people still in it: *Live* did not list it, so it could not show it on air, and *Week* and
