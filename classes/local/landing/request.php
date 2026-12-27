@@ -28,6 +28,7 @@ use theme_dimensions\local\blockless;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\related\shortcode;
+use theme_dimensions\output\course_page;
 use theme_dimensions\output\landing_guestentry;
 use theme_dimensions\output\landing_hero;
 use theme_dimensions\output\landing_page;
@@ -93,13 +94,13 @@ final class request {
      * Constructor: exactly one of the two answers.
      *
      * @param \core\url|null $redirect Where to send the client, when the answer is a redirect.
-     * @param landing_page|landing_guestentry|null $page The page to render: the landing page, or the guest entry's interstitial.
+     * @param course_page|landing_guestentry|null $page The page to render: the course's page, or the guest entry's interstitial.
      */
     private function __construct(
         /** @var \core\url|null Where to send the client, when the answer is a redirect. */
         public readonly ?\core\url $redirect,
-        /** @var landing_page|landing_guestentry|null The page to render: the landing page, or the guest entry's interstitial. */
-        public readonly landing_page|landing_guestentry|null $page,
+        /** @var course_page|landing_guestentry|null The page to render: the course's page, or the guest entry's interstitial. */
+        public readonly course_page|landing_guestentry|null $page,
     ) {
     }
 
@@ -352,10 +353,10 @@ final class request {
     /**
      * The answer "render this".
      *
-     * @param landing_page|landing_guestentry $page The page.
+     * @param course_page|landing_guestentry $page The page.
      * @return self The answer.
      */
-    private static function render(landing_page|landing_guestentry $page): self {
+    private static function render(course_page|landing_guestentry $page): self {
         return new self(null, $page);
     }
 }

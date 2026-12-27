@@ -312,6 +312,31 @@ Feature: Course enrolment landing page
     And "id_customfield_dimensions_liveclasses" "field" should not be visible
     And I should not see "Courses only: whether participants study alone"
 
+  @javascript
+  Scenario: A selection's settings hide what its page does not draw, save, and give it back to a course
+    Given the "mod_noticeboard" plugin is installed
+    And the following "courses" exist:
+      | fullname          | shortname | customfield_dimensions_model | customfield_dimensions_modality | customfield_dimensions_city |
+      | Exemplópolis 1/26 | SE1       | 1                            | 2                               | Exemplópolis                |
+    When I am on the "SE1" "course editing" page logged in as "admin"
+    And I click on "Expand all" "link" in the "region-main" "region"
+    And "customfield_dimensions_city" "field" should be visible
+    And I set the field "customfield_dimensions_model" to "Selection"
+    Then "customfield_dimensions_city" "field" should not be visible
+    And "customfield_dimensions_modality" "field" should not be visible
+    And "#fitem_id_customfield_dimensions_programme_editor" "css_element" should not be visible
+    And "customfield_dimensions_publicdescription" "field" should be visible
+    And I press "Save and display"
+    And I am on the "SE1" "theme_dimensions > Enrolment landing page" page
+    And I should see "Exemplópolis 1/26"
+    And I should not see "In-person"
+    And I am on the "SE1" "course editing" page
+    And I click on "Expand all" "link" in the "region-main" "region"
+    And the field "customfield_dimensions_model" matches value "Selection"
+    And I set the field "customfield_dimensions_model" to "Course"
+    And the field "customfield_dimensions_city" matches value "Exemplópolis"
+    And the field "customfield_dimensions_modality" matches value "In-person"
+
   Scenario: A self enrolment with a cap shows its seats on the landing page
     Given the following "courses" exist:
       | fullname     | shortname | customfield_dimensions_model | customfield_dimensions_modality |

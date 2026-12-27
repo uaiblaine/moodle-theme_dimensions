@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A fourth page model, Selection, and the pieces a selection's page will share** (2026100732; tier 3: an upgrade step;
+  no table change). Part 1 of stage T1: there is no new page to look at yet.
+  - The *Enrolment page model* field gains the line *Selection*, for a public contest, a prize or an internal selection
+    run with the mod_noticeboard activity. A new site has it; the upgrade adds it to a field with exactly three lines. A
+    site with a fourth line of its own keeps it, and the README says how to have selections there. The line is offered
+    only where the activity is installed and enabled.
+  - Until its own page exists, a selection is drawn as a course's page and named as a course on the cards, in the
+    calendar, in the drawer and in block_compass.
+  - On a selection the course form hides the landing page fields its page will not use, refuses nothing over them, and
+    keeps what they hold. The theme reads them as empty. The two workload fields stay on the form, because Moodle cannot
+    hide a number there without breaking the save.
+  - The enrolment area of the page's card and the phone's bar are partials of their own (`landing_enrol`,
+    `landing_methods`, `landing_visitorways`, `landing_bar`). The HTML of the course, event and trail pages is the same
+    as before: a test compares it with copies made before the change.
 - **Dark mode with Boost Union: one place for the dark logos, its dark colours respected, Light and Dark tabs**
   (2026100731; tier 3; no table change). The theme's *Logo for dark
   surfaces* and *Compact logo for dark surfaces* leave the *Identity* tab. Boost Union's "Logo (Dark mode)" and "Compact
@@ -31,7 +45,6 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     are listed as not being settings of this site and nothing is written for them; the rest of the file applies.
   - `/pluginfile.php/.../theme_dimensions/logodark/...` and `logocompactdark` answer 404. A CDN rule written for them has
     nothing left to match.
-
 - **Audit R16: the learner's redirect, a name in a menu address, and caches that kept old answers** (2026100730; tier 3:
   access to a course, the settings transfer, the calendar's and the showcase's caches, a web service; no table change).
   Security and data:
