@@ -652,7 +652,7 @@ button brand, the four Bootstrap colours, the seven activity icon colours). The 
   painted over (gates `darklogo_bu_image_navbar`, `darklogo_bu_image_drawer`). What is left to the variant is the dark
   navbar and drawer band of the light mode. The full logo has no variant: the login page's ground is dark in the dark
   colour mode alone, where Boost Union hides `#logoimage` for its dark image, so a rule on it painted nothing and went
-  in 2026100736. `darklogo::FULL` stays as the name the upgrade moved the theme's retired upload to.
+  in 2026100740. `darklogo::FULL` stays as the name the upgrade moved the theme's retired upload to.
 - **`darklogo::url()` and `darklogo::flavour_url()` compose the addresses Boost Union's renderer composes** (same
   routes, same default size, `1/` for a vector image) and never ask the renderer, which answers nothing while core's
   colour modes are off and reads the page. Its route serves the site's areas without a login and a flavour's as it

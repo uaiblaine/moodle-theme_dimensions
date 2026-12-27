@@ -1698,6 +1698,21 @@ body:has(#theme_boost-drawers-primary.show) .navbar.fixed-top {
     }
 }
 
+/* ---- An activity's dates -------------------------------------------------- */
+/* Core keeps every date on one line (theme/boost/scss/moodle/modules.scss): a long one is wider than a phone, and two side
+   by side are wider than a tablet. The selector is core's own: this sheet comes after it. Core centres the dates of a row
+   too, which would drop a short one to the middle of its neighbour's two lines. */
+.path-mod .activity-dates .date-item {
+    display: block;
+    align-self: start;
+    white-space: normal;
+
+    /* The space of the text itself parts the label from its date here; core's margin would double it. */
+    .date-item-label {
+        margin-inline-end: 0;
+    }
+}
+
 /* ---- Core's help popover ------------------------------------------------------------------------------------------
    The icon beside a form label (core/help_icon) opens a Bootstrap popover whose element carries `.help-popover` and is
    appended to the body. Core caps it at 300px wide and gives it no height, so a long text, with the lists and

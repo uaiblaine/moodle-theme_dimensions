@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **A flavour's dark compact logo on a dark navbar** (2026100736; tier 2; no table change). A Boost Union flavour with
+- **A flavour's dark compact logo on a dark navbar** (2026100740; tier 2; no table change). A Boost Union flavour with
   a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
   the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
   never drawn over a flavour's.
@@ -13,6 +13,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
     swaps that logo in dark mode. Nothing changes on the login page.
 
+- **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
+  - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
+    one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.
+  - The dates at the top of any activity wrap where they do not fit. A long one made the whole page scroll sideways on a
+    phone, and two side by side did on a tablet. The Workshop no longer needs its own layout switched on for this.
 - **Calendar: a videoconference that crosses midnight stays on the calendar after midnight** (no version change; tier 3: a
   new read; no table, service or permission change). A BigBlueButton or Jitsi room open from 23:00 to 01:00 left the
   calendar at midnight with people still in it: *Live* did not list it, so it could not show it on air, and *Week* and

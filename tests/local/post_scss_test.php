@@ -796,4 +796,36 @@ final class post_scss_test extends \basic_testcase {
         $this->assertStringContainsString("const PENDING = 'dimensions-help-pending';", $source, 'The module writes it.');
         $this->assertStringContainsString("const ROOT = 'dimensions-help-modal';", $source, 'The module writes the root.');
     }
+
+    /**
+     * The date of an activity wraps at every width, so a long one never makes a phone or a tablet scroll sideways.
+     *
+     * Core's own sheet is compiled before the rule, as a page has them: its declaration is the control, and the two
+     * selectors are the same, so the later one wins. The day core lets a date wrap this fails, and the rule can go.
+     *
+     * @return void
+     */
+    public function test_an_activitys_date_wraps(): void {
+        global $CFG;
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/post.scss');
+        $this->assertSame(
+            1,
+            preg_match('~\n\.path-mod \.activity-dates \.date-item \{.*?\n\}~s', $source, $rule),
+            'The rule stands on its own, under no breakpoint.'
+        );
+        $boost = $CFG->dirroot . '/theme/boost/scss/';
+        $compiler = new \core_scss();
+        $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss', $boost]);
+        $css = $compiler->compileString(
+            '$prefix: bs-; @import "functions"; @import "variables"; @import "variables-dark"; @import "maps"; '
+            . '@import "mixins"; @import "moodle/variables"; @import "moodle/colour-mode"; @import "moodle/modules";' . $rule[0]
+        )->getCss();
+
+        preg_match_all('~([^{}]*\.date-item) \{[^{}]*white-space: ([a-z]+);~', $css, $found, PREG_SET_ORDER);
+        $selector = '.path-mod .activity-dates .date-item';
+        $this->assertSame(
+            [[$selector, 'nowrap'], [$selector, 'normal']],
+            array_map(static fn(array $match): array => [trim($match[1]), $match[2]], $found)
+        );
+    }
 }
