@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100737; tier 2: two AMD modules, a stylesheet and a
+- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100742; tier 2: two AMD modules, a stylesheet and a
   template; no table, service or permission change). With *Theme's layout for the Workshop activity* on, where a
   colleague's work or an example is assessed:
   - On a screen narrower than 992 pixels the page shows the work, and a bar at its foot says how many criteria are
@@ -15,7 +15,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     Moodle does not print there.
   - At every width a screen reader hears each criterion by its number and its text, a grid rubric's options as a group,
     and the assessment as a region under headings that skip no level.
-- **Workshop activity: a page that tells the learner what to do now** (2026100737; tier 3: reads grades and asks
+- **Workshop activity: a page that tells the learner what to do now** (2026100742; tier 3: reads grades and asks
   capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who sends or
   assesses works, and manages none, sees a new page of the activity:
   - The five phases in one line with their dates, in place of the board of tables. On a phone they fold into the current
@@ -29,6 +29,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     grades and marks it is made of, and assessors are named only where Moodle names them.
   - Teachers, and anybody who may manage part of the activity, keep Moodle's page.
   - The page of somebody else's work is headed "Submission", where Moodle says "My submission".
+- **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
+  - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
+    one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.
+  - The dates at the top of any activity wrap where they do not fit. A long one made the whole page scroll sideways on a
+    phone, and two side by side did on a tablet. The Workshop no longer needs its own layout switched on for this.
+- **Calendar: a videoconference that crosses midnight stays on the calendar after midnight** (no version change; tier 3: a
+  new read; no table, service or permission change). A BigBlueButton or Jitsi room open from 23:00 to 01:00 left the
+  calendar at midnight with people still in it: *Live* did not list it, so it could not show it on air, and *Week* and
+  *Month* missed it when they began on that day. A manager's *Live* did not even bring the course when that was its only
+  event of the day, and the month block counted the session on its first day alone.
+  - The session is now drawn on both days, with its times, and is on air while somebody is in it.
+  - Not changed: a room with no closing time, or open for more than 12 hours, is still a point on the day it opens.
 - **Workshop activity: the look of the live allocation panel** (2026100734; tier 1: a stylesheet and five icons). Where a
   site has the plugin *Live allocation* (`workshopallocation_live`) and *Theme's layout for the Workshop activity* is on:
   - The panel a participant reads after submitting carries one icon per state and a quieter description. On a computer its

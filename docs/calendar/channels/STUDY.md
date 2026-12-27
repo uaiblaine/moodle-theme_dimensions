@@ -446,6 +446,12 @@ enrolled in reaches any view today.
 - The legend draws all five marks on every day with a grid, rooms or not.
 - The quiz's window is `guide.ts quizWindows()`: same instance and course, both on the day, the closing after the
   opening; the opening's item is drawn with the window as its duration in the Guide alone.
+- **A session that crosses midnight is on both its days** (added 2026-12-27). Core reads a window by the event's row,
+  and an opening's row has no duration, so a room open from 23:00 to 01:00 was missing from the second day in every view
+  that began there, while people were in it. `rooms::carried()` names the sessions still open at a window's start, one
+  statement per module; `core_events` reads them through core under the viewer's own sets, `scope::for_guide()` counts
+  them when it looks for the courses a manager's Guide adds, and the month block, which reads core's own month, gives
+  an opening its length. A room with no closing, or open for more than 12 hours, stays a point on the day it opens.
 - The security design is `G2a-security.md`. `mod_jitsi` is in `ci.yml`'s plugin dependencies (and `.mdl-ci.yml` for
   `mdl ci` until it resolves the dependency itself), so its test runs in CI.
 

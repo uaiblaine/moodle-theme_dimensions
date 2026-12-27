@@ -51,11 +51,17 @@ require_once(__DIR__ . '/fixture.php');
 final class blocks_budget_test extends \advanced_testcase {
     use fixture;
 
-    /** @var int The month block's own statements at 25 courses (about 535) plus a tenth. */
-    private const MONTH_BUDGET = 586;
+    /**
+     * @var int The month block's own statements at 25 courses, 588 on a stack with every optional plugin installed, two
+     *     of them the rooms' sessions still open at the grid's start; one more statement per course is over it.
+     */
+    private const MONTH_BUDGET = 590;
 
-    /** @var int The agenda's own statements at 25 courses (about 228, its first, 7-day piece) plus a tenth. */
-    private const UPCOMING_BUDGET = 249;
+    /**
+     * @var int The agenda's own statements at 25 courses (its first, 7-day piece), 250 on the same stack, two of them the
+     *     rooms' sessions still open at the piece's start; one more statement per course is over it.
+     */
+    private const UPCOMING_BUDGET = 252;
 
     /**
      * The probe's month for a student enrolled in $n courses: range_budget_test's seed, kept in step with it.
