@@ -1,0 +1,286 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// The page of a selection (theme_dimensions/contest_page), over the landing page's sheet, whose banner, card, facts, methods and
+// bar it draws. Every colour comes from the brand's ground of that sheet or from the theme's tokens, and the kinds of notices
+// and the states of registering are told by a word first.
+
+.theme_dimensions-landing {
+    // The banner. The focus ring turns white on it: the ring's blue is lost on the ground.
+    .dimensions-contest__hero {
+        --dim-ds-focus-ring: var(--dim-ds-text-inverse);
+    }
+
+    // A selection that is suspended or cancelled: the brand's ground gives way to a neutral one.
+    .dimensions-contest__hero--stopped {
+        --dim-landing-from: #{$gray-900};
+        --dim-landing-mid: #{$gray-800};
+        --dim-landing-to: #{$gray-700};
+    }
+
+    .dimensions-contest__disc {
+        position: absolute;
+        top: -7.5rem;
+        right: -5.5rem;
+        width: 24rem;
+        height: 24rem;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.06);
+    }
+
+    // Narrow enough for the card, which rises over the banner's lower right.
+    .dimensions-contest__headline {
+        max-width: 26rem;
+        margin-top: 1.25rem;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dimensions-contest__when {
+        margin: 0;
+        font-size: 0.8125rem;
+        font-weight: 600;
+    }
+
+    .dimensions-contest__now {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem 0.75rem;
+        margin-top: 0.125rem;
+    }
+
+    .dimensions-contest__stage {
+        min-width: 0;
+        margin: 0;
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+    }
+
+    .dimensions-contest__left {
+        padding: 0.125rem 0.5rem;
+        border-radius: var(--dim-ds-radius-sm);
+        background: var(--dim-ds-white);
+        color: var(--dim-landing-mid);
+        font-size: 0.8125rem;
+        font-weight: 700;
+    }
+
+    .dimensions-contest__line {
+        margin: 0.25rem 0 0;
+    }
+
+    .dimensions-contest__herolink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        color: inherit;
+        font-weight: 600;
+        text-decoration: underline;
+
+        &:hover,
+        &:focus {
+            color: inherit;
+            text-decoration-thickness: 2px;
+        }
+    }
+
+    .dimensions-contest__heroaction {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        margin: 0.5rem 1rem 0 0;
+        padding: 0 1rem;
+        border-radius: var(--dim-ds-radius-md);
+        background: var(--dim-ds-white);
+        color: var(--dim-landing-from);
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover,
+        &:focus {
+            color: var(--dim-landing-from);
+            text-decoration: underline;
+        }
+    }
+
+    // The card beside the introduction. The document's order is a phone's; a wide screen puts the card at the right.
+    .dimensions-contest__top {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+        margin-top: 1.25rem;
+    }
+
+    .dimensions-contest__intro {
+        min-width: 0;
+
+        > .alert {
+            margin-inline: var(--dim-landing-inset);
+        }
+    }
+
+    // Beside the top alone, never following the reader down the page.
+    .dimensions-contest__card {
+        position: relative;
+        top: auto;
+    }
+
+    .dimensions-contest--leads .dimensions-contest__card {
+        margin-top: 0;
+    }
+
+    .dimensions-contest__cardhead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.25rem 0.5rem;
+        // The card's cut corner.
+        padding-inline-end: 0.75rem;
+
+        .dimensions-landing__cardtitle {
+            margin: 0;
+        }
+    }
+
+    .dimensions-contest__status {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.125rem 0.5rem;
+        border: 1px solid var(--dimensions-state-neutral-edge);
+        border-radius: var(--dim-ds-radius-sm);
+        background: var(--dimensions-state-neutral-bg);
+        color: var(--dimensions-state-neutral-ink);
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    @each $tone in open, scheduled, pending {
+        .dimensions-contest__status--#{$tone} {
+            border-color: var(--dimensions-state-#{$tone}-edge);
+            background: var(--dimensions-state-#{$tone}-bg);
+            color: var(--dimensions-state-#{$tone}-ink);
+        }
+    }
+
+    .dimensions-contest__cardtext {
+        margin: 0.375rem 0 0.75rem;
+        font-size: 0.875rem;
+        color: var(--dim-ds-text-body);
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+    }
+
+    .dimensions-contest__login {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+    }
+
+    // The facts come after registering here, apart from it by the first row's own line.
+    .dimensions-contest__facts {
+        margin: 0.25rem 0 0;
+        border-top: 1px solid var(--dim-ds-border-subtle);
+    }
+
+    .dimensions-contest__card .dimensions-landing__fact dt {
+        flex-basis: 6.5rem;
+        overflow-wrap: anywhere;
+    }
+
+    .dimensions-contest__card .dimensions-landing__fact dd {
+        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dimensions-contest__morefacts {
+        summary {
+            min-height: 2.75rem;
+            padding: 0.75rem 0;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--bs-link-color);
+        }
+
+        .dimensions-landing__facts {
+            margin: 0;
+        }
+    }
+
+    // The bar of a stage: its name and deadline beside the button.
+    .dimensions-landing__barstage {
+        margin: 0;
+        font-size: 0.8125rem;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+
+        strong {
+            display: block;
+        }
+    }
+
+    @include media-breakpoint-down(lg) {
+        .dimensions-landing__bar--staged {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+
+            .dimensions-landing__barstage {
+                flex: 1 1 0;
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+
+            .dimensions-landing__btn {
+                flex: none;
+                width: auto;
+            }
+        }
+    }
+
+    @include media-breakpoint-up(lg) {
+        .dimensions-contest__top {
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 1.5rem;
+        }
+
+        .dimensions-contest__intro {
+            flex: 1 1 0;
+        }
+
+        .dimensions-contest__aside {
+            flex: 0 0 300px;
+            order: 1;
+        }
+
+        .dimensions-contest__top .dimensions-contest__card {
+            margin-top: -6rem;
+        }
+
+        // With nothing under the name, the card rises no higher than the banner's own padding, or it would cover the name.
+        .dimensions-contest--bare .dimensions-contest__card {
+            margin-top: -4.5rem;
+        }
+    }
+}

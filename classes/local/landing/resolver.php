@@ -100,7 +100,8 @@ final class resolver {
                 offers: self::visitor_offers($instances, $plugins),
                 loginwayin: self::login_way_in($instances, $plugins),
                 prices: self::visitor_prices($instances, $plugins),
-                freewayin: self::free_way_in($instances, $plugins)
+                freewayin: self::free_way_in($instances, $plugins),
+                openways: self::open_ways($instances, $plugins)
             );
         }
 
@@ -370,6 +371,21 @@ final class resolver {
     }
 
     /**
+     * The instances a visitor who logs in may try now: those {@see open_to_anybody()} accepts, with or without anything to say.
+     *
+     * @param \stdClass[] $instances The course's enabled instances of enabled plugins, enrol_get_instances($id, true).
+     * @param \enrol_plugin[] $plugins The enabled plugins, enrol_get_plugins(true).
+     * @return \stdClass[] The {enrol} records, in instance sortorder.
+     */
+    private static function open_ways(array $instances, array $plugins): array {
+        $now = time();
+        $known = array_merge(offer::DEADLINE_PLUGINS, ['conditional']);
+        return array_values(array_filter($instances, fn(\stdClass $instance): bool => isset($plugins[$instance->enrol])
+            && in_array($instance->enrol, $known, true)
+            && self::open_to_anybody($instance, $plugins[$instance->enrol], $now)));
+    }
+
+    /**
      * Whether logging in could lead a visitor anywhere on this course.
      *
      * The visitor's page leads with "Log in to enrol" only where a login could end in an
@@ -419,7 +435,7 @@ final class resolver {
      * otherwise, and the login would lead nowhere) and, for an apply method,
      * its card is not hidden from visitors ({@see apply_hides_card_from_visitors()}); who logs in may still
      * be refused (a cohort, an application already sent), which a visitor cannot be told. Shared by
-     * {@see visitor_offers()} and {@see login_way_in()} so the two cannot drift.
+     * {@see visitor_offers()}, {@see open_ways()} and {@see login_way_in()} so they cannot drift.
      *
      * @param \stdClass $instance The {enrol} instance record.
      * @param \enrol_plugin $plugin Its enabled plugin.
