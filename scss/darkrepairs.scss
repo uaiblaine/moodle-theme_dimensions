@@ -60,8 +60,7 @@ $control-fill-active: if(
     /* A control no framework class draws: the browser picks the mark. */
     accent-color: $control-fill;
 
-    .form-check-input:checked,
-    .form-check-input:indeterminate {
+    .form-check-input:checked {
         background-color: $control-fill;
         border-color: $control-fill;
     }
@@ -71,9 +70,12 @@ $control-fill-active: if(
     .form-check-input:checked[type="radio"] {
         --#{$prefix}form-check-bg-image: #{dim-control-mark($form-check-radio-checked-bg-image, $form-check-input-checked-color)};
     }
+    /* A checkbox alone, as in Bootstrap: a radio button is :indeterminate too while its group has no answer. */
     .form-check-input[type="checkbox"]:indeterminate {
         $dash: dim-control-mark($form-check-input-indeterminate-bg-image, $form-check-input-indeterminate-color);
         --#{$prefix}form-check-bg-image: #{$dash};
+        background-color: $control-fill;
+        border-color: $control-fill;
     }
     .form-switch .form-check-input:checked {
         --#{$prefix}form-switch-bg: #{dim-control-mark($form-switch-checked-bg-image, $form-switch-checked-color)};
