@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\hook\course;
 
 use theme_dimensions\local\addressscheme;
+use theme_dimensions\local\contest;
 use theme_dimensions\local\landingfields;
 
 /**
@@ -54,9 +55,13 @@ class after_form_validation {
      * @return void
      */
     public static function callback(\core_course\hook\after_form_validation $hook): void {
-        $hook->add_errors(self::format_and_workload_errors($hook->get_data()));
-        $element = 'customfield_' . landingfields::SHORTNAME_VIDEOURL;
         $data = $hook->get_data();
+        // The form hides from a selection every field the rules below read.
+        if (contest::is((int) ($data['customfield_' . landingfields::SHORTNAME_MODEL] ?? 0))) {
+            return;
+        }
+        $hook->add_errors(self::format_and_workload_errors($data));
+        $element = 'customfield_' . landingfields::SHORTNAME_VIDEOURL;
         if (!isset($data[$element])) {
             return;
         }

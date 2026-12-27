@@ -44,11 +44,11 @@ final class landing_hero implements \core\output\named_templatable, \core\output
     /**
      * Constructor.
      *
-     * @param landing_page $page The landing page the banner belongs to.
+     * @param course_page $page The page the banner belongs to.
      */
     public function __construct(
-        /** @var landing_page The landing page the banner belongs to. */
-        private readonly landing_page $page,
+        /** @var course_page The page the banner belongs to. */
+        private readonly course_page $page,
     ) {
     }
 

@@ -201,9 +201,17 @@ class landingfields {
      * @var int Stored value of the page model select for "trail", the line appended for the trail model.
      *
      * A trail is a course whose steps are its mod_subcourse activities ({@see trail\trail}); the line is
-     * offered only where that plugin is installed and enabled ({@see trail\trail::hides_option()}).
+     * offered only where that plugin is installed and enabled ({@see hides_option()}).
      */
     public const MODEL_TRAIL = 3;
+
+    /**
+     * @var int Stored value of the page model select for "selection", the line appended for it.
+     *
+     * A site may hold a fourth line of its own at this position, so never compare a stored value with it: ask
+     * {@see contest::is()}.
+     */
+    public const MODEL_CONTEST = 4;
 
     /** @var int Stored value of the modality select for "online". */
     public const MODALITY_ONLINE = 1;
@@ -294,7 +302,8 @@ class landingfields {
                 'config' => [
                     'options' => get_string('landingfield_model_course', self::COMPONENT) . "\n" .
                         get_string('landingfield_model_event', self::COMPONENT) . "\n" .
-                        get_string('landingfield_model_trail', self::COMPONENT),
+                        get_string('landingfield_model_trail', self::COMPONENT) . "\n" .
+                        get_string('landingfield_model_contest', self::COMPONENT),
                     'defaultvalue' => '',
                 ],
             ],
@@ -746,6 +755,9 @@ class landingfields {
 
         $field = field_controller::create(0, (object) ['type' => $definition['type']], $category);
         $handler->save_field_configuration($field, $record);
+        if ($shortname === self::SHORTNAME_MODEL) {
+            contest::remember_line();
+        }
     }
 
     /**
@@ -829,8 +841,8 @@ class landingfields {
      *
      * A caller that reads only some of the values names their fields in $only (a listing's card:
      * {@see category\cards::CARD_SHORTNAMES}): the other fields are neither read nor turned into
-     * controllers, and the keys they fill keep their empty values. Without $only every field is read,
-     * as values() needs.
+     * controllers, and the keys they fill keep their empty values. The page model is always read, because what
+     * the other values say depends on it ({@see coherent()}). Without $only every field is read, as values() needs.
      *
      * $clean asks for the textareas cleaned whatever their trust mark, as a page served to the open internet needs
      * them: HTMLPurifier then runs inside format_text(), before the text filters, so what a filter adds (a shortcode's
@@ -838,7 +850,7 @@ class landingfields {
      *
      * @param int[] $courseids The courses.
      * @param bool $filters Whether the textareas go through the text filters (the landing page) or not (a listing).
-     * @param string[]|null $only The shortnames to read, null for every field; `names` then holds these alone.
+     * @param string[]|null $only The shortnames to read beside the page model, null for every field; `names` holds these alone.
      * @param bool $clean Whether the textareas are cleaned past their trust mark (a public landing page).
      * @param bool $visitor Whether the plain text fields (city, venue, ...) are read as a visitor's answer: the
      *      language's multilang filter alone, as {@see visitor::name()} does, never the other text filters.
@@ -857,6 +869,11 @@ class landingfields {
         $results = [];
         if (!$courseids) {
             return $results;
+        }
+
+        $silent = $only !== null && !in_array(self::SHORTNAME_MODEL, $only, true);
+        if ($silent) {
+            $only[] = self::SHORTNAME_MODEL;
         }
 
         $fields = [];
@@ -919,6 +936,9 @@ class landingfields {
                     ?? ($defaults[$fieldid] ??= data_controller::create(0, (object) ['instanceid' => $courseid], $field));
             }
             $results[$courseid] = self::typed_values($courseid, $controllers, $table, $names, $filters, $badges, $clean, $visitor);
+            if ($silent) {
+                unset($results[$courseid]->names[self::SHORTNAME_MODEL]);
+            }
         }
         return $results;
     }
@@ -1119,12 +1139,22 @@ class landingfields {
      *   an in-person or hybrid modality, which it contradicts (a tutored one stays);
      * - live classes belong to tutored courses: none on an event or a self-paced course;
      * - the in-person workload and meetings belong to hybrid offerings that are not self-paced;
-     * - when the live classes happen is said only where there are live classes.
+     * - when the live classes happen is said only where there are live classes;
+     * - a selection's page draws none of {@see contest::UNUSED}, nor the related courses.
      *
      * @param \stdClass $values The typed values as stored.
      * @return \stdClass The same object, with what contradicts the rest emptied.
      */
     public static function coherent(\stdClass $values): \stdClass {
+        if (contest::is($values->model)) {
+            $values->modality = 0;
+            $values->format = 0;
+            $values->liveclasses = false;
+            $values->related = self::RELATED_OFF;
+            foreach (['workload', 'audience', 'programme', 'certification', 'city', 'venue', 'address', 'videourl'] as $key) {
+                $values->$key = null;
+            }
+        }
         $event = $values->model === self::MODEL_EVENT;
         $selfpaced = $values->format === self::FORMAT_SELFPACED;
         $hybrid = $values->modality === self::MODALITY_HYBRID;
@@ -1388,7 +1418,44 @@ class landingfields {
      * @return bool Whether the option was appended.
      */
     public static function add_trail_option(): bool {
-        return self::append_third_option(self::SHORTNAME_MODEL, 'landingfield_model_trail');
+        return self::append_option(self::SHORTNAME_MODEL, 'landingfield_model_trail', self::MODEL_TRAIL);
+    }
+
+    /**
+     * Append the selection option to the page model select of a site provisioned before it, and remember that the line is the
+     * theme's.
+     *
+     * The same step as {@see add_trail_option()}, for a select that holds exactly three lines, whoever wrote the third. A
+     * site with a fourth line of its own keeps it and has no selections ({@see contest}).
+     *
+     * @return bool Whether the option was appended.
+     */
+    public static function add_contest_option(): bool {
+        global $DB;
+
+        // One step: a line written and not remembered would be taken for the site's own from then on.
+        $transaction = $DB->start_delegated_transaction();
+        $appended = self::append_option(self::SHORTNAME_MODEL, 'landingfield_model_contest', self::MODEL_CONTEST);
+        if ($appended) {
+            contest::remember_line();
+        }
+        $transaction->allow_commit();
+        return $appended;
+    }
+
+    /**
+     * Whether a line of one of the theme's select fields is withheld from the choices offered on this site.
+     *
+     * The trail and the selection of the page model, each while the activity it is made of is not there. The line stays in
+     * the field's configuration, because a select stores the position of its line; every place that offers the lines asks
+     * here: the course form, the default for new courses and the calendar's filters.
+     *
+     * @param string $shortname The select field's shortname.
+     * @param int $value The line's stored value (1-based position).
+     * @return bool
+     */
+    public static function hides_option(string $shortname, int $value): bool {
+        return trail\trail::hides_option($shortname, $value) || contest::hides_option($shortname, $value);
     }
 
     /**
@@ -1399,17 +1466,18 @@ class landingfields {
      * @return bool Whether the option was appended.
      */
     public static function add_related_manual_option(): bool {
-        return self::append_third_option(self::SHORTNAME_RELATED, 'landingfield_related_manual');
+        return self::append_option(self::SHORTNAME_RELATED, 'landingfield_related_manual', self::RELATED_MANUAL);
     }
 
     /**
-     * Append a third line to a select field that still holds exactly the two lines it was created with.
+     * Append a line to a select field that holds exactly the lines before it.
      *
      * @param string $shortname The select field's shortname.
      * @param string $stringkey The theme's lang string holding the new line.
+     * @param int $value The stored value the line must get: its 1-based position.
      * @return bool Whether the option was appended.
      */
-    private static function append_third_option(string $shortname, string $stringkey): bool {
+    private static function append_option(string $shortname, string $stringkey, int $value): bool {
         global $DB;
 
         self::reset_field_cache();
@@ -1420,7 +1488,7 @@ class landingfields {
         // The persistent hands configdata back decoded.
         $config = (array) $field->get('configdata');
         $lines = preg_split("/\s*\n\s*/", trim((string) ($config['options'] ?? '')));
-        if (count(array_filter($lines, 'strlen')) !== 2) {
+        if (count(array_filter($lines, 'strlen')) !== $value - 1) {
             return false;
         }
         $lines[] = get_string($stringkey, self::COMPONENT);

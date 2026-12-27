@@ -60,7 +60,7 @@ use theme_dimensions\local\trail\trail;
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class landing_page implements \core\output\named_templatable, \core\output\renderable {
+class landing_page implements course_page {
     /** @var string Component name for get_string calls. */
     private const COMPONENT = 'theme_dimensions';
 

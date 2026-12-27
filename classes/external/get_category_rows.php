@@ -675,7 +675,7 @@ class get_category_rows extends external_api {
             'isevent' => new external_value(PARAM_BOOL, 'Whether the course chose the event model.'),
             'kindlabel' => new external_value(
                 PARAM_TEXT,
-                'The model label, null where no model was chosen.',
+                'The model label, null where no model was chosen; a selection says the course\'s.',
                 VALUE_REQUIRED,
                 null,
                 NULL_ALLOWED
