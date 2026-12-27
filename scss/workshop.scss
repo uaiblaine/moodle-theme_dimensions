@@ -209,12 +209,6 @@ body.dimensions-focusmode.dimensions-workshop-desk #page.drawers .main-inner {
 /* ---- The activity's page on a phone -------------------------------------- */
 body.dimensions-workshop {
     @include media-breakpoint-down(md) {
-        /* Core keeps a date on one line, which is wider than the screen. */
-        .activity-dates .date-item {
-            display: block;
-            white-space: normal;
-        }
-
         /* Core gives every phase a least height and its script the height of the tallest, written in the element: capping
            it at the content's own height undoes both, and a phase with nothing to do keeps only its name. */
         .userplan {

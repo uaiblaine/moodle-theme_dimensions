@@ -48,13 +48,16 @@ trait board_fixture {
     }
 
     /**
-     * The present moment of these tests, noon of 23 November 2026, on a site in Brasília.
+     * The present moment of these tests, noon of 23 November 2026, on a site in Brasília read by somebody in Tokyo.
      *
      * @return int
      */
     private function now(): int {
+        global $USER;
         $this->resetAfterTest();
         $this->setTimezone(self::ZONE, 'Asia/Tokyo');
+        $USER->timezone = 'Asia/Tokyo';
+        $this->assertSame('Asia/Tokyo', \core_date::get_user_timezone());
         return self::at('2026-11-23 12:00');
     }
 

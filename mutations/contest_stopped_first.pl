@@ -1,2 +1,2 @@
-# The open stage is told while the selection is suspended.
-s/\$this->situation\(\) \?\? \$this->result\(\) \?\? \$this->open\(\) \?\?/\$this->result() ?? \$this->open() ?? \$this->situation() ??/;
+# A selection that is suspended is told as over.
+s/\$this->situation\(\) \?\? (\$this->result\(\) \?\? .*?\$this->over\(\));/$1 ?? \$this->situation();/;

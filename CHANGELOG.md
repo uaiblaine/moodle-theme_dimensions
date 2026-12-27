@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **The page of a selection** (2026100738; tier 3: the enrolment area of the landing page; no table, service or permission
+- **The page of a selection** (2026100741; tier 3: the enrolment area of the landing page; no table, service or permission
   change). Part 2 of stage T1: a course whose page model is *Selection* has a page of its own, over what the
   mod_noticeboard activity publishes, for a visitor, an account and somebody enrolled.
   - The banner says how the selection stands: suspended or cancelled, on a neutral ground; the result published today,
@@ -19,6 +19,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Where no board feeds the page, or the reader may not see it, the page is the course's banner, card and summary, and
     whoever manages the course's activities reads why.
   - The HTML of the course, event and trail pages is the same as before.
+- **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
+  - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
+    one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.
+  - The dates at the top of any activity wrap where they do not fit. A long one made the whole page scroll sideways on a
+    phone, and two side by side did on a tablet. The Workshop no longer needs its own layout switched on for this.
+- **Calendar: a videoconference that crosses midnight stays on the calendar after midnight** (no version change; tier 3: a
+  new read; no table, service or permission change). A BigBlueButton or Jitsi room open from 23:00 to 01:00 left the
+  calendar at midnight with people still in it: *Live* did not list it, so it could not show it on air, and *Week* and
+  *Month* missed it when they began on that day. A manager's *Live* did not even bring the course when that was its only
+  event of the day, and the month block counted the session on its first day alone.
+  - The session is now drawn on both days, with its times, and is on air while somebody is in it.
+  - Not changed: a room with no closing time, or open for more than 12 hours, is still a point on the day it opens.
 - **Workshop activity: the look of the live allocation panel** (2026100734; tier 1: a stylesheet and five icons). Where a
   site has the plugin *Live allocation* (`workshopallocation_live`) and *Theme's layout for the Workshop activity* is on:
   - The panel a participant reads after submitting carries one icon per state and a quieter description. On a computer its
