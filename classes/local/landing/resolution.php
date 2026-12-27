@@ -86,6 +86,8 @@ final class resolution {
      *   TYPE_FEE, enrol_paypal ones as TYPE_FALLBACK, each with its cost. Never a way in: nothing arms a payment for them.
      * @param bool $freewayin Whether a visitor could enter for free, through guest access with no password or a free
      *   method open to anybody (STATE_VISITOR only; false elsewhere, where the card's own methods say it).
+     * @param \stdClass[] $openways The instances any account that logs in may try now (STATE_VISITOR only): their windows are
+     *   open and they have places. Unlike $loginwayin it counts no plugin the theme cannot read the dates of.
      */
     public function __construct(
         /** @var string One of the STATE_* constants. */
@@ -112,6 +114,39 @@ final class resolution {
         public readonly array $prices = [],
         /** @var bool Whether a visitor could enter for free (STATE_VISITOR only), so no price stands beside the login. */
         public readonly bool $freewayin = false,
+        /** @var \stdClass[] The instances any account that logs in may try now (STATE_VISITOR only). */
+        public readonly array $openways = [],
     ) {
+    }
+
+    /**
+     * The same person on a page that lets nobody in: no method, no price and nothing a login would lead to.
+     *
+     * What their own rows say stays. The caller asks for this before any method's hook is called, so none is.
+     *
+     * @return self
+     */
+    public function without_ways(): self {
+        return new self(
+            $this->state === self::STATE_OPEN ? self::STATE_CLOSED : $this->state,
+            [],
+            $this->appliedtime,
+            $this->startsat,
+            $this->endsat,
+            $this->relationship,
+            loginwayin: false,
+            unlocksat: $this->unlocksat
+        );
+    }
+
+    /**
+     * The same person, a visitor, on a page that says by itself that logging in leads to no registration now.
+     *
+     * Guest access stays, and is the card's own action then.
+     *
+     * @return self
+     */
+    public function without_login(): self {
+        return new self($this->state, $this->methods, loginwayin: false, freewayin: $this->freewayin);
     }
 }
