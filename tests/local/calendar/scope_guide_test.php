@@ -643,6 +643,51 @@ final class scope_guide_test extends \advanced_testcase {
     }
 
     /**
+     * A course whose only event of the day is a session still open from the evening before is one of the holder's added
+     * courses, and the Guide shows the session; the day after, when it is over, the course is not added. A course of
+     * another category with the same session stays out.
+     *
+     * @return void
+     */
+    public function test_a_session_from_the_evening_before_adds_its_course(): void {
+        global $DB;
+        [$manager, $inalpha, , , $alpha, $beta] = $this->world();
+        $generator = self::getDataGenerator();
+        $openings = [];
+        $courses = [];
+        foreach (['alpha' => $alpha, 'beta' => $beta] as $name => $category) {
+            $course = $generator->create_course(['category' => $category->id]);
+            $room = $generator->create_module('bigbluebuttonbn', [
+                'course' => $course->id,
+                'openingtime' => self::at(2, 23),
+                'closingtime' => self::at(3, 1),
+            ]);
+            $openings[$name] = (int) $DB->get_field(
+                'event',
+                'id',
+                ['modulename' => 'bigbluebuttonbn', 'instance' => $room->id, 'eventtype' => 'meeting_start'],
+                MUST_EXIST
+            );
+            $courses[$name] = (int) $course->id;
+        }
+
+        $this->as_viewer($manager);
+        $guide = scope::for_guide(self::day());
+        $this->assertEqualsCanonicalizing([(int) $inalpha->id, $courses['alpha']], array_keys($guide->added));
+        $seen = self::core_ids($guide);
+        $this->assertContains($openings['alpha'], $seen);
+        $this->assertNotContains($openings['beta'], $seen);
+
+        // The manager may enter the course, so only their own sets keep it out of every other view.
+        $this->as_viewer($manager);
+        $this->assertNotContains($openings['alpha'], self::core_ids(scope::for_viewer()), 'Their own calendar.');
+
+        $after = self::month_start()->modify('+3 days')->format('Y-m-d');
+        $this->as_viewer($manager);
+        $this->assertSame([], scope::for_guide(window::from_iso($after, $after))->added, 'The day after.');
+    }
+
+    /**
      * The candidates follow the event types: with only activities on, a course whose only event of the day is a
      * course event is not counted; with course events on it is; with neither, nothing is added.
      *

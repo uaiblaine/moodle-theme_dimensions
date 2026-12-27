@@ -131,6 +131,68 @@ final class rooms {
     }
 
     /**
+     * The duration of each room opening that has a session's window, one statement per module.
+     *
+     * @param array $openings Module name => [event id => [instance, opening]], for openings only ({@see is_opening()}).
+     * @return int[] Event id => the duration in seconds ({@see span()}), for each opening drawn as a session.
+     */
+    public static function spans(array $openings): array {
+        $spans = [];
+        foreach ($openings as $modname => $instances) {
+            $windows = self::windows((string) $modname, array_column($instances, 0));
+            foreach ($instances as $id => [$instance, $start]) {
+                $span = isset($windows[$instance]) ? self::span($start, $windows[$instance][1]) : 0;
+                if ($span > 0) {
+                    $spans[$id] = $span;
+                }
+            }
+        }
+        return $spans;
+    }
+
+    /**
+     * The sessions still open at an instant they were opened before: what a window starting at that instant holds and
+     * core's read of it leaves out, for core reads an event's row and an opening's says no duration.
+     *
+     * One statement per readable module, over the openings of the {@see SESSION_MAX} before the instant ({event}'s
+     * timestart index); {@see span()} decides what is a session. The answer is the whole site's and says nothing of who
+     * may see it: the caller reads these events through core, under the viewer's own sets.
+     *
+     * @param int $instant The instant.
+     * @return array Event id => ['courseid' => int, 'timestart' => int].
+     */
+    public static function carried(int $instant): array {
+        global $DB;
+
+        $carried = [];
+        foreach (self::MODULES as $modname => [$table, , $close, $eventtype]) {
+            if (!self::readable($modname)) {
+                continue;
+            }
+            $rows = $DB->get_records_sql(
+                "SELECT e.id, e.courseid, e.timestart, room.{$close} AS closing
+                   FROM {event} e
+                   JOIN {{$table}} room ON room.id = e.instance
+                  WHERE e.modulename = :modname AND e.eventtype = :eventtype AND e.timeduration = 0
+                        AND e.timestart > :earliest AND e.timestart < :opened AND room.{$close} > :closed",
+                [
+                    'modname' => $modname,
+                    'eventtype' => $eventtype,
+                    'earliest' => $instant - self::SESSION_MAX,
+                    'opened' => $instant,
+                    'closed' => $instant,
+                ]
+            );
+            foreach ($rows as $row) {
+                if (self::span((int) $row->timestart, (int) $row->closing) > 0) {
+                    $carried[(int) $row->id] = ['courseid' => (int) $row->courseid, 'timestart' => (int) $row->timestart];
+                }
+            }
+        }
+        return $carried;
+    }
+
+    /**
      * A room module's windows that are open now: opened, and not closed (no closing reads as no known end).
      *
      * @param string $modname The room module ({@see MODULES}).

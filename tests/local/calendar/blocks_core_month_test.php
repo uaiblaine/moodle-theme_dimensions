@@ -232,6 +232,56 @@ final class blocks_core_month_test extends \advanced_testcase {
     }
 
     /**
+     * A room's session that crosses midnight counts on both its days whichever way the month is read: inside the month,
+     * into its first day and out of its last one, with the grid opening on the 1st and with days of August before it.
+     *
+     * Core's context holds a room's opening with no duration, on its own day alone, and names the room by its course
+     * module's id: assignments made first keep the two ids apart.
+     *
+     * @return void
+     */
+    public function test_a_session_that_crosses_midnight_counts_on_both_days(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = self::getDataGenerator();
+        $learner = $generator->create_user();
+        $course = $generator->create_course();
+        $generator->enrol_user($learner->id, $course->id, 'student');
+        $generator->create_module('assign', ['course' => $course->id]);
+        foreach (['2027-08-31', '2027-09-14', '2027-09-30'] as $evening) {
+            $room = $generator->create_module('bigbluebuttonbn', [
+                'course' => $course->id,
+                'openingtime' => self::on($evening, 23),
+                'closingtime' => self::on($evening, 23) + 2 * HOURSECS,
+            ]);
+            $this->assertNotSame((int) $room->id, (int) $room->cmid, 'Precondition: the two ids differ.');
+        }
+        $now = self::on('2027-09-10');
+        $expected = ['2027-08-31', '2027-09-01', '2027-09-14', '2027-09-15', '2027-09-30', '2027-10-01'];
+
+        // The 1st of September 2027 is a Wednesday: a grid of weeks from Wednesday opens on it.
+        foreach ([1 => '2027-08-30', 3 => '2027-09-01'] as $firstday => $opens) {
+            set_config('calendar_startwday', $firstday);
+            $this->as_viewer($learner);
+            $context = self::core_context($now);
+            foreach (['range' => null, 'core' => $context] as $path => $given) {
+                self::forget_calendar();
+                $answer = blocks::month($now, $given)['answer'];
+                $this->assertSame($path === 'range', isset($answer['events']), "Precondition: $path was read.");
+                $this->assertSame($opens, $answer['days'][0]['date'], 'Precondition: the grid.');
+                $counted = [];
+                foreach ($answer['days'] as $day) {
+                    if ($day['counts'][keys::ACTIVITY] > 0) {
+                        $counted[] = $day['date'];
+                    }
+                }
+                $drawn = array_column($answer['days'], 'date');
+                $this->assertSame(array_values(array_intersect($expected, $drawn)), $counted, "$path, weeks from day $firstday");
+            }
+        }
+    }
+
+    /**
      * A state core's question does not answer, or a context of other days, is answered by the range alone.
      *
      * A poisoned context (one more site event on the 22nd) shows which source counted: with the default state it is
