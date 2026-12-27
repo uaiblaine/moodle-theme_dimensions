@@ -26,7 +26,10 @@ namespace theme_dimensions\output;
 
 use theme_dimensions\local\contest\board;
 use theme_dimensions\local\contest\headline;
+use theme_dimensions\local\contest\pagetext;
+use theme_dimensions\local\contest\publications;
 use theme_dimensions\local\contest\registration;
+use theme_dimensions\local\contest\timetable;
 use theme_dimensions\local\contest\when;
 use theme_dimensions\local\landing\offer;
 use theme_dimensions\local\landing\resolution;
@@ -133,7 +136,43 @@ final class contest_page implements course_page {
             'leads' => $this->board?->leading_result() !== null,
             'summaryhtml' => $this->base->summary_html($context),
             'nothing' => $this->nothing($context),
-        ] + $this->facts() + (array) $this->card());
+        ] + $this->facts() + $this->sections() + (array) $this->card());
+    }
+
+    /**
+     * What is below the top: the notices, the schedule, the page's text and the index that leads to them.
+     *
+     * @return array
+     */
+    private function sections(): array {
+        if ($this->board === null) {
+            return ['highlight' => null, 'publications' => null, 'schedule' => null, 'text' => null, 'hasindex' => false, 'haslists' => false];
+        }
+        $publications = new publications($this->board);
+        $listed = $publications->export();
+        $schedule = (new timetable($this->board))->export();
+        $text = new pagetext($this->board->data['text']);
+        $index = $text->parts;
+        if ($schedule) {
+            array_unshift($index, [
+                'id' => headline::SCHEDULE_ID, 'name' => get_string('contest_schedule', self::COMPONENT),
+            ]);
+        }
+        if ($listed) {
+            array_unshift($index, [
+                'id' => publications::SECTION_ID, 'name' => get_string('contest_publications', self::COMPONENT),
+            ]);
+        }
+        return [
+            'highlight' => $publications->highlight(),
+            'publications' => $listed,
+            'schedule' => $schedule,
+            'haslists' => $listed || $schedule,
+            'text' => $text->is_blank() ? null : $text->html,
+            // One link would lead to what is already there.
+            'hasindex' => count($index) > 1,
+            'index' => $index,
+        ];
     }
 
     /**

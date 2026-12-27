@@ -1,0 +1,65 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/contest_schedule
+
+    The schedule of a selection's page (local\contest\timetable): every stage with its dates, the open ones told by a word, and what
+    a changed one said before. The site's time zone is written once, above.
+
+    Example context (json):
+    {
+        "schedule": {
+            "zone": "America/Sao_Paulo",
+            "stages": [
+                {"name": "Opening notice", "dates": "03 November 2026", "isover": true, "isopen": false, "isnow": false, "word": null, "before": null},
+                {"name": "Registration & fee", "dates": "16 November to 12 December 2026", "isover": false, "isopen": true, "isnow": true, "word": "Going on", "before": null},
+                {
+                    "name": "Test",
+                    "dates": "24 January 2027",
+                    "isover": false,
+                    "isopen": false,
+                    "isnow": false,
+                    "word": null,
+                    "before": {
+                        "text": "Before: 17 January 2027, changed by",
+                        "notice": {
+                            "name": "Amendment no. 2, 20 November 2026",
+                            "url": "https://example.com/mod/noticeboard/publication.php?course=42&notice=7"
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}}
+{{#schedule}}
+    <section class="dimensions-contest__schedule" id="dimensions-contest-schedule" aria-labelledby="dimensions-contest-schedule-title">
+        <h2 class="dimensions-contest__sectiontitle" id="dimensions-contest-schedule-title">{{#str}} contest_schedule, theme_dimensions {{/str}}</h2>
+        <p class="dimensions-contest__small">{{zone}}</p>
+        <ol class="dimensions-contest__stages list-unstyled">
+            {{#stages}}
+                <li class="dimensions-contest__row{{#isover}} dimensions-contest__row--over{{/isover}}{{#isopen}} dimensions-contest__row--open{{/isopen}}"{{#isnow}} aria-current="step"{{/isnow}}>
+                    <span class="dimensions-contest__rowname">{{name}}{{#word}} <span class="dimensions-contest__rowword">{{word}}</span>{{/word}}</span>
+                    <span class="dimensions-contest__rowdates">{{dates}}</span>
+                    {{#before}}
+                        <span class="dimensions-contest__rownote">{{text}}{{#notice}} <a href="{{url}}">{{name}}</a>{{/notice}}</span>
+                    {{/before}}
+                </li>
+            {{/stages}}
+        </ol>
+    </section>
+{{/schedule}}

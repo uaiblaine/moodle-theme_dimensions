@@ -68,6 +68,16 @@ final class when {
     }
 
     /**
+     * A moment by itself, beside what happened then.
+     *
+     * @param int $time The moment.
+     * @return string
+     */
+    public static function stamp(int $time): string {
+        return get_string('contest_daytime', self::COMPONENT, ['day' => self::day($time), 'time' => self::hour($time)]);
+    }
+
+    /**
      * When something begins: the hour is said unless it is the first of the day.
      *
      * @param int $time The moment.

@@ -272,7 +272,7 @@ final class request_contest_test extends \advanced_testcase {
         $page = $this->open(self::getDataGenerator()->create_and_enrol($this->course));
         $this->assertStringContainsString('You are enrolled in this course', $page);
         $this->assertStringContainsString("/course/view.php?id={$this->course->id}\"", $page);
-        $this->assertStringNotContainsString('dimensions-contest__status', $page);
+        $this->assertStringNotContainsString('dimensions-contest__cardhead', $page);
     }
 
     /**
@@ -383,19 +383,94 @@ final class request_contest_test extends \advanced_testcase {
         $this->add_stage("Other {$evil}", time() - DAYSECS, time() + 2 * DAYSECS);
         $this->add_stage("Later {$evil}", time() + 5 * DAYSECS, time() + 6 * DAYSECS);
         $facts = array_fill(0, 4, ['label' => "Fact {$evil}", 'value' => "Value {$evil}"]);
-        $this->set_board(['facts' => json_encode($facts)]);
+        $link = '<a href="javascript:alert(3)">Press</a>';
+        $this->set_board([
+            'facts' => json_encode($facts),
+            'pagetext' => "<h3>Heading {$evil}</h3><p onclick=\"alert(4)\">Text {$link}</p><script>alert(5)</script>",
+            'pagetextformat' => FORMAT_HTML,
+        ]);
+        $this->publish(['title' => "Title {$evil}", 'summary' => "Summary {$evil}", 'kind' => 'summons', 'number' => '<b onclick=x()>"&']);
+        $this->publish([
+            'title' => 'Gone', 'state' => 'withdrawn', 'withdrawreason' => "Because {$evil}", 'timewithdrawn' => time() - 60,
+        ]);
         $open = $this->open(null);
         $said = $this->publish(['title' => "Reason {$evil}", 'kind' => 'announcement']);
         $this->set_board(['situation' => 'suspended', 'situationnoticeid' => $said->id]);
         $stopped = $this->open(null);
-        foreach (['Course', 'Stage', 'Other', 'Later', 'Fact', 'Value'] as $word) {
+        $words = ['Course', 'Stage', 'Other', 'Later', 'Fact', 'Value', 'Heading', 'Text', 'Press', 'Title', 'Summary', 'Because'];
+        foreach ($words as $word) {
             $this->assertStringContainsString($word, $open);
         }
         $this->assertStringContainsString('Reason', $stopped);
         foreach ([$open, $stopped] as $page) {
             $this->assertStringNotContainsString('<script>alert', $page);
-            $this->assertDoesNotMatchRegularExpression('~<img[^>]*onerror~', $page);
+            $this->assertDoesNotMatchRegularExpression('~<[a-z][^>]*\son(?:error|click)=~', $page);
+            $this->assertStringNotContainsString('javascript:', $page);
+            $this->assertStringNotContainsString('alert(5)', $page);
         }
+    }
+
+    /**
+     * What is not published for whoever opens the page is nowhere on it, for anybody.
+     */
+    public function test_what_is_not_on_the_page_yet(): void {
+        $enrolled = self::getDataGenerator()->create_and_enrol($this->course);
+        $staff = self::getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $soon = $this->publish(['kind' => 'result', 'title' => 'The scheduled one', 'timepublish' => time() + HOURSECS]);
+        $this->publish(['title' => 'The draft', 'state' => 'draft']);
+        $this->publish(['title' => 'For the enrolled', 'audience' => 'enrolled']);
+        foreach ([null, $enrolled, $staff, get_admin()] as $who) {
+            $page = $this->open($who);
+            $this->assertStringContainsString('The opening notice', $page);
+            foreach (['The scheduled one', 'The draft', 'For the enrolled'] as $title) {
+                $this->assertStringNotContainsString($title, $page);
+            }
+        }
+        // One second before its time, and at its time.
+        $clock = $this->mock_clock_with_frozen((int) $soon->timepublish - 1);
+        $this->assertStringNotContainsString('The scheduled one', $this->open(null));
+        $clock->bump(1);
+        $this->assertStringContainsString('The scheduled one', $this->open(null));
+    }
+
+    /**
+     * The index leads to what is on the page, by ids that are there once, and is left out with one link alone.
+     */
+    public function test_the_index(): void {
+        $links = function (string $page): array {
+            preg_match('~<nav class="dimensions-contest__index".*?</nav>~', $page, $nav);
+            preg_match_all('~href="#([^"]+)">([^<]+)<~', $nav[0] ?? '', $found);
+            foreach ($found[1] as $id) {
+                $this->assertSame(1, substr_count($page, "id=\"{$id}\""), $id);
+            }
+            return $found[2];
+        };
+        $this->assertSame([], $links($this->open(null)), 'The notices alone.');
+        $this->set_board(['pagetext' => '<h3>Fee</h3><p>x</p><h3>Fee</h3>', 'pagetextformat' => FORMAT_HTML]);
+        $this->assertSame(['Notices', 'Fee', 'Fee'], $links($this->open(null)));
+        $this->add_stage('Test', time() + DAYSECS, time() + 2 * DAYSECS);
+        $this->assertSame(['Notices', 'Schedule', 'Fee', 'Fee'], $links($this->open(null)));
+    }
+
+    /**
+     * The statements of the page do not grow with the board.
+     */
+    public function test_the_cost_does_not_grow_with_the_board(): void {
+        global $DB;
+        $user = self::getDataGenerator()->create_user();
+        $cost = function () use ($DB, $user): int {
+            $this->open($user);
+            $reads = $DB->perf_get_reads();
+            $this->open($user);
+            return $DB->perf_get_reads() - $reads;
+        };
+        $before = $cost();
+        for ($i = 0; $i < 30; $i++) {
+            $this->publish(['kind' => 'announcement', 'title' => "Notice {$i}", 'timepublish' => time() - $i - 1]);
+            $this->add_stage("Stage {$i}", time() + $i * DAYSECS, time() + ($i + 1) * DAYSECS);
+        }
+        $this->assertStringContainsString('Stage 29', $this->open($user));
+        $this->assertLessThanOrEqual($before, $cost());
     }
 
     /**

@@ -41,7 +41,7 @@
         "hasheaderextras": false
     }
 }}
-<header id="page-header" class="header-maxwidth d-print-none dimensions-landing__hero dimensions-landing__hero--fullwidth{{#heroimageurl}} dimensions-landing__hero--image{{/heroimageurl}}{{#contest}} dimensions-contest__hero{{#isstopped}} dimensions-contest__hero--stopped{{/isstopped}}{{/contest}}" data-for="page-heading" data-courseid="{{courseid}}">
+<header id="page-header" class="header-maxwidth d-print-none dimensions-landing__hero dimensions-landing__hero--fullwidth{{#heroimageurl}} dimensions-landing__hero--image{{/heroimageurl}}{{#contest}} dimensions-contest__hero{{#isstopped}} dimensions-contest__hero--stopped{{/isstopped}}{{^leads}} dimensions-contest__hero--joined{{/leads}}{{/contest}}" data-for="page-heading" data-courseid="{{courseid}}">
     {{#contest}}
         {{> theme_dimensions/contest_hero }}
     {{/contest}}

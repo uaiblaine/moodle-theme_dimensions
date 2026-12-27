@@ -1,0 +1,57 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/contest_highlight
+
+    The notice that stands out on a selection's page (local\contest\publications::highlight()): today's result, the pinned notice
+    or the newest one, with its files and a link to its own page.
+
+    Example context (json):
+    {
+        "highlight": {
+            "tone": "warning",
+            "label": "Amendment no. 2",
+            "dates": "20 November 2026, 14:00",
+            "title": "The test moved to 24 January & keeps its place",
+            "text": "The other dates are kept.",
+            "hasfiles": true,
+            "files": [{"name": "Amendment 2", "meta": "PDF, 90 KB", "url": "https://example.com/mod/noticeboard/document.php/42/2.pdf"}],
+            "read": "Read the amendment",
+            "url": "https://example.com/mod/noticeboard/publication.php?course=42&notice=7"
+        }
+    }
+}}
+{{#highlight}}
+    <section class="dimensions-contest__highlight dimensions-contest__highlight--{{tone}}" id="dimensions-contest-highlight" aria-labelledby="dimensions-contest-highlight-title">
+        <p class="dimensions-contest__meta">
+            <span class="dimensions-contest__status dimensions-contest__status--{{tone}}">{{label}}</span>
+            <span>{{dates}}</span>
+        </p>
+        <h2 class="dimensions-contest__noticetitle" id="dimensions-contest-highlight-title">{{title}}</h2>
+        {{#text}}
+            <p class="dimensions-contest__noticetext">{{text}}</p>
+        {{/text}}
+        {{#hasfiles}}
+        <ul class="dimensions-contest__files list-unstyled">
+            {{#files}}
+                <li><a href="{{url}}">{{name}}</a> <span class="dimensions-contest__filemeta">{{meta}}</span></li>
+            {{/files}}
+        </ul>
+        {{/hasfiles}}
+        <p class="dimensions-contest__readon"><a href="{{url}}">{{read}}</a></p>
+    </section>
+{{/highlight}}
