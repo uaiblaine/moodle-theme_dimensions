@@ -25,8 +25,8 @@ and number of errors, an example, an assessment that is only read, and the teach
 | Phase board of a learner on a 390 pixel screen | 1,165 px | 438 px |
 | Width of the activity page on that screen | 487 px | 390 px |
 
-On a phone the work and the form still follow each other: stage 1 does not shorten the way to the first criterion there,
-and must not lengthen it, which is why the wider padding is for the two columns alone.
+On a phone, without JavaScript, the work and the form follow each other: stage 1 does not shorten the way to the first
+criterion there, and must not lengthen it, which is why the wider padding is for the two columns alone.
 
 ## Stage 1b: the panel of live allocation
 
@@ -43,18 +43,63 @@ work. The owner drew the panel; the plugin keeps core's look under any theme, an
 
 Seen in Chrome and in WebKit at 1440 and 390 pixels, light and dark, in the eight cases the plugin can show.
 
+## Stage 2: the learner's page
+
+`view.php` for a learner: the five phases in a line, one card with the only thing to do now, the works to assess with the
+next one marked, and beside them the learner's own work and the teacher's instructions. Once the activity is closed, the
+grades, the conclusion and what the assessments marked in each criterion take the card's place.
+
+| Decision | Reason |
+|---|---|
+| Who may do anything a teacher does keeps core's page | Core's page prints a report, examples to manage and the switch of phase for eight capabilities (`workshop::STAFF_CAPABILITIES`); the teacher's page is stage 3. |
+| Every right and deadline is asked of core's `\workshop` | The page offers nothing the page behind the button refuses. Core's own page offers a submission after its deadline and refuses it after the press. |
+| The works stay hidden until the examples, or the learner's own work, are done | Core hides them for the same time. One case differs: core's page never shows them to who assesses without sending, when examples come first, though the page that assesses opens; here they are listed. |
+| The criteria are not shown before a work is sent | Core does not show them; whether to is the teacher's choice, not the theme's. |
+| No word about assessments that disagree | The marks of a criterion stand together with their count, and the reader sees it without being told the grade is wrong. |
+| While the gradebook hides the grade, neither the grade of each assessment nor its marks are shown | The hidden grade can be worked out from them. What the assessors wrote stays, and core's page of the work is core's. |
+| Assessors are numbered in the order they were given the work | Core lists them by the names it hides. |
+| Marks come from the tables of core's four strategies | Another strategy shows no marks and leads to core's forms. |
+| The dates of core's header are not drawn | The line of phases has them; on a phone it opens. |
+
+Where *Live allocation* is on, who waits for a work or is in no group of the activity reads that plugin's own words.
+
+Core defects put right on the way: the page of a colleague's work is headed "Submission" and not "My submission", and a
+learner with examples to assess reads what blocks the submission.
+
+## Stage 2: the sheet of criteria
+
+Below the width of the two columns, on the two pages that assess, for a form that can be filled in. What the form's groups
+are is said to a screen reader at every width, and for an assessment that is only read as well.
+
+| Decision | Reason |
+|---|---|
+| The box core prints around the form becomes the sheet; the module puts its head and foot around the form | Nothing of core's moves, so its editors, its files, its rules and its names go on working. |
+| Not modal, at most 66 % of the height, z 1050 | The work is read while it is assessed. Core's dialogues count what is open and stand above; an editor's menus are at 1300. |
+| *Step 3 of 5* in the sheet, *2 of 4 criteria* in the bar | The drawing has *3 of 4* in both, but the overall feedback and the weight are steps and not criteria. |
+| The head says *Criterion 3* and the criterion's text comes under it | The drawing has the criterion's title alone; core keeps one rich text, with no title to take. |
+| The focus goes to the step's title at each step | It is announced, and the next Tab is the first option. |
+| Enter on an option goes to the next step | In a form it sends, and before the last step that is a refusal. |
+| An error of a rule of the browser is taken back as its step is left | Core asks again when the form is sent. An error of the server stays, and the head has a button to its step. |
+| A press on the navbar closes the sheet | Its menus and the drawers open under z 1050. |
+| Core's buttons stay in the form, at the foot of the last step | Up to four of them, two rows on a phone; the editor above is held to 12 rem so both are seen. |
+
+What counts as answered: every group of options with one chosen; a grade other than *Choose...* (-1); where a criterion has
+neither, some text. Comments beside a grade are not counted, since core does not ask for them.
+
+A refused grid rubric says nothing in core: the message is printed only under an option that is chosen, and the row was
+refused for having none. The module writes core's own message in the sheet; on a wide screen the page is still core's.
+
 ## Known and left alone
 
 - A date of any activity can be wider than a phone's screen, since core keeps it on one line
   (`.activity-dates .date-item`). Stage 1 mends it on the Workshop's pages alone.
-- The phase board keeps core's fixed light colours in dark mode, where some of its texts fall under the contrast minimum.
-  Its replacement is a later stage.
+- The phase board, which a teacher still sees, keeps core's fixed light colours in dark mode, where some of its texts fall
+  under the contrast minimum. Its replacement is stage 3.
 - While a teacher writes at the very end of the page, the work's column is pushed up and its title slides under the
   navbar. A shorter column would prevent it at the cost of 40 pixels of reading everywhere.
-- The headings of the assessment form skip levels, and a grid rubric's groups of options have no name. They are core's
-  markup and need the next stages.
+- On a wide screen a refused grid rubric shows no message, as in core (stage 2, above).
 
 ## Next stages
 
-The activity's page as a list of what to do now, the teacher's table with filters and signs of disagreement, and saving
-without a reload. Each one waits for the owner's decision.
+3, the teacher's page: preparation, submissions, progress and allocation. 4, the grading phase with signs of disagreement.
+5, sending, assessing the next colleague and switching phase without a reload. Each one waits for the owner's decision.

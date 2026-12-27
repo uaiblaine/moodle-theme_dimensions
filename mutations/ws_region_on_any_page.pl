@@ -1,1 +1,1 @@
-s/if \(!workshop::is_desk\(\$this->page\)\)/if (false)/;
+s/if \(!workshop::is_desk\(\$this->page\)\)(?= \{\n            return \$work;)/if (false)/;

@@ -1,0 +1,1 @@
+s/'mod\/workshop:viewallassessments',//;

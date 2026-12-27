@@ -1,0 +1,150 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_result
+
+    A learner's result in a closed Workshop activity: the grades, the conclusion, and what the assessments marked and say.
+
+    Context variables required for this template:
+    * work, url - strings, the learner's work and its page, empty without one
+    * nowork - boolean, whether the learner could send a work and did not
+    * grades - array: grade, max (what follows the grade, may be empty), label (strings), hidden (boolean, a grade only
+      some may see)
+    * average - string, how the work's grade was made, empty when it is not the assessments' average
+    * conclusion, feedback - HTML, may be empty
+    * hascriteria, criteriatitle, criteria - what was marked: name (HTML), marks (count, text as HTML), comments (strings)
+    * hasassessments, assessments - what was written: title, meta (strings), content (HTML), files (name, url)
+
+    Example context (json):
+    {
+        "work": "Industrial revolution by stations",
+        "url": "#",
+        "nowork": false,
+        "grades": [
+            {
+                "grade": "57.78",
+                "max": " / 80.00",
+                "label": "for your work",
+                "hidden": false
+            },
+            {
+                "grade": "18.83",
+                "max": " / 20.00",
+                "label": "for your assessments",
+                "hidden": true
+            }
+        ],
+        "average": "Your work's grade is the average of the 3 assessments.",
+        "conclusion": "<p>The best plans tied the homework to the first activity.</p>",
+        "feedback": "",
+        "hascriteria": true,
+        "criteriatitle": "What was marked in the 3 assessments",
+        "criteria": [
+            {
+                "name": "<p>Learning goals</p>",
+                "marks": [
+                    {
+                        "count": 2,
+                        "text": "Clear and observable."
+                    },
+                    {
+                        "count": 1,
+                        "text": "There are none."
+                    }
+                ],
+                "comments": [
+                    "Good start."
+                ]
+            }
+        ],
+        "hasassessments": true,
+        "assessments": [
+            {
+                "title": "Assessment 1",
+                "meta": "80 of 80",
+                "content": "<p>Very good!</p>",
+                "files": [
+                    {
+                        "name": "notes.pdf",
+                        "url": "#"
+                    }
+                ]
+            }
+        ]
+    }
+}}
+<section class="dim-workshop-card dim-workshop-result" aria-labelledby="dim-workshop-result-title">
+    <div class="dim-workshop-result__grades">
+        {{#work}}<p class="dim-workshop-eyebrow">{{#str}} workshopresult, theme_dimensions {{/str}}</p>{{/work}}
+        <h2 class="dim-workshop-now__title" id="dim-workshop-result-title">
+            {{#work}}<a href="{{url}}">{{work}}</a>{{/work}}
+            {{^work}}{{#str}} workshopresult, theme_dimensions {{/str}}{{/work}}
+        </h2>
+        {{#nowork}}<p class="dim-workshop-now__text">{{#str}} workshopnowork, theme_dimensions {{/str}}</p>{{/nowork}}
+        <dl class="dim-workshop-grades">
+            {{#grades}}
+            <div>
+                <dt>{{label}}{{#hidden}} <span class="dim-workshop-status">{{#str}} hidden, core_grades {{/str}}</span>{{/hidden}}</dt>
+                <dd>{{grade}}{{#max}}<small>{{max}}</small>{{/max}}</dd>
+            </div>
+            {{/grades}}
+        </dl>
+        {{#average}}<p class="dim-workshop-now__text">{{average}}</p>{{/average}}
+        {{^grades}}<p class="dim-workshop-now__text">{{#str}} workshopnogrades, theme_dimensions {{/str}}</p>{{/grades}}
+    </div>
+    {{#conclusion}}
+    <div class="dim-workshop-result__conclusion">
+        <h3 class="dim-workshop-card__title">{{#str}} conclusion, mod_workshop {{/str}}</h3>
+        <div class="dim-workshop-text">{{{conclusion}}}</div>
+    </div>
+    {{/conclusion}}
+    {{#feedback}}<div class="dim-workshop-result__feedback">{{{feedback}}}</div>{{/feedback}}
+</section>
+{{#hasassessments}}
+<div class="dim-workshop-columns{{^hascriteria}} is-single{{/hascriteria}}">
+    {{#hascriteria}}
+    <section class="dim-workshop-card">
+        <h3 class="dim-workshop-card__title">{{criteriatitle}}</h3>
+        <ul class="dim-workshop-criteria">
+            {{#criteria}}
+            <li>
+                <div class="dim-workshop-criteria__name">{{{name}}}</div>
+                <ul class="dim-workshop-marks">
+                    {{#marks}}
+                    <li><span class="dim-workshop-marks__count" aria-hidden="true">{{count}}×</span><span class="visually-hidden">{{#str}} workshopmarkcount, theme_dimensions, {{count}} {{/str}}</span><div>{{{text}}}</div></li>
+                    {{/marks}}
+                    {{#comments}}<li class="dim-workshop-marks__comment">{{.}}</li>{{/comments}}
+                </ul>
+            </li>
+            {{/criteria}}
+        </ul>
+    </section>
+    {{/hascriteria}}
+    <section class="dim-workshop-card">
+        <h3 class="dim-workshop-card__title">{{#str}} workshopwritten, theme_dimensions {{/str}}</h3>
+        <ul class="dim-workshop-written">
+            {{#assessments}}
+            <li>
+                <p class="dim-workshop-written__title"><strong>{{title}}</strong>{{#meta}} <span>{{meta}}</span>{{/meta}}</p>
+                {{#content}}<div class="dim-workshop-text">{{{content}}}</div>{{/content}}
+                {{#files}}<p><a href="{{url}}">{{name}}</a></p>{{/files}}
+            </li>
+            {{/assessments}}
+        </ul>
+        <p><a href="{{url}}">{{#str}} workshopfull, theme_dimensions {{/str}}</a></p>
+    </section>
+</div>
+{{/hasassessments}}
