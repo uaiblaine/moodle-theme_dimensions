@@ -77,6 +77,11 @@ function xmldb_theme_dimensions_upgrade($oldversion) {
         unset_config('extrascssinheritance', 'theme_dimensions');
         upgrade_plugin_savepoint(true, 2026100713, 'theme', 'dimensions');
     }
+    if ($oldversion < 2026100731) {
+        // The theme's two dark logo settings are retired: Boost Union's dark mode logos are the site's.
+        \theme_dimensions\local\darklogoupgrade::run();
+        upgrade_plugin_savepoint(true, 2026100731, 'theme', 'dimensions');
+    }
     if ($oldversion < 2026100732) {
         // The page model select gains its fourth line, the selection.
         \theme_dimensions\local\landingfields::add_contest_option();

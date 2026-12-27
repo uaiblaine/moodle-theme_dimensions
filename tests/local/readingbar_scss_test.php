@@ -53,12 +53,14 @@ final class readingbar_scss_test extends \basic_testcase {
 
     /**
      * @var string[] The only top-level selectors the file may have: the reading pages, the phone slide's clip, the layer
-     *      and its swap (a class only the template or the module writes, under the navbar's own), and auto-hide.
+     *      and its swap (a class only the template or the module writes, under the navbar's own), and auto-hide. The
+     *      condition holds the layer's dark ground, whose selector test_the_dark_ground_is_the_layers_alone reads.
      */
     private const SCOPES = [
         'body.dimensions-readingbar',
         '@keyframes dimensions-ctxbar-clip',
         '.navbar.fixed-top .dimensions-ctxbar',
+        '@if $dimensions-ctxbar-color-dark != null',
         '.navbar.fixed-top .dimensions-ctxbar-text',
         '.navbar.fixed-top .dimensions-ctxbar-title',
         '.navbar.fixed-top .dimensions-ctxbar-sub',
@@ -147,6 +149,21 @@ final class readingbar_scss_test extends \basic_testcase {
             . ".navbar.fixed-top { opacity: 0; }\n";
 
         $this->assertSame(['body.dimensions-readingbar .y', '.navbar.fixed-top'], $this->top_level_selectors($fixture));
+    }
+
+    /**
+     * The dark ground's condition holds one rule, and it is the layer's under the page's dark colour mode.
+     *
+     * @return void
+     */
+    public function test_the_dark_ground_is_the_layers_alone(): void {
+        $scss = $this->stylesheet();
+        $this->assertSame(1, preg_match('~\n@if \$dimensions-ctxbar-color-dark != null \{(.*?)\n\}~s', $scss, $block));
+
+        $this->assertSame(
+            [':root[data-bs-theme="dark"] .navbar.fixed-top .dimensions-ctxbar'],
+            $this->top_level_selectors($block[1])
+        );
     }
 
     /**

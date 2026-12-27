@@ -598,7 +598,6 @@ final class applier_test extends \advanced_testcase {
         $args = [(int) $file->get_itemid(), $file->get_filename()];
 
         $this->assertNotNull(snapshots::get((int) $file->get_itemid()), 'Control: the snapshot is stored.');
-        $this->assertFalse(\theme_dimensions\local\darklogo::serves($system, snapshots::AREA));
         $this->assertNotSame(\theme_dimensions\local\category\branding::AREA_FALLBACK, snapshots::AREA);
         $this->assertNull(\theme_dimensions\local\landing\publicfiles::resolve($system, snapshots::AREA, $args));
     }

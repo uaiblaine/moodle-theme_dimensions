@@ -180,6 +180,78 @@ final class readingbar_colour_test extends \advanced_testcase {
     }
 
     /**
+     * What the stylesheet writes on the layer in one colour mode, compiled for a brand colour and the chosen ones.
+     *
+     * @param string $mode 'light' for the layer's own rule, 'dark' for the one under the dark colour mode.
+     * @param string $before The pre SCSS lines, as the callback writes them.
+     * @return array|null The rule's custom properties that carry the ground or the ink, name => value; null for no rule.
+     */
+    private function layer(string $mode, string $before): ?array {
+        global $CFG;
+
+        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/readingbar.scss');
+        $start = strpos($source, '$dimensions-ctxbar-color: null !default;');
+        $end = strpos($source, '/* ---- The track');
+        $this->assertNotFalse($end, 'The colour block ends before the track.');
+        $rule = strpos($source, "\n.navbar.fixed-top .dimensions-ctxbar {");
+        $last = strpos($source, "\n.navbar.fixed-top .dimensions-ctxbar-text {");
+        $this->assertNotFalse($rule, 'The layer\'s own rule.');
+        $this->assertNotFalse($last, 'The rule after the layer\'s two.');
+
+        $compiler = new \core_scss();
+        $compiler->setImportPaths([$CFG->root . '/lib/bundles/bootstrap/scss']);
+        $css = $compiler->compileString(
+            '@import "functions"; @import "variables"; $primary: #0f6cbf; $dimensions-navbar-band-height: 3px;' . $before
+                . substr($source, $start, $end - $start) . substr($source, $rule, $last - $rule)
+        )->getCss();
+        $selector = ($mode === 'dark' ? ':root\[data-bs-theme="?dark"?\] ' : '') . '\.navbar\.fixed-top \.dimensions-ctxbar';
+        if (!preg_match('~^' . $selector . ' \{([^}]*)\}~m', $css, $block)) {
+            return null;
+        }
+        preg_match_all('~(--[\w-]+):\s*((?:#|rgba?\()[^;]*);~', $block[1], $matches);
+        return array_combine($matches[1], $matches[2]);
+    }
+
+    /**
+     * A ground chosen for the dark page that reads is the layer's ground there, with every colour that goes with it, and
+     * the light page keeps its own; without one, nothing is written for the dark page.
+     *
+     * @return void
+     */
+    public function test_a_chosen_dark_ground_brings_its_own_ink_line_and_hover(): void {
+        $chosen = "\n\$dimensions-ctxbar-color: #ffd54a !default;\n";
+        $light = $this->layer('light', $chosen);
+        $this->assertSame('#ffd54a', $light['--dim-ctxbar-ground'], 'Precondition: the light ground.');
+        $this->assertSame('#212529', $light['--bs-navbar-brand-color'], 'Precondition: the dark ink.');
+        $this->assertNull($this->layer('dark', $chosen), 'Control: with no dark colour the layer is the same in both modes.');
+        $this->assertNull($this->layer('dark', ''), 'Nor for the derived ground.');
+
+        $both = $chosen . "\$dimensions-ctxbar-color-dark: #1d4f91 !default;\n";
+        $this->assertSame($light, $this->layer('light', $both), 'The light page is not touched.');
+        $dark = $this->layer('dark', $both);
+        $this->assertNotNull($dark);
+        $this->assertSame(array_keys($light), array_keys($dark), 'Every colour of the layer is written for the dark page.');
+        $this->assertSame('#1d4f91', $dark['--dim-ctxbar-ground']);
+        $this->assertContains($dark['--bs-navbar-brand-color'], ['#fff', '#ffffff'], 'The ink that reads on it.');
+        $this->assertStringContainsString('rgba(255, 255, 255, 0.45)', $dark['--dim-ctxbar-line']);
+        $this->assertStringContainsString('rgba(255, 255, 255, 0.12)', $dark['--dim-ctxbar-hover']);
+    }
+
+    /**
+     * A ground chosen for the dark page that neither ink reads on is moved as the light one is, only as far as it needs.
+     *
+     * @return void
+     */
+    public function test_a_chosen_dark_ground_that_does_not_read_is_moved_until_it_does(): void {
+        $dark = $this->layer('dark', "\n\$dimensions-ctxbar-color-dark: #777777 !default;\n");
+
+        $this->assertNotNull($dark);
+        $this->assertNotSame('#777777', $dark['--dim-ctxbar-ground']);
+        $this->assertGreaterThanOrEqual(self::MIN, $this->contrast($dark['--dim-ctxbar-ground'], '#ffffff'));
+        $this->assertLessThan(1.15, $this->contrast($dark['--dim-ctxbar-ground'], '#777777'), 'One step.');
+    }
+
+    /**
      * Only a hexadecimal colour reaches the stylesheet, with its hash and in lower case; anything else reads as unset.
      *
      * @return void
@@ -195,6 +267,25 @@ final class readingbar_colour_test extends \advanced_testcase {
         foreach (['', 'red', 'rgb(1, 2, 3)', '#abcd', '#12345g', '#fff;} body {display:none', '#abc #def'] as $stored) {
             set_config(readingbar::SETTING_COLOUR, $stored, readingbar::COMPONENT);
             $this->assertNull(readingbar::context_colour(), $stored);
+        }
+    }
+
+    /**
+     * The dark page's colour is read by the same rule, from its own setting.
+     *
+     * @return void
+     */
+    public function test_only_a_hexadecimal_dark_colour_is_read(): void {
+        $this->resetAfterTest();
+
+        set_config(readingbar::SETTING_COLOUR, '#ffb000', readingbar::COMPONENT);
+        $this->assertNull(readingbar::context_colour_dark(), 'Unset, whatever the light one is.');
+        set_config(readingbar::SETTING_COLOUR_DARK, '1D4F91', readingbar::COMPONENT);
+        $this->assertSame('#1d4f91', readingbar::context_colour_dark());
+        $this->assertSame('#ffb000', readingbar::context_colour(), 'The light one is still its own.');
+        foreach (['', 'red', '#abcd', '#fff;} body {display:none'] as $stored) {
+            set_config(readingbar::SETTING_COLOUR_DARK, $stored, readingbar::COMPONENT);
+            $this->assertNull(readingbar::context_colour_dark(), $stored);
         }
     }
 
@@ -219,6 +310,13 @@ final class readingbar_colour_test extends \advanced_testcase {
         );
 
         set_config(readingbar::SETTING_COLOUR, 'red', readingbar::COMPONENT);
+        $this->assertStringNotContainsString('$dimensions-ctxbar-color', theme_dimensions_get_pre_scss($theme));
+
+        set_config(readingbar::SETTING_COLOUR_DARK, '#7FB2E6', readingbar::COMPONENT);
+        $pre = theme_dimensions_get_pre_scss($theme);
+        $this->assertStringContainsString("\n\$dimensions-ctxbar-color-dark: #7fb2e6 !default;\n", $pre);
+        $this->assertStringNotContainsString('$dimensions-ctxbar-color:', $pre, 'Without the light one, which is not a hex.');
+        set_config(readingbar::SETTING_COLOUR_DARK, 'red', readingbar::COMPONENT);
         $this->assertStringNotContainsString('$dimensions-ctxbar-color', theme_dimensions_get_pre_scss($theme));
     }
 }

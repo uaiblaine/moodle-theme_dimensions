@@ -87,8 +87,6 @@ final class imagereport {
         'theme_boost_union/logocompact' => self::ROLE_LOGO,
         'theme_boost_union/logodarkmode' => self::ROLE_LOGO,
         'theme_boost_union/logocompactdarkmode' => self::ROLE_LOGO,
-        'theme_dimensions/logodark' => self::ROLE_LOGO,
-        'theme_dimensions/logocompactdark' => self::ROLE_LOGO,
         'theme_boost_union_flavours/flavours_look_favicon' => self::ROLE_FAVICON,
         'theme_boost_union_flavours/flavours_look_logo' => self::ROLE_LOGO,
         'theme_boost_union_flavours/flavours_look_logocompact' => self::ROLE_LOGO,
