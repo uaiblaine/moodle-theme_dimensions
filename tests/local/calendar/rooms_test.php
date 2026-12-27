@@ -135,6 +135,8 @@ final class rooms_test extends \advanced_testcase {
             'onemore' => 0,
         ], $durations);
         $this->assertSame(43200, rooms::SESSION_MAX);
+        // The rule's own answer: its callers keep a length above 0 alone, so an item could not tell a negative one.
+        $this->assertSame(0, rooms::span($opening, $opening - 600), 'A closing before the opening is no length.');
     }
 
     /**
