@@ -289,8 +289,9 @@ final class blocks {
      * calendar_get_view() fetched them with the arguments and visibility closure {@see core_events::events()} uses
      * (core_events_test compares the two), for the days of the month. So here: the context's events, once each by
      * id, classified by {@see keys::classify_exported()}, those of a key that is off dropped and those of a category
-     * the range withholds dropped ({@see core_events::admitted_categories()}); the grid's days outside the month
-     * fetched by the range's own source; the course and open keys from {@see event_courses}, as range::answer()
+     * the range withholds dropped ({@see core_events::admitted_categories()}), a room's opening given its session's
+     * length ({@see rooms::spans()}); the grid's days outside the month, and the sessions still open at the grid's
+     * start, fetched by the range's own source; the course and open keys from {@see event_courses}, as range::answer()
      * takes them; then counted by {@see range::days()}. Null when the context is not this month's days, one by one,
      * or the scope is another viewer's: the caller then asks the range, which answers such a scope nothing.
      *
@@ -302,7 +303,7 @@ final class blocks {
      * @return array|null ['from', 'to', 'days' => range::days()'s answer], or null.
      */
     public static function month_from_core($corecontext, string $month, window $window, scope $scope, array $on): ?array {
-        global $USER;
+        global $DB, $USER;
 
         if ($scope->viewerid !== (int) $USER->id) {
             return null;
@@ -334,12 +335,19 @@ final class blocks {
 
         $items = [];
         $categoryids = [];
+        $openings = [];
+        $cmids = [];
         foreach ($events as $id => $event) {
             $key = keys::classify_exported($event);
             if (!in_array($key, $on, true)) {
                 continue;
             }
             $categoryid = (int) ($event['categoryid'] ?? 0);
+            $modname = (string) ($event['modulename'] ?? '');
+            if ((int) $event['timeduration'] === 0 && rooms::is_opening($modname, (string) ($event['eventtype'] ?? ''))) {
+                $openings[$modname][$id] = [(int) $event['instance'], (int) $event['timestart']];
+                $cmids[] = (int) $event['instance'];
+            }
             $items[core_events::SOURCE . ':' . $id] = [
                 'key' => $key,
                 'timestart' => (int) $event['timestart'],
@@ -349,6 +357,16 @@ final class blocks {
             if ($categoryid) {
                 $categoryids[$categoryid] = true;
             }
+        }
+        // Core's exporter puts the course module's id in `instance`.
+        $instances = $cmids ? $DB->get_records_list('course_modules', 'id', $cmids, '', 'id, instance') : [];
+        foreach ($openings as $modname => $ofmodule) {
+            foreach ($ofmodule as $id => [$cmid]) {
+                $openings[$modname][$id][0] = (int) ($instances[$cmid]->instance ?? 0);
+            }
+        }
+        foreach (rooms::spans($openings) as $id => $span) {
+            $items[core_events::SOURCE . ':' . $id]['timeduration'] = $span;
         }
         if ($categoryids) {
             $listed = core_events::admitted_categories(\core_course_category::get_many(array_keys($categoryids)));
@@ -366,10 +384,14 @@ final class blocks {
             $edges[] = window::from_iso((new \DateTimeImmutable($last))->modify('+1 day')->format('Y-m-d'), $window->to);
         }
         if (array_intersect(keys::CORE, $on)) {
+            $source = new core_events(false);
+            // A grid that opens on the 1st has no days before it to bring the sessions still open at its first midnight.
+            $outside = $window->from < $first ? [] : $source->carried_items($window, $scope, $on);
             foreach ($edges as $edge) {
-                foreach ((new core_events(false))->items($edge, $scope, $on) as $item) {
-                    $items[core_events::SOURCE . ':' . $item['id']] = $item;
-                }
+                $outside = array_merge($outside, $source->items($edge, $scope, $on));
+            }
+            foreach ($outside as $item) {
+                $items[core_events::SOURCE . ':' . $item['id']] = $item;
             }
         }
         if (array_intersect([keys::COURSE, keys::OPEN], $on)) {
