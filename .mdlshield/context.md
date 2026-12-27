@@ -54,6 +54,12 @@ table, `theme_dimensions_cat` (the branding of a category; its one personal datu
   `theme_dimensions_pluginfile()`. Neither route sets `requirelogin`; both decide in `request::handle()`.
   Category pages are on unless the setting is stored as `0`; serving the root of the course index is off unless
   stored as `1`.
+- **The page of a selection** (the page model *Selection*, a course whose notices are mod_noticeboard's) answers at the same
+  address and through the same guards of `request::handle()`. After them it calls `\mod_noticeboard\api::page_board()`
+  once, which asks again whether this viewer may open the page and gives everybody it lets in the same: no draft, no
+  scheduled notice, none for the enrolled only. Its values are plain and escaped once by the templates; the page's text
+  alone is HTML, cleaned by the activity, and the theme rewrites only its heading tags. The call comes before any
+  enrolment method's code, and while the selection is suspended or cancelled no method's hook is called.
 - Web services, five in all (`db/services.php`), each `ajax` with an empty `capabilities` entry. Four are
   `loginrequired`: `theme_dimensions_get_category_rows` (read), `theme_dimensions_get_card_details`
   (read), `theme_dimensions_toggle_wishlist` (write: core's own favourite) and

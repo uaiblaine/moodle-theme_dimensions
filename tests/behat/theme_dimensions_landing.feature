@@ -337,6 +337,42 @@ Feature: Course enrolment landing page
     And the field "customfield_dimensions_city" matches value "Exemplópolis"
     And the field "customfield_dimensions_modality" matches value "In-person"
 
+  Scenario: A visitor reads the page of a selection and opens a notice while the site forces login
+    Given the "mod_noticeboard" plugin is installed
+    And the following config values are set as admin:
+      | forcelogin | 1 |
+    And the following "courses" exist:
+      | fullname          | shortname | customfield_dimensions_model |
+      | Exemplópolis 2/26 | SE2       | 4                            |
+    And the following "activities" exist:
+      | activity    | course | name    | showonpage |
+      | noticeboard | SE2    | Notices | 1          |
+    And the landing page of the selection "SE2" shows the notice "Opening of the selection"
+    And the course "SE2" is "public" for discoverability
+    When I am on the "SE2" "theme_dimensions > Enrolment landing page" page
+    Then I should see "Exemplópolis 2/26"
+    And I should see "Log in" in the "[data-region='dimensions-contest-card']" "css_element"
+    And I click on "Opening of the selection" "link" in the "#dimensions-contest-publications" "css_element"
+    And I should see "The text of the notice."
+
+  Scenario: An account registers for a selection from the card of its page
+    Given the "mod_noticeboard" plugin is installed
+    And the following "courses" exist:
+      | fullname          | shortname | customfield_dimensions_model |
+      | Exemplópolis 3/26 | SE3       | 4                            |
+    And the following "activities" exist:
+      | activity    | course | name    | showonpage |
+      | noticeboard | SE3    | Notices | 1          |
+    And the landing page of the selection "SE3" shows the notice "Opening of the selection"
+    And I am on the "Exemplópolis 3/26" "enrolment methods" page logged in as "admin"
+    And I click on "Enable" "link" in the "Self enrolment" "table_row"
+    And I log out
+    When I am on the "SE3" "theme_dimensions > Enrolment landing page" page logged in as "student1"
+    Then I should see "Open" in the "[data-region='dimensions-contest-card']" "css_element"
+    And I click on "Enrol" "link" in the "[data-region='dimensions-contest-card']" "css_element"
+    And I am on the "SE3" "theme_dimensions > Enrolment landing page" page
+    And I should see "You are enrolled in this course" in the "[data-region='dimensions-contest-card']" "css_element"
+
   Scenario: A self enrolment with a cap shows its seats on the landing page
     Given the following "courses" exist:
       | fullname     | shortname | customfield_dimensions_model | customfield_dimensions_modality |

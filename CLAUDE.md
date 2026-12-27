@@ -269,6 +269,9 @@ classes/local/guesthome.php    The guest account's home page: an in-memory defau
 classes/local/landing/request.php The whole landing page decision, once, for both entries: a redirect or a page.
 classes/output/course_page.php  What request and landing_hero take: any page drawn at a course's landing address.
 classes/local/contest.php      The selection model: when a stored 4 is one, its line, the fields its page ignores.
+classes/local/contest/         What a selection's page says: board (the activity's answer), headline (the banner),
+                               registration (the card), publications, timetable, pagetext and when (the site's time).
+classes/output/contest_page.php  That page; templates/contest_*.mustache, scss/contest.scss. See "The page of a selection".
 classes/local/landing/pricenotes.php  The price block of a paid way in: amount, access period, core's gateways, surcharge note,
                                Stripe's terms.
 classes/local/payment/         paygw_stripe's adapter (stripeterms), the per-account cache of terms (accountterms), the
@@ -1336,7 +1339,7 @@ to an early theme init already made before the form is built.
 ## The page models
 
 `dimensions_model` stores the POSITION of its line: course 1, event 2, trail 3, selection 4 (stage T1 of
-`moodle-dev/docs/designs/official-notices/PLAN.md`; part 1 is the model alone, drawn as a course's page).
+`moodle-dev/docs/designs/official-notices/PLAN.md`). The selection's page is the section after this one.
 
 - **Never compare a stored value with `MODEL_CONTEST`; ask `contest::is()`.** A site may have a fourth line of its own, so
   a 4 is a selection only while the setting `landingcontestline` says the theme wrote the line and mod_noticeboard is
@@ -1352,6 +1355,29 @@ to an early theme init already made before the form is built.
 - **The enrolment area and the phone's bar are partials every page model draws** (`landing_enrol` with `landing_methods`
   and `landing_visitorways`, `landing_bar`), their context `landing_page`'s. `landing_html_test` compares the HTML of the
   three models, state by state, with the copies in `tests/fixtures/landing`; its docblock says how to take them again.
+
+## The page of a selection
+
+`contest_page` is a renderable of its own beside `landing_page`; its rules are `classes/local/contest/`, each over
+`board`, the one answer of `\mod_noticeboard\api::page_board()` per request. The rules are tested on hand-made answers
+(`tests/local/contest/board_fixture.php`, no activity needed); `request_contest_test` goes through `request::handle()` with the
+real activity and compares the fixture's keys with it, and skips where mod_noticeboard is absent (GitHub, the Mac mini).
+
+- **The board is read in `request::handle()`, after every guard and before the first enrolment method's hook**, and
+  `resolution::without_ways()` empties a stopped selection's methods there: the hook of an autoenrol method enrols whoever
+  opens the page, so hiding the methods in a template would be too late.
+- **The banner reads the board, the card reads the person, and `registration` alone joins them.** No template decides.
+  A visitor may register when `resolution::$openways` has a method, never by `$loginwayin`, which any plugin with a hook of
+  its own makes true whatever its dates.
+- **The enrolment area is `landing_page::enrolment()`**, called by both pages. Its dates follow the constructor's
+  `$timezone`: the viewer's on the other models, the site's on a selection.
+- **A time is printed by `when`, from the moment**, never from the activity's own text, which names the zone each time.
+- **`pagetext` writes the heading tags again and nothing else.** The text comes cleaned; parsing it into a document and
+  printing it back would make markup nobody cleaned.
+- **The document's order is a phone's**, so that the keyboard follows the eye: the card first, unless a result leads the page.
+  From lg up the stylesheet puts it at the right. `scss/contest.scss` has no `:has()` and no `@container`: what fits beside
+  what is flex wrapping, and `--dim-contest-pull` is the one place that knows a wide column.
+- **Core's dark mode underlines every link of `#region-main` by an id**: a link told by its place needs `#page` before it.
 
 ## The landing page defaults for new courses
 

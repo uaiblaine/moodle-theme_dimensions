@@ -214,6 +214,28 @@ class behat_theme_dimensions extends behat_base {
     }
 
     /**
+     * Publishes a notice on the landing page of a selection, through mod_noticeboard's own generator.
+     *
+     * The scenario starts by asking that the plugin is installed: the step is the theme's, so that it exists without it.
+     *
+     * @Given /^the landing page of the selection "(?P<shortname>(?:[^"]|\\")*)" shows the notice "(?P<title>(?:[^"]|\\")*)"$/
+     * @param string $shortname The course's short name.
+     * @param string $title The title of the notice.
+     * @return void
+     */
+    public function the_landing_page_of_the_selection_shows_the_notice(string $shortname, string $title): void {
+        global $DB;
+
+        $courseid = $DB->get_field('course', 'id', ['shortname' => $shortname], MUST_EXIST);
+        $boardid = $DB->get_field('noticeboard', 'id', ['course' => $courseid], MUST_EXIST);
+        \testing_util::get_data_generator()->get_plugin_generator('mod_noticeboard')->create_notice([
+            'noticeboardid' => $boardid,
+            'title' => $title,
+            'state' => 'committed',
+        ]);
+    }
+
+    /**
      * Add a step to a trail: a Subcourse activity of the trail course referring to a course, named after it.
      *
      * mod_subcourse's generator takes the referenced course by id, which a feature's table cannot name.

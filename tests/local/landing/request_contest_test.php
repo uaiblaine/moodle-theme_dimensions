@@ -389,7 +389,9 @@ final class request_contest_test extends \advanced_testcase {
             'pagetext' => "<h3>Heading {$evil}</h3><p onclick=\"alert(4)\">Text {$link}</p><script>alert(5)</script>",
             'pagetextformat' => FORMAT_HTML,
         ]);
-        $this->publish(['title' => "Title {$evil}", 'summary' => "Summary {$evil}", 'kind' => 'summons', 'number' => '<b onclick=x()>"&']);
+        $this->publish([
+            'title' => "Title {$evil}", 'summary' => "Summary {$evil}", 'kind' => 'summons', 'number' => '<b onclick=x()>"&',
+        ]);
         $this->publish([
             'title' => 'Gone', 'state' => 'withdrawn', 'withdrawreason' => "Because {$evil}", 'timewithdrawn' => time() - 60,
         ]);
@@ -471,6 +473,30 @@ final class request_contest_test extends \advanced_testcase {
         }
         $this->assertStringContainsString('Stage 29', $this->open($user));
         $this->assertLessThanOrEqual($before, $cost());
+    }
+
+    /**
+     * The only deadline is said once on the card, and each its own when there are several.
+     */
+    public function test_the_deadline_is_said_once(): void {
+        $this->setTimezone(self::ZONE, 'Asia/Tokyo');
+        $user = self::getDataGenerator()->create_user();
+        $card = fn(?\stdClass $who): string => explode('dimensions-contest__intro', $this->open($who))[0];
+        $this->add_method('self', ['customint3' => 40, 'customint6' => 1, 'enrolenddate' => self::at('2040-12-12 23:59')]);
+        foreach ([$user, null] as $who) {
+            $said = $card($who);
+            $this->assertStringContainsString('Until 12 December 2040, at 23:59.', $said);
+            $this->assertStringContainsString('40 seats', $said);
+            $this->assertStringNotContainsString('Enrolment until', $said);
+        }
+        $this->add_method('self', ['customint6' => 1, 'enrolenddate' => self::at('2040-12-20 23:59')]);
+        foreach ([$user, null] as $who) {
+            $said = $card($who);
+            $this->assertStringNotContainsString('Until 12 December 2040', $said);
+            // In the site's zone, where it is still the 12th and the 20th.
+            $this->assertStringContainsString('Enrolment until 12/12/40', $said);
+            $this->assertStringContainsString('Enrolment until 20/12/40', $said);
+        }
     }
 
     /**

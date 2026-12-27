@@ -81,6 +81,8 @@ use theme_dimensions\output\opengraph;
  *    in as the guest and sends them there; an anonymous visitor of the address gets the
  *    interstitial. Where the course does not offer it, the answer is the plain landing page. It
  *    comes after every guard above, so an anonymous visitor reaches it only for a public course.
+ * 7. A selection's board ({@see board}) is read after all of the above and before any enrolment method's code. One that is
+ *    suspended or cancelled leaves no method to call, because a method's hook may enrol whoever opens the page.
  *
  * The guards mirror enrol/index.php rather than calling require_login($course),
  * which is exactly the call that sends a non-enrolled user to the standard

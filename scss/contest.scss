@@ -17,10 +17,15 @@
 // bar it draws. Every colour comes from the brand's ground of that sheet or from the theme's tokens, and the kinds of notices
 // and the states of registering are told by a word first.
 
+// The progress green of post.scss, for a compile of this sheet alone (contest_scss_test).
+$dim-ds-green-400: #69e000 !default;
+$dim-contest-lime: $dim-ds-green-400;
+
 .theme_dimensions-landing {
     // What is below the banner lines up with the banner's text on a wide screen, and with its edges on a phone.
     .dimensions-contest {
         --dim-contest-inset: 0;
+        --dim-contest-rise: 2.25rem;
 
         .btn {
             display: inline-flex;
@@ -41,6 +46,11 @@
     // The banner. The focus ring turns white on it: the ring's blue is lost on the ground.
     .dimensions-contest__hero {
         --dim-ds-focus-ring: var(--dim-ds-text-inverse);
+
+        // The progress green lightened until it reads on the ground's middle stop, which small text never reaches past.
+        .dimensions-landing__kicker {
+            color: #{mix($dim-contest-lime, $white, 35%)};
+        }
     }
 
     // A selection that is suspended or cancelled: the brand's ground gives way to a neutral one.
@@ -160,10 +170,12 @@
         }
     }
 
-    // Beside the top alone, never following the reader down the page.
-    .dimensions-contest__card {
+    // Beside the top alone, never following the reader down the page. It rises over the banner's lower edge, past the gap
+    // between the two.
+    .dimensions-contest__top .dimensions-contest__card {
         position: relative;
         top: auto;
+        margin-top: calc(-1 * (var(--dim-contest-rise) + 1.25rem));
         // The cut corner clips a shadow into a grey edge below the round ones.
         box-shadow: none;
     }
@@ -408,7 +420,8 @@
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;
-        gap: 2rem 4rem;
+        // The notices end where what stands out ends, above.
+        gap: 2rem calc(var(--dim-contest-inset) + 1.25rem);
         margin-top: 1.25rem;
         padding-inline: var(--dim-contest-inset);
     }
@@ -653,12 +666,8 @@
             }
         }
 
-        .dimensions-contest__top .dimensions-contest__card {
-            margin-top: -3.5rem;
-        }
-
-        .dimensions-contest--leads .dimensions-contest__top .dimensions-contest__card {
-            margin-top: 0;
+        .dimensions-contest--leads {
+            --dim-contest-rise: -1.25rem;
         }
 
         .dimensions-landing__bar--staged {
@@ -687,10 +696,18 @@
     }
 
     @include media-breakpoint-up(lg) {
+        .dimensions-contest {
+            --dim-contest-rise: 4.75rem;
+        }
+
+        // With nothing under the name, the card rises no higher than the banner's own padding, or it would cover the name.
+        .dimensions-contest--bare {
+            --dim-contest-rise: 3.25rem;
+        }
+
         .dimensions-contest__top {
             flex-direction: row;
             align-items: flex-start;
-            gap: 1.5rem;
         }
 
         .dimensions-contest__intro {
@@ -700,15 +717,6 @@
         .dimensions-contest__aside {
             flex: 0 0 300px;
             order: 1;
-        }
-
-        .dimensions-contest__top .dimensions-contest__card {
-            margin-top: -6rem;
-        }
-
-        // With nothing under the name, the card rises no higher than the banner's own padding, or it would cover the name.
-        .dimensions-contest--bare .dimensions-contest__card {
-            margin-top: -4.5rem;
         }
     }
 }

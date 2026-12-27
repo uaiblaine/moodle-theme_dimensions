@@ -146,7 +146,7 @@ final class contest_page implements course_page {
      */
     private function sections(): array {
         if ($this->board === null) {
-            return ['highlight' => null, 'publications' => null, 'schedule' => null, 'text' => null, 'hasindex' => false, 'haslists' => false];
+            return array_fill_keys(['highlight', 'publications', 'schedule', 'haslists', 'text', 'hasindex', 'index'], null);
         }
         $publications = new publications($this->board);
         $listed = $publications->export();

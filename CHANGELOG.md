@@ -5,6 +5,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The page of a selection** (2026100738; tier 3: the enrolment area of the landing page; no table, service or permission
+  change). Part 2 of stage T1: a course whose page model is *Selection* has a page of its own, over what the
+  mod_noticeboard activity publishes, for a visitor, an account and somebody enrolled.
+  - The banner says how the selection stands: suspended or cancelled, on a neutral ground; the result published today,
+    unless registration is open; the stage that is open, with its deadline and the days left; the next one; or that all is
+    over. The card says what this person can do: register until a date, wait, or read why not.
+  - Below them come the notice that stands out, an index, the notices with the opening one first, the schedule, and the
+    page's text. What was withdrawn stays with its dates and reason, and a stage whose dates changed says the last ones it had.
+  - While a selection is suspended or cancelled nothing on its page registers anybody: no enrolment method is called, not
+    even one that enrols whoever opens the page.
+  - Times are the site's, for everybody, with the time zone written.
+  - Where no board feeds the page, or the reader may not see it, the page is the course's banner, card and summary, and
+    whoever manages the course's activities reads why.
+  - The HTML of the course, event and trail pages is the same as before.
 - **Workshop activity: the look of the live allocation panel** (2026100734; tier 1: a stylesheet and five icons). Where a
   site has the plugin *Live allocation* (`workshopallocation_live`) and *Theme's layout for the Workshop activity* is on:
   - The panel a participant reads after submitting carries one icon per state and a quieter description. On a computer its
