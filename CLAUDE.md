@@ -253,9 +253,10 @@ classes/local/flavourchoice.php  The look a person chose among the offered Boost
 classes/local/lookcohorts.php  One cohort per offered look, holding the people who chose it, for Boost Union's smart menu
                                rules; its reconcile and emptying tasks in classes/task/, its deletion observer in db/events.php.
 classes/local/addressscheme.php  The one rule on an address's scheme, for an allowlist; pure, stricter than parse_url().
-classes/local/darklogo.php     The logo variants for dark surfaces, over Boost Union's two dark mode logo files: the address
-                               (the extra SCSS callback's), the logo in force (Boost Union's flavour lookup, renderer
-                               only), the body classes. Section "Boost Union's dark mode settings".
+classes/local/darklogo.php     The compact logo's variant for dark surfaces, over Boost Union's dark mode compact logo (the
+                               site's, or a flavour's own): the addresses (the extra SCSS callback's), the logo the page
+                               shows (Boost Union's flavour lookup, renderer only), the body classes. Section "Boost
+                               Union's dark mode settings".
 classes/local/darklogoupgrade.php  The upgrade's move of the theme's two retired dark logos to Boost Union's settings.
 classes/local/profileaccess.php   Who may reach another user's profile. Only ever PREVENTs.
 classes/recommendation/*.php   The theme's items in Boost Union's recommendations overview.
@@ -643,15 +644,25 @@ button brand, the four Bootstrap colours, the seven activity icon colours). The 
   paints the same file behind the light image on a dark surface, which is also the `.navbar-dark` bar in the light mode.
   The compact consumers of `scss/post.scss` are `.logo:not(.logodarkmode)`, so Boost Union's dark image is never
   painted over (gates `darklogo_bu_image_navbar`, `darklogo_bu_image_drawer`). What is left to the variant is the dark
-  navbar and drawer band of the light mode. The full logo needs no rule: its consumer keys on `#logoimage`, which Boost
-  Union hides in dark mode.
-- **`darklogo::url()` composes the address Boost Union's renderer composes** (same route, same default sizes, `1/` for a
-  vector image) and never asks the renderer, which answers nothing while core's colour modes are off and reads the page.
-  Its route serves these areas without a login. Re-read `get_logo_url()`, `get_compact_logo_url()` and
-  `util\pluginfile::serve_pluginfile()`'s first branch on every Boost Union update.
-- **A flavour's own logo still disarms the theme's variant** (`darklogo::site_logo_in_force()`), whether or not the
-  flavour has a dark mode logo: Boost Union's "same level" rule (a dark value applies only beside a light value on the
-  same level, flavour over site) is its renderer's, and the theme asks nothing about it.
+  navbar and drawer band of the light mode. The full logo has no variant: the login page's ground is dark in the dark
+  colour mode alone, where Boost Union hides `#logoimage` for its dark image, so a rule on it painted nothing and went
+  in 2026100736. `darklogo::FULL` stays as the name the upgrade moved the theme's retired upload to.
+- **`darklogo::url()` and `darklogo::flavour_url()` compose the addresses Boost Union's renderer composes** (same
+  routes, same default size, `1/` for a vector image) and never ask the renderer, which answers nothing while core's
+  colour modes are off and reads the page. Its route serves the site's areas without a login and a flavour's as it
+  serves the flavour's light logo. Re-read `get_compact_logo_url()` and `util\pluginfile::serve_pluginfile()`'s two
+  logo branches on every Boost Union update.
+- **The dark file painted is the one of the level whose logo the page shows** (`darklogo::body_classes()`, in Boost
+  Union's order: a flavour's own compact logo, the multi-tenancy extension's, the site's). Boost Union's "same level"
+  rule holds here too: a flavour's dark file counts only beside the flavour's own compact logo. The site's dark file
+  is never painted over a flavour's or a tenant's logo.
+- **A flavour's address lives in that flavour's sheet under its own name, and a second body class points at it.** The
+  extra SCSS callback learns the flavour being compiled from `$themeboostunionappliedflavour` and writes
+  `--dimensions-logo-compact-flavour-dark-src`; `body.dimensions-darklogo-flavour` re-points the name every surface
+  reads to it, with "none" as its fallback. Never write a flavour's address under the site's name
+  (`--dimensions-logo-compact-dark-src`): a page of that flavour served the site's sheet, or the reverse, would paint
+  one organisation's logo over another's (gates `darklogo_flavour_property_own`, `darklogo_flavour_class_written`,
+  `darklogo_flavour_source_rule`).
 - **The theme's copy of the mobile drawer carries Boost Union's dark image** (merged from upstream with its snapshot):
   `{{# output.get_compact_logo_url_darkmode }}` is a renderer method the theme inherits and does not override.
 - **Colours, by palette.** Boost Union emits `$bu-*-darkmode` variables and maps from its pre SCSS, only for the colours that

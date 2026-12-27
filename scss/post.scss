@@ -1216,40 +1216,49 @@ $dimensions-menu-logout-hover: dimensions-menu-readable($dim-ds-red-500, $dimens
 }
 
 /* ---- The brand on dark surfaces ----------------------------------------- */
-/* Boost Union's logo and compact logo get a variant for dark surfaces (classes/local/darklogo.php).
+/* Boost Union's compact logo gets a variant for dark surfaces (classes/local/darklogo.php).
    The SURFACE decides: the html element's colour mode, then a navbar with light type (.navbar-dark,
    the theme's navy bar and Boost Union's dark choices) in the light mode, and the nearest
    data-bs-theme="light" any element pins inside a dark page. Boost Union paints every navbar dark in
-   the dark mode, so no navbar needs the light variant there. The extra SCSS callback overrides the two
-   sources of a variant on the root, and only while the variant can be painted; these defaults stand
-   otherwise. */
+   the dark mode, so no navbar needs the light variant there. The extra SCSS callback overrides the
+   sources on the root, and only while the variant can be painted; these defaults stand otherwise.
+   The full logo has no rule: it is drawn on the login page's own ground, which is dark in the dark
+   colour mode alone, where Boost Union shows its dark image in place of the light one. */
 :root {
-    --dimensions-logo-dark-src: none;
-    --dimensions-logo-dark-shift: 0%;
     --dimensions-logo-compact-dark-src: none;
     --dimensions-logo-compact-dark-shift: 0%;
+    --dimensions-logo-compact-flavour-dark-src: none;
+    --dimensions-logo-compact-flavour-dark-shift: 0%;
 }
 
 :root,
 [data-bs-theme="light"] {
-    --dimensions-logo-dark: none;
-    --dimensions-logo-shift: 0%;
     --dimensions-logo-compact-dark: none;
     --dimensions-logo-compact-shift: 0%;
 }
 
+/* On the pages of a flavour with a compact logo and its dark partner, the sources are the flavour's,
+   which only that flavour's own sheet declares: under any other sheet they stay "none" and the light
+   image stays where it is. Declared on the body, above every surface that reads them but one: the
+   colour mode is set on the html element, which resolved the site's sources before the body changed
+   them, so the body of such a page is a dark surface of its own in the dark mode (below). */
+body.dimensions-darklogo-flavour {
+    --dimensions-logo-compact-dark-src: var(--dimensions-logo-compact-flavour-dark-src, none);
+    --dimensions-logo-compact-dark-shift: var(--dimensions-logo-compact-flavour-dark-shift, 0%);
+}
+
 [data-bs-theme="dark"],
 .navbar.navbar-dark,
+[data-bs-theme="dark"] body.dimensions-darklogo-flavour,
 .drawer-primary .drawerheader:has(.dimensions-drawer-band.navbar-dark) {
-    --dimensions-logo-dark: var(--dimensions-logo-dark-src, none);
-    --dimensions-logo-shift: var(--dimensions-logo-dark-shift, 0%);
     --dimensions-logo-compact-dark: var(--dimensions-logo-compact-dark-src, none);
     --dimensions-logo-compact-shift: var(--dimensions-logo-compact-dark-shift, 0%);
 }
 
-/* The consumers, armed by a body class the renderer writes only while the logo in force is the site's
-   own and its dark file exists, so a flavour's logo is never painted over. The light <img> keeps its
-   box and its alt: its replaced content is moved out of that box, where it is clipped, and the dark
+/* The consumers, armed by a body class the renderer writes only while the logo the page shows has a
+   dark file on its own level (the site's, or a flavour's own), so a logo is never painted over with
+   another level's. The light <img> keeps its box and its alt: its replaced content is moved out of
+   that box, where it is clipped, and the dark
    file is the image's own background, contained in the same box. Opacity cannot do it - it hides the
    element's background with its image - and a background on the brand link is larger than the image,
    which Boost Union sizes at 100% of the bar's height under core's max-height. The two logos sit
@@ -1264,14 +1273,6 @@ body.dimensions-darklogo-compact {
         background: var(--dimensions-logo-compact-dark, none) center / contain no-repeat;
         object-position: calc(50% + var(--dimensions-logo-compact-shift, 0%)) 50%;
     }
-}
-
-/* Boost Union's login page draws the full logo, on the page's own surface. Its dark mode logo there is another
-   element, #logoimagedarkmode, shown in place of this one in the dark colour mode. */
-body.dimensions-darklogo-full #logoimage {
-    overflow: hidden;
-    background: var(--dimensions-logo-dark, none) center / contain no-repeat;
-    object-position: calc(50% + var(--dimensions-logo-shift, 0%)) 50%;
 }
 
 /* ---- The navbar's dividers and its phone width ------------------------------ */

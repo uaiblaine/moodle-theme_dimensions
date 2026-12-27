@@ -1656,6 +1656,8 @@ $string['navbarstyle_desc'] = 'A cor da barra de navegação.
 * **Barra escura na cor da marca**: a "Cor primária da marca" do Boost Union, a de um flavour ou o azul padrão do Boost.
 * **Deixar com o Boost Union**: as configurações de barra do Boost Union e os flavours decidem. Para uma organização cujo flavour define a própria cor da barra.
 
+Numa barra escura o logo compacto é desenhado na sua versão de modo escuro, também no modo claro. Esse arquivo é definido na página "Look" do Boost Union, na aba "Dark mode" de "Compact logo"; um flavour com logo compacto próprio usa a versão de modo escuro definida no flavour ou, sem ela, mantém o seu logo como está.
+
 <div class="alert alert-info mb-0" markdown="span">A banda ou a sombra sob a barra ("Borda da barra de navegação") aparece com as duas opções. Um flavour muda a cor da banda no seu "SCSS bruto" com <code>--dimensions-navbar-band</code>.</div>';
 $string['navbarstyle_inherit'] = 'Deixar com o Boost Union';
 $string['navbarstyle_navy'] = 'Barra escura na cor da marca';

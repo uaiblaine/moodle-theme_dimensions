@@ -396,7 +396,7 @@ final class post_scss_test extends \basic_testcase {
             $scss
         );
         $this->assertMatchesRegularExpression(
-            '/\.drawer-primary \.drawerheader:has\(\.dimensions-drawer-band\.navbar-dark\) \{\s*--dimensions-logo-dark:/',
+            '/\.drawer-primary \.drawerheader:has\(\.dimensions-drawer-band\.navbar-dark\) \{\s*--dimensions-logo-compact-dark:/',
             $scss
         );
     }
@@ -445,6 +445,45 @@ final class post_scss_test extends \basic_testcase {
             count($selectors),
             preg_match_all('/\.logo(?![\w-])/', $block),
             'No other rule of the scope names the logo: it would paint Boost Union\'s dark mode image too.'
+        );
+    }
+
+    /**
+     * On a flavour's pages the surfaces read the flavour's dark logo, which only that flavour's own sheet declares.
+     *
+     * The body rule hands the flavour's two properties to the names every surface reads. Their fallbacks are what a
+     * page served another sheet gets, the site's included: no image and no shift, so the flavour's light logo stays and
+     * the site's dark file is never painted over it. The colour mode's surface is the html element, above the body,
+     * which resolved the site's sources already: the body of such a page is listed as a dark surface of its own.
+     *
+     * @return void
+     */
+    public function test_a_flavours_pages_read_the_flavours_dark_logo(): void {
+        $scss = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/post.scss');
+        $this->assertSame(
+            1,
+            preg_match('/\nbody\.dimensions-darklogo-flavour \{([^{}]*)\}/', $scss, $rule),
+            'Missing rule: body.dimensions-darklogo-flavour'
+        );
+        $this->assertStringContainsString(
+            '--dimensions-logo-compact-dark-src: var(--dimensions-logo-compact-flavour-dark-src, none);',
+            $rule[1]
+        );
+        $this->assertStringContainsString(
+            '--dimensions-logo-compact-dark-shift: var(--dimensions-logo-compact-flavour-dark-shift, 0%);',
+            $rule[1]
+        );
+        $this->assertMatchesRegularExpression(
+            '/\n\[data-bs-theme="dark"\],\s*\.navbar\.navbar-dark,[^{]*\{[^{}]*'
+                . '--dimensions-logo-compact-dark: var\(--dimensions-logo-compact-dark-src, none\);/',
+            $scss,
+            'Control: the surfaces read the name the body rule re-points.'
+        );
+        $this->assertMatchesRegularExpression(
+            '/\n\[data-bs-theme="dark"\],[^{]*\n\[data-bs-theme="dark"\] body\.dimensions-darklogo-flavour,[^{]*\{'
+                . '\s*--dimensions-logo-compact-dark:/',
+            $scss,
+            'In the dark colour mode the body of a flavour\'s page resolves the sources again.'
         );
     }
 
@@ -578,7 +617,7 @@ final class post_scss_test extends \basic_testcase {
         $this->assertStringNotContainsString('.navbar[data-bs-theme', $scss);
         $this->assertMatchesRegularExpression('/\n\.navbar\.navbar-dark \{\s*--dimensions-pill-border:/', $scss);
         $this->assertMatchesRegularExpression(
-            '/\n\[data-bs-theme="dark"\],\s*\.navbar\.navbar-dark,[^{]*\{\s*--dimensions-logo-dark:/',
+            '/\n\[data-bs-theme="dark"\],\s*\.navbar\.navbar-dark,[^{]*\{\s*--dimensions-logo-compact-dark:/',
             $scss
         );
     }

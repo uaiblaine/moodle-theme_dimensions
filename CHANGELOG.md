@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A flavour's dark compact logo on a dark navbar** (2026100736; tier 2; no table change). A Boost Union flavour with
+  a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
+  the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
+  never drawn over a flavour's.
+  - *Navbar style* now says where the dark compact logo is set: Boost Union's *Look* page, or the flavour.
+  - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
+    swaps that logo in dark mode. Nothing changes on the login page.
+
 - **Dark mode with Boost Union: one place for the dark logos, its dark colours respected, Light and Dark tabs**
   (2026100731; tier 3; no table change). The theme's *Logo for dark
   surfaces* and *Compact logo for dark surfaces* leave the *Identity* tab. Boost Union's "Logo (Dark mode)" and "Compact

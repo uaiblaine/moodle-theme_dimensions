@@ -970,21 +970,22 @@ final class core_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * The dark logo classes reach the body of an ordinary page and of the login layout while the site's logos are in force.
+     * The dark logo class reaches the body of an ordinary page and of the login layout while the site's logo is in force.
      *
-     * The login half goes through Boost Union's layout/login.php, which asks body_attributes() itself; nothing else
-     * would show that the class reaches the page Boost Union's login logo is on.
+     * The login half goes through Boost Union's layout/login.php, which asks body_attributes() itself. Only the compact
+     * logo has a class: the full one has no variant.
      *
      * @return void
      */
-    public function test_the_dark_logo_classes_reach_the_body_with_a_dark_file(): void {
+    public function test_the_dark_logo_class_reaches_the_body_with_a_dark_file(): void {
         global $PAGE;
         $this->resetAfterTest();
         $this->logos();
 
         $attributes = $this->renderer('/my/', 'standard')->body_attributes();
         $this->assertStringContainsString('dimensions-darklogo-compact', $attributes);
-        $this->assertStringContainsString('dimensions-darklogo-full', $attributes);
+        $this->assertStringNotContainsString('dimensions-darklogo-full', $attributes);
+        $this->assertStringNotContainsString('dimensions-darklogo-flavour', $attributes, 'No flavour applies.');
 
         $GLOBALS['PAGE'] = new \moodle_page();
         $renderer = $this->renderer();
@@ -1013,13 +1014,13 @@ final class core_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * A flavour with a compact logo of its own disarms the compact class and leaves the full one.
+     * A flavour with a compact logo of its own disarms the site's dark file, and arms its own where it has one.
      *
      * The flavour is handed to the renderer through its seam: Boost Union memoises its own lookup for the process.
      *
      * @return void
      */
-    public function test_a_flavours_own_logo_disarms_its_dark_class(): void {
+    public function test_a_flavours_own_logo_decides_its_dark_classes(): void {
         global $DB, $PAGE;
         $this->resetAfterTest();
         $this->logos();
@@ -1044,8 +1045,11 @@ final class core_renderer_test extends \advanced_testcase {
         $this->assertStringContainsString('dimensions-darklogo-compact', $renderer->body_attributes(), 'Control: no flavour.');
 
         $renderer->flavour = $flavour;
+        $this->assertStringNotContainsString('dimensions-darklogo', $renderer->body_attributes(), 'Its logo has no dark file.');
+
+        $flavour->look_logocompactdarkmode = 'orgdark.png';
         $attributes = $renderer->body_attributes();
-        $this->assertStringNotContainsString('dimensions-darklogo-compact', $attributes);
-        $this->assertStringContainsString('dimensions-darklogo-full', $attributes, 'The flavour keeps the site\'s full logo.');
+        $this->assertStringContainsString('dimensions-darklogo-compact', $attributes);
+        $this->assertStringContainsString('dimensions-darklogo-flavour', $attributes, 'The rules read the flavour\'s address.');
     }
 }
