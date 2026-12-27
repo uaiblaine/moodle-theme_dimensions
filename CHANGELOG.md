@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
+  - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
+    one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.
+  - The dates at the top of any activity wrap where they do not fit. A long one made the whole page scroll sideways on a
+    phone, and two side by side did on a tablet. The Workshop no longer needs its own layout switched on for this.
 - **Workshop activity: the look of the live allocation panel** (2026100734; tier 1: a stylesheet and five icons). Where a
   site has the plugin *Live allocation* (`workshopallocation_live`) and *Theme's layout for the Workshop activity* is on:
   - The panel a participant reads after submitting carries one icon per state and a quieter description. On a computer its

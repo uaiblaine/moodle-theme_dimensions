@@ -45,8 +45,6 @@ Seen in Chrome and in WebKit at 1440 and 390 pixels, light and dark, in the eigh
 
 ## Known and left alone
 
-- A date of any activity can be wider than a phone's screen, since core keeps it on one line
-  (`.activity-dates .date-item`). Stage 1 mends it on the Workshop's pages alone.
 - The phase board keeps core's fixed light colours in dark mode, where some of its texts fall under the contrast minimum.
   Its replacement is a later stage.
 - While a teacher writes at the very end of the page, the work's column is pushed up and its title slides under the

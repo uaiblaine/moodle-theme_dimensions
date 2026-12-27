@@ -348,6 +348,33 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
     }
 
     /**
+     * The options of an unanswered question stay empty: of the controls in an indeterminate state, only a checkbox is filled.
+     *
+     * A radio button matches :indeterminate while no button of its group is checked.
+     *
+     * @param string $palette The dark palette.
+     */
+    #[TestWith(['adaptive'])]
+    #[TestWith(['core'])]
+    public function test_an_unanswered_radio_button_is_not_filled(string $palette): void {
+        $css = $this->compile('#0f6cbf', '', $palette);
+        $this->assertSame(1, preg_match('/accent-color: ([^;]+);/', $css, $accent));
+        preg_match_all('/([^{}]+)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+        $painted = '';
+        foreach ($rules as [, $selectors, $body]) {
+            foreach (explode(',', $selectors) as $selector) {
+                if (str_contains($selector, ':indeterminate')) {
+                    $this->assertStringContainsString('[type="checkbox"]', $selector);
+                    $painted .= $body;
+                }
+            }
+        }
+        foreach (['background-color', 'border-color'] as $property) {
+            $this->assertStringContainsString("{$property}: {$accent[1]};", $painted, 'A checkbox keeps the fill of a ticked one.');
+        }
+    }
+
+    /**
      * The colour of a filled control, of the card's progress and of the design system's switch that is on.
      *
      * @param string $before Sass written before the palette's files.
