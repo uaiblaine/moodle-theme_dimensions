@@ -21,6 +21,8 @@
 #   enrol_conditional     the resolver's conditional tests and the superset test's conditional shapes (the
 #                         enrolconditional block of mutations/gates.conf); its engine, local_enrolconditions,
 #                         arrives through the method's own $plugin->dependencies
+#   mod_noticeboard       the selection model of the page, which exists only beside the activity (private: GitHub
+#                         cannot install it)
 extra-plugins:
   - repo: moodle-enrol_apply
     path: enrol/apply
@@ -81,3 +83,8 @@ extra-plugins:
   - repo: moodle-paygw_stripe
     path: payment/gateway/stripe
     branches: [MOODLE_503_STABLE]
+  # The ref is the merge of the activity's pull request 9: what the page of a selection reads and the hook for its address.
+  - repo: moodle-mod_noticeboard
+    path: mod/noticeboard
+    branches: [MOODLE_503_STABLE]
+    ref: 4adb8729a11513bcf3c4c871b4a38895711e1d34

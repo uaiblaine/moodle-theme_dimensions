@@ -31,6 +31,7 @@ use theme_dimensions\local\category\classifier;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\category\dialogue;
 use theme_dimensions\local\category\price;
+use theme_dimensions\local\contest;
 use theme_dimensions\local\landing\badgeurls;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landing\publicfiles;
@@ -319,14 +320,15 @@ class category_card implements \core\output\renderable, \core\output\templatable
         $cta = ($held && !$mayenter) ? null : $this->cta($state, $url, $mayenter, $hasroute);
         $shown = $this->price($held, $mayenter, $state);
         $favourite = !$this->anonymous && !empty($this->row->favourite);
-        $kindkey = match ($this->values->model) {
+        $kind = contest::named_as((int) $this->values->model);
+        $kindkey = match ($kind) {
             landingfields::MODEL_COURSE => 'landingfield_model_course',
             landingfields::MODEL_EVENT => 'landingfield_model_event',
             landingfields::MODEL_TRAIL => 'landingfield_model_trail',
             default => null,
         };
         // The kind's glyph, keyed on the model as the label is (the fleet Design System's D57).
-        $kindicon = match ($this->values->model) {
+        $kindicon = match ($kind) {
             landingfields::MODEL_COURSE => 'fa-graduation-cap',
             landingfields::MODEL_EVENT => 'fa-calendar-day',
             landingfields::MODEL_TRAIL => 'fa-route',
