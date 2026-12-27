@@ -279,7 +279,7 @@ class get_calendar_range extends external_api {
                 'categoryid' => new external_value(PARAM_INT, 'Its category, 0 when the viewer may not be told.'),
                 'url' => new external_value(PARAM_URL, 'The course\'s page.'),
                 'image' => new external_value(PARAM_RAW, 'The course image address, empty for none.'),
-                'model' => new external_value(PARAM_INT, 'The landing page model, 0 for none.'),
+                'model' => new external_value(PARAM_INT, 'The landing page model, 0 for none; a selection says the course\'s.'),
                 'modality' => new external_value(PARAM_INT, 'The modality, 0 for none.'),
                 'city' => new external_value(PARAM_RAW, 'The city, plain.'),
                 'venue' => new external_value(PARAM_RAW, 'The venue, plain.'),

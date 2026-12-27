@@ -30,6 +30,7 @@ use theme_dimensions\local\calendar\source\event_courses;
 use theme_dimensions\local\category\branding;
 use theme_dimensions\local\category\cards;
 use theme_dimensions\local\category\classifier;
+use theme_dimensions\local\contest;
 use theme_dimensions\local\landing\links;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\plaintext;
@@ -330,7 +331,7 @@ final class range {
                 'categoryid' => isset($categories[$categoryid]) ? $categoryid : 0,
                 'url' => self::view_url($row, $plain),
                 'image' => isset($images[$courseid]) ? $images[$courseid]->out(false) : '',
-                'model' => (int) $facts->model,
+                'model' => contest::named_as((int) $facts->model),
                 'modality' => (int) $facts->modality,
                 'city' => (string) ($facts->city ?? ''),
                 'venue' => (string) ($facts->venue ?? ''),

@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100735; tier 2: two AMD modules, a stylesheet and a
+- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100737; tier 2: two AMD modules, a stylesheet and a
   template; no table, service or permission change). With *Theme's layout for the Workshop activity* on, where a
   colleague's work or an example is assessed:
   - On a screen narrower than 992 pixels the page shows the work, and a bar at its foot says how many criteria are
@@ -15,7 +15,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     Moodle does not print there.
   - At every width a screen reader hears each criterion by its number and its text, a grid rubric's options as a group,
     and the assessment as a region under headings that skip no level.
-- **Workshop activity: a page that tells the learner what to do now** (2026100735; tier 3: reads grades and asks
+- **Workshop activity: a page that tells the learner what to do now** (2026100737; tier 3: reads grades and asks
   capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who sends or
   assesses works, and manages none, sees a new page of the activity:
   - The five phases in one line with their dates, in place of the board of tables. On a phone they fold into the current
@@ -47,6 +47,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - A grid rubric is drawn as one card per criterion on that page, and the levels of a list rubric are evenly spaced.
   - On a phone, the activity page no longer scrolls sideways, and the phase board takes less than half the height: a
     phase with nothing to do shows its name alone.
+- **A fourth page model, Selection, and the pieces a selection's page will share** (2026100732; tier 3: an upgrade step;
+  no table change). Part 1 of stage T1: there is no new page to look at yet.
+  - The *Enrolment page model* field gains the line *Selection*, for a public contest, a prize or an internal selection
+    run with the mod_noticeboard activity. A new site has it; the upgrade adds it to a field with exactly three lines. A
+    site with a fourth line of its own keeps it, and the README says how to have selections there. The line is offered
+    only where the activity is installed and enabled.
+  - Until its own page exists, a selection is drawn as a course's page and named as a course on the cards, in the
+    calendar, in the drawer and in block_compass.
+  - On a selection the course form hides the landing page fields its page will not use, refuses nothing over them, and
+    keeps what they hold. The theme reads them as empty. The two workload fields stay on the form, because Moodle cannot
+    hide a number there without breaking the save.
+  - The enrolment area of the page's card and the phone's bar are partials of their own (`landing_enrol`,
+    `landing_methods`, `landing_visitorways`, `landing_bar`). The HTML of the course, event and trail pages is the same
+    as before: a test compares it with copies made before the change.
 - **Dark mode with Boost Union: one place for the dark logos, its dark colours respected, Light and Dark tabs**
   (2026100731; tier 3; no table change). The theme's *Logo for dark
   surfaces* and *Compact logo for dark surfaces* leave the *Identity* tab. Boost Union's "Logo (Dark mode)" and "Compact
@@ -73,7 +87,6 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     are listed as not being settings of this site and nothing is written for them; the rest of the file applies.
   - `/pluginfile.php/.../theme_dimensions/logodark/...` and `logocompactdark` answer 404. A CDN rule written for them has
     nothing left to match.
-
 - **Audit R16: the learner's redirect, a name in a menu address, and caches that kept old answers** (2026100730; tier 3:
   access to a course, the settings transfer, the calendar's and the showcase's caches, a web service; no table change).
   Security and data:

@@ -26,7 +26,6 @@ namespace theme_dimensions\local;
 
 use core_customfield\data_controller;
 use core_customfield\field_controller;
-use theme_dimensions\local\trail\trail;
 
 /**
  * What a new course answers in the page model, the modality and the study format, and the one write of it.
@@ -83,7 +82,7 @@ final class landingdefaults {
      * While the field does not resolve (not provisioned yet, during the install that is about
      * to provision it, or deleted by an administrator) the lines the theme provisions it with
      * stand in, so settings.php always has a full list to offer. A line
-     * {@see \theme_dimensions\local\trail\trail::hides_option()} withholds is left out.
+     * {@see landingfields::hides_option()} withholds is left out.
      *
      * @param string $shortname One of the shortnames of {@see settings()}.
      * @return array Map of stored value => label, NONE first.
@@ -93,7 +92,7 @@ final class landingdefaults {
         $choices = [self::NONE => get_string('landingdefault_none', landingfields::COMPONENT)];
         $lines = self::options($shortname) ?? self::provisioned_options($shortname);
         foreach ($lines as $index => $line) {
-            if (!trail::hides_option($shortname, $index + 1)) {
+            if (!landingfields::hides_option($shortname, $index + 1)) {
                 $choices[$index + 1] = $line;
             }
         }
@@ -104,7 +103,7 @@ final class landingdefaults {
      * The default a new course gets for one field, clamped to the field as configured.
      *
      * @param string $shortname One of the shortnames of {@see settings()}.
-     * @return int A 1-based option index, or NONE: when unset, out of range, withheld by trail::hides_option(),
+     * @return int A 1-based option index, or NONE: when unset, out of range, withheld by landingfields::hides_option(),
      *   or the field does not resolve.
      */
     public static function value(string $shortname): int {
@@ -114,7 +113,7 @@ final class landingdefaults {
             return self::NONE;
         }
         $lines = self::options($shortname);
-        if ($lines === null || $value > count($lines) || trail::hides_option($shortname, $value)) {
+        if ($lines === null || $value > count($lines) || landingfields::hides_option($shortname, $value)) {
             return self::NONE;
         }
         return $value;
