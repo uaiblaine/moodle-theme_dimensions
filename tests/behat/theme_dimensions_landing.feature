@@ -351,11 +351,11 @@ Feature: Course enrolment landing page
     And the course "SE2" is "public" for discoverability
     When I am on the "SE2" "theme_dimensions > Enrolment landing page" page
     Then I should see "Exemplópolis 2/26"
-    And I should see "Log in" in the "[data-region='dimensions-contest-card']" "css_element"
+    And I should see "I am a candidate: log in" in the "[data-region='dimensions-contest-card']" "css_element"
     And I click on "Opening of the selection" "link" in the "#dimensions-contest-publications" "css_element"
     And I should see "The text of the notice."
 
-  Scenario: An account registers for a selection from the card of its page
+  Scenario: A visitor logs in from the card of a selection, comes back to its page and registers
     Given the "mod_noticeboard" plugin is installed
     And the following "courses" exist:
       | fullname          | shortname | customfield_dimensions_model |
@@ -367,8 +367,15 @@ Feature: Course enrolment landing page
     And I am on the "Exemplópolis 3/26" "enrolment methods" page logged in as "admin"
     And I click on "Enable" "link" in the "Self enrolment" "table_row"
     And I log out
-    When I am on the "SE3" "theme_dimensions > Enrolment landing page" page logged in as "student1"
+    And the course "SE3" is "public" for discoverability
+    # The visitor presses the card's button, logs in and is back on the page.
+    When I am on the "SE3" "theme_dimensions > Enrolment landing page" page
+    And I click on "Enrol" "link" in the "[data-region='dimensions-contest-card']" "css_element"
+    And I set the field "Username" to "student1"
+    And I set the field "Password" to "student1"
+    And I press "Log in"
     Then I should see "Open" in the "[data-region='dimensions-contest-card']" "css_element"
+    And I should not see "log in" in the "[data-region='dimensions-contest-card']" "css_element"
     And I click on "Enrol" "link" in the "[data-region='dimensions-contest-card']" "css_element"
     And I am on the "SE3" "theme_dimensions > Enrolment landing page" page
     And I should see "You are enrolled in this course" in the "[data-region='dimensions-contest-card']" "css_element"
