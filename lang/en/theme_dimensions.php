@@ -2018,3 +2018,13 @@ $string['unavailablemessage'] = 'This page is not available for your profile. If
 $string['unavailabletitle'] = 'Content not available';
 $string['vitrineheading'] = 'The category page';
 $string['vitrinetab'] = 'Category showcase';
+$string['workshopdesign'] = 'Theme\'s layout for the Workshop activity';
+$string['workshopdesign_desc'] = 'Draws the pages of the Workshop activity in the theme\'s own layout.
+
+* **Yes**: on a screen 992 pixels wide or more, the work stays on the left while the criteria are filled in on the right; a grid rubric is shown there as one card per criterion. On a phone, the activity page no longer scrolls sideways and the phase board takes less than half the height.
+* **No**: the activity keeps Moodle\'s own pages.
+
+<div class="alert alert-info mb-0" markdown="span">Only the drawing changes: grades, dates, permissions and forms are the same either way.</div>';
+$string['workshopheading'] = 'Workshop activity';
+$string['workshoptab'] = 'Workshop';
+$string['workshopwork'] = 'Work being assessed';

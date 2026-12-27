@@ -13,6 +13,24 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
     swaps that logo in dark mode. Nothing changes on the login page.
 
+- **Workshop activity: the look of the live allocation panel** (2026100734; tier 1: a stylesheet and five icons). Where a
+  site has the plugin *Live allocation* (`workshopallocation_live`) and *Theme's layout for the Workshop activity* is on:
+  - The panel a participant reads after submitting carries one icon per state and a quieter description. On a computer its
+    button stays beside a long text; on a phone it goes under it.
+  - The teacher's summary over the plugin's settings lists each situation under a mark of attention.
+  - On every page of the activity, the header of a work or of an assessment can be read in dark mode, as it already
+    could on the two pages that assess.
+- **Workshop activity: the work beside its assessment, and a page that fits the phone** (2026100733; tier 2: a renderer,
+  a stylesheet and a setting; no table, service or permission change). New setting *Theme's layout for the Workshop
+  activity* (`theme_dimensions/workshopdesign`), **off by default**; off, the activity keeps Moodle's own pages and
+  the stylesheet is not compiled.
+  - On a screen 992 pixels wide or more, the page that assesses a colleague's work or an example keeps the work in a
+    column on the left, which scrolls on its own, and the instructions and the criteria on the right, in the four
+    grading strategies. The keyboard reaches the work's column, and a screen reader names it "Work being assessed".
+    In focus mode this page uses the content's full width.
+  - A grid rubric is drawn as one card per criterion on that page, and the levels of a list rubric are evenly spaced.
+  - On a phone, the activity page no longer scrolls sideways, and the phase board takes less than half the height: a
+    phase with nothing to do shows its name alone.
 - **A fourth page model, Selection, and the pieces a selection's page will share** (2026100732; tier 3: an upgrade step;
   no table change). Part 1 of stage T1: there is no new page to look at yet.
   - The *Enrolment page model* field gains the line *Selection*, for a public contest, a prize or an internal selection

@@ -759,6 +759,9 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         // The navbar that follows the reading: the band's track, and auto-hide's offsets where it is on.
         $additionalclasses = array_merge($additionalclasses, readingbar::body_classes($this->page));
 
+        // The theme's layout of the Workshop activity, while the site uses it.
+        $additionalclasses = array_merge($additionalclasses, \theme_dimensions\local\workshop::body_classes($this->page));
+
         return parent::body_attributes($additionalclasses);
     }
 
