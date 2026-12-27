@@ -2016,3 +2016,13 @@ $string['unavailablemessage'] = 'Esta página não está disponível para o seu 
 $string['unavailabletitle'] = 'Conteúdo não disponível';
 $string['vitrineheading'] = 'A página de categoria';
 $string['vitrinetab'] = 'Vitrine da categoria';
+$string['workshopdesign'] = 'Arranjo do tema para o Laboratório de avaliação';
+$string['workshopdesign_desc'] = 'Desenha as páginas da atividade Laboratório de avaliação (Workshop) com o arranjo do tema.
+
+* **Sim**: em telas de 992 pixels ou mais, o trabalho fica à esquerda enquanto os critérios são preenchidos à direita; uma rubrica em grade aparece ali como um cartão por critério. No celular, a página da atividade deixa de rolar para o lado e o quadro de fases ocupa menos da metade da altura.
+* **Não**: a atividade continua com as páginas do próprio Moodle.
+
+<div class="alert alert-info mb-0" markdown="span">Só o desenho muda: notas, datas, permissões e formulários são os mesmos nos dois casos.</div>';
+$string['workshopheading'] = 'Atividade Laboratório de avaliação';
+$string['workshoptab'] = 'Laboratório de avaliação';
+$string['workshopwork'] = 'Trabalho em avaliação';

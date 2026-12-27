@@ -533,6 +533,21 @@ ordinary theme.
 
 </details>
 
+### The Workshop activity
+
+With *Theme's layout for the Workshop activity* on (*Workshop* tab, off by default), a learner or a teacher assesses a
+work with the work and its criteria on the same screen: on a screen 992 pixels wide or more the work stays on the left,
+in a column that scrolls on its own, while the criteria are filled in on the right. It works with the four grading
+strategies, for a colleague's work and for an example. A grid rubric is shown there as one card per criterion.
+
+On a phone, the activity page fits the screen and its phase board takes less than half the height.
+
+Where the site has the plugin *Live allocation* (`workshopallocation_live`), its panel, which tells a participant what to
+do after submitting, and its summary for the teacher take the same look. The theme does not need the plugin.
+
+Only the drawing changes. Grades, dates, permissions and forms are Moodle's own, and the switch can be turned on or off
+at any time.
+
 ### The navbar while reading
 
 On an activity page and the course page, once the reader scrolls past the title, the navbar gives way to a context bar:
@@ -878,6 +893,7 @@ php theme/dimensions/cli/build_flavour_css.php --all
 | General settings | The *Look* section's `theme_dimensions/selectableflavours` (the flavours a logged-in person may choose as their own look; saving the list gives each listed look a cohort, *Look: ...*, and empties the cohort of a look taken off it) and `theme_dimensions/lookmenufavicons` (off by default). The *Guest account* section's guest home page (`theme_dimensions/guesthomepage`, `theme_dimensions/guesthomepageurl`). |
 | Identity | The navbar style: dark in the brand colour, or *Leave it to Boost Union*; the navbar's lower edge (`theme_dimensions/navbaredge`: a 1px line, the 3px band, the default, a 5px band, a soft, medium or strong shadow, or none) and its colour (`theme_dimensions/navbaredgecolor`, empty by default: a step of the brand colour that stands out from the navbar), with one of its own for the dark mode (`theme_dimensions/navbaredgecolordarkmode`, empty by default); the visitor's actions, the side menu (`theme_dimensions/navbardrawer`), the context bar while reading and its colour (`theme_dimensions/navbarcontextcolor`, and `theme_dimensions/navbarcontextcolordarkmode` for the dark mode, both empty by default), auto-hide, the compact navbar on tablets, the dark palette (`theme_dimensions/darkpalette`: *Moodle default*, the default, or *Adaptive*) and the control colour in dark mode (`theme_dimensions/darkcontrolcolor`). Under *Who the person is shown as*: `theme_dimensions/identitynavbar`, `theme_dimensions/identitytitle`, `theme_dimensions/identitylines`, `theme_dimensions/identitypatterns` and `theme_dimensions/profilelayer` (on by default). |
 | Focus mode | The master switch, the default width, the excluded page types and the default for new courses. |
+| Workshop | `theme_dimensions/workshopdesign` (off by default): the pages of the Workshop activity in the theme's layout. |
 | Course landing page | The banner's format (`theme_dimensions/landingheroformat`: in the content column, the default, or full width); the page model, modality and study format a new course starts with; existing courses never change. `theme_dimensions/relatedcount`: how many related courses a landing page shows at most (4 by default). |
 | Category showcase | The showcase switch, the public pages and their live listing, the page size, the grouping by state, the tree depth, the filter groups, `theme_dimensions/categoryrelevantareas` (off by default: offer only the areas with something for the person), the cover video size limit and the site-wide hero image. |
 | Calendar | `theme_dimensions/calendarcoreview` (on by default: Moodle's calendar and its iCal feed lead to the theme's calendar), `theme_dimensions/calendarblocks` (on by default: the calendar blocks drawn with the theme's calendar), `theme_dimensions/calendarpublic` (off by default: the public calendar for visitors), `theme_dimensions/calendarguide` (on by default: the Live view, for accounts only), the public calendar's shared-cache lifetimes, and one colour per event type under *Event type colours* (`theme_dimensions/calendarcoloursite`, `calendarcolourcategory`, `calendarcolourcourse`, `calendarcolourgroup`, `calendarcolouruser`, `calendarcolouractivity`, `calendarcolourother`, `calendarcolouropen` and `calendarcolouroverdue`; each defaults to the theme's own colour and accepts a hexadecimal colour only). |
