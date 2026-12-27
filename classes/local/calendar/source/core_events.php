@@ -67,7 +67,9 @@ use theme_dimensions\local\plaintext;
  *
  * A room's opening ({@see rooms}: BigBlueButton's, Jitsi's) is an event with no duration; its instance's closing is read,
  * one statement per module for the window ({@see room_spans()}), and a room open at most rooms::SESSION_MAX is drawn
- * with that duration, a session, in every view. A longer window or none stays a point: the room opens.
+ * with that duration, a session, in every view. A longer window or none stays a point: the room opens. A session opened
+ * before the window and still open at its start is in it as any event with a duration is ({@see carried_events()}): core
+ * leaves it out, since the row it reads says no duration. calendar_get_view() does too, a documented difference.
  *
  * Asked with editing on ({@see __construct()}), it also keeps core's editing answers for the events it turned into items
  * ({@see editing::entries()}, read back with {@see editing()}): the entities are here, and nowhere after.
@@ -130,7 +132,31 @@ final class core_events implements source {
      */
     public function items(window $window, scope $scope, array $on): array {
         self::prime($scope);
-        $events = self::unwithheld(self::merged(self::events($window, $scope, $on), self::added_events($window, $scope, $on)));
+        $more = array_merge(self::added_events($window, $scope, $on), self::carried_events($window, $scope));
+        return $this->answer(self::unwithheld(self::merged(self::events($window, $scope, $on), $more)), $on);
+    }
+
+    /**
+     * The sessions of the window opened before it alone ({@see carried_events()}), for a caller that has core's events
+     * of the window already ({@see \theme_dimensions\local\calendar\blocks::month_from_core()}).
+     *
+     * @param window $window The days asked for.
+     * @param scope $scope The viewer's calendar sets.
+     * @param string[] $on The keys that are on.
+     * @return array[] Items with exactly the keys of range::ITEM_KEYS.
+     */
+    public function carried_items(window $window, scope $scope, array $on): array {
+        return $this->answer(self::carried_events($window, $scope), $on);
+    }
+
+    /**
+     * The events as items, those of a key that is off dropped, and core's editing answers for them kept.
+     *
+     * @param event_interface[] $events The events.
+     * @param string[] $on The keys that are on.
+     * @return array[] Items with exactly the keys of range::ITEM_KEYS.
+     */
+    private function answer(array $events, array $on): array {
         $types = self::action_rows($events);
         $spans = self::room_spans($events);
         $items = [];
@@ -236,6 +262,51 @@ final class core_events implements source {
     }
 
     /**
+     * The sessions opened before the window and still open at its start ({@see rooms::carried()}), read as core's events:
+     * the openings of the viewer's own courses and of the added ones, through core's month view's closure.
+     *
+     * Nothing is asked for but those courses, over the instants of those openings, and only those events are kept. With no
+     * group asked core answers the rows of no group alone, so an added course's are those {@see scope::admits_added()}
+     * admits. No opening, the common case, costs no read of core's.
+     *
+     * @param window $window The days asked for.
+     * @param scope $scope The viewer's calendar sets.
+     * @return event_interface[]
+     */
+    private static function carried_events(window $window, scope $scope): array {
+        $courses = array_map('intval', array_merge($scope->courseids ?? [], $scope->added_ids()));
+        $carried = array_filter(
+            rooms::carried($window->tstart),
+            static fn(array $opening): bool => in_array($opening['courseid'], $courses, true)
+        );
+        if (!$carried) {
+            return [];
+        }
+        $starts = array_column($carried, 'timestart');
+        $events = api::get_events(
+            min($starts),
+            max($starts),
+            null,
+            null,
+            null,
+            null,
+            0,
+            null,
+            [],
+            [],
+            array_values(array_unique(array_column($carried, 'courseid'))),
+            [],
+            true,
+            true,
+            [self::class, 'visible']
+        );
+        return array_values(array_filter(
+            $events,
+            static fn(event_interface $event): bool => isset($carried[(int) $event->get_id()])
+        ));
+    }
+
+    /**
      * The viewer's own events and the added ones, in core's order, each event once.
      *
      * An added course is never one of the viewer's own, so the two answers share no event in practice; an activity
@@ -243,7 +314,7 @@ final class core_events implements source {
      * name) keeps the own call's row, which carries core's override rule.
      *
      * @param event_interface[] $own The own call's events.
-     * @param event_interface[] $added The added events.
+     * @param event_interface[] $added The added events, and the sessions opened before the window.
      * @return event_interface[]
      */
     private static function merged(array $own, array $added): array {
@@ -410,9 +481,8 @@ final class core_events implements source {
     /**
      * The duration of each room opening among these events that has a session's window, one statement per module.
      *
-     * Only a room module's opening event ({@see rooms::is_opening()}) with no duration of its own is asked about; its
-     * instance's closing comes from {@see rooms::windows()}, and {@see rooms::span()} decides whether that is a session.
-     * Bounded by the window's room events; a module whose table does not exist is not read.
+     * Only a room module's opening event ({@see rooms::is_opening()}) with no duration of its own is asked about
+     * ({@see rooms::spans()}). Bounded by the window's room events; a module whose table does not exist is not read.
      *
      * @param event_interface[] $events The events.
      * @return int[] Event id => the duration in seconds, for each room opening drawn as a session.
@@ -434,20 +504,7 @@ final class core_events implements source {
                 $asked[(string) $cm->modname][(int) $event->get_id()] = [(int) $cm->instance, $start];
             }
         }
-        $spans = [];
-        foreach ($asked as $modname => $instances) {
-            $windows = rooms::windows($modname, array_column($instances, 0));
-            foreach ($instances as $id => [$instance, $start]) {
-                if (!isset($windows[$instance])) {
-                    continue;
-                }
-                $span = rooms::span($start, $windows[$instance][1]);
-                if ($span > 0) {
-                    $spans[$id] = $span;
-                }
-            }
-        }
-        return $spans;
+        return rooms::spans($asked);
     }
 
     /**

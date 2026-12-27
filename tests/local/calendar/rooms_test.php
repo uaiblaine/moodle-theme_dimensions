@@ -138,6 +138,75 @@ final class rooms_test extends \advanced_testcase {
     }
 
     /**
+     * A session that crosses midnight is an item of both days, whole on each: core keeps a room's opening on the day it
+     * is stored on, its row having no duration, so the second day would otherwise lose a room that is still open.
+     *
+     * The controls are on the same evening: a session over exactly at midnight, one over before it, a room open for days
+     * and one with no closing are the first day's alone, and a room hidden from the student is on neither.
+     *
+     * @return void
+     */
+    public function test_a_session_that_crosses_midnight_is_on_both_days(): void {
+        [$course, $student] = $this->course();
+        $opening = self::at(10, 23);
+        $midnight = self::at(11, 0);
+        $rooms = [
+            'crossing' => self::bbb((int) $course->id, $opening, $opening + 2 * HOURSECS),
+            'longest' => self::bbb((int) $course->id, $midnight - rooms::SESSION_MAX + 1, $midnight + 1),
+            'atmidnight' => self::bbb((int) $course->id, $opening, $midnight),
+            'before' => self::bbb((int) $course->id, $opening, $opening + 1800),
+            'threedays' => self::bbb((int) $course->id, $opening, $opening + 3 * DAYSECS),
+            'noclosing' => self::bbb((int) $course->id, $opening, 0),
+            'hidden' => self::bbb((int) $course->id, $opening, $opening + 2 * HOURSECS, ['visible' => 0]),
+        ];
+
+        $lengths = [];
+        foreach ([10, 11, 12] as $day) {
+            $date = self::month_start()->modify('+' . ($day - 1) . ' days')->format('Y-m-d');
+            $items = $this->items_of($student, 'bigbluebuttonbn', window::from_iso($date, $date));
+            foreach ($rooms as $case => $room) {
+                $item = $items[(int) $room->id]['meeting_start'] ?? null;
+                if ($item) {
+                    $lengths[$day][$case] = $item['timeduration'];
+                }
+            }
+        }
+
+        $this->assertSame([
+            10 => [
+                'crossing' => 2 * HOURSECS,
+                'longest' => rooms::SESSION_MAX,
+                'atmidnight' => HOURSECS,
+                'before' => 1800,
+                'threedays' => 0,
+                'noclosing' => 0,
+            ],
+            11 => ['crossing' => 2 * HOURSECS, 'longest' => rooms::SESSION_MAX],
+        ], $lengths);
+    }
+
+    /**
+     * A session still open from the evening before is read under the viewer's own sets: somebody outside the course is
+     * told of none, and with the activities off nobody is.
+     *
+     * @return void
+     */
+    public function test_a_session_from_the_evening_before_keeps_the_viewers_sets(): void {
+        [$course, $student] = $this->course();
+        $outsider = self::getDataGenerator()->create_user();
+        $room = self::bbb((int) $course->id, self::at(10, 23), self::at(11, 1));
+        $date = self::month_start()->modify('+10 days')->format('Y-m-d');
+        $window = window::from_iso($date, $date);
+
+        $this->assertSame([(int) $room->id], array_keys($this->items_of($student, 'bigbluebuttonbn', $window)), 'The control.');
+        $this->assertSame([], $this->items_of($outsider, 'bigbluebuttonbn', $window));
+
+        $this->as_viewer($student);
+        $on = array_values(array_diff(keys::ALL, [keys::ACTIVITY]));
+        $this->assertSame([], (new core_events())->items($window, scope::for_viewer(), $on));
+    }
+
+    /**
      * Only the room's opening takes its window: the module's completion expected date, another event of the same instance
      * with no duration, stays a point.
      *

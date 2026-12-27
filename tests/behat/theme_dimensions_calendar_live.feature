@@ -7,8 +7,9 @@ Feature: The calendar's Live view shows which rooms are on air today
   # A thin smoke test of the live status (stage G3): that the page's client asks the service, and paints its answer on
   # a scheduled room's mark and in the "On air without a schedule" lane. Who is told what, the counts, the alerts and the cache are
   # PHPUnit's (tests/external/get_guide_live_test.php, tests/local/calendar/live_test.php); the poller and the merge of
-  # a fact with the clock are Jest's (js/esm/tests/calendar/live.test.ts). The rooms open around the moment the
-  # scenario runs, because the Guide asks only about today. Presence rows are written by a step: mod_jitsi writes them
+  # a fact with the clock are Jest's (js/esm/tests/calendar/live.test.ts). The scheduled room opens around the moment
+  # the scenario runs, because the Guide asks only about today; run in the first minutes of a day it opened yesterday, and
+  # is on air today all the same (tests/local/calendar/rooms_test.php). Presence rows are written by a step: mod_jitsi writes them
   # from the browser that joined the meeting. Skipped where mod_jitsi keeps no presence.
 
   Background:

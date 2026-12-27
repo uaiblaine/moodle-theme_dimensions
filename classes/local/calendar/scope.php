@@ -610,12 +610,20 @@ final class scope {
             $params += $typed[1];
         }
 
-        // The window as core's vault reads it with a duration: begun inside, or still running at its start.
+        // The window as core's vault reads it with a duration: begun inside, or still running at its start. A room's
+        // session says no duration on its row, so those still open at the start are named by id.
+        $runningsql = 'e.timestart >= :tstart OR e.timestart + e.timeduration > :tstart2';
+        $carried = array_keys(rooms::carried($window->tstart));
+        if ($carried) {
+            [$carriedsql, $carriedparams] = $DB->get_in_or_equal($carried, SQL_PARAMS_NAMED, 'gcarried');
+            $runningsql .= " OR e.id {$carriedsql}";
+            $params += $carriedparams;
+        }
         $sql = "SELECT {$fields}, {$ctxselect}
                   FROM {course} c
                   JOIN (SELECT e.courseid
                           FROM {event} e
-                         WHERE (e.timestart >= :tstart OR e.timestart + e.timeduration > :tstart2)
+                         WHERE ({$runningsql})
                                AND e.timestart <= :tend
                                AND e.visible = 1
                                AND e.groupid = 0
