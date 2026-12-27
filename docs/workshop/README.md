@@ -39,6 +39,7 @@ work. The owner drew the panel; the plugin keeps core's look under any theme, an
 | Behind the same switch | With it off the activity is Moodle's, and so is what a plugin adds to it. |
 | The label at 0.75rem and 600, the corners at 12 pixels | The drawing has 13 pixels and 8; the fleet's Design System decided both (`eyebrow-label.md`, `panel-popover-sheet.md`). |
 | *Examples first* takes the mark of *assess*; *closed* the clock, muted | Neither is in the drawing. |
+| *Outside* (in no group of the activity) takes the mark of attention of *slow* | The clock says to wait, and nothing arrives until a teacher acts. The owner's choice. |
 
 Seen in Chrome and in WebKit at 1440 and 390 pixels, light and dark, in the eight cases the plugin can show.
 

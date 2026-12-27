@@ -308,7 +308,9 @@ body.dimensions-workshop {
             --dim-live-mark: url([[pix:theme|workshop/notopen]]);
         }
 
-        &[data-state="slow"] {
+        /* What waiting alone does not end: a search that takes long, and a participant no group of the activity holds. */
+        &[data-state="slow"],
+        &[data-state="outside"] {
             --dim-live-mark: url([[pix:theme|workshop/slow]]);
             --dim-live-tone: var(--dim-ds-accent-rating);
         }
