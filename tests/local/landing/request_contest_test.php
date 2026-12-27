@@ -268,8 +268,11 @@ final class request_contest_test extends \advanced_testcase {
      * Somebody enrolled keeps the way into the course while the selection is suspended.
      */
     public function test_somebody_enrolled_keeps_the_way_in(): void {
+        $enrolled = self::getDataGenerator()->create_and_enrol($this->course);
+        $this->assertStringContainsString('data-region="dimensions-landing-bar"', $this->open($enrolled));
         $this->set_board(['situation' => 'suspended']);
-        $page = $this->open(self::getDataGenerator()->create_and_enrol($this->course));
+        $page = $this->open($enrolled);
+        $this->assertStringNotContainsString('data-region="dimensions-landing-bar"', $page);
         $this->assertStringContainsString('You are enrolled in this course', $page);
         $this->assertStringContainsString("/course/view.php?id={$this->course->id}\"", $page);
         $this->assertStringNotContainsString('dimensions-contest__cardhead', $page);

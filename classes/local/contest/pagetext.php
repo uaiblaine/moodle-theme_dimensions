@@ -44,6 +44,9 @@ final class pagetext {
     /** @var string A heading, its attributes and what is in it. */
     private const HEADING = '~<h([1-6])((?:\s[^>]*)?)>(.*?)</h\1\s*>~is';
 
+    /** @var string An attribute, its name apart, taken whole so that a word inside a value is not read as one. */
+    private const ATTRIBUTE = '~\s+([^\s=>"\']+)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?~';
+
     /** @var string The text, as HTML. */
     public readonly string $html;
 
@@ -63,7 +66,11 @@ final class pagetext {
         $new = preg_replace_callback(self::HEADING, function (array $match) use ($shift, &$parts): string {
             $level = min(6, (int) $match[1] + $shift);
             // An id of the text's own could be one of the page's.
-            $attributes = preg_replace('~\sid\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+)~i', '', $match[2]);
+            $attributes = preg_replace_callback(
+                self::ATTRIBUTE,
+                fn(array $attribute): string => strtolower($attribute[1]) === 'id' ? '' : $attribute[0],
+                $match[2]
+            );
             $plain = html_entity_decode(strip_tags($match[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $name = trim((string) preg_replace('~\s+~u', ' ', $plain));
             if ($level === self::TOP && $name !== '') {

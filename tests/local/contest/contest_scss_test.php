@@ -162,7 +162,8 @@ final class contest_scss_test extends \advanced_testcase {
     public function test_where_the_card_goes(): void {
         $css = self::compile('#0f6cbf', true);
         $this->assertSame('column', $this->value($this->rule($css, '.dimensions-contest__top'), 'flex-direction'));
-        $this->assertSame('relative', $this->value($this->rule($css, '.dimensions-contest__top .dimensions-contest__card'), 'position'));
+        $card = $this->rule($css, '.dimensions-contest__top .dimensions-contest__card');
+        $this->assertSame('relative', $this->value($card, 'position'));
         $wide = substr($css, (int) strrpos($css, '@media (min-width: 992px)'));
         $this->assertMatchesRegularExpression('~\.dimensions-contest__top\s*\{\s*flex-direction: row~', $wide);
         $this->assertMatchesRegularExpression('~\.dimensions-contest__aside\s*\{[^}]*order: 1~', $wide);

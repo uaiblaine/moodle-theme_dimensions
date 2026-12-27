@@ -59,7 +59,9 @@ table, `theme_dimensions_cat` (the branding of a category; its one personal datu
   once, which asks again whether this viewer may open the page and gives everybody it lets in the same: no draft, no
   scheduled notice, none for the enrolled only. Its values are plain and escaped once by the templates; the page's text
   alone is HTML, cleaned by the activity, and the theme rewrites only its heading tags. The call comes before any
-  enrolment method's code, and while the selection is suspended or cancelled no method's hook is called.
+  enrolment method's code, and while the selection is suspended or cancelled no method's hook is called. Without an answer (no board
+  feeds the page, or the viewer may not open it) the theme cannot know the situation and the enrolment area is any
+  course's: documented in the README, where the way to close every door is to switch the method off.
 - Web services, five in all (`db/services.php`), each `ajax` with an empty `capabilities` entry. Four are
   `loginrequired`: `theme_dimensions_get_category_rows` (read), `theme_dimensions_get_card_details`
   (read), `theme_dimensions_toggle_wishlist` (write: core's own favourite) and

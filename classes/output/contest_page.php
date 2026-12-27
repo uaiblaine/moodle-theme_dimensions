@@ -229,7 +229,8 @@ final class contest_page implements course_page {
         if ($card->bar === null || $this->board === null) {
             return $card;
         }
-        if ($this->board->leading_result()) {
+        // The result comes first on its day, and nothing is pressed on the page of a selection that does not go on.
+        if ($this->board->leading_result() || $this->board->is_stopped()) {
             $card->bar = null;
             return $card;
         }

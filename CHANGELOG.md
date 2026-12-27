@@ -14,7 +14,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Below them come the notice that stands out, an index, the notices with the opening one first, the schedule, and the
     page's text. What was withdrawn stays with its dates and reason, and a stage whose dates changed says the last ones it had.
   - While a selection is suspended or cancelled nothing on its page registers anybody: no enrolment method is called, not
-    even one that enrols whoever opens the page.
+    even one that enrols whoever opens the page. It knows so by the board that feeds the page, while there is one.
   - Times are the site's, for everybody, with the time zone written.
   - Where no board feeds the page, or the reader may not see it, the page is the course's banner, card and summary, and
     whoever manages the course's activities reads why.

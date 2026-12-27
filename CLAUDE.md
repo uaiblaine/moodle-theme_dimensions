@@ -1365,7 +1365,8 @@ real activity and compares the fixture's keys with it, and skips where mod_notic
 
 - **The board is read in `request::handle()`, after every guard and before the first enrolment method's hook**, and
   `resolution::without_ways()` empties a stopped selection's methods there: the hook of an autoenrol method enrols whoever
-  opens the page, so hiding the methods in a template would be too late.
+  opens the page, so hiding the methods in a template would be too late. A null answer has no situation: a suspended
+  selection whose board is hidden or not shown on the page is drawn, and enrols, as any course's page.
 - **The banner reads the board, the card reads the person, and `registration` alone joins them.** No template decides.
   A visitor may register when `resolution::$openways` has a method, never by `$loginwayin`, which any plugin with a hook of
   its own makes true whatever its dates.

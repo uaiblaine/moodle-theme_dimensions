@@ -64,6 +64,10 @@ final class pagetext_test extends \basic_testcase {
             'what only looks like an id' => [
                 '<h3 data-id="7">One</h3>', "<h2 data-id=\"7\" {$id(1)}>One</h2>", ['One'],
             ],
+            'the word inside another attribute' => [
+                '<h3 title="Form id=3 and id" class="a">One</h3>', "<h2 title=\"Form id=3 and id\" class=\"a\" {$id(1)}>One</h2>",
+                ['One'],
+            ],
             'markup and entities in it' => [
                 "<h3><strong>Fee</strong> &amp;\n &lt;b&gt;</h3>", "<h2 {$id(1)}><strong>Fee</strong> &amp;\n &lt;b&gt;</h2>",
                 ['Fee & <b>'],

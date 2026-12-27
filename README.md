@@ -856,7 +856,9 @@ of it.
   enrolment methods; that it opens on a date or ended on one, by the stages bound to an enrolment method; or the theme's own
   reason. A visitor always has a way to log in and come back.
 - **While the selection is suspended or cancelled the page registers nobody**, and shows no enrolment method, price or
-  offer. To close the other ways in, such as Moodle's own enrolment page, switch the enrolment method off in the course.
+  offer. The theme learns it from the board that feeds the page: with that board hidden, restricted or no longer shown on
+  the page, or with the activity disabled, the page offers what any course's page offers. To close every way in, Moodle's
+  own enrolment page included, switch the enrolment method off in the course.
 - **Then** the notice that stands out (today's result, the pinned one or the newest), an index, the notices, the schedule
   and the page's text, whose headings make the index.
 - **Times are in the site's time zone**, whatever the reader's, with the zone's name written.
