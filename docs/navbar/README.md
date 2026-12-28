@@ -496,7 +496,7 @@ Boost Union's.
   page's own surface, so it swaps in dark mode only.
 - Only the compact logo has a variant (`classes/local/darklogo.php`, body class `dimensions-darklogo-compact`).
   The full logo's surface is dark in the dark colour mode alone, where Boost Union already shows its dark image in
-  place of the light one, so a rule for it never painted anything and was removed (2026100744).
+  place of the light one, so a rule for it never painted anything and was removed (2026100747).
 - The URLs reach the stylesheet through the extra SCSS callback, as Boost does with its background image:
   theme CSS is rebuilt when a file setting changes. They are Boost Union's pluginfile URLs, composed as its renderer
   composes them, absolute, passed through `styleurl::safe()` like every url printed in a CSS context, and declared
@@ -505,7 +505,7 @@ Boost Union's.
 - The level whose logo the page shows decides the file, in Boost Union's order: a flavour's own compact logo, then
   the multi-tenancy extension's, then the site's. The site's dark file is painted only over the site's logo. A
   flavour with a compact logo of its own gets its own dark mode compact logo on a dark navbar in the light mode
-  (2026100744), or keeps its light logo when it has none; a tenant's logo is left alone.
+  (2026100747), or keeps its light logo when it has none; a tenant's logo is left alone.
 - A flavour's address is written only into that flavour's own sheet, under a name of its own
   (`--dimensions-logo-compact-flavour-dark-src`), and its pages carry a second body class,
   `dimensions-darklogo-flavour`, which points the rules at that name. A page of the flavour that is served another

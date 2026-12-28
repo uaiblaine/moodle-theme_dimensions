@@ -82,6 +82,9 @@ final class status_label_test extends \basic_testcase {
             "\n    .dim-cal__trailstate {",
             "\n    .dim-cal__overlapmark {",
         ],
+        'contest.scss' => [
+            "\n    .dimensions-contest__status {",
+        ],
         'landing.scss' => [
             "\n    .dimensions-landing__stephours {",
             "\n    .dimensions-landing__stepstate {",
@@ -323,7 +326,7 @@ final class status_label_test extends \basic_testcase {
                 $checked++;
             }
         }
-        $this->assertSame(14, $checked, 'Control: every label in scope was read.');
+        $this->assertSame(15, $checked, 'Control: every label in scope was read.');
     }
 
     /**

@@ -26,8 +26,11 @@ namespace theme_dimensions\local\landing;
 
 use theme_dimensions\local\blockless;
 use theme_dimensions\local\category\criteria;
+use theme_dimensions\local\contest;
+use theme_dimensions\local\contest\board;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\related\shortcode;
+use theme_dimensions\output\contest_page;
 use theme_dimensions\output\course_page;
 use theme_dimensions\output\landing_guestentry;
 use theme_dimensions\output\landing_hero;
@@ -78,6 +81,8 @@ use theme_dimensions\output\opengraph;
  *    in as the guest and sends them there; an anonymous visitor of the address gets the
  *    interstitial. Where the course does not offer it, the answer is the plain landing page. It
  *    comes after every guard above, so an anonymous visitor reaches it only for a public course.
+ * 7. A selection's board ({@see board}) is read after all of the above and before any enrolment method's code. One that is
+ *    suspended or cancelled leaves no method to call, because a method's hook may enrol whoever opens the page.
  *
  * The guards mirror enrol/index.php rather than calling require_login($course),
  * which is exactly the call that sends a non-enrolled user to the standard
@@ -239,7 +244,15 @@ final class request {
 
         $ispublic = publicaccess::is_public((int) $course->id);
 
+        /* A selection's board is asked once, after the account is settled and every guard passed, and before any code of an
+           enrolment method runs: the hooks below may enrol whoever opens the page, and one that is suspended or cancelled
+           registers nobody. With no way in, the loop finds no method to call. */
+        $isselection = contest::is((int) $values->model);
+        $board = $isselection ? board::of((int) $course->id) : null;
         $resolution = resolver::resolve($course);
+        if ($board !== null && $board->is_stopped()) {
+            $resolution = $resolution->without_ways();
+        }
 
         if ($resolution->state === resolution::STATE_VISITOR) {
             // The login CTA relies on wantsurl to come back here.
@@ -277,7 +290,9 @@ final class request {
            registry while the layout renders, after this method returns), and the body class lets the stylesheet take
            the header out of the content column. */
         $fullwidth = heroformat::is_fullwidth();
-        $page = new landing_page($course, $values, $resolution, $fallbackhtml, $ispublic, $fullwidth);
+        $page = $isselection
+            ? new contest_page($course, $values, $resolution, $fallbackhtml, $ispublic, $fullwidth, $board)
+            : new landing_page($course, $values, $resolution, $fallbackhtml, $ispublic, $fullwidth);
         if ($fullwidth) {
             $PAGE->add_body_class(heroformat::BODY_CLASS);
             landing_hero::arm(new landing_hero($page));

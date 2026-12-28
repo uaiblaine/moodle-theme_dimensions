@@ -71,6 +71,7 @@ final class behat_steps_test extends \basic_testcase {
         'the course "..." is a step of the trail "..."',
         'the current panel of the drawer is in view',
         'the export of the theme settings should contain "..."',
+        'the landing page of the selection "..." shows the notice "..."',
         'the navbar keeps its mode for a second, and its menu button agrees',
         'the page in the browser is( not)? the one I marked',
         'the page is drawn in the Boost Union flavour "..."',

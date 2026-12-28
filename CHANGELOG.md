@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **A flavour's dark compact logo on a dark navbar** (2026100744; tier 2; no table change). A Boost Union flavour with
+- **A flavour's dark compact logo on a dark navbar** (2026100747; tier 2; no table change). A Boost Union flavour with
   a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
   the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
   never drawn over a flavour's.
@@ -13,6 +13,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
     swaps that logo in dark mode. Nothing changes on the login page.
 
+- **The page of a selection** (2026100745; tier 3: the enrolment area of the landing page; no table, service or permission
+  change). Part 2 of stage T1: a course whose page model is *Selection* has a page of its own, over what the
+  mod_noticeboard activity publishes, for a visitor, an account and somebody enrolled.
+  - The banner says how the selection stands: suspended or cancelled, on a neutral ground; the result published today,
+    unless registration is open; the stage that is open, with its deadline and the days left; the next one; or that all is
+    over. The card says what this person can do: register until a date, wait, or read why not.
+  - Below them come the notice that stands out, an index, the notices with the opening one first, the schedule, and the
+    page's text. What was withdrawn stays with its dates and reason, and a stage whose dates changed says the last ones it had.
+  - While a selection is suspended or cancelled nothing on its page registers anybody: no enrolment method is called, not
+    even one that enrols whoever opens the page. It knows so by the board that feeds the page, while there is one.
+  - Times are the site's, for everybody, with the time zone written.
+  - Where no board feeds the page, or the reader may not see it, the page is the course's banner, card and summary, and
+    whoever manages the course's activities reads why.
+  - The HTML of the course, event and trail pages is the same as before.
 - **The back to top button can be read in dark mode** (2026100743; tier 1: a stylesheet). Its arrow was light on a light
   circle. It is dark now, as on the help button beside it. The cause was wider: two of Bootstrap's fills, the secondary and
   the warning one, stay light in dark mode, and the text on them did not always stay dark. So these change too:

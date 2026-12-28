@@ -59,8 +59,9 @@ final class page_model_source_test extends \basic_testcase {
         'classes/local/hook/course/after_form_validation.php' => ['callback', 'format_and_workload_errors'],
         'classes/output/category_card.php' => ['const', 'export_for_template', 'crests', 'url', 'cta'],
         'classes/local/calendar/range.php' => ['const', 'courses'],
-        // Drawn as a course's page until its own exists.
+        // Has a page of its own.
         'classes/local/landing/request.php' => ['handle'],
+        // The page of the other models.
         'classes/output/landing_page.php' => ['export', 'is_event'],
         // Whether the course has a page at all: any line of the field.
         'classes/local/landing/publicfiles.php' => ['resolve'],

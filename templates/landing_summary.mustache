@@ -1,0 +1,47 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/landing_summary
+
+    The summary of the course on its page, whatever its page model. theme_dimensions/landingsummary cuts it after its third
+    paragraph and unhides the "See more" toggle only when there is more; without JavaScript it is whole and the toggle stays
+    hidden.
+
+    Example context (json):
+    {
+        "summaryhtml": "<p>What the course is about.</p>"
+    }
+}}
+{{#summaryhtml}}
+    <section class="dimensions-landing__section dimensions-landing__section--summary" data-region="dimensions-landing-summary">
+        <div class="dimensions-landing__summarytext" id="dimensions-landing-summarytext" data-region="dimensions-landing-summarytext">
+            {{{summaryhtml}}}
+        </div>
+        <button type="button" class="dimensions-landing__summarytoggle" data-region="dimensions-landing-summarytoggle"
+                aria-expanded="false" aria-controls="dimensions-landing-summarytext"
+                data-label-more="{{#str}} landing_summary_more, theme_dimensions {{/str}}"
+                data-label-less="{{#str}} landing_summary_less, theme_dimensions {{/str}}" hidden>
+            <span data-region="dimensions-landing-summarylabel">{{#str}} landing_summary_more, theme_dimensions {{/str}}</span>
+            <i class="fa fa-chevron-down" aria-hidden="true"></i>
+        </button>
+    </section>
+    {{#js}}
+        require(['theme_dimensions/landingsummary'], function(summary) {
+            summary.init();
+        });
+    {{/js}}
+{{/summaryhtml}}

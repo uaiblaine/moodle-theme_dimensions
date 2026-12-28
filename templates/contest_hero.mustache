@@ -1,0 +1,76 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/contest_hero
+
+    The inside of the banner of a selection's page: the category, the name, and how the selection stands
+    (local\contest\headline), with a button to today's result and a link to the schedule when there are any. The style
+    attribute's address passed local\styleurl.
+
+    Example context (json):
+    {
+        "heroimageurl": null,
+        "categoryname": "City of Exemplópolis",
+        "fullname": "Public contest 01/2026: analyst & technician",
+        "headline": {
+            "kicker": "Now",
+            "title": "Registration",
+            "chip": "19 days left",
+            "lines": ["Until 12 December 2026, at 23:59 (America/Sao_Paulo)", "Also open: fee exemption, until 27 November 2026"],
+            "notice": null,
+            "action": null,
+            "more": {"label": "Then: confirmation, on 18 December 2026", "url": "#dimensions-contest-schedule"}
+        }
+    }
+}}
+{{#heroimageurl}}
+    <div class="dimensions-landing__hero-media" style="background-image: url('{{heroimageurl}}');" aria-hidden="true"></div>
+{{/heroimageurl}}
+{{^heroimageurl}}
+    <div class="dimensions-contest__disc" aria-hidden="true"></div>
+{{/heroimageurl}}
+<div class="dimensions-landing__hero-content">
+    {{#categoryname}}
+        <span class="dimensions-landing__kicker">{{categoryname}}</span>
+    {{/categoryname}}
+    <h1 class="dimensions-landing__title">{{fullname}}</h1>
+    {{#headline}}
+        <div class="dimensions-contest__headline" data-region="dimensions-contest-headline">
+            {{#kicker}}
+                <p class="dimensions-contest__when">{{kicker}}</p>
+            {{/kicker}}
+            <div class="dimensions-contest__now">
+                <p class="dimensions-contest__stage">{{title}}</p>
+                {{#chip}}
+                    <span class="dimensions-contest__left">{{chip}}</span>
+                {{/chip}}
+            </div>
+            {{#lines}}
+                <p class="dimensions-contest__line">{{.}}</p>
+            {{/lines}}
+            {{#notice}}
+                <p class="dimensions-contest__line"><a class="dimensions-contest__herolink" href="{{url}}">{{name}}</a></p>
+            {{/notice}}
+            {{#action}}
+                <a class="dimensions-contest__heroaction" href="{{url}}">{{label}}</a>
+            {{/action}}
+            {{#more}}
+                <a class="dimensions-contest__herolink" href="{{url}}">{{label}}</a>
+            {{/more}}
+        </div>
+    {{/headline}}
+</div>
