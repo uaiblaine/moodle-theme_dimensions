@@ -400,25 +400,7 @@
                     </div>
                 </div>
             {{/video}}
-            {{#summaryhtml}}
-                <section class="dimensions-landing__section dimensions-landing__section--summary" data-region="dimensions-landing-summary">
-                    <div class="dimensions-landing__summarytext" id="dimensions-landing-summarytext" data-region="dimensions-landing-summarytext">
-                        {{{summaryhtml}}}
-                    </div>
-                    <button type="button" class="dimensions-landing__summarytoggle" data-region="dimensions-landing-summarytoggle"
-                            aria-expanded="false" aria-controls="dimensions-landing-summarytext"
-                            data-label-more="{{#str}} landing_summary_more, theme_dimensions {{/str}}"
-                            data-label-less="{{#str}} landing_summary_less, theme_dimensions {{/str}}" hidden>
-                        <span data-region="dimensions-landing-summarylabel">{{#str}} landing_summary_more, theme_dimensions {{/str}}</span>
-                        <i class="fa fa-chevron-down" aria-hidden="true"></i>
-                    </button>
-                </section>
-                {{#js}}
-                    require(['theme_dimensions/landingsummary'], function(summary) {
-                        summary.init();
-                    });
-                {{/js}}
-            {{/summaryhtml}}
+            {{> theme_dimensions/landing_summary }}
             {{#trail}}
                 <section class="dimensions-landing__trail" data-region="dimensions-landing-trail" aria-labelledby="dimensions-landing-trail-title">
                     <h2 class="dimensions-landing__sectiontitle" id="dimensions-landing-trail-title">{{#str}} landing_trail_steps, theme_dimensions {{/str}}</h2>

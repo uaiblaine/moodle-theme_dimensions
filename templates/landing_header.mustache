@@ -18,7 +18,8 @@
     @template theme_dimensions/landing_header
 
     The page header of a course landing page whose banner is drawn full width
-    (theme_dimensions\local\landing\heroformat): the banner itself, theme_dimensions/landing_hero, from edge to
+    (theme_dimensions\local\landing\heroformat): the banner itself, theme_dimensions/landing_hero, or
+    theme_dimensions/contest_hero on the page of a selection, from edge to
     edge under the navbar, as the category showcase's hero is drawn (theme_dimensions/category_hero). It takes
     the place of Boost Union's header, whose heading and breadcrumb the landing page leaves empty; the header
     actions and extras are core's own, handed over by the core renderer's full_header() as the parent hands them
@@ -40,8 +41,13 @@
         "hasheaderextras": false
     }
 }}
-<header id="page-header" class="header-maxwidth d-print-none dimensions-landing__hero dimensions-landing__hero--fullwidth{{#heroimageurl}} dimensions-landing__hero--image{{/heroimageurl}}" data-for="page-heading" data-courseid="{{courseid}}">
-    {{> theme_dimensions/landing_hero }}
+<header id="page-header" class="header-maxwidth d-print-none dimensions-landing__hero dimensions-landing__hero--fullwidth{{#heroimageurl}} dimensions-landing__hero--image{{/heroimageurl}}{{#contest}} dimensions-contest__hero{{#isstopped}} dimensions-contest__hero--stopped{{/isstopped}}{{^leads}} dimensions-contest__hero--joined{{/leads}}{{/contest}}" data-for="page-heading" data-courseid="{{courseid}}">
+    {{#contest}}
+        {{> theme_dimensions/contest_hero }}
+    {{/contest}}
+    {{^contest}}
+        {{> theme_dimensions/landing_hero }}
+    {{/contest}}
     <div class="dimensions-landing__hero-actions header-actions-container" data-region="header-actions-container">
         {{#headeractions}}
             <div class="header-action ms-2">{{{.}}}</div>

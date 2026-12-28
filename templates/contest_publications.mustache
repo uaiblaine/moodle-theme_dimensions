@@ -1,0 +1,113 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/contest_publications
+
+    The notices of a selection's page (local\contest\publications::export()): the one that opened it, with its annexes and, once
+    amended, the updated text beside the original, then the newest of the others. One that was withdrawn keeps its title, its
+    dates and the reason.
+
+    Example context (json):
+    {
+        "publications": {
+            "updated": "Updated on 20 November 2026, 14:00",
+            "opening": {
+                "tone": "brand",
+                "label": "Notice no. 01/2026",
+                "dates": "03 November 2026, 08:00 · Official Journal no. 4.512",
+                "title": "Opening notice 01/2026 & annexes",
+                "url": "https://example.com/mod/noticeboard/publication.php?course=42&notice=1",
+                "button": {"label": "Read the updated notice", "url": "https://example.com/mod/noticeboard/document.php/42/u.pdf"},
+                "original": "https://example.com/mod/noticeboard/document.php/42/1.pdf",
+                "hasannexes": true,
+                "annexes": [{"name": "Annex I", "meta": "PDF, 220 KB", "url": "https://example.com/mod/noticeboard/document.php/42/a.pdf"}]
+            },
+            "hasothers": true,
+            "others": [
+                {
+                    "tone": "neutral",
+                    "label": "Announcement no. 3",
+                    "iswithdrawn": true,
+                    "dates": "Published on 18 November 2026, 09:00. Withdrawn on 19 November 2026, 11:30",
+                    "title": "A new address",
+                    "text": "Reason: the address was wrong.",
+                    "url": "https://example.com/mod/noticeboard/publication.php?course=42&notice=3"
+                }
+            ],
+            "all": {"label": "See all 9 notices", "url": "https://example.com/mod/noticeboard/selection.php?course=42"}
+        }
+    }
+}}
+{{#publications}}
+    <section class="dimensions-contest__publications" id="dimensions-contest-publications" aria-labelledby="dimensions-contest-publications-title">
+        <div class="dimensions-contest__sectionhead">
+            <h2 class="dimensions-contest__sectiontitle" id="dimensions-contest-publications-title">{{#str}} contest_publications, theme_dimensions {{/str}}</h2>
+            {{#updated}}
+                <span class="dimensions-contest__small">{{updated}}</span>
+            {{/updated}}
+        </div>
+        {{#opening}}
+            <article class="dimensions-contest__opening">
+                <p class="dimensions-contest__meta">
+                    <span class="dimensions-contest__status dimensions-contest__status--{{tone}}">{{label}}</span>
+                    <span>{{dates}}</span>
+                </p>
+                <h3 class="dimensions-contest__noticetitle"><a href="{{url}}">{{title}}</a></h3>
+                <p class="dimensions-contest__read">
+                    {{#button}}
+                        <a class="btn btn-primary" href="{{url}}">{{label}}</a>
+                    {{/button}}
+                    {{#original}}
+                        <a href="{{original}}">{{#str}} contest_original, theme_dimensions {{/str}}</a>
+                    {{/original}}
+                </p>
+                {{#original}}
+                    <p class="dimensions-contest__prevails">{{#str}} contest_updatedprevails, theme_dimensions {{/str}}</p>
+                {{/original}}
+                {{#hasannexes}}
+                    <ul class="dimensions-contest__annexes list-unstyled">
+                        {{#annexes}}
+                            <li><a href="{{url}}">{{name}}</a> <span class="dimensions-contest__filemeta">{{meta}}</span></li>
+                        {{/annexes}}
+                    </ul>
+                {{/hasannexes}}
+            </article>
+        {{/opening}}
+        {{#hasothers}}
+            <ul class="dimensions-contest__others list-unstyled">
+                {{#others}}
+                    <li class="dimensions-contest__other">
+                        <p class="dimensions-contest__meta">
+                            <span class="dimensions-contest__status dimensions-contest__status--{{tone}}">{{label}}</span>
+                            {{#iswithdrawn}}
+                                <span class="dimensions-contest__status dimensions-contest__status--danger">{{#str}} contest_withdrawn, theme_dimensions {{/str}}</span>
+                            {{/iswithdrawn}}
+                            <span>{{dates}}</span>
+                        </p>
+                        <h3 class="dimensions-contest__othertitle"><a href="{{url}}">{{title}}</a></h3>
+                        {{#text}}
+                            <p class="dimensions-contest__noticetext">{{text}}</p>
+                        {{/text}}
+                    </li>
+                {{/others}}
+            </ul>
+        {{/hasothers}}
+        {{#all}}
+            <a class="btn btn-outline-secondary dimensions-contest__all" href="{{url}}">{{label}}</a>
+        {{/all}}
+    </section>
+{{/publications}}
