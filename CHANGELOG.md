@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **A flavour's dark compact logo on a dark navbar** (2026100740; tier 2; no table change). A Boost Union flavour with
+- **A flavour's dark compact logo on a dark navbar** (2026100744; tier 2; no table change). A Boost Union flavour with
   a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
   the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
   never drawn over a flavour's.
@@ -13,6 +13,13 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
     swaps that logo in dark mode. Nothing changes on the login page.
 
+- **The back to top button can be read in dark mode** (2026100743; tier 1: a stylesheet). Its arrow was light on a light
+  circle. It is dark now, as on the help button beside it. The cause was wider: two of Bootstrap's fills, the secondary and
+  the warning one, stay light in dark mode, and the text on them did not always stay dark. So these change too:
+  - The two round icons of Boost Union's course header, and the button of the Moodle app's subscription notices, which could
+    not be seen at all.
+  - The values chosen in a filter, as on a course's participants page.
+  - The interactive video darkens that fill itself, so nothing changes inside it. Light mode does not change either.
 - **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
   - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
     one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.

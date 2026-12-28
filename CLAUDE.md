@@ -614,6 +614,14 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   black for a dark brand; and a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
   for a light tint. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
+- **A coloured `.bg-*` fill is the same in both modes, in core and in Boost Union, and an ink is not:** a
+  `.btn.bg-secondary` or `.btn.bg-warning` with no `.text-*` of its own (Boost Union's `#back-to-top` and course header
+  icons, tool_mobile's notice) is light on light, so `scss/darkrepairs.scss` gives it the ink `.text-bg-*` has; and core
+  lightens `.text-dark` inside a `.bg-light`, also on these two fills (a value chosen in the participants filter), so
+  there it is put back. Never widen the first rule to the bare `.bg-secondary`: a container on it (the message drawer's
+  contact request) holds a panel that does go dark and would inherit the ink. mod_interactivevideo darkens the fill itself
+  in `[role="main"]` and `.modal`, so both rules leave those out. format_mtube and format_mtubebs lighten every
+  `.text-dark` with `!important`, on these fills too: theirs to fix, not here.
 - **`darkcontrolcolor` (`$dimensions-dark-control`) replaces the brand in those fills**, in the course card's progress and in
   the design system's switch, never in a button or a link, and goes through the same lift. Empty, `scss/adaptivedark.scss`
   defaults it to Boost Union's `$bu-brandcolor-darkmode`, under both palettes, and without that the fills derive from
@@ -652,7 +660,7 @@ button brand, the four Bootstrap colours, the seven activity icon colours). The 
   painted over (gates `darklogo_bu_image_navbar`, `darklogo_bu_image_drawer`). What is left to the variant is the dark
   navbar and drawer band of the light mode. The full logo has no variant: the login page's ground is dark in the dark
   colour mode alone, where Boost Union hides `#logoimage` for its dark image, so a rule on it painted nothing and went
-  in 2026100740. `darklogo::FULL` stays as the name the upgrade moved the theme's retired upload to.
+  in 2026100744. `darklogo::FULL` stays as the name the upgrade moved the theme's retired upload to.
 - **`darklogo::url()` and `darklogo::flavour_url()` compose the addresses Boost Union's renderer composes** (same
   routes, same default size, `1/` for a vector image) and never ask the renderer, which answers nothing while core's
   colour modes are off and reads the page. Its route serves the site's areas without a login and a flavour's as it
