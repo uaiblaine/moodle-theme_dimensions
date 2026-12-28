@@ -5,6 +5,33 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100748; tier 2: two AMD modules, a stylesheet and a
+  template; no table, service or permission change). With *Theme's layout for the Workshop activity* on, where a
+  colleague's work or an example is assessed:
+  - On a screen narrower than 992 pixels the page shows the work, and a bar at its foot says how many criteria are
+    answered. *Assess* opens the form over the lower part of the screen, one criterion at a time, while the work above it
+    can still be read and scrolled. After the criteria come the overall feedback and Moodle's own buttons.
+  - A form that was refused opens at the first criterion to fix. In a grid rubric it now says what is missing, which
+    Moodle does not print there.
+  - At every width a screen reader hears each criterion by its number and its text, a grid rubric's options as a group,
+    and the assessment as a region under headings that skip no level.
+- **Workshop activity: a page that tells the learner what to do now** (2026100748; tier 3: reads grades and asks
+  capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who sends or
+  assesses works, and manages none, sees a new page of the activity:
+  - The five phases in one line with their dates, in place of the board of tables. On a phone they fold into the current
+    phase and its place among the five.
+  - One card with the only thing to do now, its deadline and its button: assess the examples, send the work, assess the
+    next one. When there is nothing to do, it says why and what comes next.
+  - The works to assess, with the next one marked and what the learner gave the others; beside them, the learner's own
+    work and the teacher's instructions.
+  - Once the activity is closed, the two grades, the conclusion, how many assessments chose each level of each criterion,
+    and what they wrote. A grade the gradebook hides stays hidden, with the
+    grades and marks it is made of, and assessors are named only where Moodle names them.
+  - Teachers, and anybody who may manage part of the activity, keep Moodle's page.
+  - The page of somebody else's work is headed "Submission", where Moodle says "My submission".
+- **Workshop activity: the links that switch the phase can be read in dark mode** (2026100748; tier 1: a stylesheet). Moodle
+  paints the board of phases in light colours in both modes, and those links took the light ink of a dark page. They take
+  the ink of their cell now, whether or not the theme's layout for the activity is on.
 - **A flavour's dark compact logo on a dark navbar** (2026100747; tier 2; no table change). A Boost Union flavour with
   a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
   the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is

@@ -540,7 +540,10 @@ work with the work and its criteria on the same screen: on a screen 992 pixels w
 in a column that scrolls on its own, while the criteria are filled in on the right. It works with the four grading
 strategies, for a colleague's work and for an example. A grid rubric is shown there as one card per criterion.
 
-On a phone, the activity page fits the screen and its phase board takes less than half the height.
+A learner's page of the activity says what to do now: the phases in one line with their dates, one card with the next step,
+its deadline and its button, and under it the works to assess, the learner's own work and the teacher's instructions. When
+the activity is closed the page shows the grades, the conclusion and what the assessments marked in each criterion. A
+teacher, and anybody who may manage part of the activity, keeps Moodle's page, which on a phone now fits the screen.
 
 Where the site has the plugin *Live allocation* (`workshopallocation_live`), its panel, which tells a participant what to
 do after submitting, and its summary for the teacher take the same look. The theme does not need the plugin.

@@ -1,0 +1,567 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+// The Workshop activity's page for a learner (templates/workshop_learner.mustache): the phases, what to do now, the works
+// and the result. Compiled only while the switch is on, after workshop.scss, and scoped under the body class only that
+// page carries (classes/local/workshop.php).
+
+body.dimensions-workshop-learner {
+    /* The line of phases says the dates; core's header would say them again. */
+    .activity-dates {
+        display: none;
+    }
+
+    .dim-workshop {
+        display: grid;
+        gap: 1rem;
+        color: var(--dimensions-ink);
+
+        /* No weight of its own, so each part below sets its own room. */
+        :where(p, ul, ol, dl, dd, form) {
+            margin: 0;
+        }
+
+        :where(ul, ol) {
+            padding: 0;
+            list-style: none;
+        }
+    }
+
+    /* ---- The phases ------------------------------------------------------ */
+    .dim-workshop-trail {
+        display: none;
+        padding: 0.25rem;
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        background-color: var(--dimensions-surface);
+
+        @include media-breakpoint-up(md) {
+            display: block;
+        }
+
+        ol {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+    }
+
+    .dim-workshop-phase {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-content: start;
+        column-gap: 0.5rem;
+        padding: 0.5rem;
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink-muted);
+
+        &.is-current {
+            background-color: var(--dimensions-brand-tint);
+            color: var(--dimensions-brand-ink);
+        }
+    }
+
+    .dim-workshop-phase__mark {
+        display: grid;
+        grid-row: 1 / span 2;
+        place-items: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        border: 1px solid var(--dimensions-control-line);
+        border-radius: 50%;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1;
+    }
+
+    .dim-workshop-phase.is-done .dim-workshop-phase__mark {
+        border-color: var(--dimensions-success-edge);
+        background-color: var(--dimensions-success-tint);
+        color: var(--dimensions-success-ink);
+    }
+
+    .dim-workshop-phase.is-current .dim-workshop-phase__mark {
+        border-color: var(--dimensions-brand-fill);
+        background-color: var(--dimensions-brand-fill);
+        color: var(--dimensions-on-brand-fill);
+    }
+
+    .dim-workshop-phase__name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .dim-workshop-phase__detail {
+        grid-column: 2;
+        font-size: 0.75rem;
+        line-height: 1.4;
+    }
+
+    /* On a phone the phase in force and its place among the five; the whole list opens under them. */
+    .dim-workshop-trailphone {
+        padding: 0.75rem;
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        background-color: var(--dimensions-surface);
+
+        @include media-breakpoint-up(md) {
+            display: none;
+        }
+
+        summary {
+            display: grid;
+            gap: 0.5rem;
+            border-radius: var(--dimensions-radius-sm);
+            list-style: none;
+            cursor: pointer;
+
+            &::-webkit-details-marker {
+                display: none;
+            }
+
+            &:focus-visible {
+                outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+                outline-offset: 2px;
+            }
+        }
+
+        ol {
+            display: grid;
+            margin-top: 0.75rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid var(--dimensions-line);
+        }
+    }
+
+    .dim-workshop-trailphone__head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+
+        strong {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        > span {
+            color: var(--dimensions-ink-muted);
+        }
+
+        /* The arrow of a layer that opens, drawn from two edges so it takes the ink. */
+        &::after {
+            content: "";
+            width: 0.5rem;
+            height: 0.5rem;
+            margin-inline: auto 0.25rem;
+            border-inline-end: 2px solid var(--dimensions-ink-muted);
+            border-block-end: 2px solid var(--dimensions-ink-muted);
+            transform: translateY(-25%) rotate(45deg);
+        }
+    }
+
+    .dim-workshop-trailphone[open] .dim-workshop-trailphone__head::after {
+        transform: translateY(25%) rotate(-135deg);
+    }
+
+    .dim-workshop-trailphone__steps {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 0.25rem;
+
+        i {
+            height: 0.375rem;
+            border-radius: var(--dimensions-radius-xs);
+            background-color: var(--dimensions-surface-inset);
+        }
+
+        .is-done {
+            background-color: var(--dimensions-success-edge);
+        }
+
+        /* The ink and not the fill, which a dark page swallows. */
+        .is-current {
+            background-color: var(--dimensions-brand-ink);
+        }
+    }
+
+    .dim-workshop-trailphone__detail {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+    }
+
+    /* ---- What to do now -------------------------------------------------- */
+    .dim-workshop-now {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.25rem;
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        background-color: var(--dimensions-surface);
+
+        /* The one card of the page that waits for the learner. */
+        &.is-task {
+            border-color: var(--dimensions-brand-edge);
+        }
+    }
+
+    /* The button stands beside the text while both fit, and under it when a drawer or a long title leaves too little. */
+    .dim-workshop-now__body {
+        flex: 1 1 24rem;
+        min-width: 0;
+    }
+
+    @include media-breakpoint-down(md) {
+        .dim-workshop-now__body,
+        .dim-workshop-now__action {
+            flex-basis: 100%;
+        }
+
+        .dim-workshop-now .btn {
+            width: 100%;
+            min-height: 2.75rem;
+            align-content: center;
+        }
+    }
+
+    .dim-workshop-eyebrow {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .dim-workshop-now.is-task .dim-workshop-eyebrow {
+        color: var(--dimensions-brand-ink);
+    }
+
+    .dim-workshop-now__title {
+        margin: 0.125rem 0 0;
+        color: var(--dimensions-ink-strong);
+        font-size: 1.25rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+
+        /* A title first and a link second: the grades under it are what the page is about. */
+        > a {
+            color: inherit;
+        }
+    }
+
+    .dim-workshop-now__text {
+        max-width: 60ch;
+        padding-top: 0.25rem;
+        color: var(--dimensions-ink-muted);
+    }
+
+    /* ---- The cards ------------------------------------------------------- */
+    .dim-workshop-columns {
+        display: grid;
+        gap: 1rem;
+        align-items: start;
+
+        @include media-breakpoint-up(lg) {
+            &:not(.is-single) {
+                grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+            }
+        }
+    }
+
+    .dim-workshop-columns__main,
+    .dim-workshop-columns__aside {
+        display: grid;
+        gap: 1rem;
+
+        &:not(:has(> *)) {
+            display: none;
+        }
+    }
+
+    .dim-workshop-card {
+        padding: 1rem 1.25rem;
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        background-color: var(--dimensions-surface);
+    }
+
+    .dim-workshop-card__title {
+        margin: 0 0 0.5rem;
+        color: var(--dimensions-ink-strong);
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .dim-workshop-card__work {
+        overflow-wrap: anywhere;
+    }
+
+    .dim-workshop-card__text,
+    .dim-workshop-text {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+    }
+
+    /* What a teacher or a colleague wrote may be wider than its card. */
+    .dim-workshop-text {
+        overflow-x: auto;
+        overflow-wrap: break-word;
+
+        p:not(:last-child),
+        ul:not(:last-child),
+        ol:not(:last-child) {
+            margin-bottom: 0.5rem;
+        }
+
+        ul,
+        ol {
+            padding-inline-start: 1.25rem;
+            list-style: revert;
+        }
+
+        img:not(.icon) {
+            max-width: 100%;
+            height: auto;
+        }
+    }
+
+    /* ---- A list of works ------------------------------------------------- */
+    .dim-workshop-works > li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        padding-block: 0.75rem;
+
+        &:not(:first-child) {
+            border-top: 1px solid var(--dimensions-line);
+        }
+
+        &:last-child {
+            padding-bottom: 0;
+        }
+    }
+
+    .dim-workshop-works__picture {
+        flex: none;
+
+        .userpicture,
+        .userinitials {
+            margin: 0;
+        }
+    }
+
+    .dim-workshop-works__work {
+        display: grid;
+        flex: 1 1 12rem;
+        min-width: 0;
+        overflow-wrap: anywhere;
+
+        > a {
+            font-weight: 600;
+        }
+    }
+
+    .dim-workshop-works__meta {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+    }
+
+    .dim-workshop-works__feedback {
+        flex: 0 0 100%;
+    }
+
+    /* On a phone the name takes the line, and under it the state on one side and the button on the other. */
+    @include media-breakpoint-down(sm) {
+        .dim-workshop-works__work {
+            flex-basis: 70%;
+        }
+
+        .dim-workshop-works .btn {
+            min-height: 2.75rem;
+            padding-inline: 1rem;
+            align-content: center;
+        }
+
+        .dim-workshop-status + .btn,
+        .dim-workshop-status + form {
+            margin-inline-start: auto;
+        }
+    }
+
+    .dim-workshop-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.125rem 0.5rem;
+        border: 1px solid var(--dimensions-neutral-edge);
+        border-radius: var(--dimensions-radius-sm);
+        background-color: var(--dimensions-neutral-tint);
+        color: var(--dimensions-neutral-ink);
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.4;
+
+        &.is-next {
+            border-color: var(--dimensions-brand-edge);
+            background-color: var(--dimensions-brand-tint);
+            color: var(--dimensions-brand-ink);
+        }
+
+        &.is-done {
+            border-color: var(--dimensions-success-edge);
+            background-color: var(--dimensions-success-tint);
+            color: var(--dimensions-success-ink);
+        }
+    }
+
+    /* ---- The result ------------------------------------------------------ */
+    .dim-workshop-result {
+        display: grid;
+        gap: 1.25rem;
+
+        @include media-breakpoint-up(lg) {
+            &:has(.dim-workshop-result__conclusion) {
+                grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+            }
+        }
+    }
+
+    .dim-workshop-result__feedback {
+        grid-column: 1 / -1;
+    }
+
+    .dim-workshop-grades {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 2rem;
+        padding-top: 0.75rem;
+
+        &:not(:has(> *)) {
+            display: none;
+        }
+
+        /* The figure over its name, which the list has first for a screen reader. */
+        > div {
+            display: flex;
+            flex-direction: column-reverse;
+        }
+
+        dt {
+            color: var(--dimensions-ink-muted);
+            font-size: 0.875rem;
+            font-weight: 400;
+        }
+
+        dd {
+            color: var(--dimensions-ink-strong);
+            font-size: 1.75rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+
+            small {
+                color: var(--dimensions-ink-muted);
+                font-size: 1rem;
+                font-weight: 400;
+                white-space: pre;
+            }
+        }
+    }
+
+    .dim-workshop-criteria > li,
+    .dim-workshop-written > li {
+        padding-block: 0.75rem;
+        border-top: 1px solid var(--dimensions-line);
+        overflow-wrap: break-word;
+    }
+
+    .dim-workshop-criteria > li:last-child {
+        padding-bottom: 0;
+    }
+
+    .dim-workshop-criteria__name {
+        color: var(--dimensions-ink-strong);
+        font-size: 0.875rem;
+        font-weight: 600;
+
+        /* A criterion whose text sets its own title in bold: the rest of it reads as text. */
+        &:has(strong, b, h1, h2, h3, h4, h5, h6) {
+            color: var(--dimensions-ink-muted);
+            font-weight: 400;
+        }
+
+        strong,
+        b,
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6 {
+            margin: 0;
+            color: var(--dimensions-ink-strong);
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+    }
+
+    .dim-workshop-marks {
+        display: grid;
+        gap: 0.375rem;
+        padding-top: 0.5rem;
+        font-size: 0.875rem;
+
+        &:not(:has(> *)) {
+            display: none;
+        }
+
+        > li {
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+        }
+
+        div {
+            min-width: 0;
+        }
+    }
+
+    .dim-workshop-marks__count {
+        flex: none;
+        min-width: 2rem;
+        padding: 0.125rem 0.375rem;
+        border-radius: var(--dimensions-radius-sm);
+        background-color: var(--dimensions-brand-tint);
+        color: var(--dimensions-brand-ink);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    /* Written in a plain field, line breaks included. */
+    .dim-workshop-marks > .dim-workshop-marks__comment {
+        display: block;
+        padding-inline-start: 0.75rem;
+        border-inline-start: 2px solid var(--dimensions-line);
+        color: var(--dimensions-ink-muted);
+        white-space: pre-line;
+    }
+
+    .dim-workshop-written__title > span {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+    }
+}

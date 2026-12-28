@@ -1,0 +1,62 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_now
+
+    The one thing a learner has to do now in a Workshop activity, or why there is nothing.
+
+    Context variables required for this template:
+    * state - string, one of theme_dimensions\local\workshop_learner's states
+    * label - string, the small line over the title
+    * title - string
+    * text - string, may be empty
+    * task - boolean, whether the button is what the activity waits for
+    * action - object or null: primary (boolean), label, url and, when the target asks for it, sesskey
+
+    Example context (json):
+    {
+        "state": "assess",
+        "label": "What to do now",
+        "title": "Assess 2 more submissions",
+        "text": "You have assessed 1 of 3.",
+        "task": true,
+        "action": {
+            "primary": true,
+            "label": "Assess “Vaccines”",
+            "url": "#"
+        }
+    }
+}}
+<section class="dim-workshop-now{{#task}} is-task{{/task}}" data-state="{{state}}" aria-labelledby="dim-workshop-now-title">
+    <div class="dim-workshop-now__body">
+        <p class="dim-workshop-eyebrow">{{label}}</p>
+        <h2 class="dim-workshop-now__title" id="dim-workshop-now-title">{{title}}</h2>
+        {{#text}}<p class="dim-workshop-now__text">{{text}}</p>{{/text}}
+    </div>
+    {{#action}}
+    <div class="dim-workshop-now__action">
+        {{#sesskey}}
+        <form method="post" action="{{url}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <button type="submit" class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-secondary{{/primary}}">{{label}}</button>
+        </form>
+        {{/sesskey}}
+        {{^sesskey}}
+        <a class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-secondary{{/primary}}" href="{{url}}">{{label}}</a>
+        {{/sesskey}}
+    </div>
+    {{/action}}
+</section>

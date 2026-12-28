@@ -347,10 +347,16 @@ classes/local/phonenav.php     Which navbar controls become entries on a phone (
                                the user menu's while no layer is armed); templates/navbar_phonemenu, amd/src/phonemenu.js
                                (moves them, marks the nav), scss/phonenav.scss (hides below md).
 scss/focusmode.scss            Focus mode styles, compiled only while the master switch is on; the two skins.
-classes/local/workshop.php     The Workshop layout: the switch, the desk pages, the body classes.
-classes/output/mod_workshop_renderer.php  The work under assessment wrapped in a focusable region.
+classes/local/workshop.php     The Workshop layout: the switch, the desk pages, whose page is a learner's, the body classes.
+classes/local/workshop_learner.php  What a learner has to do in the activity now: one state, from core's own checks.
+classes/local/workshop_marks.php    The marks of several assessments, criterion by criterion, in core's four strategies.
+classes/output/workshop_learner_page.php  The learner's page: phases, task, works, result (templates/workshop_*.mustache).
+classes/output/mod_workshop_renderer.php  The learner's page in view_page(); the work under assessment as a focusable region.
 templates/workshop_work.mustache   That region.
-scss/workshop.scss             The Workshop layout, compiled only while its switch is on, after focusmode.scss.
+templates/workshop_assessment.mustache  The assessment as a named region, with the bar, head and foot of its sheet.
+amd/src/workshopdesk.js, amd/src/local/workshopsheet.js  Names of the assessment's headings and groups; the sheet of a narrow screen.
+scss/workshop.scss, scss/workshop_learner.scss, scss/workshop_sheet.scss  The Workshop layout, compiled only while its
+                               switch is on, after focusmode.scss.
 amd/src/focusmode.js           The switch in place (class, header actions, focus, the web service) and the width.
 amd/src/helpmodal.js           A help popover too long for its cap opens as a core/modal when activated; armed on every page
                                by standard_top_of_body_html(); shares post.scss's help rhythm; helpmodal_source_test.
@@ -614,8 +620,8 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **What core and Bootstrap leave unreadable is `scss/darkrepairs.scss`, under BOTH palettes:** the controls filled with
   the brand (a ticked box, a radio, a switch, a progress bar, a range, a native control's `accent-color`), whose fill is
   lifted to 3:1 on the lightest surface with the mark that reads on it; a focused button's ring, which core darkens to
-  black for a dark brand; and a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
-  for a light tint. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
+  black for a dark brand; a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
+  for a light tint; and the links that switch the phase on the Workshop's board, which core keeps light. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
 - **A coloured `.bg-*` fill is the same in both modes, in core and in Boost Union, and an ink is not:** a
   `.btn.bg-secondary` or `.btn.bg-warning` with no `.text-*` of its own (Boost Union's `#back-to-top` and course header
@@ -3260,12 +3266,24 @@ version's decisions; the switch in place and the owner's decisions D1-D5 of 2026
 page carries a class (`workshop::body_classes()`) and the renderer returns core's markup to the byte. Stages and
 decisions: `docs/workshop/README.md`.
 
-- **Two body classes scope everything.** `dimensions-workshop` is on every page of the activity, and
-  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`. The sheet reaches the whole site, so a rule
-  outside both restyles every page (`workshop_scss_test`).
-- **The renderer adds one element, a region with `tabindex="0"`.** The work scrolls on its own, and an element that
-  scrolls is reached from the keyboard only when it takes the focus itself. Nothing else of the activity's markup is
-  overridden, and stage 1 has no JavaScript.
+- **Three body classes scope everything.** `dimensions-workshop` is on every page of the activity,
+  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`, and `dimensions-workshop-learner` on `view.php` for
+  a learner. The sheets reach the whole site, so a rule outside them restyles every page (`workshop_scss_test`).
+- **A learner's page is for who holds none of `workshop::STAFF_CAPABILITIES`.** `workshop_test` reads the capabilities core's
+  page asks for from core's source, so one core adds reddens it: answer it in the page or add it to the list.
+- **The state asks core, never the dates alone** (`creating_submission_allowed()`, `assessing_allowed()`,
+  `check_examples_assessed_before_assessment()`): dates only choose the words. A new state needs its words in
+  `workshop_learner_page::now()` (tested) and its label.
+- **Core's page created the assessment of each example when it was read; this one does not.** An example nobody opened is a
+  form that posts `assess=on` with the session key, and core creates it there.
+- `workshopallocation_live`'s states are compared by the values it prints in `data-state`, and its strings are used for the
+  two states taken from it. The theme's CI has no such plugin.
+- **The renderer wraps, it does not rewrite.** The work is a region with `tabindex="0"`: it scrolls on its own, and an element
+  that scrolls is reached from the keyboard only when it takes the focus itself. The assessment is a region too, and
+  `workshopdesk` names its headings and groups from what core printed. No node of core's form moves.
+- **The sheet is core's own `.assessment-form` box, fixed below `lg`**, one fieldset at a time (a grid rubric's rows count as
+  steps). No error may stay in a hidden step: a step with one is opened first or named in the head. z 1050, under core's
+  dialogues; a control added to the form by another plugin lands in the step whose fieldset holds it.
 - **The work spans 40 grid rows on purpose**: core prints the instructions, each assessment and the teacher's form as
   siblings, in a number that varies, and all of them must find the second column free.
 - **`max-height: max-content` undoes a height core's script writes in the element** (`workshopview.js`, the phase board),
