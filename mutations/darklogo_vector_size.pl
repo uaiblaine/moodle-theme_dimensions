@@ -1,2 +1,2 @@
-# Ask Boost Union's route to resize a vector image.
-s/\(\$vector \? '1' : self::SIZE\[\$variant\]\)/self::SIZE[\$variant]/;
+# Ask a size of a vector image: Boost Union's route would resize what must be served as it is.
+s/\(\$vector \? '1' : self::SIZE\)/self::SIZE/;

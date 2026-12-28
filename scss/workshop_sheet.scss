@@ -1,0 +1,342 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+
+// The assessment form of the Workshop activity as a sheet over the work, below the width of the two columns. Compiled
+// only while the layout is on, like workshop.scss. The markup is core's form with the parts templates/
+// workshop_assessment.mustache prints; amd/src/local/workshopsheet.js writes the classes on the body and on the steps.
+// Everything stands under a body class the module writes, so without JavaScript the page is stage 1's, and inside a
+// screen no wider than the breakpoint, so paper and a wide screen are as well.
+
+/* The parts of the sheet have no place outside it. */
+body.dimensions-workshop-desk {
+    .dimensions-workshop-sheethead,
+    .dimensions-workshop-sheetfoot,
+    .dimensions-workshop-bar,
+    .dimensions-workshop-error {
+        display: none;
+    }
+
+    /* Beside the work the assessment is as wide as what it holds, by its own automatic margins: an editor is wider than the
+       narrowest column. The region around it is sized the same way. */
+    .dimensions-workshop-assessment {
+        margin-inline: auto;
+    }
+}
+
+body.dimensions-workshop-desk.dimensions-workshop-steps {
+    @media screen and (max-width: #{map-get($grid-breakpoints, "lg") - 0.02}) {
+        /* ---- The page under it ---------------------------------------------- */
+        /* The end of the page clears the bar, and the whole work can be scrolled above the open sheet: as much room as each
+           of them covers. */
+        &::after {
+            display: block;
+            height: 5rem;
+            content: "";
+        }
+
+        &.dimensions-workshop-open::after {
+            height: 66vh;
+        }
+
+        /* Boost Union's way back to the top stands above the bar. */
+        #boost-union-footer-buttons {
+            bottom: 5rem;
+        }
+
+        /* A link reached with the keyboard stops above what covers the foot of the screen. */
+        [role="main"] a,
+        [role="main"] button {
+            scroll-margin-bottom: 5rem;
+        }
+
+        &.dimensions-workshop-open .dimensions-workshop-work a {
+            scroll-margin-bottom: 68vh;
+        }
+
+        /* Core's section that folds has nothing left in the page to fold, and may have been left folded. */
+        .assessment-form-wrapper .collapsibleregioncaption {
+            display: none;
+        }
+
+        /* ---- The bar -------------------------------------------------------- */
+        .dimensions-workshop-bar {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0));
+            border-top: 1px solid var(--dimensions-line);
+            background: var(--dimensions-surface);
+            box-shadow: var(--dimensions-elevation-md);
+            color: var(--dimensions-ink);
+
+            p {
+                margin: 0;
+                font-size: 0.875rem;
+            }
+
+            strong {
+                display: block;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+
+            span {
+                color: var(--dimensions-ink-muted);
+            }
+
+            .btn {
+                flex: 0 0 auto;
+                min-height: 2.75rem;
+            }
+        }
+
+        &.dimensions-workshop-open .dimensions-workshop-bar {
+            display: none;
+        }
+
+        /* ---- The sheet ------------------------------------------------------ */
+        /* Hidden by visibility and not taken out of the page: the editor of the feedback is built in it while it is
+           closed. */
+        .assessment-form {
+            position: fixed;
+            right: 0;
+            bottom: 0;
+            left: 0;
+            z-index: 1050;
+            display: flex;
+            flex-direction: column;
+            max-height: 66vh;
+            border-top: 1px solid var(--dimensions-line);
+            border-radius: var(--dimensions-radius-xl) var(--dimensions-radius-xl) 0 0;
+            background: var(--dimensions-surface);
+            box-shadow: var(--dimensions-elevation-lg);
+            color: var(--dimensions-ink);
+            visibility: hidden;
+        }
+
+        &.dimensions-workshop-open .assessment-form {
+            visibility: visible;
+        }
+
+        .dimensions-workshop-sheethead,
+        .dimensions-workshop-sheetfoot,
+        .assessment-form .mform {
+            width: 100%;
+            max-width: 45rem;
+            margin-inline: auto;
+            padding-inline: 1rem;
+        }
+
+        .dimensions-workshop-sheethead {
+            display: block;
+            flex: 0 0 auto;
+            padding-block: 0.5rem;
+        }
+
+        .dimensions-workshop-sheettitle {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+
+            h3 {
+                flex: 1 1 auto;
+                margin: 0;
+                font-size: 1rem;
+                font-weight: 600;
+            }
+
+            span {
+                color: var(--dimensions-ink-muted);
+                font-size: 0.875rem;
+                font-variant-numeric: tabular-nums;
+            }
+        }
+
+        .dimensions-workshop-sheetclose {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.75rem;
+            height: 2.75rem;
+            margin-inline-end: -0.75rem;
+            border: 0;
+            border-radius: var(--dimensions-radius-md);
+            background: transparent;
+            color: var(--dimensions-ink-muted);
+
+            &:hover {
+                background: var(--dimensions-hover);
+                color: var(--dimensions-ink);
+            }
+        }
+
+        .dimensions-workshop-sheetclose:focus-visible,
+        .dimensions-workshop-sheettitle h3:focus-visible {
+            border-radius: var(--dimensions-radius-xs);
+            outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+            outline-offset: 2px;
+        }
+
+        .dimensions-workshop-sheetfoot {
+            display: flex;
+            flex: 0 0 auto;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0));
+
+            .btn {
+                min-height: 2.75rem;
+            }
+
+            [data-action="workshop-sheet-next"] {
+                margin-inline-start: auto;
+            }
+        }
+
+        /* ---- One step at a time --------------------------------------------- */
+        .assessment-form .mform {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden auto;
+            overscroll-behavior: contain;
+        }
+
+        .assessment-form .dimensions-workshop-off,
+        .assessment-form .mform:not(.dimensions-workshop-last) > :not(fieldset) {
+            display: none;
+        }
+
+        /* The title of each fieldset is the sheet's own. Core's is a flexible row by a utility class no rule outweighs, so
+           it leaves the layout instead. */
+        .assessment-form .mform > fieldset > .d-flex {
+            position: absolute;
+            visibility: hidden;
+        }
+
+        /* An option is a target of 44 pixels, and the chosen one is seen as a whole. */
+        .assessment-form .mform.assessmentform [data-fieldtype="group"] .form-check-inline,
+        .assessment-form .mform.assessmentform #id_rubric-grid-wrapper .form-check-label {
+            display: flex;
+            flex: 1 0 100%;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 2.75rem;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--dimensions-control-line);
+            border-radius: var(--dimensions-radius-md);
+            text-align: start;
+
+            input {
+                flex: 0 0 auto;
+                float: none;
+                margin: 0;
+            }
+
+            &:has(> input:checked) {
+                border-color: var(--dimensions-brand-edge);
+                background: var(--dimensions-brand-tint);
+                color: var(--dimensions-brand-ink);
+            }
+        }
+
+        .assessment-form .mform.assessmentform [data-fieldtype="group"] br {
+            display: none;
+        }
+
+        /* Core sets the margin of an option in a group with !important, a tenth of a rem: the rest is the row's. */
+        .assessment-form [data-fieldtype="group"] .flex-wrap {
+            row-gap: 0.25rem;
+        }
+
+        .assessment-form .mform.assessmentform #id_rubric-grid-wrapper .form-check-label {
+            margin: 0 0 0.25rem;
+        }
+
+        /* A criterion of a grid rubric is a card beside the work; in the sheet it is all there is. */
+        .assessment-form .mform.assessmentform #id_rubric-grid-wrapper .rubric-grid tr {
+            margin: 0;
+            padding: 0;
+            border: 0;
+
+            &.dimensions-workshop-off {
+                display: none;
+            }
+
+            .form-check {
+                padding: 0;
+            }
+        }
+
+        /* The last step holds the editor and core's buttons, which send the form: a lower editor and buttons held at the
+           foot keep both in sight, where the screen has the height for it. */
+        .assessment-form .tox-tinymce,
+        .assessment-form [data-fieldtype="editor"] textarea {
+            max-height: 12rem;
+        }
+
+        .assessment-form [data-groupname="buttonar"] {
+            background: var(--dimensions-surface);
+
+            .btn {
+                min-height: 2.75rem;
+            }
+
+            @media (min-height: 40rem) {
+                position: sticky;
+                bottom: 0;
+                z-index: 5;
+            }
+        }
+
+        .dimensions-workshop-error {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--bs-form-invalid-color, var(--dimensions-danger-ink));
+            font-size: 0.875rem;
+        }
+
+        /* Core writes the message's display in the element. */
+        .dimensions-workshop-solved .invalid-feedback,
+        .dimensions-workshop-solved .dimensions-workshop-error {
+            position: absolute;
+            visibility: hidden;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            &.dimensions-workshop-open .assessment-form {
+                animation: dimensions-workshop-enter var(--dimensions-motion-fast) var(--dimensions-motion-ease);
+            }
+        }
+    }
+
+    @keyframes dimensions-workshop-enter {
+        from {
+            opacity: 0;
+            transform: translateY(0.25rem);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}

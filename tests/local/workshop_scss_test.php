@@ -39,13 +39,19 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class workshop_scss_test extends \advanced_testcase {
+    /** @var array The sheets of the layout: the activity's pages, and the learner's page. */
+    private const SHEETS = ['workshop.scss', 'workshop_learner.scss'];
+
     /**
-     * The sheet without its comments.
+     * The sheets without their comments.
      *
      * @return string
      */
     private static function sheet(): string {
-        $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/workshop.scss');
+        $source = implode("\n", array_map(
+            static fn(string $sheet): string => (string) file_get_contents(dirname(__DIR__, 2) . '/scss/' . $sheet),
+            self::SHEETS
+        ));
         $source = (string) preg_replace('~/\*.*?\*/~s', '', $source);
         return (string) preg_replace('~(^|\s)//[^\n]*~m', '$1', $source);
     }
@@ -81,7 +87,7 @@ final class workshop_scss_test extends \advanced_testcase {
      * Every rule stands under a body class only a page of the activity carries.
      */
     public function test_every_rule_is_scoped_to_the_activity(): void {
-        $scoped = '~^body(\.[\w-]+)*\.dimensions-workshop(-desk)?(?![\w-])~';
+        $scoped = '~^body(\.[\w-]+)*\.dimensions-workshop(-desk|-learner)?(?![\w-])~';
         $this->assertSame(0, preg_match($scoped, '[role="main"]'), 'the check sees an unscoped selector');
 
         $selectors = self::outer_selectors(self::sheet());
@@ -92,20 +98,25 @@ final class workshop_scss_test extends \advanced_testcase {
     }
 
     /**
-     * The sheet is in the theme's SCSS while the layout is on, and is not while it is off.
+     * The sheets are in the theme's SCSS while the layout is on, and are not while it is off.
      */
     public function test_the_sheet_is_served_only_while_the_layout_is_on(): void {
         global $CFG;
         require_once($CFG->dirroot . '/theme/dimensions/lib.php');
         $this->resetAfterTest();
-        $sheet = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/workshop.scss');
         $theme = \core\output\theme_config::load('dimensions');
 
         set_config(workshop::SETTING, yesno::YES, 'theme_dimensions');
-        $this->assertStringContainsString($sheet, theme_dimensions_get_main_scss_content($theme));
+        $served = theme_dimensions_get_main_scss_content($theme);
+        foreach (self::SHEETS as $sheet) {
+            $source = (string) file_get_contents(dirname(__DIR__, 2) . '/scss/' . $sheet);
+            $this->assertStringContainsString($source, $served, $sheet);
+        }
 
         set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
-        $this->assertStringNotContainsString(workshop::DESK_CLASS, theme_dimensions_get_main_scss_content($theme));
+        $served = theme_dimensions_get_main_scss_content($theme);
+        $this->assertStringNotContainsString(workshop::DESK_CLASS, $served);
+        $this->assertStringNotContainsString(workshop::LEARNER_CLASS, $served);
     }
 
     /**

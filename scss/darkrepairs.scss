@@ -14,8 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 // What core and Bootstrap leave unreadable on a dark page, under both dark palettes: the controls filled with the brand
-// colour, a focused button's ring, the ink on a fill that stays light and a table's coloured rows. Loaded after
-// scss/adaptivepalette.scss, whose functions and surfaces it reads under the adaptive palette.
+// colour, a focused button's ring, the ink on a fill that stays light, a table's coloured rows and the links of the
+// Workshop's phase board. Loaded after scss/adaptivepalette.scss, whose functions and surfaces it reads under the
+// adaptive palette.
 //
 // @package    theme_dimensions
 // @copyright  2026 Anderson Blaine
@@ -184,4 +185,11 @@ $light-fills: (
     :root[data-bs-theme="dark"] .table > * :is(.table-#{$tone}, .table-#{$tone} *) {
         --#{$prefix}code-color: var(--#{$prefix}table-code-color, #{$code-color-dark});
     }
+}
+
+/* ---- The Workshop's phase board ---- */
+/* Core paints the board in the same light colours in both modes and gives the links of its tasks the ink of their cell. The
+   links that switch the phase, in the row of titles, keep the page's: light on light in dark mode. */
+:root[data-bs-theme="dark"] .path-mod-workshop .userplan dt a {
+    color: inherit;
 }

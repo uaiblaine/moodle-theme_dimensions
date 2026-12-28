@@ -47,8 +47,29 @@ final class workshop {
     /** @var string The body class of the pages that lay the work beside its assessment. */
     public const DESK_CLASS = 'dimensions-workshop-desk';
 
+    /** @var string The body class of the activity's page where the theme draws it for a learner. */
+    public const LEARNER_CLASS = 'dimensions-workshop-learner';
+
     /** @var array The page types with a work and its assessment form: a colleague's work, and an example. */
     private const DESK_PAGETYPES = ['mod-workshop-assessment', 'mod-workshop-exassessment'];
+
+    /** @var string The page type of the activity's own page. */
+    private const VIEW_PAGETYPE = 'mod-workshop-view';
+
+    /**
+     * @var array The capabilities for which core's page prints something the learner's page does not: who holds one of
+     *      them keeps core's page. They are the ones mod_workshop's renderer and user plan ask for.
+     */
+    public const STAFF_CAPABILITIES = [
+        'moodle/course:manageactivities',
+        'mod/workshop:allocate',
+        'mod/workshop:editdimensions',
+        'mod/workshop:manageexamples',
+        'mod/workshop:overridegrades',
+        'mod/workshop:switchphase',
+        'mod/workshop:viewallassessments',
+        'mod/workshop:viewallsubmissions',
+    ];
 
     /**
      * Whether the site uses the theme's layout of the activity.
@@ -72,6 +93,23 @@ final class workshop {
     }
 
     /**
+     * Whether the theme draws the activity's page as a learner's: what to do now, the works to assess, the result.
+     *
+     * A learner sends a work or assesses one, and manages nothing. Everybody else keeps core's page, a visitor who may
+     * only look at the activity included.
+     *
+     * @param \moodle_page $page The page being rendered.
+     * @return bool
+     */
+    public static function is_learner_page(\moodle_page $page): bool {
+        return $page->pagetype === self::VIEW_PAGETYPE
+            && self::enabled()
+            && $page->context->contextlevel == CONTEXT_MODULE
+            && has_any_capability(['mod/workshop:submit', 'mod/workshop:peerassess'], $page->context)
+            && !has_any_capability(self::STAFF_CAPABILITIES, $page->context);
+    }
+
+    /**
      * The body classes a page carries for this feature.
      *
      * @param \moodle_page $page The page being rendered.
@@ -81,6 +119,10 @@ final class workshop {
         if (!str_starts_with((string) $page->pagetype, 'mod-workshop-') || !self::enabled()) {
             return [];
         }
-        return self::is_desk($page) ? [self::BODY_CLASS, self::DESK_CLASS] : [self::BODY_CLASS];
+        return array_merge(
+            [self::BODY_CLASS],
+            self::is_desk($page) ? [self::DESK_CLASS] : [],
+            self::is_learner_page($page) ? [self::LEARNER_CLASS] : []
+        );
     }
 }

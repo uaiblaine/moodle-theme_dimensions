@@ -1,0 +1,163 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_learner
+
+    A Workshop activity's page for a learner: the phases, what to do now or the result, the works, and beside them the
+    learner's own work and the teacher's instructions.
+
+    Context variables required for this template:
+    * trail - object for theme_dimensions/workshop_trail
+    * now - object for theme_dimensions/workshop_now, or null once the activity is closed
+    * result - object for theme_dimensions/workshop_result, or null before that
+    * columns - boolean, whether both cards and aside have something
+    * cards - array of objects for theme_dimensions/workshop_works
+    * aside - array of cards: title, text (string), work and url (the learner's work), locked (boolean), content (HTML)
+    * published - object for theme_dimensions/workshop_works, or null
+
+    Example context (json):
+    {
+        "trail": {
+            "phases": [
+                {
+                    "number": 1,
+                    "name": "Setup",
+                    "detail": "done",
+                    "done": true,
+                    "current": false
+                },
+                {
+                    "number": 2,
+                    "name": "Submission",
+                    "detail": "1 to 8 December",
+                    "done": true,
+                    "current": false
+                },
+                {
+                    "number": 3,
+                    "name": "Assessment",
+                    "detail": "until 30 December, 11:13 AM",
+                    "done": false,
+                    "current": true
+                },
+                {
+                    "number": 4,
+                    "name": "Grading",
+                    "detail": "",
+                    "done": false,
+                    "current": false
+                },
+                {
+                    "number": 5,
+                    "name": "Closed",
+                    "detail": "your result appears here",
+                    "done": false,
+                    "current": false
+                }
+            ],
+            "name": "Assessment",
+            "detail": "until 30 December, 11:13 AM",
+            "position": "step 3 of 5"
+        },
+        "now": {
+            "state": "assess",
+            "label": "What to do now",
+            "title": "Assess 2 more submissions",
+            "text": "You have assessed 1 of 3.",
+            "task": true,
+            "action": {
+                "primary": true,
+                "label": "Assess “Vaccines”",
+                "url": "#"
+            }
+        },
+        "result": null,
+        "columns": true,
+        "cards": [
+            {
+                "title": "Submissions to assess",
+                "rows": [
+                    {
+                        "title": "Vaccines: checking facts",
+                        "url": "#",
+                        "picture": "",
+                        "meta": "Mariana Nunes",
+                        "status": {
+                            "next": true,
+                            "text": "Next"
+                        },
+                        "action": {
+                            "label": "Assess",
+                            "url": "#"
+                        },
+                        "feedback": ""
+                    },
+                    {
+                        "title": "Virtual scales",
+                        "url": "#",
+                        "picture": "",
+                        "meta": "you gave 20 of 80",
+                        "status": {
+                            "done": true,
+                            "text": "Assessed"
+                        },
+                        "action": {
+                            "label": "Review",
+                            "url": "#",
+                            "sesskey": "abc"
+                        },
+                        "feedback": ""
+                    }
+                ]
+            }
+        ],
+        "aside": [
+            {
+                "title": "Your work",
+                "work": "Photosynthesis at home",
+                "url": "#",
+                "text": "Sent on 24 December. It can no longer be changed."
+            },
+            {
+                "title": "How to assess",
+                "content": "<p>Read the whole plan before you mark it.</p>"
+            }
+        ],
+        "published": null
+    }
+}}
+<div class="dim-workshop">
+    {{#trail}}{{> theme_dimensions/workshop_trail }}{{/trail}}
+    {{#now}}{{> theme_dimensions/workshop_now }}{{/now}}
+    {{#result}}{{> theme_dimensions/workshop_result }}{{/result}}
+    <div class="dim-workshop-columns{{^columns}} is-single{{/columns}}">
+        <div class="dim-workshop-columns__main">
+            {{#cards}}{{> theme_dimensions/workshop_works }}{{/cards}}
+        </div>
+        <div class="dim-workshop-columns__aside">
+            {{#aside}}
+            <section class="dim-workshop-card">
+                <h3 class="dim-workshop-card__title">{{title}}</h3>
+                {{#work}}<p class="dim-workshop-card__work"><a href="{{url}}">{{work}}</a></p>{{/work}}
+                {{#locked}}<p><span class="dim-workshop-status"><i class="fa fa-lock" aria-hidden="true"></i>{{#str}} workshoplocked, theme_dimensions {{/str}}</span></p>{{/locked}}
+                {{#text}}<p class="dim-workshop-card__text">{{text}}</p>{{/text}}
+                {{#content}}<div class="dim-workshop-text">{{{content}}}</div>{{/content}}
+            </section>
+            {{/aside}}
+        </div>
+    </div>
+    {{#published}}{{> theme_dimensions/workshop_works }}{{/published}}
+</div>

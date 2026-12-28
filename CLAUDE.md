@@ -253,9 +253,10 @@ classes/local/flavourchoice.php  The look a person chose among the offered Boost
 classes/local/lookcohorts.php  One cohort per offered look, holding the people who chose it, for Boost Union's smart menu
                                rules; its reconcile and emptying tasks in classes/task/, its deletion observer in db/events.php.
 classes/local/addressscheme.php  The one rule on an address's scheme, for an allowlist; pure, stricter than parse_url().
-classes/local/darklogo.php     The logo variants for dark surfaces, over Boost Union's two dark mode logo files: the address
-                               (the extra SCSS callback's), the logo in force (Boost Union's flavour lookup, renderer
-                               only), the body classes. Section "Boost Union's dark mode settings".
+classes/local/darklogo.php     The compact logo's variant for dark surfaces, over Boost Union's dark mode compact logo (the
+                               site's, or a flavour's own): the addresses (the extra SCSS callback's), the logo the page
+                               shows (Boost Union's flavour lookup, renderer only), the body classes. Section "Boost
+                               Union's dark mode settings".
 classes/local/darklogoupgrade.php  The upgrade's move of the theme's two retired dark logos to Boost Union's settings.
 classes/local/profileaccess.php   Who may reach another user's profile. Only ever PREVENTs.
 classes/recommendation/*.php   The theme's items in Boost Union's recommendations overview.
@@ -346,10 +347,16 @@ classes/local/phonenav.php     Which navbar controls become entries on a phone (
                                the user menu's while no layer is armed); templates/navbar_phonemenu, amd/src/phonemenu.js
                                (moves them, marks the nav), scss/phonenav.scss (hides below md).
 scss/focusmode.scss            Focus mode styles, compiled only while the master switch is on; the two skins.
-classes/local/workshop.php     The Workshop layout: the switch, the desk pages, the body classes.
-classes/output/mod_workshop_renderer.php  The work under assessment wrapped in a focusable region.
+classes/local/workshop.php     The Workshop layout: the switch, the desk pages, whose page is a learner's, the body classes.
+classes/local/workshop_learner.php  What a learner has to do in the activity now: one state, from core's own checks.
+classes/local/workshop_marks.php    The marks of several assessments, criterion by criterion, in core's four strategies.
+classes/output/workshop_learner_page.php  The learner's page: phases, task, works, result (templates/workshop_*.mustache).
+classes/output/mod_workshop_renderer.php  The learner's page in view_page(); the work under assessment as a focusable region.
 templates/workshop_work.mustache   That region.
-scss/workshop.scss             The Workshop layout, compiled only while its switch is on, after focusmode.scss.
+templates/workshop_assessment.mustache  The assessment as a named region, with the bar, head and foot of its sheet.
+amd/src/workshopdesk.js, amd/src/local/workshopsheet.js  Names of the assessment's headings and groups; the sheet of a narrow screen.
+scss/workshop.scss, scss/workshop_learner.scss, scss/workshop_sheet.scss  The Workshop layout, compiled only while its
+                               switch is on, after focusmode.scss.
 amd/src/focusmode.js           The switch in place (class, header actions, focus, the web service) and the width.
 amd/src/helpmodal.js           A help popover too long for its cap opens as a core/modal when activated; armed on every page
                                by standard_top_of_body_html(); shares post.scss's help rhythm; helpmodal_source_test.
@@ -613,8 +620,8 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **What core and Bootstrap leave unreadable is `scss/darkrepairs.scss`, under BOTH palettes:** the controls filled with
   the brand (a ticked box, a radio, a switch, a progress bar, a range, a native control's `accent-color`), whose fill is
   lifted to 3:1 on the lightest surface with the mark that reads on it; a focused button's ring, which core darkens to
-  black for a dark brand; and a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
-  for a light tint. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
+  black for a dark brand; a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
+  for a light tint; and the links that switch the phase on the Workshop's board, which core keeps light. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
 - **A coloured `.bg-*` fill is the same in both modes, in core and in Boost Union, and an ink is not:** a
   `.btn.bg-secondary` or `.btn.bg-warning` with no `.text-*` of its own (Boost Union's `#back-to-top` and course header
@@ -660,15 +667,25 @@ button brand, the four Bootstrap colours, the seven activity icon colours). The 
   paints the same file behind the light image on a dark surface, which is also the `.navbar-dark` bar in the light mode.
   The compact consumers of `scss/post.scss` are `.logo:not(.logodarkmode)`, so Boost Union's dark image is never
   painted over (gates `darklogo_bu_image_navbar`, `darklogo_bu_image_drawer`). What is left to the variant is the dark
-  navbar and drawer band of the light mode. The full logo needs no rule: its consumer keys on `#logoimage`, which Boost
-  Union hides in dark mode.
-- **`darklogo::url()` composes the address Boost Union's renderer composes** (same route, same default sizes, `1/` for a
-  vector image) and never asks the renderer, which answers nothing while core's colour modes are off and reads the page.
-  Its route serves these areas without a login. Re-read `get_logo_url()`, `get_compact_logo_url()` and
-  `util\pluginfile::serve_pluginfile()`'s first branch on every Boost Union update.
-- **A flavour's own logo still disarms the theme's variant** (`darklogo::site_logo_in_force()`), whether or not the
-  flavour has a dark mode logo: Boost Union's "same level" rule (a dark value applies only beside a light value on the
-  same level, flavour over site) is its renderer's, and the theme asks nothing about it.
+  navbar and drawer band of the light mode. The full logo has no variant: the login page's ground is dark in the dark
+  colour mode alone, where Boost Union hides `#logoimage` for its dark image, so a rule on it painted nothing and went
+  in 2026100747. `darklogo::FULL` stays as the name the upgrade moved the theme's retired upload to.
+- **`darklogo::url()` and `darklogo::flavour_url()` compose the addresses Boost Union's renderer composes** (same
+  routes, same default size, `1/` for a vector image) and never ask the renderer, which answers nothing while core's
+  colour modes are off and reads the page. Its route serves the site's areas without a login and a flavour's as it
+  serves the flavour's light logo. Re-read `get_compact_logo_url()` and `util\pluginfile::serve_pluginfile()`'s two
+  logo branches on every Boost Union update.
+- **The dark file painted is the one of the level whose logo the page shows** (`darklogo::body_classes()`, in Boost
+  Union's order: a flavour's own compact logo, the multi-tenancy extension's, the site's). Boost Union's "same level"
+  rule holds here too: a flavour's dark file counts only beside the flavour's own compact logo. The site's dark file
+  is never painted over a flavour's or a tenant's logo.
+- **A flavour's address lives in that flavour's sheet under its own name, and a second body class points at it.** The
+  extra SCSS callback learns the flavour being compiled from `$themeboostunionappliedflavour` and writes
+  `--dimensions-logo-compact-flavour-dark-src`; `body.dimensions-darklogo-flavour` re-points the name every surface
+  reads to it, with "none" as its fallback. Never write a flavour's address under the site's name
+  (`--dimensions-logo-compact-dark-src`): a page of that flavour served the site's sheet, or the reverse, would paint
+  one organisation's logo over another's (gates `darklogo_flavour_property_own`, `darklogo_flavour_class_written`,
+  `darklogo_flavour_source_rule`).
 - **The theme's copy of the mobile drawer carries Boost Union's dark image** (merged from upstream with its snapshot):
   `{{# output.get_compact_logo_url_darkmode }}` is a renderer method the theme inherits and does not override.
 - **Colours, by palette.** Boost Union emits `$bu-*-darkmode` variables and maps from its pre SCSS, only for the colours that
@@ -3249,12 +3266,24 @@ version's decisions; the switch in place and the owner's decisions D1-D5 of 2026
 page carries a class (`workshop::body_classes()`) and the renderer returns core's markup to the byte. Stages and
 decisions: `docs/workshop/README.md`.
 
-- **Two body classes scope everything.** `dimensions-workshop` is on every page of the activity, and
-  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`. The sheet reaches the whole site, so a rule
-  outside both restyles every page (`workshop_scss_test`).
-- **The renderer adds one element, a region with `tabindex="0"`.** The work scrolls on its own, and an element that
-  scrolls is reached from the keyboard only when it takes the focus itself. Nothing else of the activity's markup is
-  overridden, and stage 1 has no JavaScript.
+- **Three body classes scope everything.** `dimensions-workshop` is on every page of the activity,
+  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`, and `dimensions-workshop-learner` on `view.php` for
+  a learner. The sheets reach the whole site, so a rule outside them restyles every page (`workshop_scss_test`).
+- **A learner's page is for who holds none of `workshop::STAFF_CAPABILITIES`.** `workshop_test` reads the capabilities core's
+  page asks for from core's source, so one core adds reddens it: answer it in the page or add it to the list.
+- **The state asks core, never the dates alone** (`creating_submission_allowed()`, `assessing_allowed()`,
+  `check_examples_assessed_before_assessment()`): dates only choose the words. A new state needs its words in
+  `workshop_learner_page::now()` (tested) and its label.
+- **Core's page created the assessment of each example when it was read; this one does not.** An example nobody opened is a
+  form that posts `assess=on` with the session key, and core creates it there.
+- `workshopallocation_live`'s states are compared by the values it prints in `data-state`, and its strings are used for the
+  two states taken from it. The theme's CI has no such plugin.
+- **The renderer wraps, it does not rewrite.** The work is a region with `tabindex="0"`: it scrolls on its own, and an element
+  that scrolls is reached from the keyboard only when it takes the focus itself. The assessment is a region too, and
+  `workshopdesk` names its headings and groups from what core printed. No node of core's form moves.
+- **The sheet is core's own `.assessment-form` box, fixed below `lg`**, one fieldset at a time (a grid rubric's rows count as
+  steps). No error may stay in a hidden step: a step with one is opened first or named in the head. z 1050, under core's
+  dialogues; a control added to the form by another plugin lands in the step whose fieldset holds it.
 - **The work spans 40 grid rows on purpose**: core prints the instructions, each assessment and the teacher's form as
   siblings, in a number that varies, and all of them must find the second column free.
 - **`max-height: max-content` undoes a height core's script writes in the element** (`workshopview.js`, the phase board),

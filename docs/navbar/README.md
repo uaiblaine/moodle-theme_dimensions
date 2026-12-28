@@ -494,18 +494,23 @@ Boost Union's.
   the same rule with no template change; the login page's panel and band are navy in either mode, so they take the
   dark variant whatever `data-bs-theme` says. Boost Union's login page shows the full logo (`#logoimage`) on the
   page's own surface, so it swaps in dark mode only.
-- Each variant is decided on its own (`classes/local/darklogo.php`): two body classes,
-  `dimensions-darklogo-compact` and `dimensions-darklogo-full`, because a flavour sets `look_logo` and
-  `look_logocompact` separately and Boost Union resolves each logo on its own field.
+- Only the compact logo has a variant (`classes/local/darklogo.php`, body class `dimensions-darklogo-compact`).
+  The full logo's surface is dark in the dark colour mode alone, where Boost Union already shows its dark image in
+  place of the light one, so a rule for it never painted anything and was removed (2026100747).
 - The URLs reach the stylesheet through the extra SCSS callback, as Boost does with its background image:
   theme CSS is rebuilt when a file setting changes. They are Boost Union's pluginfile URLs, composed as its renderer
   composes them, absolute, passed through `styleurl::safe()` like every url printed in a CSS context, and declared
   on the root with the shift that moves the light image, both only while the variant can be painted;
   `scss/post.scss` hands them to the dark surfaces.
-- A Boost Union flavour or the multi-tenancy extension that overrides the logo wins: the dark rule
-  is armed by a body class written only while the logo in force is the site's own, so a flavour's
-  logo is never replaced by the site's dark one. A flavour's own dark mode logo is shown by Boost Union in
-  the dark mode; the theme does not paint it on a dark navbar in the light mode.
+- The level whose logo the page shows decides the file, in Boost Union's order: a flavour's own compact logo, then
+  the multi-tenancy extension's, then the site's. The site's dark file is painted only over the site's logo. A
+  flavour with a compact logo of its own gets its own dark mode compact logo on a dark navbar in the light mode
+  (2026100747), or keeps its light logo when it has none; a tenant's logo is left alone.
+- A flavour's address is written only into that flavour's own sheet, under a name of its own
+  (`--dimensions-logo-compact-flavour-dark-src`), and its pages carry a second body class,
+  `dimensions-darklogo-flavour`, which points the rules at that name. A page of the flavour that is served another
+  sheet (slash arguments off, a sheet still being built) finds no address and keeps the light logo: the site's
+  dark file is never painted over another organisation's logo.
 
 ## Later phases (from the canvas)
 

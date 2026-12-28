@@ -1729,6 +1729,8 @@ $string['navbarstyle_desc'] = 'A cor da barra de navegação.
 * **Barra escura na cor da marca**: a "Cor primária da marca" do Boost Union, a de um flavour ou o azul padrão do Boost.
 * **Deixar com o Boost Union**: as configurações de barra do Boost Union e os flavours decidem. Para uma organização cujo flavour define a própria cor da barra.
 
+Numa barra escura o logo compacto é desenhado na sua versão de modo escuro, também no modo claro. Esse arquivo é definido na página "Look" do Boost Union, na aba "Dark mode" de "Compact logo"; um flavour com logo compacto próprio usa a versão de modo escuro definida no flavour ou, sem ela, mantém o seu logo como está.
+
 <div class="alert alert-info mb-0" markdown="span">A banda ou a sombra sob a barra ("Borda da barra de navegação") aparece com as duas opções. Um flavour muda a cor da banda no seu "SCSS bruto" com <code>--dimensions-navbar-band</code>.</div>';
 $string['navbarstyle_inherit'] = 'Deixar com o Boost Union';
 $string['navbarstyle_navy'] = 'Barra escura na cor da marca';
@@ -2088,13 +2090,113 @@ $string['unavailablemessage'] = 'Esta página não está disponível para o seu 
 $string['unavailabletitle'] = 'Conteúdo não disponível';
 $string['vitrineheading'] = 'A página de categoria';
 $string['vitrinetab'] = 'Vitrine da categoria';
+$string['workshopassess'] = 'Avaliar';
+$string['workshopassessed'] = 'Avaliado';
+$string['workshopassessmentnumber'] = 'Avaliação {$a}';
+$string['workshopassesstitle'] = 'Avaliar “{$a}”';
+$string['workshopaverage'] = 'A nota do seu trabalho é a média das {$a} avaliações.';
+$string['workshopaverageweighted'] = 'A nota do seu trabalho é a média das {$a} avaliações, cada uma com o seu peso.';
+$string['workshopchangedon'] = 'Última alteração em {$a}.';
+$string['workshopcriteriacount'] = '{$a->done} de {$a->total} critérios';
+$string['workshopdeadline'] = 'Prazo: {$a->date} ({$a->distance}).';
 $string['workshopdesign'] = 'Arranjo do tema para o Laboratório de avaliação';
 $string['workshopdesign_desc'] = 'Desenha as páginas da atividade Laboratório de avaliação (Workshop) com o arranjo do tema.
 
-* **Sim**: em telas de 992 pixels ou mais, o trabalho fica à esquerda enquanto os critérios são preenchidos à direita; uma rubrica em grade aparece ali como um cartão por critério. No celular, a página da atividade deixa de rolar para o lado e o quadro de fases ocupa menos da metade da altura.
+* **Sim**: em telas de 992 pixels ou mais, o trabalho fica à esquerda enquanto os critérios são preenchidos à direita; uma rubrica em grade aparece ali como um cartão por critério. A página da atividade diz ao aluno o que fazer agora, com o prazo e o botão, e mostra o resultado por critério quando a atividade é encerrada. No celular, a página do professor não rola mais para o lado.
 * **Não**: a atividade continua com as páginas do próprio Moodle.
 
 <div class="alert alert-info mb-0" markdown="span">Só o desenho muda: notas, datas, permissões e formulários são os mesmos nos dois casos.</div>';
+$string['workshoperrorelsewhere'] = 'Também falta corrigir: etapa {$a}';
+$string['workshopexamples'] = 'Exemplos para praticar';
+$string['workshopfinal'] = 'Não pode mais ser alterado.';
+$string['workshopfull'] = 'Ver as avaliações completas';
+$string['workshopgave'] = 'você deu {$a}';
+$string['workshopgrade'] = '{$a->received} de {$a->max}';
 $string['workshopheading'] = 'Atividade Laboratório de avaliação';
+$string['workshophowtoassess'] = 'Como avaliar';
+$string['workshophowtosend'] = 'O que enviar';
+$string['workshoplabeldone'] = 'Tudo certo';
+$string['workshoplabelfornow'] = 'No momento';
+$string['workshoplabelnow'] = 'O que fazer agora';
+$string['workshoplabelwait'] = 'Aguarde';
+$string['workshoplocked'] = 'Bloqueado';
+$string['workshoplocked_text'] = 'Disponível depois que você avaliar os exemplos.';
+$string['workshopmarkcount'] = 'Vezes marcado: {$a}.';
+$string['workshopmarks'] = 'O que foi marcado nas {$a} avaliações';
+$string['workshopmarksone'] = 'O que foi marcado na avaliação';
+$string['workshopnext'] = 'A seguir';
+$string['workshopnextcriterion'] = 'Próximo critério';
+$string['workshopnogrades'] = 'Nenhuma nota foi liberada ainda.';
+$string['workshopnotassessed'] = 'Não avaliado';
+$string['workshopnotsent'] = 'Você ainda não enviou o seu trabalho.';
+$string['workshopnowassess'] = 'Avalie {$a} trabalhos';
+$string['workshopnowassessdone'] = 'Você terminou as suas avaliações';
+$string['workshopnowassessdone_phase'] = 'Você pode rever as avaliações enquanto esta fase estiver aberta.';
+$string['workshopnowassessdone_until'] = 'Você pode rever as avaliações até {$a}.';
+$string['workshopnowassessed'] = 'Você avaliou {$a->done} de {$a->total}.';
+$string['workshopnowassessmore'] = 'Avalie mais {$a} trabalhos';
+$string['workshopnowassessmoreone'] = 'Avalie mais 1 trabalho';
+$string['workshopnowassessnone'] = 'Ainda não há trabalhos para você avaliar';
+$string['workshopnowassessnone_text'] = 'Os trabalhos aparecem aqui assim que forem distribuídos.';
+$string['workshopnowassessnotopen'] = 'A avaliação abre em {$a}';
+$string['workshopnowassessnotopen_text'] = 'Você já pode ver abaixo o que vai avaliar.';
+$string['workshopnowassessone'] = 'Avalie 1 trabalho';
+$string['workshopnowassessover'] = 'O prazo para avaliar terminou';
+$string['workshopnowassessover_text'] = 'O prazo era {$a}.';
+$string['workshopnowassessself'] = 'Avalie o seu próprio trabalho';
+$string['workshopnowevaluating'] = 'As notas estão sendo calculadas';
+$string['workshopnowexample'] = 'Primeiro, avalie 1 exemplo';
+$string['workshopnowexamples'] = 'Primeiro, avalie {$a} exemplos';
+$string['workshopnowexamples_assess'] = 'Pratique nos exemplos antes de avaliar os colegas. Eles não contam para a sua nota.';
+$string['workshopnowexamples_send'] = 'Pratique nos exemplos antes de enviar o seu trabalho. Eles não contam para a sua nota.';
+$string['workshopnowneedswork'] = 'Você não pode avaliar nesta atividade';
+$string['workshopnowneedswork_text'] = 'Só quem enviou um trabalho pode avaliar, e o envio já terminou.';
+$string['workshopnownothing'] = 'Não há nada para você fazer nesta fase';
+$string['workshopnowork'] = 'Você não enviou um trabalho.';
+$string['workshopnowpreparing'] = 'A atividade ainda está sendo preparada';
+$string['workshopnowpreparing_text'] = 'O que fazer aparece aqui assim que ela abrir.';
+$string['workshopnowpreparingfrom'] = 'O envio abre em {$a}.';
+$string['workshopnowresult'] = 'O seu resultado aparece nesta página quando a atividade for encerrada.';
+$string['workshopnowsent'] = 'O seu trabalho foi enviado';
+$string['workshopnowsent_final'] = 'Ele não pode mais ser alterado. O próximo passo aparece aqui quando a avaliação começar.';
+$string['workshopnowsent_finalfrom'] = 'Ele não pode mais ser alterado. A avaliação começa em {$a}.';
+$string['workshopnowsent_phase'] = 'Você pode alterá-lo enquanto esta fase estiver aberta.';
+$string['workshopnowsent_until'] = 'Você pode alterá-lo até {$a}.';
+$string['workshopnowsubmit'] = 'Envie o seu trabalho';
+$string['workshopnowsubmit_once'] = 'Depois de enviado nesta fase, ele não pode ser alterado.';
+$string['workshopnowsubmitlate'] = 'Você ainda pode enviar, com atraso';
+$string['workshopnowsubmitlate_text'] = 'O prazo era {$a}. Envios atrasados são aceitos, mas não podem ser alterados depois.';
+$string['workshopnowsubmitnotopen'] = 'O envio abre em {$a}';
+$string['workshopnowsubmitover'] = 'O prazo para enviar terminou';
+$string['workshopnowsubmitover_text'] = 'O prazo era {$a}, e envios atrasados não são aceitos.';
+$string['workshopownwork'] = 'Seu trabalho';
+$string['workshopphaseafter'] = 'depois de {$a}';
+$string['workshopphaseassessment'] = 'Avaliação';
+$string['workshopphaseclosed'] = 'Encerrado';
+$string['workshopphasecurrent'] = 'em andamento';
+$string['workshopphasedone'] = 'concluída';
+$string['workshopphaseevaluation'] = 'Cálculo das notas';
+$string['workshopphasefrom'] = 'a partir de {$a}';
+$string['workshopphaseof'] = 'etapa {$a->number} de {$a->total}';
+$string['workshopphaserange'] = '{$a->start} a {$a->end}';
+$string['workshopphasereleased'] = 'notas liberadas';
+$string['workshopphaseresult'] = 'seu resultado aparece aqui';
+$string['workshopphases'] = 'Fases da atividade';
+$string['workshopphasesetup'] = 'Configuração';
+$string['workshopphasesubmission'] = 'Envio';
+$string['workshopphaseuntil'] = 'até {$a}';
+$string['workshopresult'] = 'Seu resultado';
+$string['workshopresultassessing'] = 'pelas suas avaliações';
+$string['workshopresultwork'] = 'pelo seu trabalho';
+$string['workshopreview'] = 'Rever';
+$string['workshopscroll'] = 'Role para ler o trabalho';
+$string['workshopsee'] = 'Ver meu trabalho';
+$string['workshopsend'] = 'Enviar meu trabalho';
+$string['workshopsendlate'] = 'Enviar com atraso';
+$string['workshopsenton'] = 'Enviado em {$a}.';
+$string['workshopstep'] = 'Etapa {$a->number} de {$a->total}';
 $string['workshoptab'] = 'Laboratório de avaliação';
 $string['workshopwork'] = 'Trabalho em avaliação';
+$string['workshopworks'] = 'Trabalhos para avaliar';
+$string['workshopworksdone'] = 'Trabalhos que você avaliou';
+$string['workshopwritten'] = 'Comentários das avaliações';

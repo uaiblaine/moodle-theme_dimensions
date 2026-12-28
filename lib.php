@@ -77,6 +77,8 @@ function theme_dimensions_get_main_scss_content($theme) {
     // After focus mode's sheet, whose reading width it widens on the pages with two columns.
     if (\theme_dimensions\local\workshop::enabled()) {
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop.scss');
+        $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_sheet.scss');
+        $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_learner.scss');
     }
 
     // Then the category showcase, scoped under the body class its renderer adds.

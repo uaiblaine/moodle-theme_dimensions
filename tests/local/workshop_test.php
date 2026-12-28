@@ -131,4 +131,79 @@ final class workshop_test extends \advanced_testcase {
         set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
         $this->assertStringNotContainsString(workshop::BODY_CLASS, $output->body_attributes(), 'off');
     }
+
+    /**
+     * A learner's page is the activity's own page, for who sends or assesses works and manages none of it.
+     */
+    public function test_whose_page_is_the_learners(): void {
+        global $DB;
+        $this->resetAfterTest();
+        // The generator prepares draft files, which only somebody logged in may have.
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('workshop', ['course' => $course]);
+        $context = \core\context\module::instance($instance->cmid);
+        $page = static function (string $script) use ($course, $instance): \moodle_page {
+            $page = new \moodle_page();
+            $page->set_url("/mod/workshop/$script.php");
+            $page->set_cm(get_fast_modinfo($course)->get_cm($instance->cmid), $course);
+            return $page;
+        };
+        set_config(workshop::SETTING, yesno::YES, 'theme_dimensions');
+        $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'student'));
+        $this->assertTrue(workshop::is_learner_page($page('view')));
+        $this->assertSame(['dimensions-workshop', 'dimensions-workshop-learner'], workshop::body_classes($page('view')));
+        $this->assertFalse(workshop::is_learner_page($page('submission')), 'another page of the activity');
+
+        $role = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        foreach (workshop::STAFF_CAPABILITIES as $capability) {
+            assign_capability($capability, CAP_ALLOW, $role, $context->id, true);
+            $this->assertFalse(workshop::is_learner_page($page('view')), $capability);
+            unassign_capability($capability, $role, $context->id);
+            $this->assertTrue(workshop::is_learner_page($page('view')), 'without ' . $capability);
+        }
+
+        assign_capability('mod/workshop:submit', CAP_PREVENT, $role, $context->id, true);
+        $this->assertTrue(workshop::is_learner_page($page('view')), 'who only assesses');
+        assign_capability('mod/workshop:peerassess', CAP_PREVENT, $role, $context->id, true);
+        $this->assertFalse(workshop::is_learner_page($page('view')), 'who only looks');
+        unassign_capability('mod/workshop:submit', $role, $context->id);
+        set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
+        $this->assertFalse(workshop::is_learner_page($page('view')), 'off');
+    }
+
+    /**
+     * Every capability core's page asks for is one the learner's page answers, or one whose holder keeps core's page.
+     */
+    public function test_no_capability_of_cores_page_is_left_out(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/mod/workshop/locallib.php');
+        require_once($CFG->dirroot . '/mod/workshop/renderer.php');
+        $answered = [
+            'mod/workshop:ignoredeadlines', 'mod/workshop:peerassess', 'mod/workshop:submit', 'mod/workshop:viewauthornames',
+            'mod/workshop:viewauthorpublished', 'mod/workshop:viewpublishedsubmissions', 'mod/workshop:viewreviewernames',
+            // Asked only beside the teacher's report, whose capabilities are in the list.
+            'moodle/site:accessallgroups',
+        ];
+        $asked = [];
+        foreach (
+            [
+                [\mod_workshop_renderer::class, 'render_action_buttons'],
+                [\mod_workshop_renderer::class, 'view_page'],
+                [\mod_workshop_renderer::class, 'view_submissions_report'],
+                [\workshop_user_plan::class, '__construct'],
+            ] as [$class, $method]
+        ) {
+            $method = new \ReflectionMethod($class, $method);
+            $source = array_slice(
+                file($method->getFileName()),
+                $method->getStartLine() - 1,
+                $method->getEndLine() - $method->getStartLine() + 1
+            );
+            preg_match_all("~has_capability\\('([^']+)'~", implode('', $source), $found);
+            $asked = array_merge($asked, $found[1]);
+        }
+        $this->assertContains('mod/workshop:viewallassessments', $asked);
+        $this->assertSame([], array_values(array_diff(array_unique($asked), $answered, workshop::STAFF_CAPABILITIES)));
+    }
 }
