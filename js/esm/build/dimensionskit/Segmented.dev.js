@@ -16,6 +16,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Counter } from "./Counter";
 import { radioKeys } from "./focus";
+import { previews } from "./preview";
 const thumbOver = /* @__PURE__ */ __name((group) => {
   const cell = group?.querySelector('[aria-checked="true"]');
   if (!group || !cell || cell.offsetWidth === 0) {
@@ -24,7 +25,7 @@ const thumbOver = /* @__PURE__ */ __name((group) => {
   const x = window.getComputedStyle(group).direction === "rtl" ? cell.offsetLeft + cell.offsetWidth - group.clientWidth : cell.offsetLeft;
   return { width: cell.offsetWidth, height: cell.offsetHeight, transform: `translate(${x}px, ${cell.offsetTop}px)` };
 }, "thumbOver");
-const Segmented = /* @__PURE__ */ __name(({ label, value, cells, onChange }) => {
+const Segmented = /* @__PURE__ */ __name(({ label, value, cells, onChange, onPreview }) => {
   const group = useRef(null);
   const [thumb, setThumb] = useState(null);
   const shown = cells.filter((cell) => cell.count !== 0 || cell.value === value);
@@ -53,7 +54,7 @@ const Segmented = /* @__PURE__ */ __name(({ label, value, cells, onChange }) => 
       children: [
         thumb ? /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-seg-thumb", "aria-hidden": "true", style: thumb }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/Segmented.tsx",
-          lineNumber: 91,
+          lineNumber: 92,
           columnNumber: 22
         }) : null,
         shown.map((cell) => /* @__PURE__ */ jsxDEV(
@@ -65,16 +66,17 @@ const Segmented = /* @__PURE__ */ __name(({ label, value, cells, onChange }) => 
             "aria-checked": cell.value === value,
             tabIndex: cell.value === stop ? 0 : -1,
             onClick: () => onChange(cell.value),
+            ...previews(onPreview, { kind: "scope", value: cell.value }),
             children: [
               /* @__PURE__ */ jsxDEV("span", { children: cell.label }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/dimensionskit/Segmented.tsx",
-                lineNumber: 102,
+                lineNumber: 104,
                 columnNumber: 21
               }),
               " ",
               /* @__PURE__ */ jsxDEV(Counter, { value: cell.count }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/dimensionskit/Segmented.tsx",
-                lineNumber: 103,
+                lineNumber: 105,
                 columnNumber: 21
               })
             ]
@@ -83,7 +85,7 @@ const Segmented = /* @__PURE__ */ __name(({ label, value, cells, onChange }) => 
           true,
           {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/Segmented.tsx",
-            lineNumber: 93,
+            lineNumber: 94,
             columnNumber: 17
           }
         ))
@@ -93,7 +95,7 @@ const Segmented = /* @__PURE__ */ __name(({ label, value, cells, onChange }) => 
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/Segmented.tsx",
-      lineNumber: 83,
+      lineNumber: 84,
       columnNumber: 9
     }
   );

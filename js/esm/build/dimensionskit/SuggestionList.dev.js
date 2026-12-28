@@ -13,9 +13,10 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useEffect, useRef } from "react";
+import { previews } from "./preview";
 import { num } from "./str";
 import { markParts } from "./suggest";
-const Option = /* @__PURE__ */ __name(({ id, suggestion, typed, active, onChoose }) => {
+const Option = /* @__PURE__ */ __name(({ id, suggestion, typed, active, onChoose, criterion, onPreview }) => {
   const { label, group, count } = suggestion;
   const [before, match, after] = markParts(label, typed);
   const option = useRef(null);
@@ -33,42 +34,43 @@ const Option = /* @__PURE__ */ __name(({ id, suggestion, typed, active, onChoose
       "aria-selected": active,
       ref: option,
       onClick: onChoose,
+      ...previews(onPreview, criterion),
       children: [
         /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-suggest-label", title: label, children: [
           before,
           match === "" ? null : /* @__PURE__ */ jsxDEV("mark", { className: "theme-dimensions-kit-suggest-mark", children: match }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-            lineNumber: 80,
+            lineNumber: 91,
             columnNumber: 40
           }),
           after
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-          lineNumber: 78,
+          lineNumber: 89,
           columnNumber: 13
         }),
         group ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
           " ",
           /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-suggest-group", children: group }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-            lineNumber: 83,
+            lineNumber: 94,
             columnNumber: 29
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-          lineNumber: 83,
+          lineNumber: 94,
           columnNumber: 22
         }) : null,
         count === void 0 ? null : /* @__PURE__ */ jsxDEV(Fragment, { children: [
           " ",
           /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-suggest-count", children: num(count) }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-            lineNumber: 84,
+            lineNumber: 95,
             columnNumber: 50
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-          lineNumber: 84,
+          lineNumber: 95,
           columnNumber: 43
         })
       ]
@@ -77,11 +79,19 @@ const Option = /* @__PURE__ */ __name(({ id, suggestion, typed, active, onChoose
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-      lineNumber: 70,
+      lineNumber: 80,
       columnNumber: 9
     }
   );
 }, "Option");
+const useActivePreview = /* @__PURE__ */ __name((criterion, onPreview) => {
+  const tell = useRef(onPreview);
+  useEffect(() => {
+    tell.current = onPreview;
+  });
+  useEffect(() => tell.current?.(criterion), [JSON.stringify(criterion)]);
+  useEffect(() => () => tell.current?.(null), []);
+}, "useActivePreview");
 const SuggestionList = /* @__PURE__ */ __name(({
   assets,
   id,
@@ -90,12 +100,21 @@ const SuggestionList = /* @__PURE__ */ __name(({
   itemsLabel,
   typed,
   active,
-  onChoose
+  onChoose,
+  onPreview
 }) => {
   const groups = [
-    { name: "filters", head: typed === "" ? assets.strings.startfilter : assets.strings.filters, from: 0, list: offer.filters },
-    { name: "items", head: itemsLabel, from: offer.filters.length, list: offer.items }
+    {
+      name: "filters",
+      kind: "filter",
+      head: typed === "" ? assets.strings.startfilter : assets.strings.filters,
+      from: 0,
+      list: offer.filters
+    },
+    { name: "items", kind: "item", head: itemsLabel, from: offer.filters.length, list: offer.items }
   ].filter(({ list }) => list.length > 0);
+  const criteria = groups.flatMap(({ kind, list }) => list.map(({ key }) => ({ kind, key })));
+  useActivePreview(criteria[active] ?? null, onPreview);
   return /* @__PURE__ */ jsxDEV(
     "div",
     {
@@ -107,7 +126,7 @@ const SuggestionList = /* @__PURE__ */ __name(({
       children: groups.map(({ name, head, from, list }) => /* @__PURE__ */ jsxDEV("div", { role: "group", "aria-labelledby": `${id}-${name}`, children: [
         /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-menu-head", id: `${id}-${name}`, role: "presentation", children: head }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-          lineNumber: 112,
+          lineNumber: 147,
           columnNumber: 21
         }),
         list.map((suggestion, place) => /* @__PURE__ */ jsxDEV(
@@ -117,19 +136,21 @@ const SuggestionList = /* @__PURE__ */ __name(({
             suggestion,
             typed,
             active: from + place === active,
-            onChoose: () => onChoose(from + place)
+            onChoose: () => onChoose(from + place),
+            criterion: criteria[from + place],
+            onPreview
           },
           suggestion.key,
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-            lineNumber: 114,
+            lineNumber: 149,
             columnNumber: 25
           }
         ))
       ] }, name, true, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-        lineNumber: 111,
+        lineNumber: 146,
         columnNumber: 17
       }))
     },
@@ -137,7 +158,7 @@ const SuggestionList = /* @__PURE__ */ __name(({
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SuggestionList.tsx",
-      lineNumber: 103,
+      lineNumber: 138,
       columnNumber: 9
     }
   );

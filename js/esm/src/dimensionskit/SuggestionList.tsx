@@ -27,10 +27,11 @@
 
 import {useEffect, useRef} from 'react';
 import type {ReactElement} from 'react';
+import {previews} from './preview';
 import {num} from './str';
 import {markParts} from './suggest';
 import type {Offer} from './suggest';
-import type {BarAssets, Suggestion} from './types';
+import type {BarAssets, Criterion, OnPreview, Suggestion} from './types';
 
 type SuggestionListProps = {
     assets: BarAssets,
@@ -46,9 +47,18 @@ type SuggestionListProps = {
     /** The place of the active option, -1 for none. */
     active: number,
     onChoose: (place: number) => void,
+    onPreview?: OnPreview,
 };
 
-type OptionProps = {id: string, suggestion: Suggestion, typed: string, active: boolean, onChoose: () => void};
+type OptionProps = {
+    id: string,
+    suggestion: Suggestion,
+    typed: string,
+    active: boolean,
+    onChoose: () => void,
+    criterion: Criterion,
+    onPreview?: OnPreview,
+};
 
 /**
  * One option: its label, what was typed marked in it, its group and its count.
@@ -56,7 +66,7 @@ type OptionProps = {id: string, suggestion: Suggestion, typed: string, active: b
  * @param {object} props See OptionProps.
  * @returns {object} The option.
  */
-const Option = ({id, suggestion, typed, active, onChoose}: OptionProps): ReactElement => {
+const Option = ({id, suggestion, typed, active, onChoose, criterion, onPreview}: OptionProps): ReactElement => {
     const {label, group, count} = suggestion;
     const [before, match, after] = markParts(label, typed);
     const option = useRef<HTMLDivElement | null>(null);
@@ -74,6 +84,7 @@ const Option = ({id, suggestion, typed, active, onChoose}: OptionProps): ReactEl
             aria-selected={active}
             ref={option}
             onClick={onChoose}
+            {...previews(onPreview, criterion)}
         >
             <span className="theme-dimensions-kit-suggest-label" title={label}>
                 {before}
@@ -87,17 +98,41 @@ const Option = ({id, suggestion, typed, active, onChoose}: OptionProps): ReactEl
 };
 
 /**
+ * Preview the active option, which has the keyboard without having the focus, and nothing once the list has gone.
+ *
+ * @param {object|null} criterion What the active option stands for, null for none.
+ * @param {Function|undefined} onPreview The surface's callback.
+ * @returns {void}
+ */
+const useActivePreview = (criterion: Criterion | null, onPreview: OnPreview | undefined): void => {
+    const tell = useRef(onPreview);
+    useEffect(() => {
+        tell.current = onPreview;
+    });
+    useEffect(() => tell.current?.(criterion), [JSON.stringify(criterion)]);
+    useEffect(() => () => tell.current?.(null), []);
+};
+
+/**
  * The list.
  *
  * @param {object} props See SuggestionListProps.
  * @returns {object} The list.
  */
 export const SuggestionList = ({assets, id, label, offer, itemsLabel, typed, active,
-        onChoose}: SuggestionListProps): ReactElement => {
+        onChoose, onPreview}: SuggestionListProps): ReactElement => {
     const groups = [
-        {name: 'filters', head: typed === '' ? assets.strings.startfilter : assets.strings.filters, from: 0, list: offer.filters},
-        {name: 'items', head: itemsLabel, from: offer.filters.length, list: offer.items},
+        {
+            name: 'filters',
+            kind: 'filter' as const,
+            head: typed === '' ? assets.strings.startfilter : assets.strings.filters,
+            from: 0,
+            list: offer.filters,
+        },
+        {name: 'items', kind: 'item' as const, head: itemsLabel, from: offer.filters.length, list: offer.items},
     ].filter(({list}) => list.length > 0);
+    const criteria = groups.flatMap(({kind, list}) => list.map(({key}): Criterion => ({kind, key})));
+    useActivePreview(criteria[active] ?? null, onPreview);
 
     return (
         <div
@@ -118,6 +153,8 @@ export const SuggestionList = ({assets, id, label, offer, itemsLabel, typed, act
                             typed={typed}
                             active={from + place === active}
                             onChoose={() => onChoose(from + place)}
+                            criterion={criteria[from + place]}
+                            onPreview={onPreview}
                         />
                     ))}
                 </div>

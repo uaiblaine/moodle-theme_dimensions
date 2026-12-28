@@ -30,6 +30,7 @@ const SearchField = /* @__PURE__ */ __name(({
   onClose,
   onLeave,
   onReturn,
+  onPreview,
   button,
   input
 }) => {
@@ -44,7 +45,7 @@ const SearchField = /* @__PURE__ */ __name(({
   if (!open) {
     return /* @__PURE__ */ jsxDEV(IconButton, { assets, icon: "search", label: search.placeholder, onClick: onOpen, ref: button }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-      lineNumber: 76,
+      lineNumber: 77,
       columnNumber: 16
     });
   }
@@ -69,11 +70,11 @@ const SearchField = /* @__PURE__ */ __name(({
       children: [
         search.busy && search.value.trim().length >= search.min ? /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-spin", "aria-hidden": "true" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-          lineNumber: 102,
+          lineNumber: 103,
           columnNumber: 19
         }) : /* @__PURE__ */ jsxDEV(Icon, { assets, name: "search" }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-          lineNumber: 103,
+          lineNumber: 104,
           columnNumber: 19
         }),
         /* @__PURE__ */ jsxDEV(
@@ -104,7 +105,7 @@ const SearchField = /* @__PURE__ */ __name(({
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-            lineNumber: 104,
+            lineNumber: 105,
             columnNumber: 13
           }
         ),
@@ -123,7 +124,7 @@ const SearchField = /* @__PURE__ */ __name(({
             },
             children: /* @__PURE__ */ jsxDEV(Icon, { assets, name: "eraser" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-              lineNumber: 140,
+              lineNumber: 141,
               columnNumber: 21
             })
           },
@@ -131,7 +132,7 @@ const SearchField = /* @__PURE__ */ __name(({
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-            lineNumber: 128,
+            lineNumber: 129,
             columnNumber: 17
           }
         ) : null
@@ -141,7 +142,7 @@ const SearchField = /* @__PURE__ */ __name(({
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-      lineNumber: 90,
+      lineNumber: 91,
       columnNumber: 9
     }
   );
@@ -157,19 +158,20 @@ const SearchField = /* @__PURE__ */ __name(({
         itemsLabel: search.suggestions?.itemsLabel,
         typed,
         active,
-        onChoose: choose
+        onChoose: choose,
+        onPreview
       },
       void 0,
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-        lineNumber: 150,
+        lineNumber: 151,
         columnNumber: 17
       }
     ) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/SearchField.tsx",
-    lineNumber: 147,
+    lineNumber: 148,
     columnNumber: 9
   });
 }, "SearchField");

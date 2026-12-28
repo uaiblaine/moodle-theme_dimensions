@@ -32,7 +32,8 @@ import {fill, num} from './str';
 import type {FilterBarProps} from './types';
 import type {LayerName, OpenLayer} from './useLayer';
 
-type CapsuleProps = Pick<FilterBarProps, 'id' | 'assets' | 'favourites' | 'organise' | 'columns' | 'view'> & OpenLayer & {
+type CapsuleProps = Pick<FilterBarProps, 'id' | 'assets' | 'favourites' | 'organise' | 'columns' | 'view'
+    | 'onPreview'> & Pick<OpenLayer, 'layer' | 'setLayer' | 'closeLayer'> & {
     downloads: NonNullable<FilterBarProps['downloads']>,
     downloadsHeld: boolean,
     /** The number of filters in force; null for a bar without a panel, which has no Filters. */
@@ -46,8 +47,8 @@ type CapsuleProps = Pick<FilterBarProps, 'id' | 'assets' | 'favourites' | 'organ
  * @param {object} props See CapsuleProps.
  * @returns {object|null} The capsule, or nothing for a bar with none of its buttons.
  */
-export const Capsule = ({id, assets, favourites, organise, columns, view, downloads, downloadsHeld, inforce, filters, layer,
-        setLayer, closeLayer}: CapsuleProps): ReactElement | null => {
+export const Capsule = ({id, assets, favourites, organise, columns, view, downloads, downloadsHeld, inforce, filters, onPreview,
+        layer, setLayer, closeLayer}: CapsuleProps): ReactElement | null => {
     const {strings} = assets;
     const hasdownloads = downloads.length > 0 || downloadsHeld;
     if (inforce === null && !hasdownloads && ![favourites, organise, columns, view].some(Boolean)) {
@@ -110,6 +111,7 @@ export const Capsule = ({id, assets, favourites, organise, columns, view, downlo
                         : fill(strings.favouritescount, num(favourites.count))}
                     tip={strings.favourites}
                     pressed={favourites.pressed}
+                    preview={{criterion: {kind: 'favourites'}, onPreview}}
                     onClick={favourites.onToggle}
                 />
             ) : null}

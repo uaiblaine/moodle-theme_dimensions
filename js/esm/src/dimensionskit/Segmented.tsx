@@ -30,7 +30,8 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {CSSProperties, ReactElement} from 'react';
 import {Counter} from './Counter';
 import {radioKeys} from './focus';
-import type {Scope} from './types';
+import {previews} from './preview';
+import type {OnPreview, Scope} from './types';
 
 /**
  * Where the thumb goes: over the chosen cell, measured from the start edge the thumb is anchored to.
@@ -53,10 +54,10 @@ const thumbOver = (group: HTMLElement | null): CSSProperties | null => {
 /**
  * The control.
  *
- * @param {object} props The group's name, the value, the cells and the callback; see Scope.
+ * @param {object} props The group's name, the value, the cells and the callback (see Scope), and the bar's preview.
  * @returns {object} The radio group.
  */
-export const Segmented = ({label, value, cells, onChange}: Scope): ReactElement => {
+export const Segmented = ({label, value, cells, onChange, onPreview}: Scope & {onPreview?: OnPreview}): ReactElement => {
     const group = useRef<HTMLDivElement | null>(null);
     const [thumb, setThumb] = useState<CSSProperties | null>(null);
     const shown = cells.filter((cell) => cell.count !== 0 || cell.value === value);
@@ -98,6 +99,7 @@ export const Segmented = ({label, value, cells, onChange}: Scope): ReactElement 
                     aria-checked={cell.value === value}
                     tabIndex={cell.value === stop ? 0 : -1}
                     onClick={() => onChange(cell.value)}
+                    {...previews(onPreview, {kind: 'scope', value: cell.value})}
                 >
                     <span>{cell.label}</span>{' '}
                     <Counter value={cell.count} />

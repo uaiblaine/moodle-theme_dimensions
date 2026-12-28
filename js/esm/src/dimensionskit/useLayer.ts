@@ -34,6 +34,8 @@ export type OpenLayer = {
     setLayer: (layer: LayerName | null) => void,
     /** Close the open one and give the focus back to its button. */
     closeLayer: () => void,
+    /** Whether the layer is still the one the bar was first drawn with, where the reader has not been yet. */
+    restored: boolean,
 };
 
 /**
@@ -42,11 +44,24 @@ export type OpenLayer = {
  *
  * @param {string} id The bar's id.
  * @param {object} root The bar.
+ * @param {string|null} first The layer the bar is first drawn with.
  * @returns {object} The layer and what changes it.
  */
-export const useLayer = (id: string, root: RefObject<HTMLElement | null>): OpenLayer => {
-    const [layer, setLayer] = useState<LayerName | null>(null);
+export const useLayer = (id: string, root: RefObject<HTMLElement | null>, first: LayerName | null = null): OpenLayer => {
+    const [layer, setNow] = useState<LayerName | null>(first);
+    const [restored, setRestored] = useState(first !== null);
     const layerid = layer === null ? null : `${id}-${layer}`;
+
+    /**
+     * Open one, or none.
+     *
+     * @param {string|null} next The layer.
+     * @returns {void}
+     */
+    const setLayer = useCallback((next: LayerName | null): void => {
+        setRestored(false);
+        setNow(next);
+    }, []);
 
     /**
      * The open layer's button.
@@ -65,7 +80,7 @@ export const useLayer = (id: string, root: RefObject<HTMLElement | null>): OpenL
     const closeLayer = useCallback((): void => {
         trigger()?.focus();
         setLayer(null);
-    }, [trigger]);
+    }, [trigger, setLayer]);
 
     useEffect(() => {
         if (layerid === null) {
@@ -79,6 +94,12 @@ export const useLayer = (id: string, root: RefObject<HTMLElement | null>): OpenL
          */
         const elsewhere = (event: Event): void => {
             const target = event.target as Node;
+            // The focus leaves only a layer it has been in: the page may move it as it draws a restored one.
+            if (restored && event.type === 'focusin') {
+                setRestored(!document.getElementById(layerid)?.contains(target));
+
+                return;
+            }
             if (!document.getElementById(layerid)?.contains(target) && !trigger()?.contains(target)) {
                 setLayer(null);
             }
@@ -105,7 +126,7 @@ export const useLayer = (id: string, root: RefObject<HTMLElement | null>): OpenL
             document.removeEventListener('focusin', elsewhere, true);
             document.removeEventListener('keydown', escape);
         };
-    }, [layerid, trigger, closeLayer]);
+    }, [layerid, restored, trigger, setLayer, closeLayer]);
 
-    return {layer, setLayer, closeLayer};
+    return {layer, setLayer, closeLayer, restored};
 };
