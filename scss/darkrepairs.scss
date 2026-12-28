@@ -14,8 +14,8 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 // What core and Bootstrap leave unreadable on a dark page, under both dark palettes: the controls filled with the brand
-// colour, a focused button's ring and a table's coloured rows. Loaded after scss/adaptivepalette.scss, whose functions
-// and surfaces it reads under the adaptive palette.
+// colour, a focused button's ring, the ink on a fill that stays light and a table's coloured rows. Loaded after
+// scss/adaptivepalette.scss, whose functions and surfaces it reads under the adaptive palette.
 //
 // @package    theme_dimensions
 // @copyright  2026 Anderson Blaine
@@ -136,6 +136,28 @@ $control-fill-active: if(
     :root[data-bs-theme="dark"] .mds-switch-input:checked:not(:disabled):hover + .mds-switch-control .mds-switch-track {
         background-color: $control-fill-active;
         color: $control-fill-active;
+    }
+}
+
+/* ---- A dark ink on a fill that stays light ---- */
+/* The coloured .bg-* fills are the same in both modes, in core and in Boost Union, and an ink is not. A button that names a
+   light fill and no ink is light on light, as Boost Union's back to top button and its course header's icons are: it takes
+   the ink .text-bg-* gives that fill. A button alone: a container on such a fill holds surfaces that do go dark (the message
+   drawer's contact request), and they would inherit the ink. And .text-dark, right on these fills, is lightened by core
+   wherever it stands inside a .bg-light, which goes dark (a value chosen in the participants filter): here it stays dark. */
+$light-fills: (
+    // The interactive video darkens this one itself, inside these two regions of its pages. Two :not() and no :is(): the
+    // compiler garbles an attribute nested that deep once .btn is extended, as Boost Union extends it.
+    "secondary": '.bg-secondary:not(.path-mod-interactivevideo [role="main"] *):not(.path-mod-interactivevideo .modal *)',
+    "warning": ".bg-warning",
+);
+
+@each $fill, $element in $light-fills {
+    :root[data-bs-theme="dark"] .btn#{$element} {
+        color: color-contrast(map-get($theme-colors, $fill));
+    }
+    :root[data-bs-theme="dark"] .text-dark#{$element} {
+        --#{$prefix}dark-rgb: #{to-rgb($dark)};
     }
 }
 
