@@ -95,6 +95,7 @@ class landing_page implements course_page {
      *   in which case the summary is cleaned for everybody.
      * @param bool $fullwidth Whether the banner is drawn full width in the page header ({@see landing_hero}),
      *   in which case the page leaves its own out.
+     * @param int|string $timezone The timezone the enrolment area says its dates in, 99 for the viewer's.
      */
     public function __construct(
         /** @var \stdClass The course record. */
@@ -109,6 +110,8 @@ class landing_page implements course_page {
         private readonly bool $ispublic = false,
         /** @var bool Whether the banner is drawn full width in the page header. */
         private readonly bool $fullwidth = false,
+        /** @var int|string The timezone the enrolment area says its dates in, 99 for the viewer's. */
+        private readonly int|string $timezone = 99,
     ) {
     }
 
@@ -160,6 +163,48 @@ class landing_page implements course_page {
         $summaryhtml = $this->summary_html($context);
         // After the summary and the sections, whose [relatedcourses] instances it draws.
         $related = $this->related($trailof, $output);
+        $enrolment = $this->enrolment($trail);
+
+        $badges = $this->badges();
+        $haslivechip = $this->values->liveclasses;
+        return (object) ([
+            // The banner is the page header's: the page draws none of its own.
+            'herofullwidth' => $this->fullwidth,
+            'fullname' => $this->plain($this->course->fullname, $context),
+            'categoryname' => $this->category_name(),
+            'heroimageurl' => $this->hero_image_url(),
+            'badges' => $badges,
+            'hasbadges' => !empty($badges),
+            'video' => $this->video($context, $enrolment->isheld),
+            'summaryhtml' => $summaryhtml,
+            'chips' => $chips,
+            // The list is drawn for either half: the text chips, or the live-classes chip after them.
+            'haschips' => !empty($chips) || $haslivechip,
+            'haslivechip' => $haslivechip,
+            'herodate' => $this->hero_date(),
+            'heroticket' => $this->hero_ticket(),
+            // A trail's hero says its courses; the course scenarios' blocks would stack under it.
+            'herocomp' => $trail === null ? $this->hero_comp() : null,
+            'heroplace' => $trail === null ? $this->hero_place() : null,
+            'facts' => $facts,
+            'hasfacts' => !empty($facts),
+            'sections' => $sections,
+            'hassections' => !empty($sections),
+            'related' => $related['band'],
+            'relatednotice' => $related['notice'],
+        ] + (array) $enrolment);
+    }
+
+    /**
+     * The enrolment area of the card and the phone's bar: the keys of theme_dimensions/landing_enrol and landing_bar.
+     *
+     * The page of a selection, which is another renderable ({@see contest_page}), draws the same area.
+     *
+     * @param array|null $trail The trail's part of the page ({@see trail_part()}), null for a page that has none.
+     * @return \stdClass
+     */
+    public function enrolment(?array $trail = null): \stdClass {
+        $context = \core\context\course::instance($this->course->id);
         $methods = $this->method_contexts();
 
         $state = $this->resolution->state;
@@ -200,36 +245,12 @@ class landing_page implements course_page {
             [$methods, $choicenames] = $this->choose_ways($methods, $context);
         }
 
-        $badges = $this->badges();
-        $haslivechip = $this->values->liveclasses;
         $exported = (object) [
             'courseid' => $this->course->id,
-            // The banner is the page header's: the page draws none of its own.
-            'herofullwidth' => $this->fullwidth,
-            'fullname' => $this->plain($this->course->fullname, $context),
-            'categoryname' => $this->category_name(),
-            'heroimageurl' => $this->hero_image_url(),
-            'badges' => $badges,
-            'hasbadges' => !empty($badges),
-            'video' => $this->video($context, $isheld),
-            'summaryhtml' => $summaryhtml,
-            'chips' => $chips,
-            // The list is drawn for either half: the text chips, or the live-classes chip after them.
-            'haschips' => !empty($chips) || $haslivechip,
-            'haslivechip' => $haslivechip,
-            'herodate' => $this->hero_date(),
-            'heroticket' => $this->hero_ticket(),
-            // A trail's hero says its courses; the course scenarios' blocks would stack under it.
-            'herocomp' => $trail === null ? $this->hero_comp() : null,
-            'heroplace' => $trail === null ? $this->hero_place() : null,
             'trail' => $trail,
             // A learner's way on along the trail: its next step's activity, which forwards to that course.
             'trailcontinue' => $trail['continue'] ?? null,
             'trailcalendarurl' => $trail['calendarurl'] ?? null,
-            'facts' => $facts,
-            'hasfacts' => !empty($facts),
-            'sections' => $sections,
-            'hassections' => !empty($sections),
             'isheld' => $isheld,
             'isheldonly' => $isheld && $state !== resolution::STATE_ENROLLED,
             'heldon' => $isheld ? userdate((int) $this->course->enddate, $this->format_date()) : null,
@@ -267,8 +288,6 @@ class landing_page implements course_page {
             // What an account would pay, told to a visitor beside the login and never armed (owner, Q2 of docs/paid-showcase).
             'prices' => $state === resolution::STATE_VISITOR ? $this->visitor_prices() : [],
             'manage' => $this->manage($state),
-            'related' => $related['band'],
-            'relatednotice' => $related['notice'],
         ];
         $exported->hasoffers = !empty($exported->offers);
         $exported->hasprices = !empty($exported->prices);
@@ -633,7 +652,7 @@ class landing_page implements course_page {
         $offers = [];
         $several = count($this->resolution->offers) > 1;
         foreach ($this->resolution->offers as $instance) {
-            $lines = offer::export($instance, time());
+            $lines = offer::export($instance, time(), $this->timezone);
             if ($lines === null) {
                 continue;
             }
@@ -1434,7 +1453,7 @@ class landing_page implements course_page {
                     break;
             }
             // What the instance declares about its seats and its deadline, above its own button.
-            $entry['offer'] = offer::export($instance, time());
+            $entry['offer'] = offer::export($instance, time(), $this->timezone);
             /* The first real enrolment action gets the primary button; a fallback widget
                never does, because it carries its own button. Guest access is secondary
                beside a real enrolment and is promoted below only where none was found. */
@@ -1545,7 +1564,7 @@ class landing_page implements course_page {
     }
 
     /**
-     * A scheduled enrolment's start or end date, formatted in the viewer's time zone.
+     * A scheduled enrolment's start or end date, formatted in the page's time zone.
      *
      * @param int|null $timestamp The time, 0 or null for none.
      * @return string|null The short date, or null when there is no date.
@@ -1554,7 +1573,7 @@ class landing_page implements course_page {
         if (!$timestamp) {
             return null;
         }
-        return userdate($timestamp, get_string('strftimedatefullshort', 'langconfig'));
+        return userdate($timestamp, get_string('strftimedatefullshort', 'langconfig'), $this->timezone);
     }
 
     /**
@@ -1587,7 +1606,7 @@ class landing_page implements course_page {
         if (!$this->resolution->appliedtime) {
             return null;
         }
-        return userdate($this->resolution->appliedtime, get_string('strftimedatefullshort', 'langconfig'));
+        return userdate($this->resolution->appliedtime, get_string('strftimedatefullshort', 'langconfig'), $this->timezone);
     }
 
     /**
@@ -1612,7 +1631,7 @@ class landing_page implements course_page {
      *
      * @return string|null The name, or null when the category cannot be read or must not be named.
      */
-    private function category_name(): ?string {
+    public function category_name(): ?string {
         $category = \core_course_category::get($this->course->category, IGNORE_MISSING, true);
         if (!$category) {
             return null;
@@ -1704,7 +1723,7 @@ class landing_page implements course_page {
      *
      * @return string|null The URL, or null when the course has no image.
      */
-    private function hero_image_url(): ?string {
+    public function hero_image_url(): ?string {
         if ($this->ispublic) {
             $file = publicfiles::hero_file($this->course);
             $url = ($file === null) ? null : publicfiles::hero_url($this->course, $file)->out(false);
@@ -1732,7 +1751,7 @@ class landing_page implements course_page {
      * @param \core\context\course $context The course context.
      * @return string|null The HTML, or null when the summary is empty or blank once formatted.
      */
-    private function summary_html(\core\context\course $context): ?string {
+    public function summary_html(\core\context\course $context): ?string {
         global $CFG;
         if (trim((string) $this->course->summary) === '') {
             return null;
