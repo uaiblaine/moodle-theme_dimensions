@@ -25,7 +25,8 @@
       some may see)
     * average - string, how the work's grade was made, empty when it is not the assessments' average
     * conclusion, feedback - HTML, may be empty
-    * hascriteria, criteriatitle, criteria - what was marked: name (HTML), marks (count, text as HTML), comments (strings)
+    * hascriteria, criteriatitle, criteria - what was marked: name (HTML), marks (count, counted - it in
+      words, text as HTML), comments (strings)
     * hasassessments, assessments - what was written: title, meta (strings), content (HTML), files (name, url)
 
     Example context (json):
@@ -58,10 +59,12 @@
                 "marks": [
                     {
                         "count": 2,
+                        "counted": "Times marked: 2.",
                         "text": "Clear and observable."
                     },
                     {
                         "count": 1,
+                        "counted": "Times marked: 1.",
                         "text": "There are none."
                     }
                 ],
@@ -124,7 +127,7 @@
                 <div class="dim-workshop-criteria__name">{{{name}}}</div>
                 <ul class="dim-workshop-marks">
                     {{#marks}}
-                    <li><span class="dim-workshop-marks__count" aria-hidden="true">{{count}}×</span><span class="visually-hidden">{{#str}} workshopmarkcount, theme_dimensions, {{count}} {{/str}}</span><div>{{{text}}}</div></li>
+                    <li><span class="dim-workshop-marks__count" aria-hidden="true">{{count}}×</span><span class="visually-hidden">{{counted}}</span><div>{{{text}}}</div></li>
                     {{/marks}}
                     {{#comments}}<li class="dim-workshop-marks__comment">{{.}}</li>{{/comments}}
                 </ul>

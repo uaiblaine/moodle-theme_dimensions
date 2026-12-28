@@ -563,6 +563,13 @@ class workshop_learner_page implements \renderable, \templatable {
             : [];
         $count = count($assessments);
         $criteria = $hidden ? [] : workshop_marks::by_criterion($this->workshop, array_keys($assessments));
+        foreach ($criteria as &$criterion) {
+            foreach ($criterion['marks'] as &$mark) {
+                $mark['counted'] = get_string('workshopmarkcount', 'theme_dimensions', $mark['count']);
+            }
+            unset($mark);
+        }
+        unset($criterion);
         return [
             'work' => $submission ? $this->plain($submission->title) : '',
             'url' => $submission ? $this->workshop->submission_url($submission->id)->out(false) : '',

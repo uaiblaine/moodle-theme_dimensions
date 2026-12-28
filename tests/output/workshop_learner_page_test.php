@@ -339,6 +339,27 @@ final class workshop_learner_page_test extends \advanced_testcase {
     }
 
     /**
+     * How often each mark was given is said in words to a screen reader, beside the figure that is drawn.
+     */
+    public function test_the_marks_are_counted_in_words(): void {
+        global $DB;
+        $workshop = $this->activity(\workshop::PHASE_CLOSED, ['strategy' => 'accumulative']);
+        $criterion = $DB->insert_record('workshopform_accumulative', [
+            'workshopid' => $workshop->id, 'sort' => 1, 'description' => 'Aim', 'descriptionformat' => FORMAT_HTML,
+            'grade' => 10, 'weight' => 1,
+        ]);
+        $own = $this->work($workshop, $this->learner);
+        foreach ([$this->colleague, $this->another()] as $assessor) {
+            $DB->insert_record('workshop_grades', [
+                'assessmentid' => $this->assessment($own, $assessor, 80.0), 'strategy' => 'accumulative',
+                'dimensionid' => $criterion, 'grade' => 8, 'peercomment' => '', 'peercommentformat' => FORMAT_MOODLE,
+            ]);
+        }
+        $said = '//ul[.dim-workshop-marks]//span[.visually-hidden]';
+        $this->assertSame(['Times marked: 2.'], self::texts($this->page($workshop), $said));
+    }
+
+    /**
      * Published works are listed to who may read them, with their authors to who may see those.
      */
     public function test_published_works(): void {
