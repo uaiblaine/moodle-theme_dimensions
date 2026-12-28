@@ -5,6 +5,14 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A flavour's dark compact logo on a dark navbar** (2026100747; tier 2; no table change). A Boost Union flavour with
+  a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
+  the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
+  never drawn over a flavour's.
+  - *Navbar style* now says where the dark compact logo is set: Boost Union's *Look* page, or the flavour.
+  - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
+    swaps that logo in dark mode. Nothing changes on the login page.
+
 - **The page of a selection** (2026100745; tier 3: the enrolment area of the landing page; no table, service or permission
   change). Part 2 of stage T1: a course whose page model is *Selection* has a page of its own, over what the
   mod_noticeboard activity publishes, for a visitor, an account and somebody enrolled.

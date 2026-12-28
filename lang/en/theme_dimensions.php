@@ -1729,6 +1729,8 @@ $string['navbarstyle_desc'] = 'The colour of the navigation bar.
 * **Dark navbar in the brand colour**: Boost Union\'s "Primary brand color", a flavour\'s, or Boost\'s default blue.
 * **Leave it to Boost Union**: Boost Union\'s navbar settings and the flavours decide. For an organisation whose flavour sets its own navbar colour.
 
+On a dark navbar the compact logo is drawn in its dark mode version, in the light mode too. That file is set on Boost Union\'s "Look" page, on the "Dark mode" tab of "Compact logo"; a flavour with a compact logo of its own uses the dark mode version set in the flavour, or keeps its logo as it is without one.
+
 <div class="alert alert-info mb-0" markdown="span">The band or shadow under the navbar ("Navbar edge") is shown with both options. A flavour changes the band\'s colour in its "Raw SCSS" with <code>--dimensions-navbar-band</code>.</div>';
 $string['navbarstyle_inherit'] = 'Leave it to Boost Union';
 $string['navbarstyle_navy'] = 'Dark navbar in the brand colour';

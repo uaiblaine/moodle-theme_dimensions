@@ -117,8 +117,9 @@ final class family_tokens_test extends \basic_testcase {
 
     /**
      * @var string[] The theme's own names under the same prefix, outside the contract: the navbar's band, the heroes'
-     *      own where they cannot share it, the navbar's shadow and pills, the logo variants for dark surfaces (their
-     *      sources, which the extra SCSS callback overrides, and what a surface reads), the reading bar's band progress and
+     *      own where they cannot share it, the navbar's shadow and pills, the compact logo's variant for dark surfaces (its
+     *      sources, the site's and a flavour's, which the extra SCSS callback overrides, and what a surface
+     *      reads), the reading bar's band progress and
      *      navbar offset (scss/readingbar.scss), and the sparkle ground's warm stop, sand and sparkle (sparkle-ground.md,
      *      D104).
      */
@@ -130,12 +131,10 @@ final class family_tokens_test extends \basic_testcase {
         '--dimensions-pill-border',
         '--dimensions-pill-hover',
         '--dimensions-pill-filled-ink',
-        '--dimensions-logo-dark-src',
-        '--dimensions-logo-dark-shift',
         '--dimensions-logo-compact-dark-src',
         '--dimensions-logo-compact-dark-shift',
-        '--dimensions-logo-dark',
-        '--dimensions-logo-shift',
+        '--dimensions-logo-compact-flavour-dark-src',
+        '--dimensions-logo-compact-flavour-dark-shift',
         '--dimensions-logo-compact-dark',
         '--dimensions-logo-compact-shift',
         '--dimensions-band-progress',

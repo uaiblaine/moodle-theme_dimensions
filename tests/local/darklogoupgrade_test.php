@@ -136,7 +136,7 @@ final class darklogoupgrade_test extends \advanced_testcase {
     }
 
     /**
-     * Both uploads become Boost Union's, each in its own setting, and paint what they painted; the caches are reset once.
+     * Both uploads become Boost Union's, each in its own setting, and the compact one arms its variant; the caches are reset once.
      *
      * @return void
      */
@@ -159,7 +159,7 @@ final class darklogoupgrade_test extends \advanced_testcase {
         $moved = get_file_storage()->get_file($contextid, 'theme_boost_union', 'logodarkmode', 0, '/', 'dark.png');
         $this->assertSame(self::OURS, $moved->get_content(), 'The bytes outlive the record they came from.');
         $this->assert_nothing_left();
-        $this->assertCount(2, darklogo::body_classes(null), 'Both variants are armed by the files moved.');
+        $this->assertSame([darklogo::BODY_CLASS], darklogo::body_classes(null), 'The compact file moved arms its variant.');
         $this->assertGreaterThan(3000, $this->stored_revision(), 'The caches are reset for the files moved.');
     }
 
