@@ -94,6 +94,7 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             . '--success: #{$success-bg-subtle-dark}; --info: #{$info-bg-subtle-dark}; '
             . '--warning: #{$warning-bg-subtle-dark}; --danger: #{$danger-bg-subtle-dark}; '
             . '--light: #{$body-tertiary-bg-dark}; }'
+            . '.body { --ink: #{$body-color-dark}; }'
         )->getCss();
     }
 
@@ -715,6 +716,65 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
 
         $icons = '$activity-icon-colors: ("assessment": #eb66a2, "content": #399be2);';
         $this->assertSame($this->compile('#0f6cbf', $icons), $none);
+    }
+
+    /**
+     * What stands on a fill that is light in both modes takes the ink that reads on it: a button, and whatever asks for a dark
+     * ink inside a surface that goes dark.
+     *
+     * The page's ink is the control: a button takes it, and it is lost on the two light fills. A container on such a fill
+     * keeps it, because what the container holds can be dark, and so does the interactive video, whose own fill is dark.
+     *
+     * @param string $palette The dark palette.
+     * @param string $secondary The secondary colour.
+     * @param string $warning The warning colour.
+     * @param bool $light Whether the two are light enough to lose the page's ink.
+     */
+    #[TestWith(['adaptive', '#ced4da', '#f0ad4e', true])]
+    #[TestWith(['core', '#ced4da', '#f0ad4e', true])]
+    #[TestWith(['adaptive', '#343a40', '#5c3c00', false])]
+    public function test_an_ink_reads_on_a_fill_that_stays_light(
+        string $palette,
+        string $secondary,
+        string $warning,
+        bool $light
+    ): void {
+        // Boost Union extends .btn, which copies every selector that names it.
+        $extend = '.btn { display: block; } .collapseexpand { @extend .btn; }';
+        $css = $this->compile('#0f6cbf', "\$secondary: {$secondary}; \$warning: {$warning}; {$extend}", $palette);
+        $body = $this->properties($css, '.body')['--ink'];
+        preg_match_all('/([^{}]+)\{([^{}]*)\}/', preg_replace('~/\*.*?\*/~s', '', $css), $rules, PREG_SET_ORDER);
+        $video = ':not(.path-mod-interactivevideo [role="main"] *):not(.path-mod-interactivevideo .modal *)';
+        $inks = [];
+        foreach ($rules as [, $selectors, $declarations]) {
+            if (preg_match('/\.bg-(?:secondary|warning)(?![a-z-])/', $selectors)) {
+                $copies = explode(',', $selectors);
+                $selector = array_shift($copies);
+                $this->assertCount(str_contains($selector, '.btn') ? 1 : 0, $copies, $selectors);
+                foreach ($copies as $copy) {
+                    $this->assertSame(substr_count($selector, $video), substr_count($copy, $video), "Garbled: {$copy}");
+                }
+                $this->assertSame(1, preg_match('/^\s*(?:color|--bs-dark-rgb): ([^;]+);\s*$/', $declarations, $ink), $selector);
+                $inks[trim($selector)] = str_contains($ink[1], ',') ? "rgb({$ink[1]})" : $ink[1];
+            }
+        }
+        $root = ':root[data-bs-theme="dark"] ';
+        $elements = ["{$root}.btn", "{$root}.text-dark"];
+        $this->assertEqualsCanonicalizing(
+            [...array_map(static fn(string $element): string => "{$element}.bg-secondary{$video}", $elements),
+                ...array_map(static fn(string $element): string => "{$element}.bg-warning", $elements)],
+            array_keys($inks),
+            'A button or a dark ink, never a container, and never where the interactive video darkens the fill.'
+        );
+        foreach (["bg-secondary{$video}" => $secondary, 'bg-warning' => $warning] as $name => $fill) {
+            $this->assertSame($light, $this->contrast($fill, $body) < 3.0, "Control: the page's ink on {$name}.");
+            $ratio = $this->contrast($fill, $inks["{$root}.btn.{$name}"]);
+            $this->assertGreaterThanOrEqual(4.5, $ratio, sprintf('A button on %s: %.2f', $name, $ratio));
+            if ($light) {
+                $ratio = $this->contrast($fill, $inks["{$root}.text-dark.{$name}"]);
+                $this->assertGreaterThanOrEqual(4.5, $ratio, sprintf('A dark ink on %s: %.2f', $name, $ratio));
+            }
+        }
     }
 
     /**

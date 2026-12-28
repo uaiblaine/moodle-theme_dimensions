@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100742; tier 2: two AMD modules, a stylesheet and a
+- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100746; tier 2: two AMD modules, a stylesheet and a
   template; no table, service or permission change). With *Theme's layout for the Workshop activity* on, where a
   colleague's work or an example is assessed:
   - On a screen narrower than 992 pixels the page shows the work, and a bar at its foot says how many criteria are
@@ -15,7 +15,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     Moodle does not print there.
   - At every width a screen reader hears each criterion by its number and its text, a grid rubric's options as a group,
     and the assessment as a region under headings that skip no level.
-- **Workshop activity: a page that tells the learner what to do now** (2026100742; tier 3: reads grades and asks
+- **Workshop activity: a page that tells the learner what to do now** (2026100746; tier 3: reads grades and asks
   capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who sends or
   assesses works, and manages none, sees a new page of the activity:
   - The five phases in one line with their dates, in place of the board of tables. On a phone they fold into the current
@@ -29,9 +29,24 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     grades and marks it is made of, and assessors are named only where Moodle names them.
   - Teachers, and anybody who may manage part of the activity, keep Moodle's page.
   - The page of somebody else's work is headed "Submission", where Moodle says "My submission".
-- **Workshop activity: the links that switch the phase can be read in dark mode** (2026100742; tier 1: a stylesheet). Moodle
+- **Workshop activity: the links that switch the phase can be read in dark mode** (2026100746; tier 1: a stylesheet). Moodle
   paints the board of phases in light colours in both modes, and those links took the light ink of a dark page. They take
   the ink of their cell now, whether or not the theme's layout for the activity is on.
+- **A flavour's dark compact logo on a dark navbar** (2026100744; tier 2; no table change). A Boost Union flavour with
+  a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
+  the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
+  never drawn over a flavour's.
+  - *Navbar style* now says where the dark compact logo is set: Boost Union's *Look* page, or the flavour.
+  - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
+    swaps that logo in dark mode. Nothing changes on the login page.
+
+- **The back to top button can be read in dark mode** (2026100743; tier 1: a stylesheet). Its arrow was light on a light
+  circle. It is dark now, as on the help button beside it. The cause was wider: two of Bootstrap's fills, the secondary and
+  the warning one, stay light in dark mode, and the text on them did not always stay dark. So these change too:
+  - The two round icons of Boost Union's course header, and the button of the Moodle app's subscription notices, which could
+    not be seen at all.
+  - The values chosen in a filter, as on a course's participants page.
+  - The interactive video darkens that fill itself, so nothing changes inside it. Light mode does not change either.
 - **Unanswered options in dark mode, and an activity's dates on a phone or a tablet** (2026100739; tier 1: stylesheets).
   - In dark mode, the options of a question nobody has answered yet are empty circles. They were all filled, as if every
     one had been chosen. A chosen option, a ticked checkbox and one in its mixed state look as before.

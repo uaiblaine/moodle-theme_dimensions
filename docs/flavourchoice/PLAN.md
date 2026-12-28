@@ -47,7 +47,7 @@ An administrator can also show or hide Boost Union smart menus by the look a per
   - the stylesheet URL (`lib.php:1348`, reached through `theme_dimensions_alter_css_urls()`);
   - the favicon, logo, compact logo and the `flavour-<id>` body class (`classes/output/core_renderer.php:104, 204, 318, 454`);
   - the navbar colour, the footer popover and the footnote (`layout/includes/navbar.php:46`, `footer.php:168`, `footnote.php:73`);
-  - this theme's dark logo (`classes/local/darklogo.php:180`).
+  - this theme's dark logo (`darklogo::applied_flavour()` in `classes/local/darklogo.php`).
 - **What it does, in order:**
   1. A function `static` holds the answer for the rest of the request. Nothing outside the function can
      reset it.
