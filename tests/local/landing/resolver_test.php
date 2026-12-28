@@ -956,6 +956,26 @@ final class resolver_test extends \advanced_testcase {
     }
 
     /**
+     * A visitor is told which methods anybody who logs in may try now: by their windows, unlike whether to log in at all.
+     */
+    public function test_a_visitor_is_told_which_ways_are_open(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = self::getDataGenerator()->create_course();
+        $self = enrol_get_plugin('self');
+        $ids = [];
+        foreach (['open' => 0, 'later' => time() + DAYSECS] as $name => $start) {
+            $ids[$name] = (int) $self->add_instance($course, [
+                'status' => ENROL_INSTANCE_ENABLED, 'customint6' => 1, 'enrolstartdate' => $start,
+            ]);
+        }
+        $self->add_instance($course, ['status' => ENROL_INSTANCE_DISABLED, 'customint6' => 1]);
+        $this->setUser(null);
+        $ways = array_map(fn(\stdClass $way): int => (int) $way->id, resolver::resolve($course)->openways);
+        $this->assertSame([$ids['open']], $ways);
+    }
+
+    /**
      * enrol_autoenrol is listed, through its own hook, only while the plugin's own check lets the user in.
      *
      * The check is enrol_allowed(), which the hook asks first; when it says no the hook draws nothing. Resolving

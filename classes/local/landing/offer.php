@@ -125,19 +125,20 @@ final class offer {
     }
 
     /**
-     * The lines the page prints for an instance, in the viewer's language and timezone.
+     * The lines the page prints for an instance, in the viewer's language and, unless told another, timezone.
      *
      * The time of the deadline is said unless it is the last minute of its day, which is what an
      * editor means by "until the 26th" (the reading of the date picker); a deadline at midnight
      * closes as the day BEGINS and says so, rather than reading as the whole day. The closing note
-     * appears from two calendar days before the deadline, counted in the viewer's timezone.
+     * appears from two calendar days before the deadline, counted in the same timezone.
      *
      * @param \stdClass $instance The {enrol} instance record.
      * @param int $now The current time.
+     * @param int|string $timezone The timezone the deadline is said in, 99 for the viewer's.
      * @return array|null Template context (hasseats, seats, hasuntil, until, untilshort, urgent), or
      *   null when the instance says nothing.
      */
-    public static function export(\stdClass $instance, int $now): ?array {
+    public static function export(\stdClass $instance, int $now, int|string $timezone = 99): ?array {
         $seats = self::seats($instance);
         $deadline = self::deadline($instance);
         if ($seats === null && $deadline === null) {
@@ -163,20 +164,20 @@ final class offer {
             $context['seats'] = get_string($key, self::COMPONENT, $seats['count']);
         }
         if ($deadline !== null) {
-            $date = userdate($deadline, get_string('strftimedatefullshort', 'langconfig'));
-            $endofday = userdate($deadline, '%H:%M') === '23:59';
+            $date = userdate($deadline, get_string('strftimedatefullshort', 'langconfig'), $timezone);
+            $endofday = userdate($deadline, '%H:%M', $timezone) === '23:59';
             $when = $endofday ? $date : get_string('landing_offerdatetime', self::COMPONENT, (object) [
                 'date' => $date,
-                'time' => userdate($deadline, get_string('landing_fmttime', self::COMPONENT)),
+                'time' => userdate($deadline, get_string('landing_fmttime', self::COMPONENT), $timezone),
             ]);
             $context['hasuntil'] = true;
             $context['until'] = get_string('landing_offeruntil', self::COMPONENT, $when);
             $context['untilshort'] = get_string(
                 'landing_offeruntil',
                 self::COMPONENT,
-                userdate($deadline, get_string('landing_fmtdayshort', self::COMPONENT))
+                userdate($deadline, get_string('landing_fmtdayshort', self::COMPONENT), $timezone)
             );
-            $context['urgent'] = self::urgency($deadline, $now);
+            $context['urgent'] = self::urgency($deadline, $now, $timezone);
         }
         return $context;
     }
@@ -184,19 +185,20 @@ final class offer {
     /**
      * The closing note in the last days of a deadline, or null outside them.
      *
-     * Days are counted between the viewer's midnights, so a deadline tomorrow morning reads
+     * Days are counted between the timezone's midnights, so a deadline tomorrow morning reads
      * "closes tomorrow" whatever the hour; rounding absorbs the hour a daylight-saving change
      * adds or removes between the two midnights.
      *
      * @param int $deadline The deadline.
      * @param int $now The current time.
+     * @param int|string $timezone The timezone whose days are counted, 99 for the viewer's.
      * @return string|null The note.
      */
-    public static function urgency(int $deadline, int $now): ?string {
+    public static function urgency(int $deadline, int $now, int|string $timezone = 99): ?string {
         if ($deadline < $now) {
             return null;
         }
-        $days = (int) round((usergetmidnight($deadline) - usergetmidnight($now)) / DAYSECS);
+        $days = (int) round((usergetmidnight($deadline, $timezone) - usergetmidnight($now, $timezone)) / DAYSECS);
         if ($days > self::URGENT_DAYS) {
             return null;
         }
@@ -204,7 +206,7 @@ final class offer {
             return get_string(
                 'landing_offerclosestoday',
                 self::COMPONENT,
-                userdate($deadline, get_string('landing_fmttime', self::COMPONENT))
+                userdate($deadline, get_string('landing_fmttime', self::COMPONENT), $timezone)
             );
         }
         if ($days === 1) {
