@@ -32,7 +32,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 - **Workshop activity: the links that switch the phase can be read in dark mode** (2026100748; tier 1: a stylesheet). Moodle
   paints the board of phases in light colours in both modes, and those links took the light ink of a dark page. They take
   the ink of their cell now, whether or not the theme's layout for the activity is on.
-- **A flavour's dark compact logo on a dark navbar** (2026100744; tier 2; no table change). A Boost Union flavour with
+- **A flavour's dark compact logo on a dark navbar** (2026100747; tier 2; no table change). A Boost Union flavour with
   a compact logo of its own and its dark mode version now shows that dark version on a dark navbar in light mode too, as
   the site's own logo already did. A flavour without a dark version keeps its logo as it is, and the site's dark logo is
   never drawn over a flavour's.
