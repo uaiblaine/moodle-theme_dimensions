@@ -67,6 +67,8 @@ export interface BarCount {
     text?: string;
     /** What a screen reader hears where it differs from what is drawn. */
     spoken?: string;
+    /** The surface says the count in a live region of its own; without this the bar's is one, and it would be said twice. */
+    silent?: boolean;
 }
 
 /** One cell of a segmented control. A cell counting zero is drawn only while it is the chosen one. */
@@ -173,6 +175,8 @@ export interface OrganiseChoice {
     value: string;
     label: string;
     icon: string;
+    /** Why the list cannot be drawn this way for now: the choice keeps its place, off, and the group ends with this line. */
+    unavailable?: string;
 }
 
 /** One independent choice of the Organise menu: how the list is grouped, or its order. */
@@ -262,6 +266,17 @@ export interface Search {
     onChange(value: string): void;
 }
 
+/** What one control of the bar would put in force, every other criterion kept. */
+export type Criterion =
+    | {kind: 'scope', value: string}
+    | {kind: 'favourites'}
+    | {kind: 'facet', facet: string, value: string}
+    /** A filter or an item the open search offers, by its key. */
+    | {kind: 'filter' | 'item', key: string};
+
+/** Null when nothing is pointed at any more. */
+export type OnPreview = (criterion: Criterion | null) => void;
+
 export interface FilterBarProps {
     /** Unique on the page; the ids of the bar's layers start with it. */
     id: string;
@@ -276,6 +291,15 @@ export interface FilterBarProps {
     facets?: Facet[];
     values: FacetValues;
     onFacets(next: FacetValues): void;
+    /**
+     * A control is pointed at with a mouse or a pen, or has the keyboard: the surface may light what it would keep. A press
+     * ends no preview: the surface does, as it draws its list again under what is now in force.
+     */
+    onPreview?: OnPreview;
+    /** Whether the panel is open when the bar is first drawn, as the reader left it. It does not take the focus then. */
+    panelOpen?: boolean;
+    /** The panel was opened or closed, for a surface that remembers it. */
+    onPanel?(open: boolean): void;
     organise?: Organise;
     columns?: Columns;
     view?: View;

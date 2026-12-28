@@ -32,7 +32,7 @@ import type {FocusEvent, ReactElement, RefObject} from 'react';
 import {Icon} from './Icon';
 import {IconButton} from './IconButton';
 import {SuggestionList} from './SuggestionList';
-import type {BarAssets, Search} from './types';
+import type {BarAssets, OnPreview, Search} from './types';
 import {useSuggestions} from './useSuggestions';
 
 type SearchFieldProps = {
@@ -51,6 +51,7 @@ type SearchFieldProps = {
     onLeave: (next: Element | null) => void,
     /** The focus is in the field, or in its eraser: a fold that waits for an earlier press is not owed any more. */
     onReturn?: () => void,
+    onPreview?: OnPreview,
     button: RefObject<HTMLButtonElement | null>,
     input: RefObject<HTMLInputElement | null>,
 };
@@ -62,7 +63,7 @@ type SearchFieldProps = {
  * @returns {object} The control.
  */
 export const SearchField = ({assets, id, search, open, narrow = false, onOpen, onEscape, onClose, onLeave,
-        onReturn, button, input}: SearchFieldProps): ReactElement => {
+        onReturn, onPreview, button, input}: SearchFieldProps): ReactElement => {
     const wasopen = useRef(open);
     const {offer, listed, active, typed, show, hide, choose, keys} = useSuggestions(search, open, onClose);
     useEffect(() => {
@@ -156,6 +157,7 @@ export const SearchField = ({assets, id, search, open, narrow = false, onOpen, o
                     typed={typed}
                     active={active}
                     onChoose={choose}
+                    onPreview={onPreview}
                 />
             ) : null}
         </>

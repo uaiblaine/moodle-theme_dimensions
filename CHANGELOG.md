@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The class report's filter bar in a narrow column, and three smaller repairs** (2026100750; tier 2; no table change), from the family's kit 2026100506. In a narrow column of a wide window (a block drawer,
+  a side column) Filters opened a sheet across the whole window: the panel now hangs under the controls, as wide as the
+  bar, and is a sheet on a narrow screen only. A bar whose controls do not fit beside a long scope takes its narrow form
+  instead of wrapping. Escape puts a button's tooltip away until the reader comes to a button again. A filter with no value
+  to offer no longer draws its heading, and the edges are thicker where the system asks for more contrast.
 - **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100748; tier 2: two AMD modules, a stylesheet and a
   template; no table, service or permission change). With *Theme's layout for the Workshop activity* on, where a
   colleague's work or an example is assessed:

@@ -18,7 +18,7 @@
  *
  * A facet of up to eight options draws them: a radio group led by "Any" for one value, pressed toggles for several.
  * A longer one is a searched list of at most fifty rows, the chosen ones on top. An option that would list nothing
- * is left out unless it is chosen.
+ * is left out unless it is chosen, and so is a facet with no option to draw.
  *
  * Generated copy of local_dimensionskit: change it there and run mdl kit sync, never here.
  *
@@ -32,8 +32,9 @@ import type {ReactElement, ReactNode} from 'react';
 import {Counter} from './Counter';
 import {radioKeys, useKeptFocus} from './focus';
 import {Icon} from './Icon';
+import {previews} from './preview';
 import {fill, num, normalise} from './str';
-import type {BarAssets, Facet, FacetOption, FacetValues} from './types';
+import type {BarAssets, Facet, FacetOption, FacetValues, OnPreview} from './types';
 
 /** A facet with more options than this is searched. */
 const FEW = 8;
@@ -48,6 +49,8 @@ type FilterPanelProps = {
     open: boolean,
     /** Whether it is a sheet from the bottom of the screen, not a popover under the bar. */
     sheet?: boolean,
+    /** Whether it is open as the reader left it, and leaves the focus where it is. */
+    restored?: boolean,
     facets: Facet[],
     values: FacetValues,
     /** The number "Show" states; null for none. */
@@ -56,6 +59,7 @@ type FilterPanelProps = {
     onChange: (next: FacetValues) => void,
     onClear: () => void,
     onShow: () => void,
+    onPreview?: OnPreview,
 };
 
 /**
@@ -83,6 +87,7 @@ type GroupProps = {
     chosen: string[],
     headid: string,
     onChoose: (chosen: string[]) => void,
+    onPreview?: OnPreview,
 };
 
 /**
@@ -107,7 +112,7 @@ const toggled = (facet: Facet, chosen: string[], value: string): string[] => {
  * @param {object} props See GroupProps.
  * @returns {object} The fields and the list.
  */
-const SearchedList = ({assets, facet, shown, chosen, headid, onChoose}: GroupProps): ReactElement => {
+const SearchedList = ({assets, facet, shown, chosen, headid, onChoose, onPreview}: GroupProps): ReactElement => {
     const {strings} = assets;
     const [query, setQuery] = useState('');
     const [grouping, setGrouping] = useState('');
@@ -161,6 +166,7 @@ const SearchedList = ({assets, facet, shown, chosen, headid, onChoose}: GroupPro
                             keepFocus(() => find.current);
                             onChoose(toggled(facet, chosen, option.value));
                         }}
+                        {...previews(onPreview, {kind: 'facet', facet: facet.key, value: option.value})}
                     >
                         <span className="theme-dimensions-kit-box" aria-hidden="true"><Icon assets={assets} name="tick" /></span>
                         <span className="theme-dimensions-kit-fpanel-label">{option.label}</span>{' '}
@@ -186,7 +192,7 @@ const SearchedList = ({assets, facet, shown, chosen, headid, onChoose}: GroupPro
  * @param {object} props See GroupProps.
  * @returns {object} The options.
  */
-const Options = ({assets, facet, shown, chosen, headid, onChoose}: GroupProps): ReactElement => {
+const Options = ({assets, facet, shown, chosen, headid, onChoose, onPreview}: GroupProps): ReactElement => {
     const single = facet.kind === 'single';
     const options: FacetOption[] = single ? [{value: '', label: assets.strings.any}, ...shown] : shown;
     const current = chosen[0] ?? '';
@@ -219,6 +225,7 @@ const Options = ({assets, facet, shown, chosen, headid, onChoose}: GroupProps): 
                     type="button"
                     className="theme-dimensions-kit-fpanel-opt"
                     onClick={() => press(option.value)}
+                    {...(option.value === '' ? {} : previews(onPreview, {kind: 'facet', facet: facet.key, value: option.value}))}
                     {...(single ? {
                         'role': 'radio',
                         'aria-checked': option.value === current,
@@ -236,18 +243,26 @@ const Options = ({assets, facet, shown, chosen, headid, onChoose}: GroupProps): 
 /**
  * One facet: its heading on a line of its own, its options under it, and its note.
  *
- * @param {object} props The assets, the facet, its values and what a change of them does.
- * @returns {object} The group.
+ * @param {object} props The assets, the facet, its values, what a change of them does and the bar's preview.
+ * @returns {object|null} The group, or nothing for a facet with no option to draw.
  */
-const FacetGroup = ({assets, facet, chosen, onChoose}: Omit<GroupProps, 'shown' | 'headid'>): ReactElement => {
+const FacetGroup = ({assets, facet, chosen, onChoose, onPreview}: Omit<GroupProps, 'shown' | 'headid'>): ReactElement | null => {
     const headid = useId();
     const shown = facet.options.filter((option) => option.count !== 0 || chosen.includes(option.value));
     const Body = facet.options.length > FEW ? SearchedList : Options;
 
-    return (
+    return shown.length === 0 ? null : (
         <div className="theme-dimensions-kit-fpanel-group">
             <div className="theme-dimensions-kit-fpanel-head" id={headid}>{facet.label}</div>
-            <Body assets={assets} facet={facet} shown={shown} chosen={chosen} headid={headid} onChoose={onChoose} />
+            <Body
+                assets={assets}
+                facet={facet}
+                shown={shown}
+                chosen={chosen}
+                headid={headid}
+                onChoose={onChoose}
+                onPreview={onPreview}
+            />
             {facet.note ? <p className="theme-dimensions-kit-note">{facet.note}</p> : null}
         </div>
     );
@@ -259,13 +274,14 @@ const FacetGroup = ({assets, facet, chosen, onChoose}: Omit<GroupProps, 'shown' 
  * @param {object} props See FilterPanelProps.
  * @returns {object} The panel.
  */
-export const FilterPanel = ({assets, id, open, sheet = false, facets, values, total, note, onChange, onClear,
-        onShow}: FilterPanelProps): ReactElement => {
+export const FilterPanel = ({assets, id, open, sheet = false, restored = false, facets, values, total, note, onChange, onClear,
+        onShow, onPreview}: FilterPanelProps): ReactElement => {
     const {strings} = assets;
     const panel = useRef<HTMLDivElement | null>(null);
+    const keepFocus = useKeptFocus();
     const counted = facets.some((facet) => facet.options.some((option) => option.count !== undefined));
     useEffect(() => {
-        if (open) {
+        if (open && !restored) {
             panel.current?.focus();
         }
     }, [open, sheet]);
@@ -287,7 +303,12 @@ export const FilterPanel = ({assets, id, open, sheet = false, facets, values, to
                         assets={assets}
                         facet={facet}
                         chosen={values[facet.key] ?? []}
-                        onChoose={(chosen) => onChange(withFacet(values, facet.key, chosen))}
+                        onChoose={(chosen) => {
+                            // The group may go with the choice, once it has nothing left to offer.
+                            keepFocus(() => panel.current);
+                            onChange(withFacet(values, facet.key, chosen));
+                        }}
+                        onPreview={onPreview}
                     />
                 ))}
                 {note ? <div className="theme-dimensions-kit-note">{note}</div> : null}

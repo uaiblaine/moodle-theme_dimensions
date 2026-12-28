@@ -19,11 +19,13 @@ const organiseSections = /* @__PURE__ */ __name(({ strings }, organise) => {
   const section = /* @__PURE__ */ __name((label, group) => ({
     label,
     choices: true,
+    note: group?.choices.find((choice) => choice.unavailable)?.unavailable,
     items: (group?.choices ?? []).map((choice) => ({
       key: `${label}-${choice.value}`,
       label: choice.label,
       icon: choice.icon,
       checked: choice.value === group?.value,
+      disabled: Boolean(choice.unavailable),
       /**
        * Hand over the choice.
        *

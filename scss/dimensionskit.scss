@@ -317,6 +317,14 @@
     opacity: 1;
 }
 
+/* Escape puts them off, until the reader comes to a button again. */
+.theme-dimensions-kit-bar--quiet [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):hover::after,
+.theme-dimensions-kit-bar--quiet [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):hover::before,
+.theme-dimensions-kit-bar--quiet [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+.theme-dimensions-kit-bar--quiet [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    opacity: 0;
+}
+
 /* One balloon at a time: under the pointer, the focused neighbour's goes. */
 .theme-dimensions-kit-capsule:hover [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):not(:hover)::after,
 .theme-dimensions-kit-capsule:hover [data-theme-dimensions-kit-tip]:not([aria-expanded="true"]):not(:hover)::before {
@@ -869,6 +877,14 @@
     min-height: 2rem;
 }
 
+/* A reader who asks for more contrast gets edges that stand out. */
+@media (prefers-contrast: more) {
+    .theme-dimensions-kit-capsule,
+    .theme-dimensions-kit-chip {
+        border-width: 2px;
+    }
+}
+
 /* The narrow step: the controls on a line of their own, then the scope, its cells sharing the width, then the
    chips. A menu hangs from the controls' end, since under a button near the start it would leave the screen. */
 .theme-dimensions-kit-bar--narrow > .theme-dimensions-kit-bar-spacer {
@@ -905,9 +921,14 @@
     max-width: 100%;
 }
 
-/* The line's width, which in a side column is less than the list's own. */
+/* The line's width, which in a side column is less than the list's and the panel's own. */
 .theme-dimensions-kit-bar--narrow .theme-dimensions-kit-suggest {
     width: auto;
+}
+
+.theme-dimensions-kit-bar--narrow .theme-dimensions-kit-fpanel {
+    min-width: 100%;
+    width: 100%;
 }
 
 .theme-dimensions-kit-bar--narrow.theme-dimensions-kit-bar--searching .theme-dimensions-kit-bar-cluster {

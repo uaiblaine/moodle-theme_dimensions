@@ -213,7 +213,7 @@ const Menu = /* @__PURE__ */ __name(({ sections, onClose, ...rest }) => /* @__PU
   Layer,
   {
     ...rest,
-    sections: sections.filter((section) => section.items.length > 0).map(({ label, choices, items }) => ({ label, kind: choices ? "menuitemradio" : "menuitem", items })),
+    sections: sections.filter((section) => section.items.length > 0).map(({ label, choices, note, items }) => ({ label, kind: choices ? "menuitemradio" : "menuitem", note, items })),
     onSelect: (item) => {
       item.onSelect?.();
       onClose();

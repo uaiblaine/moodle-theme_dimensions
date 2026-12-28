@@ -20,8 +20,9 @@
  * a focus anywhere but in it and on its button. Several bars may share a page, drawn by this module or by another
  * copy of it, so they agree through the document alone: `/` belongs to the first bar on screen that takes it.
  *
- * At the narrow step (a container under 576 px) the scope goes to a line of its own, the menus hang from the
- * controls' end, the panel is a sheet and the open search takes the line.
+ * At the narrow step (a container under 576 px, or one the line does not fit) the scope goes to a line of its own, the
+ * menus hang from the controls' end and the open search takes the line. The panel is a sheet on a narrow screen alone:
+ * in a side column of a wide one it hangs under the controls, as wide as the column.
  *
  * Generated copy of local_dimensionskit: change it there and run mdl kit sync, never here.
  *
@@ -30,7 +31,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useCallback, useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {ReactElement, RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import {Capsule} from './Capsule';
@@ -42,12 +43,30 @@ import {fill, fillObject, num} from './str';
 import type {BarAssets, BarCount, Chip, FilterBarProps, SurfaceWords} from './types';
 import {useLayer} from './useLayer';
 import {useSearch} from './useSearch';
+import {useTips} from './useTips';
 
-/** The container's width, in px, under which the bar is at its narrow step. */
+/** The width, in px, under which the bar is at its narrow step: its container's. Under it, a screen's is a phone's. */
 const NARROW = 576;
 
+/** The gap on either side of the spacer between the scope and the controls, in px. */
+const GAPS = 16;
+
 /**
- * Whether the bar's container is under the narrow step, followed as it changes.
+ * What the scope and the controls take side by side; the open search is left out, or opening it would fold the bar.
+ *
+ * @param {object} bar The bar, drawn at its full step.
+ * @returns {number} The width, in px; 0 for a bar without a scope, whose controls are its one part.
+ */
+const lineWidth = (bar: HTMLElement): number => {
+    const parts = Array.from(bar.children)
+        .filter((part) => part.matches('.theme-dimensions-kit-seg, .theme-dimensions-kit-bar-controls'));
+
+    return parts.length < 2 ? 0 : parts.reduce((sum, part) => sum + part.getBoundingClientRect().width, GAPS);
+};
+
+/**
+ * Whether the bar is at its narrow step, followed as its container changes: under the step's width, or where the scope
+ * and the controls do not fit on one line. The widest line drawn so far decides, so a count that changes never unfolds it.
  *
  * @param {object} root The bar.
  * @param {boolean|undefined} given The answer of a view that measures for itself.
@@ -55,6 +74,16 @@ const NARROW = 576;
  */
 const useNarrow = (root: RefObject<HTMLElement | null>, given: boolean | undefined): boolean => {
     const [narrow, setNarrow] = useState(false);
+    const needed = useRef(NARROW);
+    // After every render: a label, a cell or a count may have changed what the line takes.
+    useLayoutEffect(() => {
+        const bar = root.current;
+        if (given === undefined && bar && !narrow && !bar.matches('.theme-dimensions-kit-bar--searching')) {
+            needed.current = Math.max(needed.current, lineWidth(bar));
+            const {width} = bar.getBoundingClientRect();
+            setNarrow(width > 0 && width < needed.current);
+        }
+    });
     useLayoutEffect(() => {
         const bar = root.current;
         if (given !== undefined || !bar) {
@@ -68,7 +97,7 @@ const useNarrow = (root: RefObject<HTMLElement | null>, given: boolean | undefin
         const measure = (): void => {
             const width = bar.getBoundingClientRect().width;
             if (width > 0) {
-                setNarrow(width < NARROW);
+                setNarrow(width < needed.current);
             }
         };
         measure();
@@ -85,6 +114,28 @@ const useNarrow = (root: RefObject<HTMLElement | null>, given: boolean | undefin
 };
 
 /**
+ * Whether the screen itself is narrow, followed as it changes.
+ *
+ * @returns {boolean} True under the narrow step's width.
+ */
+const useNarrowScreen = (): boolean => {
+    const [narrow, setNarrow] = useState(() => window.innerWidth < NARROW);
+    useEffect(() => {
+        /**
+         * Measure.
+         *
+         * @returns {void}
+         */
+        const measure = (): void => setNarrow(window.innerWidth < NARROW);
+        window.addEventListener('resize', measure);
+
+        return () => window.removeEventListener('resize', measure);
+    }, []);
+
+    return narrow;
+};
+
+/**
  * The count: "{n} {things}" or the surface's sentence, and at the narrow step the bare number, the sentence staying
  * for assistive technology.
  *
@@ -93,14 +144,18 @@ const useNarrow = (root: RefObject<HTMLElement | null>, given: boolean | undefin
  */
 const Count = ({assets, count, words, narrow}: {assets: BarAssets, count: BarCount, words: SurfaceWords,
         narrow: boolean}): ReactElement => {
-    const {total, text, spoken} = count;
+    const {total, text, spoken, silent} = count;
     const things = total === 1 && words.thingsOne ? words.thingsOne : words.things;
     const sentence = text ?? (total === null ? '' : fillObject(assets.strings.count, {count: num(total), things}));
     const drawn = narrow && text === undefined && total !== null ? num(total) : sentence;
     const heard = spoken ?? sentence;
 
     return (
-        <span className="theme-dimensions-kit-bar-count" data-region="theme-dimensions-kit-total" aria-live="polite">
+        <span
+            className="theme-dimensions-kit-bar-count"
+            data-region="theme-dimensions-kit-total"
+            aria-live={silent ? undefined : 'polite'}
+        >
             {drawn === heard ? drawn : (
                 <>
                     <span aria-hidden="true">{drawn}</span>
@@ -175,29 +230,40 @@ const searchChips = ({assets, search}: FilterBarProps): Chip[] => {
  * @returns {object} The bar.
  */
 export const FilterBar = (props: FilterBarProps): ReactElement => {
-    const {id, assets, count, onFacets, scope, favourites, facets = [], search} = props;
+    const {id, assets, count, onFacets, onPanel, onPreview, scope, favourites, facets = [], search} = props;
     const root = useRef<HTMLDivElement | null>(null);
     const filters = useRef<HTMLButtonElement | null>(null);
     const narrow = useNarrow(root, props.narrow);
-    const open = useLayer(id, root);
-    const {layer, setLayer, closeLayer} = open;
+    const narrowscreen = useNarrowScreen();
+    const haspanel = facets.length > 0 || Boolean(props.panelNote);
+    const {layer, setLayer, closeLayer, restored} = useLayer(id, root, props.panelOpen && haspanel ? 'filters' : null);
+    const panelopen = layer === 'filters';
+    const tips = useTips();
     const {searching, openSearch, closeSearch, dropSearch, leaveSearch, keepSearch, escape, button, input} = useSearch(
         root,
         search?.value,
         useCallback(() => setLayer(null), [setLayer]),
     );
 
+    const toldpanel = useRef(panelopen);
+    useEffect(() => {
+        if (toldpanel.current !== panelopen) {
+            toldpanel.current = panelopen;
+            onPanel?.(panelopen);
+        }
+    }, [panelopen, onPanel]);
+
     const inforce = filterChips(props);
     // The open field says its own text; a chip beside it would say it twice.
     const chips = [...favouriteChips(props), ...inforce, ...(searching ? [] : searchChips(props))];
-    const haspanel = facets.length > 0 || Boolean(props.panelNote);
-    const sheet = narrow && layer === 'filters';
+    const sheet = narrow && narrowscreen && panelopen;
     const panel = haspanel ? (
         <FilterPanel
             assets={assets}
             id={`${id}-filters`}
-            open={layer === 'filters'}
+            open={panelopen}
             sheet={sheet}
+            restored={restored}
             facets={facets}
             values={props.values}
             total={count.total}
@@ -205,21 +271,24 @@ export const FilterBar = (props: FilterBarProps): ReactElement => {
             onChange={onFacets}
             onClear={() => (props.onClearFilters ? props.onClearFilters() : onFacets({}))}
             onShow={closeLayer}
+            onPreview={onPreview}
         />
     ) : null;
 
     return (
         <div
             className={'theme-dimensions-kit-bar' + (narrow ? ' theme-dimensions-kit-bar--narrow' : '')
-                + (searching ? ' theme-dimensions-kit-bar--searching' : '')}
+                + (searching ? ' theme-dimensions-kit-bar--searching' : '')
+                + (tips.off ? ' theme-dimensions-kit-bar--quiet' : '')}
             id={id}
             data-region="theme-dimensions-kit-bar"
             role="group"
             aria-label={props.label}
             ref={root}
             onKeyDown={layer === null ? escape : undefined}
+            onPointerOver={tips.pointed}
         >
-            {scope ? <Segmented {...scope} /> : null}
+            {scope ? <Segmented {...scope} onPreview={onPreview} /> : null}
             <span className="theme-dimensions-kit-bar-spacer" />
             <div className="theme-dimensions-kit-bar-controls">
                 <div className="theme-dimensions-kit-bar-cluster">
@@ -235,7 +304,10 @@ export const FilterBar = (props: FilterBarProps): ReactElement => {
                         downloadsHeld={props.downloadsHeld ?? false}
                         inforce={haspanel ? inforce.length : null}
                         filters={filters}
-                        {...open}
+                        onPreview={onPreview}
+                        layer={layer}
+                        setLayer={setLayer}
+                        closeLayer={closeLayer}
                     />
                 </div>
                 {search ? (
@@ -251,6 +323,7 @@ export const FilterBar = (props: FilterBarProps): ReactElement => {
                             onClose={dropSearch}
                             onLeave={leaveSearch}
                             onReturn={keepSearch}
+                            onPreview={onPreview}
                             button={button}
                             input={input}
                         />

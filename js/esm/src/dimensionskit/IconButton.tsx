@@ -26,7 +26,8 @@
 import type {KeyboardEventHandler, MouseEventHandler, ReactElement, Ref} from 'react';
 import {Counter} from './Counter';
 import {Icon} from './Icon';
-import type {BarAssets} from './types';
+import {previews} from './preview';
+import type {BarAssets, Criterion, OnPreview} from './types';
 
 export type IconButtonProps = {
     assets: BarAssets,
@@ -48,6 +49,8 @@ export type IconButtonProps = {
     controls?: string,
     /** It has nothing to do for now: it keeps its place, its name and the tab stop, and a press does nothing. */
     held?: boolean,
+    /** What the button would put in force, and who is told while it is pointed at. */
+    preview?: {criterion: Criterion, onPreview?: OnPreview},
     onClick: MouseEventHandler<HTMLButtonElement>,
     onKeyDown?: KeyboardEventHandler<HTMLButtonElement>,
     ref?: Ref<HTMLButtonElement>,
@@ -60,7 +63,7 @@ export type IconButtonProps = {
  * @returns {object} The button.
  */
 export const IconButton = ({assets, icon, label, tip, chevron = false, badge, pressed, popup, expanded, controls,
-        held = false, onClick, onKeyDown, ref}: IconButtonProps): ReactElement => (
+        held = false, preview, onClick, onKeyDown, ref}: IconButtonProps): ReactElement => (
     <button
         type="button"
         className="theme-dimensions-kit-iconbtn"
@@ -74,6 +77,7 @@ export const IconButton = ({assets, icon, label, tip, chevron = false, badge, pr
         ref={ref}
         onClick={held ? undefined : onClick}
         onKeyDown={held ? undefined : onKeyDown}
+        {...(preview ? previews(preview.onPreview, preview.criterion) : {})}
     >
         <Icon assets={assets} name={icon} />
         {chevron ? <Icon assets={assets} name="chevron" className="theme-dimensions-kit-chevron" /> : null}

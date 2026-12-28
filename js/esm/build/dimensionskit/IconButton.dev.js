@@ -12,6 +12,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  */
 import { Counter } from "./Counter";
 import { Icon } from "./Icon";
+import { previews } from "./preview";
 const IconButton = /* @__PURE__ */ __name(({
   assets,
   icon,
@@ -24,6 +25,7 @@ const IconButton = /* @__PURE__ */ __name(({
   expanded,
   controls,
   held = false,
+  preview,
   onClick,
   onKeyDown,
   ref
@@ -42,20 +44,21 @@ const IconButton = /* @__PURE__ */ __name(({
     ref,
     onClick: held ? void 0 : onClick,
     onKeyDown: held ? void 0 : onKeyDown,
+    ...preview ? previews(preview.onPreview, preview.criterion) : {},
     children: [
       /* @__PURE__ */ jsxDEV(Icon, { assets, name: icon }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/IconButton.tsx",
-        lineNumber: 78,
+        lineNumber: 82,
         columnNumber: 9
       }),
       chevron ? /* @__PURE__ */ jsxDEV(Icon, { assets, name: "chevron", className: "theme-dimensions-kit-chevron" }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/IconButton.tsx",
-        lineNumber: 79,
+        lineNumber: 83,
         columnNumber: 20
       }) : null,
       /* @__PURE__ */ jsxDEV(Counter, { value: badge, loud: true }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/IconButton.tsx",
-        lineNumber: 80,
+        lineNumber: 84,
         columnNumber: 9
       })
     ]
@@ -64,7 +67,7 @@ const IconButton = /* @__PURE__ */ __name(({
   true,
   {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/IconButton.tsx",
-    lineNumber: 64,
+    lineNumber: 67,
     columnNumber: 5
   }
 ), "IconButton");

@@ -50,8 +50,8 @@ export type MenuItem = {
     onSelect?: () => void,
 };
 
-/** Items between two separators; a section of choices is a radio group of its own. */
-export type MenuSection = {label?: string, choices?: boolean, items: MenuItem[]};
+/** Items between two separators; a section of choices is a radio group of its own. The note is ChoiceGroup's. */
+export type MenuSection = {label?: string, choices?: boolean, note?: string, items: MenuItem[]};
 
 /** Check boxes under one heading; the note, a line after them, says why those that are off cannot be turned on. */
 export type ChoiceGroup = {label?: string, note?: string, items: MenuItem[]};
@@ -250,8 +250,8 @@ const Layer = ({assets, id, label, open, sections, onSelect}: LayerProps): React
 export const Menu = ({sections, onClose, ...rest}: MenuProps): ReactElement => (
     <Layer
         {...rest}
-        sections={sections.filter((section) => section.items.length > 0).map(({label, choices, items}) => (
-            {label, kind: choices ? 'menuitemradio' : 'menuitem', items}
+        sections={sections.filter((section) => section.items.length > 0).map(({label, choices, note, items}) => (
+            {label, kind: choices ? 'menuitemradio' : 'menuitem', note, items}
         ))}
         onSelect={(item) => {
             item.onSelect?.();

@@ -988,6 +988,8 @@ describe('the class report drawn from what was asked', () => {
         const row = shell.querySelector('[data-region="theme-dimensions-kit-chips"]') as HTMLElement;
         const search = shell.querySelector('button[aria-label="search"]') as HTMLElement;
         const leave = (control: HTMLElement): void => {
+            // A reader's press starts with the pointer: it ends what an earlier choice in the panel had left waiting.
+            fireEvent.pointerDown(control);
             act(() => control.focus());
             fireEvent.click(control);
             expect(control.isConnected).toBe(false);

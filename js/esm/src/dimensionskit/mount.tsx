@@ -29,14 +29,16 @@
 
 import {createRoot} from 'react-dom/client';
 import {FilterBar} from './FilterBar';
-import type {Columns, FacetValues, Favourites, FilterBarProps, OrganiseGroup, Scope, Search, Suggestions, View} from './types';
+import type {
+    Columns, FacetValues, Favourites, FilterBarProps, OnPreview, OrganiseGroup, Scope, Search, Suggestions, View,
+} from './types';
 
 /** The attribute that carries the data. */
 const ATTRIBUTE = 'data-theme-dimensions-kit-props';
 
 /** The bar's props without a function in them: what JSON can carry. A slot given as null is not drawn. */
 export type BarData = Pick<FilterBarProps, 'id' | 'label' | 'assets' | 'words' | 'count' | 'facets' | 'values' | 'downloads'
-    | 'downloadsHeld' | 'narrow'> & {
+    | 'downloadsHeld' | 'narrow' | 'panelOpen'> & {
     scope?: Omit<Scope, 'onChange'> | null,
     favourites?: Omit<Favourites, 'onToggle'> | null,
     organise?: {group?: Omit<OrganiseGroup, 'onChange'>, sort?: Omit<OrganiseGroup, 'onChange'>} | null,
@@ -66,6 +68,8 @@ export type BarCallbacks = {
     onSuggestedFilter?: (key: string) => void,
     onSuggestedItem?: (key: string) => void,
     onRemoveChip?: (key: string) => void,
+    onPreview?: OnPreview,
+    onPanel?: (open: boolean) => void,
 };
 
 export type BarHandle = {
@@ -87,6 +91,8 @@ const toProps = ({scope, favourites, organise, columns, view, search, extraChips
     onFacets: callbacks.onFacets,
     onClearAll: callbacks.onClearAll,
     onClearFilters: callbacks.onClearFilters,
+    onPreview: callbacks.onPreview,
+    onPanel: callbacks.onPanel,
     scope: scope ? {
         ...scope,
         /**

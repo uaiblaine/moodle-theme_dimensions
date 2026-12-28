@@ -22,6 +22,8 @@ const toProps = /* @__PURE__ */ __name(({ scope, favourites, organise, columns, 
   onFacets: callbacks.onFacets,
   onClearAll: callbacks.onClearAll,
   onClearFilters: callbacks.onClearFilters,
+  onPreview: callbacks.onPreview,
+  onPanel: callbacks.onPanel,
   scope: scope ? {
     ...scope,
     /**
@@ -133,7 +135,7 @@ const mount = /* @__PURE__ */ __name((element, callbacks) => {
   const root = createRoot(element);
   const draw = /* @__PURE__ */ __name(() => root.render(/* @__PURE__ */ jsxDEV(FilterBar, { ...toProps(data, callbacks) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/mount.tsx",
-    lineNumber: 212,
+    lineNumber: 218,
     columnNumber: 42
   })), "draw");
   draw();

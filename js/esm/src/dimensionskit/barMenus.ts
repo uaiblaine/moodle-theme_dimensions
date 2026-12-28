@@ -58,11 +58,13 @@ export const organiseSections = ({strings}: BarAssets, organise: Organise): Menu
     const section = (label: string, group?: OrganiseGroup): MenuSection => ({
         label,
         choices: true,
+        note: group?.choices.find((choice) => choice.unavailable)?.unavailable,
         items: (group?.choices ?? []).map((choice) => ({
             key: `${label}-${choice.value}`,
             label: choice.label,
             icon: choice.icon,
             checked: choice.value === group?.value,
+            disabled: Boolean(choice.unavailable),
             /**
              * Hand over the choice.
              *
