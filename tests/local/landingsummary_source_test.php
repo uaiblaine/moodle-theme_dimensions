@@ -103,7 +103,7 @@ final class landingsummary_source_test extends \basic_testcase {
         );
         $this->assertStringContainsString("toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');", $js);
 
-        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/landing_page.mustache');
+        $template = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/landing_summary.mustache');
         $found = preg_match('~<button[^>]*data-region="dimensions-landing-summarytoggle"[^>]*>~s', $template, $matches);
         $this->assertSame(1, $found);
         $this->assertStringContainsString(' hidden>', $matches[0], 'Without JavaScript the toggle stays hidden.');

@@ -54,6 +54,8 @@ function theme_dimensions_get_main_scss_content($theme) {
 
     // Then the enrolment landing page styles, which consume the tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/landing.scss');
+    // What the page of a selection draws of its own, over the landing page's sheet.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/contest.scss');
 
     // And the learner's own tool_muprog program page, which draws the landing page's hero and cards (above) with a
     // program's sets, status and dates; scoped by the body class only that page's arming adds.

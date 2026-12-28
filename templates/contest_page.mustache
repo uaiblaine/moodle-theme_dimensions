@@ -1,0 +1,117 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/contest_page
+
+    The page of a selection: the banner (theme_dimensions/contest_hero), the card of registering beside the notice that stands out
+    and the introduction, the index, the notices with the schedule beside them where it fits, and the page's text, which the
+    activity cleaned (local\contest\pagetext).
+
+    The document's order is a phone's, so that the keyboard follows the eye: the card comes first unless a result published
+    today leads the page (leads). On a wide screen the stylesheet puts the card at the right.
+
+    Example context (json):
+    {
+        "courseid": 42,
+        "herofullwidth": false,
+        "isstopped": true,
+        "leads": false,
+        "heroimageurl": null,
+        "categoryname": "City of Exemplópolis",
+        "fullname": "Public contest 01/2026",
+        "headline": {
+            "kicker": "Since 1 December 2026",
+            "title": "Selection suspended",
+            "chip": null,
+            "lines": ["The dates of the schedule do not hold until a new notice."],
+            "notice": {"name": "Announcement no. 4: Suspension", "url": "https://example.com/mod/noticeboard/publication.php?notice=4"},
+            "action": null,
+            "more": null
+        },
+        "registration": {
+            "label": "Suspended",
+            "tone": "pending",
+            "text": "Announcement no. 4: Suspension",
+            "button": {"label": "Read the notice", "url": "https://example.com/mod/noticeboard/publication.php?notice=4"}
+        },
+        "loginlabel": "I am a candidate: log in",
+        "loginurl": "https://example.com/login/index.php",
+        "methods": [],
+        "hasfacts": false,
+        "summaryhtml": "<p>What the selection is for.</p>",
+        "nothing": null,
+        "highlight": null,
+        "hasindex": true,
+        "index": [
+            {"id": "dimensions-contest-schedule", "name": "Schedule"},
+            {"id": "dimensions-contest-text-1", "name": "Who may take part"}
+        ],
+        "haslists": true,
+        "publications": null,
+        "schedule": {
+            "zone": "America/Sao_Paulo",
+            "stages": [
+                {"name": "Test", "dates": "24 January 2027", "isover": false, "isopen": false, "isnow": false, "word": null, "before": null}
+            ]
+        },
+        "text": "<h2 id=\"dimensions-contest-text-1\">Who may take part</h2><p>Anybody over 18.</p>",
+        "bar": null
+    }
+}}
+<div class="dimensions-landing dimensions-contest{{#bar}} dimensions-landing--hasbar{{/bar}}{{#leads}} dimensions-contest--leads{{/leads}}{{^headline}} dimensions-contest--bare{{/headline}}" data-region="dimensions-landing" data-courseid="{{courseid}}">
+    {{^herofullwidth}}
+        <header class="dimensions-landing__hero dimensions-contest__hero{{#isstopped}} dimensions-contest__hero--stopped{{/isstopped}}{{^leads}} dimensions-contest__hero--joined{{/leads}}">
+            {{> theme_dimensions/contest_hero }}
+        </header>
+    {{/herofullwidth}}
+    <div class="dimensions-contest__top">
+        {{^leads}}
+            {{> theme_dimensions/contest_card }}
+        {{/leads}}
+        <div class="dimensions-contest__intro">
+            {{#nothing}}
+                <p class="alert alert-info" data-region="dimensions-contest-nothing"><a class="alert-link" href="{{url}}">{{#str}} contest_nothing, theme_dimensions {{/str}}</a></p>
+            {{/nothing}}
+            {{> theme_dimensions/contest_highlight }}
+            {{> theme_dimensions/landing_summary }}
+        </div>
+        {{#leads}}
+            {{> theme_dimensions/contest_card }}
+        {{/leads}}
+    </div>
+    {{#hasindex}}
+        <nav class="dimensions-contest__index" aria-label="{{#str}} contest_index, theme_dimensions {{/str}}">
+            <ul class="list-unstyled">
+                {{#index}}
+                    <li><a href="#{{id}}">{{name}}</a></li>
+                {{/index}}
+            </ul>
+        </nav>
+    {{/hasindex}}
+    {{#haslists}}
+        <div class="dimensions-contest__lists">
+            {{> theme_dimensions/contest_publications }}
+            {{> theme_dimensions/contest_schedule }}
+        </div>
+    {{/haslists}}
+    {{#text}}
+        <div class="dimensions-contest__text" data-region="dimensions-contest-text">
+            {{{text}}}
+        </div>
+    {{/text}}
+    {{> theme_dimensions/landing_bar }}
+</div>

@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100746; tier 2: two AMD modules, a stylesheet and a
+- **Workshop activity: the criteria in a sheet over the work, on a phone** (2026100748; tier 2: two AMD modules, a stylesheet and a
   template; no table, service or permission change). With *Theme's layout for the Workshop activity* on, where a
   colleague's work or an example is assessed:
   - On a screen narrower than 992 pixels the page shows the work, and a bar at its foot says how many criteria are
@@ -15,7 +15,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     Moodle does not print there.
   - At every width a screen reader hears each criterion by its number and its text, a grid rubric's options as a group,
     and the assessment as a region under headings that skip no level.
-- **Workshop activity: a page that tells the learner what to do now** (2026100746; tier 3: reads grades and asks
+- **Workshop activity: a page that tells the learner what to do now** (2026100748; tier 3: reads grades and asks
   capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who sends or
   assesses works, and manages none, sees a new page of the activity:
   - The five phases in one line with their dates, in place of the board of tables. On a phone they fold into the current
@@ -29,7 +29,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     grades and marks it is made of, and assessors are named only where Moodle names them.
   - Teachers, and anybody who may manage part of the activity, keep Moodle's page.
   - The page of somebody else's work is headed "Submission", where Moodle says "My submission".
-- **Workshop activity: the links that switch the phase can be read in dark mode** (2026100746; tier 1: a stylesheet). Moodle
+- **Workshop activity: the links that switch the phase can be read in dark mode** (2026100748; tier 1: a stylesheet). Moodle
   paints the board of phases in light colours in both modes, and those links took the light ink of a dark page. They take
   the ink of their cell now, whether or not the theme's layout for the activity is on.
 - **A flavour's dark compact logo on a dark navbar** (2026100744; tier 2; no table change). A Boost Union flavour with
@@ -40,6 +40,20 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Removed: a style rule for the full logo on the login page that never had an effect, because Boost Union already
     swaps that logo in dark mode. Nothing changes on the login page.
 
+- **The page of a selection** (2026100745; tier 3: the enrolment area of the landing page; no table, service or permission
+  change). Part 2 of stage T1: a course whose page model is *Selection* has a page of its own, over what the
+  mod_noticeboard activity publishes, for a visitor, an account and somebody enrolled.
+  - The banner says how the selection stands: suspended or cancelled, on a neutral ground; the result published today,
+    unless registration is open; the stage that is open, with its deadline and the days left; the next one; or that all is
+    over. The card says what this person can do: register until a date, wait, or read why not.
+  - Below them come the notice that stands out, an index, the notices with the opening one first, the schedule, and the
+    page's text. What was withdrawn stays with its dates and reason, and a stage whose dates changed says the last ones it had.
+  - While a selection is suspended or cancelled nothing on its page registers anybody: no enrolment method is called, not
+    even one that enrols whoever opens the page. It knows so by the board that feeds the page, while there is one.
+  - Times are the site's, for everybody, with the time zone written.
+  - Where no board feeds the page, or the reader may not see it, the page is the course's banner, card and summary, and
+    whoever manages the course's activities reads why.
+  - The HTML of the course, event and trail pages is the same as before.
 - **The back to top button can be read in dark mode** (2026100743; tier 1: a stylesheet). Its arrow was light on a light
   circle. It is dark now, as on the help button beside it. The cause was wider: two of Bootstrap's fills, the secondary and
   the warning one, stay light in dark mode, and the text on them did not always stay dark. So these change too:

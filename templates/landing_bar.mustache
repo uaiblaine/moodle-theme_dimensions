@@ -18,8 +18,9 @@
     @template theme_dimensions/landing_bar
 
     The bar fixed to the foot of a course page on a phone: the card's first action, kept in sight, with
-    its deadline (bar.note) and, where the action leads to a payment, its price (bar.amount). Null where
-    the card has nothing to press (\theme_dimensions\output\landing_page::add_bar()).
+    its deadline (bar.note) and, where the action leads to a payment, its price (bar.amount). On the page of a
+    selection bar.stage names the stage the button stands for, and the deadline goes below it. Null where the
+    card has nothing to press (\theme_dimensions\output\landing_page::add_bar()).
 
     Example context (json):
     {
@@ -32,9 +33,10 @@
     }
 }}
 {{#bar}}
-    <div class="dimensions-landing__bar{{#amount}} dimensions-landing__bar--priced{{/amount}}" data-region="dimensions-landing-bar">
+    <div class="dimensions-landing__bar{{#amount}} dimensions-landing__bar--priced{{/amount}}{{#stage}} dimensions-landing__bar--staged{{/stage}}" data-region="dimensions-landing-bar">
         {{#amount}}<p class="dimensions-landing__baramount">{{.}}</p>{{/amount}}
+        {{#stage}}<p class="dimensions-landing__barstage"><strong>{{stage}}</strong> {{note}}</p>{{/stage}}
         <a class="btn btn-primary dimensions-landing__btn" href="{{url}}">{{label}}</a>
-        {{#note}}<p class="dimensions-landing__barnote">{{.}}</p>{{/note}}
+        {{^stage}}{{#note}}<p class="dimensions-landing__barnote">{{.}}</p>{{/note}}{{/stage}}
     </div>
 {{/bar}}

@@ -88,7 +88,7 @@ final class scale_ratchet_test extends \basic_testcase {
     /** @var array Every stylesheet under scss/, by its path there: a sheet not named here fails the test. */
     private const SHEETS = [
         'adaptivedark.scss', 'adaptivepalette.scss', 'calendar.scss', 'category.scss', 'categoryhero.scss', 'compactnav.scss',
-        'competency.scss', 'competencyreport.scss', 'coursenotice.scss', 'darkrepairs.scss', 'dimensionskit.scss',
+        'competency.scss', 'competencyreport.scss', 'contest.scss', 'coursenotice.scss', 'darkrepairs.scss', 'dimensionskit.scss',
         'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss',
         'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss',
         'sheets.scss', 'tertiarynav.scss', 'workshop.scss', 'workshop_learner.scss', 'workshop_sheet.scss',
