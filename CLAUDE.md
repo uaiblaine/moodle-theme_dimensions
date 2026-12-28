@@ -613,6 +613,14 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
   black for a dark brand; and a table's coloured rows: black text on the page, a pastel border, and inline code in core's colour
   for a light tint. The design system's switch that is on takes the lifted fill with or without a control colour. A selected item (a pill, a page, a menu
   row) keeps the brand, because its label reads on it. A bar with a colour of its own (`bg-*`) keeps it.
+- **A coloured `.bg-*` fill is the same in both modes, in core and in Boost Union, and an ink is not:** a
+  `.btn.bg-secondary` or `.btn.bg-warning` with no `.text-*` of its own (Boost Union's `#back-to-top` and course header
+  icons, tool_mobile's notice) is light on light, so `scss/darkrepairs.scss` gives it the ink `.text-bg-*` has; and core
+  lightens `.text-dark` inside a `.bg-light`, also on these two fills (a value chosen in the participants filter), so
+  there it is put back. Never widen the first rule to the bare `.bg-secondary`: a container on it (the message drawer's
+  contact request) holds a panel that does go dark and would inherit the ink. mod_interactivevideo darkens the fill itself
+  in `[role="main"]` and `.modal`, so both rules leave those out. format_mtube and format_mtubebs lighten every
+  `.text-dark` with `!important`, on these fills too: theirs to fix, not here.
 - **`darkcontrolcolor` (`$dimensions-dark-control`) replaces the brand in those fills**, in the course card's progress and in
   the design system's switch, never in a button or a link, and goes through the same lift. Empty, `scss/adaptivedark.scss`
   defaults it to Boost Union's `$bu-brandcolor-darkmode`, under both palettes, and without that the fills derive from
