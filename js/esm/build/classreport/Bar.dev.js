@@ -78,7 +78,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
           props.onFilter(filter, value);
         }
       }),
-      panelNote: /* @__PURE__ */ jsxDEV(Fragment, { children: [
+      panelNote: panelfilters.length === 0 || panelfilters.length < filters.length ? /* @__PURE__ */ jsxDEV(Fragment, { children: [
         panelfilters.length === 0 ? /* @__PURE__ */ jsxDEV("p", { children: labels.nofacets }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
           lineNumber: 165,
@@ -101,7 +101,7 @@ const Bar = /* @__PURE__ */ __name((props) => {
         fileName: "public/theme/dimensions/js/esm/src/classreport/Bar.tsx",
         lineNumber: 164,
         columnNumber: 17
-      }),
+      }) : null,
       extraChips: chips,
       columns: barColumns(props, limit),
       view: barView(props.view, [{ label: labels.coretable, href: props.tableurl }], props.onView),

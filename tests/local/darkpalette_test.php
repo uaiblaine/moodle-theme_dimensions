@@ -110,11 +110,15 @@ final class darkpalette_test extends \advanced_testcase {
         set_config('navbartint', 'rgb(,,)', 'theme_boost_union');
         $this->assertSame('', darkpalette::navbar_tint_scss($theme), 'A blank channel, which Sass does not compile.');
         // Neither form offers these; config.php and the database can hold them.
-        foreach (['rgb(1.2.3, 0, 0)', 'rgb(1, 2, 3, 4)', 'rgba(1, 2, 3)', 'not', 'and', 'or', 'true', 'false', 'null'] as $value) {
+        $unread = ['rgb(1.2.3, 0, 0)', 'rgb(1, 2, 3, 4)', 'rgba(1, 2, 3)', 'hsla(1, 2%, 3%, 50%)'];
+        foreach ([...$unread, 'not', 'and', 'or', 'true', 'false', 'null'] as $value) {
             set_config('navbartint', $value, 'theme_boost_union');
             $this->assertSame('', darkpalette::navbar_tint_scss($theme), $value);
         }
-        $kept = ['red', 'orange', 'navy', 'transparent', 'currentColor', 'hsl(120, 50%, 25.5%)', 'hsla(1, 2%, 3%, 0.5)'];
+        $kept = [
+            'red', 'orange', 'navy', 'transparent', 'currentColor', 'hsl(120, 50%, 25.5%)', 'hsla(1, 2%, 3%, 0.5)',
+            'rgba(1, 2, 3, 50%)', 'hsla(1, 2%, 3%, 2)',
+        ];
         foreach ($kept as $value) {
             set_config('navbartint', $value, 'theme_boost_union');
             $this->assertSame($line($value), darkpalette::navbar_tint_scss($theme), 'Control: ' . $value);

@@ -99,6 +99,8 @@ it('says under the facets where the other filters are, and what to do when no co
     press('button', 'filters 1');
     expect(screen.queryByRole('link', {name: 'morefilters'})).toBeNull();
     expect(screen.queryByText('nofacets')).toBeNull();
+    // Nothing to say: no empty note under the facets.
+    expect(Array.from(screen.getByRole('dialog').querySelectorAll('p, div')).filter((one) => one.textContent === '')).toEqual([]);
     rerender(<Bar {...given} filters={[NAME]} />);
     expect(screen.getByRole('link', {name: 'morefilters'})).toHaveAttribute('href', '#table');
     expect(screen.getByText('nofacets')).toBeVisible();

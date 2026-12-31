@@ -18,6 +18,24 @@
 // raw initial SCSS, compiled before both, may choose its own.
 $dimensions-dark-palette: core !default;
 
+// A colour of a setting as Sass can work with it, or null for one that cannot be used: a word Sass has no colour for, and
+// a fully transparent colour, which draws nothing.
+//
+// Core's and Boost Union's colour settings take hsla() with an opacity over 1, which a browser reads as 1. scssphp keeps
+// it, prints it well, and throws as soon as the colour is mixed, which costs the site its whole stylesheet.
+//
+// @param {*} $value The value as Boost Union's SCSS holds it.
+// @return {Color|Null} The colour, its opacity at most 1.
+@function dim-colour($value) {
+    @if type-of($value) != color {
+        @return null;
+    }
+    @if alpha($value) > 1 {
+        @return rgba($value, 1);
+    }
+    @return if(alpha($value) > 0, $value, null);
+}
+
 // The colour an administrator chose for the filled controls of a dark page, or null to derive one from the brand colour.
 // Written by the pre SCSS callback as the palette is (local\darkpalette::control_scss()). Without one, Boost Union's dark
 // brand colour takes its place: its pre SCSS, a parent theme's, is compiled before this file, and its value is already the
@@ -25,7 +43,7 @@ $dimensions-dark-palette: core !default;
 $dimensions-dark-control: null !default;
 
 @if $dimensions-dark-control == null and variable-exists(bu-brandcolor-darkmode) {
-    $dimensions-dark-control: $bu-brandcolor-darkmode !global;
+    $dimensions-dark-control: dim-colour($bu-brandcolor-darkmode) !global;
 }
 
 // The colour Boost Union paints a coloured navbar with, or null for the brand colour (local\darkpalette::navbar_tint_scss()).
@@ -51,6 +69,49 @@ $dimensions-navbar-tint: null !default;
         @return 100%;
     }
     @return $value;
+}
+
+// A see-through colour as it is seen over a ground, so that lifting it lifts what is drawn.
+//
+// @param {Color} $color
+// @param {Color} $ground An opaque colour.
+// @return {Color} An opaque colour.
+@function dim-over($color, $ground) {
+    @if alpha($color) == 1 {
+        @return $color;
+    }
+    @return mix(rgba($color, 1), $ground, alpha($color) * 100%);
+}
+
+// Relative luminance without core's table, for the pre SCSS: the linear value of a channel is a cubic fitted to the sRGB
+// curve, there being no pow() here. A contrast read with it on a dark surface is up to 3 % over WCAG's.
+//
+// @param {Color} $color An opaque colour.
+// @return {Number}
+@function _dim-luminance($color) {
+    $sum: 0;
+    @each $channel, $weight in (red($color) .2126, green($color) .7152, blue($color) .0722) {
+        $x: $channel * 0.00392156862745098;
+        $sum: $sum + $x * ($x * ($x * .305306011 + .682171111) + .012522878) * $weight;
+    }
+    @return $sum;
+}
+
+// Whether a colour reaches a contrast on a ground: core's own measure once Boost is compiled, else the approximation,
+// asked for 1 % more. Core's reads up to 1.2 % over WCAG's, and a colour printed in whole channels loses up to 1 % again:
+// dim-adaptive-lift() covers both.
+//
+// @param {Color} $ground
+// @param {Color} $color
+// @param {Number} $min
+// @return {Boolean}
+@function _dim-reaches($ground, $color, $min) {
+    @if function-exists("_contrast-reaches") {
+        @return _contrast-reaches($ground, $color, $min);
+    }
+    $below: _dim-luminance($ground) + .05;
+    $above: _dim-luminance(dim-over($color, $ground)) + .05;
+    @return if($below > $above, $below, $above) >= $min * 1.01 * if($below > $above, $above, $below);
 }
 
 // Apple's lightness inversion: hue turned 180 degrees, then the matrix, channel by channel on 0..1.
@@ -108,10 +169,10 @@ $dimensions-navbar-tint: null !default;
 
 // The colour a filled control starts from under the adaptive palette, before it is lifted to its ground's contrast.
 //
-// @return {Color} The colour an administrator chose, for the controls or as the dark brand, or the light brand's fill.
+// @return {Color} The colour an administrator chose, for the controls or as the dark brand, or the light brand's fill. Opaque.
 @function dim-control-base() {
     @if $dimensions-dark-control != null {
-        @return $dimensions-dark-control;
+        @return dim-over($dimensions-dark-control, $dimensions-dark-card);
     }
     @return dim-adaptive-fill($primary);
 }
@@ -127,7 +188,7 @@ $dimensions-navbar-tint: null !default;
 
 // A dark ink (text, a link, a line, an icon) as the adaptive mode paints it, without the contrast floor.
 //
-// Usable in the pre SCSS, where core's contrast helpers do not exist yet. Only for an ink the floor never moves (body
+// Only for an ink the floor never moves (body
 // text on the page); use dim-adaptive-ink() everywhere else.
 //
 // @param {Color} $color A dark colour.
@@ -157,8 +218,8 @@ $dimensions-navbar-tint: null !default;
 // A colour lifted in 1 % steps of HSL lightness until it reaches the contrast on a dark ground.
 //
 // For a fill that carries a dark label or is drawn on a dark surface: the inversion of a light brand is a dark colour,
-// and a red's is a mid one. Uses core's _contrast-reaches(), so the main SCSS only; its luminance is an approximation
-// that reads a colour up to 1.2 % over WCAG's, so 2 % more than the contrast is asked for.
+// and a red's is a mid one. 3 % more than the contrast is asked for: _dim-reaches() is approximate, and colours are printed
+// in whole channels.
 //
 // @param {Color} $color The colour, already adapted.
 // @param {Color} $ground The dark colour it must stand out from.
@@ -167,37 +228,62 @@ $dimensions-navbar-tint: null !default;
 @function dim-adaptive-lift($color, $ground, $min) {
     $lifted: $color;
     $step: 0;
-    @while $step < 100 and not _contrast-reaches($ground, $lifted, $min * 1.02) {
+    @while $step < 100 and not _dim-reaches($ground, $lifted, $min * 1.03) {
         $step: $step + 1;
         $lifted: rgba(hsl(hue($color), saturation($color), _dim-percent(lightness($color) + $step * 1%)), alpha($color));
     }
     @return $lifted;
 }
 
-// The dark colour an administrator set in Boost Union for a role, or null where the palette derives one.
+// A dark colour of Boost Union's as it is seen on a dark surface, or null for one that cannot be used.
+//
+// @param {*} $value
+// @param {Color} $ground
+// @return {Color|Null} An opaque colour.
+@function dim-dark-seen($value, $ground: $dimensions-dark-card) {
+    $colour: dim-colour($value);
+    @return if($colour == null, null, dim-over($colour, $ground));
+}
+
+// The dark colour an administrator set in Boost Union for a role, or null where the palette derives one: read from Boost
+// Union's variables, before they are re-pointed at the end of this file. Everybody else asks dim-dark-chosen().
 //
 // Boost Union's pre SCSS writes only the colours that are set, the flavour's included. A role with a light colour of its own
 // (a link, the primary button) never takes the dark brand colour, as Boost Union's links do not: its own hue would be lost.
 //
 // @param {String} $role link, button, primary, success, info, warning or danger.
-// @return {Color|Null} The colour as it was typed, before any contrast floor.
-@function dim-dark-chosen($role) {
+// @return {Color|Null} The colour before any contrast floor, a see-through one as it is seen on the lightest surface.
+@function dim-dark-set($role) {
     @if $role == "link" {
         @if variable-exists(bu-linkcolor-darkmode) {
-            @return $bu-linkcolor-darkmode;
+            $own: dim-dark-seen($bu-linkcolor-darkmode);
+            @if $own != null {
+                @return $own;
+            }
         }
-        @return if(variable-exists(bu-linkcolor-configured), null, dim-dark-chosen("primary"));
+        @return if(variable-exists(bu-linkcolor-configured), null, dim-dark-set("primary"));
     }
     @if $role == "button" {
         @if variable-exists(bu-button-brand-color-darkmode) {
-            @return $bu-button-brand-color-darkmode;
+            $own: dim-dark-seen($bu-button-brand-color-darkmode);
+            @if $own != null {
+                @return $own;
+            }
         }
-        @return if(variable-exists(bu-button-brand-color), null, dim-dark-chosen("primary"));
+        @return if(variable-exists(bu-button-brand-color), null, dim-dark-set("primary"));
     }
     @if $role == "primary" {
-        @return if(variable-exists(bu-brandcolor-darkmode), $bu-brandcolor-darkmode, null);
+        @return dim-dark-seen(if(variable-exists(bu-brandcolor-darkmode), $bu-brandcolor-darkmode, null));
     }
-    @return if(variable-exists(bu-bootstrapcolors-darkmode), map-get($bu-bootstrapcolors-darkmode, $role), null);
+    @return dim-dark-seen(if(variable-exists(bu-bootstrapcolors-darkmode), map-get($bu-bootstrapcolors-darkmode, $role), null));
+}
+
+// The dark colour an administrator set for a role, as dim-dark-set() read it, or null.
+//
+// @param {String} $role As dim-dark-set() takes it.
+// @return {Color|Null}
+@function dim-dark-chosen($role) {
+    @return map-get($dimensions-dark-chosen, $role);
 }
 
 // The ink of a role: the dark colour an administrator set, or the one derived from its light colour, either lifted until
@@ -241,4 +327,49 @@ $dimensions-navbar-tint: null !default;
     $body-tertiary-bg-dark: mix($body-secondary-bg-dark, $body-bg-dark, 50%) !global;
     $body-color-dark: dim-adaptive-ink-raw(#1d2125) !global;
     $border-color-dark: dim-adaptive-ground(#dee2e6) !global;
+
+    // The chosen colours, each once, before Boost Union's variables carry their inks.
+    $dimensions-dark-chosen: () !global;
+    @each $role in ("primary", "link", "button", "success", "info", "warning", "danger") {
+        $dimensions-dark-chosen: map-merge($dimensions-dark-chosen, ($role: dim-dark-set($role))) !global;
+    }
+
+    // Boost Union paints its dark colours as they were typed: in the design system's tokens, which the theme may not
+    // declare, in the .text-* utilities, and, with !important, in the icon of an activity whose purpose was changed. Its
+    // rules are compiled after this file, so its variables are re-pointed to the inks and it writes those itself. A colour
+    // that cannot be used leaves its map, where Boost Union takes that for unset; a variable cannot be unset, so it takes
+    // the derived ink.
+    @if variable-exists(bu-linkcolor-darkmode) {
+        $light: if(variable-exists(link-color), $link-color, if(variable-exists(primary), $primary, #0f6cbf));
+        $bu-linkcolor-darkmode: dim-dark-ink("link", $light, $dimensions-dark-card) !global;
+    }
+    @if variable-exists(bu-brandcolor-darkmode) {
+        $light: if(variable-exists(primary), $primary, #0f6cbf);
+        $bu-brandcolor-darkmode: dim-dark-ink("primary", $light, $dimensions-dark-card) !global;
+    }
+    // A button's colour is a fill, whose label Boost Union picks for it; the palette's own button outranks that one.
+    @if variable-exists(bu-button-brand-color-darkmode) {
+        $chosen: dim-dark-chosen("button");
+        $bu-button-brand-color-darkmode: if($chosen == null, $dimensions-dark-card, $chosen) !global;
+    }
+    @if variable-exists(bu-bootstrapcolors-darkmode) {
+        $inks: ();
+        @each $name, $colour in $bu-bootstrapcolors-darkmode {
+            @if dim-dark-chosen($name) != null {
+                $inks: map-merge($inks, ($name: dim-adaptive-lift(dim-dark-chosen($name), $dimensions-dark-card, 4.5)));
+            }
+        }
+        $bu-bootstrapcolors-darkmode: $inks !global;
+    }
+    // An activity's icon stands on the page and is no text.
+    @if variable-exists(bu-activity-icon-colors-darkmode) {
+        $icons: ();
+        @each $name, $colour in $bu-activity-icon-colors-darkmode {
+            $seen: dim-dark-seen($colour, $dark-surface-page);
+            @if $seen != null {
+                $icons: map-merge($icons, ($name: dim-adaptive-lift($seen, $dark-surface-page, 3)));
+            }
+        }
+        $bu-activity-icon-colors-darkmode: $icons !global;
+    }
 }

@@ -24,6 +24,7 @@
 
 namespace theme_dimensions\local\hook\course;
 
+use theme_dimensions\local\contest;
 use theme_dimensions\local\landingdefaults;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\related\choice;
@@ -42,7 +43,8 @@ use theme_dimensions\local\related\choice;
  *
  * The manual choice is written on a creation and on an update alike, and only from a submission of the course form
  * that carried its autocomplete ({@see choice::MARKER}) while the select says Manual: a web service or an upload that
- * names the select alone, or a form whose autocomplete was hidden, leaves the stored choice as it is.
+ * names the select alone, or a form whose autocomplete was hidden (another line of the select, or a selection's page model),
+ * leaves the stored choice as it is.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -80,6 +82,11 @@ class after_form_submission {
     private static function store_related_choice(\stdClass $data): void {
         $select = 'customfield_' . landingfields::SHORTNAME_RELATED;
         if (empty($data->{choice::MARKER}) || (int) ($data->$select ?? 0) !== landingfields::RELATED_MANUAL) {
+            return;
+        }
+        // A selection's form hides the select and the autocomplete. The browser posts neither, and the form exports their
+        // defaults instead: Manual, and only what is still linked of the stored choice.
+        if (contest::is((int) ($data->{'customfield_' . landingfields::SHORTNAME_MODEL} ?? 0))) {
             return;
         }
         $course = get_course((int) $data->id);

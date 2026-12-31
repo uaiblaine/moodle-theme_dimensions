@@ -65,7 +65,7 @@ final class timetable {
             'zone' => $schedule['zone'],
             'stages' => array_map(fn(array $stage): array => [
                 'name' => $stage['name'],
-                'dates' => $this->dates($stage),
+                'dates' => self::dates($stage),
                 'isover' => $this->board->has_ended($stage),
                 'isopen' => $isrunning && $stage['moment'] === 'open',
                 'isnow' => $isrunning && $stage['id'] === $nowid,
@@ -76,12 +76,12 @@ final class timetable {
     }
 
     /**
-     * The dates of a stage.
+     * The dates of a stage, or what is said of one that has none.
      *
      * @param array $stage The stage.
      * @return string
      */
-    private function dates(array $stage): string {
+    public static function dates(array $stage): string {
         $dates = when::period($stage['timestart'], $stage['timeend']);
         return match (true) {
             $dates !== '' => $dates,
@@ -111,7 +111,7 @@ final class timetable {
     private function before(array $stage): ?array {
         $previous = $stage['previous'][0] ?? null;
         $dates = $previous ? when::period($previous['timestart'], $previous['timeend']) : '';
-        if ($dates === '' || $dates === $this->dates($stage)) {
+        if ($dates === '' || $dates === self::dates($stage)) {
             return null;
         }
         $notice = $previous['iswithdrawn'] || $this->is_withdrawn($previous['notice']) ? null : $previous['notice'];

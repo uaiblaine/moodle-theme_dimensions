@@ -66,6 +66,7 @@
     --theme-dimensions-kit-motion-base: var(--dimensions-motion-base, 250ms);
     --theme-dimensions-kit-motion-ease: var(--dimensions-motion-ease, cubic-bezier(.4, 0, .2, 1));
     --theme-dimensions-kit-bar-inner: 2rem;
+    --theme-dimensions-kit-menu-least: min(13.75rem, 100%);
 }
 
 /* The dark mode's shadows, the only values of the kit's own that it must undo. */
@@ -917,8 +918,10 @@
     position: static;
 }
 
+/* At least its usual width, or the line's in a column narrower than that: a minimum wins over a maximum. */
 .theme-dimensions-kit-bar--narrow .theme-dimensions-kit-menu {
     max-width: 100%;
+    min-width: var(--theme-dimensions-kit-menu-least);
 }
 
 /* The line's width, which in a side column is less than the list's and the panel's own. */
@@ -951,6 +954,7 @@
     bottom: 0;
     inset-inline: 0;
     max-height: 80vh;
+    min-width: 0;
     position: fixed;
     top: auto;
     width: auto;

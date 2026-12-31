@@ -26,6 +26,7 @@ namespace theme_dimensions\local\calendar;
 
 use theme_dimensions\local\blockless;
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\maintenance;
 use theme_dimensions\local\programs\programs;
 use theme_dimensions\local\trail\trail;
 use theme_dimensions\output\calendar_page;
@@ -40,7 +41,8 @@ use theme_dimensions\output\opengraph;
  *
  * 1. A visitor goes to the login page, with this page as the place to come back to, before anything is looked up,
  *    unless the public calendar is switched on ({@see visitor::enabled()}): then the visitor is served the public
- *    calendar ({@see visitor()}), never through require_login().
+ *    calendar ({@see visitor()}), never through require_login(), and core's message in maintenance mode
+ *    ({@see maintenance::require_open()}).
  * 2. The guest account goes to core's calendar, which is the guest's (core's primary navigation links it there).
  * 3. require_login() for a real account: the site policy, a forced password change and the rest of core's gate.
  * 4. A calendar type other than the Gregorian goes to core's calendar: the range refuses it ({@see window}).
@@ -801,6 +803,7 @@ final class page {
     private static function visitor(): self {
         global $PAGE;
 
+        maintenance::require_open(self::url());
         try {
             window::require_gregorian();
         } catch (refusal $refusal) {

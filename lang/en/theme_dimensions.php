@@ -2165,6 +2165,7 @@ $string['workshopnowsent_until'] = 'You can change it until {$a}.';
 $string['workshopnowsubmit'] = 'Send your work';
 $string['workshopnowsubmit_once'] = 'Once sent in this phase, it cannot be changed.';
 $string['workshopnowsubmitlate'] = 'You can still send your work, late';
+$string['workshopnowsubmitlate_change'] = 'The deadline was {$a}. You can still send your work, and change it while this phase is open.';
 $string['workshopnowsubmitlate_text'] = 'The deadline was {$a}. Late work is accepted, but cannot be changed once sent.';
 $string['workshopnowsubmitnotopen'] = 'Work can be sent from {$a}';
 $string['workshopnowsubmitover'] = 'The time to send a work is over';

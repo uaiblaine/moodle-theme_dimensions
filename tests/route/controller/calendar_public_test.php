@@ -278,8 +278,9 @@ final class calendar_public_test extends \core\tests\router\route_testcase {
         $refusals['a day that is none'] = $this->refused($this->ask(publiccache::EVENTS, ['from' => '2027-02-30']));
         $refusals['days out of order'] = $this->refused($this->ask(publiccache::EVENTS, ['from' => $to, 'to' => $from]));
         $refusals['a window no client asks for'] = $this->refused($this->ask(publiccache::EVENTS, [
-            'from' => self::month_window()->from,
-            'to' => self::month_window()->to,
+            // Two days: a whole month can be its own grid, as February 2027 is.
+            'from' => self::month_start()->format('Y-m-d'),
+            'to' => self::month_start()->modify('+1 day')->format('Y-m-d'),
         ]));
         $CFG->calendartype = 'test_example';
         $refusals['another calendar type'] = $this->refused($this->ask(publiccache::EVENTS));
@@ -293,6 +294,9 @@ final class calendar_public_test extends \core\tests\router\route_testcase {
             $refusals[$case] = $this->refused($this->ask(publiccache::EVENTS));
         }
         set_config(visitor::SETTING, '1', 'theme_dimensions');
+        set_config('maintenance_enabled', 1);
+        $refusals['a site in maintenance'] = $this->refused($this->ask(publiccache::EVENTS));
+        set_config('maintenance_enabled', 0);
 
         $first = reset($refusals);
         foreach ($refusals as $case => $bytes) {

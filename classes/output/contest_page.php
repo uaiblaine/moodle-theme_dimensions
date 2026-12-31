@@ -184,16 +184,20 @@ final class contest_page implements course_page {
         $card = $this->base->enrolment();
         $card->registration = $this->registration?->export();
         $card->loginlabel = $this->registration?->login_label();
+        if ($card->registration === null && $card->showlogin) {
+            // The theme's own card already asks a visitor to log in, in words of its own.
+            $card->loginlabel = null;
+        }
+        if ($card->loginlabel !== null) {
+            foreach ($card->methods as $i => $entry) {
+                // Its link to the login page is the card's own.
+                $card->methods[$i]['guestnote'] = false;
+            }
+        }
         if ($card->registration === null) {
-            // The theme's own card may already ask a visitor to log in, in words of its own.
-            $card->loginlabel = $card->showlogin ? null : $card->loginlabel;
             return $this->with_bar($card);
         }
         $card->registers = $this->registration->is_visitor() && $this->registration->state === registration::OPEN;
-        foreach ($card->methods as $i => $entry) {
-            // Its link to the login page is the card's own.
-            $card->methods[$i]['guestnote'] = false;
-        }
         if ($this->registration->only_way()) {
             // The card says the only deadline, once.
             $card->methods = array_map(self::without_deadline(...), $card->methods);

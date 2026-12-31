@@ -85,6 +85,21 @@ final class plaintext {
     }
 
     /**
+     * A plain text cut at a word, with an ellipsis where it was longer.
+     *
+     * shorten_text() reads HTML: it takes a "<" of a plain text for a tag, does not count what follows it and closes it
+     * at the end. So it is given the text escaped, where a sign is an entity and counts as one character.
+     *
+     * @param string $plain Plain text, not HTML-escaped.
+     * @param int $length The longest it may be, the ellipsis included.
+     * @return string Plain text, not HTML-escaped, its signs as they were given.
+     */
+    public static function shorten(string $plain, int $length): string {
+        $short = shorten_text(htmlspecialchars($plain, ENT_QUOTES | ENT_HTML5), $length);
+        return html_entity_decode($short, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
      * Markup-free HTML with its entities decoded, no "<" of it opening a tag.
      *
      * PARAM_TEXT would refuse a value whose "<" opens one, or cut it short. Only ASCII whitespace after it stops

@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\landing;
 
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\maintenance;
 
 /**
  * The file route of the public landing page: the course image, the summary's files and the Open Graph image.
@@ -471,7 +472,8 @@ final class publicfiles {
      * up by the context, so a mismatch would pair one course's id with another's files), a hashed
      * area must name the current content and its own file name, and the summary and badge areas
      * serve images only: an inline .html from either would be same-origin script for every visitor.
-     * The site course and bad ids are refused by {@see publicaccess::is_public()}.
+     * The site course and bad ids are refused by {@see publicaccess::is_public()}. A site closed for maintenance serves nothing
+     * ({@see maintenance::is_closed()}).
      *
      * @param \core\context $context The context the URL names.
      * @param string $filearea The area.
@@ -479,7 +481,7 @@ final class publicfiles {
      * @return \stored_file|null The file to send, or null to refuse.
      */
     public static function resolve(\core\context $context, string $filearea, array $args): ?\stored_file {
-        if ($context->contextlevel != CONTEXT_COURSE) {
+        if ($context->contextlevel != CONTEXT_COURSE || maintenance::is_closed()) {
             return null;
         }
         $courseid = (int) array_shift($args);

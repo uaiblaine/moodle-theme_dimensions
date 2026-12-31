@@ -2165,6 +2165,7 @@ $string['workshopnowsent_until'] = 'Você pode alterá-lo até {$a}.';
 $string['workshopnowsubmit'] = 'Envie o seu trabalho';
 $string['workshopnowsubmit_once'] = 'Depois de enviado nesta fase, ele não pode ser alterado.';
 $string['workshopnowsubmitlate'] = 'Você ainda pode enviar, com atraso';
+$string['workshopnowsubmitlate_change'] = 'O prazo era {$a}. Você ainda pode enviar seu trabalho e alterá-lo enquanto esta fase estiver aberta.';
 $string['workshopnowsubmitlate_text'] = 'O prazo era {$a}. Envios atrasados são aceitos, mas não podem ser alterados depois.';
 $string['workshopnowsubmitnotopen'] = 'O envio abre em {$a}';
 $string['workshopnowsubmitover'] = 'O prazo para enviar terminou';

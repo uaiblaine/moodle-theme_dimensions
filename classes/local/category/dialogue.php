@@ -409,7 +409,7 @@ final class dialogue {
             'para' => false,
         ]);
         $text = implode(' ', self::lines($html));
-        return $text === '' ? '' : shorten_text($text, self::EXCERPT_LENGTH);
+        return $text === '' ? '' : plaintext::shorten($text, self::EXCERPT_LENGTH);
     }
 
     /**

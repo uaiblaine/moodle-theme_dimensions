@@ -325,11 +325,29 @@ body.dimensions-readingbar {
 }
 
 /* The edit mode switch: core's own form, rendered again for a reader core lets edit the page, at the end of
-   the layer where the navbar's switch sat. Core's stylesheet draws it; this only keeps it whole in the row. */
+   the layer where the navbar's switch sat. Core's stylesheet draws it, for a page or for the navbar, whose ink Boost Union
+   gives its label and the ring round its track in the light mode: neither ground is the layer's, so the label, the ring
+   and the focus are the layer's ink here, in both modes. The track and the thumb keep their own pair, and the ring
+   tells the track from any ground. The navbar's text property carries the ink to Boost Union's own rules, and the ring's to
+   the adaptive palette's (scss/adaptivepalette.scss), which all outrank these. */
 .navbar.fixed-top .dimensions-ctxbar-edit {
+    --bs-navbar-color: var(--bs-navbar-brand-color);
+    --dim-ctxbar-switch-ring: var(--bs-navbar-brand-color);
     display: flex;
     flex: 0 0 auto;
     align-items: center;
+
+    .mds-switch-label {
+        color: var(--bs-navbar-brand-color);
+    }
+
+    .mds-switch-track {
+        box-shadow: 0 0 0 1px var(--bs-navbar-brand-color);
+    }
+
+    .mds-switch-input:focus-visible + .mds-switch-control .mds-switch-focus-ring {
+        outline-color: var(--dim-ds-focus-ring);
+    }
 }
 
 /* The swap. The module writes dimensions-ctx-on on the nav past the page header and takes it away on the

@@ -152,7 +152,9 @@ final class darkpalette {
         $word = '(?!(?:not|and|or|true|false|null)\b)[a-z]+';
         $colour = "#(?:[0-9a-f]{3}){1,2}|{$word}|(?:rgb|hsl)\({$number}(?:,{$number}){2}\)"
             . "|(?:rgb|hsl)a\({$number}(?:,{$number}){3}\)";
-        if (!preg_match("/--bu-navbar-bg:\s*({$colour})\s*;/i", $scss, $matches)) {
+        // The compiler reads the opacity of hsla() as a number, so 50% would be fifty.
+        $percent = '(?!hsla\([^)]*%\s*\))';
+        if (!preg_match("/--bu-navbar-bg:\s*{$percent}({$colour})\s*;/i", $scss, $matches)) {
             return '';
         }
         return "\n\$dimensions-navbar-tint: {$matches[1]} !default;\n";

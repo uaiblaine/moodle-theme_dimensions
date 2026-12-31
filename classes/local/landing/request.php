@@ -29,6 +29,7 @@ use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\contest;
 use theme_dimensions\local\contest\board;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\maintenance;
 use theme_dimensions\local\related\shortcode;
 use theme_dimensions\output\contest_page;
 use theme_dimensions\output\course_page;
@@ -56,7 +57,8 @@ use theme_dimensions\output\opengraph;
  *    An account is asked instead for what it still owes the site - a password to change, the site's policy, a profile to
  *    complete - by require_login() with no course, which sends it there and back here. It comes before every other answer, so
  *    that a course that is open, ghosted or missing answers such an account alike, and it is the call to which tool_mfa
- *    leaves an account with a forced password change.
+ *    leaves an account with a forced password change. In maintenance mode that call prints core's message, and whoever it is
+ *    not made for, a visitor of a public course or the guest, gets the same one ({@see maintenance::require_open()}).
  * 2. The front page: everybody is enrolled there.
  * 3. A logged-in user who must not learn that the course exists gets the ghost
  *    page, decided by the predicate the standard enrolment page is ghosted with,
@@ -75,14 +77,17 @@ use theme_dimensions\output\opengraph;
  *    ends in a capability check, accesslib denies every capability to user id 0
  *    under forcelogin, and its visibility half is already inside
  *    publicaccess::is_public(), which the visitor passed.
- * 6. The guest entry ({@see guestaccess}), asked for by guest=1 on the address or by the
+ * 6. A selection's board ({@see board}) is read once, after every guard above and before anything that lets somebody in: the
+ *    guest entry below and any enrolment method's code.
+ * 7. The guest entry ({@see guestaccess}), asked for by guest=1 on the address or by the
  *    interstitial's form, where the course offers it: a logged-in session (the guest's included)
  *    goes straight to the course; the form's POST with the session key logs an anonymous visitor
  *    in as the guest and sends them there; an anonymous visitor of the address gets the
- *    interstitial. Where the course does not offer it, the answer is the plain landing page. It
+ *    interstitial. Where the course does not offer it, and in a selection that is suspended or cancelled, the answer is the
+ *    plain landing page, which says so of the selection. It
  *    comes after every guard above, so an anonymous visitor reaches it only for a public course.
- * 7. A selection's board ({@see board}) is read after all of the above and before any enrolment method's code. One that is
- *    suspended or cancelled leaves no method to call, because a method's hook may enrol whoever opens the page.
+ * 8. The enrolment methods. A selection that is suspended or cancelled leaves none to call, because a method's hook may enrol
+ *    whoever opens the page.
  *
  * The guards mirror enrol/index.php rather than calling require_login($course),
  * which is exactly the call that sends a non-enrolled user to the standard
@@ -151,6 +156,7 @@ final class request {
         // The address to come back to is this page's: under the router core would derive it from r.php.
         $PAGE->set_url($landingurl);
         self::settle_account();
+        maintenance::require_open($landingurl);
 
         /* A logged-in session is answered the same for a missing id as for a course it must not learn about:
            the lookup below throws for the first and the ghost redirects for the second, which would tell
@@ -202,6 +208,13 @@ final class request {
             throw new \moodle_exception('coursehidden', '', $CFG->wwwroot . '/');
         }
 
+        /* A selection's board is asked once, after the account is settled and every guard passed, and before anything that lets
+           somebody in: the course page the guest entry leads to and the hooks below may enrol whoever opens them, and one
+           that is suspended or cancelled registers nobody. */
+        $isselection = contest::is((int) $values->model);
+        $board = $isselection ? board::of((int) $course->id) : null;
+        $isstopped = $board !== null && $board->is_stopped();
+
         /* The guest entry, before the resolver: enrol_page_hook() may redirect or enrol, and none of
            that belongs to a request that is only passing through. The form's field counts only with
            the session's own key, read without required_param() so that a stale or missing key is the
@@ -214,7 +227,7 @@ final class request {
             && criteria::param(guestaccess::ENTER_PARAM, 0, PARAM_BOOL)
             && $sesskey !== ''
             && confirm_sesskey($sesskey);
-        if (($guest || $enter) && guestaccess::available($course)) {
+        if (($guest || $enter) && !$isstopped && guestaccess::available($course)) {
             if (isloggedin()) {
                 return self::redirect_to(guestaccess::target((int) $course->id));
             }
@@ -244,13 +257,9 @@ final class request {
 
         $ispublic = publicaccess::is_public((int) $course->id);
 
-        /* A selection's board is asked once, after the account is settled and every guard passed, and before any code of an
-           enrolment method runs: the hooks below may enrol whoever opens the page, and one that is suspended or cancelled
-           registers nobody. With no way in, the loop finds no method to call. */
-        $isselection = contest::is((int) $values->model);
-        $board = $isselection ? board::of((int) $course->id) : null;
         $resolution = resolver::resolve($course);
-        if ($board !== null && $board->is_stopped()) {
+        if ($isstopped) {
+            // With no way in, the loop below finds no method to call.
             $resolution = $resolution->without_ways();
         }
 

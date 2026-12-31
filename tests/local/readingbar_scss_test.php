@@ -282,6 +282,51 @@ final class readingbar_scss_test extends \basic_testcase {
     }
 
     /**
+     * The edit mode switch in the layer is drawn in the layer's ink: its label, the ring round its track and its focus.
+     *
+     * Core draws it for the page and Boost Union, by a heavier selector, for the navbar. Every rule that outranks the
+     * layer's takes its colour from a property the layer sets: a new one on either side reddens this.
+     *
+     * @return void
+     */
+    public function test_the_edit_switch_takes_the_layers_ink(): void {
+        global $CFG;
+
+        $ink = 'var(--bs-navbar-brand-color)';
+        $found = preg_match(
+            '~\n\.navbar\.fixed-top \.dimensions-ctxbar-edit \{(.*?)\n\}~s',
+            $this->stylesheet(),
+            $edit
+        );
+        $this->assertSame(1, $found);
+        $this->assertStringContainsString("--bs-navbar-color: {$ink};", $edit[1]);
+        $this->assertStringContainsString("--dim-ctxbar-switch-ring: {$ink};", $edit[1]);
+        $this->assertStringContainsString(".mds-switch-label {\n        color: {$ink};", $edit[1]);
+        $this->assertStringContainsString(".mds-switch-track {\n        box-shadow: 0 0 0 1px {$ink};", $edit[1]);
+        $this->assertMatchesRegularExpression(
+            '~:focus-visible \+ \.mds-switch-control \.mds-switch-focus-ring \{\s*outline-color: var\(--dim-ds-focus-ring\);~',
+            $edit[1],
+            'The focus ring of the layer is its ink.'
+        );
+
+        $sheets = [
+            'Boost Union' => [
+                (string) file_get_contents($CFG->dirroot . '/theme/boost_union/scss/boost_union/post.scss'),
+                'var(--#{$prefix}navbar-color)',
+                2,
+            ],
+            'The adaptive palette' => [$this->stylesheet('adaptivepalette.scss'), 'var(--dim-ctxbar-switch-ring, ', 1],
+        ];
+        foreach ($sheets as $name => [$sheet, $property, $count]) {
+            preg_match_all('~\.editmode-switch-form \.mds-switch-(?:label|track) \{\s*([^;]+);\s*\}~', $sheet, $rules);
+            $this->assertCount($count, $rules[1], $name);
+            foreach ($rules[1] as $rule) {
+                $this->assertStringContainsString($property, $rule, $name);
+            }
+        }
+    }
+
+    /**
      * The band is the reading progress: scaled from the left by one property, full when it is unset.
      *
      * @return void

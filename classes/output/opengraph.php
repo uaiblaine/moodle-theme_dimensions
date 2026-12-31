@@ -243,7 +243,7 @@ class opengraph implements \core\output\named_templatable, \core\output\renderab
         }
         $parts = preg_split('/\R\s*\R/u', $plain, 2);
         $first = trim((string) ($parts[0] ?? ''));
-        return ($first === '') ? '' : shorten_text($first, self::DESCRIPTION_LENGTH);
+        return ($first === '') ? '' : plaintext::shorten($first, self::DESCRIPTION_LENGTH);
     }
 
     /**

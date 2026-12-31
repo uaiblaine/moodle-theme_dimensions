@@ -160,14 +160,14 @@ export const Bar = (props: BarProps): ReactElement => {
                     props.onFilter(filter, value);
                 }
             })}
-            panelNote={(
+            panelNote={panelfilters.length === 0 || panelfilters.length < filters.length ? (
                 <>
                     {panelfilters.length === 0 ? <p>{labels.nofacets}</p> : null}
                     {panelfilters.length < filters.length ? (
                         <>{labels.morefiltershelp}{' '}<a href={props.tableurl}>{labels.morefilters}</a></>
                     ) : null}
                 </>
-            )}
+            ) : null}
             extraChips={chips}
             columns={barColumns(props, limit)}
             view={barView(props.view, [{label: labels.coretable, href: props.tableurl}], props.onView)}

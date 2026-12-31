@@ -129,6 +129,17 @@ final class plaintext_test extends \advanced_testcase {
     }
 
     /**
+     * A plain text is cut at a word, and its signs are neither tags nor closed.
+     *
+     * @return void
+     */
+    public function test_shorten(): void {
+        $this->assertSame('If a < b & b > c then ...', plaintext::shorten('If a < b & b > c then all of it holds', 26));
+        $this->assertSame('R&D "A"', plaintext::shorten('R&D "A"', 26), 'A short one is whole.');
+        $this->assertSame('We <3 all of ...', plaintext::shorten('We <3 all of the people here', 16));
+    }
+
+    /**
      * An empty or missing name is an empty string.
      *
      * @return void

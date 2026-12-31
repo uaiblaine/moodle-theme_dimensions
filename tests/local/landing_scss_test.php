@@ -27,6 +27,7 @@ namespace theme_dimensions\local;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use theme_dimensions\local\category\branding;
 
 defined('MOODLE_INTERNAL') || die();
@@ -208,6 +209,39 @@ final class landing_scss_test extends \advanced_testcase {
         $dark = $this->rule($css, ':root[data-bs-theme="dark"] .theme_dimensions-landing');
         $this->assertSame(1, preg_match('~--dim-landing-ink:\s*([^;]+);~', $dark, $matches));
         $this->assertGreaterThanOrEqual(branding::FLOOR, branding::contrast(trim($matches[1]), self::DARK_CARD));
+    }
+
+    /**
+     * The kicker over the hero's title reads at the floor on the ground's darkest and middle stops, which its line covers, and
+     * is white on a right-to-left page, whose line starts at the lightest.
+     *
+     * @param string $primary The brand colour.
+     */
+    #[DataProvider('light_provider')]
+    #[DataProvider('branded_provider')]
+    #[TestWith(['#0f6cbf'])]
+    #[TestWith(['#d6006c'])]
+    #[TestWith(['#ff0000'])]
+    public function test_the_kicker_reads_on_the_hero(string $primary): void {
+        $css = $this->compile($primary);
+        $stops = $this->stops($css, '.theme_dimensions-landing');
+        $kicker = $this->rule($css, '.theme_dimensions-landing .dimensions-landing__kicker');
+        $this->assertSame(1, preg_match('~(?:^|;)\s*color:\s*([^;]+);~', $kicker, $ink));
+        foreach (['from', 'mid'] as $stop) {
+            $ratio = branding::contrast(branding::hex($ink[1]), branding::hex($stops[$stop]));
+            $this->assertGreaterThanOrEqual(branding::FLOOR, $ratio, "{$ink[1]} on {$stop}");
+        }
+        $mirrored = $this->rule($css, '.theme_dimensions-landing.dir-rtl .dimensions-landing__kicker');
+        $this->assertStringContainsString('color: var(--dim-ds-text-inverse);', $mirrored);
+        $this->assertGreaterThanOrEqual(branding::FLOOR, branding::contrast('#ffffff', branding::hex($stops['to'])));
+    }
+
+    /**
+     * A brand dark enough for the progress green keeps it, unmixed.
+     */
+    public function test_the_kicker_is_the_progress_green_where_it_reads(): void {
+        $kicker = $this->rule($this->compile('#070093'), '.theme_dimensions-landing .dimensions-landing__kicker');
+        $this->assertStringContainsString('color: #69e000;', $kicker);
     }
 
     /**

@@ -47,10 +47,15 @@ $dim-contest-lime: $dim-ds-green-400;
     .dimensions-contest__hero {
         --dim-ds-focus-ring: var(--dim-ds-text-inverse);
 
-        // The progress green lightened until it reads on the ground's middle stop, which small text never reaches past.
+        // The landing page's green, softer: a third of it in white, and less where the ground asks (landing.scss).
         .dimensions-landing__kicker {
-            color: #{mix($dim-contest-lime, $white, 35%)};
+            color: #{dim-landing-kicker($dim-contest-lime, 35%)};
         }
+    }
+
+    // The landing page's rule for a right-to-left page, over the one above.
+    &.dir-rtl .dimensions-contest__hero .dimensions-landing__kicker {
+        color: var(--dim-ds-text-inverse);
     }
 
     // A selection that is suspended or cancelled: the brand's ground gives way to a neutral one.
@@ -367,6 +372,14 @@ $dim-contest-lime: $dim-ds-green-400;
         font-size: 0.8125rem;
         color: var(--dim-ds-text-muted);
         white-space: nowrap;
+    }
+
+    // A background has no logical side, and the right-to-left flip leaves a gradient as written.
+    &.dir-rtl .dimensions-contest__index {
+        /* rtl:ignore */
+        background:
+            linear-gradient(to right, var(--bs-body-bg) 40%, transparent) left / 3rem 100% no-repeat local,
+            linear-gradient(to right, rgba(var(--bs-black-rgb), 0.16), transparent) left / 1rem 100% no-repeat scroll;
     }
 
     // The index: links alone, on one line that scrolls sideways where they do not fit.

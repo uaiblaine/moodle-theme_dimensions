@@ -77,6 +77,14 @@
         --#{$prefix}focus-ring-color: #{dim-dark-ink("primary", rgba($primary, $focus-ring-opacity), $dimensions-dark-card, 3)};
     }
 
+    /* The .text-* utilities, whose colour core and Boost Union re-point inside the utility and measure on a raised surface,
+       the darkest one here: 4.5:1 on any surface. */
+    @each $name in ("primary", "success", "info", "warning", "danger") {
+        :root[data-bs-theme="dark"] .text-#{$name} {
+            --#{$prefix}#{$name}-rgb: #{to-rgb(dim-dark-ink($name, map-get($theme-colors, $name), $dimensions-dark-card))};
+        }
+    }
+
     :root[data-bs-theme="dark"],
     :root[data-bs-theme="dark"] body,
     :root[data-bs-theme="dark"] .modal {
@@ -244,12 +252,13 @@
 
     /* An activity icon keeps its light hue, as Safari leaves an image alone, where core tints it by 30 %: only a hue
        that would read under 3:1 on the page is tinted, and as little as it takes (core's dark-readable()). The dark colour
-       Boost Union holds for the purpose takes its place, lifted to the same 3:1. Core
+       Boost Union holds for the purpose takes its place, already lifted to the same 3:1 (scss/adaptivedark.scss). Core
        recolours the icon with an SVG filter, so its selectors are repeated under the dark root, which outranks them. */
     @each $type, $value in $activity-icon-colors {
-        $icon: dark-readable($value, $body-bg-dark, 3);
+        $light: dim-colour($value);
+        $icon: dark-readable(if($light == null, $value, $light), $body-bg-dark, 3);
         @if variable-exists(bu-activity-icon-colors-darkmode) and map-has-key($bu-activity-icon-colors-darkmode, $type) {
-            $icon: dim-adaptive-lift(map-get($bu-activity-icon-colors-darkmode, $type), $body-bg-dark, 3);
+            $icon: map-get($bu-activity-icon-colors-darkmode, $type);
         }
         :root[data-bs-theme="dark"] .activityiconcontainer.#{$type}:not(.isbranded) {
             .activityicon:not(.nofilter),
@@ -301,9 +310,10 @@
         --bu-navbar-hover-bg: #{$dark-surface-raised};
         --bu-navbar-hover-color: #{$body-color-dark};
 
-        /* Boost Union rings the edit switch in the bar's text colour; a ring is a shadow to Safari, so it darkens. */
+        /* Boost Union rings the edit switch in the bar's text colour; a ring is a shadow to Safari, so it darkens, but for
+           the reading bar's switch, whose ring is all that tells it from a ground of its own (scss/readingbar.scss). */
         .editmode-switch-form .mds-switch-track {
-            box-shadow: 0 0 0 1px $dark-surface-raised;
+            box-shadow: 0 0 0 1px var(--dim-ctxbar-switch-ring, $dark-surface-raised);
         }
 
         /* The search box is core's gray-200 field, a ground over the bar as Safari paints it. */

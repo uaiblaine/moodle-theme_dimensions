@@ -214,6 +214,54 @@ final class workshop_learner_page_test extends \advanced_testcase {
     }
 
     /**
+     * The colleagues' assessments are numbered among themselves, whatever place the learner's own has.
+     */
+    public function test_an_assessment_of_ones_own_takes_no_number(): void {
+        $workshop = $this->activity(\workshop::PHASE_CLOSED, ['strategy' => 'comments']);
+        $own = $this->work($workshop, $this->learner);
+        foreach ([$this->colleague, $this->learner, $this->another()] as $reviewer) {
+            $this->assessment($own, $reviewer, 100.0);
+        }
+        $this->assertSame(
+            ['Assessment 1', 'Your assessment', 'Assessment 2'],
+            self::texts($this->page($workshop), '//p[.dim-workshop-written__title]')
+        );
+    }
+
+    /**
+     * Late work cannot be changed once sent, except by who may ignore the deadlines, while works are being sent.
+     */
+    public function test_whether_a_late_work_can_be_changed(): void {
+        $settings = ['latesubmissions' => 1, 'submissionend' => time() - DAYSECS];
+        $said = fn(\workshop $workshop): array => array_map(
+            fn(string $words): bool => str_contains(self::texts($this->page($workshop), '//section[.dim-workshop-now]')[0], $words),
+            ['but cannot be changed once sent', 'change it while this phase is open']
+        );
+        foreach ([\workshop::PHASE_SUBMISSION, \workshop::PHASE_ASSESSMENT] as $phase) {
+            $workshop = $this->activity($phase, $settings);
+            $this->assertSame([true, false], $said($workshop));
+            $this->learners_may($workshop, 'mod/workshop:ignoredeadlines');
+            $changes = $phase === \workshop::PHASE_SUBMISSION;
+            $this->assertSame([!$changes, $changes], $said($workshop));
+        }
+    }
+
+    /**
+     * A long title is shortened as text: its signs stay, and nothing is read as a tag to close.
+     */
+    public function test_a_long_title_keeps_its_signs(): void {
+        $workshop = $this->activity(\workshop::PHASE_ASSESSMENT);
+        $this->assessment(
+            $this->work($workshop, $this->colleague, 'If a < b & b > c then every result of the study holds'),
+            $this->learner
+        );
+        $this->assertSame(
+            ['Assess “If a < b & b > c then every result of ...”'],
+            self::texts($this->page($workshop), '//section[.dim-workshop-now]//a')
+        );
+    }
+
+    /**
      * A grade the gradebook hides is not told, and one it shows is.
      */
     public function test_a_hidden_grade_is_not_told(): void {
@@ -301,6 +349,25 @@ final class workshop_learner_page_test extends \advanced_testcase {
         $this->assertSame([], $said(), 'another grade given in the gradebook');
         $item->set_hidden(1);
         $this->assertSame([], $said(), 'a hidden grade');
+    }
+
+    /**
+     * An average is not told of assessments that give no grade.
+     */
+    public function test_comments_have_no_average(): void {
+        global $DB;
+        foreach (['accumulative' => 1, 'comments' => 0] as $strategy => $expected) {
+            $workshop = $this->activity(\workshop::PHASE_CLOSED, ['strategy' => $strategy]);
+            $own = $this->work($workshop, $this->learner);
+            $this->assessment($own, $this->colleague, 100.0);
+            $this->assessment($own, $this->another(), 100.0);
+            $DB->set_field('workshop_submissions', 'grade', 100, ['id' => $own]);
+            grade_update('mod/workshop', $this->course->id, 'mod', 'workshop', $workshop->id, 0, (object) [
+                'userid' => $this->learner->id, 'rawgrade' => 80,
+            ]);
+            $texts = self::texts($this->page($workshop), '//p[.dim-workshop-now__text]');
+            $this->assertCount($expected, preg_grep('~average~', $texts), $strategy);
+        }
     }
 
     /**

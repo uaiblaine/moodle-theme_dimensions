@@ -34,6 +34,7 @@ use theme_dimensions\local\calendar\publiccache;
 use theme_dimensions\local\calendar\refusal;
 use theme_dimensions\local\calendar\visitor;
 use theme_dimensions\local\calendar\window;
+use theme_dimensions\local\maintenance;
 
 /**
  * The public calendar's one endpoint: /theme_dimensions/calendar/public/{half}/{token}/{lang}/{from}/{to}.
@@ -52,7 +53,8 @@ use theme_dimensions\local\calendar\window;
  * 1. The half is one of {@see publiccache::HALVES}; the language is installed and enabled; both days are real days in
  *    order, at most {@see window::MAX_DAYS} apart. These read nothing.
  * 2. The language is spoken for the rest of the request, given back in a finally.
- * 3. The switch ({@see visitor::enabled()}), then the Gregorian calendar.
+ * 3. The switch ({@see visitor::enabled()}) and the site's maintenance mode ({@see maintenance::is_closed()}), then the
+ *    Gregorian calendar.
  * 4. The window is a shape the client asks for ({@see publiccache::canonical()}): a day, a week or a month's grid. One
  *    starting further than {@see publiccache::REACH_MONTHS} from this month is answered but kept nowhere (`no-store`,
  *    and not in the shared cache), so what the caches can be made to hold is bounded.
@@ -119,7 +121,7 @@ class calendar_public {
 
         $previous = force_current_language($lang);
         try {
-            if (!visitor::enabled()) {
+            if (!visitor::enabled() || maintenance::is_closed()) {
                 return self::refused($response);
             }
             try {

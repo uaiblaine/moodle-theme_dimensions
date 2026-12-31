@@ -420,6 +420,9 @@ final class get_public_category_rows_test extends \advanced_testcase {
                 set_config($setting, $before, self::COMPONENT);
             }
         }
+        set_config('maintenance_enabled', 1);
+        $refusals['a site in maintenance'] = $this->refused(['categoryid' => $root]);
+        set_config('maintenance_enabled', 0);
         $this->setGuestUser();
         self::forget();
         $refusals['the guest account'] = $this->refusal(['categoryid' => $root]);

@@ -35,6 +35,7 @@ use theme_dimensions\local\category\guard;
 use theme_dimensions\local\category\population;
 use theme_dimensions\local\category\publicaccess;
 use theme_dimensions\local\category\rows;
+use theme_dimensions\local\maintenance;
 
 /**
  * The visitor's twin of {@see get_category_rows}: one page of a PUBLIC category's listing.
@@ -69,7 +70,8 @@ use theme_dimensions\local\category\rows;
  * 6. The language the client names, when it is an installed and enabled pack, restored in a
  *    finally because one process may serve several calls.
  * 7. This function's own switch ({@see publicaccess::client_enabled()}, off unless a stored '1'
- *    opens it) and {@see publicaccess::is_public()}, before any lookup: one refusal for a
+ *    opens it), the site's maintenance mode ({@see maintenance::is_closed()}) and
+ *    {@see publicaccess::is_public()}, before any lookup: one refusal for a
  *    category that is missing, listed, unlisted, hidden, under a hidden one, or behind a switch.
  * 8. The context, with a non-throwing lookup, and the page set to it.
  * 9. The category, read with alwaysreturnhidden because its visibility was decided in step 7.
@@ -367,7 +369,7 @@ class get_public_category_rows extends external_api {
         global $PAGE;
 
         // Off unless a stored '1' opens it: read beside is_public(), never inside it (see client_enabled()).
-        if (!publicaccess::client_enabled()) {
+        if (!publicaccess::client_enabled() || maintenance::is_closed()) {
             throw self::refusal();
         }
         if (!publicaccess::is_public($categoryid)) {

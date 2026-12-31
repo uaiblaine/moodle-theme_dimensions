@@ -531,7 +531,8 @@ final class competency_scss_test extends \advanced_testcase {
 
     /**
      * On a horizontal card block_dimensions draws the favourite star at the top right corner, which the row menu takes: on
-     * a managed plan the star moves beside the menu, and the title of a card that has a star ends before it.
+     * a managed plan the star moves beside the menu, and the title of a card that has a star ends before it, one without
+     * before the menu.
      *
      * @return void
      */
@@ -544,15 +545,23 @@ final class competency_scss_test extends \advanced_testcase {
         $title = $star . ' ~ .card-body .card-title';
         $blocks = '.block_dimensions .plan-card.plan-card-horizontal > .dims-fav-btn';
         $this->assertGreaterThan(0, self::specificity($star) <=> self::specificity($blocks), 'It outweighs the block\'s rule.');
+        $bare = '.dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal .card-title';
+        $blocks = '.block_dimensions .plan-card-horizontal .card-title';
+        $this->assertGreaterThan(0, self::specificity($bare) <=> self::specificity($blocks), 'It outweighs the block\'s rule.');
+        $this->assertGreaterThan(0, self::specificity($title) <=> self::specificity($bare), 'A star outweighs its absence.');
 
         // In px: the menu is its trigger, a padding of 2 and a line of 1 on each side, 8 from the card's edge; the star is a
         // 32 disc placed from inside the card's line of 1; the body's own padding is 16.
         foreach (['' => 32, '@media (pointer: coarse) | ' => 36] as $media => $trigger) {
             $menu = 8 + $trigger + 6;
             $near = 1 + 16 * (float) ($rules[$media . $star]['right'] ?? '0');
-            preg_match_all('~([+-]?) ?([\d.]+)rem~', $rules[$media . $title]['padding-right'] ?? '', $terms, PREG_SET_ORDER);
-            $padding = array_sum(array_map(static fn(array $term): float => (float) ($term[1] . $term[2]), $terms));
-            $text = 1 + 16 + 16 * $padding;
+            $end = static function (string $selector) use ($rules, $media): float {
+                preg_match_all('~([+-]?) ?([\d.]+)rem~', $rules[$media . $selector]['padding-right'] ?? '', $terms, PREG_SET_ORDER);
+                $padding = array_sum(array_map(static fn(array $term): float => (float) ($term[1] . $term[2]), $terms));
+                return 1 + 16 + 16 * $padding;
+            };
+            $text = $end($title);
+            $this->assertGreaterThanOrEqual($menu + 8, $end($bare), "{$media}The title of a card with no star clears the menu.");
             $this->assertGreaterThanOrEqual($menu + 8, $near, "{$media}The star clears the menu.");
             $this->assertGreaterThanOrEqual($near + 32 + 4, $text, "{$media}The title clears the star.");
         }

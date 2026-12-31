@@ -25,6 +25,7 @@
 namespace theme_dimensions\local\category;
 
 use theme_dimensions\local\landing\links;
+use theme_dimensions\local\maintenance;
 use theme_dimensions\local\plaintext;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
@@ -53,7 +54,8 @@ use theme_dimensions\output\opengraph;
  *    refusal, the login page, for a category that is listed, unlisted, hidden, not there at
  *    all or behind a switched-off surface, so an anonymous client cannot tell which ids
  *    exist. wantsurl brings somebody entitled back here after logging in, where step 1 then
- *    forwards them to the showcase.
+ *    forwards them to the showcase. In maintenance mode a public category answers core's message
+ *    ({@see maintenance::require_open()}).
  * 3. Only then the lookup, the page wiring and the population. {@see population::scope()}
  *    throws a coding_exception if an anonymous scope is built in a session logged in as a
  *    real account, which is why step 1 precedes it.
@@ -112,6 +114,7 @@ final class request {
             $SESSION->wantsurl = $pageurl->out(false);
             return self::redirect_to(new \core\url(get_login_url()));
         }
+        maintenance::require_open($pageurl);
 
         $isroot = $categoryid === 0;
         /* core_course_category::get(0) answers top() rather than throwing, so the root walks the

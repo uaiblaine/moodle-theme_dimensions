@@ -27,6 +27,7 @@ namespace theme_dimensions\local\hook\course;
 use core_competency\course_competency;
 use core_course\customfield\course_handler;
 use PHPUnit\Framework\Attributes\CoversClass;
+use theme_dimensions\local\contest;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\local\related\choice;
 
@@ -314,6 +315,39 @@ final class related_choice_test extends \advanced_testcase {
             [['FW1', 'B']],
             choice::decode(landingfields::values((int) $course->id)->relatedpairs),
             'Control: Manual writes the autocomplete\'s choice, not the post.'
+        );
+    }
+
+    /**
+     * A course saved as a selection keeps the whole choice: the form hides the select and the autocomplete, the browser posts
+     * neither, and the form then exports their defaults, which are Manual and the part of the choice still linked.
+     */
+    public function test_a_selection_keeps_the_choice_its_form_hides(): void {
+        if (\core_component::get_component_directory('mod_noticeboard') === null) {
+            $this->markTestSkipped('mod_noticeboard is not installed.');
+        }
+        \core\plugininfo\mod::enable_plugin('noticeboard', 1);
+        contest::remember_line();
+        $course = $this->course(['A', 'B']);
+        choice::store((int) $course->id, [['FW1', 'A'], ['FW1', 'C']]);
+        $stored = landingfields::values((int) $course->id)->relatedpairs;
+        $save = function (int $model) use ($course): void {
+            $mform = $this->form($course);
+            $name = 'customfield_' . landingfields::SHORTNAME_MODEL;
+            $mform->addElement('select', $name, 'Model', array_combine(range(0, 4), range(0, 4)));
+            $mform->setDefault(self::SELECT, landingfields::RELATED_MANUAL);
+            $mform->updateSubmission(['id' => $course->id, $name => $model], []);
+            $data = (object) ($mform->exportValues() + ['id' => $course->id]);
+            $this->assertEquals(landingfields::RELATED_MANUAL, $data->{self::SELECT}, 'Precondition: a default is exported.');
+            after_form_submission::callback(new \core_course\hook\after_form_submission($data, false));
+        };
+        $save(landingfields::MODEL_CONTEST);
+        $this->assertSame($stored, landingfields::values((int) $course->id)->relatedpairs);
+        $save(landingfields::MODEL_COURSE);
+        $this->assertSame(
+            [['FW1', 'A']],
+            choice::decode(landingfields::values((int) $course->id)->relatedpairs),
+            'The control: another model shows both, and only what is linked is kept.'
         );
     }
 

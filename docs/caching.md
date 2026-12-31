@@ -164,6 +164,8 @@ and `/r.php/theme_dimensions/calendar/public/...` while Moodle's router is not c
   half, language not installed, malformed or non-canonical window, calendar switched off) is an empty 404
   sent `no-store`. A window starting more than 24 months from the current month is answered but sent
   `no-store`, so what a cache can be made to hold stays bounded.
+- Moodle's maintenance mode closes the endpoint at the origin, and an edge goes on answering from its copy for the rest
+  of its lifetime (a day of events by default). Purge this path at the CDN where the calendar has to close at once.
 
 What the CDN needs: a rule that makes `/theme_dimensions/calendar/public/` (and the `/r.php/` spelling)
 eligible for caching and respects the origin's headers. Change the lifetimes in the theme's settings, not

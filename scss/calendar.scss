@@ -3184,6 +3184,15 @@ body.dim-calendar {
         background: linear-gradient(270deg, var(--dim-cal-surface), transparent);
     }
 
+    // The right-to-left flip leaves a gradient as written, and the fades have changed sides.
+    &.dir-rtl .dim-cal__trailfade--back {
+        background: linear-gradient(270deg, var(--dim-cal-surface), transparent);
+    }
+
+    &.dir-rtl .dim-cal__trailfade--ahead {
+        background: linear-gradient(90deg, var(--dim-cal-surface), transparent);
+    }
+
     .dim-cal__trailedge {
         position: absolute;
         top: calc(var(--dim-cal-trail-band) + .25rem);
