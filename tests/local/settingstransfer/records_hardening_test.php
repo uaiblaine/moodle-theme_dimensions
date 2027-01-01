@@ -198,7 +198,7 @@ final class records_hardening_test extends \advanced_testcase {
             $dark = array_filter(array_keys($record), $darkmode);
             $this->assertCount(14, $dark, 'Precondition: the record carries the dark mode colours.');
             $areas = array_filter(array_keys($record['files']), $darkmode);
-            $this->assertCount(2, $areas, 'Precondition: the record lists the dark mode logo areas, empty or not.');
+            $this->assertContains('flavours_look_logodarkmode', $areas, 'Precondition: the record lists the area, empty or not.');
             $record['files'] = (object) array_diff_key($record['files'], array_flip($areas));
             $document['records'][self::FLAVOURS][$n] = array_diff_key($record, array_flip($dark));
         }

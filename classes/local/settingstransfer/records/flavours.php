@@ -32,13 +32,14 @@ use theme_dimensions\local\settingstransfer\package;
  *
  * Boost Union has no API for a flavour: its page inserts or updates the row inline. write() mirrors the page's create
  * and edit branches (theme/boost_union/flavours/edit.php, the `create` and `edit` cases): the row with its cohort and
- * category lists JSON-encoded as strings, a new row at the next `sort`, the six `flavours_look_*` areas saved from a
+ * category lists JSON-encoded as strings, a new row at the next `sort`, the `flavours_look_*` areas saved from a
  * draft with the page's options, the file names read back with \theme_boost_union\flavours\flavours::get_filename(), then
  * theme_reset_all_caches() and the flavours cache purge by event. remove() mirrors its `delete` case. Keep in step with
  * that page on every Boost Union update: a column or an area the page gains and this class lacks is lost by a transfer
- * with no word (the dark mode logos and colours of Boost Union 2026100517 were added that way).
+ * with no word (the dark mode logos and colours of Boost Union 2026100517 were added that way, and the dark mode
+ * background image of 2026100518, whose column an older Boost Union lacks: {@see self::present()}).
  *
- * Left out: `id`, `sort` (a created row takes the next position) and the six `look_*` file names, which the write
+ * Left out: `id`, `sort` (a created row takes the next position) and the `look_*` file names, which the write
  * derives from the files. A cohort list or category list that loses every key applies to nothing (Boost Union reads an
  * empty list as no match), which is closed already; the preview says which keys were lost.
  *
@@ -47,7 +48,7 @@ use theme_dimensions\local\settingstransfer\package;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class flavours extends table {
-    /** @var array The six file areas, by the column that holds the file name. */
+    /** @var array The file areas, by the column that holds the file name. Ask {@see self::present()} for this site's. */
     public const AREAS = [
         'flavours_look_logo' => 'look_logo',
         'flavours_look_logodarkmode' => 'look_logodarkmode',
@@ -55,6 +56,7 @@ final class flavours extends table {
         'flavours_look_logocompactdarkmode' => 'look_logocompactdarkmode',
         'flavours_look_favicon' => 'look_favicon',
         'flavours_look_backgroundimage' => 'look_backgroundimage',
+        'flavours_look_backgroundimagedarkmode' => 'look_backgroundimagedarkmode',
     ];
 
     /** @var array The colour columns, all char(32). */
@@ -205,13 +207,27 @@ final class flavours extends table {
     }
 
     /**
-     * The six areas, with the options of the flavour form's file managers.
+     * The areas this site's Boost Union has: those whose column is in its table.
+     *
+     * An area it lacks is neither exported nor taken from a file, whose picture would be stored where nothing reads or
+     * deletes it.
+     *
+     * @return array area => column.
+     */
+    public static function present(): array {
+        global $DB;
+
+        return array_intersect(self::AREAS, array_keys($DB->get_columns(self::name())));
+    }
+
+    /**
+     * The areas, with the options of the flavour form's file managers.
      *
      * @return array area => options.
      */
     public function areas(): array {
         $areas = [];
-        foreach (array_keys(self::AREAS) as $area) {
+        foreach (array_keys(self::present()) as $area) {
             $types = $area === 'flavours_look_favicon' ? ['image'] : ['web_image'];
             $areas[$area] = ['subdirs' => 0, 'maxfiles' => 1, 'maxbytes' => 0, 'accepted_types' => $types];
         }
@@ -263,7 +279,7 @@ final class flavours extends table {
     }
 
     /**
-     * The files of a flavour's six areas.
+     * The files of a flavour's areas.
      *
      * @param \stdClass $row The row.
      * @return array area => stored files.
@@ -271,7 +287,7 @@ final class flavours extends table {
     public function files(\stdClass $row): array {
         $fs = get_file_storage();
         $files = [];
-        foreach (array_keys(self::AREAS) as $area) {
+        foreach (array_keys(self::present()) as $area) {
             $stored = $fs->get_area_files(
                 \context_system::instance()->id,
                 'theme_boost_union',
@@ -301,6 +317,8 @@ final class flavours extends table {
                 \theme_boost_union\util\settings::get_setting_darkmode_title('logocompactsetting'),
             'flavours_look_favicon' => get_string('faviconsetting', 'theme_boost_union'),
             'flavours_look_backgroundimage' => get_string('backgroundimagesetting', 'theme_boost_union'),
+            'flavours_look_backgroundimagedarkmode' =>
+                \theme_boost_union\util\settings::get_setting_darkmode_title('backgroundimagesetting'),
             default => throw new \coding_exception('No file area ' . $area . ' in ' . self::name()),
         };
     }
@@ -326,7 +344,8 @@ final class flavours extends table {
      */
     public function file_url(\stdClass $row, string $area, \stored_file $file): ?\core\url {
         $revision = max(0, (int) theme_get_revision());
-        $path = $area === 'flavours_look_backgroundimage' ? '/' . $revision . '/' : '/0x0/' . $revision . '/';
+        $isbackground = in_array($area, ['flavours_look_backgroundimage', 'flavours_look_backgroundimagedarkmode'], true);
+        $path = $isbackground ? '/' . $revision . '/' : '/0x0/' . $revision . '/';
         return \core\url::make_pluginfile_url(
             (int) $file->get_contextid(),
             'theme_boost_union',
@@ -458,7 +477,7 @@ final class flavours extends table {
                 // As the create branch: the next sort position, the file name columns left for the read back.
                 $count = $DB->count_records(self::name());
                 $record->sort = $count ? $count + 1 : 1;
-                foreach (self::AREAS as $column) {
+                foreach (self::present() as $column) {
                     $record->$column = null;
                 }
                 $id = (int) $DB->insert_record(self::name(), $record);
@@ -476,7 +495,7 @@ final class flavours extends table {
             }
         }
         $names = $DB->get_record(self::name(), ['id' => $id], '*', MUST_EXIST);
-        foreach (self::AREAS as $area => $column) {
+        foreach (self::present() as $area => $column) {
             $names->$column = \theme_boost_union\flavours\flavours::get_filename(substr($area, strlen('flavours_')), $id);
         }
         $DB->update_record(self::name(), $names);
