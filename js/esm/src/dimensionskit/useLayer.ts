@@ -26,6 +26,7 @@
 
 import {useCallback, useEffect, useLayoutEffect, useState} from 'react';
 import type {RefObject} from 'react';
+import {usePress} from './usePress';
 
 export type LayerName = 'filters' | 'organise' | 'columns' | 'view' | 'download';
 
@@ -55,6 +56,7 @@ export const useLayer = (id: string, root: RefObject<HTMLElement | null>, offere
     const [restored, setRestored] = useState(first !== null);
     const [withdrawn, setWithdrawn] = useState<LayerName | null>(null);
     const layerid = layer === null ? null : `${id}-${layer}`;
+    const {afterPress} = usePress('theme-dimensions-kit-layer');
 
     /**
      * Open one, or none.
@@ -120,8 +122,20 @@ export const useLayer = (id: string, root: RefObject<HTMLElement | null>, offere
 
                 return;
             }
-            if (!document.getElementById(layerid)?.contains(target) && !trigger()?.contains(target)) {
-                setLayer(null);
+            const open = document.getElementById(layerid);
+            const button = trigger();
+            if (open?.contains(target) || button?.contains(target)) {
+                return;
+            }
+            setLayer(null);
+            if (event.type === 'pointerdown') {
+                // A press on what takes no focus leaves the keyboard nowhere, or in the layer that has gone.
+                afterPress(() => {
+                    const active = document.activeElement;
+                    if (active === null || active === document.body || open?.contains(active)) {
+                        button?.focus({preventScroll: true});
+                    }
+                });
             }
         };
         /**
@@ -146,7 +160,7 @@ export const useLayer = (id: string, root: RefObject<HTMLElement | null>, offere
             document.removeEventListener('focusin', elsewhere, true);
             document.removeEventListener('keydown', escape);
         };
-    }, [layerid, restored, trigger, setLayer, closeLayer]);
+    }, [layerid, restored, trigger, setLayer, closeLayer, afterPress]);
 
     return {layer, setLayer, closeLayer, restored};
 };

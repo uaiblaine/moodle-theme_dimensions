@@ -21,6 +21,7 @@ import { radioKeys, useKeptFocus } from "./focus";
 import { Icon } from "./Icon";
 import { previews } from "./preview";
 import { fill, num, normalise } from "./str";
+import { useRoom } from "./useRoom";
 const FEW = 8;
 const CAP = 50;
 const withFacet = /* @__PURE__ */ __name((values, key, chosen) => {
@@ -67,7 +68,7 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 145,
+          lineNumber: 146,
           columnNumber: 17
         }
       ),
@@ -81,12 +82,12 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
           children: [
             /* @__PURE__ */ jsxDEV("option", { value: "", children: strings.allgroupings }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 162,
+              lineNumber: 163,
               columnNumber: 25
             }),
             groupings.map((entry) => /* @__PURE__ */ jsxDEV("option", { value: entry.id, children: entry.name }, entry.id, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 163,
+              lineNumber: 164,
               columnNumber: 51
             }))
           ]
@@ -95,13 +96,13 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 156,
+          lineNumber: 157,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 144,
+      lineNumber: 145,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-list", role: "group", "aria-labelledby": headid, children: [
@@ -119,22 +120,22 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
           children: [
             /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(Icon, { assets, name: "tick" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 182,
+              lineNumber: 183,
               columnNumber: 87
             }) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 182,
+              lineNumber: 183,
               columnNumber: 25
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-fpanel-label", children: option.label }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 183,
+              lineNumber: 184,
               columnNumber: 25
             }),
             " ",
             /* @__PURE__ */ jsxDEV(Counter, { value: option.count }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 184,
+              lineNumber: 185,
               columnNumber: 25
             })
           ]
@@ -143,28 +144,28 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 169,
+          lineNumber: 170,
           columnNumber: 21
         }
       )),
       rest.length > CAP ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: fill(groupings.length > 0 ? strings.moregrouping : strings.more, num(rest.length - CAP)) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-        lineNumber: 188,
+        lineNumber: 189,
         columnNumber: 21
       }) : null,
       pinned.length + rest.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: facet.find?.nomatch ?? strings.nomatch }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-        lineNumber: 193,
+        lineNumber: 194,
         columnNumber: 23
       }) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 167,
+      lineNumber: 168,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-    lineNumber: 143,
+    lineNumber: 144,
     columnNumber: 9
   });
 }, "SearchedList");
@@ -202,13 +203,13 @@ const Options = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, headid, 
           children: [
             /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-fpanel-label", children: option.label }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 246,
+              lineNumber: 247,
               columnNumber: 21
             }),
             " ",
             /* @__PURE__ */ jsxDEV(Counter, { value: option.count }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 247,
+              lineNumber: 248,
               columnNumber: 21
             })
           ]
@@ -217,7 +218,7 @@ const Options = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, headid, 
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 234,
+          lineNumber: 235,
           columnNumber: 17
         }
       ))
@@ -226,7 +227,7 @@ const Options = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, headid, 
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 227,
+      lineNumber: 228,
       columnNumber: 9
     }
   );
@@ -238,7 +239,7 @@ const FacetGroup = /* @__PURE__ */ __name(({ assets, facet, chosen, onChoose, on
   return shown.length === 0 ? null : /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-group", children: [
     /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-head", id: headid, children: facet.label }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 267,
+      lineNumber: 268,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -256,18 +257,18 @@ const FacetGroup = /* @__PURE__ */ __name(({ assets, facet, chosen, onChoose, on
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-        lineNumber: 268,
+        lineNumber: 269,
         columnNumber: 13
       }
     ),
     facet.note ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: facet.note }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 277,
+      lineNumber: 278,
       columnNumber: 27
     }) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-    lineNumber: 266,
+    lineNumber: 267,
     columnNumber: 9
   });
 }, "FacetGroup");
@@ -289,6 +290,7 @@ const FilterPanel = /* @__PURE__ */ __name(({
   const { strings } = assets;
   const panel = useRef(null);
   const keepFocus = useKeptFocus();
+  useRoom(panel, open && !sheet);
   const counted = facets.some((facet) => facet.options.some((option) => option.count !== void 0));
   const nothing = facets.length > 0 && facets.every((facet) => optionsOf(facet, values[facet.key] ?? []).length === 0);
   useEffect(() => {
@@ -324,39 +326,39 @@ const FilterPanel = /* @__PURE__ */ __name(({
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 313,
+              lineNumber: 315,
               columnNumber: 21
             }
           )),
           nothing ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: strings.nomatch }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 326,
+            lineNumber: 328,
             columnNumber: 28
           }) : null,
           note ? /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-note", children: note }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 327,
+            lineNumber: 329,
             columnNumber: 25
           }) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 311,
+          lineNumber: 313,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-foot", children: [
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onClear, children: strings.clearfilters }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 330,
+            lineNumber: 332,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-primary", onClick: onShow, children: total !== null && counted ? fill(strings.showcount, num(total)) : strings.show }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 333,
+            lineNumber: 335,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 329,
+          lineNumber: 331,
           columnNumber: 13
         })
       ]
@@ -365,7 +367,7 @@ const FilterPanel = /* @__PURE__ */ __name(({
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 302,
+      lineNumber: 304,
       columnNumber: 9
     }
   );

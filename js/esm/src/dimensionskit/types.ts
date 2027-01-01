@@ -141,6 +141,8 @@ export interface Column {
     hint?: string;
     /** From a growing catalogue, and not seen yet by this reader. */
     isnew?: boolean;
+    /** The heading it is under, for a catalogue of several kinds; the columns of one heading are together. */
+    heading?: string;
 }
 
 /** How many of the columns that can be turned off may be shown at once. */

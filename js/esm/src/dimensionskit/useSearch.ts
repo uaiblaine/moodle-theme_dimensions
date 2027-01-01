@@ -70,6 +70,18 @@ const isTyping = (): boolean => {
 };
 
 /**
+ * Whether the reader is in a dialogue the bar is not part of: the page behind it is out of reach.
+ *
+ * @param {object|null} bar The bar.
+ * @returns {boolean} True when the focus is in one.
+ */
+const isElsewhere = (bar: HTMLElement | null): boolean => {
+    const dialogue = document.activeElement?.closest('[role="dialog"], [role="alertdialog"], dialog, .modal');
+
+    return Boolean(dialogue && bar && !dialogue.contains(bar) && !bar.contains(dialogue));
+};
+
+/**
  * Follow the search of a bar.
  *
  * @param {object} root The bar.
@@ -147,7 +159,7 @@ export const useSearch = (root: RefObject<HTMLElement | null>, text: string | un
          */
         const slash = (event: globalThis.KeyboardEvent): void => {
             if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented
-                    || isTyping() || !isOnScreen(root.current)) {
+                    || isTyping() || isElsewhere(root.current) || !isOnScreen(root.current)) {
                 return;
             }
             event.preventDefault();

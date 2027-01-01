@@ -36,6 +36,7 @@ import {Icon} from './Icon';
 import {previews} from './preview';
 import {fill, num, normalise} from './str';
 import type {BarAssets, Facet, FacetOption, FacetValues, OnPreview} from './types';
+import {useRoom} from './useRoom';
 
 /** A facet with more options than this is searched. */
 const FEW = 8;
@@ -290,6 +291,7 @@ export const FilterPanel = ({assets, id, open, sheet = false, restored = false, 
     const {strings} = assets;
     const panel = useRef<HTMLDivElement | null>(null);
     const keepFocus = useKeptFocus();
+    useRoom(panel, open && !sheet);
     const counted = facets.some((facet) => facet.options.some((option) => option.count !== undefined));
     const nothing = facets.length > 0 && facets.every((facet) => optionsOf(facet, values[facet.key] ?? []).length === 0);
     useEffect(() => {

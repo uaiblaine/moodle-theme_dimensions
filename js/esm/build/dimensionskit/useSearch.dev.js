@@ -22,6 +22,10 @@ const isTyping = /* @__PURE__ */ __name(() => {
   const focused = document.activeElement;
   return focused instanceof HTMLElement && (focused.isContentEditable || focused.matches("input, textarea, select"));
 }, "isTyping");
+const isElsewhere = /* @__PURE__ */ __name((bar) => {
+  const dialogue = document.activeElement?.closest('[role="dialog"], [role="alertdialog"], dialog, .modal');
+  return Boolean(dialogue && bar && !dialogue.contains(bar) && !bar.contains(dialogue));
+}, "isElsewhere");
 const useSearch = /* @__PURE__ */ __name((root, text, closeLayers) => {
   const button = useRef(null);
   const input = useRef(null);
@@ -57,7 +61,7 @@ const useSearch = /* @__PURE__ */ __name((root, text, closeLayers) => {
       return void 0;
     }
     const slash = /* @__PURE__ */ __name((event) => {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || isTyping() || !isOnScreen(root.current)) {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || isTyping() || isElsewhere(root.current) || !isOnScreen(root.current)) {
         return;
       }
       event.preventDefault();

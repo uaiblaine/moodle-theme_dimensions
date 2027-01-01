@@ -5,6 +5,9 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The class report's filter bar ends inside the window** (2026100754; tier 2; no table change), from the family's kit
+  2026100508. An open panel or menu is never taller than the room there is for it, and scrolls inside instead. A press
+  outside gives the keyboard back to the button it came from, and `/` pressed in a dialogue opens no search behind it.
 - **Workshop activity: a page that tells the teacher what needs them** (2026100753; tier 3: reads grades and asks
   capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who manages any
   part of the activity and sends no work sees a new page of it:
