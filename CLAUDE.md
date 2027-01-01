@@ -655,7 +655,9 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 Boost Union 2026100517 (v5.3-r6) added dark mode settings to its Look page and to a flavour: two logos (`logodarkmode`,
 `logocompactdarkmode`, a flavour's `look_logodarkmode` and `look_logocompactdarkmode`) and fourteen colours (brand, link,
 button brand, the four Bootstrap colours, the seven activity icon colours). The theme keeps its own dark palette settings
-(`darkpalette`, `darkcontrolcolor`); neither is removed without the owner's yes.
+(`darkpalette`, `darkcontrolcolor`); neither is removed without the owner's yes. Boost Union 2026100518 added a background
+image for dark mode (`backgroundimagedarkmode`, a flavour's `look_backgroundimagedarkmode`). The theme still accepts
+2026100517, so the settings transfer asks `flavours::present()` which areas the installed one has.
 
 - **One place of upload for the dark logos: Boost Union's Look page** (owner, 2026-12-26). The theme's own two settings
   (`logodark`, `logocompactdark`) went in 2026100731; `darklogoupgrade::run()` moved each file to Boost Union's setting where

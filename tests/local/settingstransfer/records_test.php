@@ -26,6 +26,7 @@ namespace theme_dimensions\local\settingstransfer;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use theme_dimensions\local\category\branding as categorybranding;
+use theme_dimensions\local\settingstransfer\mapper;
 use theme_dimensions\local\settingstransfer\records\branding;
 use theme_dimensions\local\settingstransfer\records\flavours;
 use theme_dimensions\local\settingstransfer\records\menus;
@@ -775,8 +776,8 @@ final class records_test extends \advanced_testcase {
     }
 
     /**
-     * A flavour's dark mode logos and dark mode colours (Boost Union 2026100517) leave in an export and come back with
-     * an import, each in its own area and column.
+     * A flavour's dark mode logos and colours (Boost Union 2026100517) and its dark mode background image (2026100518)
+     * leave in an export and come back with an import, each in its own area and column.
      *
      * Every dark value differs from its light partner, and the light logo is the control beside the dark ones: a write
      * into the partner's area or column would show. The site is changed between the export and the import, so what is
@@ -802,6 +803,12 @@ final class records_test extends \advanced_testcase {
             'flavours_look_logodarkmode' => ['look_logodarkmode', 'night.png', "\x89PNG dark mode logo"],
             'flavours_look_logocompactdarkmode' => ['look_logocompactdarkmode', 'nightmark.png', "\x89PNG dark compact"],
         ];
+        if (array_key_exists('look_backgroundimagedarkmode', $DB->get_columns(self::FLAVOURS))) {
+            $files += [
+                'flavours_look_backgroundimage' => ['look_backgroundimage', 'day.jpg', "\xFF\xD8 light background"],
+                'flavours_look_backgroundimagedarkmode' => ['look_backgroundimagedarkmode', 'dusk.jpg', "\xFF\xD8 dark background"],
+            ];
+        }
         $system = \context_system::instance()->id;
         $fs = get_file_storage();
         $stored = static function (string $area) use ($fs, $system, $id): array {
@@ -857,6 +864,41 @@ final class records_test extends \advanced_testcase {
     }
 
     /**
+     * The address of a flavour's background, the dark mode one included, holds no size, which Boost Union's route reads for
+     * the logos and the favicon alone; and the preview has a name for each area.
+     *
+     * @return void
+     */
+    public function test_a_flavours_backgrounds_are_addressed_without_a_size(): void {
+        $flavours = new flavours(new mapper());
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => \context_system::instance()->id,
+            'component' => 'theme_boost_union',
+            'filearea' => 'flavours_look_logo',
+            'itemid' => 7,
+            'filepath' => '/',
+            'filename' => 'a.png',
+        ], "\x89PNG");
+        $sized = [
+            'flavours_look_logo' => true,
+            'flavours_look_logodarkmode' => true,
+            'flavours_look_logocompact' => true,
+            'flavours_look_logocompactdarkmode' => true,
+            'flavours_look_favicon' => true,
+            'flavours_look_backgroundimage' => false,
+            'flavours_look_backgroundimagedarkmode' => false,
+        ];
+        $this->assertSame(array_keys($sized), array_keys(flavours::AREAS));
+        $titles = [];
+        foreach ($sized as $area => $hassize) {
+            $url = $flavours->file_url((object) ['id' => 7], $area, $file)->out(false);
+            $this->assertStringContainsString($area . '/7/' . ($hassize ? '0x0/' : theme_get_revision() . '/'), $url);
+            $titles[] = $flavours->area_title($area);
+        }
+        $this->assertSame(array_unique($titles), $titles, 'Each area has a name of its own.');
+    }
+
+    /**
      * The flavour record names every column and every file area Boost Union's flavours have: a column or an area it
      * lacks is lost by an export and by an import with no word, which is how a Boost Union update breaks a transfer.
      *
@@ -875,7 +917,7 @@ final class records_test extends \advanced_testcase {
         $carried = array_values(array_diff(array_keys($exported), ['files']));
         $this->assertContains('look_brandcolor', $carried, 'Precondition: the exported record holds the fields.');
 
-        $named = array_merge($carried, array_values(flavours::AREAS), ['id', 'sort']);
+        $named = array_merge($carried, array_values(flavours::present()), ['id', 'sort']);
         $columns = array_keys($DB->get_columns(self::FLAVOURS));
         sort($named);
         sort($columns);
@@ -887,7 +929,7 @@ final class records_test extends \advanced_testcase {
             preg_match_all('/\'filemanager\',\s*\'(flavours_[a-z_]+)\'/', $form, $found),
             'Precondition: the form declares its file managers as the pattern reads them.'
         );
-        $areas = array_keys(flavours::AREAS);
+        $areas = array_keys(flavours::present());
         sort($areas);
         sort($found[1]);
         $this->assertSame($found[1], $areas);
