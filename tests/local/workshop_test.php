@@ -78,6 +78,7 @@ final class workshop_test extends \advanced_testcase {
                 'mod-workshop-assessment',
                 ['dimensions-workshop', 'dimensions-workshop-desk'],
             ],
+            'the allocation' => ['mod-workshop-allocation', ['dimensions-workshop', 'dimensions-workshop-page']],
             'an example under assessment' => [
                 'mod-workshop-exassessment',
                 ['dimensions-workshop', 'dimensions-workshop-desk'],
@@ -152,7 +153,7 @@ final class workshop_test extends \advanced_testcase {
         set_config(workshop::SETTING, yesno::YES, 'theme_dimensions');
         $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'student'));
         $this->assertTrue(workshop::is_learner_page($page('view')));
-        $this->assertSame(['dimensions-workshop', 'dimensions-workshop-learner'], workshop::body_classes($page('view')));
+        $this->assertSame(['dimensions-workshop', 'dimensions-workshop-page'], workshop::body_classes($page('view')));
         $this->assertFalse(workshop::is_learner_page($page('submission')), 'another page of the activity');
 
         $role = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
@@ -170,6 +171,41 @@ final class workshop_test extends \advanced_testcase {
         unassign_capability('mod/workshop:submit', $role, $context->id);
         set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
         $this->assertFalse(workshop::is_learner_page($page('view')), 'off');
+    }
+
+    /**
+     * A teacher's page is the activity's own page, for who holds one capability of a teacher and sends no work.
+     */
+    public function test_whose_page_is_the_teachers(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('workshop', ['course' => $course]);
+        $context = \core\context\module::instance($instance->cmid);
+        $page = static function (string $script) use ($course, $instance): \moodle_page {
+            $page = new \moodle_page();
+            $page->set_url("/mod/workshop/$script.php");
+            $page->set_cm(get_fast_modinfo($course)->get_cm($instance->cmid), $course);
+            return $page;
+        };
+        set_config(workshop::SETTING, yesno::YES, 'theme_dimensions');
+        $this->assertTrue(workshop::is_staff_page($page('view')), 'an administrator, who may also send a work');
+        $this->assertSame(['dimensions-workshop', 'dimensions-workshop-page'], workshop::body_classes($page('view')));
+        $this->assertFalse(workshop::is_staff_page($page('submission')), 'another page of the activity');
+
+        $role = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+        $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'student'));
+        $this->assertFalse(workshop::is_staff_page($page('view')), 'a learner');
+        assign_capability('mod/workshop:submit', CAP_PREVENT, $role, $context->id, true);
+        $this->assertFalse(workshop::is_staff_page($page('view')), 'who sends nothing and has no part of a teacher\'s work');
+        assign_capability('mod/workshop:submit', CAP_ALLOW, $role, $context->id, true);
+        assign_capability('mod/workshop:allocate', CAP_ALLOW, $role, $context->id, true);
+        $this->assertFalse(workshop::is_staff_page($page('view')), 'who allocates and also sends a work');
+        assign_capability('mod/workshop:submit', CAP_PREVENT, $role, $context->id, true);
+        $this->assertTrue(workshop::is_staff_page($page('view')), 'who allocates');
+        set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
+        $this->assertFalse(workshop::is_staff_page($page('view')), 'off');
     }
 
     /**

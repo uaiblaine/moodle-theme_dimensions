@@ -16,9 +16,9 @@
 // and the result. Compiled only while the switch is on, after workshop.scss, and scoped under the body class only that
 // page carries (classes/local/workshop.php).
 
-body.dimensions-workshop-learner {
+body.dimensions-workshop-page {
     /* The line of phases says the dates; core's header would say them again. */
-    .activity-dates {
+    &:has(.dim-workshop-trail) .activity-dates {
         display: none;
     }
 

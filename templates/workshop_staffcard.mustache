@@ -1,0 +1,111 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_staffcard
+
+    One card of a teacher's page of a Workshop activity. The kind says which part is drawn.
+
+    Context variables required for this template:
+    * kind_people - boolean: a list of people, for theme_dimensions/workshop_people
+    * kind_works - boolean: a list of works, for theme_dimensions/workshop_works
+    * kind_checklist - boolean: title, rows (name, meta, ok, url)
+    * kind_examples - boolean: title, text, rows (title, url, ok, status, action: label, url, sesskey), addlink (label, url)
+    * kind_facts - boolean: title, rows (name, text), action (label, url) or null
+    * kind_bars - boolean: title, rows (name, count, bar as a percentage), hasworks, works (title, url)
+    * kind_text - boolean: title, content (HTML)
+
+    Example context (json):
+    {
+        "kind_checklist": true,
+        "title": "Preparation",
+        "rows": [
+            {"name": "Assessment form", "meta": "Rubric, 4 criteria", "ok": true, "url": "#"},
+            {"name": "Conclusion", "meta": "Not written yet", "ok": false, "url": "#"}
+        ]
+    }
+}}
+{{#kind_people}}{{> theme_dimensions/workshop_people }}{{/kind_people}}
+{{#kind_works}}{{> theme_dimensions/workshop_works }}{{/kind_works}}
+{{#kind_checklist}}
+<section class="dim-workshop-card">
+    <h3 class="dim-workshop-card__title">{{title}}</h3>
+    <ul class="dim-workshop-works">
+        {{#rows}}
+        <li>
+            <i class="fa {{#ok}}fa-check is-ok{{/ok}}{{^ok}}fa-triangle-exclamation is-missing{{/ok}} dim-workshop-mark" aria-hidden="true"></i>
+            <span class="dim-workshop-works__work"><strong>{{name}}</strong><span class="dim-workshop-works__meta">{{meta}}</span></span>
+            <a class="btn btn-sm btn-outline-secondary" href="{{url}}">{{#str}} edit, core {{/str}}<span class="visually-hidden">: {{name}}</span></a>
+        </li>
+        {{/rows}}
+    </ul>
+</section>
+{{/kind_checklist}}
+{{#kind_examples}}
+<section class="dim-workshop-card">
+    <h3 class="dim-workshop-card__title">{{title}}</h3>
+    {{#text}}<p class="dim-workshop-card__text">{{text}}</p>{{/text}}
+    <ul class="dim-workshop-works">
+        {{#rows}}
+        <li>
+            <i class="fa {{#ok}}fa-check is-ok{{/ok}}{{^ok}}fa-triangle-exclamation is-missing{{/ok}} dim-workshop-mark" aria-hidden="true"></i>
+            <span class="dim-workshop-works__work"><a href="{{url}}">{{title}}</a><span class="dim-workshop-works__meta">{{status}}</span></span>
+            {{#action}}
+            {{#sesskey}}
+            <form method="post" action="{{url}}">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{{label}}<span class="visually-hidden">: {{title}}</span></button>
+            </form>
+            {{/sesskey}}
+            {{^sesskey}}<a class="btn btn-sm btn-outline-secondary" href="{{url}}">{{label}}<span class="visually-hidden">: {{title}}</span></a>{{/sesskey}}
+            {{/action}}
+        </li>
+        {{/rows}}
+    </ul>
+    {{#addlink}}<p class="dim-workshop-card__foot"><a class="btn btn-sm btn-outline-secondary" href="{{url}}">{{label}}</a></p>{{/addlink}}
+</section>
+{{/kind_examples}}
+{{#kind_facts}}
+<section class="dim-workshop-card">
+    <h3 class="dim-workshop-card__title">{{title}}</h3>
+    <dl class="dim-workshop-facts">
+        {{#rows}}<div><dt>{{name}}</dt><dd>{{text}}</dd></div>{{/rows}}
+    </dl>
+    {{#action}}<p class="dim-workshop-card__foot"><a class="btn btn-sm btn-outline-secondary" href="{{url}}">{{label}}</a></p>{{/action}}
+</section>
+{{/kind_facts}}
+{{#kind_bars}}
+<section class="dim-workshop-card">
+    <h3 class="dim-workshop-card__title">{{title}}</h3>
+    <ul class="dim-workshop-bars">
+        {{#rows}}
+        <li>
+            <span>{{name}}</span> <strong>{{count}}</strong>
+            <span class="dim-workshop-bar" aria-hidden="true"><i style="width: {{bar}}%"></i></span>
+        </li>
+        {{/rows}}
+    </ul>
+    {{#hasworks}}
+    <p class="dim-workshop-card__text">{{#str}} workshopstafffewlist, theme_dimensions {{/str}}</p>
+    <ul class="dim-workshop-links">{{#works}}<li><a href="{{url}}">{{title}}</a></li>{{/works}}</ul>
+    {{/hasworks}}
+</section>
+{{/kind_bars}}
+{{#kind_text}}
+<section class="dim-workshop-card">
+    <h3 class="dim-workshop-card__title">{{title}}</h3>
+    <div class="dim-workshop-text">{{{content}}}</div>
+</section>
+{{/kind_text}}

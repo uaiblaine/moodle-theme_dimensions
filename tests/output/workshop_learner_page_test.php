@@ -34,6 +34,7 @@ use theme_dimensions\local\yesno;
 defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../local/workshop_fixture.php');
+require_once(__DIR__ . '/workshop_page_reader.php');
 
 /**
  * The page through the renderer core's script calls: who gets it, what it leads to, and what it must not tell.
@@ -47,6 +48,7 @@ require_once(__DIR__ . '/../local/workshop_fixture.php');
 #[CoversClass(mod_workshop_renderer::class)]
 final class workshop_learner_page_test extends \advanced_testcase {
     use workshop_fixture;
+    use workshop_page_reader;
 
     #[\Override]
     protected function setUp(): void {
@@ -55,65 +57,18 @@ final class workshop_learner_page_test extends \advanced_testcase {
     }
 
     /**
-     * The activity's page as view.php prints it for the current user.
-     *
-     * @param \workshop $workshop The activity.
-     * @return string The markup.
-     */
-    private function page(\workshop $workshop): string {
-        global $PAGE, $USER;
-        $PAGE = new \moodle_page();
-        $PAGE->set_url($workshop->view_url());
-        $PAGE->set_cm($workshop->cm, $this->course);
-        $PAGE->force_theme('dimensions');
-        $this->assertSame('mod-workshop-view', $PAGE->pagetype);
-        $workshop = $this->reload($workshop->id);
-        $workshop->init_initial_bar();
-        return $PAGE->get_renderer('mod_workshop', null, RENDERER_TARGET_GENERAL)
-            ->view_page($workshop, new \workshop_user_plan($workshop, $USER->id), 'Phase', 0, 'lastname', 'ASC');
-    }
-
-    /**
-     * The elements a class names in some markup.
-     *
-     * @param string $html The markup.
-     * @param string $path An XPath, in which `.name` in brackets is a class: `//section[.dim-workshop-now]`.
-     * @return array The elements.
-     */
-    private static function find(string $html, string $path): array {
-        $document = new \DOMDocument();
-        libxml_use_internal_errors(true);
-        $document->loadHTML('<?xml encoding="utf-8" ?><div>' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
-        libxml_clear_errors();
-        $path = preg_replace('~\[\.([\w-]+)\]~', '[contains(concat(" ", normalize-space(@class), " "), " $1 ")]', $path);
-        return iterator_to_array((new \DOMXPath($document))->query($path));
-    }
-
-    /**
-     * The text of the elements a path finds.
-     *
-     * @param string $html The markup.
-     * @param string $path The path, as {@see self::find()} reads it.
-     * @return array
-     */
-    private static function texts(string $html, string $path): array {
-        return array_map(
-            static fn(\DOMNode $node): string => trim((string) preg_replace('~\s+~u', ' ', $node->textContent)),
-            self::find($html, $path)
-        );
-    }
-
-    /**
-     * A learner gets the theme's page; a teacher, and a learner while the layout is off, core's.
+     * A learner gets the theme's page; who only looks at the activity, and a learner while the layout is off, core's.
      */
     public function test_who_gets_the_page(): void {
         $workshop = $this->activity(\workshop::PHASE_SUBMISSION);
         $this->assertCount(1, self::find($this->page($workshop), '//div[.dim-workshop]'));
 
-        $this->setUser($this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher'));
+        $this->learners_may($workshop, 'mod/workshop:submit', CAP_PREVENT);
+        $this->learners_may($workshop, 'mod/workshop:peerassess', CAP_PREVENT);
         $html = $this->page($workshop);
-        $this->assertCount(0, self::find($html, '//div[.dim-workshop]'), 'a teacher');
-        $this->assertCount(1, self::find($html, '//div[.userplan]'), 'a teacher');
+        $this->assertCount(0, self::find($html, '//div[.dim-workshop]'), 'who only looks');
+        $this->assertCount(1, self::find($html, '//div[.userplan]'), 'who only looks');
+        $this->learners_may($workshop, 'mod/workshop:submit');
 
         $this->setUser($this->learner);
         set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');

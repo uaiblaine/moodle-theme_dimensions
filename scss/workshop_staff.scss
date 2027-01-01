@@ -1,0 +1,369 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// The activity's page for a teacher: what needs them, the lists of each phase and the dialogue that ends one. Compiled
+// after workshop_learner.scss, whose phases, cards and lists it shares, and only while the switch is on.
+
+body.dimensions-workshop-page {
+    /* ---- The group in view ------------------------------------------------ */
+    .dim-workshop-groups {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 1rem;
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+    }
+
+    /* ---- What needs the teacher ------------------------------------------- */
+    .dim-workshop-now__action {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    @include media-breakpoint-down(md) {
+        .dim-workshop-now__action .dropdown,
+        .dim-workshop-now__action form {
+            width: 100%;
+        }
+    }
+
+    .dim-workshop-card__foot {
+        padding-top: 0.75rem;
+    }
+
+    .dim-workshop-mark {
+        flex: none;
+        width: 1.25rem;
+        text-align: center;
+
+        &.is-ok {
+            color: var(--dimensions-success-ink);
+        }
+
+        &.is-missing {
+            color: var(--dimensions-warning-ink);
+        }
+    }
+
+    /* ---- A list of people -------------------------------------------------- */
+    .dim-workshop-people__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        padding-bottom: 0.25rem;
+
+        .dim-workshop-card__title {
+            flex: 1 1 auto;
+            margin: 0;
+        }
+
+        form {
+            display: flex;
+            flex: 1 0 100%;
+            gap: 0.5rem;
+            max-width: 28rem;
+        }
+    }
+
+    .dim-workshop-seg {
+        display: inline-flex;
+        gap: 0.125rem;
+        padding: 0.1875rem;
+        border: 1px solid transparent;
+        border-radius: var(--dimensions-radius-lg);
+        background-color: var(--dimensions-surface-inset);
+
+        a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.375rem;
+            height: 2rem;
+            padding-inline: 0.75rem;
+            border-radius: var(--dimensions-radius-md);
+            color: var(--dimensions-ink-muted);
+            font-size: 0.875rem;
+            font-weight: 500;
+            text-decoration: none;
+
+            &:hover {
+                color: var(--dimensions-ink);
+            }
+
+            &:focus-visible {
+                outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+                outline-offset: 1px;
+            }
+        }
+
+        [aria-current] {
+            background-color: var(--dimensions-surface);
+            box-shadow: var(--dimensions-elevation-sm);
+            color: var(--dimensions-ink);
+            font-weight: 600;
+        }
+
+        small {
+            font-size: 0.75rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (pointer: coarse) {
+            a {
+                height: 2.25rem;
+            }
+        }
+    }
+
+    .dim-workshop-people .dim-workshop-works__work {
+        strong {
+            font-weight: 600;
+        }
+
+        > a {
+            font-size: 0.875rem;
+            font-weight: 400;
+        }
+    }
+
+    .dim-workshop-people .dim-workshop-bar {
+        flex: 0 1 8rem;
+    }
+
+    /* On a phone the state stands beside a short name, and a bar takes the whole line under it. */
+    @include media-breakpoint-down(sm) {
+        .dim-workshop-people .dim-workshop-works__work {
+            flex: 1 1 9rem;
+        }
+
+        .dim-workshop-mark + .dim-workshop-works__work {
+            flex: 1 1 0;
+        }
+
+        .dim-workshop-people .dim-workshop-bar {
+            flex: 1 1 60%;
+        }
+    }
+
+    .dim-workshop-people__count {
+        min-width: 3.5rem;
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+
+    .dim-workshop-status.is-attention {
+        border-color: var(--dimensions-warning-edge);
+        background-color: var(--dimensions-warning-tint);
+        color: var(--dimensions-warning-ink);
+    }
+
+    .dim-workshop-card .pagination {
+        flex-wrap: wrap;
+        margin: 0.75rem 0 0;
+    }
+
+    /* ---- The manual allocation --------------------------------------------- */
+    .dim-workshop-allocations .dim-workshop-works__work {
+        flex: 1 1 14rem;
+
+        > a {
+            font-size: 0.875rem;
+            font-weight: 400;
+        }
+    }
+
+    .dim-workshop-allocations__given {
+        display: flex;
+        flex: 3.4 1 22rem;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+
+        .singleselect {
+            margin: 0;
+        }
+
+        .form-select,
+        .custom-select {
+            width: 11.5rem;
+            max-width: 100%;
+            font-size: 0.875rem;
+        }
+    }
+
+    .dim-workshop-allocations__away {
+        flex: 1 0 100%;
+    }
+
+    .dim-workshop-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-height: 2rem;
+        padding-inline-start: 0.5rem;
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-md);
+        background-color: var(--dimensions-surface-inset);
+        font-size: 0.875rem;
+
+        &.is-new {
+            border-color: var(--dimensions-success-edge);
+        }
+
+        button {
+            width: 2rem;
+            height: 2rem;
+            border: 0;
+            border-radius: var(--dimensions-radius-md);
+            background-color: transparent;
+            color: var(--dimensions-ink-muted);
+
+            &:hover {
+                color: var(--dimensions-ink);
+            }
+
+            &:focus-visible {
+                outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+            }
+        }
+    }
+
+    /* ---- Bars and facts ---------------------------------------------------- */
+    .dim-workshop-bar {
+        display: block;
+        height: 0.375rem;
+        overflow: hidden;
+        border-radius: var(--dimensions-radius-xs);
+        background-color: var(--dimensions-surface-inset);
+
+        /* The ink and not the fill, which a dark page swallows. */
+        i {
+            display: block;
+            height: 100%;
+            background-color: var(--dimensions-brand-ink);
+        }
+    }
+
+    .dim-workshop-bars > li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.375rem 0.75rem;
+        padding-block: 0.5rem;
+        font-size: 0.875rem;
+
+        &:not(:first-child) {
+            border-top: 1px solid var(--dimensions-line);
+        }
+
+        strong {
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dim-workshop-bar {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .dim-workshop-links {
+        display: grid;
+        gap: 0.25rem;
+        padding-top: 0.25rem;
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-workshop-facts > div {
+        padding-block: 0.5rem;
+
+        &:not(:first-child) {
+            border-top: 1px solid var(--dimensions-line);
+        }
+
+        dt {
+            font-weight: 600;
+        }
+
+        dd {
+            color: var(--dimensions-ink-muted);
+            font-size: 0.875rem;
+        }
+    }
+
+    /* ---- Core's own report, form and tools, inside a card ------------------- */
+    .dim-workshop-fold > summary {
+        border-radius: var(--dimensions-radius-sm);
+        color: var(--dimensions-ink-strong);
+        font-weight: 600;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+            outline-offset: 2px;
+        }
+    }
+
+    /* The report is a table as wide as its class. */
+    .dim-workshop-core {
+        overflow-x: auto;
+        padding-top: 0.75rem;
+    }
+
+    /* ---- The dialogue that ends a phase ------------------------------------- */
+    .dim-workshop-switch {
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        form,
+        p:last-child {
+            margin: 0;
+        }
+    }
+
+    .dim-workshop-checks {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1rem 0;
+        padding: 0;
+        list-style: none;
+
+        > li {
+            display: flex;
+            align-items: baseline;
+            gap: 0.75rem;
+        }
+
+        .fa {
+            flex: none;
+            width: 1.25rem;
+            text-align: center;
+        }
+
+        .is-ok .fa {
+            color: var(--dimensions-success-ink);
+        }
+
+        .is-missing .fa {
+            color: var(--dimensions-warning-ink);
+        }
+    }
+}
