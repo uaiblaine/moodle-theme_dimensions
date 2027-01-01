@@ -63,6 +63,7 @@ import {Pager} from '../datareport/Pager';
 import {hold} from '../datareport/pending';
 import {RowsRegion} from '../datareport/Rows';
 import {pagePress, pressThrough} from '../filterline/press';
+import {replaceKeeping} from '../listing/history';
 import {Band} from './Band';
 import {Bar} from './Bar';
 import {Cards} from './Cards';
@@ -653,7 +654,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         }
         target.current = next;
         setAimed(next);
-        window.history.replaceState(window.history.state, '', aimedUrl(
+        replaceKeeping(aimedUrl(
             window.location.href,
             next,
             next.groupid !== props.groupid || new URL(window.location.href).searchParams.has('group'),

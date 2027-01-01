@@ -49,6 +49,7 @@ import { Pager } from "../datareport/Pager";
 import { hold } from "../datareport/pending";
 import { RowsRegion } from "../datareport/Rows";
 import { pagePress, pressThrough } from "../filterline/press";
+import { replaceKeeping } from "../listing/history";
 import { Band } from "./Band";
 import { Bar } from "./Bar";
 import { Cards } from "./Cards";
@@ -385,7 +386,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     }
     target.current = next;
     setAimed(next);
-    window.history.replaceState(window.history.state, "", aimedUrl(
+    replaceKeeping(aimedUrl(
       window.location.href,
       next,
       next.groupid !== props.groupid || new URL(window.location.href).searchParams.has("group")
@@ -475,7 +476,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   if (rows !== null) {
     body = cards ? /* @__PURE__ */ jsxDEV(Cards, { labels, columns: competencies, identity, rows: list, single: narrow }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 794,
+      lineNumber: 795,
       columnNumber: 13
     }) : /* @__PURE__ */ jsxDEV(
       Grid,
@@ -495,7 +496,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 796,
+        lineNumber: 797,
         columnNumber: 13
       }
     );
@@ -518,7 +519,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-head", children: [
           /* @__PURE__ */ jsxDEV(LearnerPicker, { labels, searchmin: props.searchmin, target: aimed }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-            lineNumber: 826,
+            lineNumber: 827,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV(
@@ -586,13 +587,13 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-              lineNumber: 827,
+              lineNumber: 828,
               columnNumber: 17
             }
           )
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-          lineNumber: 825,
+          lineNumber: 826,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV(
@@ -609,7 +610,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-            lineNumber: 890,
+            lineNumber: 891,
             columnNumber: 13
           }
         ),
@@ -633,7 +634,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-            lineNumber: 898,
+            lineNumber: 899,
             columnNumber: 13
           }
         ),
@@ -654,7 +655,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-            lineNumber: 915,
+            lineNumber: 916,
             columnNumber: 17
           }
         ) : null
@@ -664,7 +665,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 820,
+      lineNumber: 821,
       columnNumber: 9
     }
   );
