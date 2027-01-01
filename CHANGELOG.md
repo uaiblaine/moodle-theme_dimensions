@@ -5,7 +5,7 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
-- **Audit round 17** (2026100751; tier 3: access and file serving; no table, service or permission change). The filter bar
+- **Audit round 17** (2026100752; tier 3: access and file serving; no table, service or permission change). The filter bar
   is the family's kit 2026100507.
   - **A selection that is suspended or cancelled lets nobody in by its guest link.** The link and its form now open the
     page, which says that the selection is stopped, where they led straight to the course. As before, Moodle's own
@@ -31,6 +31,10 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - Class report: Filters says so when no filter has anyone to list, a menu held or gone while open is closed for good, and
     the panel opens inside a dialogue and not behind it.
   - A plan's title no longer runs under its menu on a horizontal card with no star, and a shortened text keeps its "<".
+- **A flavour's dark mode background image travels with the settings** (2026100751; tier 3: the settings transfer writes a
+  Boost Union column; no table of the theme's). Boost Union 2026100518 gave a flavour a background image for dark mode, and
+  *Export and import* now carries it beside the light one. On an older Boost Union, which has no such image, one in the
+  file is left out.
 - **The class report's filter bar in a narrow column, and three smaller repairs** (2026100750; tier 2; no table change), from the family's kit 2026100506. In a narrow column of a wide window (a block drawer,
   a side column) Filters opened a sheet across the whole window: the panel now hangs under the controls, as wide as the
   bar, and is a sheet on a narrow screen only. A bar whose controls do not fit beside a long scope takes its narrow form
