@@ -209,6 +209,28 @@ final class rooms_test extends \advanced_testcase {
     }
 
     /**
+     * With the activities off nothing is read for the sessions of the evening before.
+     */
+    public function test_the_evening_before_is_not_read_with_the_activities_off(): void {
+        global $DB;
+        [$course, $student] = $this->course();
+        self::bbb((int) $course->id, self::at(10, 23), self::at(11, 1));
+        $date = self::month_start()->modify('+10 days')->format('Y-m-d');
+        $window = window::from_iso($date, $date);
+        $this->as_viewer($student);
+        $scope = scope::for_viewer();
+        $reads = function (array $on) use ($DB, $window, $scope): array {
+            $before = (int) $DB->perf_get_reads();
+            $found = count((new core_events())->carried_items($window, $scope, $on));
+            return [$found, (int) $DB->perf_get_reads() - $before];
+        };
+        $this->assertSame([0, 0], $reads(array_values(array_diff(keys::ALL, [keys::ACTIVITY]))));
+        [$found, $cost] = $reads([keys::ACTIVITY]);
+        $this->assertSame(1, $found, 'The control: with them on the session is found.');
+        $this->assertGreaterThan(0, $cost);
+    }
+
+    /**
      * Only the room's opening takes its window: the module's completion expected date, another event of the same instance
      * with no duration, stays a point.
      *

@@ -158,8 +158,14 @@ final class workshop_marks {
                 ));
 
             case 'numerrors':
+                // A criterion saved with no word of its own has core's default one, as its table says (install.xml).
+                $word = static fn(?string $own, string $default): string => trim((string) $own) === '' ? $default : $own;
+                $words = [
+                    $word($criterion->grade0, get_string('grade0default', 'workshopform_numerrors')),
+                    $word($criterion->grade1, get_string('grade1default', 'workshopform_numerrors')),
+                ];
                 return static fn(float $grade): string => format_string(
-                    (string) ($grade > 0 ? $criterion->grade1 : $criterion->grade0),
+                    $words[(int) ($grade > 0)],
                     true,
                     ['context' => $workshop->context]
                 );

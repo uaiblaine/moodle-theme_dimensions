@@ -72,8 +72,8 @@ final class phonenav_source_test extends \basic_testcase {
     }
 
     /**
-     * The stylesheet and the module name the same six controls, by the same selectors, as the direct children of
-     * #usernavigation: the context layer's own focus form and edit switch are deeper and stay.
+     * The stylesheet hides six controls, and the ones the module presses or reads a count from have the same selectors, as
+     * the direct children of #usernavigation: the context layer's own focus form and edit switch are deeper and stay.
      *
      * @return void
      */
@@ -89,13 +89,22 @@ final class phonenav_source_test extends \basic_testcase {
         ], array_keys($scss));
 
         $js = $this->file('amd/src/phonemenu.js');
-        $this->assertSame(1, preg_match('~const CONTROLS = \{(.*?)\};~s', $js, $block));
-        foreach ($scss as $key => $selector) {
-            $this->assertMatchesRegularExpression(
-                "~\\b$key: '#usernavigation > " . preg_quote($selector, '~') . "[ ']~",
-                $block[1],
-                "The module presses the control the stylesheet hides: $key."
-            );
+        // An entry with an address of its own presses nothing: the rest are the messages' and the two with none.
+        $named = [
+            'CONTROLS' => [phonenav::MESSAGES, phonenav::FOCUS, phonenav::EDIT],
+            'COUNTS' => [phonenav::MESSAGES, phonenav::MAIL, phonenav::NOTIFICATIONS],
+        ];
+        foreach ($named as $constant => $keys) {
+            $this->assertSame(1, preg_match("~const $constant = \{(.*?)\};~s", $js, $block));
+            preg_match_all("~\b([a-z]+): '~", $block[1], $found);
+            $this->assertSame($keys, $found[1], $constant);
+            foreach ($keys as $key) {
+                $this->assertMatchesRegularExpression(
+                    "~\\b$key: '#usernavigation > " . preg_quote($scss[$key], '~') . "[ ']~",
+                    $block[1],
+                    "$constant names the control the stylesheet hides: $key."
+                );
+            }
         }
         $this->assertStringContainsString(
             '&.dimensions-phonenav-#{$key} #usernavigation > #{$control} {',

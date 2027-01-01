@@ -75,14 +75,11 @@ const LAYER = {
     SHOWNEVENT: 'theme_dimensions/profilelayer:shown',
 };
 
-/** The hidden controls each entry stands for, direct children of the navbar's #usernavigation. */
+/** The hidden controls the entries press, direct children of the navbar's #usernavigation; the other entries are links. */
 const CONTROLS = {
     messages: '#usernavigation > [data-region="popover-region-messages"] .popover-region-toggle',
-    mail: '#usernavigation > #local-mail-navbar a',
     focus: '#usernavigation > .dimensions-focus-entry [data-action="dimensions-focus-enter"]',
     edit: '#usernavigation > .editmode-switch-form input[type="checkbox"]',
-    search: '#usernavigation > #searchinput-navbar button',
-    notifications: '#usernavigation > #nav-notification-popover-container .popover-region-toggle',
 };
 
 /** Where each counted control keeps its unread count. */

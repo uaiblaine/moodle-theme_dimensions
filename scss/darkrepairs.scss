@@ -142,10 +142,11 @@ $control-fill-active: if(
 
 /* ---- A dark ink on a fill that stays light ---- */
 /* The coloured .bg-* fills are the same in both modes, in core and in Boost Union, and an ink is not. A button that names a
-   light fill and no ink is light on light, as Boost Union's back to top button and its course header's icons are: it takes
-   the ink .text-bg-* gives that fill. A button alone: a container on such a fill holds surfaces that do go dark (the message
-   drawer's contact request), and they would inherit the ink. And .text-dark, right on these fills, is lightened by core
-   wherever it stands inside a .bg-light, which goes dark (a value chosen in the participants filter): here it stays dark. */
+   light fill and no ink is light on light, as Boost Union's back to top button is: it takes the ink .text-bg-* gives that
+   fill. The icons of Boost Union's course header name that fill too and are not on it (the rule after these). A button
+   alone: a container on such a fill holds surfaces that do go dark (the message drawer's contact request), and they would
+   inherit the ink. And .text-dark, right on these fills, is lightened by core wherever it stands inside a .bg-light, which
+   goes dark (a value chosen in the participants filter): here it stays dark. */
 $light-fills: (
     // The interactive video darkens this one itself, inside these two regions of its pages. Two :not() and no :is(): the
     // compiler garbles an attribute nested that deep once .btn is extended, as Boost Union extends it.
@@ -160,6 +161,13 @@ $light-fills: (
     :root[data-bs-theme="dark"] .text-dark#{$element} {
         --#{$prefix}dark-rgb: #{to-rgb($dark)};
     }
+}
+
+/* Boost Union repaints the two icon buttons of its course header, over their .bg-secondary, with gray-200, which goes dark
+   with the page: they keep the page's ink. Its own selectors, so .btn, which it extends, is not named. */
+:root[data-bs-theme="dark"] #bucourseheader .popupbutton,
+:root[data-bs-theme="dark"] #bucourseheader .courseheaderediticon a {
+    color: var(--#{$prefix}body-color);
 }
 
 /* ---- A table's coloured rows ---- */

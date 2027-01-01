@@ -512,6 +512,12 @@ final class navbaredge_test extends \advanced_testcase {
 
         // Boost Union's setting accepts a word that is no colour to Sass; it falls back to the brand colour.
         $this->assertSame('#8bc34a', $adaptive('#8bc34a', '$dimensions-navbar-tint: inherit;', '#070093'));
+
+        // An opacity over 1, which Boost Union's setting takes in hsla(), is an opaque tint and not a sheet that fails.
+        $this->assertSame(
+            $adaptive($chosen, '$dimensions-navbar-tint: hsl(123, 46%, 34%);', '#070093'),
+            $adaptive($chosen, '$dimensions-navbar-tint: hsla(123, 46%, 34%, 2);', '#070093')
+        );
     }
 
     /**

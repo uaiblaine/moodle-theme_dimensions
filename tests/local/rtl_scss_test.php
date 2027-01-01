@@ -31,9 +31,11 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  * The right-to-left sheet is the left-to-right one flipped by core_rtlcss (theme_config::rtlize()), which mirrors the
  * sides of a margin or a border and leaves a transform as written. A chevron drawn as two borders and a rotation is
  * therefore turned by the flip, and a chevron turned by a rotation alone is not: the tertiary selector's chevron, the
- * landing page's tick and the showcase panel's arrow must keep their borders, the calendar guide's folded chevron needs
- * its own right-to-left rotation. Each is compiled and flipped as the theme's sheet is (core_scss, core_cssparser,
- * core_rtlcss), beside a control showing what the flip does without it.
+ * landing page's tick, the showcase panel's arrow and the Workshop's phases must keep their borders, the calendar
+ * guide's folded chevron needs its own right-to-left rotation. A logical border turns by itself and its rotation does
+ * not, and a gradient has no logical side, so neither may stand in a rule placed by the reading direction. Each is
+ * compiled and flipped as the theme's sheet is (core_scss, core_cssparser, core_rtlcss), beside a control showing what
+ * the flip does without it.
  *
  * @package    theme_dimensions
  * @category   test
@@ -59,6 +61,9 @@ final class rtl_scss_test extends \advanced_testcase {
 
     /** @var string The landing page's tick, as written and compiled alone. */
     private const TICK = 'ul:not(.dimensions-landing__relatedlist) > li::after';
+
+    /** @var string The chevron of the Workshop's folded phases, as written and compiled alone. */
+    private const PHASES = '.dim-workshop-trailphone__head::after';
 
     /** @var string The showcase panel's arrow, as compiled in the page's block. */
     private const ARROW = 'body.dim-category .dim-panel::before';
@@ -124,6 +129,62 @@ final class rtl_scss_test extends \advanced_testcase {
         // The control: without the directive the flip moves a stroke to the right edge, an arrow pointing sideways.
         $flipped = $this->declarations($this->compile($this->bare($scss), true), self::ARROW);
         $this->assertSame(['1px 1px 0 0', 'rotate(45deg)'], [$flipped['border-width'], $flipped['transform']]);
+    }
+
+    /**
+     * The chevron of the Workshop's folded phases points down on a right-to-left page.
+     *
+     * @return void
+     */
+    public function test_the_phases_chevron_keeps_its_borders_on_a_right_to_left_page(): void {
+        $source = $this->source('workshop_learner.scss');
+        $this->assertSame(1, preg_match('~\.dim-workshop-trailphone__head \{.*?&(::after \{[^}]*\})~s', $source, $found));
+        $scss = '.dim-workshop-trailphone__head' . $found[1];
+        $ltr = $this->declarations($this->compile($scss, false), self::PHASES);
+        $rtl = $this->declarations($this->compile($scss, true), self::PHASES);
+        $drawn = ['0 2px 2px 0', 'translateY(-25%) rotate(45deg)'];
+        $this->assertSame($drawn, [$ltr['border-width'], $ltr['transform']]);
+        $this->assertSame($drawn, [$rtl['border-width'], $rtl['transform']]);
+        // The control: without the directive the flip puts the borders on the other side.
+        $flipped = $this->declarations($this->compile($this->bare($scss), true), self::PHASES);
+        $this->assertSame('0 0 2px 2px', $flipped['border-width']);
+    }
+
+    /**
+     * No sheet draws a glyph with logical borders and a rotation, and every horizontal gradient of a rule placed by the
+     * reading direction has its right-to-left twin, which turns it round.
+     *
+     * @return void
+     */
+    public function test_no_direction_is_left_half_turned(): void {
+        $twins = [];
+        $files = glob(dirname(__DIR__, 2) . '/scss/*.scss');
+        $this->assertNotEmpty($files);
+        foreach ($files as $file) {
+            $name = basename($file);
+            $scss = (string) preg_replace(['~/\*.*?\*/~s', '~(?<!:)//.*$~m'], '', $this->source($name));
+            preg_match_all('~([^{};]+)\{(?=([^{}]*))~', (string) preg_replace('~#\{[^}]*\}~', 'x', $scss), $rules, PREG_SET_ORDER);
+            foreach ($rules as [, $selector, $body]) {
+                $selector = trim($selector);
+                $this->assertFalse(
+                    preg_match('~border-(?:inline|block)-(?:start|end)~', $body) && preg_match('~rotate\(~', $body),
+                    "{$name}: {$selector} turns by its borders and not by its rotation."
+                );
+                $sided = '~gradient\((to (?:left|right)|90deg|270deg),~';
+                if (preg_match($sided, $body, $way) && preg_match('~(?:inset|padding|margin)-inline-(?:start|end)~', $body)) {
+                    $found = preg_match('~&\.dir-rtl ' . preg_quote($selector, '~') . ' \{([^}]*)\}~', $scss, $twin);
+                    $this->assertSame(1, $found, "{$name}: {$selector} has no right-to-left twin.");
+                    $turned = [
+                        'to left' => 'to right', 'to right' => 'to left', '90deg' => '270deg', '270deg' => '90deg',
+                    ][$way[1]];
+                    $this->assertStringContainsString("gradient({$turned},", $twin[1], $selector);
+                    $this->assertStringNotContainsString("gradient({$way[1]},", $twin[1], $selector);
+                    $twins[] = $selector;
+                }
+            }
+        }
+        $expected = ['.dim-cal__trailfade--ahead', '.dim-cal__trailfade--back', '.dimensions-contest__index'];
+        $this->assertEqualsCanonicalizing($expected, $twins, 'The rules this reads.');
     }
 
     /**

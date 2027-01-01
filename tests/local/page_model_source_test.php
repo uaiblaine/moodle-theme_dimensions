@@ -57,6 +57,7 @@ final class page_model_source_test extends \basic_testcase {
             'warn_open_ended_event',
         ],
         'classes/local/hook/course/after_form_validation.php' => ['callback', 'format_and_workload_errors'],
+        'classes/local/hook/course/after_form_submission.php' => ['store_related_choice'],
         'classes/output/category_card.php' => ['const', 'export_for_template', 'crests', 'url', 'cta'],
         'classes/local/calendar/range.php' => ['const', 'courses'],
         // Has a page of its own.

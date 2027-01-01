@@ -6,7 +6,8 @@ import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
  *
  * A facet of up to eight options draws them: a radio group led by "Any" for one value, pressed toggles for several.
  * A longer one is a searched list of at most fifty rows, the chosen ones on top. An option that would list nothing
- * is left out unless it is chosen, and so is a facet with no option to draw.
+ * is left out unless it is chosen, and so is a facet with no option to draw; where that leaves no facet, the panel says
+ * that no option matches.
  *
  * Generated copy of local_dimensionskit: change it there and run mdl kit sync, never here.
  *
@@ -29,6 +30,7 @@ const withFacet = /* @__PURE__ */ __name((values, key, chosen) => {
   }
   return next;
 }, "withFacet");
+const optionsOf = /* @__PURE__ */ __name((facet, chosen) => facet.options.filter((option) => option.count !== 0 || chosen.includes(option.value)), "optionsOf");
 const toggled = /* @__PURE__ */ __name((facet, chosen, value) => {
   if (chosen.includes(value)) {
     return chosen.filter((entry) => entry !== value);
@@ -65,7 +67,7 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
         false,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 134,
+          lineNumber: 145,
           columnNumber: 17
         }
       ),
@@ -79,12 +81,12 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
           children: [
             /* @__PURE__ */ jsxDEV("option", { value: "", children: strings.allgroupings }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 151,
+              lineNumber: 162,
               columnNumber: 25
             }),
             groupings.map((entry) => /* @__PURE__ */ jsxDEV("option", { value: entry.id, children: entry.name }, entry.id, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 152,
+              lineNumber: 163,
               columnNumber: 51
             }))
           ]
@@ -93,13 +95,13 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 145,
+          lineNumber: 156,
           columnNumber: 21
         }
       ) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 133,
+      lineNumber: 144,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-list", role: "group", "aria-labelledby": headid, children: [
@@ -117,22 +119,22 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
           children: [
             /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-box", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV(Icon, { assets, name: "tick" }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 171,
+              lineNumber: 182,
               columnNumber: 87
             }) }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 171,
+              lineNumber: 182,
               columnNumber: 25
             }),
             /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-fpanel-label", children: option.label }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 172,
+              lineNumber: 183,
               columnNumber: 25
             }),
             " ",
             /* @__PURE__ */ jsxDEV(Counter, { value: option.count }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 173,
+              lineNumber: 184,
               columnNumber: 25
             })
           ]
@@ -141,28 +143,28 @@ const SearchedList = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, hea
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 158,
+          lineNumber: 169,
           columnNumber: 21
         }
       )),
       rest.length > CAP ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: fill(groupings.length > 0 ? strings.moregrouping : strings.more, num(rest.length - CAP)) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-        lineNumber: 177,
+        lineNumber: 188,
         columnNumber: 21
       }) : null,
       pinned.length + rest.length === 0 ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: facet.find?.nomatch ?? strings.nomatch }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-        lineNumber: 182,
+        lineNumber: 193,
         columnNumber: 23
       }) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 156,
+      lineNumber: 167,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-    lineNumber: 132,
+    lineNumber: 143,
     columnNumber: 9
   });
 }, "SearchedList");
@@ -200,13 +202,13 @@ const Options = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, headid, 
           children: [
             /* @__PURE__ */ jsxDEV("span", { className: "theme-dimensions-kit-fpanel-label", children: option.label }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 235,
+              lineNumber: 246,
               columnNumber: 21
             }),
             " ",
             /* @__PURE__ */ jsxDEV(Counter, { value: option.count }, void 0, false, {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 236,
+              lineNumber: 247,
               columnNumber: 21
             })
           ]
@@ -215,7 +217,7 @@ const Options = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, headid, 
         true,
         {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 223,
+          lineNumber: 234,
           columnNumber: 17
         }
       ))
@@ -224,19 +226,19 @@ const Options = /* @__PURE__ */ __name(({ assets, facet, shown, chosen, headid, 
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 216,
+      lineNumber: 227,
       columnNumber: 9
     }
   );
 }, "Options");
 const FacetGroup = /* @__PURE__ */ __name(({ assets, facet, chosen, onChoose, onPreview }) => {
   const headid = useId();
-  const shown = facet.options.filter((option) => option.count !== 0 || chosen.includes(option.value));
+  const shown = optionsOf(facet, chosen);
   const Body = facet.options.length > FEW ? SearchedList : Options;
   return shown.length === 0 ? null : /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-group", children: [
     /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-head", id: headid, children: facet.label }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 256,
+      lineNumber: 267,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV(
@@ -254,18 +256,18 @@ const FacetGroup = /* @__PURE__ */ __name(({ assets, facet, chosen, onChoose, on
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-        lineNumber: 257,
+        lineNumber: 268,
         columnNumber: 13
       }
     ),
     facet.note ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: facet.note }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 266,
+      lineNumber: 277,
       columnNumber: 27
     }) : null
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-    lineNumber: 255,
+    lineNumber: 266,
     columnNumber: 9
   });
 }, "FacetGroup");
@@ -288,6 +290,7 @@ const FilterPanel = /* @__PURE__ */ __name(({
   const panel = useRef(null);
   const keepFocus = useKeptFocus();
   const counted = facets.some((facet) => facet.options.some((option) => option.count !== void 0));
+  const nothing = facets.length > 0 && facets.every((facet) => optionsOf(facet, values[facet.key] ?? []).length === 0);
   useEffect(() => {
     if (open && !restored) {
       panel.current?.focus();
@@ -321,34 +324,39 @@ const FilterPanel = /* @__PURE__ */ __name(({
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-              lineNumber: 301,
+              lineNumber: 313,
               columnNumber: 21
             }
           )),
+          nothing ? /* @__PURE__ */ jsxDEV("p", { className: "theme-dimensions-kit-note", children: strings.nomatch }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
+            lineNumber: 326,
+            columnNumber: 28
+          }) : null,
           note ? /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-note", children: note }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 314,
+            lineNumber: 327,
             columnNumber: 25
           }) : null
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 299,
+          lineNumber: 311,
           columnNumber: 13
         }),
         /* @__PURE__ */ jsxDEV("div", { className: "theme-dimensions-kit-fpanel-foot", children: [
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-outline-secondary", onClick: onClear, children: strings.clearfilters }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 317,
+            lineNumber: 330,
             columnNumber: 17
           }),
           /* @__PURE__ */ jsxDEV("button", { type: "button", className: "btn btn-sm btn-primary", onClick: onShow, children: total !== null && counted ? fill(strings.showcount, num(total)) : strings.show }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-            lineNumber: 320,
+            lineNumber: 333,
             columnNumber: 17
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-          lineNumber: 316,
+          lineNumber: 329,
           columnNumber: 13
         })
       ]
@@ -357,7 +365,7 @@ const FilterPanel = /* @__PURE__ */ __name(({
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/dimensionskit/FilterPanel.tsx",
-      lineNumber: 290,
+      lineNumber: 302,
       columnNumber: 9
     }
   );

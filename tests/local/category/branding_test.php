@@ -637,6 +637,41 @@ final class branding_test extends \advanced_testcase {
     }
 
     /**
+     * Where the site forces the login, a file is not sent to an account with something to settle, as the showcase is not drawn
+     * for it, and its address is no place to come back to.
+     */
+    public function test_an_account_settles_its_state_before_a_file(): void {
+        global $CFG, $SESSION;
+        $this->resetAfterTest();
+        $categoryid = (int) self::getDataGenerator()->create_category()->id;
+        $file = self::store($categoryid, 'hero.png', base64_decode(self::PNG));
+        $context = \core\context\coursecat::instance($categoryid);
+        $user = self::getDataGenerator()->create_user();
+        set_user_preference('auth_forcepasswordchange', 1, $user->id);
+        $this->become($user);
+        $CFG->forcelogin = 1;
+        $this->assertNotNull(branding::resolve($context, self::args($categoryid, $file)), 'Precondition: this account may see it.');
+        $this->expectExceptionMessage(get_string('redirecterrordetected', 'error'));
+        try {
+            branding::serve($context, branding::AREA_HERO, self::args($categoryid, $file));
+        } finally {
+            $this->assertObjectNotHasProperty('wantsurl', $SESSION);
+        }
+    }
+
+    /**
+     * The route asks an account for its state before it looks at what the address names: past that, serve() ends the process.
+     */
+    public function test_the_route_asks_for_the_state_first(): void {
+        $method = new \ReflectionMethod(branding::class, 'serve');
+        $start = $method->getStartLine();
+        $source = implode('', array_slice(file($method->getFileName()), $start, $method->getEndLine() - $start));
+        $asked = strpos($source, 'settle_account(false)');
+        $this->assertNotFalse($asked);
+        $this->assertLessThan(strpos($source, 'resolve('), $asked);
+    }
+
+    /**
      * The route exists under the name file_pluginfile() dispatches to, beside the landing page's.
      */
     public function test_the_route_is_wired_into_core_file_serving(): void {

@@ -76,7 +76,9 @@ final class contest_scss_test extends \advanced_testcase {
      * @return string
      */
     private function rule(string $css, string $selector): string {
-        $found = preg_match('~(?:^|\})\s*' . preg_quote(self::ROOT . $selector, '~') . '\s*\{([^}]*)\}~', $css, $match);
+        // A right-to-left page is marked on the root itself.
+        $selector = str_starts_with($selector, '.dir-rtl ') ? trim(self::ROOT) . $selector : self::ROOT . $selector;
+        $found = preg_match('~(?:^|\})\s*' . preg_quote($selector, '~') . '\s*\{([^}]*)\}~', $css, $match);
         $this->assertSame(1, $found, "No rule for {$selector}.");
         return $match[1];
     }
@@ -104,7 +106,7 @@ final class contest_scss_test extends \advanced_testcase {
         foreach ($selectors as $selector) {
             foreach (preg_split('~,(?![^(]*\))~', $selector) as $one) {
                 $this->assertMatchesRegularExpression(
-                    '~^(?::root\[data-bs-theme="dark"\] body)?\.theme_dimensions-landing\s~',
+                    '~^(?::root\[data-bs-theme="dark"\] body)?\.theme_dimensions-landing(?:\.dir-rtl)?\s~',
                     trim($one)
                 );
             }
@@ -124,7 +126,10 @@ final class contest_scss_test extends \advanced_testcase {
      * @return array
      */
     public static function brands(): array {
-        return ['blue' => ['#0f6cbf'], 'amber' => ['#f0b400'], 'burgundy' => ['#7a1f2b'], 'navy' => ['#070093']];
+        return [
+            'blue' => ['#0f6cbf'], 'amber' => ['#f0b400'], 'burgundy' => ['#7a1f2b'], 'navy' => ['#070093'],
+            'magenta' => ['#d6006c'], 'fuchsia' => ['#ff00ff'], 'red' => ['#ff0000'],
+        ];
     }
 
     /**
@@ -153,6 +158,8 @@ final class contest_scss_test extends \advanced_testcase {
                 $this->assertGreaterThanOrEqual(branding::FLOOR, branding::contrast('#ffffff', $ground));
             }
         }
+        $mirrored = $this->rule($css, '.dir-rtl .dimensions-contest__hero .dimensions-landing__kicker');
+        $this->assertSame('var(--dim-ds-text-inverse)', $this->value($mirrored, 'color'));
         $this->assertNotSame($stops($root[1]), $neutral, 'A selection that does not go on has a ground of its own.');
     }
 

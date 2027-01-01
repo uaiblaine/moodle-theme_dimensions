@@ -37,6 +37,7 @@ use theme_dimensions\local\contest\board_fixture;
 use theme_dimensions\local\contest\registration;
 use theme_dimensions\local\landingfields;
 use theme_dimensions\output\contest_page;
+use theme_dimensions\output\landing_guestentry;
 use theme_dimensions\output\landing_hero;
 use theme_dimensions\output\landing_page;
 use theme_dimensions\output\opengraph;
@@ -187,14 +188,22 @@ final class request_contest_test extends \advanced_testcase {
      *
      * @param \stdClass|null $user The person, null for a visitor.
      * @param int|null $courseid The course, the selection by default.
+     * @param bool $guest Whether the address asks for the guest entry.
      * @return string The page's HTML, its white space in one; else what refused it.
      */
-    private function open(?\stdClass $user, ?int $courseid = null): string {
+    private function open(?\stdClass $user, ?int $courseid = null, bool $guest = false): string {
         global $PAGE;
         $this->setUser($user);
         $this->next_request();
+        $isposted = !empty($_POST[guestaccess::ENTER_PARAM]);
+        if ($isposted) {
+            // The form carries the key of the session it was drawn in, which is this person's.
+            $_POST['sesskey'] = sesskey();
+        }
+        $ask = fn(): request => request::handle($courseid ?? (int) $this->course->id, $guest);
         try {
-            $answer = request::handle($courseid ?? (int) $this->course->id);
+            // The form's login finds no session to renew here, as in core's own tests of a login.
+            $answer = $isposted ? @$ask() : $ask();
         } catch (\moodle_exception $e) {
             return "refused: {$e->errorcode}";
         }
@@ -244,6 +253,36 @@ final class request_contest_test extends \advanced_testcase {
     }
 
     /**
+     * The guest entry leads nobody into a suspended or cancelled selection: its address and its form get the page that says so.
+     */
+    public function test_a_selection_that_does_not_go_on_has_no_guest_entry(): void {
+        global $DB;
+        set_config('autologinguests', 1);
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $this->course->id, 'enrol' => 'guest']);
+        $user = self::getDataGenerator()->create_user();
+        $post = function (): string {
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_POST = [guestaccess::ENTER_PARAM => '1'];
+            $page = $this->open(null);
+            $_POST = [];
+            unset($_SERVER['REQUEST_METHOD']);
+            return $page . (isloggedin() ? ' logged in' : '');
+        };
+        foreach (['suspended', 'cancelled'] as $situation) {
+            $this->set_board(['situation' => $situation]);
+            foreach ([$this->open(null, null, true), $this->open($user, null, true), $post()] as $page) {
+                $this->assertStringContainsString("Selection {$situation}", $page);
+                $this->assertStringNotContainsString('/course/view.php', $page);
+                $this->assertStringNotContainsString(' logged in', $page);
+            }
+        }
+        $this->set_board(['situation' => 'running']);
+        $this->assertStringContainsString(landing_guestentry::FORM_ID, $this->open(null, null, true), 'The controls: going on.');
+        $this->assertStringEndsWith('/course/view.php', $this->open($user, null, true));
+        $this->assertStringEndsWith('/course/view.php logged in', $post());
+    }
+
+    /**
      * Nothing on the page of a selection that does not go on registers anybody, whatever is on.
      */
     public function test_a_selection_that_does_not_go_on_offers_nothing(): void {
@@ -262,6 +301,27 @@ final class request_contest_test extends \advanced_testcase {
         $this->assertSame([], $found($user));
         $this->assertSame([], $found(null));
         $this->assertStringContainsString('I am a candidate: log in', $this->open(null));
+    }
+
+    /**
+     * A visitor is given one link to log in beside the guest access, whatever the card says of registering.
+     */
+    public function test_a_visitor_logs_in_by_one_link(): void {
+        global $DB;
+        set_config('autologinguests', 1);
+        $DB->set_field('enrol', 'status', ENROL_INSTANCE_ENABLED, ['courseid' => $this->course->id, 'enrol' => 'guest']);
+        $logins = function (): array {
+            $page = $this->open(null);
+            $this->assertStringContainsString('dimensions-landing__method--guest', $page, 'Precondition: the guest access.');
+            return [substr_count($page, '/login/index.php'), substr_count($page, 'I am a candidate: log in')];
+        };
+        $this->assertSame([1, 1], $logins(), 'The selection says nothing of registering.');
+        $this->add_stage('Registration', time() - 2 * DAYSECS, time() - DAYSECS, $this->add_method('self', [
+            'customint6' => 1, 'enrolenddate' => time() - DAYSECS,
+        ]));
+        $this->assertSame([1, 1], $logins(), 'Registration is over.');
+        $this->set_board(['showonpage' => 0]);
+        $this->assertSame([1, 0], $logins(), 'The control: with nothing from the activity the link is the guest access\'s own.');
     }
 
     /**

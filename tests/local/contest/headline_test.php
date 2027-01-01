@@ -254,6 +254,9 @@ final class headline_test extends \advanced_testcase {
             'a method switched off before its end' => [
                 [$over, $off('2026-11-01', '2026-12-31 23:59')], $stage('Registration', '01 November to 31 December 2026'),
             ],
+            'a method with no limits, switched off, as the schedule says it' => [
+                [$over, $off(null, null)], $stage('Registration', 'No end date'),
+            ],
             'all over' => [[$over], $done],
             'a method switched off after its end' => [[$off('2026-10-01', '2026-10-30 23:59')], $done],
         ];

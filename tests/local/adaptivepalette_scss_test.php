@@ -67,9 +67,10 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
      * @param string $brand The brand colour.
      * @param string $before Sass written before the palette's files.
      * @param string $palette The dark palette, adaptive or core.
+     * @param string $between Sass compiled between Bootstrap's and the palette's own rules, where Boost Union's stand.
      * @return string The CSS.
      */
-    private function compile(string $brand, string $before = '', string $palette = 'adaptive'): string {
+    private function compile(string $brand, string $before = '', string $palette = 'adaptive', string $between = ''): string {
         global $CFG;
 
         $scss = dirname(__DIR__, 2) . '/scss/';
@@ -85,6 +86,7 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
             . '@import "moodle/colour-mode"; $activity-icon-colors: () !default; '
             . '@mixin recolor-icon($color, $opacity) { --recoloured: #{$color}; }'
             . implode("\n", $primitives[0])
+            . $between
             . file_get_contents($scss . 'adaptivepalette.scss')
             . file_get_contents($scss . 'darkrepairs.scss')
             . '.surfaces { --page: #{$dark-surface-page}; --white: #{$dark-surface-raised}; '
@@ -684,6 +686,171 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
     }
 
     /**
+     * What Boost Union compiles for its dark colours, out of its own sheet.
+     *
+     * @return string
+     */
+    private function boost_unions_dark_rules(): string {
+        global $CFG;
+
+        $sheet = (string) file_get_contents($CFG->dirroot . '/theme/boost_union/scss/boost_union/post.scss');
+        $from = strpos($sheet, '@mixin bu-darkmode-hued-color');
+        $to = strpos($sheet, ' * Setting: Navbar color');
+        $this->assertNotFalse($from);
+        $this->assertNotFalse($to);
+        $rules = substr($sheet, $from, $to - $from);
+        return substr($rules, 0, (int) strrpos($rules, '/*'));
+    }
+
+    /**
+     * The colours of a text that Boost Union writes itself read on every surface as well: the design system's tokens, which
+     * the theme may not declare, and the text utilities.
+     *
+     * @param string $colour The colour set for every role.
+     */
+    #[DataProvider('sinking')]
+    #[DataProvider('translucent')]
+    public function test_the_inks_boost_union_writes_read(string $colour): void {
+        $roles = array_fill_keys(['brand', 'link', 'success', 'info', 'warning', 'danger'], $colour);
+        $css = $this->compile('#024600', $this->chosen($roles), 'adaptive', $this->boost_unions_dark_rules());
+        $surfaces = $this->properties($css, '.surfaces');
+        preg_match_all('/(--mds-text-(?:link-primary|feedback|danger)[a-z-]*): ([^;]+);/', $css, $tokens, PREG_SET_ORDER);
+        $inks = array_map(static fn(array $token): array => [$token[1], $token[2]], $tokens);
+        $this->assertCount(11, $inks, 'Two of a link by two settings, five of feedback and two of danger.');
+        foreach (['primary', 'success', 'info', 'warning', 'danger'] as $tone) {
+            $utility = $this->properties($css, ':root[data-bs-theme="dark"] .text-' . $tone);
+            $inks[] = [".text-{$tone}", 'rgb(' . $utility["--bs-{$tone}-rgb"] . ')'];
+        }
+        foreach ($surfaces as $surface => $ground) {
+            foreach ($inks as [$name, $ink]) {
+                $ratio = $this->contrast($ground, $ink);
+                $this->assertGreaterThanOrEqual(4.5, $ratio, sprintf('%s %s on %s: %.2f', $name, $ink, $surface, $ratio));
+            }
+        }
+    }
+
+    /**
+     * A text utility reads on every surface for a site that set no dark colour.
+     *
+     * @param string $brand The brand colour.
+     */
+    #[DataProvider('brands')]
+    public function test_a_derived_text_utility_reads(string $brand): void {
+        $css = $this->compile($brand);
+        foreach (['primary', 'success', 'info', 'warning', 'danger'] as $tone) {
+            $ink = 'rgb(' . $this->properties($css, ':root[data-bs-theme="dark"] .text-' . $tone)["--bs-{$tone}-rgb"] . ')';
+            foreach ($this->properties($css, '.surfaces') as $surface => $ground) {
+                $ratio = $this->contrast($ground, $ink);
+                $this->assertGreaterThanOrEqual(4.5, $ratio, sprintf('%s %s on %s: %.2f', $tone, $ink, $surface, $ratio));
+            }
+        }
+    }
+
+    /**
+     * See-through colours that Boost Union's settings take.
+     *
+     * @return array
+     */
+    public static function translucent(): array {
+        return [
+            'half red' => ['rgba(200, 30, 30, .5)'],
+            'a trace of blue' => ['hsla(210, 80%, 60%, 0.1)'],
+        ];
+    }
+
+    /**
+     * A see-through colour is lifted as it is seen: every ink but the focus ring's, whose opacity is the theme's, is opaque and
+     * reads.
+     *
+     * @param string $colour The colour set for every role.
+     */
+    #[DataProvider('translucent')]
+    public function test_a_see_through_dark_colour_is_lifted_as_it_is_seen(string $colour): void {
+        $roles = array_fill_keys(
+            ['brand', 'link', 'button', 'success', 'info', 'warning', 'danger', 'content'],
+            $colour
+        );
+        $css = $this->compile('#024600', $this->chosen($roles));
+        $surfaces = $this->properties($css, '.surfaces');
+        $drawn = $this->roles($css);
+        $this->assertStringContainsString('0.75)', $drawn['ring'], 'The opacity of the ring is kept.');
+        $floors = [
+            'link' => 4.5, 'link hover' => 7.0, 'ring' => 3.0, 'card icon' => 3.0, 'primary ink' => 4.5, 'success ink' => 4.5,
+            'info ink' => 4.5, 'warning ink' => 4.5, 'danger ink' => 4.5, 'primary outline' => 4.5, 'success outline' => 4.5,
+            'danger outline' => 4.5,
+        ];
+        foreach ($floors as $role => $min) {
+            foreach ($surfaces as $surface => $ground) {
+                $ratio = $this->contrast($ground, $drawn[$role]);
+                $this->assertGreaterThanOrEqual($min, $ratio, sprintf('%s %s on %s: %.2f', $role, $drawn[$role], $surface, $ratio));
+            }
+        }
+        $this->assertGreaterThanOrEqual(3.0, $this->contrast($surfaces['--page'], $drawn['activity']), 'The icon.');
+        foreach (['adaptive', 'core'] as $palette) {
+            [$fills, $grounds] = $this->control_fills("\$bu-brandcolor-darkmode: {$colour};", $palette);
+            foreach ($grounds as $surface => $ground) {
+                $this->assertGreaterThanOrEqual(3.0, $this->contrast($ground, $fills['control']), "{$palette} on {$surface}");
+            }
+        }
+    }
+
+    /**
+     * Values the colour settings of core and of Boost Union take and Sass has no colour for, or none that is seen: they read
+     * as unset.
+     *
+     * @return array
+     */
+    public static function unusable(): array {
+        return [
+            'transparent' => ['transparent'],
+            'no opacity' => ['rgba(10, 20, 30, 0)'],
+            'a word of CSS' => ['currentColor'],
+            'inherited' => ['inherit'],
+            'no channels' => ['rgb(,,)'],
+        ];
+    }
+
+    /**
+     * A dark colour that cannot be used compiles to what the palette derives, Boost Union's own rules included.
+     *
+     * @param string $value The value stored for every role.
+     */
+    #[DataProvider('unusable')]
+    public function test_an_unusable_dark_colour_reads_as_unset(string $value): void {
+        $all = ['brand', 'link', 'button', 'success', 'info', 'warning', 'danger', 'content'];
+        $chosen = $this->chosen(array_fill_keys($all, $value));
+        $this->assertSame($this->compile('#024600', $this->chosen([])), $this->compile('#024600', $chosen));
+        $css = $this->compile('#024600', $chosen, 'adaptive', $this->boost_unions_dark_rules());
+        $this->assertDoesNotMatchRegularExpression('/--mds-[a-z-]+: ' . preg_quote($value, '/') . ';/i', $css);
+        $this->assertSame(1, preg_match('/--mds-text-link-primary-default: ([^;]+);/', $css, $link));
+        $card = $this->properties($css, '.surfaces')['--card'];
+        $this->assertGreaterThanOrEqual(4.5, $this->contrast($card, $link[1]), 'The link of the design system.');
+    }
+
+    /**
+     * An opacity over 1, which the settings take in hsla(), is the opaque colour a browser reads, and compiles.
+     *
+     * Sass prints such a colour and throws when it mixes it, which takes the whole sheet down.
+     */
+    public function test_an_opacity_over_one_is_opaque(): void {
+        $all = ['brand', 'link', 'button', 'success', 'info', 'warning', 'danger', 'content'];
+        $colours = fn(string $value): string => $this->chosen(array_fill_keys($all, $value));
+        $rules = $this->boost_unions_dark_rules();
+        $opaque = $this->compile('#024600', $colours('hsl(210, 80%, 70%)'), 'adaptive', $rules);
+        foreach (['2', '9.9'] as $opacity) {
+            $over = $this->compile('#024600', $colours("hsla(210, 80%, 70%, {$opacity})"), 'adaptive', $rules);
+            $this->assertSame($opaque, $over, $opacity);
+        }
+
+        $icon = '$activity-icon-colors: ("content": %s);';
+        $this->assertSame(
+            $this->compile('#024600', sprintf($icon, 'hsl(210, 80%, 30%)')),
+            $this->compile('#024600', sprintf($icon, 'hsla(210, 80%, 30%, 2)')),
+            'The light colour of an activity.'
+        );
+    }
+
+    /**
      * The dark brand colour is the links' and the primary button's too, unless they have a light colour of their own: theirs
      * is then derived from that one.
      */
@@ -775,6 +942,38 @@ final class adaptivepalette_scss_test extends \advanced_testcase {
                 $this->assertGreaterThanOrEqual(4.5, $ratio, sprintf('A dark ink on %s: %.2f', $name, $ratio));
             }
         }
+    }
+
+    /**
+     * The icon buttons of Boost Union's course header keep the page's ink: Boost Union repaints their light fill with a grey
+     * that goes dark.
+     *
+     * Its rule is the premise, read from its own sheet, and the ink of a button on the fill they name is the control.
+     *
+     * @param string $palette The dark palette.
+     */
+    #[TestWith(['adaptive'])]
+    #[TestWith(['core'])]
+    public function test_the_icons_of_the_course_header_read(string $palette): void {
+        global $CFG;
+
+        $sheet = (string) file_get_contents($CFG->dirroot . '/theme/boost_union/scss/boost_union/post.scss');
+        $header = substr($sheet, (int) strpos($sheet, '#bucourseheader {'));
+        $repainted = '/\.popupbutton,\s*\.courseheaderediticon a \{[^}]*'
+            . 'background-color: var\(--#\{\$prefix\}gray-200\) !important/';
+        $this->assertMatchesRegularExpression($repainted, $header);
+
+        $css = $this->compile('#0f6cbf', '$secondary: #ced4da;', $palette);
+        $rule = '/' . preg_quote(':root[data-bs-theme="dark"] #bucourseheader .popupbutton', '/') . ',\s*'
+            . preg_quote(':root[data-bs-theme="dark"] #bucourseheader .courseheaderediticon a', '/')
+            . ' \{\s*color: var\(--bs-body-color\);/';
+        $this->assertMatchesRegularExpression($rule, $css);
+
+        // The dark mode's gray-200 is the recessed surface.
+        $ground = $this->properties($css, '.surfaces')['--recessed'];
+        $this->assertGreaterThanOrEqual(4.5, $this->contrast($ground, $this->properties($css, '.body')['--ink']));
+        $this->assertSame(1, preg_match('/\.btn\.bg-secondary[^{]*\{\s*color: ([^;]+);/', $css, $button));
+        $this->assertLessThan(3.0, $this->contrast($ground, $button[1]), 'Control: the ink of the fill they name.');
     }
 
     /**

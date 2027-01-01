@@ -181,6 +181,22 @@ final class workshop_marks_test extends \advanced_testcase {
     }
 
     /**
+     * A criterion saved without a word, blank or never set, says core's own.
+     */
+    public function test_number_of_errors_without_words(): void {
+        [$workshop, $ids] = $this->activity_with('numerrors', [
+            ['grade0' => '', 'grade1' => ' ', 'weight' => 1], ['grade0' => null, 'grade1' => 'Present', 'weight' => 1],
+        ]);
+        $made = array_map(
+            fn(int $grade): int => $this->save($workshop, $ids, array_fill(0, 2, ['grade' => $grade, 'peercomment' => ''])),
+            [1, -1]
+        );
+        $marks = array_column(workshop_marks::by_criterion($workshop, $made), 'marks', 'name');
+        $this->assertSame(['Yes', 'No'], array_column($marks['Criterion 0'], 'text'));
+        $this->assertSame(['Present', 'No'], array_column($marks['Criterion 1'], 'text'));
+    }
+
+    /**
      * Comments have no mark: core stores the best grade for everybody, which is not shown as one.
      */
     public function test_comments_have_no_mark(): void {

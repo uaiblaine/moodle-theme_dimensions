@@ -217,7 +217,10 @@ class workshop_learner_page implements \renderable, \templatable {
             ],
             workshop_learner::SUBMIT_LATE => [
                 get_string('workshopnowsubmitlate', 'theme_dimensions'),
-                [get_string('workshopnowsubmitlate_text', 'theme_dimensions', $this->moment($this->workshop->submissionend))],
+                // Core lets who may ignore the deadlines change a late work, while works are being sent.
+                [$this->workshop->modifying_submission_allowed($learner->userid)
+                    ? get_string('workshopnowsubmitlate_change', 'theme_dimensions', $this->moment($this->workshop->submissionend))
+                    : get_string('workshopnowsubmitlate_text', 'theme_dimensions', $this->moment($this->workshop->submissionend))],
             ],
             workshop_learner::SUBMIT_NOT_OPEN => [
                 get_string('workshopnowsubmitnotopen', 'theme_dimensions', $this->moment($this->workshop->submissionstart)),
@@ -630,6 +633,7 @@ class workshop_learner_page implements \renderable, \templatable {
         $count = array_sum(array_map('count', $different));
         if (
             $count < 2
+            || !$this->graded()
             || $released->overridden
             || $submission->gradeover !== null
             || $submission->grade === null
@@ -660,6 +664,7 @@ class workshop_learner_page implements \renderable, \templatable {
         ksort($made);
         $shownames = has_capability('mod/workshop:viewreviewernames', $this->context);
         $received = [];
+        $number = 0;
         foreach ($made as $id => $record) {
             $assessment = $this->workshop->prepare_assessment($record, null, ['showweight' => true]);
             $own = $record->reviewerid == $this->learner->userid;
@@ -671,7 +676,7 @@ class workshop_learner_page implements \renderable, \templatable {
             $received[$id] = [
                 'title' => $own
                     ? get_string('assessmentbyyourself', 'workshop')
-                    : get_string('workshopassessmentnumber', 'theme_dimensions', count($received) + 1),
+                    : get_string('workshopassessmentnumber', 'theme_dimensions', ++$number),
                 'meta' => implode(' · ', array_filter([
                     $reviewer['name'] ?? '',
                     $this->graded() && !$hidden ? $this->grade($record->grade) : '',
@@ -758,7 +763,7 @@ class workshop_learner_page implements \renderable, \templatable {
      * @return string
      */
     private function assess_label(string $title): string {
-        return get_string('workshopassesstitle', 'theme_dimensions', shorten_text($this->plain($title), 42));
+        return get_string('workshopassesstitle', 'theme_dimensions', plaintext::shorten($this->plain($title), 42));
     }
 
     /**

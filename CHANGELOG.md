@@ -5,6 +5,32 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Audit round 17** (2026100752; tier 3: access and file serving; no table, service or permission change). The filter bar
+  is the family's kit 2026100507.
+  - **A selection that is suspended or cancelled lets nobody in by its guest link.** The link and its form now open the
+    page, which says that the selection is stopped, where they led straight to the course. As before, Moodle's own
+    enrolment page closes only when the enrolment method is switched off.
+  - **Maintenance mode closes the public pages.** Visitors and the guest account get Moodle's maintenance message on a
+    course's page, a public category and the public calendar, and their files and services answer as closed. Until now
+    they stayed open, and a suspended selection was drawn there as a course that takes enrolments.
+  - Where the site forces the login, a category's images ask an account for what it owes the site first, as Moodle's do.
+  - A colour setting with an opacity over 1, which Moodle and Boost Union accept, no longer costs the site its whole
+    stylesheet under the adaptive dark palette, and one that is no colour or fully transparent counts as unset there.
+  - Dark mode: Boost Union's dark colours are lifted to 4.5:1 wherever they are text, the see-through ones included; the
+    icons of Boost Union's course header can be read again. The reading bar's edit switch reads on the bar's own colour in
+    both modes, and the small line over a course page's title reads on every brand colour.
+  - Right-to-left pages: the arrow of the Workshop's phases, the fade of a selection's index and those of the calendar's
+    Trilhas point the right way.
+  - Workshop: on a phone, the error of the overall feedback stays until that field is answered and goes when it is, and a
+    second press of the error button no longer breaks the sheet. The learner's page numbers the colleagues' assessments
+    among themselves, says no average where only comments are given, names a mark of "Number of errors" left without a word,
+    and tells who may ignore the deadlines that a late work can be changed.
+  - Calendar without JavaScript: a session that crosses the edge of the days shown says both its days.
+  - A selection's page: saving the course keeps the related courses chosen by hand, a visitor sees one link to log in, and
+    the banner and the schedule say the same of a paused stage with no dates.
+  - Class report: Filters says so when no filter has anyone to list, a menu held or gone while open is closed for good, and
+    the panel opens inside a dialogue and not behind it.
+  - A plan's title no longer runs under its menu on a horizontal card with no star, and a shortened text keeps its "<".
 - **A flavour's dark mode background image travels with the settings** (2026100751; tier 3: the settings transfer writes a
   Boost Union column; no table of the theme's). Boost Union 2026100518 gave a flavour a background image for dark mode, and
   *Export and import* now carries it beside the light one. On an older Boost Union, which has no such image, one in the

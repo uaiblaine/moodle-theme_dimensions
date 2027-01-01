@@ -29,7 +29,9 @@ use core_course_category;
 use local_unlistedcourses\category_access;
 use theme_dimensions\event\category_branding_updated;
 use theme_dimensions\local\landing\publicfiles;
+use theme_dimensions\local\landing\request as landingrequest;
 use theme_dimensions\local\landingfields;
+use theme_dimensions\local\maintenance;
 
 /**
  * The hero of a category: its layout, colours, overlay, tagline, public text and background image.
@@ -1650,7 +1652,7 @@ final class branding {
      * core's own page - still gets its hero; anybody else, the guest account included, is
      * asked those two questions alone. The split is the page's own: the guest lands on the
      * logged-in shell, so its image follows that shell's answer, and the route is never wider
-     * than the page that draws it.
+     * than the page that draws it. A site closed for maintenance serves nothing ({@see maintenance::is_closed()}).
      *
      * @param context $context The context the URL names.
      * @param array $args The path segments after the area: the category id, the content hash, the file name.
@@ -1659,7 +1661,7 @@ final class branding {
      * @return \stored_file|null The file to send, or null to refuse.
      */
     public static function resolve(context $context, array $args, string $filearea = self::AREA_HERO): ?\stored_file {
-        if ($context->contextlevel != CONTEXT_COURSECAT) {
+        if ($context->contextlevel != CONTEXT_COURSECAT || maintenance::is_closed()) {
             return null;
         }
         $categoryid = (int) array_shift($args);
@@ -1753,6 +1755,9 @@ final class branding {
     /**
      * Send the image a request names, or answer 404. Does not return.
      *
+     * Where the site forces the login an account first settles what it owes the site, as course/index.php and core's own
+     * category images ask it exactly then; where it does not, that page draws these images for such an account too.
+     *
      * Every answer is sent cacheability private, a visitor's included: send_stored_file()
      * defaults to public for a visitor or the guest, and the URL carries only the content hash,
      * so it does not change when the category stops being public. A shared proxy would keep
@@ -1784,6 +1789,11 @@ final class branding {
      * @return void
      */
     public static function serve(context $context, string $filearea, array $args): void {
+        global $CFG;
+
+        if (!empty($CFG->forcelogin)) {
+            landingrequest::settle_account(false);
+        }
         $file = self::resolve($context, $args, $filearea);
         if ($file === null) {
             self::refuse();

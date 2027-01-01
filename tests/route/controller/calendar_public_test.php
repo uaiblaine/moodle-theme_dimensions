@@ -294,6 +294,9 @@ final class calendar_public_test extends \core\tests\router\route_testcase {
             $refusals[$case] = $this->refused($this->ask(publiccache::EVENTS));
         }
         set_config(visitor::SETTING, '1', 'theme_dimensions');
+        set_config('maintenance_enabled', 1);
+        $refusals['a site in maintenance'] = $this->refused($this->ask(publiccache::EVENTS));
+        set_config('maintenance_enabled', 0);
 
         $first = reset($refusals);
         foreach ($refusals as $case => $bytes) {

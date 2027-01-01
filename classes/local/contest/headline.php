@@ -197,21 +197,21 @@ final class headline {
     }
 
     /**
-     * A stage with its dates, or that they are to be set.
+     * A stage with its dates, in the schedule's words when it has none ({@see timetable::dates()}).
      *
      * @param array $stage The stage.
      * @param string $kicker What it is.
      * @return array
      */
     private function told(array $stage, string $kicker): array {
-        $dates = when::period($stage['timestart'], $stage['timeend']);
-        if ($dates !== '' && when::has_hour($stage['timestart'], $stage['timeend'])) {
+        $dates = timetable::dates($stage);
+        if (when::has_hour($stage['timestart'], $stage['timeend'])) {
             $dates = $this->with_zone($dates);
         }
         return [
             'kicker' => $kicker,
             'title' => $stage['name'],
-            'lines' => [$dates !== '' ? $dates : get_string('contest_undated', self::COMPONENT)],
+            'lines' => [$dates],
         ];
     }
 

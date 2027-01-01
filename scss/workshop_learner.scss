@@ -165,8 +165,10 @@ body.dimensions-workshop-learner {
             width: 0.5rem;
             height: 0.5rem;
             margin-inline: auto 0.25rem;
-            border-inline-end: 2px solid var(--dimensions-ink-muted);
-            border-block-end: 2px solid var(--dimensions-ink-muted);
+            border: solid var(--dimensions-ink-muted);
+            // The glyph's two strokes, not the reading side's: a rotation does not follow the direction.
+            /* rtl:ignore */
+            border-width: 0 2px 2px 0;
             transform: translateY(-25%) rotate(45deg);
         }
     }

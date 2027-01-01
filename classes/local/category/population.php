@@ -2104,7 +2104,7 @@ final class population {
             return '';
         }
         $html = format_text((string) $row->description, (int) $row->descriptionformat, ['context' => $context]);
-        return shorten_text(trim(content_to_text($html, FORMAT_HTML)), self::EXCERPT_LENGTH);
+        return plaintext::shorten(trim(content_to_text($html, FORMAT_HTML)), self::EXCERPT_LENGTH);
     }
 
     /**

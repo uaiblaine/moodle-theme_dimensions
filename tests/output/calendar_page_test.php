@@ -558,4 +558,50 @@ final class calendar_page_test extends \advanced_testcase {
             'The control: the month\'s agenda lists the month\'s own days.'
         );
     }
+
+    /**
+     * A session past midnight at the edge of the week says both its days in either week, and one inside a day its hour.
+     */
+    public function test_the_agenda_of_a_session_across_the_edge_of_the_week(): void {
+        // A week's first day.
+        $sunday = self::month_start()->modify('+7 days')->modify('next sunday');
+        $at = fn(int $hours): int => $sunday->modify("{$hours} hours")->getTimestamp();
+        foreach (['Night shift' => [-1, 2], 'Evening class' => [-3, 2], 'Dawn class' => [0, 2]] as $name => [$start, $hours]) {
+            self::getDataGenerator()->create_event([
+                'name' => $name, 'eventtype' => 'site', 'timestart' => $at($start), 'timeduration' => $hours * HOURSECS,
+            ]);
+        }
+        $this->as_viewer($this->ids['student']);
+        $state = new state();
+        $said = function (string $week) use ($state): array {
+            global $PAGE;
+            [$from, $to] = page::week($week);
+            $window = window::from_iso($from, $to);
+            $answer = range::answer($window, scope::for_viewer(), $state->on(), $state->filters());
+            $html = $PAGE->get_renderer('core')->render(new calendar_page(
+                substr($from, 0, 7),
+                $from,
+                0,
+                \core_date::get_user_timezone(),
+                $window,
+                $answer,
+                $state,
+                [],
+                '',
+                false,
+                page::VIEW_WEEK,
+                $week
+            ));
+            preg_match_all('~agendawhen">([^<]*)</span>\s*<a [^>]*>(Night shift|Evening class|Dawn class)</a>~', $html, $matches);
+            return array_combine($matches[2], $matches[1]);
+        };
+        $day = fn(int $hours): string => userdate($at($hours), get_string('strftimedateshort', 'langconfig'));
+        $hour = fn(int $hours): string => userdate($at($hours), get_string('strftimetime', 'langconfig'));
+        $night = get_string('calendar_span', 'theme_dimensions', (object) ['from' => $day(-1), 'to' => $day(0)]);
+        $this->assertEquals(
+            ['Night shift' => $night, 'Evening class' => $hour(-3)],
+            $said($sunday->modify('-7 days')->format('Y-m-d'))
+        );
+        $this->assertEquals(['Night shift' => $night, 'Dawn class' => $hour(0)], $said($sunday->format('Y-m-d')));
+    }
 }

@@ -711,7 +711,9 @@ class calendar_page implements renderable, templatable {
             if ($index === null || $last < $this->window->tstart || $start > $this->window->tend) {
                 continue;
             }
-            $multiday = $first !== $end || $item['source'] === event_courses::SOURCE;
+            // An index is clamped to the window: an item that reaches past its edge also has a day outside it.
+            $isclipped = $start < $this->window->tstart || $last > $this->window->tend;
+            $multiday = $first !== $end || $isclipped || $item['source'] === event_courses::SOURCE;
             if ($multiday) {
                 $when = get_string('calendar_span', 'theme_dimensions', (object) [
                     'from' => userdate($start, get_string('strftimedateshort', 'langconfig')),

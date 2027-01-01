@@ -54,6 +54,21 @@ $dim-landing-base: dim-landing-base($primary);
 $dim-landing-from: shade-color($dim-landing-base, 18%);
 $dim-landing-to: tint-color($dim-landing-base, 12%);
 
+// The progress green of post.scss, for a compile of this sheet alone (landing_scss_test).
+$dim-ds-green-400: #69e000 !default;
+
+// The progress green as the hero's kicker, 12px of text: mixed with white in 5% steps until it reads at the floor on the
+// ground's middle stop. 2 % more is asked for, because contrast-ratio() reads a little over WCAG's.
+@function dim-landing-kicker($green, $weight: 100%) {
+    $ink: mix($green, $white, $weight);
+    @for $step from 1 through 20 {
+        @if $weight >= $step * 5% and contrast-ratio($ink, $dim-landing-base) < $dim-landing-floor * 1.02 {
+            $ink: mix($green, $white, $weight - $step * 5%);
+        }
+    }
+    @return $ink;
+}
+
 // The three stops, the ink of the section titles and checks (the base, which reads at the floor on white as
 // white reads on it), the panel's soft border, and the 1px edge of a label filled with the ink (its own ink mixed
 // into it at 30%, the theme's rule for a state's edge), declared on each root that paints them.
@@ -358,7 +373,13 @@ $dim-landing-to: tint-color($dim-landing-base, 12%);
         margin-bottom: 0.5rem;
         font-size: 0.75rem;
         font-weight: 600;
-        color: var(--dim-ds-accent-progress);
+        // The line starts at the ground's darkest stop and does not reach past the middle one.
+        color: #{dim-landing-kicker($dim-ds-green-400)};
+    }
+
+    // On a right-to-left page it starts at the lightest stop, which is as light as white text allows.
+    &.dir-rtl .dimensions-landing__kicker {
+        color: var(--dim-ds-text-inverse);
     }
 
     .dimensions-landing__title {

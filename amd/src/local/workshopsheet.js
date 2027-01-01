@@ -45,7 +45,7 @@ const OFF = 'dimensions-workshop-off';
 /** The form at its last step, where what is outside every fieldset shows. */
 const LAST = 'dimensions-workshop-last';
 
-/** A step whose error the server found and the person has answered since. */
+/** A criterion, or a field of another step, whose error the server found and the person has answered since. */
 const SOLVED = 'dimensions-workshop-solved';
 
 /** The fieldsets core adds to every strategy's own, which are steps but not criteria. */
@@ -73,7 +73,7 @@ const ACTION = {
  *
  * @param {HTMLFormElement} form The form.
  * @param {string} rows The selector of a grid rubric's criteria.
- * @returns {Array} One {node, fieldset, criterion, title} per step; refused joins them while a rule of the browser fails there.
+ * @returns {Array} One {node, fieldset, criterion, title} per step.
  */
 const collect = (form, rows) => [...form.querySelectorAll(':scope > fieldset[id]')].flatMap((fieldset) => {
     const criteria = [...fieldset.querySelectorAll(rows)];
@@ -116,7 +116,7 @@ const answered = (step) => {
  * @param {object} step The step.
  * @returns {boolean}
  */
-const failed = (step) => !step.node.classList.contains(SOLVED) && step.node.querySelector('.has-danger') !== null;
+const failed = (step) => [...step.node.querySelectorAll('.has-danger')].some((field) => !field.closest('.' + SOLVED));
 
 /**
  * Say the error of a grid rubric's row. Core marks the row's options and prints the message only under a chosen one, so
@@ -139,16 +139,23 @@ const explain = async(step, id) => {
     message.textContent = await getString('mustchooseone', 'workshopform_rubric');
     step.node.lastElementChild.append(message);
     step.node.setAttribute('aria-describedby', id);
+    step.described = id;
 };
 
 /**
  * Take back the errors core's rules found in the browser as a step is left: they are asked again when the form is sent,
  * and a hidden one would tell nobody anything. An error of the server stays, and core ignores the call for it.
  *
+ * Core marks an editor on what stands for its textarea (theme_boost/form-display-errors: TinyMCE's frame, or an editable
+ * box) and goes on listening on the textarea alone.
+ *
  * @param {object} step The step.
  */
 const forget = (step) => {
-    step.node.querySelectorAll('.is-invalid[id]').forEach((field) => notifyFieldValidationFailure(field, ''));
+    step.node.querySelectorAll('.is-invalid').forEach((marked) => {
+        const field = marked.matches('input, select, textarea') ? marked : marked.closest('.fitem')?.querySelector('textarea');
+        notifyFieldValidationFailure(field || marked, '');
+    });
 };
 
 /**
@@ -185,6 +192,8 @@ export const start = async(region, rows) => {
 
     const narrow = window.matchMedia(NARROW);
     const body = document.body.classList;
+    // The fields a rule of the browser refuses now, by the element core marks for each.
+    const refused = new Set();
     let current = -1;
 
     /**
@@ -202,9 +211,14 @@ export const start = async(region, rows) => {
      */
     const refresh = async() => {
         criteria.forEach((step) => {
-            if (failed(step) && answered(step) && !step.refused) {
-                step.node.classList.add(SOLVED);
+            // An answer taken away again brings the error back.
+            const solved = step.node.querySelector('.has-danger') !== null && answered(step)
+                && ![...refused].some((field) => step.node.contains(field));
+            step.node.classList.toggle(SOLVED, solved);
+            if (step.described && solved) {
                 step.node.removeAttribute('aria-describedby');
+            } else if (step.described) {
+                step.node.setAttribute('aria-describedby', step.described);
             }
         });
         const elsewhere = firstError(current);
@@ -329,22 +343,32 @@ export const start = async(region, rows) => {
     part.close.addEventListener('click', () => close(true));
     part.previous.addEventListener('click', () => show(current - 1, true));
     part.next.addEventListener('click', () => show(current + 1, true));
-    part.error.addEventListener('click', () => show(firstError(current), true));
+    part.error.addEventListener('click', () => {
+        // None is left for a second click that comes before the button is hidden.
+        const index = firstError(current);
+        if (index >= 0) {
+            show(index, true);
+        }
+    });
 
     form.addEventListener('input', refresh);
     form.addEventListener('change', (e) => {
         const step = steps.find((candidate) => candidate.node.contains(e.target));
-        if (step && !step.criterion) {
-            step.node.classList.add(SOLVED);
+        const field = e.target.closest('.has-danger');
+        // The field that changed and no other of its step: an attachment answers nothing the editor is asked.
+        if (step && !step.criterion && field && !refused.has(field)) {
+            field.classList.add(SOLVED);
         }
         refresh();
     });
     form.addEventListener(eventTypes.formFieldValidationFailed, (e) => {
         // A rule of the browser speaks of what is written now, whatever was solved before, and core takes it back itself.
-        const step = steps.find((candidate) => candidate.node.contains(e.target));
-        if (step) {
-            step.refused = e.detail.message !== '';
-            step.node.classList.toggle(SOLVED, step.node.classList.contains(SOLVED) && !step.refused);
+        const field = e.target.closest('.fitem');
+        if (field && e.detail.message !== '') {
+            refused.add(field);
+            field.closest('.' + SOLVED)?.classList.remove(SOLVED);
+        } else {
+            refused.delete(field);
         }
     });
     // Enter on an option sends the form: before the last step that is a refusal, since what is missing is ahead.

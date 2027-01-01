@@ -132,7 +132,7 @@ final class core_events implements source {
      */
     public function items(window $window, scope $scope, array $on): array {
         self::prime($scope);
-        $more = array_merge(self::added_events($window, $scope, $on), self::carried_events($window, $scope));
+        $more = array_merge(self::added_events($window, $scope, $on), self::carried_events($window, $scope, $on));
         return $this->answer(self::unwithheld(self::merged(self::events($window, $scope, $on), $more)), $on);
     }
 
@@ -146,7 +146,7 @@ final class core_events implements source {
      * @return array[] Items with exactly the keys of range::ITEM_KEYS.
      */
     public function carried_items(window $window, scope $scope, array $on): array {
-        return $this->answer(self::carried_events($window, $scope), $on);
+        return $this->answer(self::carried_events($window, $scope, $on), $on);
     }
 
     /**
@@ -267,13 +267,18 @@ final class core_events implements source {
      *
      * Nothing is asked for but those courses, over the instants of those openings, and only those events are kept. With no
      * group asked core answers the rows of no group alone, so an added course's are those {@see scope::admits_added()}
-     * admits. No opening, the common case, costs no read of core's.
+     * admits. No opening, the common case, costs no read of core's, and nothing is read with the activities off: a room's
+     * opening is one ({@see keys::classify()}).
      *
      * @param window $window The days asked for.
      * @param scope $scope The viewer's calendar sets.
+     * @param string[] $on The keys that are on.
      * @return event_interface[]
      */
-    private static function carried_events(window $window, scope $scope): array {
+    private static function carried_events(window $window, scope $scope, array $on): array {
+        if (!in_array(keys::ACTIVITY, $on, true)) {
+            return [];
+        }
         $courses = array_map('intval', array_merge($scope->courseids ?? [], $scope->added_ids()));
         $carried = array_filter(
             rooms::carried($window->tstart),

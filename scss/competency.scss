@@ -1439,7 +1439,8 @@ body.path-admin-tool-lp table.managecompetencies {
 // The plan card of block_dimensions draws a control at the corner the row menu takes: the access pill on a vertical card,
 // the favourite star on a horizontal one, whose pill is at the other side. On a row with a menu it sits beside the menu,
 // the pill centred on it, and the title of a card with a star ends before it: the star's offset, its 2rem disc and a gap,
-// less the body's own padding. Written with right, as the block writes them, so the RTL flip moves them together.
+// less the body's own padding. Without a star it ends before the menu, which is wider than the star the block leaves room for.
+// Written with right, as the block writes them, so the RTL flip moves them together.
 .dim-comp-plans .dim-comp-plan-managed .dims-card-access-btn:not(.dims-card-access-btn-horizontal) {
     top: .75rem;
     right: 3.375rem;
@@ -1447,6 +1448,10 @@ body.path-admin-tool-lp table.managecompetencies {
 
 .dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal > .dims-fav-btn {
     right: 3.375rem;
+}
+
+.dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal .card-title {
+    padding-right: calc(3.375rem - 1rem);
 }
 
 .dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal > .dims-fav-btn ~ .card-body .card-title {
@@ -1920,6 +1925,10 @@ body.path-admin-tool-lp table.managecompetencies {
 
     .dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal > .dims-fav-btn {
         right: 3.625rem;
+    }
+
+    .dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal .card-title {
+        padding-right: calc(3.625rem - 1rem);
     }
 
     .dim-comp-plans .dim-comp-plan-managed .plan-card.plan-card-horizontal > .dims-fav-btn ~ .card-body .card-title {

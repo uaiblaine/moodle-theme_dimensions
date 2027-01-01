@@ -122,7 +122,9 @@ $dimensions-navbar-band-min-contrast: 3;
         @return $dark-surface-page;
     }
     @if type-of($dimensions-navbar-tint) == color {
-        @return opaque($dark-surface-page, $dimensions-navbar-tint);
+        // hsla() keeps an opacity over 1 in scssphp, and opaque() then throws.
+        $see-through: alpha($dimensions-navbar-tint) < 1;
+        @return if($see-through, opaque($dark-surface-page, $dimensions-navbar-tint), rgba($dimensions-navbar-tint, 1));
     }
     @return $primary;
 }

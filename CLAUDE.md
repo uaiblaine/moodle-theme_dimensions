@@ -333,6 +333,8 @@ js/esm/src/                    The showcase's client: daterange/, filterline/, a
 classes/output/category_pages.php  The pages strip (T2): local_page's catalogue, asked by class
                                name, under two rules of the theme's own. See "The category showcase".
 templates/category_pages.mustache  The strip's markup, drawn by category_listing above the toolbar.
+classes/local/maintenance.php  The site's maintenance mode at the doors that skip require_login(). A new such door asks it and
+                               is listed in maintenance_test, which reads the doors from the tree.
 classes/local/focusmode.php    Focus mode: the whole predicate, the close target, the two session
                                flags, and shell(), which reads Boost Union's context for the bar.
 classes/local/focusmodefields.php  Provisions the per course focus mode checkbox and moves its
@@ -583,10 +585,11 @@ rules R1-R9 and the WebKit sources are `docs/adaptive-dark/STUDY.md`; the calibr
 - **The derivation is Sass, `scss/adaptivedark.scss`**: Apple's public lightness inversion (WebKit's
   `StyleAppleInvertLightnessFunction.cpp`) plus a fitted correction per kind: `dim-adaptive-ground()` for a surface, a
   tint or a light line; `dim-adaptive-ink()` for text, a link, a thin bar or a ring, lifted in 1 % lightness steps to
-  its contrast on its ground, and `dim-adaptive-lift()`, that floor alone, for a fill. The floors ask for 2 % more than
-  the contrast, because core's `_contrast-reaches()` reads up to 1.2 % over WCAG's. Sass, not PHP, so every flavour's `$primary` gets its own dark palette with no PHP knowing
-  it; built-ins only (scssphp has no `pow()`), and the floor uses core's `_contrast-reaches()`, so an ink is derived in
-  the main SCSS only. `adaptivedark_scss_test` holds each function within 3 OKLab units (x100) of Safari's colour.
+  its contrast on its ground, and `dim-adaptive-lift()`, that floor alone, for a fill. The floors ask for 3 % more than
+  the contrast: core's `_contrast-reaches()` reads up to 1.2 % over WCAG's and a colour is printed in whole channels. Sass, not PHP, so every flavour's `$primary` gets its own dark palette with no PHP knowing
+  it; built-ins only (scssphp has no `pow()`), so the floor uses core's `_contrast-reaches()` in
+  the main SCSS and an approximation of it in the pre SCSS (`_dim-reaches()`). **A colour of a setting goes through
+  `dim-colour()` before any colour function**: scssphp keeps an `hsla()` opacity over 1 and throws at the first mix. `adaptivedark_scss_test` holds each function within 3 OKLab units (x100) of Safari's colour.
 - **Two places, by when Bootstrap reads them.** The pre SCSS (the file's end) moves core's `$dark-surface-*` and
   Bootstrap's `$body-*-dark` and `$border-color-dark`, which both default with `!default` later; it uses literals,
   because post.scss's `$dim-ds-*` do not exist yet (the test holds them equal). Everything derived from a theme colour is
@@ -697,7 +700,8 @@ image for dark mode (`backgroundimagedarkmode`, a flavour's `look_backgroundimag
   `:root[data-bs-theme="dark"]` (0,2,0), from the chosen colour where there is one (`dim-dark-chosen()`; the owner's
   decision), lifted to the role's floor and never inverted, and from the light colour otherwise. A link or a primary button
   with a light colour of its own never takes the dark brand colour, as in Boost Union. A tone's tint and line take the chosen
-  colour's hue. `--mds-*` stays Boost Union's raw value, because the theme may not declare it. A new role goes through
+  colour's hue. The theme may not declare `--mds-*`, so the end of `adaptivedark.scss` re-points
+  Boost Union's own variables to the lifted inks and Boost Union writes the tokens itself. A new role goes through
   `dim-dark-ink()`, with a case in `adaptivepalette_scss_test`'s `roles()`.
 - **A theme colour gets Boost Union's "Light mode"/"Dark mode" tabs by its name alone.**
   `theme_boost_union/darkmodetabs` pairs the row `#admin-<name>darkmode` with `#admin-<name>` on any page that builds the
@@ -1390,7 +1394,8 @@ to an early theme init already made before the form is built.
 (`tests/local/contest/board_fixture.php`, no activity needed); `request_contest_test` goes through `request::handle()` with the
 real activity and compares the fixture's keys with it, and skips where mod_noticeboard is absent (GitHub, the Mac mini).
 
-- **The board is read in `request::handle()`, after every guard and before the first enrolment method's hook**, and
+- **The board is read in `request::handle()`, after every guard and before anything that lets somebody in** (the guest entry,
+  an enrolment method's hook), and
   `resolution::without_ways()` empties a stopped selection's methods there: the hook of an autoenrol method enrols whoever
   opens the page, so hiding the methods in a template would be too late. A null answer has no situation: a suspended
   selection whose board is hidden or not shown on the page is drawn, and enrols, as any course's page.
@@ -1673,7 +1678,8 @@ not logged in, with `forcelogin` left on. The facts that shape it:
   traversal, or Back from the course would bounce straight into it again, and only on a site with
   `$CFG->autologinguests`: where the guest account is reached through the login page's button alone, the
   module is not armed and the page asks the visitor to press its button. A missing or stale key is the
-  plain landing page, never an error page. The branch sits after every guard of `request::handle()`, so an
+  plain landing page, never an error page. **A selection that is suspended or cancelled has no guest entry**: its board is
+  read first. The branch sits after every guard of `request::handle()`, so an
   anonymous visitor reaches it only for a public course. **The route declares `guest` as a query
   parameter**: core's validator strips every undeclared one from the request the controller is handed.
   Under forcelogin the guest account still opens the course: `require_login()` reads no forcelogin,
@@ -2315,7 +2321,7 @@ Client and stylesheet:
   `categoryhero_source_test`, `navpills_source_test` (the row's ES source), `tests/local/category_scss_test.php`,
   `tests/local/esm_source_test.php`. The star: `listing_star_source_test` and `js/esm/tests/listing/star.test.ts`.
 - Jest, the behaviour gate of the ES tree: `js/esm/tests/{listing,areas,filterline,daterange,visitor,navpills}`, and
-  `{press,profilelayer,phonemenu,competencyevidence,plancards}` for AMD modules, compiled by `js/esm/tests/amdmodule.ts`;
+  `{press,profilelayer,phonemenu,competencyevidence,plancards,workshop}` for AMD modules, compiled by `js/esm/tests/amdmodule.ts`;
   recapture `js/esm/tests/visitor/page.ts` from an anonymous page and re-render `js/esm/tests/filterline/toolbar.ts`
   when the toolbar's or the posters' templates change, and redraw `js/esm/tests/navpills/page.ts` when
   `category_navpills.mustache` changes. The components' guards are mutation-checked by hand; the sweep runs
