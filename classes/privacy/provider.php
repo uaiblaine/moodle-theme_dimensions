@@ -44,6 +44,7 @@ use theme_dimensions\local\competency\reportpersistents;
 use theme_dimensions\local\flavourchoice;
 use theme_dimensions\local\focusmode;
 use theme_dimensions\local\plaintext;
+use theme_dimensions\local\workshop_review;
 use theme_dimensions\output\category_hero;
 use theme_dimensions\output\category_listing;
 use theme_dimensions\output\course_notice;
@@ -69,7 +70,8 @@ use theme_dimensions\output\course_notice;
  *
  * The columns and widths a reader chooses on the class report of one course are an eighth kind of preference, one
  * per course ({@see classreportpreference}), exported as stored; core deletes them with the account and the theme
- * with the course and on uninstall.
+ * with the course and on uninstall. The works of a Workshop activity a teacher marked as reviewed are a ninth, one per
+ * activity ({@see workshop_review}), exported as stored and deleted with the account, the activity, the course and the theme.
  *
  * The filter values a reader stores on the class report of competency ratings are rows core writes
  * (`reportbuilder_user_filter`) under the theme's system report, which core's own provider leaves out (it covers
@@ -150,6 +152,11 @@ class provider implements
         $collection->add_user_preference(
             rtrim(classreportpreference::PREFIX, '_'),
             'privacy:metadata:preference:classreport'
+        );
+        // One preference per activity, theme_dimensions_workshopreview_<courseid>_<cmid>.
+        $collection->add_user_preference(
+            rtrim(workshop_review::PREFIX, '_'),
+            'privacy:metadata:preference:workshopreview'
         );
 
         return $collection;
@@ -434,6 +441,15 @@ class provider implements
                 classreportpreference::name($courseid),
                 $value,
                 get_string('privacy:metadata:preference:classreport', 'theme_dimensions')
+            );
+        }
+
+        foreach (workshop_review::stored_for_user($userid) as $name => $value) {
+            writer::export_user_preference(
+                'theme_dimensions',
+                $name,
+                $value,
+                get_string('privacy:metadata:preference:workshopreview', 'theme_dimensions')
             );
         }
 

@@ -14,8 +14,8 @@ design records behind it (the decisions D1-D39, the stage and round status block
 the blueprints this file cites) are that private record's and are **not part of this repository**,
 so this file and `mutations/gates.conf` are what a maintainer has here. It owns one table
 (`theme_dimensions_cat`, the branding of a category on the category showcase - institutional
-content whose one personal datum is the `usermodified` authorship stamp), seven user preferences and the class
-report's columns, one preference per course;
+content whose one personal datum is the `usermodified` authorship stamp), seven user preferences, the class
+report's columns, one preference per course, and a teacher's reviews of a Workshop activity, one per activity;
 the privacy provider is a request, userlist and user preference provider: the stamp is exported
 and, on deletion, cleared to 0 with the branding kept.
 Supports Moodle **5.3 only** (`$plugin->requires = 2026100500`, `$plugin->supported = [503, 503]`),
@@ -352,6 +352,9 @@ scss/focusmode.scss            Focus mode styles, compiled only while the master
 classes/local/workshop.php     The Workshop layout: the switch, the desk pages, whose page is a learner's, the body classes.
 classes/local/workshop_learner.php  What a learner has to do in the activity now: one state, from core's own checks.
 classes/local/workshop_marks.php    The marks of several assessments, criterion by criterion, in core's four strategies.
+classes/local/workshop_signs.php    What to look at before the grades are released: far apart, missing, the same for all, out of date.
+classes/local/workshop_review.php   The works a teacher reviewed, one preference per activity; workshopreview.php is its one writer.
+classes/output/workshop_grades.php  The list of grades and one work in detail (templates/workshop_{grades,review,strip}.mustache).
 classes/output/workshop_learner_page.php  The learner's page: phases, task, works, result (templates/workshop_*.mustache).
 classes/output/mod_workshop_renderer.php  The learner's page in view_page(); the work under assessment as a focusable region.
 templates/workshop_work.mustache   That region.
@@ -3286,7 +3289,14 @@ decisions: `docs/workshop/README.md`.
 - **`workshop_staff` loads the activity again on purpose.** Core keeps the initials chosen in its report on the `\workshop`
   object and cuts every list of participants by them; the report itself gets core's own object, with them.
 - **The dialogue that ends a phase is Bootstrap's, with no script of ours**, and posts to core's `switchphase.php`. The page
-  writes nothing: allocation, calculation and the tools that clear grades are core's scripts too.
+  writes nothing of the activity: allocation, calculation and the tools that clear grades are core's scripts too.
+- **A sign is never a verdict.** `workshop_signs`' rules and what each one finds are measured (`docs/workshop/README.md`, stage
+  4): change a threshold only with new numbers, and never let the page say that an unsigned work is right.
+- **`workshop_signs::expected()` copies core's mean** (`aggregate_submission_grades_process()`); its test compares it with a
+  real calculation, so a change in core reddens it. An assessment without weight counts nowhere.
+- **A review is kept as six characters of what was looked at** (`facts`), posted back by the form: a work that changed between
+  the page and the press is refused. What goes into `facts` decides what brings a work back to the list.
+- **A row names every key of its template**, empty or not: Mustache looks for a missing one in the page around it.
 - **The state asks core, never the dates alone** (`creating_submission_allowed()`, `assessing_allowed()`,
   `check_examples_assessed_before_assessment()`): dates only choose the words. A new state needs its words in
   `workshop_learner_page::now()` (tested) and its label.

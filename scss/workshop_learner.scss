@@ -17,8 +17,8 @@
 // page carries (classes/local/workshop.php).
 
 body.dimensions-workshop-page {
-    /* The line of phases says the dates; core's header would say them again. */
-    &:has(.dim-workshop-trail) .activity-dates {
+    /* The line of phases says the dates, and a work in detail needs none; core's header would say them again. */
+    &:has(.dim-workshop-trail, .dim-workshop-reviewnav) .activity-dates {
         display: none;
     }
 

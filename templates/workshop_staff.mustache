@@ -24,7 +24,8 @@
     * now - object, for theme_dimensions/workshop_staffnow
     * main, aside - arrays, each for theme_dimensions/workshop_staffcard
     * columns - boolean, whether both have cards; hascards - boolean, whether either has
-    * calculation - HTML of core's form that calculates the grades, may be empty
+    * grades - object or null, for theme_dimensions/workshop_grades
+    * calculation - object or null: content (HTML of core's form that calculates the grades), open (boolean)
     * report - object or null: content (HTML of core's report), open (boolean)
     * toolbox - HTML of core's tools that clear grades, may be empty
 
@@ -79,7 +80,8 @@
         "aside": [],
         "columns": false,
         "hascards": true,
-        "calculation": "",
+        "grades": null,
+        "calculation": {"content": "<form></form>", "open": true},
         "report": {"content": "<table><tbody><tr><td>Bruno Carvalho</td></tr></tbody></table>", "open": false},
         "toolbox": ""
     }
@@ -103,11 +105,12 @@
         </div>
     </div>
     {{/hascards}}
+    {{#grades}}{{> theme_dimensions/workshop_grades }}{{/grades}}
     {{#calculation}}
-    <section class="dim-workshop-card" id="dim-workshop-calculation">
-        <h3 class="dim-workshop-card__title">{{#str}} workshopstaffcalculation, theme_dimensions {{/str}}</h3>
-        <div class="dim-workshop-core">{{{calculation}}}</div>
-    </section>
+    <details class="dim-workshop-card dim-workshop-fold" id="dim-workshop-calculation"{{#open}} open{{/open}}>
+        <summary>{{#str}} workshopstaffcalculation, theme_dimensions {{/str}}</summary>
+        <div class="dim-workshop-core">{{{content}}}</div>
+    </details>
     {{/calculation}}
     {{#report}}
     <details class="dim-workshop-card dim-workshop-fold"{{#open}} open{{/open}}>
@@ -117,7 +120,7 @@
     {{/report}}
     {{#toolbox}}
     <details class="dim-workshop-card dim-workshop-fold">
-        <summary>{{#str}} toolbox, workshop {{/str}}</summary>
+        <summary>{{#str}} workshopstafftoolbox, theme_dimensions {{/str}}</summary>
         <div class="dim-workshop-core">{{{toolbox}}}</div>
     </details>
     {{/toolbox}}

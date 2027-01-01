@@ -550,6 +550,11 @@ the group in view. The button that ends a phase first says what is missing. *Man
 with who assesses their work. Moodle's report of grades and its calculation are on the same page. Who has a teacher's right
 and also sends a work keeps Moodle's page.
 
+While the grades are calculated, that page shows which works to look at before they are released: the ones with a grade 40 %
+of the scale or more away from the others, and the ones with an assessment that was not made. It also names who gave every
+work the same grade. Each work opens with its assessments side by side and can be marked as checked. A sign says where to
+look, not that a grade is wrong, and a work without a sign may have a wrong grade too: three of them can be drawn to be read.
+
 Where the site has the plugin *Live allocation* (`workshopallocation_live`), its panel, which tells a participant what to
 do after submitting, and its summary for the teacher take the same look. The theme does not need the plugin.
 
@@ -971,6 +976,11 @@ to the default columns (which removes it), the course is deleted (which removes 
 account is deleted or the theme is uninstalled; a data request exports it as stored. Only the theme's web service
 writes it, after the class report's own access rule; Moodle's preference services refuse it.
 
+The works of a Workshop activity a teacher marked as checked while its grades are calculated are kept in one user
+preference per teacher and activity, `theme_dimensions_workshopreview_<course id>_<activity id>`: short codes, at most 222,
+with no grade and no name. It is kept until the teacher takes the marks back, the activity or the course is deleted, the
+account is deleted or the theme is uninstalled; a data request exports it as stored, and nobody else sees it.
+
 The filter values a reader sets on the class report are kept by Moodle's report builder in its table
 `reportbuilder_user_filter`, one row per reader and course, until the reader clears them, the account is deleted or the
 theme is uninstalled. Moodle's own privacy provider covers its custom reports only, so the theme's provider declares
@@ -1010,7 +1020,7 @@ mode*), whose values are what course editors type about their courses. Focus mod
 
 All personal data is covered by the Privacy API (the look cohorts' memberships through core's cohort subsystem, which
 the theme's metadata links): a data request exports the seven preferences, the class report's column choices and filter
-values, and, in each category whose branding the person last saved, that they saved it and when; a deletion request
+values, the works checked in each Workshop activity, and, in each category whose branding the person last saved, that they saved it and when; a deletion request
 clears that stamp (`usermodified` becomes 0) and keeps the branding, which is the category's institutional content.
 
 ### Capabilities

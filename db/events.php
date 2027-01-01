@@ -270,4 +270,14 @@ $observers = [
         'callback' => '\\theme_dimensions\\local\\category\\offers::changed',
         'internal' => false,
     ],
+    // What teachers reviewed in a Workshop activity goes with the activity, and with the contents of its course, whose
+    // activities core deletes without an event of their own: the course's deletion and a restore that empties it first.
+    [
+        'eventname' => '\\core\\event\\course_module_deleted',
+        'callback' => '\\theme_dimensions\\local\\workshop_review::activity_deleted',
+    ],
+    [
+        'eventname' => '\\core\\event\\course_content_deleted',
+        'callback' => '\\theme_dimensions\\local\\workshop_review::course_emptied',
+    ],
 ];

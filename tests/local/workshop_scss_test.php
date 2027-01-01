@@ -40,7 +40,7 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class workshop_scss_test extends \advanced_testcase {
     /** @var array The sheets of the layout: the activity's pages, the learner's page and the teacher's. */
-    private const SHEETS = ['workshop.scss', 'workshop_learner.scss', 'workshop_staff.scss'];
+    private const SHEETS = ['workshop.scss', 'workshop_learner.scss', 'workshop_staff.scss', 'workshop_grades.scss'];
 
     /**
      * The sheets without their comments.
