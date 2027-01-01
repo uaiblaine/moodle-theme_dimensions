@@ -132,8 +132,8 @@ export const viewSections = (assets: BarAssets, view: View): MenuSection[] => {
 };
 
 /**
- * The Columns menu's check boxes: the surface's sets under their heading, then the catalogue, and the surface's note
- * while no other column can be shown.
+ * The Columns menu's check boxes: the surface's sets under their heading, then the catalogue, under its own headings
+ * where it has them, and the surface's note while no other column can be shown.
  *
  * @param {object} assets The bar's words.
  * @param {object} columns The surface's columns.
@@ -155,6 +155,8 @@ export const columnGroups = ({strings}: BarAssets, columns: Columns): ChoiceGrou
         .filter((column) => column.fixed || (column.key === key ? !shown.has(key) : shown.has(column.key)))
         .map((column) => column.key));
 
+    const headings = [...new Set(columns.catalogue.map((column) => column.heading))];
+
     return [
         {
             label: strings.columnsets,
@@ -174,9 +176,10 @@ export const columnGroups = ({strings}: BarAssets, columns: Columns): ChoiceGrou
                 },
             })),
         },
-        {
+        ...headings.map((heading) => ({
+            label: heading,
             note: full ? limit.note : undefined,
-            items: columns.catalogue.map((column) => ({
+            items: columns.catalogue.filter((column) => column.heading === heading).map((column) => ({
                 key: `column-${column.key}`,
                 label: column.label,
                 hint: column.hint ?? (column.fixed && strings.alwaysshown || column.isnew && strings.new || undefined),
@@ -190,7 +193,7 @@ export const columnGroups = ({strings}: BarAssets, columns: Columns): ChoiceGrou
                  */
                 onSelect: () => toggle(column.key),
             })),
-        },
+        })),
     ];
 };
 

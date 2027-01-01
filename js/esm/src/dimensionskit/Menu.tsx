@@ -31,6 +31,7 @@ import {useEffect, useId, useRef, useState} from 'react';
 import type {KeyboardEvent, ReactElement} from 'react';
 import {Icon} from './Icon';
 import type {BarAssets} from './types';
+import {useRoom} from './useRoom';
 
 /** An action, a link, or one choice of a group. */
 export type MenuItem = {
@@ -192,6 +193,7 @@ const Layer = ({assets, id, label, open, sections: given, onSelect}: LayerProps)
     const uid = useId();
     const layer = useRef<HTMLDivElement | null>(null);
     const [visited, setVisited] = useState<string | null>(null);
+    useRoom(layer, open);
     const sections = given.map((section) => ({...section, items: section.items.map((item) => (
         item.href === undefined || isWebAddress(item.href) ? item : {...item, disabled: true}
     ))}));

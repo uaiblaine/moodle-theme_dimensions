@@ -79,6 +79,7 @@ const columnGroups = /* @__PURE__ */ __name(({ strings }, columns) => {
   const full = limit !== void 0 && optional >= limit.most;
   const fewest = optional <= (limit?.least ?? 0);
   const toggle = /* @__PURE__ */ __name((key) => columns.onChange(columns.catalogue.filter((column) => column.fixed || (column.key === key ? !shown.has(key) : shown.has(column.key))).map((column) => column.key)), "toggle");
+  const headings = [...new Set(columns.catalogue.map((column) => column.heading))];
   return [
     {
       label: strings.columnsets,
@@ -98,9 +99,10 @@ const columnGroups = /* @__PURE__ */ __name(({ strings }, columns) => {
         }, "onSelect")
       }))
     },
-    {
+    ...headings.map((heading) => ({
+      label: heading,
       note: full ? limit.note : void 0,
-      items: columns.catalogue.map((column) => ({
+      items: columns.catalogue.filter((column) => column.heading === heading).map((column) => ({
         key: `column-${column.key}`,
         label: column.label,
         hint: column.hint ?? (column.fixed && strings.alwaysshown || column.isnew && strings.new || void 0),
@@ -114,7 +116,7 @@ const columnGroups = /* @__PURE__ */ __name(({ strings }, columns) => {
          */
         onSelect: /* @__PURE__ */ __name(() => toggle(column.key), "onSelect")
       }))
-    }
+    }))
   ];
 }, "columnGroups");
 const columnActions = /* @__PURE__ */ __name(({ strings }, columns) => [

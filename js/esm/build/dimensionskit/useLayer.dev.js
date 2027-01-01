@@ -11,11 +11,13 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { usePress } from "./usePress";
 const useLayer = /* @__PURE__ */ __name((id, root, offered, first = null) => {
   const [layer, setNow] = useState(first);
   const [restored, setRestored] = useState(first !== null);
   const [withdrawn, setWithdrawn] = useState(null);
   const layerid = layer === null ? null : `${id}-${layer}`;
+  const { afterPress } = usePress("theme-dimensions-kit-layer");
   const setLayer = useCallback((next) => {
     setRestored(false);
     setNow(next);
@@ -48,8 +50,19 @@ const useLayer = /* @__PURE__ */ __name((id, root, offered, first = null) => {
         setRestored(!document.getElementById(layerid)?.contains(target));
         return;
       }
-      if (!document.getElementById(layerid)?.contains(target) && !trigger()?.contains(target)) {
-        setLayer(null);
+      const open = document.getElementById(layerid);
+      const button = trigger();
+      if (open?.contains(target) || button?.contains(target)) {
+        return;
+      }
+      setLayer(null);
+      if (event.type === "pointerdown") {
+        afterPress(() => {
+          const active = document.activeElement;
+          if (active === null || active === document.body || open?.contains(active)) {
+            button?.focus({ preventScroll: true });
+          }
+        });
       }
     }, "elsewhere");
     const escape = /* @__PURE__ */ __name((event) => {
@@ -66,7 +79,7 @@ const useLayer = /* @__PURE__ */ __name((id, root, offered, first = null) => {
       document.removeEventListener("focusin", elsewhere, true);
       document.removeEventListener("keydown", escape);
     };
-  }, [layerid, restored, trigger, setLayer, closeLayer]);
+  }, [layerid, restored, trigger, setLayer, closeLayer, afterPress]);
   return { layer, setLayer, closeLayer, restored };
 }, "useLayer");
 export {
