@@ -3275,10 +3275,18 @@ page carries a class (`workshop::body_classes()`) and the renderer returns core'
 decisions: `docs/workshop/README.md`.
 
 - **Three body classes scope everything.** `dimensions-workshop` is on every page of the activity,
-  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`, and `dimensions-workshop-learner` on `view.php` for
-  a learner. The sheets reach the whole site, so a rule outside them restyles every page (`workshop_scss_test`).
+  `dimensions-workshop-desk` on `assessment.php` and `exassessment.php`, and `dimensions-workshop-page` on the pages the
+  theme draws itself: `view.php` for a learner and for a teacher, and `allocation.php`. The sheets reach the whole site, so a rule outside them restyles every page (`workshop_scss_test`).
 - **A learner's page is for who holds none of `workshop::STAFF_CAPABILITIES`.** `workshop_test` reads the capabilities core's
   page asks for from core's source, so one core adds reddens it: answer it in the page or add it to the list.
+- **A teacher's page is for who holds one of them and sends no work** (`workshop::is_staff_page()`), and each part asks for the
+  capability core asks for the same facts (`sees_works()`, `sees_assessments()`). Every number comes from `workshop_staff`,
+  which stays in the group in view and is empty for a tutor in no group of separate ones: core guards only the submission
+  phase against that.
+- **`workshop_staff` loads the activity again on purpose.** Core keeps the initials chosen in its report on the `\workshop`
+  object and cuts every list of participants by them; the report itself gets core's own object, with them.
+- **The dialogue that ends a phase is Bootstrap's, with no script of ours**, and posts to core's `switchphase.php`. The page
+  writes nothing: allocation, calculation and the tools that clear grades are core's scripts too.
 - **The state asks core, never the dates alone** (`creating_submission_allowed()`, `assessing_allowed()`,
   `check_examples_assessed_before_assessment()`): dates only choose the words. A new state needs its words in
   `workshop_learner_page::now()` (tested) and its label.

@@ -1,0 +1,73 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_allocations
+
+    The manual allocation of a Workshop activity: one row per person, with their work and who assesses it.
+
+    Context variables required for this template:
+    * rows - array: name (string), picture (HTML), work (title, url) or null, given (name, assessmentid, url, sesskey,
+      highlighted), nobody (boolean, a work without an assessor), hasaway (boolean), away (as given: the authors with no row),
+      adder (HTML of core's menu, may be empty), assesses (string)
+
+    Example context (json):
+    {
+        "rows": [
+            {
+                "name": "Bruno Carvalho",
+                "picture": "",
+                "work": {"title": "Fractions in the kitchen", "url": "#"},
+                "given": [{"name": "Camila Duarte", "assessmentid": 7, "url": "#", "sesskey": "abc", "highlighted": false}],
+                "nobody": false,
+                "hasaway": true,
+                "away": [{"name": "Diego Reis", "assessmentid": 9, "url": "#", "sesskey": "abc", "highlighted": false}],
+                "adder": "<select aria-label=\"Add reviewer\"><option>Add reviewer</option></select>",
+                "assesses": "assesses 3 works"
+            }
+        ]
+    }
+}}
+<div class="dim-workshop">
+    <section class="dim-workshop-card" aria-labelledby="dim-workshop-allocations-title">
+        <h3 class="dim-workshop-card__title" id="dim-workshop-allocations-title">{{#str}} workshopstaffallocations, theme_dimensions {{/str}}</h3>
+        <ul class="dim-workshop-works dim-workshop-allocations">
+            {{#rows}}
+            <li>
+                <span class="dim-workshop-works__picture" aria-hidden="true">{{{picture}}}</span>
+                <span class="dim-workshop-works__work">
+                    <strong>{{name}}</strong>
+                    {{#work}}<a href="{{url}}">{{title}}</a>{{/work}}
+                    {{^work}}<span class="dim-workshop-works__meta">{{#str}} workshopstaffnotsent, theme_dimensions {{/str}}</span>{{/work}}
+                    <span class="dim-workshop-works__meta">{{assesses}}</span>
+                </span>
+                <div class="dim-workshop-allocations__given">
+                    {{#nobody}}<span class="dim-workshop-status is-attention">{{#str}} workshopstaffassessorsnone, theme_dimensions {{/str}}</span>{{/nobody}}
+                    {{#given}}
+                    {{> theme_dimensions/workshop_pair }}
+                    {{/given}}
+                    {{{adder}}}
+                    {{#hasaway}}
+                    <span class="dim-workshop-works__meta dim-workshop-allocations__away">{{#str}} workshopstaffassessesaway, theme_dimensions {{/str}}</span>
+                    {{#away}}
+                    {{> theme_dimensions/workshop_pair }}
+                    {{/away}}
+                    {{/hasaway}}
+                </div>
+            </li>
+            {{/rows}}
+        </ul>
+    </section>
+</div>

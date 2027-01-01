@@ -542,8 +542,13 @@ strategies, for a colleague's work and for an example. A grid rubric is shown th
 
 A learner's page of the activity says what to do now: the phases in one line with their dates, one card with the next step,
 its deadline and its button, and under it the works to assess, the learner's own work and the teacher's instructions. When
-the activity is closed the page shows the grades, the conclusion and what the assessments marked in each criterion. A
-teacher, and anybody who may manage part of the activity, keeps Moodle's page, which on a phone now fits the screen.
+the activity is closed the page shows the grades, the conclusion and what the assessments marked in each criterion.
+
+A teacher's page says what needs them in each phase: what is still to prepare, how many works wait for an assessor, who is
+behind, which grades are not calculated. Under it are who sent a work and who did not, or who still has works to assess, for
+the group in view. The button that ends a phase first says what is missing. *Manual allocation* shows one row per person,
+with who assesses their work. Moodle's report of grades and its calculation are on the same page. Who has a teacher's right
+and also sends a work keeps Moodle's page.
 
 Where the site has the plugin *Live allocation* (`workshopallocation_live`), its panel, which tells a participant what to
 do after submitting, and its summary for the teacher take the same look. The theme does not need the plugin.

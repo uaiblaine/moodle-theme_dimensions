@@ -39,8 +39,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  */
 #[CoversNothing]
 final class workshop_scss_test extends \advanced_testcase {
-    /** @var array The sheets of the layout: the activity's pages, and the learner's page. */
-    private const SHEETS = ['workshop.scss', 'workshop_learner.scss'];
+    /** @var array The sheets of the layout: the activity's pages, the learner's page and the teacher's. */
+    private const SHEETS = ['workshop.scss', 'workshop_learner.scss', 'workshop_staff.scss'];
 
     /**
      * The sheets without their comments.
@@ -87,7 +87,7 @@ final class workshop_scss_test extends \advanced_testcase {
      * Every rule stands under a body class only a page of the activity carries.
      */
     public function test_every_rule_is_scoped_to_the_activity(): void {
-        $scoped = '~^body(\.[\w-]+)*\.dimensions-workshop(-desk|-learner)?(?![\w-])~';
+        $scoped = '~^body(\.[\w-]+)*\.dimensions-workshop(-desk|-page)?(?![\w-])~';
         $this->assertSame(0, preg_match($scoped, '[role="main"]'), 'the check sees an unscoped selector');
 
         $selectors = self::outer_selectors(self::sheet());
@@ -116,7 +116,7 @@ final class workshop_scss_test extends \advanced_testcase {
         set_config(workshop::SETTING, yesno::NO, 'theme_dimensions');
         $served = theme_dimensions_get_main_scss_content($theme);
         $this->assertStringNotContainsString(workshop::DESK_CLASS, $served);
-        $this->assertStringNotContainsString(workshop::LEARNER_CLASS, $served);
+        $this->assertStringNotContainsString(workshop::PAGE_CLASS, $served);
     }
 
     /**
