@@ -24,12 +24,14 @@
 
 namespace theme_dimensions\output;
 
+use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\workshop;
 use theme_dimensions\local\workshop_learner;
+use theme_dimensions\local\workshop_staff;
 
 /**
- * Draws the activity's page for a learner, wraps the work and its assessment on the pages that assess it, and passes every
- * other call through.
+ * Draws the activity's page for a learner and for a teacher, wraps the work and its assessment on the pages that assess it,
+ * and passes every other call through.
  *
  * The class name is derived by the renderer factory for `$PAGE->get_renderer('mod_workshop')`
  * (theme_overridden_renderer_factory: `theme_<name>\output\<component>_renderer`); neither Boost nor Boost Union has one.
@@ -44,7 +46,7 @@ use theme_dimensions\local\workshop_learner;
  */
 class mod_workshop_renderer extends \mod_workshop_renderer {
     /**
-     * The activity's page: the theme's for a learner, core's for everybody else.
+     * The activity's page: the theme's for a learner and for a teacher, core's for everybody else.
      *
      * @param \workshop $workshop The activity.
      * @param \workshop_user_plan $userplan The reader's plan.
@@ -63,6 +65,9 @@ class mod_workshop_renderer extends \mod_workshop_renderer {
         string $sortby,
         string $sorthow
     ): string {
+        if (workshop::is_staff_page($this->page)) {
+            return $this->staff_page($workshop, $page, $sortby, $sorthow);
+        }
         if (!workshop::is_learner_page($this->page)) {
             return parent::view_page($workshop, $userplan, $currentphasetitle, $page, $sortby, $sorthow);
         }
@@ -71,6 +76,134 @@ class mod_workshop_renderer extends \mod_workshop_renderer {
             'theme_dimensions/workshop_learner',
             (new workshop_learner_page($learner))->export_for_template($this)
         );
+    }
+
+    /**
+     * The activity's page for a teacher.
+     *
+     * @param \workshop $workshop The activity.
+     * @param int $page The page of the report.
+     * @param string $sortby The report's column.
+     * @param string $sorthow ASC or DESC.
+     * @return string HTML
+     */
+    private function staff_page(\workshop $workshop, int $page, string $sortby, string $sorthow): string {
+        $staff = new workshop_staff($workshop);
+        $phase = (int) $workshop->phase;
+        $grades = has_capability('mod/workshop:overridegrades', $workshop->context);
+        $readsall = has_capability('mod/workshop:viewallassessments', $workshop->context);
+        $reads = $readsall && !$staff->outside;
+        $core = [
+            'report' => $reads && $phase >= \workshop::PHASE_ASSESSMENT
+                ? $this->staff_report($workshop, $staff->groupid, $page, $sortby, $sorthow)
+                : '',
+            // Who turned a page, a column or an initial of the report is reading it.
+            'reportopen' => $page > 0 || $sortby !== 'lastname' || $sorthow !== 'ASC'
+                || $workshop->get_initial_first() !== null || $workshop->get_initial_last() !== null,
+            // The calculation is of the whole activity and names nobody, so a tutor in no group keeps it, as in core.
+            'calculation' => $readsall && $grades && $phase === \workshop::PHASE_EVALUATION
+                ? $this->staff_calculation($workshop, $page, $sortby, $sorthow)
+                : '',
+            'toolbox' => $grades && $phase === \workshop::PHASE_EVALUATION ? $this->staff_toolbox($workshop) : '',
+        ];
+        return $this->render_from_template('theme_dimensions/workshop_staff', (new workshop_staff_page(
+            $staff,
+            $core,
+            criteria::param('wsshow', '', PARAM_ALPHA),
+            criteria::param('wssearch', '', PARAM_NOTAGS),
+            criteria::param('wspage', 0, PARAM_INT)
+        ))->export_for_template($this));
+    }
+
+    /**
+     * Core's report of grades, with its initials, its pages and its size.
+     *
+     * @param \workshop $workshop The activity, with the initials chosen.
+     * @param int $groupid The group in view, 0 for everybody.
+     * @param int $page The page of the report.
+     * @param string $sortby The report's column.
+     * @param string $sorthow ASC or DESC.
+     * @return string HTML, empty when core has nobody to list.
+     */
+    private function staff_report(\workshop $workshop, int $groupid, int $page, string $sortby, string $sorthow): string {
+        global $USER;
+        $perpage = get_user_preferences('workshop_perpage', 10);
+        $data = $workshop->prepare_grading_report_data($USER->id, $groupid, $page, $perpage, $sortby, $sorthow);
+        if (!$data) {
+            return '';
+        }
+        $graded = $workshop->phase >= \workshop::PHASE_EVALUATION;
+        $options = (object) [
+            'showauthornames' => has_capability('mod/workshop:viewauthornames', $workshop->context),
+            'showreviewernames' => has_capability('mod/workshop:viewreviewernames', $workshop->context),
+            'sortby' => $sortby,
+            'sorthow' => $sorthow,
+            'showsubmissiongrade' => $graded,
+            'showgradinggrade' => $graded,
+            'workshopphase' => $workshop->phase,
+        ];
+        $url = new \core\url($this->page->url, ['sortby' => $sortby, 'sorthow' => $sorthow]);
+        $pages = $this->render(new \core\output\paging_bar($data->totalcount, $page, $perpage, $url, 'page'));
+        return $this->initials_bars($workshop, $url)
+            . $pages
+            . $this->render(new \workshop_grading_report($data, $options))
+            . $pages
+            . $this->perpage_selector($perpage);
+    }
+
+    /**
+     * The choice of the method and the form that calculates the grades, together: core prints the form over the page's title.
+     *
+     * @param \workshop $workshop The activity.
+     * @param int $page The page of the report.
+     * @param string $sortby The report's column.
+     * @param string $sorthow ASC or DESC.
+     * @return string HTML
+     */
+    private function staff_calculation(\workshop $workshop, int $page, string $sortby, string $sorthow): string {
+        $selector = new \core\output\single_select(
+            $this->page->url,
+            'eval',
+            \workshop::available_evaluators_list(),
+            $workshop->evaluation,
+            false,
+            'evaluationmethodchooser'
+        );
+        $selector->set_label(get_string('evaluationmethod', 'mod_workshop'));
+        $selector->set_help_icon('evaluationmethod', 'mod_workshop');
+        $selector->method = 'post';
+        $form = $workshop->grading_evaluation_instance()->get_settings_form(
+            new \core\url($workshop->aggregate_url(), ['sortby' => $sortby, 'sorthow' => $sorthow, 'page' => $page])
+        );
+        return $this->render($selector) . $form->render();
+    }
+
+    /**
+     * Core's two tools that throw grades or assessments away, each behind its own question.
+     *
+     * @param \workshop $workshop The activity.
+     * @return string HTML
+     */
+    private function staff_toolbox(\workshop $workshop): string {
+        $tools = [];
+        foreach (
+            [
+                'clearaggregatedgrades' => [
+                    get_string('clearaggregatedgrades', 'workshop'), get_string('clearaggregatedgradesconfirm', 'workshop'),
+                ],
+                'clearassessments' => [
+                    get_string('clearassessments', 'workshop'), get_string('clearassessmentsconfirm', 'workshop'),
+                ],
+            ] as $tool => [$label, $question]
+        ) {
+            $button = new \core\output\single_button(new \core\url($workshop->toolbox_url($tool)), $label, 'post');
+            $button->add_confirm_action($question);
+            $risk = $tool === 'clearassessments'
+                ? $this->output->pix_icon('i/risk_dataloss', get_string('riskdatalossshort', 'admin'))
+                : '';
+            $tools[] = $this->container($this->render($button) . $this->help_icon($tool, 'workshop') . $risk, 'toolboxaction');
+        }
+        return implode('', $tools);
     }
 
     /**

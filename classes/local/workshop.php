@@ -47,11 +47,14 @@ final class workshop {
     /** @var string The body class of the pages that lay the work beside its assessment. */
     public const DESK_CLASS = 'dimensions-workshop-desk';
 
-    /** @var string The body class of the activity's page where the theme draws it for a learner. */
-    public const LEARNER_CLASS = 'dimensions-workshop-learner';
+    /** @var string The body class of the pages the theme draws itself: the activity's own and the allocation. */
+    public const PAGE_CLASS = 'dimensions-workshop-page';
 
     /** @var array The page types with a work and its assessment form: a colleague's work, and an example. */
     private const DESK_PAGETYPES = ['mod-workshop-assessment', 'mod-workshop-exassessment'];
+
+    /** @var string The page type of the page that gives out the works. */
+    private const ALLOCATION_PAGETYPE = 'mod-workshop-allocation';
 
     /** @var string The page type of the activity's own page. */
     private const VIEW_PAGETYPE = 'mod-workshop-view';
@@ -95,8 +98,8 @@ final class workshop {
     /**
      * Whether the theme draws the activity's page as a learner's: what to do now, the works to assess, the result.
      *
-     * A learner sends a work or assesses one, and manages nothing. Everybody else keeps core's page, a visitor who may
-     * only look at the activity included.
+     * A learner sends a work or assesses one, and manages nothing. A teacher has a page of their own
+     * ({@see self::is_staff_page()}), and a visitor who may only look at the activity keeps core's.
      *
      * @param \moodle_page $page The page being rendered.
      * @return bool
@@ -107,6 +110,23 @@ final class workshop {
             && $page->context->contextlevel == CONTEXT_MODULE
             && has_any_capability(['mod/workshop:submit', 'mod/workshop:peerassess'], $page->context)
             && !has_any_capability(self::STAFF_CAPABILITIES, $page->context);
+    }
+
+    /**
+     * Whether the theme draws the activity's page as a teacher's: what needs them, who sent a work and who is behind.
+     *
+     * It takes one capability of a teacher, and each part of the page asks for its own. Who also sends a work keeps core's
+     * page, which has both parts; an administrator, who may do everything without a role for it, does not count as such.
+     *
+     * @param \moodle_page $page The page being rendered.
+     * @return bool
+     */
+    public static function is_staff_page(\moodle_page $page): bool {
+        return $page->pagetype === self::VIEW_PAGETYPE
+            && self::enabled()
+            && $page->context->contextlevel == CONTEXT_MODULE
+            && has_any_capability(self::STAFF_CAPABILITIES, $page->context)
+            && !has_capability('mod/workshop:submit', $page->context, null, false);
     }
 
     /**
@@ -122,7 +142,9 @@ final class workshop {
         return array_merge(
             [self::BODY_CLASS],
             self::is_desk($page) ? [self::DESK_CLASS] : [],
-            self::is_learner_page($page) ? [self::LEARNER_CLASS] : []
+            $page->pagetype === self::ALLOCATION_PAGETYPE || self::is_learner_page($page) || self::is_staff_page($page)
+                ? [self::PAGE_CLASS]
+                : []
         );
     }
 }

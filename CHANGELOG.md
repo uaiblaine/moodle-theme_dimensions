@@ -8,6 +8,21 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 - **The class report's filter bar ends inside the window** (2026100754; tier 2; no table change), from the family's kit
   2026100508. An open panel or menu is never taller than the room there is for it, and scrolls inside instead. A press
   outside gives the keyboard back to the button it came from, and `/` pressed in a dialogue opens no search behind it.
+- **Workshop activity: a page that tells the teacher what needs them** (2026100753; tier 3: reads grades and asks
+  capabilities; no table, service or permission change). With *Theme's layout for the Workshop activity* on, who manages any
+  part of the activity and sends no work sees a new page of it:
+  - The five phases in one line, and one card with what needs them now: the form or the examples still to prepare, the works
+    to allocate, the assessments that are late, the grades to calculate.
+  - Changing the phase opens a dialogue that says what is still missing. Any other phase is one menu away.
+  - Before the submissions open, a list of what is ready and what is not. An example without the teacher's own assessment is
+    marked, which Moodle does not do.
+  - Who sent a work and who did not, with filters and a search in larger classes; then who still has works to assess, and how
+    many assessments each work has.
+  - The numbers are of the group in view. Moodle's board counts the whole activity.
+  - While the grades are calculated, Moodle's form stands on the page, where Moodle prints it over the title. Its report of
+    grades and its tools are the same.
+  - *Manual allocation* has one row per person, with the assessors of their work as chips.
+  - Who has a teacher's right and also sends a work keeps Moodle's page.
 - **Audit round 17** (2026100752; tier 3: access and file serving; no table, service or permission change). The filter bar
   is the family's kit 2026100507.
   - **A selection that is suspended or cancelled lets nobody in by its guest link.** The link and its form now open the

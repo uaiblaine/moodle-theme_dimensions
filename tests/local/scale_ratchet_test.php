@@ -92,6 +92,7 @@ final class scale_ratchet_test extends \basic_testcase {
         'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss',
         'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss',
         'sheets.scss', 'tertiarynav.scss', 'workshop.scss', 'workshop_learner.scss', 'workshop_sheet.scss',
+        'workshop_staff.scss',
     ];
 
     /**

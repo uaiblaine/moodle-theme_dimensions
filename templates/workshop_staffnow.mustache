@@ -1,0 +1,122 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_staffnow
+
+    What needs a teacher in a Workshop activity, with the button that ends the phase and the dialogue it opens.
+
+    Without the script of the dialogue the button is a link to core's page of confirmation.
+
+    Context variables required for this template:
+    * label - string, the small line over the title; title, text - strings
+    * task - boolean, whether the activity waits for the teacher
+    * action - object or null: label, url, quiet (boolean, a secondary button) and, when the target asks for it, sesskey
+    * next - object or null: label, url, primary, question, info (HTML, core's text), checks (ok, text), haschecks, scope,
+      warned (boolean, whether something is missing), script, cmid, phase, sesskey
+    * others - object or null: links (label, url)
+
+    Example context (json):
+    {
+            "label": "What needs you",
+            "title": "Allocate 8 works before opening the assessment",
+            "text": "They have no assessor.",
+            "task": true,
+            "action": {"label": "Allocate the works", "url": "#"},
+            "next": {
+                "label": "Go to the assessment",
+                "url": "#",
+                "primary": false,
+                "question": "Go to the assessment?",
+                "info": "<p>Reviewers may assess the works they were given.</p>",
+                "haschecks": true,
+                "checks": [{"ok": false, "text": "8 works have no assessor."}],
+                "scope": "",
+                "warned": true,
+                "script": "#",
+                "cmid": 12,
+                "phase": 30,
+                "sesskey": "abc"
+            },
+            "others": {"links": [{"label": "Switch to the setup phase", "url": "#"}]}
+        }
+}}
+<section class="dim-workshop-now{{#task}} is-task{{/task}}" aria-labelledby="dim-workshop-now-title">
+    <div class="dim-workshop-now__body">
+        <p class="dim-workshop-eyebrow">{{label}}</p>
+        <h2 class="dim-workshop-now__title" id="dim-workshop-now-title">{{title}}</h2>
+        {{#text}}<p class="dim-workshop-now__text">{{text}}</p>{{/text}}
+    </div>
+    <div class="dim-workshop-now__action">
+        {{#action}}
+        {{#sesskey}}
+        <form method="post" action="{{url}}">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <button type="submit" class="btn btn-primary">{{label}}</button>
+        </form>
+        {{/sesskey}}
+        {{^sesskey}}
+        <a class="btn {{#quiet}}btn-outline-secondary{{/quiet}}{{^quiet}}btn-primary{{/quiet}}" href="{{url}}">{{label}}</a>
+        {{/sesskey}}
+        {{/action}}
+        {{#next}}
+        <a class="btn {{#primary}}btn-primary{{/primary}}{{^primary}}btn-outline-secondary{{/primary}}" href="{{url}}" data-bs-toggle="modal" data-bs-target="#dim-workshop-switch" aria-haspopup="dialog">{{label}}</a>
+        {{/next}}
+        {{#others}}
+        <div class="dropdown">
+            <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">{{#str}} workshopstaffotherphase, theme_dimensions {{/str}}</button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                {{#links}}<li><a class="dropdown-item" href="{{url}}">{{label}}</a></li>{{/links}}
+            </ul>
+        </div>
+        {{/others}}
+    </div>
+</section>
+{{#next}}
+<div class="modal fade" id="dim-workshop-switch" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dim-workshop-switch-title">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content dim-workshop-switch">
+            <div class="modal-header">
+                <h2 class="modal-title" id="dim-workshop-switch-title">{{question}}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{#str}} closebuttontitle, core {{/str}}"></button>
+            </div>
+            <div class="modal-body">
+                <div>{{{info}}}</div>
+                {{#haschecks}}
+                <ul class="dim-workshop-checks">
+                    {{#checks}}
+                    <li class="{{#ok}}is-ok{{/ok}}{{^ok}}is-missing{{/ok}}">
+                        <i class="fa {{#ok}}fa-check{{/ok}}{{^ok}}fa-triangle-exclamation{{/ok}}" aria-hidden="true"></i>
+                        <span>{{^ok}}<span class="visually-hidden">{{#str}} workshopstaffattention, theme_dimensions {{/str}} </span>{{/ok}}{{text}}</span>
+                    </li>
+                    {{/checks}}
+                </ul>
+                {{/haschecks}}
+                {{#scope}}<p>{{scope}}</p>{{/scope}}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn {{#warned}}btn-primary{{/warned}}{{^warned}}btn-outline-secondary{{/warned}}" data-bs-dismiss="modal">{{#str}} workshopstaffstay, theme_dimensions {{/str}}</button>
+                <form method="post" action="{{script}}">
+                    <input type="hidden" name="cmid" value="{{cmid}}">
+                    <input type="hidden" name="phase" value="{{phase}}">
+                    <input type="hidden" name="confirm" value="1">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <button type="submit" class="btn {{#warned}}btn-outline-secondary{{/warned}}{{^warned}}btn-primary{{/warned}}">{{#warned}}{{#str}} workshopstaffanyway, theme_dimensions {{/str}}{{/warned}}{{^warned}}{{label}}{{/warned}}</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{/next}}

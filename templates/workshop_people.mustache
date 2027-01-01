@@ -1,0 +1,83 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_people
+
+    A list of the people of a Workshop activity, with its filters, its search and its pages.
+
+    Context variables required for this template:
+    * title - string
+    * filters - array: label, count, url, current (boolean)
+    * searchable - boolean; search, show - strings, what is searched and which filter is in force
+    * cmid - int; script - string, the page the search goes to
+    * rows - array: name (string), picture (HTML), and what the list says of each person: work (title, url), meta, text with
+      ok or attention, or count with bar (a percentage)
+    * empty - string, said in place of the rows
+    * paging - HTML, may be empty
+
+    Example context (json):
+    {
+            "kind_people": true,
+            "title": "Submissions",
+            "filters": [{"label": "All", "count": 2, "url": "#", "current": true}],
+            "searchable": true,
+            "search": "",
+            "show": "all",
+            "cmid": 12,
+            "script": "#",
+            "rows": [
+                {"name": "Bruno Carvalho", "picture": "", "work": {"title": "Fractions in the kitchen", "url": "#"}, "meta": "No assessor", "text": "Sent", "ok": true, "attention": false},
+                {"name": "João Klein", "picture": "", "text": "Not sent", "attention": true}
+            ],
+            "empty": "",
+            "paging": ""
+        }
+}}
+<section class="dim-workshop-card">
+    <div class="dim-workshop-people__head">
+        <h3 class="dim-workshop-card__title">{{title}}</h3>
+        <nav class="dim-workshop-seg" aria-label="{{title}}">
+            {{#filters}}<a class="nav-link" href="{{url}}"{{#current}} aria-current="true"{{/current}}>{{label}} <small>{{count}}</small></a>{{/filters}}
+        </nav>
+        {{#searchable}}
+        <form method="get" action="{{script}}" role="search">
+            <input type="hidden" name="id" value="{{cmid}}">
+            <input type="hidden" name="wsshow" value="{{show}}">
+            <input type="search" class="form-control" name="wssearch" value="{{search}}" aria-label="{{#str}} workshopstaffsearch, theme_dimensions {{/str}}" placeholder="{{#str}} workshopstaffsearch, theme_dimensions {{/str}}">
+            <button type="submit" class="btn btn-outline-secondary">{{#str}} search, core {{/str}}</button>
+        </form>
+        {{/searchable}}
+    </div>
+    {{#empty}}<p class="dim-workshop-card__text">{{empty}}</p>{{/empty}}
+    <ul class="dim-workshop-works dim-workshop-people">
+        {{#rows}}
+        <li>
+            <span class="dim-workshop-works__picture" aria-hidden="true">{{{picture}}}</span>
+            <span class="dim-workshop-works__work">
+                <strong>{{name}}</strong>
+                {{#work}}<a href="{{url}}">{{title}}</a>{{/work}}
+            </span>
+            {{#meta}}<span class="dim-workshop-works__meta">{{meta}}</span>{{/meta}}
+            {{#text}}<span class="dim-workshop-status{{#ok}} is-done{{/ok}}{{#attention}} is-attention{{/attention}}">{{#ok}}<i class="fa fa-check" aria-hidden="true"></i>{{/ok}}{{text}}</span>{{/text}}
+            {{#count}}
+            <span class="dim-workshop-bar" aria-hidden="true"><i style="width: {{bar}}%"></i></span>
+            <span class="dim-workshop-people__count">{{count}}</span>
+            {{/count}}
+        </li>
+        {{/rows}}
+    </ul>
+    {{{paging}}}
+</section>

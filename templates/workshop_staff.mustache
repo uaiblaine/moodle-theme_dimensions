@@ -1,0 +1,124 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_staff
+
+    The Workshop activity's page for a teacher: the phases, what needs them, and the lists of the phase.
+
+    Context variables required for this template:
+    * trail - object, for theme_dimensions/workshop_trail
+    * groups - object or null: menu (HTML of core's group menu), text (string, may be empty)
+    * now - object, for theme_dimensions/workshop_staffnow
+    * main, aside - arrays, each for theme_dimensions/workshop_staffcard
+    * columns - boolean, whether both have cards; hascards - boolean, whether either has
+    * calculation - HTML of core's form that calculates the grades, may be empty
+    * report - object or null: content (HTML of core's report), open (boolean)
+    * toolbox - HTML of core's tools that clear grades, may be empty
+
+    Example context (json):
+    {
+        "trail": {
+            "phases": [{"number": 1, "name": "Submission", "detail": "until 28 December", "done": false, "current": true}],
+            "name": "Submission",
+            "detail": "until 28 December",
+            "position": "step 2 of 5"
+        },
+        "groups": {"menu": "<div>Group A</div>", "text": "The numbers of this page are of this group alone."},
+        "now": {
+            "label": "What needs you",
+            "title": "Allocate 8 works before opening the assessment",
+            "text": "They have no assessor.",
+            "task": true,
+            "action": {"label": "Allocate the works", "url": "#"},
+            "next": {
+                "label": "Go to the assessment",
+                "url": "#",
+                "primary": false,
+                "question": "Go to the assessment?",
+                "info": "<p>Reviewers may assess the works they were given.</p>",
+                "haschecks": true,
+                "checks": [{"ok": false, "text": "8 works have no assessor."}],
+                "scope": "",
+                "warned": true,
+                "script": "#",
+                "cmid": 12,
+                "phase": 30,
+                "sesskey": "abc"
+            },
+            "others": {"links": [{"label": "Switch to the setup phase", "url": "#"}]}
+        },
+        "main": [{
+            "kind_people": true,
+            "title": "Submissions",
+            "filters": [{"label": "All", "count": 2, "url": "#", "current": true}],
+            "searchable": true,
+            "search": "",
+            "show": "all",
+            "cmid": 12,
+            "script": "#",
+            "rows": [
+                {"name": "Bruno Carvalho", "picture": "", "work": {"title": "Fractions in the kitchen", "url": "#"}, "meta": "No assessor", "text": "Sent", "ok": true, "attention": false},
+                {"name": "João Klein", "picture": "", "text": "Not sent", "attention": true}
+            ],
+            "empty": "",
+            "paging": ""
+        }],
+        "aside": [],
+        "columns": false,
+        "hascards": true,
+        "calculation": "",
+        "report": {"content": "<table><tbody><tr><td>Bruno Carvalho</td></tr></tbody></table>", "open": false},
+        "toolbox": ""
+    }
+}}
+<div class="dim-workshop">
+    {{#trail}}{{> theme_dimensions/workshop_trail }}{{/trail}}
+    {{#groups}}
+    <div class="dim-workshop-groups">
+        {{{menu}}}
+        {{#text}}<p>{{text}}</p>{{/text}}
+    </div>
+    {{/groups}}
+    {{#now}}{{> theme_dimensions/workshop_staffnow }}{{/now}}
+    {{#hascards}}
+    <div class="dim-workshop-columns{{^columns}} is-single{{/columns}}">
+        <div class="dim-workshop-columns__main">
+            {{#main}}{{> theme_dimensions/workshop_staffcard }}{{/main}}
+        </div>
+        <div class="dim-workshop-columns__aside">
+            {{#aside}}{{> theme_dimensions/workshop_staffcard }}{{/aside}}
+        </div>
+    </div>
+    {{/hascards}}
+    {{#calculation}}
+    <section class="dim-workshop-card" id="dim-workshop-calculation">
+        <h3 class="dim-workshop-card__title">{{#str}} workshopstaffcalculation, theme_dimensions {{/str}}</h3>
+        <div class="dim-workshop-core">{{{calculation}}}</div>
+    </section>
+    {{/calculation}}
+    {{#report}}
+    <details class="dim-workshop-card dim-workshop-fold"{{#open}} open{{/open}}>
+        <summary>{{#str}} gradesreport, workshop {{/str}}</summary>
+        <div class="dim-workshop-core">{{{content}}}</div>
+    </details>
+    {{/report}}
+    {{#toolbox}}
+    <details class="dim-workshop-card dim-workshop-fold">
+        <summary>{{#str}} toolbox, workshop {{/str}}</summary>
+        <div class="dim-workshop-core">{{{toolbox}}}</div>
+    </details>
+    {{/toolbox}}
+</div>

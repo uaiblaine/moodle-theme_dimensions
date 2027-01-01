@@ -1,0 +1,33 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_pair
+
+    A person's name with the button that removes the allocation it stands for, through core's script.
+
+    Context variables required for this template:
+    * name (string), assessmentid (integer), url (string), sesskey (string), highlighted (boolean, the pair just made)
+
+    Example context (json):
+    {"name": "Camila Duarte", "assessmentid": 7, "url": "#", "sesskey": "abc", "highlighted": false}
+}}
+<form method="post" action="{{url}}" class="dim-workshop-chip{{#highlighted}} is-new{{/highlighted}}">
+    <input type="hidden" name="mode" value="del">
+    <input type="hidden" name="what" value="{{assessmentid}}">
+    <input type="hidden" name="sesskey" value="{{sesskey}}">
+    <span>{{name}}</span>
+    <button type="submit" aria-label="{{#str}} remove, core {{/str}}: {{name}}"><i class="fa fa-xmark" aria-hidden="true"></i></button>
+</form>

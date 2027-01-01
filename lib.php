@@ -79,6 +79,7 @@ function theme_dimensions_get_main_scss_content($theme) {
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop.scss');
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_sheet.scss');
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_learner.scss');
+        $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_staff.scss');
     }
 
     // Then the category showcase, scoped under the body class its renderer adds.

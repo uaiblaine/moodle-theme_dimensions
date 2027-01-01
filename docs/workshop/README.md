@@ -51,7 +51,7 @@ grades, the conclusion and what the assessments marked in each criterion take th
 
 | Decision | Reason |
 |---|---|
-| Who may do anything a teacher does keeps core's page | Core's page prints a report, examples to manage and the switch of phase for eight capabilities (`workshop::STAFF_CAPABILITIES`); the teacher's page is stage 3. |
+| Who may do anything a teacher does keeps core's page | Core's page prints a report, examples to manage and the switch of phase for eight capabilities (`workshop::STAFF_CAPABILITIES`); the teacher's page answers them (stage 3). |
 | Every right and deadline is asked of core's `\workshop` | The page offers nothing the page behind the button refuses. Core's own page offers a submission after its deadline and refuses it after the press. |
 | The works stay hidden until the examples, or the learner's own work, are done | Core hides them for the same time. One case differs: core's page never shows them to who assesses without sending, when examples come first, though the page that assesses opens; here they are listed. |
 | The criteria are not shown before a work is sent | Core does not show them; whether to is the teacher's choice, not the theme's. |
@@ -89,15 +89,40 @@ neither, some text. Comments beside a grade are not counted, since core does not
 A refused grid rubric says nothing in core: the message is printed only under an option that is chosen, and the row was
 refused for having none. The module writes core's own message in the sheet; on a wide screen the page is still core's.
 
+## Stage 3: the teacher's page
+
+`view.php` for who manages any part of the activity: the phases in a line, one card with what needs them, and the lists of
+the phase. The manual allocation is drawn as one row per person.
+
+| Decision | Reason |
+|---|---|
+| The page waits while works may still come, and asks for the allocation once they may not | The drawing asked for it at once, but works sent afterwards would be left without an assessor. With everybody's work in, it asks at once. |
+| The change of phase is a dialogue on the page that posts to core's script | It says what is missing where the decision is made. Core's page of confirmation stays behind the button for who has no script, and behind the menu of the other phases. |
+| The safe button is the main one while something is missing | Changing the phase cuts people off from what they were doing. |
+| The numbers are of the group in view | Core's board counts the whole activity whatever the group, and a tutor of one group reads the wrong total. |
+| A tutor in no group of separate ones sees nobody | Core says so in the submission phase alone. |
+| An example without the teacher's own assessment is marked | Core counts it as ready, and the learner has nothing to compare with. |
+| Who has a teacher's right and also sends a work keeps core's page | It has both parts. An administrator, who may do everything without a role for it, gets the teacher's. |
+| Core's report stays, folded while the works are assessed | It is the only place with each assessment; its redesign is stage 4. |
+| What is missing is said to everybody and asked only of who may do it | A tutor who may not edit the form was told that all was ready. |
+| Who sent a work is told to who holds both "view all" capabilities | Core opens its list with one and fills it only with the other. |
+| Works without an assessor are never called ready, the scheduled allocation included | It runs only in the submission phase, so ending the phase first means that it never runs. |
+| The calculation is offered to a tutor in no group | It is of the whole activity and names nobody; core offers it too. |
+| A role with `allocate` alone gets no button on the card | The tab *Submissions allocation* is on the same page. |
+| A pair whose author has no row stands in the assessor's row | An author who left the course is in no list, and the pair could not be undone. |
+| A pair of the manual allocation is made from the work alone | Core offers it from both sides, and the same menu twice in a row of 40 names is what makes the page heavy. |
+
+Left out of the drawing: writing to the people who are behind, and choosing the works to publish from this page. Both need a
+script of their own and are stage 5.
+
 ## Known and left alone
 
-- The phase board, which a teacher still sees, keeps core's fixed light colours in dark mode. Its texts can be read there:
-  the links that switch the phase take the ink of their cell (`scss/darkrepairs.scss`). Its replacement is stage 3.
+- Core's phase board is left for who only looks at the activity and for who both teaches and sends a work. It keeps core's
+  fixed light colours in dark mode, and its links take the ink of their cell (`scss/darkrepairs.scss`).
 - While a teacher writes at the very end of the page, the work's column is pushed up and its title slides under the
   navbar. A shorter column would prevent it at the cost of 40 pixels of reading everywhere.
 - On a wide screen a refused grid rubric shows no message, as in core (stage 2, above).
 
 ## Next stages
 
-3, the teacher's page: preparation, submissions, progress and allocation. 4, the grading phase with signs of disagreement.
-5, sending, assessing the next colleague and switching phase without a reload. Each one waits for the owner's decision.
+4, the grading phase with signs of disagreement. 5, writing to who is behind, sending, assessing the next colleague and switching phase without a reload. Each one waits for the owner's decision.
