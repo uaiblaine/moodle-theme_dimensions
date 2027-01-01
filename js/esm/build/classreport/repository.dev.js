@@ -11,8 +11,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
  * request is in flight; the view holds it across the render that follows (datareport/pending.ts). Copied from
  * local_evidencehub's hub/repository.ts.
  *
- * The report is named by its course, its activity and the page's group: the group is always the one the page
- * resolved, never -1, so the session's choice is never read on another request than the page's. Core's filter
+ * The report is named by its course, its activity and its group: the group is always the one the page resolved or the
+ * reader chose since, never -1, so the session's choice is never read on another request than the page's. Core's filter
  * services rebuild the report from its persistent with the same activity and group as its parameters, so the
  * filters they read are the ones the rows show.
  *
@@ -34,6 +34,18 @@ const getRows = /* @__PURE__ */ __name((target, query, countfacets) => fetchOne(
   }
 }), "getRows");
 const getSummary = /* @__PURE__ */ __name((target, search) => fetchOne({ methodname: "theme_dimensions_class_report_summary", args: { ...target, search } }), "getSummary");
+const getLearners = /* @__PURE__ */ __name((target, search) => fetchOne({ methodname: "theme_dimensions_class_report_learners", args: { ...target, search } }), "getLearners");
+const aimedUrl = /* @__PURE__ */ __name((url, aim, grouped) => {
+  const address = new URL(url, window.location.href);
+  address.searchParams.delete("mod");
+  if (aim.moduleid > 0) {
+    address.searchParams.set("mod", String(aim.moduleid));
+  }
+  if (grouped) {
+    address.searchParams.set("group", String(aim.groupid));
+  }
+  return address.toString();
+}, "aimedUrl");
 const setPreference = /* @__PURE__ */ __name((courseid, preference) => fetchOne({
   methodname: "theme_dimensions_set_class_report_preference",
   args: {
@@ -53,6 +65,8 @@ const resetFilters = /* @__PURE__ */ __name((reportid, target) => fetchOne({
   args: { reportid, parameters: reportParameters(target) }
 }), "resetFilters");
 export {
+  aimedUrl,
+  getLearners,
   getRows,
   getSummary,
   reportParameters,

@@ -32,6 +32,8 @@
     * nocompetencynotice - What to say then, plain.
     * capped - Whether the course has more competencies than columns.
     * capnotice - What to say then, plain.
+    * backurl - The class report's own address, the activity kept.
+    * activitynotice - What to say of the activity whose competencies are the columns, plain; empty for none.
     * report - The report, Report Builder's own markup.
 
     Example context (json):
@@ -42,6 +44,8 @@
         "nocompetencynotice": "No competency is linked to this course yet.",
         "capped": true,
         "capnotice": "The report shows the first 30 of the course's 32 competencies.",
+        "backurl": "https://example.com/report/competency/index.php?id=2",
+        "activitynotice": "Only the competencies of the activity \"Case study\" are shown.",
         "report": "<div class=\"reportbuilder-report\"></div>"
     }
 }}
@@ -49,13 +53,19 @@
     {{#nogroup}}
     <div class="alert alert-info" role="status">{{#str}}competency_classreport_nogroup, theme_dimensions{{/str}}</div>
     {{/nogroup}}
+    {{#activitynotice}}
+    <p class="dim-comp-classreport__cap">{{activitynotice}}</p>
+    {{/activitynotice}}
     {{#nocompetency}}
     <div class="alert alert-info" role="status">{{nocompetencynotice}}</div>
     {{/nocompetency}}
     {{#capped}}
     <p class="dim-comp-classreport__cap">{{capnotice}}</p>
     {{/capped}}
-    {{{report}}}
+    <div class="dim-comp-classreport__table">
+        <a class="btn btn-outline-secondary dim-comp-classreport__back" href="{{backurl}}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> {{#str}}competency_classreport_back, theme_dimensions{{/str}}</a>
+        {{{report}}}
+    </div>
 </div>
 {{#js}}
 require(['theme_dimensions/classratings'], function(Classratings) {

@@ -159,13 +159,13 @@ final class press_source_test extends \basic_testcase {
         $report = $this->source('js/esm/src/classreport/ClassReportView.tsx');
         $through = 'async\([a-z]*\) => \{\s*(?://[^\n]*\s*)*await pressThrough\(\);\s*';
         $this->assertMatchesRegularExpression(
-            '~getRows\(target, asked, countsowed\.current\)\.then\(' . $through . 'if \(seq !== rowsseq\.current\)~',
+            '~getRows\(target\.current, asked, countsowed\.current\)\.then\(' . $through . 'if \(seq !== rowsseq\.current\)~',
             $report
         );
         $this->assertMatchesRegularExpression('~useEffect\(\(\) => \{\s*pagePress\(\);\s*\}, \[\]\);~', $report);
         // The band stands over the rows, and a line that says something failed goes in over them.
         $this->assertMatchesRegularExpression(
-            '~getSummary\(target, asked\.search\)\.then\(' . $through . 'if \(seq === bandseq\.current\)~',
+            '~getSummary\(target\.current, asked\.search\)\.then\(' . $through . 'if \(seq === bandseq\.current\)~',
             $report
         );
         foreach (['rows', 'band'] as $region) {

@@ -36,9 +36,9 @@ export type Format = {value: string, label: string};
 /** The props class_report_view::props() writes into the page: configuration and strings, never a record. */
 export type ViewProps = {
     courseid: number,
-    /** The activity whose competencies are the columns, 0 for none. */
+    /** The activity the page was opened on, 0 for none: the reader changes it in the panel. */
     moduleid: number,
-    /** The group the page resolved (0 for all participants): posted on every read, never -1. */
+    /** The group the page resolved (0 for all participants), which the reader changes in the panel: never -1. */
     groupid: number,
     /** The report persistent: core's filter services and core's download name it. */
     reportid: number,
@@ -47,7 +47,7 @@ export type ViewProps = {
     searchmin: number,
     /** The most competency columns shown at once (classreport::MAX_COLUMNS). */
     maxcolumns: number,
-    /** Index.php with view=table: core's table of the report. */
+    /** Index.php with view=table: core's table of the report; the view adds the activity and the group in force. */
     tableurl: string,
     /** Core's reportbuilder/download.php with the report's id; the bar adds the format and the parameters. */
     downloadurl: string,
@@ -96,6 +96,12 @@ export type Preference = {
     widths: {key: string, width: number}[],
 };
 
+/** An activity or a group the report can be narrowed to. */
+export type Choice = {id: number, name: string};
+
+/** What the reader narrows the report to: an activity (its competencies are the columns) and a group, 0 for none. */
+export type Aim = {moduleid: number, groupid: number};
+
 /** What both answers echo of the request, as the report applied it. */
 export type Applied = {
     courseid: number,
@@ -114,6 +120,10 @@ export type RowsAnswer = Applied & {
     total: number,
     competencies: number,
     columns: Column[],
+    /** The competency columns chosen for the whole course, those outside the activity in force included. */
+    chosen: string[],
+    modules: Choice[],
+    groups: Choice[],
     rows: Row[],
     counted: boolean,
     filters: Filter[],
@@ -125,6 +135,9 @@ export type CompetencyFigures = {
     key: string,
     competencyid: number,
     title: string,
+    /** The area it belongs to: its parent competency, or its framework. */
+    areakey: string,
+    area: string,
     proficient: number,
     notproficient: number,
     notrated: number,
@@ -139,6 +152,12 @@ export type SummaryAnswer = Applied & {
     unrated: number,
     competencies: CompetencyFigures[],
 };
+
+/** One learner of the picker. */
+export type PickerLearner = {id: number, name: string, identity: string, url: string};
+
+/** The theme_dimensions_class_report_learners answer: how many match, and the first of them. */
+export type LearnersAnswer = {total: number, learners: PickerLearner[]};
 
 /** What a rows request asks for. */
 export type RowsQuery = {

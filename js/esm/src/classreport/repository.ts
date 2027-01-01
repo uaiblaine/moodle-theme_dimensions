@@ -24,8 +24,8 @@
  * request is in flight; the view holds it across the render that follows (datareport/pending.ts). Copied from
  * local_evidencehub's hub/repository.ts.
  *
- * The report is named by its course, its activity and the page's group: the group is always the one the page
- * resolved, never -1, so the session's choice is never read on another request than the page's. Core's filter
+ * The report is named by its course, its activity and its group: the group is always the one the page resolved or the
+ * reader chose since, never -1, so the session's choice is never read on another request than the page's. Core's filter
  * services rebuild the report from its persistent with the same activity and group as its parameters, so the
  * filters they read are the ones the rows show.
  *
@@ -35,10 +35,10 @@
  */
 
 import {fetchOne} from '@moodle/lms/core/ajax';
-import type {Preference, RowsAnswer, RowsQuery, SummaryAnswer} from './types';
+import type {Aim, LearnersAnswer, Preference, RowsAnswer, RowsQuery, SummaryAnswer} from './types';
 
-/** The report's object: the course, the activity and the page's group. */
-export type Target = {courseid: number, moduleid: number, groupid: number};
+/** The report's object: the course, the activity and the group. */
+export type Target = Aim & {courseid: number};
 
 /**
  * A page of the learners.
@@ -71,6 +71,40 @@ export const getRows = (target: Target, query: RowsQuery, countfacets: boolean):
  */
 export const getSummary = (target: Target, search: string): Promise<SummaryAnswer> =>
     fetchOne<SummaryAnswer>({methodname: 'theme_dimensions_class_report_summary', args: {...target, search}});
+
+/**
+ * The learners by name, for the picker.
+ *
+ * @param {object} target The course, the activity and the group.
+ * @param {string} search Part of the learner's name, or ''.
+ * @returns {Promise} The answer.
+ */
+export const getLearners = (target: Target, search: string): Promise<LearnersAnswer> =>
+    fetchOne<LearnersAnswer>({methodname: 'theme_dimensions_class_report_learners', args: {...target, search}});
+
+/**
+ * An address of report/competency/index.php with what the report is narrowed to now.
+ *
+ * Core's page reads the group from the address into the session, 0 being all participants, so an address without one
+ * would bring the group chosen before.
+ *
+ * @param {string} url The address.
+ * @param {object} aim The activity and the group in force.
+ * @param {boolean} grouped Whether the course has groups to say.
+ * @returns {string} The address.
+ */
+export const aimedUrl = (url: string, aim: Aim, grouped: boolean): string => {
+    const address = new URL(url, window.location.href);
+    address.searchParams.delete('mod');
+    if (aim.moduleid > 0) {
+        address.searchParams.set('mod', String(aim.moduleid));
+    }
+    if (grouped) {
+        address.searchParams.set('group', String(aim.groupid));
+    }
+
+    return address.toString();
+};
 
 /**
  * Store the reader's columns and widths on the course's class report: the preference's one writer.

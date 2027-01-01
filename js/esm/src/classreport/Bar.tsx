@@ -16,18 +16,18 @@
 /**
  * The class report's filter bar: the family kit's bar with the report's facts and nouns.
  *
- * Filters draws one facet per shown competency, its rating: the scale's values and "Not rated", each option
- * with the learners it would list under every other criterion in force; they live in core's store
- * (core_reportbuilder_set_filters, filters.ts). The report's other filters (the learner's name, the identity
- * fields) are set in core's table view, which a note under the facets leads to, and appear here as chips that
- * remove them, as does a rating the panel does not offer. Columns lists the learner, always shown, then every
- * competency of the course (or the activity), at least one and at most the props' maxcolumns of them shown at
- * once. View is Automatic, Table or Cards, then core's table
- * view. Download is a menu of the site's enabled formats, each a link to core's reportbuilder/download.php with
- * the report's own parameters (the activity, the page's group and the search in force), so the file holds what
- * the list shows; the report applies the stored filters and the columns itself. It is offered once rows have
- * arrived and while there are any, and held while the filters or the columns on show are not the stored ones. Shaped after
- * local_evidencehub's hub/Bar.tsx.
+ * Filters draws the activity and the group first, what core's page offers in selects of its own: each is a parameter of
+ * the report and no stored filter, so it goes back to the view apart. Then one facet per shown competency, its rating:
+ * the scale's values and "Not rated", each option with the learners it would list under every other criterion in force;
+ * they live in core's store (core_reportbuilder_set_filters, filters.ts). The report's other filters (the learner's
+ * name, the identity fields) are set in core's table view, which a note under the facets leads to, and appear here as
+ * chips that remove them, as does a rating the panel does not offer. Columns lists the learner, always shown, then every
+ * competency of the course (or the activity), at least one and at most the props' maxcolumns of them shown at once. View
+ * is Automatic, Table or Cards, then core's table view. Download is a menu of the site's enabled formats, each a link to
+ * core's reportbuilder/download.php with the report's own parameters (the activity, the group and the search in force),
+ * so the file holds what the list shows; the report applies the stored filters and the columns itself. It is offered
+ * once rows have arrived and while there are any, and held while the filters or the columns on show are not the stored
+ * ones. Shaped after local_evidencehub's hub/Bar.tsx.
  *
  * @module     theme_dimensions/classreport/Bar
  * @copyright  2026 Anderson Blaine
@@ -39,7 +39,10 @@ import {barColumns, barView, facetChanges, singleValues} from '../datareport/bar
 import {FilterBar, fill} from '../kit';
 import type {BarAssets, Chip, Facet, Link} from '../kit';
 import {choosable, chosen, chosenLabel} from './filters';
-import type {Column, Filter, Format, ViewMode} from './types';
+import type {Aim, Choice, Column, Filter, Format, ViewMode} from './types';
+
+/** The facets that are parameters of the report; no filter of it is named without a colon. */
+const AIMS: {key: string, name: keyof Aim}[] = [{key: 'activity', name: 'moduleid'}, {key: 'group', name: 'groupid'}];
 
 type BarProps = {
     labels: Record<string, string>,
@@ -49,6 +52,8 @@ type BarProps = {
     filters: Filter[],
     columns: Column[],
     maxcolumns: number,
+    /** How many of the reader's columns the activity in force leaves out: they count for the limit. */
+    elsewhere: number,
     usedefault: boolean,
     haswidths: boolean,
     view: ViewMode,
@@ -59,9 +64,10 @@ type BarProps = {
     /** Core's download.php with the report's id; '' offers no download. */
     downloadurl: string,
     formats: Format[],
-    /** The report's parameters the download is built with: the activity, the page's group, the search in force. */
-    moduleid: number,
-    groupid: number,
+    /** What the report is narrowed to; the download is built with it and with the search in force. */
+    aim: Aim,
+    /** What it can be narrowed to; null before the first answer. */
+    choices: Record<keyof Aim, Choice[]> | null,
     appliedsearch: string,
     /** Whether there are rows to download: they have arrived and there are some. */
     downloadable: boolean,
@@ -70,6 +76,7 @@ type BarProps = {
     onSearch: (text: string) => void,
     onFilter: (filter: Filter, value: string) => void,
     onRemoveFilter: (filter: Filter) => void,
+    onAim: (change: Partial<Aim>) => void,
     onClearFilters: () => void,
     onClearAll: () => void,
     onColumn: (key: string, on: boolean) => void,
@@ -101,7 +108,7 @@ const facet = (labels: Record<string, string>, filter: Filter): Facet => ({
  * @param {string} url Core's download.php with the report's id.
  * @param {string} format The dataformat's name.
  * @param {number} moduleid The activity, or 0.
- * @param {number} groupid The page's group.
+ * @param {number} groupid The group, or 0.
  * @param {string} search The search in force, or ''.
  * @returns {string} The address.
  */
@@ -124,7 +131,27 @@ export const downloadHref = (url: string, format: string, moduleid: number, grou
 export const Bar = (props: BarProps): ReactElement => {
     const {labels, assets, filters} = props;
     const panelfilters = filters.filter(choosable);
-    const values = singleValues(panelfilters.map((filter) => [filter.name, chosenLabel(filter) === '' ? '' : chosen(filter)]));
+    /**
+     * What the report can be narrowed to.
+     *
+     * @param {string} name The parameter.
+     * @returns {Array} The activities or the groups.
+     */
+    const offered = (name: keyof Aim): Choice[] => props.choices?.[name] ?? [];
+    /**
+     * Whether what is in force is one of those offered.
+     *
+     * @param {string} name The parameter.
+     * @returns {boolean} True when it has a name to say.
+     */
+    const named = (name: keyof Aim): boolean => offered(name).some((choice) => choice.id === props.aim[name]);
+    const values = singleValues([
+        ...AIMS.map(({key, name}): [string, string] => [key, named(name) ? String(props.aim[name]) : '']),
+        ...panelfilters.map((filter): [string, string] => [
+            filter.name,
+            chosenLabel(filter) === '' ? '' : chosen(filter),
+        ]),
+    ]);
     // What the panel cannot say: a filter set in the table view, or a value the panel does not offer.
     const chips: Chip[] = filters.filter((filter) => filter.applied && !values[filter.name]).map((filter) => ({
         key: filter.name,
@@ -136,11 +163,22 @@ export const Bar = (props: BarProps): ReactElement => {
          */
         onRemove: () => props.onRemoveFilter(filter),
     }));
+    // An activity or a group in force that the reader is offered no name for can still be released.
+    AIMS.filter(({name}) => props.choices !== null && props.aim[name] > 0 && !named(name)).forEach(({key, name}) => chips.push({
+        key,
+        text: labels[key],
+        /**
+         * Release it.
+         *
+         * @returns {void}
+         */
+        onRemove: () => props.onAim({[name]: 0}),
+    }));
     const downloads: Link[] = props.downloadable && props.downloadurl !== '' ? props.formats.map((format) => ({
         label: format.label,
-        href: downloadHref(props.downloadurl, format.value, props.moduleid, props.groupid, props.appliedsearch),
+        href: downloadHref(props.downloadurl, format.value, props.aim.moduleid, props.aim.groupid, props.appliedsearch),
     })) : [];
-    const limit = {least: 1, most: props.maxcolumns, note: fill(labels.columnlimit, String(props.maxcolumns))};
+    const limit = {least: 1, most: props.maxcolumns - props.elsewhere, note: fill(labels.columnlimit, String(props.maxcolumns))};
 
     return (
         <FilterBar
@@ -150,9 +188,22 @@ export const Bar = (props: BarProps): ReactElement => {
             words={{things: labels.things, thingsOne: labels.thing}}
             narrow={props.narrow}
             count={{total: props.total}}
-            facets={panelfilters.map((filter) => facet(labels, filter))}
+            facets={[
+                ...AIMS.filter(({name}) => offered(name).length > 0).map(({key, name}): Facet => ({
+                    key,
+                    label: labels[key],
+                    kind: 'single',
+                    options: offered(name).map((choice) => ({value: String(choice.id), label: choice.name})),
+                })),
+                ...panelfilters.map((filter) => facet(labels, filter)),
+            ]}
             values={values}
             onFacets={(next) => facetChanges(values, next).forEach(([name, value]) => {
+                const aim = AIMS.find((entry) => entry.key === name);
+                if (aim) {
+                    props.onAim({[aim.name]: Number(value)});
+                    return;
+                }
                 const filter = filters.find((entry) => entry.name === name);
                 if (filter && value === '') {
                     props.onRemoveFilter(filter);

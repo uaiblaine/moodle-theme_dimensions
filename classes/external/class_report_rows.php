@@ -167,6 +167,18 @@ final class class_report_rows extends external_api {
                 'active' => new external_value(PARAM_BOOL, 'Whether the report shows it'),
                 'fixed' => new external_value(PARAM_BOOL, 'Whether it is always shown'),
             ])),
+            'chosen' => new external_multiple_structure(
+                new external_value(PARAM_RAW, 'Column key, comp:<competency id>'),
+                'The competency columns chosen for the whole course, whatever the activity'
+            ),
+            'modules' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'Course module id'),
+                'name' => new external_value(PARAM_RAW, 'Its name, plain'),
+            ]), 'The activities the report can be narrowed to, as the reader sees them'),
+            'groups' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'Group id'),
+                'name' => new external_value(PARAM_RAW, 'Its name, plain'),
+            ]), 'The groups the report can be narrowed to, as core offers them to the reader'),
             'rows' => new external_multiple_structure(new external_single_structure([
                 'userid' => new external_value(PARAM_INT, 'The learner'),
                 'url' => new external_value(PARAM_URL, 'The learner\'s breakdown'),

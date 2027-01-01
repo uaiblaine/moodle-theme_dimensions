@@ -2404,6 +2404,18 @@ body.path-admin-tool-lp table.managecompetencies {
    the status label of its proficiency (the pills above), kept on one line so a column's width is its widest
    rating; the link around it carries the grading dialogue's hooks and is no underlined text. */
 .dim-comp-classreport {
+    /* On the line of Report Builder's own buttons, which hold its end: no float, or the whole report would go beside it. */
+    .dim-comp-classreport__table {
+        position: relative;
+    }
+
+    .dim-comp-classreport__back {
+        left: 0;
+        position: absolute;
+        top: 0;
+        z-index: 1;
+    }
+
     .dim-comp-classreport__cap {
         margin-bottom: var(--dim-ds-space-sm);
         color: var(--dimensions-ink-muted);

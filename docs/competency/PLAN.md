@@ -288,6 +288,10 @@ columns are. Phase 6 is split in two pull requests:
   close dispatches `theme_dimensions/classratings:rated` on the shell's root; the view reads its rows and band again.
   Behat: the class report scenario of `theme_dimensions_competency.feature` drives the view, a column hidden, a rating
   from a cell, and "Table view".
+- **One screen (2026100756)**, from the study of the competency pages of 2027-01-01: the activity and the group as facets of
+  the bar, the learner picker and its service (`class_report_learners`), three tiles in one line, "By competency" with the
+  three lowest and the rest by area, core's table as "Moodle table" with a way back. The first learner went from 1263 px to
+  about 610 px down a 1440 px page.
 
 ## Phases
 

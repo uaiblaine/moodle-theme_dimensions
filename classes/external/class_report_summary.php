@@ -120,6 +120,8 @@ final class class_report_summary extends external_api {
                 'key' => new external_value(PARAM_RAW, 'Column key, comp:<competency id>'),
                 'competencyid' => new external_value(PARAM_INT, 'The competency'),
                 'title' => new external_value(PARAM_RAW, 'Its name, plain'),
+                'areakey' => new external_value(PARAM_ALPHANUM, 'Its area: c<parent competency id> or f<framework id>'),
+                'area' => new external_value(PARAM_RAW, 'The area\'s name, plain'),
                 'proficient' => new external_value(PARAM_INT, 'Learners rated proficient'),
                 'notproficient' => new external_value(PARAM_INT, 'Learners rated, not proficient'),
                 'notrated' => new external_value(PARAM_INT, 'Learners not rated'),

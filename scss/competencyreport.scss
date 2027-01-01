@@ -17,9 +17,9 @@
 //
 // The React view of report/competency/index.php without a learner (js/esm/src/classreport, over the shared parts in
 // js/esm/src/datareport), as the Design System's data-report.md draws it: the band, the bounded grid, the cards, the
-// pager and the states. The filter bar over them is the family's kit (scss/dimensionskit.scss). Ported from
-// local_evidencehub's data-report rules in its styles.css, which copied enrol_apply's, without what this report lacks
-// (the selection and the dock, the status label).
+// pager and the states, and the learner picker beside the bar. The filter bar over them is the family's kit
+// (scss/dimensionskit.scss). Ported from local_evidencehub's data-report rules in its styles.css, which copied
+// enrol_apply's, without what this report lacks (the selection and the dock, the status label).
 //
 // Every rule is nested under .dim-comp-rview, the shell's root (templates/competency_classreport_view.mustache): this
 // file is concatenated into the theme's main SCSS and reaches every page, and the root's class is a prefix only that
@@ -31,11 +31,6 @@
 
 .dim-comp-rview {
     color: var(--dimensions-ink);
-
-    .dim-comp-rview-tablelink {
-        font-size: 0.875rem;
-        margin: 0 0 0.75rem;
-    }
 
     // The shell's first paint: a skeleton until React commits, and after about 10 s the one sentence that says the
     // view did not load. Without JavaScript neither shows: the noscript beside them carries core's report.
@@ -80,7 +75,7 @@
     }
 
     .dim-comp-rview-linkbtn {
-        padding: 0;
+        padding: 0 0.125rem;
     }
 
     // Skeleton (skeleton.md): blocks in the shape of what they stand for, one 1.3 s pulse.
@@ -95,6 +90,11 @@
     .dim-comp-rview-skb--big {
         height: 1.5rem;
         width: 60%;
+    }
+
+    .dim-comp-rview-skb--head {
+        height: 2.5rem;
+        width: 9rem;
     }
 
     .dim-comp-rview-skb--w40 {
@@ -159,27 +159,192 @@
         }
     }
 
+    // The head: whose ratings these are, then the filter bar, in one line; on a narrow container one over the other.
+    // The bar has the whole width, so its chips start where the page does; its spacer keeps the picker's place.
+    .dim-comp-rview-head {
+        margin-bottom: 0.75rem;
+        position: relative;
+    }
+
+    // Where the controls do not fit beside the picker they wrap, and the spacer's height is the picker's line.
+    .dim-comp-rview-head .theme-dimensions-kit-bar-spacer {
+        min-height: 2.5rem;
+        min-width: 13rem;
+    }
+
+    .dim-comp-rview-root--narrow .dim-comp-rview-head {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .dim-comp-rview-root--narrow .dim-comp-rview-head .theme-dimensions-kit-bar-spacer {
+        min-height: 0;
+        min-width: 0;
+    }
+
+    // The picker: a control that names the page's subject (container-picker.md's button), its list a popover under it.
+    .dim-comp-rview-picker {
+        left: 0;
+        position: absolute;
+        top: 0;
+        z-index: 1;
+    }
+
+    .dim-comp-rview-root--narrow .dim-comp-rview-picker {
+        position: relative;
+    }
+
+    // Over the bar's empty line while closed; over the grid's sticky cells as well while its list is open.
+    .dim-comp-rview-picker--open {
+        z-index: 21;
+    }
+
+    .dim-comp-rview-picker-btn {
+        align-items: center;
+        background: var(--dimensions-surface);
+        border: 1px solid var(--dimensions-control-line);
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink);
+        display: flex;
+        font-weight: 600;
+        gap: 0.5rem;
+        justify-content: space-between;
+        max-width: 13rem;
+        min-height: 2.5rem;
+        padding: 0 0.75rem;
+        width: 100%;
+    }
+
+    .dim-comp-rview-root--narrow .dim-comp-rview-picker-btn {
+        max-width: none;
+    }
+
+    .dim-comp-rview-picker-btn:hover,
+    .dim-comp-rview-picker-btn[aria-expanded="true"] {
+        background: var(--dimensions-hover);
+        color: var(--dimensions-brand-ink);
+    }
+
+    // A chevron of two borders, so the client writes no icon of its own; it points down where its control is open.
+    .dim-comp-rview-chevron {
+        border: solid currentcolor;
+        border-width: 0 2px 2px 0;
+        flex: none;
+        height: 0.5rem;
+        margin: 0 0.125rem 0.1875rem;
+        transform: rotate(45deg);
+        width: 0.5rem;
+    }
+
+    .dim-comp-rview-picker-pop {
+        background: var(--dimensions-surface);
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        box-shadow: var(--dimensions-elevation-md);
+        color: var(--dimensions-ink);
+        left: 0;
+        margin-top: 0.375rem;
+        padding: 0.75rem;
+        position: absolute;
+        top: 100%;
+        width: 22.5rem;
+    }
+
+    .dim-comp-rview-root--narrow .dim-comp-rview-picker-pop {
+        width: 100%;
+    }
+
+    .dim-comp-rview-picker-list {
+        list-style: none;
+        margin: 0.5rem 0 0;
+        max-height: 18rem;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: 0;
+    }
+
+    .dim-comp-rview-picker-row {
+        border-radius: var(--dimensions-radius-sm);
+        color: var(--dimensions-ink);
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+        padding: 0.5rem;
+        text-decoration: none;
+    }
+
+    .dim-comp-rview-picker-row .dim-comp-rview-sub {
+        font-weight: 400;
+    }
+
+    .dim-comp-rview-picker-row:hover {
+        background: var(--dimensions-hover);
+        color: var(--dimensions-brand-ink);
+    }
+
+    .dim-comp-rview-picker-row[aria-current="page"] {
+        background: var(--dimensions-brand-tint);
+        color: var(--dimensions-brand-ink);
+    }
+
+    // The tick of the current entry, drawn as the chevron is.
+    .dim-comp-rview-picker-row[aria-current="page"]::after {
+        border: solid currentcolor;
+        border-width: 0 2px 2px 0;
+        content: "";
+        float: right;
+        height: 0.75rem;
+        margin: 0.125rem 0.25rem 0 0;
+        transform: rotate(45deg);
+        width: 0.375rem;
+    }
+
+    .dim-comp-rview-picker-row:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .dim-comp-rview-picker-note {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.8125rem;
+    }
+
+    .dim-comp-rview-picker-note:not(:empty) {
+        padding: 0.5rem 0.5rem 0;
+    }
+
     .dim-comp-rview-band {
         display: grid;
         gap: 0.5rem;
-        grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         margin-bottom: 0.5rem;
     }
 
     .dim-comp-rview-tile,
     .dim-comp-rview-panel {
-        color: var(--dimensions-ink);
         background: var(--dimensions-surface);
         border: 1px solid var(--dimensions-line);
         border-radius: var(--dimensions-radius-lg);
+        color: var(--dimensions-ink);
         min-width: 0;
-        padding: 0.75rem;
+        padding: 0.5rem 0.75rem;
+    }
+
+    // One line: the figure, then what it is and what it is of.
+    .dim-comp-rview-tile {
+        align-items: center;
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .dim-comp-rview-tile-words {
+        min-width: 0;
     }
 
     .dim-comp-rview-tile-label {
-        color: var(--dimensions-ink-muted);
-        font-size: 0.75rem;
+        color: var(--dimensions-ink);
+        font-size: 0.8125rem;
         font-weight: 600;
+        line-height: 1.3;
     }
 
     .dim-comp-rview-tile-value {
@@ -192,81 +357,183 @@
     .dim-comp-rview-tile-sub {
         color: var(--dimensions-ink-muted);
         font-size: 0.75rem;
+        line-height: 1.35;
     }
 
-    .dim-comp-rview-dist {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+    .dim-comp-rview-root--narrow .dim-comp-rview-tile {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0;
+        padding: 0.5rem;
     }
 
-    .dim-comp-rview-dist > .dim-comp-rview-panel {
-        flex: 1 1 45%;
-        min-width: 17.5rem;
+    .dim-comp-rview-root--narrow .dim-comp-rview-tile-label {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.75rem;
+        font-weight: 400;
+    }
+
+    .dim-comp-rview-root--narrow .dim-comp-rview-tile-sub {
+        display: none;
     }
 
     .dim-comp-rview-panel-title {
         align-items: center;
         display: flex;
         flex-wrap: wrap;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        gap: 0.5rem;
-        justify-content: space-between;
-        margin-bottom: 0.5rem;
+        gap: 0 0.5rem;
+        min-height: 2rem;
     }
 
-    // A line of "By competency": the competency's name, its sentence, and a meter of the proficient share (progress-bar.md:
-    // a 6 px track with round ends, the card's track and fill tokens, the percentage at its end in tabular figures).
-    // Its number is always text, never colour alone.
+    .dim-comp-rview-panel-name {
+        color: var(--dimensions-ink);
+        font-size: 0.875rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .dim-comp-rview-panel-note {
+        color: var(--dimensions-ink-muted);
+        font-size: 0.75rem;
+    }
+
+    .dim-comp-rview-panel-actions {
+        display: inline-flex;
+        gap: 1rem;
+        margin-inline-start: auto;
+    }
+
+    // "By competency" at rest: three short meters side by side, one under the other on a narrow container.
+    .dim-comp-rview-lows,
+    .dim-comp-rview-areas,
     .dim-comp-rview-hlist {
         list-style: none;
         margin: 0;
         padding: 0;
     }
 
-    .dim-comp-rview-hitem {
-        align-items: center;
-        color: var(--dimensions-ink);
+    .dim-comp-rview-lows {
+        align-items: end;
         display: grid;
-        font-size: 0.8125rem;
-        gap: 0.25rem 0.75rem;
-        grid-template-columns: minmax(0, 1fr) auto;
-        padding: 0.375rem 0;
+        gap: 0.5rem 2rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding-bottom: 0.25rem;
     }
 
-    .dim-comp-rview-hitem + .dim-comp-rview-hitem {
-        border-top: 1px solid var(--dimensions-line);
+    .dim-comp-rview-root--narrow .dim-comp-rview-lows {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dim-comp-rview-hrow {
+        align-items: baseline;
+        color: var(--dimensions-ink);
+        display: flex;
+        font-size: 0.8125rem;
+        gap: 0.5rem;
     }
 
     .dim-comp-rview-hrow-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-rview-hrow-n {
+        color: var(--dimensions-ink-muted);
+        flex: none;
+        font-size: 0.75rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dim-comp-rview-hrow-pct {
+        flex: none;
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        min-width: 2.5rem;
+        text-align: end;
+    }
+
+    // Every competency by area, in columns that fill from the top: an area is never split between two.
+    .dim-comp-rview-areas {
+        column-gap: 2rem;
+        columns: 18rem 3;
+    }
+
+    .dim-comp-rview-area {
+        break-inside: avoid;
+    }
+
+    .dim-comp-rview-area-head {
+        align-items: center;
+        background: none;
+        border: 0;
+        border-radius: var(--dimensions-radius-sm);
+        color: var(--dimensions-ink);
+        display: flex;
+        font-size: 0.875rem;
         font-weight: 600;
+        gap: 0.5rem;
+        min-height: 2.25rem;
+        padding: 0 0.25rem;
+        text-align: start;
+        width: 100%;
+    }
+
+    .dim-comp-rview-area-head:hover {
+        background: var(--dimensions-hover);
+        color: var(--dimensions-brand-ink);
+    }
+
+    .dim-comp-rview-area-head:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .dim-comp-rview-area-head[aria-expanded="false"] .dim-comp-rview-chevron {
+        margin-bottom: 0;
+        transform: rotate(-45deg);
+    }
+
+    .dim-comp-rview-area-title {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
     }
 
-    .dim-comp-rview-hrow-n {
+    .dim-comp-rview-area-n {
         color: var(--dimensions-ink-muted);
-        font-variant-numeric: tabular-nums;
-        text-align: end;
-        white-space: nowrap;
+        flex: none;
+        font-size: 0.75rem;
+        font-weight: 400;
     }
 
-    .dim-comp-rview-meter {
-        align-items: center;
-        display: flex;
-        gap: 0.5rem;
-        grid-column: 1 / -1;
+    .dim-comp-rview-area .dim-comp-rview-hlist {
+        padding: 0 0.25rem 0.375rem 1.25rem;
     }
 
+    .dim-comp-rview-area .dim-comp-rview-hrow {
+        min-height: 1.5rem;
+    }
+
+    // The meter (progress-bar.md): a 6 px track with round ends, the card's track and fill tokens. Its number is always
+    // text beside it, never colour alone.
     .dim-comp-rview-meter-track {
         background: var(--dimensions-card-track);
         border-radius: var(--dimensions-card-track-height);
         display: block;
-        flex: 1 1 auto;
         height: var(--dimensions-card-track-height);
         overflow: hidden;
+    }
+
+    .dim-comp-rview-low .dim-comp-rview-meter-track {
+        margin-top: 0.25rem;
+    }
+
+    .dim-comp-rview-area-head .dim-comp-rview-meter-track {
+        flex: none;
+        margin-inline-start: auto;
+        width: 4.5rem;
     }
 
     .dim-comp-rview-meter-fill {
@@ -276,28 +543,23 @@
         height: 100%;
     }
 
-    .dim-comp-rview-meter-pct {
-        color: var(--dimensions-ink-muted);
-        flex: none;
-        font-variant-numeric: tabular-nums;
-        min-width: 2.5rem;
-        text-align: end;
-    }
-
     // The kit's filter bar has no outer margin, so the list under it keeps the distance.
     .dim-comp-rview-region:not(.dim-comp-rview-bandregion) {
         margin-top: 0.75rem;
     }
 
     // The bounded grid (data-report.md): the frame scrolls both ways, the heading row and the learner's column stay,
-    // every cell is one line ending in an ellipsis.
+    // every cell is one line ending in an ellipsis. With few columns the frame ends where they do. The table carries core's
+    // table-reboot, or core would border a cell on every side: two lines between two cells.
     .dim-comp-rview-gridframe {
         border: 1px solid var(--dimensions-line);
         border-radius: var(--dimensions-radius-lg);
         max-height: 34rem;
+        max-width: 100%;
         overflow: auto;
         overscroll-behavior-x: contain;
         position: relative;
+        width: fit-content;
     }
 
     table.dim-comp-rview-grid {
@@ -310,7 +572,8 @@
 
     .dim-comp-rview-grid thead th {
         background: var(--dimensions-surface-alt);
-        border-bottom: 1px solid var(--dimensions-line);
+        border: solid var(--dimensions-line);
+        border-width: 0 1px 1px 0;
         color: var(--dimensions-ink-muted);
         font-size: 0.8125rem;
         font-weight: 600;
@@ -400,9 +663,10 @@
     .dim-comp-rview-grid tbody th {
         color: var(--dimensions-ink);
         background: var(--dimensions-surface);
-        border-bottom: 1px solid var(--dimensions-line);
+        border: solid var(--dimensions-line);
+        border-width: 0 1px 1px 0;
         padding: 0.5rem 0.75rem;
-        vertical-align: top;
+        vertical-align: middle;
     }
 
     .dim-comp-rview-grid tbody th {
@@ -485,11 +749,18 @@
         justify-content: space-between;
     }
 
+    // How many of the shown competencies the learner is proficient in, at the card's end.
+    .dim-comp-rview-card-score {
+        flex: none;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        text-align: end;
+    }
 
-    .dim-comp-rview-card-line {
-        font-size: 0.8125rem;
-        margin-top: 0.25rem;
-        overflow-wrap: anywhere;
+    .dim-comp-rview-card-score .dim-comp-rview-sub {
+        font-size: 0.75rem;
+        font-weight: 400;
     }
 
     .dim-comp-rview-inline + .dim-comp-rview-inline {
@@ -621,6 +892,16 @@
     // hover. #page, which holds #region-main, is the second id that wins, (2,6,2); the focus ring stays.
     :root[data-bs-theme="dark"] body.path-report-competency #page #region-main & a[href].dim-comp-classreport__cell {
         text-decoration: none;
+    }
+
+    // The names of the picker are a list of places to go, no prose either.
+    :root[data-bs-theme="dark"] body.path-report-competency #page #region-main & a[href].dim-comp-rview-picker-row {
+        text-decoration: none;
+    }
+
+    // A closed area's chevron points to where its competencies open: the line's end.
+    .dir-rtl & .dim-comp-rview-area-head[aria-expanded="false"] .dim-comp-rview-chevron {
+        transform: rotate(135deg);
     }
 
     // RTLCSS mirrors the progress line's left but not its transform (data-report.md, "CSS"): it travels the other way.

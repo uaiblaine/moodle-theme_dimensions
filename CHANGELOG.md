@@ -5,6 +5,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The class report fits the learners on the first screen** (2026100756; tier 3: a new read-only web service; no table or
+  permission change).
+  - Moodle's selects of learner, group and activity no longer take a band of their own. The activity and the group are in
+    *Filters*, apply at once and are kept in the page's address; *All learners* finds a learner by name and opens their page.
+  - The figures take one line. *By competency* shows the three competencies with the fewest proficient learners, whatever
+    their number; *Show all* lists every one by its part of the framework, and each part opens and closes on its own.
+  - *Table view* is now *Moodle table*, in the *View* menu, and has a button back to the report. Another group chosen there
+    keeps the table; the activity is chosen in the report, and a learner is opened from their name.
+  - A learner's link names the group they are read under. Without it Moodle's page could show another learner, the first of
+    the group it remembered.
+  - A column hidden or shown while an activity is chosen no longer drops the columns chosen for the rest of the course.
+  - The *Learners* figure is gone: the bar says how many there are. The lines of the grid are single and the ratings centred.
 - **The class report's filter bar ends inside the window** (2026100754; tier 2; no table change), from the family's kit
   2026100508. An open panel or menu is never taller than the room there is for it, and scrolls inside instead. A press
   outside gives the keyboard back to the button it came from, and `/` pressed in a dialogue opens no search behind it.

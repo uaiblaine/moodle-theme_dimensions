@@ -16,12 +16,13 @@
 /**
  * The class report's band: the figures of the listed learners over the shown competency columns.
  *
- * Four tiles - the learners; the ratings given, of all the cells (learners times shown columns), with the
- * percentage as the sub-line; the proficient cells, with theirs; the learners with no rating in any shown
- * column - and one panel, "By competency": a line per shown competency in the columns' order, its name,
- * "{proficient} of {learners} proficient" and a meter of that share (progress-bar.md). No tile is a link and no
- * line a filter. A figure with no value reads "–": a share of no cell, the figures over no competency column,
- * a competency's line over no learner (which draws no meter, never "0 %").
+ * Three tiles in one line - the share of the cells (learners times shown columns) that is rated, the share that is
+ * proficient, each with its count beside it, and the learners with no rating in any shown column. The learners are the
+ * bar's count, and not said again. Under them one panel, "By competency", the same height whatever their number: the
+ * three with the lowest share of proficient learners, and every one behind "Show all", by the area it belongs to (its
+ * parent competency, or its framework), each area opening and closing on its own (progress-bar.md for the meters). No
+ * tile is a link and no line a filter. A figure with no value reads "–": a share of no cell, the figures over no
+ * competency column, a competency's line over no learner (which draws no meter, never "0 %").
  *
  * Every number is the server's (classreportengine::summary()), over the rows the rows call lists: the group,
  * the search and the stored filters included. Shaped after local_evidencehub's hub/Band.tsx.
@@ -31,7 +32,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useRef} from 'react';
+import {useId, useRef, useState} from 'react';
 import type {ReactElement} from 'react';
 import {fill, fillObject, num} from '../datareport/str';
 import type {CompetencyFigures, SummaryAnswer} from './types';
@@ -39,13 +40,24 @@ import type {CompetencyFigures, SummaryAnswer} from './types';
 /** What a figure without a value reads (data-report.md, "Empty"). */
 export const NONE = '–';
 
+/** How many competencies the panel shows at rest. */
+export const FEW = 3;
+
+/** With more competencies than this, the areas start closed: open, they would push the learners off the screen. */
+const OPEN_AREAS = 12;
+
 type BandProps = {
     labels: Record<string, string>,
     summary: SummaryAnswer | null,
+    /** Whether an activity narrows the columns: with none of them, that is why. */
+    activity: boolean,
     loading: boolean,
     error: boolean,
     onRetry: () => void,
 };
+
+/** The competencies of one area and the share of proficient cells over them all. */
+export type Area = {key: string, title: string, share: number | null, items: CompetencyFigures[]};
 
 /**
  * A share as a whole percentage, or null when there is nothing to take it of.
@@ -58,6 +70,35 @@ export const percent = (part: number, whole: number): number | null =>
     (whole > 0 ? Math.round(Math.min(1, Math.max(0, part / whole)) * 100) : null);
 
 /**
+ * The competencies with the fewest proficient learners, the course's order between equals.
+ *
+ * @param {Array} competencies Every shown competency's figures, in the course's order.
+ * @returns {Array} At most FEW of them.
+ */
+export const lowest = (competencies: CompetencyFigures[]): CompetencyFigures[] =>
+    [...competencies].sort((one, other) => one.proficient - other.proficient).slice(0, FEW);
+
+/**
+ * The competencies by the area they belong to, areas and competencies in the course's order.
+ *
+ * @param {object} summary The answer.
+ * @returns {Array} The areas.
+ */
+export const areas = (summary: SummaryAnswer): Area[] => {
+    const found = new Map<string, Area>();
+    summary.competencies.forEach((figures) => {
+        const area = found.get(figures.areakey) ?? {key: figures.areakey, title: figures.area, share: null, items: []};
+        area.items.push(figures);
+        found.set(figures.areakey, area);
+    });
+
+    return [...found.values()].map((area) => ({
+        ...area,
+        share: percent(area.items.reduce((sum, one) => sum + one.proficient, 0), area.items.length * summary.learners),
+    }));
+};
+
+/**
  * One tile.
  *
  * @param {object} props The label, the value and the line under it.
@@ -65,47 +106,187 @@ export const percent = (part: number, whole: number): number | null =>
  */
 const Tile = ({label, value, sub, name}: {label: string, value: string, sub: string, name: string}): ReactElement => (
     <div className="dim-comp-rview-tile" data-tile={name}>
-        <div className="dim-comp-rview-tile-label">{label}</div>
         <div className="dim-comp-rview-tile-value">{value}</div>
-        <div className="dim-comp-rview-tile-sub">{sub}</div>
+        <div className="dim-comp-rview-tile-words">
+            <div className="dim-comp-rview-tile-label">{label}</div>
+            <div className="dim-comp-rview-tile-sub">{sub}</div>
+        </div>
     </div>
 );
 
 /**
- * One competency's line: its name, its sentence and its meter.
+ * A share as a thin bar; its number is always written beside it.
+ *
+ * @param {object} props The share.
+ * @returns {object} The meter.
+ */
+const Meter = ({share}: {share: number}): ReactElement => (
+    <span className="dim-comp-rview-meter-track" aria-hidden="true">
+        <span className="dim-comp-rview-meter-fill" style={{width: `${share}%`}} />
+    </span>
+);
+
+/**
+ * A share as text.
+ *
+ * @param {object} labels The strings.
+ * @param {number|null} share The share, or null.
+ * @returns {string} The percentage, or the dash.
+ */
+const shareText = (labels: Record<string, string>, share: number | null): string =>
+    (share === null ? NONE : fill(labels.percent, num(share)));
+
+type LineProps = {labels: Record<string, string>, figures: CompetencyFigures, learners: number};
+
+/**
+ * One of the lowest competencies: its name, its share and the meter of it.
  *
  * @param {object} props The strings, the competency's figures and the learners listed.
  * @returns {object} The line.
  */
-const CompetencyLine = ({labels, figures, learners}: {labels: Record<string, string>, figures: CompetencyFigures,
-        learners: number}): ReactElement => {
+const LowLine = ({labels, figures, learners}: LineProps): ReactElement => {
     const share = percent(figures.proficient, learners);
 
     return (
-        <li className="dim-comp-rview-hitem" data-competency={figures.competencyid}>
-            <span className="dim-comp-rview-hrow-label" title={figures.title}>{figures.title}</span>
-            <span className="dim-comp-rview-hrow-n">
-                {share === null ? NONE : fillObject(labels.proficientof, {
-                    proficient: num(figures.proficient),
-                    learners: num(learners),
-                })}
+        <li className="dim-comp-rview-low" data-competency={figures.competencyid}>
+            <span className="dim-comp-rview-hrow">
+                <span className="dim-comp-rview-hrow-label" title={figures.title}>{figures.title}</span>
+                <span className="dim-comp-rview-hrow-pct">{shareText(labels, share)}</span>
             </span>
-            {share === null ? null : (
-                <span className="dim-comp-rview-meter">
-                    <span
-                        className="dim-comp-rview-meter-track"
-                        role="progressbar"
-                        aria-valuenow={share}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={fillObject(labels.meterlabel, {title: figures.title, percent: num(share)})}
-                    >
-                        <span className="dim-comp-rview-meter-fill" style={{width: `${share}%`}} />
-                    </span>
-                    <span className="dim-comp-rview-meter-pct" aria-hidden="true">{fill(labels.percent, num(share))}</span>
-                </span>
-            )}
+            {share === null ? null : <Meter share={share} />}
         </li>
+    );
+};
+
+/**
+ * One competency of an open area: its name, how many of the learners, and the share.
+ *
+ * @param {object} props The strings, the competency's figures and the learners listed.
+ * @returns {object} The line.
+ */
+const AreaLine = ({labels, figures, learners}: LineProps): ReactElement => (
+    <li className="dim-comp-rview-hrow" data-competency={figures.competencyid}>
+        <span className="dim-comp-rview-hrow-label" title={figures.title}>{figures.title}</span>
+        <span className="dim-comp-rview-hrow-n">
+            {learners === 0 ? NONE : fillObject(labels.of, {part: num(figures.proficient), whole: num(learners)})}
+        </span>
+        <span className="dim-comp-rview-hrow-pct">{shareText(labels, percent(figures.proficient, learners))}</span>
+    </li>
+);
+
+/**
+ * One area: a heading that opens and closes its competencies.
+ *
+ * @param {object} props The strings, the area, the learners listed, whether it is open and what a press does.
+ * @returns {object} The area.
+ */
+const AreaGroup = ({labels, area, learners, open, onToggle}: {labels: Record<string, string>, area: Area, learners: number,
+        open: boolean, onToggle: () => void}): ReactElement => {
+    const id = useId();
+
+    return (
+        <li className="dim-comp-rview-area" data-area={area.key}>
+            <button
+                type="button"
+                className="dim-comp-rview-area-head"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={onToggle}
+            >
+                <span className="dim-comp-rview-chevron" aria-hidden="true" />
+                <span className="dim-comp-rview-area-title" title={area.title}>{area.title}</span>{' '}
+                <span className="dim-comp-rview-area-n">{num(area.items.length)}</span>{' '}
+                {area.share === null ? null : <Meter share={area.share} />}
+                <span className="dim-comp-rview-hrow-pct">{shareText(labels, area.share)}</span>
+            </button>
+            <ul className="dim-comp-rview-hlist" id={id} hidden={!open}>
+                {area.items.map((figures) => (
+                    <AreaLine key={figures.key} labels={labels} figures={figures} learners={learners} />
+                ))}
+            </ul>
+        </li>
+    );
+};
+
+/**
+ * "By competency": the lowest ones at rest, every one by area when asked for.
+ *
+ * @param {object} props The strings, the answer and whether an activity narrows the columns.
+ * @returns {object} The panel.
+ */
+const ByCompetency = ({labels, summary, activity}: {labels: Record<string, string>, summary: SummaryAnswer,
+        activity: boolean}): ReactElement => {
+    const id = useId();
+    const [every, setEvery] = useState(false);
+    // The areas whose state the reader changed; the others follow the number of competencies.
+    const [turned, setTurned] = useState<Record<string, boolean>>({});
+    const {competencies, learners} = summary;
+    const many = competencies.length > FEW;
+    const all = every && many;
+    const groups = all ? areas(summary) : [];
+    /**
+     * Whether an area is open.
+     *
+     * @param {string} key The area.
+     * @returns {boolean} True when its competencies show.
+     */
+    const isOpen = (key: string): boolean => turned[key] ?? competencies.length <= OPEN_AREAS;
+    const allopen = groups.every((area) => isOpen(area.key));
+
+    return (
+        <div className="dim-comp-rview-panel" data-region="dim-comp-rview-bycompetency">
+            <div className="dim-comp-rview-panel-title">
+                <h3 className="dim-comp-rview-panel-name">{labels.bycompetency}</h3>
+                {many && !all ? <span className="dim-comp-rview-panel-note">{labels.lowestfirst}</span> : null}
+                <span className="dim-comp-rview-panel-actions">
+                    {all && groups.length > 1 ? (
+                        <button
+                            type="button"
+                            className="btn btn-link btn-sm dim-comp-rview-linkbtn"
+                            onClick={() => setTurned(Object.fromEntries(groups.map((area) => [area.key, !allopen])))}
+                        >
+                            {allopen ? labels.collapseall : labels.expandall}
+                        </button>
+                    ) : null}
+                    {many ? (
+                        <button
+                            type="button"
+                            className="btn btn-link btn-sm dim-comp-rview-linkbtn"
+                            aria-expanded={all}
+                            aria-controls={id}
+                            onClick={() => setEvery(!all)}
+                        >
+                            {all ? labels.showless : fill(labels.showall, num(competencies.length))}
+                        </button>
+                    ) : null}
+                </span>
+            </div>
+            <div id={id}>
+                {competencies.length === 0 ? (
+                    <p className="dim-comp-rview-note">{activity ? labels.nocompetencymodule : labels.nocompetencies}</p>
+                ) : null}
+                {all ? (
+                    <ul className="dim-comp-rview-areas">
+                        {groups.map((area) => (
+                            <AreaGroup
+                                key={area.key}
+                                labels={labels}
+                                area={area}
+                                learners={learners}
+                                open={isOpen(area.key)}
+                                onToggle={() => setTurned({...turned, [area.key]: !isOpen(area.key)})}
+                            />
+                        ))}
+                    </ul>
+                ) : (
+                    <ul className="dim-comp-rview-lows">
+                        {(many ? lowest(competencies) : competencies).map((figures) => (
+                            <LowLine key={figures.key} labels={labels} figures={figures} learners={learners} />
+                        ))}
+                    </ul>
+                )}
+            </div>
+        </div>
     );
 };
 
@@ -117,21 +298,15 @@ const CompetencyLine = ({labels, figures, learners}: {labels: Record<string, str
 const BandSkeleton = (): ReactElement => (
     <div aria-hidden="true">
         <div className="dim-comp-rview-band">
-            {Array.from({length: 4}, (_, i) => (
+            {Array.from({length: 3}, (_, i) => (
                 <div key={i} className="dim-comp-rview-tile dim-comp-rview-sk">
-                    <span className="dim-comp-rview-skb dim-comp-rview-skb--w60" />
                     <span className="dim-comp-rview-skb dim-comp-rview-skb--big" />
-                    <span className="dim-comp-rview-skb dim-comp-rview-skb--w80" />
                 </div>
             ))}
         </div>
-        <div className="dim-comp-rview-dist">
-            <div className="dim-comp-rview-panel dim-comp-rview-sk">
-                <span className="dim-comp-rview-skb dim-comp-rview-skb--w40" />
-                <span className="dim-comp-rview-skb" />
-                <span className="dim-comp-rview-skb" />
-                <span className="dim-comp-rview-skb" />
-            </div>
+        <div className="dim-comp-rview-panel dim-comp-rview-sk">
+            <span className="dim-comp-rview-skb dim-comp-rview-skb--w40" />
+            <span className="dim-comp-rview-skb" />
         </div>
     </div>
 );
@@ -145,33 +320,28 @@ const BandSkeleton = (): ReactElement => (
  */
 export const tiles = (labels: Record<string, string>, summary: SummaryAnswer): {name: string, label: string, value: string,
         sub: string}[] => {
-    const columns = summary.competencies.length;
-    const rated = percent(summary.rated, summary.cells);
-    const proficient = percent(summary.proficient, summary.cells);
+    /**
+     * The tile of a share of the cells.
+     *
+     * @param {string} name Its name.
+     * @param {string} label Its label.
+     * @param {number} part The cells it counts.
+     * @returns {object} The tile.
+     */
+    const share = (name: string, label: string, part: number): {name: string, label: string, value: string, sub: string} => ({
+        name,
+        label,
+        value: shareText(labels, percent(part, summary.cells)),
+        sub: summary.cells === 0 ? NONE : fillObject(labels.of, {part: num(part), whole: num(summary.cells)}),
+    });
 
     return [
-        {
-            name: 'learners',
-            label: labels.learners,
-            value: num(summary.learners),
-            sub: fill(columns === 1 ? labels.learnerssub_one : labels.learnerssub, num(columns)),
-        },
-        {
-            name: 'rated',
-            label: labels.ratingsgiven,
-            value: rated === null ? NONE : num(summary.rated),
-            sub: rated === null ? NONE : fillObject(labels.ofcells, {percent: num(rated), cells: num(summary.cells)}),
-        },
-        {
-            name: 'proficient',
-            label: labels.proficienttile,
-            value: proficient === null ? NONE : num(summary.proficient),
-            sub: proficient === null ? NONE : fillObject(labels.ofcells, {percent: num(proficient), cells: num(summary.cells)}),
-        },
+        share('rated', labels.ratingsgiven, summary.rated),
+        share('proficient', labels.proficienttile, summary.proficient),
         {
             name: 'unrated',
             label: labels.unratedtile,
-            value: columns === 0 ? NONE : num(summary.unrated),
+            value: summary.competencies.length === 0 ? NONE : num(summary.unrated),
             sub: labels.unratedsub,
         },
     ];
@@ -184,7 +354,7 @@ export const tiles = (labels: Record<string, string>, summary: SummaryAnswer): {
  * @returns {object} The band's region.
  */
 export const Band = (props: BandProps): ReactElement => {
-    const {labels, summary, loading, error} = props;
+    const {labels, summary, activity, loading, error} = props;
     const region = useRef<HTMLElement | null>(null);
     /**
      * Read again, the focus left on the region: the error goes as the read starts, its button with it.
@@ -220,23 +390,7 @@ export const Band = (props: BandProps): ReactElement => {
                         <Tile key={tile.name} name={tile.name} label={tile.label} value={tile.value} sub={tile.sub} />
                     ))}
                 </div>
-                <div className="dim-comp-rview-dist">
-                    <div className="dim-comp-rview-panel">
-                        <div className="dim-comp-rview-panel-title"><span>{labels.bycompetency}</span></div>
-                        {summary.competencies.length > 0 ? (
-                            <ul className="dim-comp-rview-hlist">
-                                {summary.competencies.map((figures) => (
-                                    <CompetencyLine
-                                        key={figures.key}
-                                        labels={labels}
-                                        figures={figures}
-                                        learners={summary.learners}
-                                    />
-                                ))}
-                            </ul>
-                        ) : <p className="dim-comp-rview-note">{labels.nocompetencies}</p>}
-                    </div>
-                </div>
+                <ByCompetency labels={labels} summary={summary} activity={activity} />
             </div>
         );
     }

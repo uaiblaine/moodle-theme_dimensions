@@ -18,8 +18,8 @@
     @template theme_dimensions/competency_classreport_view
 
     The class report of report/competency/index.php as a data report (phase 6 part two): what the page must say
-    above it, the way to core's table, one React mount and core's rendering of the report for a browser without
-    JavaScript.
+    above it, one React mount and core's rendering of the report for a browser without JavaScript. The way to core's
+    table is in the view's View menu, and beside the sentence that says the view did not load.
 
     The mount names js/esm/src/classreport/ClassReportView.tsx (class_report_view::COMPONENT), which core's
     react_autoinit loads. Its inner
@@ -37,8 +37,7 @@
     Context variables required for this template:
     * courseid - The course.
     * nogroup - Whether the group rule leaves the viewer no row.
-    * nocompetency - Whether the course (or the chosen activity) has no competency.
-    * nocompetencynotice - What to say then, plain.
+    * nocompetency - Whether the course has no competency.
     * props - The component's props, JSON.
     * tableurl - index.php with view=table.
     * noscript - Core's rendering of the report without its filter form, HTML.
@@ -48,7 +47,6 @@
         "courseid": 2,
         "nogroup": false,
         "nocompetency": true,
-        "nocompetencynotice": "No competency is linked to this course yet.",
         "props": "{\"courseid\": 2, \"moduleid\": 0, \"groupid\": 0}",
         "tableurl": "https://example.com/report/competency/index.php?id=2&view=table",
         "noscript": "<p>Core's report</p>"
@@ -59,11 +57,8 @@
     <div class="alert alert-info" role="status">{{#str}}competency_classreport_nogroup, theme_dimensions{{/str}}</div>
     {{/nogroup}}
     {{#nocompetency}}
-    <div class="alert alert-info" role="status">{{nocompetencynotice}}</div>
+    <div class="alert alert-info" role="status">{{#str}}competency_classreport_nocompetency, theme_dimensions{{/str}}</div>
     {{/nocompetency}}
-    <p class="dim-comp-rview-tablelink">
-        <a href="{{tableurl}}">{{#str}}competency_classreport_tableview, theme_dimensions{{/str}}</a>
-    </p>
     {{#react}}
     {
         "component": "@moodle/lms/theme_dimensions/classreport/ClassReportView",
@@ -71,8 +66,8 @@
         "class": "dim-comp-rview-mount"
     }
     <div class="dim-comp-rview-preload" aria-hidden="true">
+        <div class="dim-comp-rview-head dim-comp-rview-sk"><span class="dim-comp-rview-skb dim-comp-rview-skb--head"></span></div>
         <div class="dim-comp-rview-band">
-            <div class="dim-comp-rview-tile dim-comp-rview-sk"><span class="dim-comp-rview-skb"></span><span class="dim-comp-rview-skb dim-comp-rview-skb--big"></span></div>
             <div class="dim-comp-rview-tile dim-comp-rview-sk"><span class="dim-comp-rview-skb"></span><span class="dim-comp-rview-skb dim-comp-rview-skb--big"></span></div>
             <div class="dim-comp-rview-tile dim-comp-rview-sk"><span class="dim-comp-rview-skb"></span><span class="dim-comp-rview-skb dim-comp-rview-skb--big"></span></div>
             <div class="dim-comp-rview-tile dim-comp-rview-sk"><span class="dim-comp-rview-skb"></span><span class="dim-comp-rview-skb dim-comp-rview-skb--big"></span></div>
@@ -84,9 +79,9 @@
             <span class="dim-comp-rview-skb"></span>
         </div>
     </div>
-    <p class="dim-comp-rview-failed">{{#str}}competency_classreport_mountfailed, theme_dimensions{{/str}}</p>
+    <p class="dim-comp-rview-failed">{{#str}}competency_classreport_mountfailed, theme_dimensions{{/str}} <a href="{{tableurl}}">{{#str}}competency_classreport_morefilters, theme_dimensions{{/str}}</a></p>
     {{/react}}
-    <noscript>{{{noscript}}}</noscript>
+    <noscript><p><a href="{{tableurl}}">{{#str}}competency_classreport_morefilters, theme_dimensions{{/str}}</a></p>{{{noscript}}}</noscript>
 </div>
 {{#js}}
 require(['theme_dimensions/classratings'], function(Classratings) {

@@ -30,7 +30,6 @@ use core_reportbuilder\local\helpers\database;
 use core_reportbuilder\system_report;
 use core_reportbuilder\system_report_factory;
 use core_user\fields;
-use moodle_url;
 use stdClass;
 use theme_dimensions\local\competency\classreport;
 use theme_dimensions\local\competency\classreportpreference;
@@ -187,9 +186,19 @@ class class_ratings extends system_report {
         [$where, $params] = classreport::learners($context, "{$useralias}.id", $this->requested_group());
         $this->add_base_condition_sql($where, $params);
 
+        // The links name the group the rows were read under, or core's page would answer with another learner.
+        [$linkgroup, $groupsql, $groupparams] = classreport::link_group(
+            get_course($courseid),
+            $this->requested_group(),
+            $useralias
+        );
+        if ($groupsql !== '') {
+            $learner->add_field($groupsql, classreport::LINK_GROUP, $groupparams);
+        }
         $learner->set_callback([self::class, 'learner_link'], [
             'courseid' => $courseid,
             'moduleid' => $this->moduleid(),
+            'groupid' => $linkgroup,
             'viewfullnames' => has_capability('moodle/site:viewfullnames', $context),
         ]);
 
@@ -411,7 +420,7 @@ class class_ratings extends system_report {
      *
      * @param mixed $value The column's first field.
      * @param stdClass $row The name fields and the user's id.
-     * @param mixed $arguments courseid, moduleid, viewfullnames.
+     * @param mixed $arguments courseid, moduleid, groupid (null for none), viewfullnames.
      * @return string The cell's markup.
      */
     public static function learner_link($value, stdClass $row, $arguments = null): string {
@@ -423,13 +432,15 @@ class class_ratings extends system_report {
         foreach (fields::get_name_fields() as $namefield) {
             $row->{$namefield} = $row->{$namefield} ?? '';
         }
-        $params = ['id' => (int) $arguments['courseid'], classreport::PARAM_USER => (int) $row->id];
-        if ((int) $arguments['moduleid'] > 0) {
-            $params['mod'] = (int) $arguments['moduleid'];
-        }
+        $url = classreport::learner_url(
+            (int) $arguments['courseid'],
+            (int) $row->id,
+            (int) $arguments['moduleid'],
+            isset($row->{classreport::LINK_GROUP}) ? (int) $row->{classreport::LINK_GROUP} : $arguments['groupid']
+        );
 
         return $OUTPUT->render_from_template('theme_dimensions/competency_classreport_learner', [
-            'url' => (new moodle_url('/report/competency/index.php', $params))->out(false),
+            'url' => $url->out(false),
             'name' => fullname($row, !empty($arguments['viewfullnames'])),
         ]);
     }

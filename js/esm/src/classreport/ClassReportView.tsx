@@ -37,8 +37,10 @@
  * are not those the chips name, and their download is held back; it is held too while the columns on show are not the
  * stored ones, which are the file's. An error goes as the next attempt starts, so a second one in a row is announced again.
  *
- * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
- * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
+ * Every request posts the activity and the group in force: those the page was opened on (the props'), then the reader's
+ * own choice in the panel. They are parameters of the report and no stored filter, so a choice is read at once; the
+ * page's address follows it (aim()), and a reload or a shared link opens on the same. The group is never -1, so a read
+ * never depends on the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
  * cannot abort, so each region numbers its requests and drops any answer but the newest. The search is sent
  * 300 ms after the last key, from two characters. The first load draws skeletons with aria-busy; later ones
  * keep the old rows, dimmed, under a 2 px line. The view (Automatic, Table, Cards) is remembered in this browser
@@ -67,9 +69,10 @@ import {Cards} from './Cards';
 import {LEAD, SIZING} from './cells';
 import {allValues, withChoice, without} from './filters';
 import {Grid} from './Grid';
-import {getRows, getSummary, resetFilters, setFilters, setPreference} from './repository';
+import {LearnerPicker} from './LearnerPicker';
+import {aimedUrl, getRows, getSummary, resetFilters, setFilters, setPreference} from './repository';
 import type {Target} from './repository';
-import type {Column, Filter, LearnerRow, Preference, RowsAnswer, RowsQuery, SummaryAnswer, ViewMode,
+import type {Aim, Choice, Column, Filter, LearnerRow, Preference, RowsAnswer, RowsQuery, SummaryAnswer, ViewMode,
     ViewProps} from './types';
 
 /**
@@ -135,8 +138,47 @@ const withColumns = (answer: RowsAnswer, asked: string[] | null): RowsAnswer => 
     : {
         ...answer,
         columns: answer.columns.map((column) => (column.fixed ? column : {...column, active: asked.includes(column.key)})),
+        chosen: asked,
         preference: {...answer.preference, usedefault: false, columns: asked},
     });
+
+/**
+ * The competency columns on show and those chosen, and whether they are the default ones.
+ *
+ * The choice is the course's: an activity shows some of its competencies, and all of its own where none is chosen.
+ *
+ * @param {object|null} rows The rows answer.
+ * @returns {object} The keys on show, the whole choice with them in it, and whether the reader chose none.
+ */
+const competencyKeys = (rows: RowsAnswer | null): {active: string[], chosen: string[], usedefault: boolean} => {
+    const active = (rows?.columns ?? []).filter((column) => !column.fixed && column.active).map((column) => column.key);
+
+    return {
+        active,
+        chosen: [...new Set([...(rows?.chosen ?? []), ...active])],
+        usedefault: rows?.preference.usedefault ?? true,
+    };
+};
+
+/**
+ * What the report can be narrowed to, by the parameter that does it.
+ *
+ * @param {object|null} rows The rows answer.
+ * @returns {object|null} The activities and the groups, null before the first answer.
+ */
+const choicesOf = (rows: RowsAnswer | null): Record<keyof Aim, Choice[]> | null =>
+    rows && {moduleid: rows.modules, groupid: rows.groups};
+
+/**
+ * Whether anything narrows the learners: a stored filter, the search or a group. An activity narrows the columns alone.
+ *
+ * @param {Array} filters The report's filters.
+ * @param {string} search The search in force.
+ * @param {number} groupid The group in force, 0 for none or in a course without groups.
+ * @returns {boolean} True when clearing something may list more.
+ */
+const narrows = (filters: Filter[], search: string, groupid: number): boolean =>
+    search !== '' || groupid > 0 || filters.some((filter) => filter.applied);
 
 /**
  * The view.
@@ -146,8 +188,9 @@ const withColumns = (answer: RowsAnswer, asked: string[] | null): RowsAnswer => 
  */
 const ClassReportView = (props: ViewProps): ReactElement => {
     const {labels, reportid} = props;
-    const target = useMemo<Target>(() => ({courseid: props.courseid, moduleid: props.moduleid, groupid: props.groupid}),
-        [props.courseid, props.moduleid, props.groupid]);
+    // What the reads name; the state draws it.
+    const target = useRef<Target>({courseid: props.courseid, moduleid: props.moduleid, groupid: props.groupid});
+    const [aimed, setAimed] = useState<Target>(target.current);
     const root = useRef<HTMLDivElement | null>(null);
     // Automatic is cards under a 576 px container: the report's own width, not the window's.
     const narrow = useNarrow(root);
@@ -239,7 +282,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
             // Taken away as the read starts, so a second failure is a new alert; not under a press, which it would move.
             setRowserror(false);
         }
-        getRows(target, asked, countsowed.current).then(async(answer) => {
+        getRows(target.current, asked, countsowed.current).then(async(answer) => {
             // A row replaced under the pointer loses its click.
             await pressThrough();
             if (seq !== rowsseq.current) {
@@ -276,7 +319,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 setRowsloading(false);
             }
         });
-    }, [target, setWidths]);
+    }, [setWidths]);
 
     /**
      * Read the band's figures; an answer to an older request than the newest is dropped.
@@ -293,7 +336,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         if (!pagePress().over()) {
             setBanderror(false);
         }
-        getSummary(target, asked.search).then(async(answer) => {
+        getSummary(target.current, asked.search).then(async(answer) => {
             // The band stands over the rows: what changes its height moves them.
             await pressThrough();
             if (seq === bandseq.current) {
@@ -309,7 +352,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 setBandloading(false);
             }
         });
-    }, [target]);
+    }, []);
 
     /**
      * Send again the writes that failed, if any: a read follows whether they land or not.
@@ -595,7 +638,49 @@ const ClassReportView = (props: ViewProps): ReactElement => {
      * @returns {void}
      */
     const storeFilters = (next: Filter[]): void =>
-        writeFilters(next, () => setFilters(reportid, target, allValues(next)));
+        writeFilters(next, () => setFilters(reportid, target.current, allValues(next)));
+
+    /**
+     * Narrow the report to an activity or a group, or release it; the page's address says so.
+     *
+     * @param {object} change The activity, the group or both, 0 for none.
+     * @returns {boolean} Whether anything changed: a read is then owed.
+     */
+    const aim = (change: Partial<Aim>): boolean => {
+        const next = {...target.current, ...change};
+        if (next.moduleid === target.current.moduleid && next.groupid === target.current.groupid) {
+            return false;
+        }
+        target.current = next;
+        setAimed(next);
+        window.history.replaceState(window.history.state, '', aimedUrl(
+            window.location.href,
+            next,
+            next.groupid !== props.groupid || new URL(window.location.href).searchParams.has('group'),
+        ));
+
+        return true;
+    };
+
+    /**
+     * Release everything of the panel: the stored filters, the activity and the group.
+     *
+     * @param {boolean} searched Whether a search was just cleared, which is read even when the filters' write fails.
+     * @returns {void}
+     */
+    const releaseAll = (searched: boolean): void => {
+        const moved = aim({moduleid: 0, groupid: 0});
+        if (wanted.current === null && !filters.some((filter) => filter.applied)) {
+            run({page: 0}, true);
+            return;
+        }
+        writeFilters(without(filters), () => resetFilters(reportid, target.current));
+        if (searched || moved) {
+            // Neither is part of the write: each is read even when the write fails.
+            query.current = {...query.current, page: 0};
+            owed.current = true;
+        }
+    };
 
     // The panel draws each filter as the rows last counted it, its applied values as the reader asked for them.
     const filters: Filter[] = (asked ?? rows?.filters ?? []).map((filter) => (counted[filter.name]
@@ -603,8 +688,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
         : filter));
 
     const allcolumns = rows?.columns ?? [];
-    const usedefault = rows?.preference.usedefault ?? true;
-    const chosenkeys = allcolumns.filter((column) => !column.fixed && column.active).map((column) => column.key);
+    const {active: activekeys, chosen: chosenkeys, usedefault} = competencyKeys(rows);
 
     /**
      * Show or hide one competency: the choice is written, then the rows and the band are read with it. The menu
@@ -615,11 +699,10 @@ const ClassReportView = (props: ViewProps): ReactElement => {
      * @returns {void}
      */
     const onColumn = (key: string, on: boolean): void => {
-        const shown = chosenkeys.length + (on ? 1 : -1);
-        if (!on && shown < 1) {
+        if (!on && activekeys.length < 2) {
             return;
         }
-        if (on && shown > props.maxcolumns) {
+        if (on && chosenkeys.length + 1 > props.maxcolumns) {
             return;
         }
         const next = on ? [...chosenkeys, key] : chosenkeys.filter((chosen) => chosen !== key);
@@ -698,7 +781,8 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     };
 
     const list: LearnerRow[] = useMemo(() => (rows?.rows ?? []).map((row) => ({...row, id: row.userid})), [rows]);
-    const filtered = filters.some((filter) => filter.applied) || current.search !== '';
+    const choices = choicesOf(rows);
+    const tableurl = aimedUrl(props.tableurl, aimed, choices !== null && choices.groupid.length > 0);
     const identity = allcolumns.filter((column) => column.key.startsWith('identity:'));
     const competencies = allcolumns.filter((column) => !column.fixed && column.active);
     const shown = allcolumns.filter((column) => column.key === LEAD || (!column.fixed && column.active));
@@ -733,78 +817,83 @@ const ClassReportView = (props: ViewProps): ReactElement => {
     }));
 
     return (
-        <div className="dim-comp-rview-root" ref={root} data-region="dim-comp-rview-view">
+        <div
+            className={'dim-comp-rview-root' + (narrow ? ' dim-comp-rview-root--narrow' : '')}
+            ref={root}
+            data-region="dim-comp-rview-view"
+        >
+            <div className="dim-comp-rview-head">
+                <LearnerPicker labels={labels} searchmin={props.searchmin} target={aimed} />
+                <Bar
+                    labels={labels}
+                    assets={props.assets}
+                    narrow={narrow}
+                    total={rows === null ? null : rows.total}
+                    filters={filters}
+                    columns={allcolumns.filter((column) => !column.key.startsWith('identity:'))}
+                    maxcolumns={props.maxcolumns}
+                    elsewhere={chosenkeys.length - activekeys.length}
+                    usedefault={usedefault}
+                    haswidths={Object.keys(widths).length > 0}
+                    view={view}
+                    search={searchtext}
+                    searchmin={props.searchmin}
+                    searching={rowsloading}
+                    tableurl={tableurl}
+                    downloadurl={props.downloadurl}
+                    formats={props.formats}
+                    aim={aimed}
+                    choices={choices}
+                    appliedsearch={current.search}
+                    downloadable={rows !== null && rows.total > 0}
+                    downloadheld={unstored}
+                    onSearch={onSearch}
+                    onFilter={(filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value))}
+                    onRemoveFilter={(filter) => storeFilters(without(wanted.current ?? filters, filter))}
+                    onAim={(change) => {
+                        if (aim(change)) {
+                            run({page: 0}, true);
+                        }
+                    }}
+                    onClearFilters={() => releaseAll(false)}
+                    onClearAll={() => {
+                        typed('');
+                        searchhold.current?.();
+                        searchhold.current = null;
+                        const searched = query.current.search !== '';
+                        query.current = {...query.current, search: ''};
+                        releaseAll(searched);
+                    }}
+                    onColumn={onColumn}
+                    onDefaultColumns={() => {
+                        // The server forgets the widths with the column choice.
+                        setWidths({});
+                        columnsasked.current = null;
+                        if (rows) {
+                            setRows(withColumns(rows, null));
+                        }
+                        // Sent again after a failure, it keeps a width set since.
+                        choose(COLUMNS, () => setPreference(props.courseid,
+                            Object.keys(widthsnow.current).length > 0
+                                ? preferenceOf(true, [], widthsnow.current)
+                                : {usedefault: true, columns: [], widths: []}), {});
+                    }}
+                    onResetWidths={() => {
+                        setWidths({});
+                        const release = hold('theme_dimensions/classreport:width');
+                        inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {})))
+                            .catch(() => undefined).finally(release);
+                    }}
+                    onView={setView}
+                />
+            </div>
             <Band
                 labels={labels}
                 summary={summary}
+                activity={aimed.moduleid > 0}
                 loading={bandloading || writing}
                 error={banderror}
                 onRetry={() => retry(() => loadBand(query.current))}
-            />
-            <Bar
-                labels={labels}
-                assets={props.assets}
-                narrow={narrow}
-                total={rows === null ? null : rows.total}
-                filters={filters}
-                columns={allcolumns.filter((column) => !column.key.startsWith('identity:'))}
-                maxcolumns={props.maxcolumns}
-                usedefault={usedefault}
-                haswidths={Object.keys(widths).length > 0}
-                view={view}
-                search={searchtext}
-                searchmin={props.searchmin}
-                searching={rowsloading}
-                tableurl={props.tableurl}
-                downloadurl={props.downloadurl}
-                formats={props.formats}
-                moduleid={props.moduleid}
-                groupid={props.groupid}
-                appliedsearch={current.search}
-                downloadable={rows !== null && rows.total > 0}
-                downloadheld={unstored}
-                onSearch={onSearch}
-                onFilter={(filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value))}
-                onRemoveFilter={(filter) => storeFilters(without(wanted.current ?? filters, filter))}
-                onClearFilters={() => writeFilters(without(filters), () => resetFilters(reportid, target))}
-                onClearAll={() => {
-                    typed('');
-                    searchhold.current?.();
-                    searchhold.current = null;
-                    const searched = query.current.search !== '';
-                    query.current = {...query.current, search: ''};
-                    if (wanted.current !== null || filters.some((filter) => filter.applied)) {
-                        writeFilters(without(filters), () => resetFilters(reportid, target));
-                        if (searched) {
-                            // The search is no part of the write: its clearing is read even when the write fails.
-                            query.current = {...query.current, page: 0};
-                            owed.current = true;
-                        }
-                    } else {
-                        run({page: 0}, true);
-                    }
-                }}
-                onColumn={onColumn}
-                onDefaultColumns={() => {
-                    // The server forgets the widths with the column choice.
-                    setWidths({});
-                    columnsasked.current = null;
-                    if (rows) {
-                        setRows(withColumns(rows, null));
-                    }
-                    // Sent again after a failure, it keeps a width set since.
-                    choose(COLUMNS, () => setPreference(props.courseid,
-                        Object.keys(widthsnow.current).length > 0
-                            ? preferenceOf(true, [], widthsnow.current)
-                            : {usedefault: true, columns: [], widths: []}), {});
-                }}
-                onResetWidths={() => {
-                    setWidths({});
-                    const release = hold('theme_dimensions/classreport:width');
-                    inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {})))
-                        .catch(() => undefined).finally(release);
-                }}
-                onView={setView}
             />
             <RowsRegion
                 labels={labels}
@@ -814,7 +903,7 @@ const ClassReportView = (props: ViewProps): ReactElement => {
                 error={rowserror}
                 problem={unsaved ? labels.saveerror : labels.loaderror}
                 total={rows?.total ?? 0}
-                filtered={filtered}
+                filtered={narrows(filters, current.search, aimed.groupid)}
                 cards={cards}
                 narrow={narrow}
                 skeleton={{columns: skeleton, lead: LEAD, widths, sizing: SIZING}}

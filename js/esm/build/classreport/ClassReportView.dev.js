@@ -25,8 +25,10 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * are not those the chips name, and their download is held back; it is held too while the columns on show are not the
  * stored ones, which are the file's. An error goes as the next attempt starts, so a second one in a row is announced again.
  *
- * Every request posts the group the page resolved (the props' groupid, never -1), so a read never depends on
- * the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
+ * Every request posts the activity and the group in force: those the page was opened on (the props'), then the reader's
+ * own choice in the panel. They are parameters of the report and no stored filter, so a choice is read at once; the
+ * page's address follows it (aim()), and a reload or a shared link opens on the same. The group is never -1, so a read
+ * never depends on the session's choice changing in another tab. One request is in flight per region in effect: core's ajax
  * cannot abort, so each region numbers its requests and drops any answer but the newest. The search is sent
  * 300 ms after the last key, from two characters. The first load draws skeletons with aria-busy; later ones
  * keep the old rows, dimmed, under a 2 px line. The view (Automatic, Table, Cards) is remembered in this browser
@@ -53,7 +55,8 @@ import { Cards } from "./Cards";
 import { LEAD, SIZING } from "./cells";
 import { allValues, withChoice, without } from "./filters";
 import { Grid } from "./Grid";
-import { getRows, getSummary, resetFilters, setFilters, setPreference } from "./repository";
+import { LearnerPicker } from "./LearnerPicker";
+import { aimedUrl, getRows, getSummary, resetFilters, setFilters, setPreference } from "./repository";
 const RATED = "theme_dimensions/classratings:rated";
 const ROOT = '[data-region="dim-comp-classreport"]';
 const FILTERS = "theme_dimensions/classreport:filters";
@@ -67,14 +70,23 @@ const preferenceOf = /* @__PURE__ */ __name((usedefault, chosen, widths) => ({ u
 const withColumns = /* @__PURE__ */ __name((answer, asked) => asked === null ? { ...answer, preference: { usedefault: true, columns: [], widths: [] } } : {
   ...answer,
   columns: answer.columns.map((column) => column.fixed ? column : { ...column, active: asked.includes(column.key) }),
+  chosen: asked,
   preference: { ...answer.preference, usedefault: false, columns: asked }
 }, "withColumns");
+const competencyKeys = /* @__PURE__ */ __name((rows) => {
+  const active = (rows?.columns ?? []).filter((column) => !column.fixed && column.active).map((column) => column.key);
+  return {
+    active,
+    chosen: [.../* @__PURE__ */ new Set([...rows?.chosen ?? [], ...active])],
+    usedefault: rows?.preference.usedefault ?? true
+  };
+}, "competencyKeys");
+const choicesOf = /* @__PURE__ */ __name((rows) => rows && { moduleid: rows.modules, groupid: rows.groups }, "choicesOf");
+const narrows = /* @__PURE__ */ __name((filters, search, groupid) => search !== "" || groupid > 0 || filters.some((filter) => filter.applied), "narrows");
 const ClassReportView = /* @__PURE__ */ __name((props) => {
   const { labels, reportid } = props;
-  const target = useMemo(
-    () => ({ courseid: props.courseid, moduleid: props.moduleid, groupid: props.groupid }),
-    [props.courseid, props.moduleid, props.groupid]
-  );
+  const target = useRef({ courseid: props.courseid, moduleid: props.moduleid, groupid: props.groupid });
+  const [aimed, setAimed] = useState(target.current);
   const root = useRef(null);
   const narrow = useNarrow(root);
   const [view, setViewState] = useState(() => storedView(VIEW_KEY));
@@ -134,7 +146,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     if (Object.keys(failed.current).length === 0 && !pagePress().over()) {
       setRowserror(false);
     }
-    getRows(target, asked2, countsowed.current).then(async (answer) => {
+    getRows(target.current, asked2, countsowed.current).then(async (answer) => {
       await pressThrough();
       if (seq !== rowsseq.current) {
         return;
@@ -168,7 +180,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         setRowsloading(false);
       }
     });
-  }, [target, setWidths]);
+  }, [setWidths]);
   const loadBand = useCallback((asked2) => {
     const seq = ++bandseq.current;
     if (!bandhold.current) {
@@ -178,7 +190,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     if (!pagePress().over()) {
       setBanderror(false);
     }
-    getSummary(target, asked2.search).then(async (answer) => {
+    getSummary(target.current, asked2.search).then(async (answer) => {
       await pressThrough();
       if (seq === bandseq.current) {
         setSummary(answer);
@@ -193,7 +205,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
         setBandloading(false);
       }
     });
-  }, [target]);
+  }, []);
   const resend = useCallback(() => {
     const again = Object.values(failed.current);
     if (again.length === 0) {
@@ -365,17 +377,41 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     setAsked(next);
     choose(FILTERS, write, { page: 0 });
   }, "writeFilters");
-  const storeFilters = /* @__PURE__ */ __name((next) => writeFilters(next, () => setFilters(reportid, target, allValues(next))), "storeFilters");
-  const filters = (asked ?? rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter);
-  const allcolumns = rows?.columns ?? [];
-  const usedefault = rows?.preference.usedefault ?? true;
-  const chosenkeys = allcolumns.filter((column) => !column.fixed && column.active).map((column) => column.key);
-  const onColumn = /* @__PURE__ */ __name((key, on) => {
-    const shown2 = chosenkeys.length + (on ? 1 : -1);
-    if (!on && shown2 < 1) {
+  const storeFilters = /* @__PURE__ */ __name((next) => writeFilters(next, () => setFilters(reportid, target.current, allValues(next))), "storeFilters");
+  const aim = /* @__PURE__ */ __name((change) => {
+    const next = { ...target.current, ...change };
+    if (next.moduleid === target.current.moduleid && next.groupid === target.current.groupid) {
+      return false;
+    }
+    target.current = next;
+    setAimed(next);
+    window.history.replaceState(window.history.state, "", aimedUrl(
+      window.location.href,
+      next,
+      next.groupid !== props.groupid || new URL(window.location.href).searchParams.has("group")
+    ));
+    return true;
+  }, "aim");
+  const releaseAll = /* @__PURE__ */ __name((searched) => {
+    const moved = aim({ moduleid: 0, groupid: 0 });
+    if (wanted.current === null && !filters.some((filter) => filter.applied)) {
+      run({ page: 0 }, true);
       return;
     }
-    if (on && shown2 > props.maxcolumns) {
+    writeFilters(without(filters), () => resetFilters(reportid, target.current));
+    if (searched || moved) {
+      query.current = { ...query.current, page: 0 };
+      owed.current = true;
+    }
+  }, "releaseAll");
+  const filters = (asked ?? rows?.filters ?? []).map((filter) => counted[filter.name] ? { ...filter, options: counted[filter.name].options } : filter);
+  const allcolumns = rows?.columns ?? [];
+  const { active: activekeys, chosen: chosenkeys, usedefault } = competencyKeys(rows);
+  const onColumn = /* @__PURE__ */ __name((key, on) => {
+    if (!on && activekeys.length < 2) {
+      return;
+    }
+    if (on && chosenkeys.length + 1 > props.maxcolumns) {
       return;
     }
     const next = on ? [...chosenkeys, key] : chosenkeys.filter((chosen) => chosen !== key);
@@ -429,7 +465,8 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     run({ sort: key, direction, page: 0 }, false);
   }, "onSort");
   const list = useMemo(() => (rows?.rows ?? []).map((row) => ({ ...row, id: row.userid })), [rows]);
-  const filtered = filters.some((filter) => filter.applied) || current.search !== "";
+  const choices = choicesOf(rows);
+  const tableurl = aimedUrl(props.tableurl, aimed, choices !== null && choices.groupid.length > 0);
   const identity = allcolumns.filter((column) => column.key.startsWith("identity:"));
   const competencies = allcolumns.filter((column) => !column.fixed && column.active);
   const shown = allcolumns.filter((column) => column.key === LEAD || !column.fixed && column.active);
@@ -438,7 +475,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
   if (rows !== null) {
     body = cards ? /* @__PURE__ */ jsxDEV(Cards, { labels, columns: competencies, identity, rows: list, single: narrow }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-      lineNumber: 710,
+      lineNumber: 794,
       columnNumber: 13
     }) : /* @__PURE__ */ jsxDEV(
       Grid,
@@ -458,7 +495,7 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
       false,
       {
         fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 712,
+        lineNumber: 796,
         columnNumber: 13
       }
     );
@@ -471,145 +508,166 @@ const ClassReportView = /* @__PURE__ */ __name((props) => {
     active: true,
     fixed: key === LEAD
   }));
-  return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-root", ref: root, "data-region": "dim-comp-rview-view", children: [
-    /* @__PURE__ */ jsxDEV(
-      Band,
-      {
-        labels,
-        summary,
-        loading: bandloading || writing,
-        error: banderror,
-        onRetry: () => retry(() => loadBand(query.current))
-      },
-      void 0,
-      false,
-      {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 737,
-        columnNumber: 13
-      }
-    ),
-    /* @__PURE__ */ jsxDEV(
-      Bar,
-      {
-        labels,
-        assets: props.assets,
-        narrow,
-        total: rows === null ? null : rows.total,
-        filters,
-        columns: allcolumns.filter((column) => !column.key.startsWith("identity:")),
-        maxcolumns: props.maxcolumns,
-        usedefault,
-        haswidths: Object.keys(widths).length > 0,
-        view,
-        search: searchtext,
-        searchmin: props.searchmin,
-        searching: rowsloading,
-        tableurl: props.tableurl,
-        downloadurl: props.downloadurl,
-        formats: props.formats,
-        moduleid: props.moduleid,
-        groupid: props.groupid,
-        appliedsearch: current.search,
-        downloadable: rows !== null && rows.total > 0,
-        downloadheld: unstored,
-        onSearch,
-        onFilter: (filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value)),
-        onRemoveFilter: (filter) => storeFilters(without(wanted.current ?? filters, filter)),
-        onClearFilters: () => writeFilters(without(filters), () => resetFilters(reportid, target)),
-        onClearAll: () => {
-          typed("");
-          searchhold.current?.();
-          searchhold.current = null;
-          const searched = query.current.search !== "";
-          query.current = { ...query.current, search: "" };
-          if (wanted.current !== null || filters.some((filter) => filter.applied)) {
-            writeFilters(without(filters), () => resetFilters(reportid, target));
-            if (searched) {
-              query.current = { ...query.current, page: 0 };
-              owed.current = true;
+  return /* @__PURE__ */ jsxDEV(
+    "div",
+    {
+      className: "dim-comp-rview-root" + (narrow ? " dim-comp-rview-root--narrow" : ""),
+      ref: root,
+      "data-region": "dim-comp-rview-view",
+      children: [
+        /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-head", children: [
+          /* @__PURE__ */ jsxDEV(LearnerPicker, { labels, searchmin: props.searchmin, target: aimed }, void 0, false, {
+            fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+            lineNumber: 826,
+            columnNumber: 17
+          }),
+          /* @__PURE__ */ jsxDEV(
+            Bar,
+            {
+              labels,
+              assets: props.assets,
+              narrow,
+              total: rows === null ? null : rows.total,
+              filters,
+              columns: allcolumns.filter((column) => !column.key.startsWith("identity:")),
+              maxcolumns: props.maxcolumns,
+              elsewhere: chosenkeys.length - activekeys.length,
+              usedefault,
+              haswidths: Object.keys(widths).length > 0,
+              view,
+              search: searchtext,
+              searchmin: props.searchmin,
+              searching: rowsloading,
+              tableurl,
+              downloadurl: props.downloadurl,
+              formats: props.formats,
+              aim: aimed,
+              choices,
+              appliedsearch: current.search,
+              downloadable: rows !== null && rows.total > 0,
+              downloadheld: unstored,
+              onSearch,
+              onFilter: (filter, value) => storeFilters(withChoice(wanted.current ?? filters, filter, value)),
+              onRemoveFilter: (filter) => storeFilters(without(wanted.current ?? filters, filter)),
+              onAim: (change) => {
+                if (aim(change)) {
+                  run({ page: 0 }, true);
+                }
+              },
+              onClearFilters: () => releaseAll(false),
+              onClearAll: () => {
+                typed("");
+                searchhold.current?.();
+                searchhold.current = null;
+                const searched = query.current.search !== "";
+                query.current = { ...query.current, search: "" };
+                releaseAll(searched);
+              },
+              onColumn,
+              onDefaultColumns: () => {
+                setWidths({});
+                columnsasked.current = null;
+                if (rows) {
+                  setRows(withColumns(rows, null));
+                }
+                choose(COLUMNS, () => setPreference(
+                  props.courseid,
+                  Object.keys(widthsnow.current).length > 0 ? preferenceOf(true, [], widthsnow.current) : { usedefault: true, columns: [], widths: [] }
+                ), {});
+              },
+              onResetWidths: () => {
+                setWidths({});
+                const release = hold("theme_dimensions/classreport:width");
+                inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {}))).catch(() => void 0).finally(release);
+              },
+              onView: setView
+            },
+            void 0,
+            false,
+            {
+              fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+              lineNumber: 827,
+              columnNumber: 17
             }
-          } else {
-            run({ page: 0 }, true);
+          )
+        ] }, void 0, true, {
+          fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+          lineNumber: 825,
+          columnNumber: 13
+        }),
+        /* @__PURE__ */ jsxDEV(
+          Band,
+          {
+            labels,
+            summary,
+            activity: aimed.moduleid > 0,
+            loading: bandloading || writing,
+            error: banderror,
+            onRetry: () => retry(() => loadBand(query.current))
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+            lineNumber: 890,
+            columnNumber: 13
           }
-        },
-        onColumn,
-        onDefaultColumns: () => {
-          setWidths({});
-          columnsasked.current = null;
-          if (rows) {
-            setRows(withColumns(rows, null));
+        ),
+        /* @__PURE__ */ jsxDEV(
+          RowsRegion,
+          {
+            labels,
+            loading: rowsloading || writing,
+            loaded: rows !== null && !(unread && rows.total === 0),
+            error: rowserror,
+            problem: unsaved ? labels.saveerror : labels.loaderror,
+            total: rows?.total ?? 0,
+            filtered: narrows(filters, current.search, aimed.groupid),
+            cards,
+            narrow,
+            skeleton: { columns: skeleton, lead: LEAD, widths, sizing: SIZING },
+            onRetry: () => retry(() => loadRows(query.current, true)),
+            children: body
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+            lineNumber: 898,
+            columnNumber: 13
           }
-          choose(COLUMNS, () => setPreference(
-            props.courseid,
-            Object.keys(widthsnow.current).length > 0 ? preferenceOf(true, [], widthsnow.current) : { usedefault: true, columns: [], widths: [] }
-          ), {});
-        },
-        onResetWidths: () => {
-          setWidths({});
-          const release = hold("theme_dimensions/classreport:width");
-          inTurn(() => setPreference(props.courseid, preferenceOf(usedefault, chosenkeys, {}))).catch(() => void 0).finally(release);
-        },
-        onView: setView
-      },
-      void 0,
-      false,
-      {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 744,
-        columnNumber: 13
-      }
-    ),
-    /* @__PURE__ */ jsxDEV(
-      RowsRegion,
-      {
-        labels,
-        loading: rowsloading || writing,
-        loaded: rows !== null && !(unread && rows.total === 0),
-        error: rowserror,
-        problem: unsaved ? labels.saveerror : labels.loaderror,
-        total: rows?.total ?? 0,
-        filtered,
-        cards,
-        narrow,
-        skeleton: { columns: skeleton, lead: LEAD, widths, sizing: SIZING },
-        onRetry: () => retry(() => loadRows(query.current, true)),
-        children: body
-      },
-      void 0,
-      false,
-      {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 809,
-        columnNumber: 13
-      }
-    ),
-    rows !== null && rows.total > 0 ? /* @__PURE__ */ jsxDEV(
-      Pager,
-      {
-        labels,
-        page: current.page,
-        perpage: current.perpage,
-        perpages: props.perpages,
-        total: rows.total,
-        shown: rows.rows.length,
-        narrow,
-        onPage: (page) => run({ page }, false),
-        onPerpage: (perpage) => run({ perpage, page: 0 }, false)
-      },
-      void 0,
-      false,
-      {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-        lineNumber: 826,
-        columnNumber: 17
-      }
-    ) : null
-  ] }, void 0, true, {
-    fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
-    lineNumber: 736,
-    columnNumber: 9
-  });
+        ),
+        rows !== null && rows.total > 0 ? /* @__PURE__ */ jsxDEV(
+          Pager,
+          {
+            labels,
+            page: current.page,
+            perpage: current.perpage,
+            perpages: props.perpages,
+            total: rows.total,
+            shown: rows.rows.length,
+            narrow,
+            onPage: (page) => run({ page }, false),
+            onPerpage: (perpage) => run({ perpage, page: 0 }, false)
+          },
+          void 0,
+          false,
+          {
+            fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+            lineNumber: 915,
+            columnNumber: 17
+          }
+        ) : null
+      ]
+    },
+    void 0,
+    true,
+    {
+      fileName: "public/theme/dimensions/js/esm/src/classreport/ClassReportView.tsx",
+      lineNumber: 820,
+      columnNumber: 9
+    }
+  );
 }, "ClassReportView");
 var ClassReportView_default = ClassReportView;
 export {
