@@ -80,6 +80,7 @@ function theme_dimensions_get_main_scss_content($theme) {
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_sheet.scss');
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_learner.scss');
         $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_staff.scss');
+        $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/workshop_grades.scss');
     }
 
     // Then the category showcase, scoped under the body class its renderer adds.
@@ -341,6 +342,15 @@ function theme_dimensions_user_preferences(): array {
             'null' => NULL_ALLOWED,
             'default' => null,
             'permissioncallback' => [\theme_dimensions\local\competency\classreportpreference::class, 'preference_editable'],
+        ],
+        // The works of a Workshop activity a teacher reviewed, one preference per activity. Declared to be refused, as the one
+        // above: workshopreview.php is its one writer.
+        \theme_dimensions\local\workshop_review::PATTERN => [
+            'isregex' => true,
+            'type' => PARAM_RAW,
+            'null' => NULL_ALLOWED,
+            'default' => null,
+            'permissioncallback' => [\theme_dimensions\local\workshop_review::class, 'preference_editable'],
         ],
     ];
 }

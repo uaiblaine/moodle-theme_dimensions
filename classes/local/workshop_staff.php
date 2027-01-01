@@ -97,7 +97,7 @@ class workshop_staff {
      * The works of those people, oldest first, each with how many assessments it was given and how many are made.
      *
      * @return array Records by id: id, title, authorid, timecreated, timemodified, graded (calculated or set by
-     *               hand), calculated, allocated, assessed.
+     *               hand), allocated, assessed.
      */
     public function works(): array {
         global $DB;
@@ -106,7 +106,6 @@ class workshop_staff {
             $records = $authors ? $DB->get_records_sql(
                 "SELECT s.id, s.title, s.authorid, s.timecreated, s.timemodified,
                         CASE WHEN s.grade IS NULL AND s.gradeover IS NULL THEN 0 ELSE 1 END AS graded,
-                        CASE WHEN s.grade IS NULL THEN 0 ELSE 1 END AS calculated,
                         COUNT(a.id) AS allocated, COUNT(a.grade) AS assessed
                    FROM {workshop_submissions} s
               LEFT JOIN {workshop_assessments} a ON a.submissionid = s.id

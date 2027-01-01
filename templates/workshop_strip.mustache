@@ -1,0 +1,46 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_strip
+
+    The grades a work received, as dots on a line from 0 to the maximum, and the one calculated from them as an upright line.
+
+    Every place is a whole number from 0 to 100, clamped in PHP: it is written in a style attribute.
+
+    Context variables required for this template:
+    * label - What the drawing shows, in words.
+    * from, width - Where the line between the lowest and the highest grade starts, and how long it is.
+    * apart - Whether a grade stands far from the others.
+    * dots - Each place with a grade: at, and times when more than one grade is there.
+    * calculated - Optional. Where the calculated grade is: at.
+
+    Example context (json):
+    {
+        "label": "Grades received: 13; 80, of 80. Calculated grade: 47.",
+        "from": 16,
+        "width": 84,
+        "apart": true,
+        "dots": [{"at": 16, "times": ""}, {"at": 100, "times": 2}],
+        "calculated": {"at": 59}
+    }
+}}
+<span class="dim-workshop-strip{{#apart}} is-apart{{/apart}}" role="img" aria-label="{{label}}">
+    <span class="dim-workshop-strip__line">
+        <i class="dim-workshop-strip__range" style="--dim-strip-at: {{from}}%; --dim-strip-width: {{width}}%"></i>
+        {{#dots}}<i class="dim-workshop-strip__dot" style="--dim-strip-at: {{at}}%">{{#times}}<small>×{{times}}</small>{{/times}}</i>{{/dots}}
+        {{#calculated}}<i class="dim-workshop-strip__mark" style="--dim-strip-at: {{at}}%"></i>{{/calculated}}
+    </span>
+</span>

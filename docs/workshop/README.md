@@ -103,7 +103,7 @@ the phase. The manual allocation is drawn as one row per person.
 | A tutor in no group of separate ones sees nobody | Core says so in the submission phase alone. |
 | An example without the teacher's own assessment is marked | Core counts it as ready, and the learner has nothing to compare with. |
 | Who has a teacher's right and also sends a work keeps core's page | It has both parts. An administrator, who may do everything without a role for it, gets the teacher's. |
-| Core's report stays, folded while the works are assessed | It is the only place with each assessment; its redesign is stage 4. |
+| Core's report stays, folded until the activity is closed | It is the only place with every assessment in one table. |
 | What is missing is said to everybody and asked only of who may do it | A tutor who may not edit the form was told that all was ready. |
 | Who sent a work is told to who holds both "view all" capabilities | Core opens its list with one and fills it only with the other. |
 | Works without an assessor are never called ready, the scheduled allocation included | It runs only in the submission phase, so ending the phase first means that it never runs. |
@@ -115,6 +115,36 @@ the phase. The manual allocation is drawn as one row per person.
 Left out of the drawing: writing to the people who are behind, and choosing the works to publish from this page. Both need a
 script of their own and are stage 5.
 
+## Stage 4: the grades before they are released
+
+While the grades are calculated, the teacher's page says which works to look at, lists every work with its grades on a line,
+and opens each one with its assessments side by side.
+
+What makes a sign was chosen on a class of known grades: 96 synthetic activities with 5,063 works and 18,165 assessments, then
+200 others (10,682 works) no choice had seen, with the noise of a published study of peer grading.
+
+| Sign | Rule | On those works |
+|---|---|---|
+| Grades far apart | A grade 40 % of the scale or more from the median of the others | 89 % of the works marked had an assessment out of place; in 44 % the final grade was wrong |
+| Same grade for all | Three assessments or more, all equal | 89 % of the people marked were careless; it finds 45 % of them |
+| Assessments missing | Fewer made than given | A count |
+
+| Decision | Reason |
+|---|---|
+| The page never says that the other works are right | 20 % of the works without a sign had a wrong grade. |
+| A sign says that grades are far apart, never that an assessor is bad | A work that is hard to judge spreads the grades as well. |
+| A grade corrected by each assessor's habit is not shown | It helped in one study of real classes and not in another. It waits for a class whose teacher also assesses. |
+| No grade is compared where only comments are given | Core stores the full grade for everybody there. |
+| An assessment without weight makes no sign, and a grade set by hand settles the work | The teacher has already decided. |
+| A calculation is out of date when the mean no longer gives the stored grade | A change of weight leaves no date in core. |
+| A draw of three works without a sign | When every colleague lets the same mistake pass, nobody disagrees. |
+| The number of the draw is in the address | The same works are there after a reload and after reading one. |
+| What was reviewed is the teacher's own preference, one per activity | Without it the list never ends. It is a mark on a screen, not a grade: nobody else sees it, and a backup does not carry it. |
+| It keeps six characters of what was looked at, not the work's id | Another assessment, grade or weight brings the work back. |
+| At most 222 reviews for one activity, the newest | A preference holds 1,333 characters. |
+| Who may not know an author reads the works by their titles | Core's report names every participant to whoever reads the assessments; this page does not. |
+| Nothing is graded here | The weight, the grade and the teacher's own assessment are set on core's pages, each one press away. |
+
 ## Known and left alone
 
 - Core's phase board is left for who only looks at the activity and for who both teaches and sends a work. It keeps core's
@@ -125,4 +155,4 @@ script of their own and are stage 5.
 
 ## Next stages
 
-4, the grading phase with signs of disagreement. 5, writing to who is behind, sending, assessing the next colleague and switching phase without a reload. Each one waits for the owner's decision.
+5, writing to who is behind, sending, assessing the next colleague and switching phase without a reload. Each one waits for the owner's decision.

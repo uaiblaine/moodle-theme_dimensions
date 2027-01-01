@@ -71,6 +71,7 @@ class workshop_staff_page implements \renderable, \templatable {
      * @param string $show Which people of the list to show, '' for the list's own first choice.
      * @param string $search A part of a name to look for.
      * @param int $listpage The page of the list, from 0.
+     * @param workshop_grades|null $grades The grades to look at before they are released, for who may read them.
      */
     public function __construct(
         /** @var workshop_staff What the teacher has in front of them. */
@@ -83,6 +84,8 @@ class workshop_staff_page implements \renderable, \templatable {
         private readonly string $search = '',
         /** @var int The page of the list. */
         private readonly int $listpage = 0,
+        /** @var workshop_grades|null The grades to look at before they are released. */
+        private readonly ?workshop_grades $grades = null,
     ) {
         $this->workshop = $staff->workshop;
         $this->context = $staff->workshop->context;
@@ -125,10 +128,15 @@ class workshop_staff_page implements \renderable, \templatable {
             'aside' => $aside,
             'columns' => $main && $aside,
             'hascards' => $main || $aside,
-            'calculation' => $this->core['calculation'] ?? '',
+            'grades' => $this->grades?->export($output),
+            'calculation' => ($this->core['calculation'] ?? '') === '' ? null : [
+                'content' => $this->core['calculation'],
+                // Folded once it has nothing to do, except for who does not see whether it has.
+                'open' => !$this->grades || !$this->calculated(),
+            ],
             'report' => ($this->core['report'] ?? '') === '' ? null : [
                 'content' => $this->core['report'],
-                'open' => $this->phase !== \workshop::PHASE_ASSESSMENT || !empty($this->core['reportopen']),
+                'open' => $this->phase === \workshop::PHASE_CLOSED || !empty($this->core['reportopen']),
             ],
             'toolbox' => $this->core['toolbox'] ?? '',
         ];
@@ -379,30 +387,84 @@ class workshop_staff_page implements \renderable, \templatable {
         if (!$this->sees_assessments() || !has_capability('mod/workshop:overridegrades', $this->context)) {
             return $this->now_phase();
         }
-        // A work nobody assessed has no grade to calculate.
-        $waiting = count(array_filter(
-            $this->staff->works(),
-            static fn(\stdClass $work): bool => !$work->calculated && $work->assessed > 0
-        ));
+        $signs = $this->grades->signs;
+        $calculate = ['label' => get_string('workshopstaffcalculate_do', 'theme_dimensions'), 'url' => '#dim-workshop-calculation'];
+        $waiting = count($signs->waiting());
         if ($waiting) {
             return [
                 get_string('workshopstaffcalculate', 'theme_dimensions'),
                 [$waiting === 1
                     ? get_string('workshopstaffcalculate_one', 'theme_dimensions')
                     : get_string('workshopstaffcalculate_text', 'theme_dimensions', $waiting)],
-                ['label' => get_string('workshopstaffcalculate_do', 'theme_dimensions'), 'url' => '#dim-workshop-calculation'],
+                $calculate,
                 false,
             ];
         }
-        if (!array_filter($this->staff->works(), static fn(\stdClass $work): bool => (bool) $work->calculated)) {
+        $outdated = count($signs->outdated());
+        if ($outdated) {
+            return [
+                get_string('workshopstaffrecalculate', 'theme_dimensions'),
+                [$outdated === 1
+                    ? get_string('workshopstaffrecalculate_one', 'theme_dimensions')
+                    : get_string('workshopstaffrecalculate_text', 'theme_dimensions', $outdated)],
+                $calculate,
+                false,
+            ];
+        }
+        $works = $signs->works();
+        $graded = array_filter($works, static fn(\stdClass $work): bool => $work->grade !== null);
+        if (!$graded) {
             return [get_string('workshopstaffnogrades', 'theme_dimensions'), [], null, false];
+        }
+        $pending = count($this->grades->pending());
+        if ($pending) {
+            $rest = count($graded) - count(array_intersect_key($graded, $signs->signed()));
+            return [
+                $pending === 1
+                    ? get_string('workshopstaffreviewone', 'theme_dimensions')
+                    : get_string('workshopstaffreview', 'theme_dimensions', $pending),
+                [
+                    get_string('workshopstaffuptodate', 'theme_dimensions'),
+                    match ($rest) {
+                        0 => '',
+                        1 => get_string('workshopstaffunsignedone', 'theme_dimensions'),
+                        default => get_string('workshopstaffunsigned', 'theme_dimensions', $rest),
+                    },
+                    $this->nothing_sent(),
+                ],
+                ['label' => get_string('workshopstaffreview_do', 'theme_dimensions'), 'url' => $this->grades->first_url()],
+                false,
+            ];
         }
         return [
             get_string('workshopstaffcalculated', 'theme_dimensions'),
-            [get_string('workshopstaffcalculated_text', 'theme_dimensions')],
+            [get_string('workshopstaffcalculated_text', 'theme_dimensions'), $this->nothing_sent()],
             null,
             true,
         ];
+    }
+
+    /**
+     * How many people sent no work, and so have no grade for one.
+     *
+     * @return string Empty when everybody did.
+     */
+    private function nothing_sent(): string {
+        $left = count($this->staff->authors()) - count($this->staff->works());
+        return match (true) {
+            $left <= 0 => '',
+            $left === 1 => get_string('workshopstaffmissingone', 'theme_dimensions'),
+            default => get_string('workshopstaffmissing', 'theme_dimensions', $left),
+        };
+    }
+
+    /**
+     * Whether every grade that can be calculated is, and from the assessments as they are now.
+     *
+     * @return bool
+     */
+    private function calculated(): bool {
+        return !$this->grades->signs->waiting() && !$this->grades->signs->outdated();
     }
 
     /**
@@ -419,12 +481,7 @@ class workshop_staff_page implements \renderable, \templatable {
             $title = $graded === 1
                 ? get_string('workshopstaffgradedone', 'theme_dimensions')
                 : get_string('workshopstaffgraded', 'theme_dimensions', $graded);
-            $left = count($this->staff->authors()) - count($works);
-            $texts[] = match (true) {
-                $left <= 0 => '',
-                $left === 1 => get_string('workshopstaffmissingone', 'theme_dimensions'),
-                default => get_string('workshopstaffmissing', 'theme_dimensions', $left),
-            };
+            $texts[] = $this->nothing_sent();
         }
         $course = \core\context\course::instance($this->workshop->course->id);
         $gradebook = has_all_capabilities(['gradereport/grader:view', 'moodle/grade:viewall'], $course) ? [
@@ -574,6 +631,15 @@ class workshop_staff_page implements \renderable, \templatable {
                 1 => get_string('workshopstaffungradedone', 'theme_dimensions'),
                 default => get_string('workshopstaffungraded', 'theme_dimensions', $ungraded),
             });
+            if ($this->grades?->signs->outdated()) {
+                $checks[] = $check(false, get_string('workshopstaffoutdated', 'theme_dimensions'));
+            }
+            $pending = count($this->grades?->pending() ?? []);
+            if ($pending) {
+                $checks[] = $check(false, $pending === 1
+                    ? get_string('workshopstaffpendingreviewone', 'theme_dimensions')
+                    : get_string('workshopstaffpendingreview', 'theme_dimensions', $pending));
+            }
         }
         return $checks;
     }

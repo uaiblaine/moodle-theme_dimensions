@@ -91,8 +91,8 @@ final class scale_ratchet_test extends \basic_testcase {
         'competency.scss', 'competencyreport.scss', 'contest.scss', 'coursenotice.scss', 'darkrepairs.scss', 'dimensionskit.scss',
         'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss',
         'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss',
-        'sheets.scss', 'tertiarynav.scss', 'workshop.scss', 'workshop_learner.scss', 'workshop_sheet.scss',
-        'workshop_staff.scss',
+        'sheets.scss', 'tertiarynav.scss', 'workshop.scss', 'workshop_grades.scss', 'workshop_learner.scss',
+        'workshop_sheet.scss', 'workshop_staff.scss',
     ];
 
     /**

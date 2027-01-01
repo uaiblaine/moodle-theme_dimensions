@@ -49,6 +49,65 @@ final class workshop_marks {
      *         HTML, the best mark first) and `comments` (plain texts). Empty for a strategy that is not core's.
      */
     public static function by_criterion(\workshop $workshop, array $assessmentids): array {
+        $criteria = [];
+        foreach (self::answers($workshop, $assessmentids) as [$criterion, $answers]) {
+            $criteria[] = [
+                'name' => self::name($workshop, $criterion),
+                'marks' => self::count(self::labels($workshop, $criterion), $answers),
+                'comments' => array_values(array_filter(
+                    array_map(static fn(\stdClass $answer): string => trim((string) $answer->peercomment), $answers),
+                    static fn(string $comment): bool => $comment !== ''
+                )),
+            ];
+        }
+        return $criteria;
+    }
+
+    /**
+     * The criteria of an activity with what each of the given assessments marked, side by side.
+     *
+     * @param \workshop $workshop The activity.
+     * @param array $assessmentids The assessments, already known to be the reader's to see.
+     * @return array One entry per criterion, in the form's order: `name` (HTML) and `cells`, one per assessment in the order
+     *         given, each with the `points` of a rubric's level (plain), the `mark` (HTML) and the `comment` (plain), empty
+     *         where it has none. Empty for a strategy that is not core's.
+     */
+    public static function side_by_side(\workshop $workshop, array $assessmentids): array {
+        global $DB;
+        $criteria = [];
+        foreach (self::answers($workshop, $assessmentids) as [$criterion, $answers]) {
+            $label = self::labels($workshop, $criterion);
+            // The other strategies say the points, or the choice, in the mark itself.
+            $best = $workshop->strategy === 'rubric'
+                ? $DB->get_field('workshopform_rubric_levels', 'MAX(grade)', ['dimensionid' => $criterion->id])
+                : null;
+            $byassessment = array_column($answers, null, 'assessmentid');
+            $cells = [];
+            foreach ($assessmentids as $id) {
+                $answer = $byassessment[$id] ?? null;
+                $marked = $answer && $answer->grade !== null;
+                $cells[] = [
+                    'points' => $marked && $best !== null ? get_string('workshopgrade', 'theme_dimensions', [
+                        'received' => format_float($answer->grade, 2, true, true),
+                        'max' => format_float($best, 2, true, true),
+                    ]) : '',
+                    'mark' => $marked ? (string) $label((float) $answer->grade) : '',
+                    'comment' => trim((string) ($answer->peercomment ?? '')),
+                ];
+            }
+            $criteria[] = ['name' => self::name($workshop, $criterion), 'cells' => $cells];
+        }
+        return $criteria;
+    }
+
+    /**
+     * Each criterion with the answers the given assessments gave to it.
+     *
+     * @param \workshop $workshop The activity.
+     * @param array $assessmentids The assessments.
+     * @return array Pairs of the criterion's record and its answers, in the form's order.
+     */
+    private static function answers(\workshop $workshop, array $assessmentids): array {
         global $DB;
         if (!$assessmentids || !in_array($workshop->strategy, self::STRATEGIES, true)) {
             return [];
@@ -61,34 +120,36 @@ final class workshop_marks {
             "strategy = :strategy AND assessmentid $insql",
             ['strategy' => $workshop->strategy] + $params,
             'id',
-            'id, dimensionid, grade, peercomment'
+            'id, assessmentid, dimensionid, grade, peercomment'
         );
         foreach ($answers as $answer) {
             $given[$answer->dimensionid][] = $answer;
         }
 
         $criteria = [];
-        $table = 'workshopform_' . $workshop->strategy;
-        foreach ($DB->get_records($table, ['workshopid' => $workshop->id], 'sort, id') as $criterion) {
-            $answers = $given[$criterion->id] ?? [];
-            $name = file_rewrite_pluginfile_urls(
-                (string) $criterion->description,
-                'pluginfile.php',
-                $workshop->context->id,
-                $table,
-                'description',
-                $criterion->id
-            );
-            $criteria[] = [
-                'name' => format_text($name, $criterion->descriptionformat, ['context' => $workshop->context]),
-                'marks' => self::count(self::labels($workshop, $criterion), $answers),
-                'comments' => array_values(array_filter(
-                    array_map(static fn(\stdClass $answer): string => trim((string) $answer->peercomment), $answers),
-                    static fn(string $comment): bool => $comment !== ''
-                )),
-            ];
+        foreach ($DB->get_records('workshopform_' . $workshop->strategy, ['workshopid' => $workshop->id], 'sort, id') as $row) {
+            $criteria[] = [$row, $given[$row->id] ?? []];
         }
         return $criteria;
+    }
+
+    /**
+     * The text of a criterion, with its files.
+     *
+     * @param \workshop $workshop The activity.
+     * @param \stdClass $criterion The criterion's record in its strategy's table.
+     * @return string HTML
+     */
+    private static function name(\workshop $workshop, \stdClass $criterion): string {
+        $text = file_rewrite_pluginfile_urls(
+            (string) $criterion->description,
+            'pluginfile.php',
+            $workshop->context->id,
+            'workshopform_' . $workshop->strategy,
+            'description',
+            $criterion->id
+        );
+        return format_text($text, $criterion->descriptionformat, ['context' => $workshop->context]);
     }
 
     /**

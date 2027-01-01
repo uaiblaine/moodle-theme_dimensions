@@ -1,0 +1,162 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_review
+
+    One work of a Workshop activity in detail, for the teacher who reviews its grades, beside the list it was opened from.
+
+    Context variables required for this template:
+    * back, previous, next - Addresses. position - Its place in the list.
+    * listtitle, list - The works of the list: title, author, url, current, strip.
+    * title, author, read (the address of the work, or empty), signs (text, attention), reviewed, why, missing, outdated, strip - The work and why to look at it.
+    * grade, gradelabel, max, nograde - Its grade.
+    * table - Optional. heads (name, url), criteria (name as HTML, cells of points, mark as HTML and comment), comments (cells of content
+      as HTML and files), total and figures (name, cells of text), opens (whether the names lead to the assessments).
+    * actions - What may be done: label, url and, for a form, sesskey.
+    * review - Optional. The form that keeps the work as reviewed: script, fields (name, value), label.
+
+    Example context (json):
+    {
+        "back": "#", "previous": "", "next": "#", "position": "1 of 4",
+        "listtitle": "To review",
+        "list": [{"title": "Maps of the neighbourhood", "author": "Ana", "url": "#", "current": true, "strip": {
+                "label": "Grades received: 13; 80, of 80. Calculated grade: 47.",
+                "from": 16, "width": 84, "apart": true,
+                "dots": [{"at": 16, "times": ""}, {"at": 100, "times": ""}], "calculated": {"at": 59}
+            } }],
+        "title": "Maps of the neighbourhood", "author": "Ana", "read": "#",
+        "signs": [{"text": "Grades far apart", "attention": true}], "reviewed": false,
+        "why": "A grade is 32 points or more away from the others.",
+        "missing": "Assessment not made: Lucas.", "outdated": true,
+        "strip": {
+                "label": "Grades received: 13; 80, of 80. Calculated grade: 47.",
+                "from": 16, "width": 84, "apart": true,
+                "dots": [{"at": 16, "times": ""}, {"at": 100, "times": ""}], "calculated": {"at": 59}
+            },
+        "grade": "47", "gradelabel": "Calculated grade", "max": "of 80", "nograde": false,
+        "table": {
+            "heads": [{"name": "Joana", "url": "#"}, {"name": "Karina", "url": "#"}],
+            "criteria": [{"name": "<p>Aims</p>", "cells": [{"points": "3 of 3", "mark": "Clear", "comment": "Good"}, {"points": "0 of 3", "mark": "None", "comment": ""}]}],
+            "comments": {"cells": [{"content": "<p>Well done</p>", "files": [{"name": "notes.pdf", "url": "#"}]}, {"content": "", "files": []}]},
+            "total": {"name": "Grade, of 80", "cells": [{"text": "80"}, {"text": "13"}]},
+            "figures": [{"name": "Weight", "cells": [{"text": "1"}, {"text": "1"}]}],
+            "opens": true
+        },
+        "actions": [{"label": "Assess it myself", "url": "#", "sesskey": "abc"}, {"label": "Read the work", "url": "#"}],
+        "review": {"script": "#", "fields": [{"name": "work", "value": 7}], "label": "Checked, go to the next one"}
+    }
+}}
+<div class="dim-workshop">
+    <div class="dim-workshop-reviewnav">
+        <a href="{{back}}"><i class="fa fa-chevron-left" aria-hidden="true"></i> {{#str}} workshopreviewback, theme_dimensions {{/str}}</a>
+        <span class="dim-workshop-reviewnav__place">{{position}}</span>
+        {{#previous}}<a class="btn btn-sm btn-outline-secondary" href="{{previous}}"><i class="fa fa-chevron-left" aria-hidden="true"></i><span>{{#str}} workshopreviewprevious, theme_dimensions {{/str}}</span></a>{{/previous}}
+        {{#next}}<a class="btn btn-sm btn-outline-secondary" href="{{next}}"><i class="fa fa-chevron-right" aria-hidden="true"></i><span>{{#str}} workshopreviewfollowing, theme_dimensions {{/str}}</span></a>{{/next}}
+    </div>
+    <div class="dim-workshop-columns dim-workshop-reviewcolumns">
+        <div class="dim-workshop-columns__aside dim-workshop-reviewlist">
+            <nav class="dim-workshop-card" aria-label="{{listtitle}}">
+                <h2 class="dim-workshop-card__title">{{listtitle}}</h2>
+                <ul>
+                    {{#list}}
+                    <li class="{{#current}}is-current{{/current}}">
+                        <a href="{{url}}"{{#current}} aria-current="true"{{/current}}><strong>{{title}}</strong>{{#author}} <span>{{author}}</span>{{/author}}</a>
+                        {{#strip}}{{> theme_dimensions/workshop_strip }}{{/strip}}
+                    </li>
+                    {{/list}}
+                </ul>
+            </nav>
+        </div>
+        <section class="dim-workshop-card dim-workshop-reviewwork" aria-labelledby="dim-workshop-review-title">
+            <div class="dim-workshop-gradelist__signs">
+                {{#signs}}<span class="dim-workshop-status{{#attention}} is-attention{{/attention}}">{{#attention}}<i class="fa fa-triangle-exclamation" aria-hidden="true"></i>{{/attention}}{{text}}</span>{{/signs}}
+                {{#reviewed}}<span class="dim-workshop-status is-done"><i class="fa fa-check" aria-hidden="true"></i>{{#str}} workshopreviewed, theme_dimensions {{/str}}</span>{{/reviewed}}
+            </div>
+            <h2 class="dim-workshop-now__title" id="dim-workshop-review-title">{{title}}</h2>
+            <p class="dim-workshop-works__meta">{{author}}{{#read}}{{#author}} · {{/author}}<a href="{{read}}">{{#str}} workshopreviewread, theme_dimensions {{/str}}</a>{{/read}}</p>
+            {{#why}}<p class="dim-workshop-now__text">{{why}}</p>{{/why}}
+            {{#missing}}<p class="dim-workshop-now__text">{{missing}}</p>{{/missing}}
+            {{#outdated}}<p class="dim-workshop-now__text"><strong>{{#str}} workshopreviewoutdated, theme_dimensions {{/str}}</strong></p>{{/outdated}}
+            <div class="dim-workshop-reviewgrade">
+                <dl class="dim-workshop-grades">
+                    <div>
+                        <dt>{{gradelabel}}</dt>
+                        <dd>{{^nograde}}{{grade}}<small> {{max}}</small>{{/nograde}}{{#nograde}}-{{/nograde}}</dd>
+                    </div>
+                </dl>
+                {{#strip}}{{> theme_dimensions/workshop_strip }}{{/strip}}
+            </div>
+            {{#strip}}<p class="dim-workshop-card__text">{{#str}} workshopreviewlegend, theme_dimensions {{/str}}</p>{{/strip}}
+            {{#table}}
+            <div class="dim-workshop-compare" role="region" aria-label="{{#str}} workshopreviewcompare, theme_dimensions {{/str}}" tabindex="0">
+                <table class="table-reboot">
+                    <caption class="visually-hidden">{{#str}} workshopreviewcompare, theme_dimensions {{/str}}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}} workshopreviewcriterion, theme_dimensions {{/str}}</th>
+                            {{#heads}}<th scope="col">{{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}</th>{{/heads}}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#total}}
+                        <tr class="is-strong">
+                            <th scope="row">{{name}}</th>
+                            {{#cells}}<td>{{text}}</td>{{/cells}}
+                        </tr>
+                        {{/total}}
+                        {{#criteria}}
+                        <tr>
+                            <th scope="row"><div class="dim-workshop-criteria__name">{{{name}}}</div></th>
+                            {{#cells}}<td>{{#points}}<strong>{{points}}</strong>{{/points}}{{{mark}}}{{#comment}}<p class="dim-workshop-compare__comment">{{comment}}</p>{{/comment}}</td>{{/cells}}
+                        </tr>
+                        {{/criteria}}
+                        {{#comments}}
+                        <tr>
+                            <th scope="row">{{#str}} overallfeedback, mod_workshop {{/str}}</th>
+                            {{#cells}}<td><div class="dim-workshop-text">{{{content}}}</div>{{#files}}<p><a href="{{url}}">{{name}}</a></p>{{/files}}</td>{{/cells}}
+                        </tr>
+                        {{/comments}}
+                        {{#figures}}
+                        <tr>
+                            <th scope="row">{{name}}</th>
+                            {{#cells}}<td>{{text}}</td>{{/cells}}
+                        </tr>
+                        {{/figures}}
+                    </tbody>
+                </table>
+            </div>
+            {{#opens}}<p class="dim-workshop-card__text">{{#str}} workshopreviewopen, theme_dimensions {{/str}}</p>{{/opens}}
+            {{/table}}
+            <div class="dim-workshop-reviewactions">
+                {{#review}}
+                <form method="post" action="{{script}}">
+                    {{#fields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/fields}}
+                    <button type="submit" class="btn btn-primary">{{label}}</button>
+                </form>
+                {{/review}}
+                {{#actions}}
+                {{#sesskey}}
+                <form method="post" action="{{url}}">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <button type="submit" class="btn btn-outline-secondary">{{label}}</button>
+                </form>
+                {{/sesskey}}
+                {{^sesskey}}<a class="btn btn-outline-secondary" href="{{url}}">{{label}}</a>{{/sesskey}}
+                {{/actions}}
+            </div>
+        </section>
+    </div>
+</div>

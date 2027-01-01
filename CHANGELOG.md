@@ -17,6 +17,19 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
     the group it remembered.
   - A column hidden or shown while an activity is chosen no longer drops the columns chosen for the rest of the course.
   - The *Learners* figure is gone: the bar says how many there are. The lines of the grid are single and the ratings centred.
+- **Workshop activity: the grades to look at before they are released** (2026100755; tier 3: reads grades, one new entry script
+  and one new user preference per activity; no table, service or permission change). With *Theme's layout for the Workshop
+  activity* on, while the grades are calculated, the teacher's page:
+  - Says which works to review and why: a grade far from the others, or an assessment that was not made. It also names who
+    gave every work the same grade. None of this says that a grade is wrong, and the page says that a work without a sign may be.
+  - Lists every work with the grades it received on a line, the calculated grade, and the author's grade for assessing, with a
+    search in larger classes.
+  - Opens a work with its assessments side by side, criterion by criterion, and leads to Moodle's pages to assess it, to
+    change a weight or to set the grade.
+  - Keeps which works the teacher has checked. A work whose assessments change is on the list again.
+  - Draws three works without a sign, to find mistakes that every colleague let pass.
+  - Asks for a new calculation when an assessment or a weight changed after the last one, which Moodle does not say.
+  - Folds Moodle's own report, which stays on the page.
 - **The class report's filter bar ends inside the window** (2026100754; tier 2; no table change), from the family's kit
   2026100508. An open panel or menu is never taller than the room there is for it, and scrolls inside instead. A press
   outside gives the keyboard back to the button it came from, and `/` pressed in a dialogue opens no search behind it.
