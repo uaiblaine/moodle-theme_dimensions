@@ -68,6 +68,7 @@ class theme_dimensions_coverage extends \core\test\phpunit\coverage_info {
         'settings.php',
         'settingstransfer.php',
         'unavailable.php',
+        'workshopreview.php',
     ];
 }
 

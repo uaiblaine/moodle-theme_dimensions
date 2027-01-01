@@ -24,7 +24,7 @@
 
 /**
  * Remove what is the theme's own and not user-authored: its seven user preferences, the class report's columns per
- * course and its report persistents; release the look cohorts.
+ * course and its report persistents, the reviews of each Workshop activity; release the look cohorts.
  *
  * Core's uninstall_plugin() already drops the theme's table and every file of the theme's
  * component, the category hero images and the site-wide fallback among them. The landing page
@@ -54,6 +54,9 @@ function xmldb_theme_dimensions_uninstall() {
 
     // Every reader's columns on the class report of every course: one preference per course, named by pattern.
     \theme_dimensions\local\competency\classreportpreference::delete_all();
+
+    // What every teacher reviewed in every Workshop activity, one preference per activity.
+    \theme_dimensions\local\workshop_review::delete_all();
 
     // Released, not deleted: a smart menu restricted by a look cohort keeps its audience.
     \theme_dimensions\local\lookcohorts::release();

@@ -27,6 +27,7 @@ namespace theme_dimensions\output;
 use theme_dimensions\local\category\criteria;
 use theme_dimensions\local\workshop;
 use theme_dimensions\local\workshop_learner;
+use theme_dimensions\local\workshop_signs;
 use theme_dimensions\local\workshop_staff;
 
 /**
@@ -93,6 +94,22 @@ class mod_workshop_renderer extends \mod_workshop_renderer {
         $grades = has_capability('mod/workshop:overridegrades', $workshop->context);
         $readsall = has_capability('mod/workshop:viewallassessments', $workshop->context);
         $reads = $readsall && !$staff->outside;
+        $show = criteria::param('wsshow', '', PARAM_ALPHA);
+        $search = criteria::param('wssearch', '', PARAM_NOTAGS);
+        $listpage = criteria::param('wspage', 0, PARAM_INT);
+        $list = $reads && $phase === \workshop::PHASE_EVALUATION ? new workshop_grades(
+            new workshop_signs($staff),
+            $show,
+            $search,
+            $listpage,
+            criteria::param('wswork', 0, PARAM_INT),
+            criteria::param('wsseed', 0, PARAM_INT),
+            criteria::param('wsby', 0, PARAM_INT)
+        ) : null;
+        $work = $list?->export_work($this);
+        if ($work) {
+            return $this->render_from_template('theme_dimensions/workshop_review', $work);
+        }
         $core = [
             'report' => $reads && $phase >= \workshop::PHASE_ASSESSMENT
                 ? $this->staff_report($workshop, $staff->groupid, $page, $sortby, $sorthow)
@@ -109,9 +126,10 @@ class mod_workshop_renderer extends \mod_workshop_renderer {
         return $this->render_from_template('theme_dimensions/workshop_staff', (new workshop_staff_page(
             $staff,
             $core,
-            criteria::param('wsshow', '', PARAM_ALPHA),
-            criteria::param('wssearch', '', PARAM_NOTAGS),
-            criteria::param('wspage', 0, PARAM_INT)
+            $show,
+            $search,
+            $listpage,
+            $list
         ))->export_for_template($this));
     }
 

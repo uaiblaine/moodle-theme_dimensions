@@ -258,7 +258,7 @@ final class workshop_staff_page_test extends \advanced_testcase {
         $this->expectOutputString('');
         $html = $this->page($workshop);
         $this->assertSame(['Calculate the grades'], self::texts($html, self::TITLE));
-        $this->assertCount(1, self::find($html, '//section[@id="dim-workshop-calculation"]//form[.mform]'));
+        $this->assertCount(1, self::find($html, '//details[@id="dim-workshop-calculation"]//form[.mform]'));
 
         $DB->set_field('workshop_submissions', 'grade', 80, ['id' => $own]);
         $html = $this->page($workshop);
@@ -267,7 +267,7 @@ final class workshop_staff_page_test extends \advanced_testcase {
 
         $this->teachers_may($workshop, ['mod/workshop:overridegrades'], CAP_PREVENT);
         $html = $this->page($workshop);
-        $this->assertCount(0, self::find($html, '//section[@id="dim-workshop-calculation"]'), 'who may not calculate');
+        $this->assertCount(0, self::find($html, '//details[@id="dim-workshop-calculation"]'), 'who may not calculate');
         $this->assertStringNotContainsString('clearassessments', $html, 'nor clear anything');
     }
 
@@ -333,7 +333,7 @@ final class workshop_staff_page_test extends \advanced_testcase {
 
         // Core's report answers anybody who takes part, and its form of the grades only who reads every assessment.
         $report = '//table[.grading-report]';
-        $calculation = '//section[@id="dim-workshop-calculation"]';
+        $calculation = '//details[@id="dim-workshop-calculation"]';
         $this->teachers_may($workshop, ['mod/workshop:peerassess'], CAP_ALLOW);
         $this->assertCount(0, self::find($this->page($workshop), $report), 'who also assesses');
         $workshop = $this->activity(\workshop::PHASE_EVALUATION);
@@ -364,7 +364,7 @@ final class workshop_staff_page_test extends \advanced_testcase {
             }
             $this->assertCount(
                 $phase === \workshop::PHASE_EVALUATION ? 1 : 0,
-                self::find($html, '//section[@id="dim-workshop-calculation"]//form[.mform]'),
+                self::find($html, '//details[@id="dim-workshop-calculation"]//form[.mform]'),
                 'the calculation is of the whole activity'
             );
         }
