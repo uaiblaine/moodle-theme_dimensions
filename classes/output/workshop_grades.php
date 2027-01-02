@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Theme Dimensions - The grades of a Workshop activity before they are released
+ * Theme Dimensions - The grades of a Workshop activity: what to review before they are released, and the search of its people
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -29,17 +29,18 @@ use theme_dimensions\local\workshop_review;
 use theme_dimensions\local\workshop_signs;
 
 /**
- * The grades a teacher looks at before the activity is closed: what to review, the list of works, and one work in detail.
+ * The grades of an activity for a teacher: what to review while they are calculated, and who sent and assessed what.
  *
  * It is drawn for who reads every assessment ({@see workshop_staff_page}), and names nobody core would not name to them.
  * It writes nothing: a grade, a weight and an assessment are set on core's pages, and what was reviewed in workshopreview.php.
+ * Once the activity is closed core lets nobody change a grade, so only the search of {@see workshop_finder} is left.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class workshop_grades {
-    use workshop_page_parts;
+    use workshop_grade_parts;
 
     /** @var int How many works a page of the list shows. */
     private const PERPAGE = 20;
@@ -47,56 +48,35 @@ class workshop_grades {
     /** @var int How many people a sign names before it counts the others. */
     private const NAMED = 3;
 
-    /** @var \workshop The activity. */
-    private readonly \workshop $workshop;
-
-    /** @var \core\context\module The activity's context. */
-    private readonly \core\context\module $context;
-
-    /** @var bool Whether the reader may know who wrote a work. */
-    private readonly bool $authors;
-
-    /** @var bool Whether the reader may know who assessed a work. */
-    private readonly bool $assessors;
-
     /** @var array The facts of what the reader reviewed, as keys. */
     private readonly array $reviewed;
 
-    /** @var array The people already read, by id. */
-    private array $people = [];
+    /** @var bool Whether the grades may still change, and so are reviewed. */
+    private readonly bool $reviewing;
+
+    /** @var array What the address asks for, as the constructor says. */
+    private readonly array $asked;
 
     /**
      * Prepare the grades.
      *
      * @param workshop_signs $signs The works with their signs.
-     * @param string $show Which works to show, '' for the ones to review.
-     * @param string $search A part of a title or of a name to look for.
-     * @param int $listpage The page of the list, from 0.
-     * @param int $workid The work to show in detail, 0 for the list.
-     * @param int $seed The number a sample was drawn with, 0 for none.
-     * @param int $assessorid Whose assessments to list the works of, 0 for everybody's.
+     * @param array $asked What the address asks for, each part optional: `show`, a list; `work`, the one to show in detail;
+     *                     `seed`, the number a sample was drawn with; `page`, from 0; `person`, whom a list is about; and
+     *                     `search`, `state`, `order` and `full`, for {@see workshop_finder}.
      */
     public function __construct(
         /** @var workshop_signs The works with their signs. */
         public readonly workshop_signs $signs,
-        /** @var string Which works to show. */
-        private readonly string $show = '',
-        /** @var string A part of a title or of a name to look for. */
-        private readonly string $search = '',
-        /** @var int The page of the list. */
-        private readonly int $listpage = 0,
-        /** @var int The work to show in detail. */
-        private readonly int $workid = 0,
-        /** @var int The number a sample was drawn with. */
-        private readonly int $seed = 0,
-        /** @var int Whose assessments to list the works of. */
-        private readonly int $assessorid = 0,
+        array $asked = [],
     ) {
-        $this->workshop = $signs->staff->workshop;
-        $this->context = $this->workshop->context;
-        $this->authors = has_capability('mod/workshop:viewauthornames', $this->context);
-        $this->assessors = has_capability('mod/workshop:viewreviewernames', $this->context);
-        $this->reviewed = array_flip(workshop_review::read($this->workshop));
+        $this->read_rights();
+        $this->asked = $asked + [
+            'show' => '', 'work' => 0, 'seed' => 0, 'page' => 0, 'person' => 0,
+            'search' => '', 'state' => '', 'order' => '', 'full' => false,
+        ];
+        $this->reviewing = (int) $this->workshop->phase === \workshop::PHASE_EVALUATION;
+        $this->reviewed = $this->reviewing ? array_flip(workshop_review::read($this->workshop)) : [];
     }
 
     /**
@@ -118,7 +98,7 @@ class workshop_grades {
     }
 
     /**
-     * What the signs found, and the list of the works.
+     * What the signs found, and the list in force: of works to review, or the search of the people.
      *
      * @param \renderer_base $output The renderer.
      * @return array|null For theme_dimensions/workshop_grades, null without a work.
@@ -129,65 +109,78 @@ class workshop_grades {
         }
         $lists = $this->lists();
         $current = $this->current($lists);
-        $rows = $current === 'all' ? $this->everybody() : array_values($lists[$current]);
-        $search = trim($this->search);
-        if ($search !== '') {
-            $rows = array_filter($rows, fn(\stdClass $row): bool => $this->matches($row, $search));
+        $finds = in_array($current, [workshop_finder::SENT, workshop_finder::ASSESSED], true);
+        $finder = new workshop_finder($this->signs, $finds ? $current : workshop_finder::SENT, $this->asked, $this->reviewed);
+        $names = $this->reviewing ? [
+            'todo' => get_string('workshopreviewtodo', 'theme_dimensions'),
+            'done' => get_string('workshopreviewdone', 'theme_dimensions'),
+            'sample' => get_string('workshopreviewsample', 'theme_dimensions'),
+        ] : [];
+        $tabs = [];
+        foreach ($names as $key => $name) {
+            // What is left to review is offered even when nothing is, since that is what the page is for.
+            if ($lists[$key] || $key === 'todo') {
+                $tabs[] = [
+                    'label' => $name,
+                    'count' => count($lists[$key]),
+                    'url' => $this->list_link($this->state($key)),
+                    'current' => $key === $current,
+                ];
+            }
         }
-        $pages = max(1, (int) ceil(count($rows) / self::PERPAGE));
-        $page = min(max(0, $this->listpage), $pages - 1);
+        return [
+            'signs' => $this->reviewing ? $this->found() : [],
+            'tabs' => array_merge($tabs, $finder->tabs($finds)),
+            'search' => $finder->search($finds),
+            'note' => $this->signs->comparable() || !$this->reviewing
+                ? ''
+                : get_string('workshopreviewcomments', 'theme_dimensions'),
+            'found' => $finds ? $finder->export($output) : null,
+            'list' => $finds ? null : $this->export_list($output, array_values($lists[$current]), $current),
+            'sample' => $this->reviewing && $this->signs->sample(1) ? [
+                'label' => $current === 'sample'
+                    ? get_string('workshopreviewdrawagain', 'theme_dimensions')
+                    : get_string('workshopreviewdraw', 'theme_dimensions'),
+                'url' => $this->list_link(['wsshow' => 'sample', 'wsseed' => random_int(1, 999999)]),
+            ] : null,
+        ];
+    }
+
+    /**
+     * The works of a list of the review, with why to look at each.
+     *
+     * @param \renderer_base $output The renderer.
+     * @param array $works The works.
+     * @param string $current The list.
+     * @return array
+     */
+    private function export_list(\renderer_base $output, array $works, string $current): array {
+        $pages = max(1, (int) ceil(count($works) / self::PERPAGE));
+        $page = min(max(0, $this->asked['page']), $pages - 1);
         $state = $this->state($current);
         $max = $this->workshop->real_grade(100);
         $maxassessing = $this->workshop->real_grading_grade(100);
         $given = $this->given_grades();
-        $url = new \core\url($this->workshop->view_url(), $state + array_filter(['wssearch' => $search]));
-        $tabs = ['todo' => get_string('workshopreviewtodo', 'theme_dimensions')];
-        $tabs += $lists['done'] ? ['done' => get_string('workshopreviewdone', 'theme_dimensions')] : [];
-        $tabs += $lists['sample'] ? ['sample' => get_string('workshopreviewsample', 'theme_dimensions')] : [];
-        $tabs += ['all' => get_string('all')];
         return [
-            'signs' => $this->found(),
-            'tabs' => array_map(fn(string $key): array => [
-                'label' => $tabs[$key],
-                'count' => $key === 'all' ? count($this->everybody()) : count($lists[$key]),
-                'url' => $this->link(['wsshow' => $key] + ($key === 'sample' ? ['wsseed' => $this->seed] : [])),
-                'current' => $key === $current,
-            ], array_keys($tabs)),
-            'by' => $current === 'by' ? [
-                'text' => get_string('workshopreviewby', 'theme_dimensions', $this->name($this->assessorid)),
-                'url' => $this->link(['wsshow' => 'all']),
-            ] : null,
-            'searchable' => count($this->signs->works()) > self::PERPAGE || $search !== '',
-            'search' => $search,
-            'state' => $this->fields($state),
-            'cmid' => $this->workshop->cm->id,
-            'script' => (new \core\url('/mod/workshop/view.php'))->out(false),
-            'note' => $this->signs->comparable() ? '' : get_string('workshopreviewcomments', 'theme_dimensions'),
-            'empty' => match (true) {
-                (bool) $rows => '',
-                $current === 'todo' && $search === '' => get_string('workshopreviewnothing', 'theme_dimensions'),
-                default => get_string('workshopreviewnotfound', 'theme_dimensions'),
-            },
+            'empty' => $works ? '' : get_string('workshopreviewnothing', 'theme_dimensions'),
             'drawn' => $this->signs->comparable(),
-            'hasrows' => (bool) $rows,
+            'hasrows' => (bool) $works,
             'scale' => get_string('workshopreviewscale', 'theme_dimensions', $max),
             'workhead' => get_string('workshopreviewforworkof', 'theme_dimensions', $max),
             'assessinghead' => get_string('workshopreviewassessingof', 'theme_dimensions', $maxassessing),
             'max' => get_string('workshopreviewof', 'theme_dimensions', $max),
             'assessingmax' => get_string('workshopreviewof', 'theme_dimensions', $maxassessing),
             'rows' => array_map(
-                fn(\stdClass $row): array => $this->row($row, $state, $given),
-                array_slice(array_values($rows), $page * self::PERPAGE, self::PERPAGE)
+                fn(\stdClass $work): array => $this->row($work, $state, $given),
+                array_slice($works, $page * self::PERPAGE, self::PERPAGE)
             ),
-            'paging' => $pages > 1
-                ? $output->render(new \core\output\paging_bar(count($rows), $page, self::PERPAGE, $url, 'wspage'))
-                : '',
-            'sample' => $this->signs->sample(1) ? [
-                'label' => $current === 'sample'
-                    ? get_string('workshopreviewdrawagain', 'theme_dimensions')
-                    : get_string('workshopreviewdraw', 'theme_dimensions'),
-                'url' => $this->link(['wsshow' => 'sample', 'wsseed' => random_int(1, 999999)]),
-            ] : null,
+            'paging' => $pages > 1 ? $output->render(new \core\output\paging_bar(
+                count($works),
+                $page,
+                self::PERPAGE,
+                new \core\url($this->list_link($state)),
+                'wspage'
+            )) : '',
         ];
     }
 
@@ -195,17 +188,18 @@ class workshop_grades {
      * One work in detail, with the list it was opened from.
      *
      * @param \renderer_base $output The renderer.
-     * @return array|null For theme_dimensions/workshop_review, null when no work of the reader's was asked for.
+     * @return array|null For theme_dimensions/workshop_review, null when no work of the reader's was asked for, and once
+     *                    the activity is closed.
      */
     public function export_work(\renderer_base $output): ?array {
-        $work = $this->signs->works()[$this->workid] ?? null;
+        $work = $this->reviewing ? $this->signs->works()[$this->asked['work']] ?? null : null;
         if (!$work) {
             return null;
         }
         $lists = $this->lists();
         $current = $this->current($lists);
         if (!isset($lists[$current][$work->id])) {
-            $current = 'all';
+            $current = workshop_finder::SENT;
         }
         $state = $this->state($current);
         $ids = array_keys($lists[$current]);
@@ -216,7 +210,7 @@ class workshop_grades {
         $missing = workshop_signs::missing($work->assessments);
         $byhand = $work->gradeover !== null;
         return [
-            'back' => $this->link($state),
+            'back' => $this->list_link($state),
             'position' => get_string(
                 'workshopreviewplace',
                 'theme_dimensions',
@@ -270,17 +264,21 @@ class workshop_grades {
      */
     private function lists(): array {
         $works = $this->signs->works();
-        $by = $this->assessors && $this->assessorid ? array_filter($works, fn(\stdClass $work): bool => in_array(
-            $this->assessorid,
+        $by = $this->assessors && $this->asked['person'] ? array_filter($works, fn(\stdClass $work): bool => in_array(
+            $this->asked['person'],
             array_column($work->assessments, 'reviewerid'),
             true
         )) : [];
         return [
             'todo' => $this->pending(),
             'done' => array_filter($works, fn(\stdClass $work): bool => isset($this->reviewed[$work->facts])),
-            'sample' => $this->seed ? $this->signs->sample($this->seed) : [],
-            'by' => $by,
-            'all' => array_column(array_filter($this->everybody(), static fn(\stdClass $row): bool => isset($row->id)), null, 'id'),
+            'sample' => $this->asked['seed'] ? $this->signs->sample($this->asked['seed']) : [],
+            workshop_finder::ASSESSED => $by,
+            workshop_finder::SENT => array_column(
+                array_filter($this->everybody(), static fn(\stdClass $row): bool => isset($row->id)),
+                null,
+                'id'
+            ),
         ];
     }
 
@@ -291,12 +289,16 @@ class workshop_grades {
      * @return string
      */
     private function current(array $lists): string {
+        $show = $this->asked['show'];
         return match (true) {
-            (bool) $lists['by'] => 'by',
-            $this->show === 'all', $this->show === 'todo' => $this->show,
-            in_array($this->show, ['done', 'sample'], true) && $lists[$this->show] => $this->show,
+            // A review kept in the list of a person comes back with the person alone.
+            $show === workshop_finder::ASSESSED, $show === '' && $this->asked['person']
+                => workshop_finder::ASSESSED,
+            $show === workshop_finder::SENT, !$this->reviewing => workshop_finder::SENT,
+            $show === 'todo' => 'todo',
+            in_array($show, ['done', 'sample'], true) && $lists[$show] => $show,
             (bool) $lists['todo'] => 'todo',
-            default => 'all',
+            default => workshop_finder::SENT,
         };
     }
 
@@ -308,8 +310,8 @@ class workshop_grades {
      */
     private function state(string $current): array {
         return match ($current) {
-            'by' => ['wsby' => $this->assessorid],
-            'sample' => ['wsshow' => $current, 'wsseed' => $this->seed],
+            workshop_finder::ASSESSED => ['wsshow' => $current, 'wsby' => $this->asked['person']],
+            'sample' => ['wsshow' => $current, 'wsseed' => $this->asked['seed']],
             default => ['wsshow' => $current],
         };
     }
@@ -325,40 +327,13 @@ class workshop_grades {
             'todo' => get_string('workshopreviewtodo', 'theme_dimensions'),
             'done' => get_string('workshopreviewdone', 'theme_dimensions'),
             'sample' => get_string('workshopreviewsample', 'theme_dimensions'),
-            'by' => get_string('workshopreviewby', 'theme_dimensions', $this->name($this->assessorid)),
+            workshop_finder::ASSESSED => get_string(
+                'workshopreviewby',
+                'theme_dimensions',
+                $this->name($this->asked['person'])
+            ),
             default => get_string('workshopreviewgrades', 'theme_dimensions'),
         };
-    }
-
-    /**
-     * Every work, and who sent none, in the order of their names; for who may not know the names, the works by their titles.
-     *
-     * @return array Works as {@see workshop_signs::works()} returns them, and `authorid` alone for who sent none.
-     */
-    private function everybody(): array {
-        $works = $this->signs->works();
-        if (!$this->authors) {
-            \core_collator::asort_objects_by_property($works, 'title', \core_collator::SORT_NATURAL);
-            return array_values($works);
-        }
-        $byauthor = array_column($works, null, 'authorid');
-        return array_map(
-            static fn(int $id): \stdClass => $byauthor[$id] ?? (object) ['authorid' => $id],
-            array_keys($this->signs->staff->authors())
-        );
-    }
-
-    /**
-     * Whether a row is what somebody looks for.
-     *
-     * @param \stdClass $row A row of self::everybody().
-     * @param string $search What was typed.
-     * @return bool
-     */
-    private function matches(\stdClass $row, string $search): bool {
-        $text = (isset($row->title) ? $this->plain($row->title) : '') . "\n"
-            . ($this->authors ? $this->name($row->authorid) : '');
-        return \core_text::strpos(\core_text::strtolower($text), \core_text::strtolower($search)) !== false;
     }
 
     /**
@@ -433,67 +408,39 @@ class workshop_grades {
         return [
             'people' => array_map(fn(int $id, mixed $value): array => [
                 'text' => $text($id, $value),
-                'url' => $this->link(['wsby' => $id]),
+                // Somebody of another group is in no list of this one.
+                'url' => isset($this->assessing()[$id])
+                    ? $this->list_link(['wsshow' => workshop_finder::ASSESSED, 'wsby' => $id])
+                    : '',
             ], array_keys($shown), $shown),
             'more' => $rest ? get_string('workshopsignmore', 'theme_dimensions', $rest) : '',
         ];
     }
 
     /**
-     * A row of the list.
+     * A row of a list of the review.
      *
-     * @param \stdClass $row A row of self::everybody().
+     * @param \stdClass $work The work.
      * @param array $state What its address carries to stay in the list.
      * @param array $given The grade for assessing of each person, in percent.
      * @return array
      */
-    private function row(\stdClass $row, array $state, array $given): array {
-        $assessing = $this->authors ? $this->workshop->real_grading_grade($given[$row->authorid] ?? null) : null;
-        $person = [
-            'author' => $this->authors ? $this->name($row->authorid) : '',
+    private function row(\stdClass $work, array $state, array $given): array {
+        $assessing = $this->authors ? $this->workshop->real_grading_grade($given[$work->authorid] ?? null) : null;
+        $grade = $this->workshop->real_grade($work->gradeover ?? $work->grade);
+        return [
+            'author' => $this->authors ? $this->name($work->authorid) : '',
             'assessing' => $assessing ?? '',
             'hasassessing' => $assessing !== null,
-        ];
-        if (!isset($row->id)) {
-            // Every name is given: one that a row lacks is looked for in the page around it.
-            return $person + [
-                'title' => '', 'signs' => [], 'reviewed' => false, 'byhand' => false, 'strip' => null, 'hasgrade' => false,
-                'nowork' => true,
-            ];
-        }
-        $grade = $this->workshop->real_grade($row->gradeover ?? $row->grade);
-        return $person + [
-            'title' => $this->plain($row->title),
-            'url' => $this->link(['wswork' => $row->id] + $state),
-            'signs' => $this->labels($row),
-            'reviewed' => isset($this->reviewed[$row->facts]),
-            'byhand' => $row->gradeover !== null,
-            'strip' => $this->strip($row),
+            'title' => $this->plain($work->title),
+            'url' => $this->link(['wswork' => $work->id] + $state),
+            'signs' => $this->labels($work),
+            'reviewed' => isset($this->reviewed[$work->facts]),
+            'byhand' => $work->gradeover !== null,
+            'strip' => $this->strip($work),
             'grade' => $grade ?? '',
             'hasgrade' => $grade !== null,
-            'nowork' => false,
         ];
-    }
-
-    /**
-     * The signs of a work in words.
-     *
-     * @param \stdClass $work The work.
-     * @return array
-     */
-    private function labels(\stdClass $work): array {
-        $labels = [];
-        if (in_array(workshop_signs::DIFFERENT, $work->signs, true)) {
-            $labels[] = ['text' => get_string('workshopsigndifferent', 'theme_dimensions'), 'attention' => true];
-        }
-        if (in_array(workshop_signs::MISSING, $work->signs, true)) {
-            $total = count($work->assessments);
-            $labels[] = ['text' => get_string('workshopsignmissing_label', 'theme_dimensions', [
-                'done' => $total - count(workshop_signs::missing($work->assessments)),
-                'total' => $total,
-            ])];
-        }
-        return $labels;
     }
 
     /**
@@ -511,46 +458,6 @@ class workshop_grades {
             'from' => $this->workshop->real_grade(min($grades)),
             'to' => $this->workshop->real_grade(max($grades)),
         ]);
-    }
-
-    /**
-     * The grades a work received on a line from 0 to the maximum, with the one calculated from them.
-     *
-     * @param \stdClass $work The work.
-     * @return array|null Null while it has no grade, or where no grade is given.
-     */
-    private function strip(\stdClass $work): ?array {
-        $grades = workshop_signs::counted($work->assessments);
-        if (!$grades || !$this->signs->comparable()) {
-            return null;
-        }
-        $place = static fn(float $grade): int => max(0, min(100, (int) round($grade)));
-        $dots = [];
-        foreach ($grades as $assessment) {
-            $at = $place($assessment->grade);
-            $dots[$at] ??= ['at' => $at, 'count' => 0, 'grade' => $this->workshop->real_grade($assessment->grade)];
-            $dots[$at]['count']++;
-        }
-        ksort($dots);
-        $spoken = [];
-        foreach ($dots as $at => $dot) {
-            array_push($spoken, ...array_fill(0, $dot['count'], $dot['grade']));
-            $dots[$at]['times'] = $dot['count'] > 1 ? $dot['count'] : '';
-        }
-        $from = array_key_first($dots);
-        $list = ['grades' => implode('; ', $spoken), 'max' => $this->workshop->real_grade(100)];
-        return [
-            'label' => $work->grade === null
-                ? get_string('workshopreviewreceived', 'theme_dimensions', $list)
-                : get_string('workshopreviewreceivedall', 'theme_dimensions', $list + [
-                    'calculated' => $this->workshop->real_grade($work->grade),
-                ]),
-            'from' => $from,
-            'width' => array_key_last($dots) - $from,
-            'apart' => in_array(workshop_signs::DIFFERENT, $work->signs, true),
-            'dots' => array_values($dots),
-            'calculated' => $work->grade === null ? null : ['at' => $place($work->grade)],
-        ];
     }
 
     /**
@@ -700,68 +607,5 @@ class workshop_grades {
                 default => get_string('workshopreviewmark', 'theme_dimensions'),
             },
         ];
-    }
-
-    /**
-     * The grade for assessing of each person.
-     *
-     * @return array In percent, by user id.
-     */
-    private function given_grades(): array {
-        global $DB;
-        return $DB->get_records_menu('workshop_aggregations', ['workshopid' => $this->workshop->id], '', 'userid, gradinggrade');
-    }
-
-    /**
-     * Read the people a list names, all at once.
-     *
-     * @param array $ids Their ids.
-     */
-    private function load(array $ids): void {
-        global $DB;
-        $ids = array_diff($ids, array_keys($this->people));
-        if ($ids) {
-            $fields = 'id,' . implode(',', \core_user\fields::get_name_fields());
-            $this->people += $DB->get_records_list('user', 'id', $ids, '', $fields);
-        }
-    }
-
-    /**
-     * The name of a person, plain.
-     *
-     * @param int $id The person.
-     * @return string
-     */
-    private function name(int $id): string {
-        $authors = $this->signs->staff->authors();
-        if (isset($authors[$id])) {
-            return fullname($authors[$id]);
-        }
-        $this->load([$id]);
-        return isset($this->people[$id]) ? fullname($this->people[$id]) : '';
-    }
-
-    /**
-     * An address of the activity's page.
-     *
-     * @param array $params What it carries.
-     * @return string
-     */
-    private function link(array $params): string {
-        return (new \core\url($this->workshop->view_url(), array_filter($params)))->out(false);
-    }
-
-    /**
-     * Values as the hidden fields of a form.
-     *
-     * @param array $values The values by name.
-     * @return array
-     */
-    private function fields(array $values): array {
-        return array_map(
-            static fn(string $name, mixed $value): array => ['name' => $name, 'value' => $value],
-            array_keys($values),
-            array_values($values)
-        );
     }
 }

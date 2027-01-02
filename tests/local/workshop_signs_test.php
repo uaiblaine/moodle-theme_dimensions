@@ -106,6 +106,7 @@ final class workshop_signs_test extends \advanced_testcase {
         $signs = [];
         foreach (['accumulative', 'comments'] as $strategy) {
             $workshop = $this->activity(\workshop::PHASE_EVALUATION, ['strategy' => $strategy]);
+            $this->criteria($workshop, 2);
             $assessor = $this->another();
             foreach ([100.0, 100.0, 100.0] as $grade) {
                 $this->assessment($work = $this->work($workshop, $this->another()), $assessor, $grade);
@@ -123,7 +124,8 @@ final class workshop_signs_test extends \advanced_testcase {
      * Who gave three works the same grade carries a sign; who gave two, or one that differs, does not.
      */
     public function test_the_same_grade_for_every_work(): void {
-        $workshop = $this->activity(\workshop::PHASE_EVALUATION);
+        $workshop = $this->activity(\workshop::PHASE_EVALUATION, ['strategy' => 'accumulative']);
+        $this->criteria($workshop, 2);
         [$same, $twice, $varied] = [$this->another(), $this->another(), $this->another()];
         foreach ([1, 2, 3] as $number) {
             $work = $this->work($workshop, $this->another());
@@ -132,6 +134,58 @@ final class workshop_signs_test extends \advanced_testcase {
             $this->assessment($work, $twice, $number === 3 ? 10.0 : 75.0, ['weight' => $number === 3 ? 0 : 1]);
         }
         $this->assertSame([(int) $same->id => ['grade' => 70.0, 'count' => 3]], $this->signs($workshop)->same());
+    }
+
+    /**
+     * Equal grades say something only where a form asks for several answers, in each of core's strategies with grades.
+     *
+     * @param string $strategy The strategy.
+     */
+    #[DataProvider('strategies')]
+    public function test_the_same_grade_in_a_form_of_one_criterion(string $strategy): void {
+        $found = [];
+        foreach ([1, 2] as $criteria) {
+            $workshop = $this->activity(\workshop::PHASE_EVALUATION, ['strategy' => $strategy]);
+            $this->criteria($workshop, $criteria);
+            $assessor = $this->another();
+            foreach ([1, 2, 3] as $number) {
+                $this->assessment($this->work($workshop, $this->another(), 'Work ' . $number), $assessor, 70.0);
+            }
+            $found[$criteria] = array_keys($this->signs($workshop)->same());
+        }
+        $this->assertSame([1 => [], 2 => [(int) $assessor->id]], $found);
+    }
+
+    /**
+     * Core's strategies that give a grade.
+     *
+     * @return array
+     */
+    public static function strategies(): array {
+        return ['a grade per criterion' => ['accumulative'], 'a rubric' => ['rubric'], 'mistakes' => ['numerrors']];
+    }
+
+    /**
+     * Write the form of an activity.
+     *
+     * @param \workshop $workshop The activity.
+     * @param int $number How many criteria it has.
+     */
+    private function criteria(\workshop $workshop, int $number): void {
+        global $DB;
+        for ($sort = 1; $sort <= $number; $sort++) {
+            $id = $DB->insert_record('workshopform_' . $workshop->strategy, [
+                'workshopid' => $workshop->id, 'sort' => $sort, 'description' => 'Criterion ' . $sort,
+                'descriptionformat' => FORMAT_HTML, 'grade' => 10, 'weight' => 1,
+            ]);
+            if ($workshop->strategy === 'rubric') {
+                foreach ([0, 10] as $grade) {
+                    $DB->insert_record('workshopform_rubric_levels', [
+                        'dimensionid' => $id, 'grade' => $grade, 'definition' => 'Level', 'definitionformat' => FORMAT_HTML,
+                    ]);
+                }
+            }
+        }
     }
 
     /**

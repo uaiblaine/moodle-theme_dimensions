@@ -354,7 +354,9 @@ classes/local/workshop_learner.php  What a learner has to do in the activity now
 classes/local/workshop_marks.php    The marks of several assessments, criterion by criterion, in core's four strategies.
 classes/local/workshop_signs.php    What to look at before the grades are released: far apart, missing, the same for all, out of date.
 classes/local/workshop_review.php   The works a teacher reviewed, one preference per activity; workshopreview.php is its one writer.
-classes/output/workshop_grades.php  The list of grades and one work in detail (templates/workshop_{grades,review,strip}.mustache).
+classes/output/workshop_grades.php  What to review and one work in detail (templates/workshop_{grades,review,strip}.mustache).
+classes/output/workshop_finder.php  Who sent and who assessed, and their search (templates/workshop_{finder,search}.mustache).
+classes/output/workshop_grade_parts.php  What both share: whose names the reader may know, the people, a grade on a line.
 classes/output/workshop_learner_page.php  The learner's page: phases, task, works, result (templates/workshop_*.mustache).
 classes/output/mod_workshop_renderer.php  The learner's page in view_page(); the work under assessment as a focusable region.
 templates/workshop_work.mustache   That region.
@@ -3309,6 +3311,11 @@ decisions: `docs/workshop/README.md`.
   real calculation, so a change in core reddens it. An assessment without weight counts nowhere.
 - **A review is kept as six characters of what was looked at** (`facts`), posted back by the form: a work that changed between
   the page and the press is refused. What goes into `facts` decides what brings a work back to the list.
+- **Whose names the reader may know is read in one place**, `workshop_grade_parts::read_rights()`, for the review and the search.
+  An id in the address goes through `workshop_finder::person()`: 0 for who is in none of the reader's lists, and for an author
+  the reader may not know, or the list would answer whose a work is.
+- **Who assessed is `workshop_grade_parts::assessing()`, not `workshop_staff::assessors()`**: with no group in view it also has
+  a teacher, and who left the course. A link to a person asks it first.
 - **A row names every key of its template**, empty or not: Mustache looks for a missing one in the page around it.
 - **The state asks core, never the dates alone** (`creating_submission_allowed()`, `assessing_allowed()`,
   `check_examples_assessed_before_assessment()`): dates only choose the words. A new state needs its words in
