@@ -29,6 +29,7 @@ use theme_dimensions\local\card\boost_union;
 use theme_dimensions\local\card\cover;
 use theme_dimensions\local\calendar\coreview;
 use theme_dimensions\local\compactnav;
+use theme_dimensions\local\competency\personpage;
 use theme_dimensions\local\coursecategory;
 use theme_dimensions\local\coursenotice\builder as coursenotice_builder;
 use theme_dimensions\local\darklogo;
@@ -352,6 +353,27 @@ class core_renderer extends \theme_boost_union\output\core_renderer {
         $context->headerextras = $this->page->get_header_extras();
         $context->hasheaderextras = !empty($context->headerextras);
         return $this->render_from_template('theme_dimensions/category_hero', $context);
+    }
+
+    /**
+     * Core's header of a page; on a competency page about one learner, the person header in its place.
+     *
+     * Core's context_header() decides first, as on every page: it gives its header a picture only where the header is a
+     * person's and core names them to this reader. Which pages take the person header is {@see personpage}'s to say.
+     *
+     * @param \core\output\context_header $contextheader Core's header.
+     * @return string HTML.
+     */
+    protected function render_context_header(\core\output\context_header $contextheader) {
+        $person = empty($contextheader->imagedata) ? null : personpage::current($this->page);
+        if ($person === null) {
+            return parent::render_context_header($contextheader);
+        }
+
+        return $this->render_from_template(
+            'theme_dimensions/competency_person',
+            (new person_header($person, $contextheader))->export_for_template($this)
+        );
     }
 
     /**

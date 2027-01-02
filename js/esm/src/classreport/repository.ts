@@ -40,6 +40,9 @@ import type {Aim, LearnersAnswer, Preference, RowsAnswer, RowsQuery, SummaryAnsw
 /** The report's object: the course, the activity and the group. */
 export type Target = Aim & {courseid: number};
 
+/** The same for the picker, whose links may have a competency to stay on. */
+export type LearnersTarget = Target & {competencyid?: number};
+
 /**
  * A page of the learners.
  *
@@ -75,11 +78,11 @@ export const getSummary = (target: Target, search: string): Promise<SummaryAnswe
 /**
  * The learners by name, for the picker.
  *
- * @param {object} target The course, the activity and the group.
+ * @param {object} target The course, the activity, the group and, on a competency's page, the competency.
  * @param {string} search Part of the learner's name, or ''.
  * @returns {Promise} The answer.
  */
-export const getLearners = (target: Target, search: string): Promise<LearnersAnswer> =>
+export const getLearners = (target: LearnersTarget, search: string): Promise<LearnersAnswer> =>
     fetchOne<LearnersAnswer>({methodname: 'theme_dimensions_class_report_learners', args: {...target, search}});
 
 /**

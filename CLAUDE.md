@@ -2786,8 +2786,9 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   The name is the one `theme_overridden_renderer_factory` derives for `$PAGE->get_renderer('tool_lp')`
   (`theme_<name>\output\<component>_renderer`; a namespace `output\tool_lp\renderer` is never looked up, and a
   wrong name fails silently, core's renderer answering). It overrides `render_plans_page()`,
-  `render_course_competencies_page()`, `render_user_competency_summary_in_course()` and
-  `render_user_evidence_list_page()`; held by
+  `render_course_competencies_page()`, `render_user_competency_summary_in_course()`,
+  `render_user_evidence_list_page()` and, for the person header (below), `heading()`, `render_plan_page()`, the two other
+  summaries and the navigation of a competency in a course; held by
   `tool_lp_renderer_test::test_the_theme_renderer_is_the_one_the_factory_returns`.
 - **The learning plans page has three layers.** (1) `templates/tool_lp/plans_page` renders from core's context
   alone, because `tool_lp/planactions` re-renders it on the client from `tool_lp_data_for_plans_page` after
@@ -2874,8 +2875,8 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   other components' rows are only counted per month, and a page's folded rows are those between its cursor and its
   last record, so each is counted once. The module keeps the records' nodes across core's re-renders and asks again;
   the latest ticket wins.
-- **Twenty-four templates are copies of Moodle 5.3 (2026100500) and must be re-diffed against core on every
-  core upgrade**; each docblock names its core file. `templates/tool_lp/`: `plans_page`, `course_competencies_page`, `user_evidence_list_page`,
+- **Twenty-five templates are copies of Moodle 5.3 (2026100500) and must be re-diffed against core on every
+  core upgrade**; each docblock names its core file. `templates/tool_lp/`: `plan_page`, `plans_page`, `course_competencies_page`, `user_evidence_list_page`,
   `progress_bar`,
   `competency_summary`, `competency_path`, `evidence_summary`, `user_summary`, `linked_courses_summary`,
   `module_navigation`, `competency_plan_navigation`, `user_competency_course_navigation`,
@@ -2883,7 +2884,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   rating dialogue), `user_competency_summary`, `user_competency_summary_in_course`.
   `templates/report_competency/`: `report`, `user_competency_summary`, `user_course_navigation`.
   `templates/block_lp/`: `summary`, `competencies_to_review_page`, `plans_to_review_page`. **Not** copied, on purpose (large, inline JS, drag
-  and drop): `plan_page`, the `manage_*` pages, the trees and
+  and drop): the `manage_*` pages, the trees and
   pickers, the rule configuration, and `user_competency_summary_in_plan` (the next
   candidate). Those are styled by the stylesheet alone.
 - **The course competencies page (phase 4) has the plans page's three layers**, over core's export of
@@ -3019,7 +3020,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   `competency_usercompcourse` row per missing competency), `context_header()` (empty: no first learner's heading)
   and `render_user_course_navigation()` (nothing over the React view; over core's table the group selector alone, on the
   table's address; where nobody can be graded, so that core draws no report, the group and the activity: the one way out).
-  With `?user=` all three are core's. Invariants: **the capability check lives in `classreport::may_view()`**, which
+  With `?user=` the report is core's, under the person header (below). Invariants: **the capability check lives in `classreport::may_view()`**, which
   `class_ratings::can_view()` asks on every door (page, table requests, download), because core's check lived in the
   export the class mode no longer calls; a viewer with per-user grants only gets core's page. **The group rule is a
   base condition built in `initialise()`** (`classreport::learners()`): separate groups without `accessallgroups`
@@ -3035,7 +3036,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   the course (`course_deleted` observer, found by the event's `contextid`, the context row being gone), and
   `class_ratings::for_course()` keeps the oldest persistent of a course and deletes a duplicate, no lock (core's own
   services create persistents without it). **In class mode core's navigation names no learner**: its list is the
-  active group's, and a viewer in no group would read everybody; with `?user=` core's list stays. **Every Report
+  active group's, and a viewer in no group would read everybody; with `?user=` core's list is the person header's (below). **Every Report
   Builder door rebuilds the report and re-asks `can_view()` and the group condition**: `core_reportbuilder_retrieve_system_report`, `core_table_get_dynamic_table_content`,
   `core_reportbuilder_set_filters`, `core_reportbuilder_filters_reset` and `download.php`
   (`class_ratings_doors_test`). Core's own Behat for report_competency
@@ -3086,6 +3087,33 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   picker (`LearnerPicker.tsx`) asks `class_report_learners` when it opens. The bar spans the head's whole width, so its
   chips start at the page's edge, and the kit's spacer keeps the picker's place (`scss/competencyreport.scss`).
   Gates `classreport_modules_visible` onwards, at the end of `mutations/gates.conf`.
+- **The person header (2026100758)** is `moodle-dev/docs/design-system/components/person-header.md`, full form, on the seven
+  pages about one learner. `local\competency\personpage::current($page)` is the one decision (by page type, `PAGES`), asked by
+  everything it changes: the core renderer's `render_context_header()` (only where core gave its header a picture, which is how
+  core says the header is a person's and that it names them), the two derived renderers' navigation, `heading()`,
+  `render_plan_page()` and the summaries. Null is core's page whole. Invariants:
+  - **The learner is the one core settled on**: the page's context on the pages of a person, the page's own address on those of a
+    course (the request may name one outside the group). The plan must be that learner's: `user_competency_in_plan.php` takes
+    `userid` and `planid` apart and core never compares them.
+  - **On a course's pages the header is given to who may read the class (`$class`: neighbours, picker, core's learners taken out
+    of its navigation), and to anybody else core shows that learner's ratings** (`reads()`: core's two checks; the breakdown prints
+    its heading before them, and core's count of proficient competencies asks only `coursecompetencyview`, which every learner
+    holds). Those keep core's navigation whole under it. A learner on their own page there keeps core's heading (D228).
+  - **Identity fields are not core's to copy here: it prints none on these pages** (`identifies()`). In a course only of a
+    learner the class report lists to this reader, so a role that outlived its enrolment, a mentor and a tutor of no group see
+    none; on a person's pages after core's own check of the page, which `plans.php` and `user_evidence_list.php` ask only after
+    their heading.
+  - **Neighbours are core's list in the class report's order** (`classreport::ordered()`, the picker's), never core's own by
+    surname; list and group are core's navigation's, exported once (`navigation()`): the group is read before the export, whose
+    menu may write another one into the session, and `classreport::link_group()` and `learner_url()` make every link.
+  - Core re-renders `plan_page`, `plans_page`, the summaries and the breakdown on the client and knows nothing of the header:
+    `amd/src/personheader.js` watches `#region-main` and brings the status, the count, the next due date, the plan's hidden name
+    and progress and the title's level in line. A page that gains a fact gains its reading there. Of a competency in a plan it reads core's own
+    `.badge.bg-success` (`user_competency_summary_in_plan` is not copied; `personheader_scss_test` pins it).
+  - The picker's props name nobody: its button takes the name from the heading (`nameid`). The component is the class report's
+    (`LearnerPicker.tsx`, `onshow`), under `.dim-comp-rview` so its styles hold, redrawn in `scss/personheader.scss`.
+  - The root is a `div`: on a person's pages core prints it inside its own `<header>`.
+  Tests `person_header_test`, Jest `PersonPicker`, `personheader`; gates `person_*`.
 - **The filter bar kit** (`local_dimensionskit`, which nothing here depends on; `moodle-dev/docs/designs/shared-filter-bar.md`):
   `js/esm/src/dimensionskit/`, `classes/local/dimensionskit/`, `scss/dimensionskit.scss` and the `kit_` strings are written
   by `mdl kit sync` and held by `tests/dimensionskit_copy_test.php`, whose BASELINE counts the bars still drawn by hand (the

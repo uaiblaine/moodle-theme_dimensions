@@ -88,11 +88,11 @@ final class scale_ratchet_test extends \basic_testcase {
     /** @var array Every stylesheet under scss/, by its path there: a sheet not named here fails the test. */
     private const SHEETS = [
         'adaptivedark.scss', 'adaptivepalette.scss', 'calendar.scss', 'category.scss', 'categoryhero.scss', 'compactnav.scss',
-        'competency.scss', 'competencyreport.scss', 'contest.scss', 'coursenotice.scss', 'darkrepairs.scss', 'dimensionskit.scss',
-        'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss', 'phonenav.scss',
-        'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss', 'readingbar.scss', 'settingstransfer.scss',
-        'sheets.scss', 'tertiarynav.scss', 'workshop.scss', 'workshop_grades.scss', 'workshop_learner.scss',
-        'workshop_sheet.scss', 'workshop_staff.scss',
+        'competency.scss', 'competencyreport.scss', 'contest.scss', 'coursenotice.scss', 'darkrepairs.scss',
+        'dimensionskit.scss', 'drawer.scss', 'focusmode.scss', 'keycolour.scss', 'landing.scss', 'loginshell.scss', 'look.scss',
+        'personheader.scss', 'phonenav.scss', 'post.scss', 'pre.scss', 'profilelayer.scss', 'programpage.scss',
+        'readingbar.scss', 'settingstransfer.scss', 'sheets.scss', 'tertiarynav.scss', 'workshop.scss', 'workshop_grades.scss',
+        'workshop_learner.scss', 'workshop_sheet.scss', 'workshop_staff.scss',
     ];
 
     /**
@@ -165,6 +165,11 @@ final class scale_ratchet_test extends \basic_testcase {
         ],
         'loginshell.scss' => [
             '1.125rem' => 1,
+        ],
+        // The person header's own name and initials (person-header.md).
+        'personheader.scss' => [
+            '1.4375rem' => 1,
+            '1.875rem' => 1,
         ],
         'post.scss' => [
             '0.9375rem' => 1,
@@ -275,6 +280,10 @@ final class scale_ratchet_test extends \basic_testcase {
         ],
         'loginshell.scss' => [
             '0.625rem' => 2,
+        ],
+        // The person header's own end padding (person-header.md).
+        'personheader.scss' => [
+            '1.5rem' => 1,
         ],
         'workshop.scss' => [
             // The room core keeps for the author's picture, which it places over the header's edge.

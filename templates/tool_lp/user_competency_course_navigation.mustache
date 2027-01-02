@@ -32,7 +32,9 @@
     triple-stashed) and the JavaScript itself. The names keep core's escaping.
     Changed: the panel is the theme's (dim-comp-nav); the group selector sits in a div rather than a
     paragraph, because core's single_select markup is a form, which a paragraph cannot hold, and is
-    left out when empty; the line break between the two selects is the panel's gap.
+    left out when empty; the line break between the two selects is the panel's gap. Under the person header
+    (dimperson), which has the learners, the group selector is a plain row of its own over the panel
+    (dim-comp-under).
     The JavaScript is core's statement for statement, with the constructor's parameter capitalised
     (Nav) and one long line wrapped: core's copy has no example context, so the template lint never
     ran eslint over it.
@@ -44,6 +46,7 @@
     * users - array of id, selected, fullname
     * hascompetencies - boolean
     * competencies - array of id, selected, shortname, idnumber
+    * dimperson - whether the page has the person header; core's data has none
 
     Example context (json):
     {
@@ -63,10 +66,17 @@
         ]
     }
 }}
+{{#dimperson}}
+{{#groupselector}}
+<div class="dim-comp-under">{{{groupselector}}}</div>
+{{/groupselector}}
+{{/dimperson}}
 <div class="dim-comp-nav float-sm-end">
+{{^dimperson}}
 {{#groupselector}}
 <div class="dim-comp-nav__group">{{{groupselector}}}</div>
 {{/groupselector}}
+{{/dimperson}}
 <form class="user-competency-course-navigation">
 <input type="hidden" name="userid" value="{{userid}}">
 <input type="hidden" name="competencyid" value="{{competencyid}}">

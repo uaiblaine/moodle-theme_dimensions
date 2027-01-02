@@ -28,6 +28,7 @@ use context_course;
 use report_competency\output\report;
 use report_competency\output\user_course_navigation;
 use theme_dimensions\local\competency\classreport;
+use theme_dimensions\local\competency\personpage;
 use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
 
 /**
@@ -47,8 +48,11 @@ use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
  * - {@see render_user_course_navigation()}: nothing over the React view, whose bar and picker hold the activity, the
  *   group and the learners; over core's table, the group selector alone, on the table's address.
  *
- * With `?user=` or for a viewer who may not read the class (one who reads learners only through per-user grants),
- * every call is core's, through the theme's copy of `report_competency/report`, which is untouched.
+ * With `?user=` the report is core's, through the theme's copy of `report_competency/report`, under the learner's person
+ * header ({@see person_header}) in the place of core's heading. For a viewer who may read the class the header has the
+ * learners of core's navigation too, whose group and activity follow it; for one who may not (who reads learners only
+ * through per-user grants) core's navigation follows it whole. Where there is no person header ({@see personpage}), every
+ * call is core's.
  *
  * @package    theme_dimensions
  * @copyright  2026 Anderson Blaine
@@ -57,6 +61,9 @@ use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
 class report_competency_renderer extends \report_competency\output\renderer {
     /** @var array Course id => whether this request draws the class report there. */
     private array $classmode = [];
+
+    /** @var string The group and the activity of a learner's page, rendered before its header and printed after it. */
+    private string $underheader = '';
 
     /**
      * Whether this request draws the class report of a course.
@@ -131,14 +138,16 @@ class report_competency_renderer extends \report_competency\output\renderer {
     }
 
     /**
-     * Core's navigation of the report: over the class report, what its own controls do not do; on a breakdown, core's with
-     * "All learners" offered first where the viewer may read the class.
+     * Core's navigation of the report: over the class report, what its own controls do not do; on a breakdown, what the
+     * person header does not do, or core's whole where there is none.
      *
-     * Choosing "All learners" sends core's module `user=0`, which is the class mode. In class mode no learner is named
-     * here: the report's rows and its picker lead to each under the report's own group rule, which core's list of its
-     * active group does not follow. Over the React view nothing is left, since its bar holds the activity and the group.
-     * Over core's table the group is, on the table's own address. Core's page draws no report at all where nobody can be
-     * graded (the group chosen may be empty): there the group and the activity stay, as the one way out.
+     * index.php prints the navigation before the learner's heading: with a person header what is left of it is kept for
+     * {@see context_header()}, which prints them under it. Core's own navigation offers "All learners" first where the
+     * viewer may read the class; choosing it sends core's module `user=0`, which is the class mode. In class mode no
+     * learner is named here: the report's rows and its picker lead to each under the report's own group rule, which core's
+     * list of its active group does not follow. Over the React view nothing is left, since its bar holds the activity and
+     * the group. Over core's table the group is, on the table's own address. Core's page draws no report at all where
+     * nobody can be graded (the group chosen may be empty): there the group and the activity stay, as the one way out.
      *
      * @param user_course_navigation $nav Core's renderable.
      * @return string
@@ -150,6 +159,21 @@ class report_competency_renderer extends \report_competency\output\renderer {
 
             return $userid > 0 && !$table ? '' : $this->render_class_navigation($nav, $table);
         }
+        $person = personpage::current($this->page);
+        if ($person !== null && !$person->class) {
+            $this->underheader = $this->navigation_with_controls($nav->export_for_template($this));
+
+            return '';
+        }
+        if ($person !== null) {
+            $data = clone $person->navigation($this);
+            $data->users = [];
+            $data->hasusers = false;
+            $data->dimperson = true;
+            $this->underheader = parent::render_from_template('report_competency/user_course_navigation', $data);
+
+            return '';
+        }
         $data = $nav->export_for_template($this);
         if (!empty($data->hasusers) && $courseid > 0 && classreport::may_view(context_course::instance($courseid))) {
             array_unshift($data->users, (object) [
@@ -159,7 +183,20 @@ class report_competency_renderer extends \report_competency\output\renderer {
             ]);
         }
 
-        return parent::render_from_template('report_competency/user_course_navigation', $data);
+        return $this->navigation_with_controls($data);
+    }
+
+    /**
+     * Core's navigation, or nothing where it holds no control: core exports none for who reads one learner alone, a mentor
+     * or the learner, and would print an empty panel.
+     *
+     * @param \stdClass $data Core's export.
+     * @return string
+     */
+    private function navigation_with_controls(\stdClass $data): string {
+        return $data->groupselector === '' && empty($data->hasusers) && empty($data->hasmodules)
+            ? ''
+            : parent::render_from_template('report_competency/user_course_navigation', $data);
     }
 
     /**
@@ -185,14 +222,12 @@ class report_competency_renderer extends \report_competency\output\renderer {
             $data->groupselector = groups_allgroups_course_menu($course, $url, true, groups_get_course_group($course, true));
         }
 
-        return $data->groupselector === '' && !$data->hasmodules
-            ? ''
-            : parent::render_from_template('report_competency/user_course_navigation', $data);
+        return $this->navigation_with_controls($data);
     }
 
     /**
      * The heading index.php prints for its learner: nothing in class mode, where that learner is only the first of
-     * the list index.php picked; core's heading otherwise.
+     * the list index.php picked; otherwise the core renderer's, with what {@see render_user_course_navigation()} kept.
      *
      * @param mixed $headerinfo The heading's data.
      * @param int $headinglevel The heading's level.
@@ -203,6 +238,9 @@ class report_competency_renderer extends \report_competency\output\renderer {
             return '';
         }
 
-        return $this->output->context_header($headerinfo, $headinglevel);
+        $under = $this->underheader;
+        $this->underheader = '';
+
+        return $this->output->context_header($headerinfo, $headinglevel) . $under;
     }
 }

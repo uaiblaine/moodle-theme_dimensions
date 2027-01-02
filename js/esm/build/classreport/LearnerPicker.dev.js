@@ -2,7 +2,9 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 /**
- * The class report's picker: whose ratings the page shows, all the learners here, and the way to one of them.
+ * The picker of the class report: whose ratings the page shows, and the way to one learner or to all of them. Over the
+ * report that is every learner; on a learner's page it is that learner, whom the page names already: there the button is
+ * a chevron beside the name, which a screen reader hears with it.
  *
  * It navigates and filters nothing: a learner is a page of their own (core's breakdown), so the picker stands apart from
  * the filter bar. The names come from theme_dimensions_class_report_learners when it opens and as the reader types,
@@ -21,49 +23,71 @@ import { hold } from "../datareport/pending";
 import { fill, num } from "../datareport/str";
 import { getLearners } from "./repository";
 const SEARCH_DELAY = 300;
-const Found = /* @__PURE__ */ __name(({ labels, answer, failed }) => {
+const Found = /* @__PURE__ */ __name(({ labels, answer, failed, onshow }) => {
   const more = answer === null ? 0 : answer.total - answer.learners.length;
   return /* @__PURE__ */ jsxDEV(Fragment, { children: [
     /* @__PURE__ */ jsxDEV("ul", { className: "dim-comp-rview-picker-list", children: [
-      /* @__PURE__ */ jsxDEV("li", { children: /* @__PURE__ */ jsxDEV("a", { className: "dim-comp-rview-picker-row", href: window.location.href, "aria-current": "page", children: labels.alllearners }, void 0, false, {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-        lineNumber: 63,
-        columnNumber: 21
-      }) }, void 0, false, {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-        lineNumber: 62,
-        columnNumber: 17
-      }),
-      (answer?.learners ?? []).map((learner) => /* @__PURE__ */ jsxDEV("li", { children: /* @__PURE__ */ jsxDEV("a", { className: "dim-comp-rview-picker-row", href: learner.url, children: [
-        /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-c", children: learner.name }, void 0, false, {
+      /* @__PURE__ */ jsxDEV("li", { children: /* @__PURE__ */ jsxDEV(
+        "a",
+        {
+          className: "dim-comp-rview-picker-row",
+          href: onshow ? onshow.allurl : window.location.href,
+          "aria-current": onshow ? void 0 : "page",
+          children: labels.alllearners
+        },
+        void 0,
+        false,
+        {
           fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-          lineNumber: 70,
-          columnNumber: 29
-        }),
-        " ",
-        learner.identity === "" ? null : /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-sub", children: learner.identity }, void 0, false, {
-          fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-          lineNumber: 72,
-          columnNumber: 33
-        })
-      ] }, void 0, true, {
-        fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-        lineNumber: 69,
-        columnNumber: 25
-      }) }, learner.id, false, {
+          lineNumber: 69,
+          columnNumber: 21
+        }
+      ) }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
         lineNumber: 68,
+        columnNumber: 17
+      }),
+      (answer?.learners ?? []).map((learner) => /* @__PURE__ */ jsxDEV("li", { children: /* @__PURE__ */ jsxDEV(
+        "a",
+        {
+          className: "dim-comp-rview-picker-row",
+          href: learner.url,
+          "aria-current": learner.id === onshow?.id ? "page" : void 0,
+          children: [
+            /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-c", children: learner.name }, void 0, false, {
+              fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
+              lineNumber: 84,
+              columnNumber: 29
+            }),
+            " ",
+            learner.identity === "" ? null : /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-sub", children: learner.identity }, void 0, false, {
+              fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
+              lineNumber: 86,
+              columnNumber: 33
+            })
+          ]
+        },
+        void 0,
+        true,
+        {
+          fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
+          lineNumber: 79,
+          columnNumber: 25
+        }
+      ) }, learner.id, false, {
+        fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
+        lineNumber: 78,
         columnNumber: 21
       }))
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-      lineNumber: 61,
+      lineNumber: 67,
       columnNumber: 13
     }),
     /* @__PURE__ */ jsxDEV("div", { role: "status", className: "dim-comp-rview-picker-note", children: [
       failed ? /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-error", children: labels.pickererror }, void 0, false, {
         fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-        lineNumber: 79,
+        lineNumber: 93,
         columnNumber: 27
       }) : null,
       !failed && answer === null ? labels.loading : null,
@@ -71,16 +95,16 @@ const Found = /* @__PURE__ */ __name(({ labels, answer, failed }) => {
       !failed && more > 0 ? fill(labels.pickermore, num(more)) : null
     ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-      lineNumber: 78,
+      lineNumber: 92,
       columnNumber: 13
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-    lineNumber: 60,
+    lineNumber: 66,
     columnNumber: 9
   });
 }, "Found");
-const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target }) => {
+const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target, onshow }) => {
   const id = useId();
   const root = useRef(null);
   const button = useRef(null);
@@ -178,6 +202,7 @@ const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target }) => 
             "aria-haspopup": "dialog",
             "aria-expanded": open,
             "aria-controls": open ? id : void 0,
+            "aria-label": onshow ? fill(labels.change, onshow.name) : void 0,
             onClick: () => {
               setText("");
               setAnswer(null);
@@ -185,10 +210,10 @@ const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target }) => 
               setOpen(!open);
             },
             children: [
-              labels.alllearners,
+              onshow ? null : labels.alllearners,
               /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-chevron", "aria-hidden": "true" }, void 0, false, {
                 fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-                lineNumber: 216,
+                lineNumber: 231,
                 columnNumber: 17
               })
             ]
@@ -197,7 +222,7 @@ const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target }) => 
           true,
           {
             fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-            lineNumber: 201,
+            lineNumber: 215,
             columnNumber: 13
           }
         ),
@@ -218,18 +243,18 @@ const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target }) => 
             false,
             {
               fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-              lineNumber: 220,
+              lineNumber: 235,
               columnNumber: 21
             }
           ),
-          /* @__PURE__ */ jsxDEV(Found, { labels, answer, failed }, void 0, false, {
+          /* @__PURE__ */ jsxDEV(Found, { labels, answer, failed, onshow }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-            lineNumber: 230,
+            lineNumber: 245,
             columnNumber: 21
           })
         ] }, void 0, true, {
           fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-          lineNumber: 219,
+          lineNumber: 234,
           columnNumber: 17
         }) : null
       ]
@@ -238,7 +263,7 @@ const LearnerPicker = /* @__PURE__ */ __name(({ labels, searchmin, target }) => 
     true,
     {
       fileName: "public/theme/dimensions/js/esm/src/classreport/LearnerPicker.tsx",
-      lineNumber: 195,
+      lineNumber: 209,
       columnNumber: 9
     }
   );

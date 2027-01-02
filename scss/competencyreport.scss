@@ -69,6 +69,11 @@
         margin: 0.25rem 0;
     }
 
+    // Said of a grid wider than its frame (Grid.tsx), the element right after it.
+    .dim-comp-rview-gridframe:not(.is-wide) + .dim-comp-rview-hint {
+        display: none;
+    }
+
     .dim-comp-rview-error {
         color: var(--dimensions-danger-ink);
         font-size: 0.875rem;
@@ -285,16 +290,19 @@
     .dim-comp-rview-picker-row[aria-current="page"] {
         background: var(--dimensions-brand-tint);
         color: var(--dimensions-brand-ink);
+        padding-inline-end: 2rem;
+        position: relative;
     }
 
-    // The tick of the current entry, drawn as the chevron is.
+    // The tick of the current entry, drawn as the chevron is, in a place of its own: a long address never moves it.
     .dim-comp-rview-picker-row[aria-current="page"]::after {
         border: solid currentcolor;
         border-width: 0 2px 2px 0;
         content: "";
-        float: right;
         height: 0.75rem;
-        margin: 0.125rem 0.25rem 0 0;
+        inset-inline-end: 0.75rem;
+        position: absolute;
+        top: 0.5rem;
         transform: rotate(45deg);
         width: 0.375rem;
     }
@@ -659,12 +667,14 @@
         outline: none;
     }
 
+    // The line between two rows is the lower one's: a row's height is no whole number of pixels, and the ground of the
+    // learner's column, a layer of its own as it stays in place, would cover a line under the row before.
     .dim-comp-rview-grid td,
     .dim-comp-rview-grid tbody th {
         color: var(--dimensions-ink);
         background: var(--dimensions-surface);
         border: solid var(--dimensions-line);
-        border-width: 0 1px 1px 0;
+        border-width: 1px 1px 0 0;
         padding: 0.5rem 0.75rem;
         vertical-align: middle;
     }
@@ -675,9 +685,9 @@
         text-align: start;
     }
 
-    .dim-comp-rview-grid tbody tr:last-child td,
-    .dim-comp-rview-grid tbody tr:last-child th {
-        border-bottom: 0;
+    .dim-comp-rview-grid tbody tr:first-child td,
+    .dim-comp-rview-grid tbody tr:first-child th {
+        border-top: 0;
     }
 
     .dim-comp-rview-grid tbody tr:hover td,

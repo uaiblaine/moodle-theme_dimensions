@@ -440,24 +440,49 @@ final class classreport {
     }
 
     /**
-     * A learner's breakdown on core's page, as the class report links it.
+     * A learner on core's page: their breakdown or, with a competency, their page of that competency in the course.
      *
      * @param int $courseid The course.
      * @param int $userid The learner.
-     * @param int $moduleid The activity in force, or 0.
+     * @param int $moduleid The activity in force, or 0; the competency's page has none.
      * @param int|null $groupid The group the page has to be on ({@see link_group()}), or null to leave the session's.
+     * @param int $competencyid A competency to stay on, or 0 for the breakdown.
      * @return \moodle_url
      */
-    public static function learner_url(int $courseid, int $userid, int $moduleid, ?int $groupid): \moodle_url {
+    public static function learner_url(
+        int $courseid,
+        int $userid,
+        int $moduleid,
+        ?int $groupid,
+        int $competencyid = 0
+    ): \moodle_url {
+        $group = $groupid === null ? [] : ['group' => $groupid];
+        if ($competencyid > 0) {
+            return new \moodle_url('/admin/tool/lp/user_competency_in_course.php', [
+                'courseid' => $courseid,
+                'competencyid' => $competencyid,
+                'userid' => $userid,
+            ] + $group);
+        }
         $params = ['id' => $courseid, self::PARAM_USER => $userid];
         if ($moduleid > 0) {
             $params['mod'] = $moduleid;
         }
-        if ($groupid !== null) {
-            $params['group'] = $groupid;
-        }
 
-        return new \moodle_url('/report/competency/index.php', $params);
+        return new \moodle_url('/report/competency/index.php', $params + $group);
+    }
+
+    /**
+     * A person's identity fields in one line, plain.
+     *
+     * @param \stdClass $person A row holding the fields.
+     * @param string[] $fields The fields core shows this reader (`core_user\fields::get_identity_fields()`).
+     * @return string The fields that say something, or ''.
+     */
+    public static function identity(\stdClass $person, array $fields): string {
+        $shown = array_map(static fn(string $field): string => trim((string) ($person->{$field} ?? '')), $fields);
+
+        return implode(', ', array_filter($shown, static fn(string $value): bool => $value !== ''));
     }
 
     /**
@@ -471,9 +496,16 @@ final class classreport {
      * @param int $moduleid The activity in force, or 0: the links keep it.
      * @param int $groupid A group asked for, 0 for every group the group rule admits.
      * @param string $search Part of a name, as {@see search()} cleans it.
+     * @param int $competencyid A competency the links stay on ({@see learner_url()}), or 0; it is only written in them.
      * @return array total (how many the search matches) and learners, each: id, name, identity, url.
      */
-    public static function find_learners(context_course $context, int $moduleid, int $groupid, string $search): array {
+    public static function find_learners(
+        context_course $context,
+        int $moduleid,
+        int $groupid,
+        string $search,
+        int $competencyid = 0
+    ): array {
         global $DB;
 
         $course = get_course((int) $context->instanceid);
@@ -507,21 +539,41 @@ final class classreport {
         );
         $learners = [];
         foreach ($records as $record) {
-            $shown = array_map(static fn(string $field): string => trim((string) ($record->{$field} ?? '')), $identity);
             $learners[] = [
                 'id' => (int) $record->id,
                 'name' => fullname($record, $viewfullnames),
-                'identity' => implode(', ', array_filter($shown, static fn(string $value): bool => $value !== '')),
+                'identity' => self::identity($record, $identity),
                 'url' => self::learner_url(
                     (int) $course->id,
                     (int) $record->id,
                     $moduleid,
-                    $groupsql === '' ? $group : (int) $record->{self::LINK_GROUP}
+                    $groupsql === '' ? $group : (int) $record->{self::LINK_GROUP},
+                    $competencyid
                 )->out(false),
             ];
         }
 
         return ['total' => $total, 'learners' => $learners];
+    }
+
+    /**
+     * Every learner the class report lists, in the report's own order, which is the picker's ({@see find_learners()}).
+     *
+     * @param context_course $context The course's context.
+     * @param int $groupid A group asked for, 0 for every group the group rule admits.
+     * @return array User ids.
+     */
+    public static function ordered(context_course $context, int $groupid): array {
+        global $DB;
+
+        [$where, $params] = self::learners($context, 'u.id', $groupid);
+        [$sort, $sortparams] = fields::get_sql_fullname('u', has_capability('moodle/site:viewfullnames', $context));
+        $records = $DB->get_records_sql(
+            "SELECT u.id, {$sort} AS dimname FROM {user} u WHERE {$where} ORDER BY dimname, u.id",
+            $sortparams + $params
+        );
+
+        return array_map('intval', array_keys($records));
     }
 
     /**

@@ -285,6 +285,30 @@ automatic band.
 Moodle's competency pages wear the family's design, so local_dimensions, block_dimensions and the theme read as one
 product. What a page decides and shows to whom stays core's: the theme restyles and re-renders, nothing else.
 
+### Whose page it is
+
+A manager, a teacher or a mentor who opens a learner's page sees at once whose it is: the picture and the name lead the
+page, over what of theirs is open and one fact about it.
+
+<details>
+<summary>How it works</summary>
+
+The header stands for Moodle's own on a person's learning plans, plan, competency in a plan, evidence of prior learning and
+competency (`/admin/tool/lp/`), and over the learner's breakdown and competency in a course
+(`/report/competency/index.php?user=`, `/admin/tool/lp/user_competency_in_course.php`). Under the name it says the plan and
+its status, or the identity fields the reader may see (`moodle/site:viewuseridentity`; in a course, only of a learner the
+class report lists to them, so a teacher whose enrolment ended and a mentor see none). The fact is the next due date of an
+active plan, or how many competencies of the plan or of the course the learner is proficient in, and follows what is done on
+the page. Moodle's message and contact buttons are in it.
+
+On the two pages of a course, who may read the class (the class report's own rule, below) has the previous and the next
+learner in it, of Moodle's group and in the class report's order, and a picker beside the name that finds any other or leads to the class report;
+the group and the activity are in a line under it. Who reads only this learner (a mentor, a parent) has the header without
+the others, over Moodle's selectors, and a learner's own page there is Moodle's. Where Moodle does not name a person to the
+reader, the page is Moodle's whole. Nothing is stored, and there is no setting.
+
+</details>
+
 ### Learning plans as cards
 
 ![The learning plans page: plan cards with a bar for status, favourites, tag filters and search](docs/screenshots/plans.png)
@@ -399,9 +423,10 @@ the rating by name, with figures above, filters per competency and downloads.
 <summary>How it works</summary>
 
 The competency breakdown report of a course (`report/competency/index.php`), opened without a learner (from the
-course's *Reports* menu, or *All learners* in its learner selector), lists the course's users holding
+course's *Reports* menu, or *All learners* in a learner's picker), lists the course's users holding
 `moodle/competency:coursecompetencygradable`, as Moodle's page lists them, in the course's competency order. A
-learner's name opens Moodle's one-learner page (`index.php?id=<course>&user=<learner>`). It is a Report Builder report:
+learner's name opens their page (`index.php?id=<course>&user=<learner>`), Moodle's breakdown under the learner's header.
+It is a Report Builder report:
 sort by the name or any competency, filter on the name (and the identity fields a viewer may see) and per competency,
 page, and download in Report Builder's formats.
 

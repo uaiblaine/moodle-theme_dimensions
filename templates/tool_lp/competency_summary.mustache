@@ -32,7 +32,9 @@
     as core formats them in the exporter; the idnumber, the taxonomy term and the rule double-stashed).
     Changed: the summary is a dim-comp-summary block; the idnumber is a quiet label beside the name;
     the framework line is an eyebrow above it; the description is a div, because the exporter hands
-    formatted HTML that already holds paragraphs; the rule is a definition grid.
+    formatted HTML that already holds paragraphs; the rule is a definition grid; on a page whose title is the
+    learner's person header (dimperson) the competency is the second heading, and it is core's h4 in a dialogue
+    and anywhere else.
 
     Context variables required for this template:
     * competency - id, shortname, idnumber, description
@@ -44,6 +46,7 @@
     * showrule - boolean
     * rule - outcome, type
     * showlinks, pluginbaseurl - link the idnumber to the framework's page
+    * dimperson - whether the page has the person header; core's data has none
 
     Example context (json):
     {
@@ -77,7 +80,8 @@
         {{#framework}}
             <p class="dim-comp-eyebrow competency-origin">{{{framework.shortname}}} · {{taxonomyterm}}</p>
         {{/framework}}
-        <h4 id="competency_link_{{competency.id}}" class="dim-comp-summary__title">
+        {{#dimperson}}<h2 id="competency_link_{{competency.id}}" class="dim-comp-summary__title">{{/dimperson}}
+        {{^dimperson}}<h4 id="competency_link_{{competency.id}}" class="dim-comp-summary__title">{{/dimperson}}
             <span>{{{competency.shortname}}}</span>
             <small class="dim-comp-idnumber">
             {{#showlinks}}
@@ -87,7 +91,7 @@
                 {{competency.idnumber}}
             {{/showlinks}}
             </small>
-        </h4>
+        {{#dimperson}}</h2>{{/dimperson}}{{^dimperson}}</h4>{{/dimperson}}
     </div>
 
     {{#competency.description}}

@@ -22,7 +22,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { widthOf } from "./sizing";
 import { fill } from "./str";
 const STEP = 16;
@@ -52,6 +52,19 @@ const Grid = /* @__PURE__ */ __name(({
   const table = useRef(null);
   const drag = useRef(null);
   const total = columns.reduce((sum, column) => sum + widthOf(sizing, widths, column.key), 0);
+  useEffect(() => {
+    const shown = frame.current;
+    const drawn = table.current;
+    if (!shown || !drawn || typeof ResizeObserver === "undefined") {
+      return void 0;
+    }
+    const observer = new ResizeObserver(() => {
+      shown.classList.toggle("is-wide", drawn.offsetWidth > shown.clientWidth);
+    });
+    observer.observe(shown);
+    observer.observe(drawn);
+    return () => observer.disconnect();
+  }, []);
   const scrolled = /* @__PURE__ */ __name((event) => {
     event.currentTarget.classList.toggle("is-scrolled", event.currentTarget.scrollLeft > 0);
   }, "scrolled");
@@ -128,23 +141,23 @@ const Grid = /* @__PURE__ */ __name(({
       children: /* @__PURE__ */ jsxDEV("table", { className: "dim-comp-rview-grid table-reboot", ref: table, style: { width: `${total}px` }, children: [
         /* @__PURE__ */ jsxDEV("caption", { className: "visually-hidden", children: labels.caption }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 227,
+          lineNumber: 244,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("colgroup", { children: columns.map((column) => /* @__PURE__ */ jsxDEV("col", { "data-col": column.key, style: { width: `${widthOf(sizing, widths, column.key)}px` } }, column.key, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 230,
+          lineNumber: 247,
           columnNumber: 25
         })) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 228,
+          lineNumber: 245,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("thead", { children: /* @__PURE__ */ jsxDEV("tr", { children: columns.map((column) => {
           const order = ariaSort(sort === column.key, direction);
           const title = /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-th-title", children: column.title }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-            lineNumber: 237,
+            lineNumber: 254,
             columnNumber: 43
           });
           const heading = column.sortable ? /* @__PURE__ */ jsxDEV(
@@ -157,7 +170,7 @@ const Grid = /* @__PURE__ */ __name(({
                 title,
                 /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-arrow", "aria-hidden": "true", children: ARROWS[order] }, void 0, false, {
                   fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-                  lineNumber: 245,
+                  lineNumber: 262,
                   columnNumber: 37
                 })
               ]
@@ -166,12 +179,12 @@ const Grid = /* @__PURE__ */ __name(({
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-              lineNumber: 239,
+              lineNumber: 256,
               columnNumber: 33
             }
           ) : /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-plain", children: title }, void 0, false, {
             fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-            lineNumber: 249,
+            lineNumber: 266,
             columnNumber: 33
           });
           return /* @__PURE__ */ jsxDEV(
@@ -211,7 +224,7 @@ const Grid = /* @__PURE__ */ __name(({
                   false,
                   {
                     fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-                    lineNumber: 260,
+                    lineNumber: 277,
                     columnNumber: 37
                   }
                 )
@@ -221,39 +234,39 @@ const Grid = /* @__PURE__ */ __name(({
             true,
             {
               fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-              lineNumber: 251,
+              lineNumber: 268,
               columnNumber: 33
             }
           );
         }) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 234,
+          lineNumber: 251,
           columnNumber: 21
         }) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 233,
+          lineNumber: 250,
           columnNumber: 17
         }),
         /* @__PURE__ */ jsxDEV("tbody", { children: rows.map((row) => /* @__PURE__ */ jsxDEV("tr", { "data-record": row.id, children: columns.map((column) => column.key === lead ? /* @__PURE__ */ jsxDEV("th", { scope: "row", className: "dim-comp-rview-fixed", children: renderLead(row, column) }, column.key, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 291,
+          lineNumber: 308,
           columnNumber: 37
         }) : /* @__PURE__ */ jsxDEV("td", { children: renderCell(row, column) }, column.key, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 295,
+          lineNumber: 312,
           columnNumber: 37
         })) }, row.id, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 288,
+          lineNumber: 305,
           columnNumber: 25
         })) }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-          lineNumber: 286,
+          lineNumber: 303,
           columnNumber: 17
         })
       ] }, void 0, true, {
         fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-        lineNumber: 226,
+        lineNumber: 243,
         columnNumber: 13
       })
     },
@@ -261,7 +274,7 @@ const Grid = /* @__PURE__ */ __name(({
     false,
     {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 218,
+      lineNumber: 235,
       columnNumber: 9
     }
   );
@@ -272,58 +285,58 @@ const GridSkeleton = /* @__PURE__ */ __name(({ columns, lead, widths, sizing }) 
   return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-gridframe", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("table", { className: "dim-comp-rview-grid table-reboot", style: { width: `${total}px` }, children: [
     /* @__PURE__ */ jsxDEV("colgroup", { children: columns.map((column) => /* @__PURE__ */ jsxDEV("col", { style: { width: `${widthOf(sizing, widths, column.key)}px` } }, column.key, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 321,
+      lineNumber: 338,
       columnNumber: 46
     })) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 320,
+      lineNumber: 337,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("thead", { children: /* @__PURE__ */ jsxDEV("tr", { children: columns.map((column) => /* @__PURE__ */ jsxDEV("th", { className: column.key === lead ? "dim-comp-rview-fixed" : void 0, children: /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-plain", children: /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-th-title", children: column.title }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 328,
+      lineNumber: 345,
       columnNumber: 37
     }) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 327,
+      lineNumber: 344,
       columnNumber: 33
     }) }, column.key, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 326,
+      lineNumber: 343,
       columnNumber: 29
     })) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 324,
+      lineNumber: 341,
       columnNumber: 21
     }) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 323,
+      lineNumber: 340,
       columnNumber: 17
     }),
     /* @__PURE__ */ jsxDEV("tbody", { children: Array.from({ length: 8 }, (_, i) => /* @__PURE__ */ jsxDEV("tr", { className: "dim-comp-rview-sk", children: columns.map((column, j) => /* @__PURE__ */ jsxDEV("td", { className: column.key === lead ? "dim-comp-rview-fixed" : void 0, children: /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-skb " + shapes[(i + j) % 3] }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 339,
+      lineNumber: 356,
       columnNumber: 37
     }) }, column.key, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 338,
+      lineNumber: 355,
       columnNumber: 33
     })) }, i, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 336,
+      lineNumber: 353,
       columnNumber: 25
     })) }, void 0, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-      lineNumber: 334,
+      lineNumber: 351,
       columnNumber: 17
     })
   ] }, void 0, true, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-    lineNumber: 319,
+    lineNumber: 336,
     columnNumber: 13
   }) }, void 0, false, {
     fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
-    lineNumber: 318,
+    lineNumber: 335,
     columnNumber: 9
   });
 }, "GridSkeleton");

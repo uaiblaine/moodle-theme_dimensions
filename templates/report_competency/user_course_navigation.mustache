@@ -31,7 +31,8 @@
     hidden fields user, id and mod, the
     group selector (core's own HTML, triple-stashed) and the JavaScript itself. The names keep core's
     double stash.
-    Changed: the panel is the theme's (dim-comp-nav); the group selector sits in a div rather than a
+    Changed: the panel is the theme's (dim-comp-nav), and under the person header (dimperson), which has the
+    learners, a plain row instead (dim-comp-under); the group selector sits in a div rather than a
     paragraph, because core's single_select markup is a form, which a paragraph cannot hold.
     The JavaScript is core's statement for statement, with the constructor's parameter capitalised
     (Nav) and long lines wrapped, for the template lint a plugin's templates go through and core's do not,
@@ -47,6 +48,7 @@
     * users - array of id, selected, fullname
     * hasmodules - boolean
     * modules - array of id, selected, name
+    * dimperson - whether the page has the person header; core's data has none
 
     Example context (json):
     {
@@ -67,7 +69,7 @@
         ]
     }
 }}
-<div class="dim-comp-nav float-sm-end">
+<div class="{{#dimperson}}dim-comp-under{{/dimperson}}{{^dimperson}}dim-comp-nav float-sm-end{{/dimperson}}">
 {{#groupselector}}
 <div class="dim-comp-nav__group">{{{groupselector}}}</div>
 {{/groupselector}}
