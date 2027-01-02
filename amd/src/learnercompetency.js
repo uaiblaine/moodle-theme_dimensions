@@ -32,8 +32,6 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-/* global Y, M */
-
 import Fragment from 'core/fragment';
 import Notification from 'core/notification';
 import Pending from 'core/pending';

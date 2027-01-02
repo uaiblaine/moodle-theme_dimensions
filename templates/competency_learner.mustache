@@ -294,7 +294,9 @@
             {{/title}}
             <ol class="dim-comp-learner__timeline{{#since}} dim-comp-learner__timeline--since{{/since}}" data-region="dim-comp-learner-group" data-key="{{key}}">
                 {{#items}}
-                {{> theme_dimensions/competency_learner_evidence }}
+                <li class="dim-comp-learner__piece evidence" data-region="evidence" data-id="{{id}}">
+                    {{> theme_dimensions/competency_learner_evidence }}
+                </li>
                 {{/items}}
             </ol>
             {{#hasrest}}
@@ -305,7 +307,9 @@
                 </summary>
                 <ol class="dim-comp-learner__timeline{{#since}} dim-comp-learner__timeline--since{{/since}}">
                     {{#rest}}
-                    {{> theme_dimensions/competency_learner_evidence }}
+                    <li class="dim-comp-learner__piece evidence" data-region="evidence" data-id="{{id}}">
+                        {{> theme_dimensions/competency_learner_evidence }}
+                    </li>
                     {{/rest}}
                 </ol>
             </details>
