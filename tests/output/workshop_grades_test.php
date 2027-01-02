@@ -62,6 +62,9 @@ final class workshop_grades_test extends \advanced_testcase {
     /** @var string The titles of the works listed. */
     private const LISTED = '//ul[.dim-workshop-gradelist]//a';
 
+    /** @var string The titles of the works where the list is of who sent them. */
+    private const WORKS = '//ul[.dim-workshop-sent]/li/span[.dim-workshop-gradelist__work]/a';
+
     /** @var string The lists offered, with their counts. */
     private const TABS = '//section[@id="dim-workshop-grades"]//nav/a';
 
@@ -138,7 +141,7 @@ final class workshop_grades_test extends \advanced_testcase {
         $this->assertStringContainsString('wswork=' . $this->works['apart'], self::texts($html, self::LEADS)[0]);
         $this->assertSame(['Apart < & far', 'Missing'], self::texts($html, self::LISTED));
         $this->assertStringNotContainsString('&amp;amp;', $html, 'a title is escaped once');
-        $this->assertSame(['To review 2', 'All 3'], self::texts($html, self::TABS));
+        $this->assertSame(['To review 2', 'Who sent 3', 'Who assessed 3'], self::texts($html, self::TABS));
         $this->assertContains(
             'Attention: 2 works are still to review',
             self::texts($html, '//ul[.dim-workshop-checks]/li/span')
@@ -148,14 +151,14 @@ final class workshop_grades_test extends \advanced_testcase {
         $this->review('apart');
         $html = $this->page($this->workshop);
         $this->assertSame(['Review 1 work'], self::texts($html, self::TITLE));
-        $this->assertSame(['To review 1', 'Checked 1', 'All 3'], self::texts($html, self::TABS));
+        $this->assertSame(['To review 1', 'Checked 1', 'Who sent 3', 'Who assessed 3'], self::texts($html, self::TABS));
         $this->assertSame(['Apart < & far'], self::texts($this->page($this->workshop, ['wsshow' => 'done']), self::LISTED));
 
         $this->review('missing');
         $html = $this->page($this->workshop);
         $this->assertSame(['The grades are calculated'], self::texts($html, self::TITLE));
         $this->assertStringContainsString('phase=' . \workshop::PHASE_CLOSED, self::texts($html, self::LEADS)[0]);
-        $this->assertCount(3, self::find($html, self::LISTED), 'every work, once nothing is left to review');
+        $this->assertCount(3, self::find($html, self::WORKS), 'every work, once nothing is left to review');
     }
 
     /**
@@ -177,24 +180,15 @@ final class workshop_grades_test extends \advanced_testcase {
     }
 
     /**
-     * Each work with its grades on a line, and who sent none with their name alone.
+     * Each work to review with its grades on a line, its grade and the one its author earned for assessing.
      */
-    public function test_the_list_of_every_work(): void {
+    public function test_a_row_of_the_review(): void {
         global $DB;
         $DB->insert_record('workshop_aggregations', [
             'workshopid' => $this->workshop->id, 'userid' => $this->learner->id, 'gradinggrade' => 50,
         ]);
-        $away = $this->getDataGenerator()->create_and_enrol($this->course, 'student', ['firstname' => 'Abe', 'lastname' => 'Away']);
-        $html = $this->page($this->workshop, ['wsshow' => 'all']);
-        $rows = '//ul[.dim-workshop-gradelist]/li';
-        $this->assertSame(
-            ['Abe Away', 'Cora League', 'Lena Own', 'Zoe Third'],
-            (static function (array $names): array {
-                sort($names);
-                return $names;
-            })(self::texts($html, $rows . '//span[.dim-workshop-works__meta]'))
-        );
-        $row = $rows . '[.//a[contains(., "Apart")]]';
+        $html = $this->page($this->workshop);
+        $row = '//ul[.dim-workshop-gradelist]/li[.//a[contains(., "Apart")]]';
         $this->assertSame(['Grade of the work: 48 of 80'], self::texts($html, $row . '/span[.dim-workshop-gradelist__grade]'));
         $this->assertSame(['Grade as assessor: 10 of 20'], self::texts($html, $row . '/span[.dim-workshop-gradelist__assessing]'));
         $this->assertSame(
@@ -205,18 +199,16 @@ final class workshop_grades_test extends \advanced_testcase {
             ['--dim-strip-at: 20%', '--dim-strip-at: 100%'],
             self::texts($html, $row . '//i[.dim-workshop-strip__dot]/@style')
         );
-        $row = $rows . '[.//span[contains(., "' . fullname($away) . '")]]';
-        $this->assertSame(['Not sent'], self::texts($html, $row . '//span[.dim-workshop-status]'));
-        $this->assertSame([], self::find($html, $row . '//a'));
-
-        foreach (['CORA' => ['Missing'], 'plai' => ['Plain']] as $search => $found) {
-            $html = $this->page($this->workshop, ['wsshow' => 'all', 'wssearch' => $search]);
-            $this->assertSame($found, self::texts($html, self::LISTED));
-        }
+        $html = $this->page($this->workshop, ['wsshow' => 'all']);
+        $this->assertContains(
+            'Grades far apart',
+            self::texts($html, '//ul[.dim-workshop-sent]/li[.//a[contains(., "Apart")]]//span[.dim-workshop-status]'),
+            'a sign is said in every list'
+        );
     }
 
     /**
-     * Who is behind a sign leads to the works they assess.
+     * Who is behind a sign leads to the works they assess, and a work opened from there goes through them alone.
      */
     public function test_the_works_of_an_assessor(): void {
         global $DB;
@@ -224,16 +216,17 @@ final class workshop_grades_test extends \advanced_testcase {
         $html = $this->page($this->workshop);
         $link = '//ul[.dim-workshop-signs]//a';
         $this->assertSame(['Zoe Third did not make 1 assessment'], self::texts($html, $link));
-        $this->assertStringContainsString('wsby=' . $third, self::texts($html, $link . '/@href')[0]);
-        $html = $this->page($this->workshop, ['wsby' => $third]);
-        $this->assertEqualsCanonicalizing(['Apart < & far', 'Missing'], self::texts($html, self::LISTED));
-        $this->assertStringContainsString('Works assessed by Zoe Third', $html);
+        $url = new \core\url(self::texts($html, $link . '/@href')[0]);
+        $html = $this->page($this->workshop, $url->params());
+        $this->assertSame(['Zoe Third'], self::texts($html, '//ul[.dim-workshop-assessed]/li//strong'));
+        $work = ['wswork' => $this->works['apart'], 'wsby' => $third];
+        $this->assertStringContainsString('Works assessed by Zoe Third', $this->page($this->workshop, $work));
 
         $this->teachers_may('mod/workshop:viewreviewernames', CAP_PREVENT);
-        $html = $this->page($this->workshop, ['wsby' => $third, 'wsshow' => 'all']);
+        $html = $this->page($this->workshop, $work);
+        $this->assertSame(['Apart < & far'], self::texts($html, '//h2[@id="dim-workshop-review-title"]'));
         $this->assertStringNotContainsString('Works assessed by', $html);
-        $this->assertSame([], self::find($html, $link));
-        $this->assertCount(3, self::find($html, self::LISTED));
+        $this->assertSame([], self::find($this->page($this->workshop), $link));
     }
 
     /**
@@ -246,7 +239,7 @@ final class workshop_grades_test extends \advanced_testcase {
         $html = $this->page($this->workshop, ['wsshow' => 'sample', 'wsseed' => 7]);
         $this->assertSame(['Plain'], self::texts($html, self::LISTED));
         $this->assertStringContainsString('wsseed=7', self::texts($html, self::LISTED . '/@href')[0], 'the work keeps the draw');
-        $this->assertSame(['To review 2', 'Draw 1', 'All 3'], self::texts($html, self::TABS));
+        $this->assertSame(['To review 2', 'Draw 1', 'Who sent 3', 'Who assessed 3'], self::texts($html, self::TABS));
     }
 
     /**
@@ -357,7 +350,7 @@ final class workshop_grades_test extends \advanced_testcase {
      * Who may not know the names reads none, nor an order that tells them.
      */
     public function test_names_are_told_to_who_may_know_them(): void {
-        $pages = fn(): string => $this->page($this->workshop, ['wsshow' => 'all'])
+        $pages = fn(): string => $this->page($this->workshop, ['wsshow' => 'todo'])
             . $this->page($this->workshop, ['wswork' => $this->works['apart']]);
         $names = function () use ($pages): array {
             $text = implode(' ', self::texts($pages(), '//ul[.dim-workshop-signs]'))
@@ -377,10 +370,9 @@ final class workshop_grades_test extends \advanced_testcase {
         $this->assertSame(['Criterion', 'Assessment 1', 'Assessment 2'], self::texts($html, '//thead//th'));
         $this->assertSame(
             ['Apart < & far', 'Missing', 'Plain'],
-            self::texts($this->page($this->workshop, ['wsshow' => 'all']), self::LISTED),
+            self::texts($this->page($this->workshop, ['wsshow' => 'all']), self::WORKS),
             'by title'
         );
-        $this->assertSame([], self::texts($this->page($this->workshop, ['wsshow' => 'all', 'wssearch' => 'cora']), self::LISTED));
     }
 
     /**

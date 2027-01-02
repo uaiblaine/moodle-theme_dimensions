@@ -42,6 +42,9 @@ class workshop_signs {
     /** @var int How many equal grades an assessor must have given, with no other, to carry a sign. */
     public const SAME = 3;
 
+    /** @var int How many criteria a form must have for equal grades to say something. */
+    public const CRITERIA = 2;
+
     /** @var int How many works without a sign a sample has. */
     public const SAMPLE = 3;
 
@@ -197,7 +200,9 @@ class workshop_signs {
     }
 
     /**
-     * Who gave the same grade to every work they assessed.
+     * Who gave the same grade to every work they assessed, in a form of several criteria.
+     *
+     * With one criterion there are few grades to choose from, and three equal ones are what anybody gives.
      *
      * @return array By user id: the `grade` in percent and the `count` of works.
      */
@@ -214,7 +219,16 @@ class workshop_signs {
                 $same[$reviewerid] = ['grade' => $given[0], 'count' => count($given)];
             }
         }
-        return $same;
+        return $same && $this->has_criteria() ? $same : [];
+    }
+
+    /**
+     * Whether an assessment is made of several answers.
+     *
+     * @return bool
+     */
+    private function has_criteria(): bool {
+        return count($this->staff->workshop->grading_strategy_instance()->get_dimensions_info()) >= self::CRITERIA;
     }
 
     /**

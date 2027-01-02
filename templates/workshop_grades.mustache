@@ -16,44 +16,49 @@
 
     @template theme_dimensions/workshop_grades
 
-    The grades of a Workshop activity before they are released: what the signs found, and the list of works.
+    The grades of a Workshop activity: while they are calculated, what the signs found and the works to review; then, and once
+    it is closed, the search of who sent and who assessed.
 
     Context variables required for this template:
-    * signs - What each sign found: count, name, text, people (text, url) and more.
+    * signs - What each sign found: count, name, text, people (text, url) and more. Empty once the activity is closed.
     * tabs - The lists: label, count, url, current.
-    * by - Optional. Whose assessments the list is of: text, url of the whole list.
-    * searchable, search, state (name, value), cmid, script - The search.
-    * note, empty - Optional sentences.
-    * drawn - Whether the grades are drawn on a line.
-    * workhead, assessinghead, max, assessingmax - What each grade is, and out of how many.
-    * hasrows, scale, rows - The works: title, url, author, signs (text, attention), reviewed, byhand, strip, grade, hasgrade,
-      assessing, hasassessing, nowork.
-    * paging - The pages (HTML).
+    * search - For theme_dimensions/workshop_search.
+    * note - Optional sentence.
+    * found - Optional. The search in force, for theme_dimensions/workshop_finder.
+    * list - Optional. The works of a list of the review: empty (a sentence), drawn (whether the grades are drawn on a line),
+      workhead, assessinghead, max, assessingmax (what each grade is, and out of how many), hasrows, scale, rows (title, url,
+      author, signs (text, attention), reviewed, byhand, strip, grade, hasgrade, assessing, hasassessing) and paging (HTML).
     * sample - Optional. The draw of works without a sign: label, url.
 
     Example context (json):
     {
         "signs": [{"count": 2, "name": "Same grade for all", "text": "",
             "people": [{"text": "Ana gave 80 to 3 works", "url": "#"}], "more": "and 1 more"}],
-        "tabs": [{"label": "To review", "count": 1, "url": "#", "current": true}, {"label": "All", "count": 2, "url": "#"}],
-        "by": null,
-        "searchable": true, "search": "", "state": [{"name": "wsshow", "value": "todo"}], "cmid": 7, "script": "#",
-        "note": "", "empty": "",
-        "drawn": true,
-        "workhead": "Grade of the work, of 80", "assessinghead": "Grade as assessor, of 20", "max": "of 80", "assessingmax": "of 20",
-        "hasrows": true,
-        "scale": "Grades received, from 0 to 80",
-        "rows": [{
-            "title": "Maps of the neighbourhood", "url": "#", "author": "Ana",
-            "signs": [{"text": "Grades far apart", "attention": true}], "reviewed": false, "byhand": false,
-            "strip": {
-                "label": "Grades received: 13; 80, of 80. Calculated grade: 47.",
-                "from": 16, "width": 84, "apart": true,
-                "dots": [{"at": 16, "times": ""}, {"at": 100, "times": ""}], "calculated": {"at": 59}
-            },
-            "grade": "47", "hasgrade": true, "assessing": "18", "hasassessing": true
-        }],
-        "paging": "",
+        "tabs": [{"label": "To review", "count": 1, "url": "#", "current": true}, {"label": "Who sent", "count": 2, "url": "#"}],
+        "search": {
+            "script": "#", "fields": [{"name": "id", "value": 12}], "text": "", "hint": "Name or title of the work", "choices": []
+        },
+        "note": "",
+        "found": null,
+        "list": {
+            "empty": "",
+            "drawn": true,
+            "workhead": "Grade of the work, of 80", "assessinghead": "Grade as assessor, of 20", "max": "of 80",
+            "assessingmax": "of 20",
+            "hasrows": true,
+            "scale": "Grades received, from 0 to 80",
+            "rows": [{
+                "title": "Maps of the neighbourhood", "url": "#", "author": "Ana",
+                "signs": [{"text": "Grades far apart", "attention": true}], "reviewed": false, "byhand": false,
+                "strip": {
+                    "label": "Grades received: 13; 80, of 80. Calculated grade: 47.",
+                    "from": 16, "width": 84, "apart": true,
+                    "dots": [{"at": 16, "times": ""}, {"at": 100, "times": ""}], "calculated": {"at": 59}
+                },
+                "grade": "47", "hasgrade": true, "assessing": "18", "hasassessing": true
+            }],
+            "paging": ""
+        },
         "sample": {"label": "Draw 3 without a sign", "url": "#"}
     }
 }}
@@ -64,7 +69,7 @@
         <strong class="dim-workshop-signs__count">{{count}}</strong>
         <span class="dim-workshop-signs__name">{{name}}</span>
         {{#text}}<span class="dim-workshop-signs__text">{{text}}</span>{{/text}}
-        {{#people}}<a class="dim-workshop-signs__text" href="{{url}}">{{text}}</a>{{/people}}
+        {{#people}}{{#url}}<a class="dim-workshop-signs__text" href="{{url}}">{{text}}</a>{{/url}}{{^url}}<span class="dim-workshop-signs__text">{{text}}</span>{{/url}}{{/people}}
         {{#more}}<span class="dim-workshop-signs__text">{{more}}</span>{{/more}}
     </li>
     {{/signs}}
@@ -76,17 +81,11 @@
         <nav class="dim-workshop-seg" aria-label="{{#str}} workshopreviewgrades, theme_dimensions {{/str}}">
             {{#tabs}}<a class="nav-link" href="{{url}}"{{#current}} aria-current="true"{{/current}}>{{label}} <small>{{count}}</small></a>{{/tabs}}
         </nav>
-        {{#searchable}}
-        <form method="get" action="{{script}}" role="search">
-            <input type="hidden" name="id" value="{{cmid}}">
-            {{#state}}<input type="hidden" name="{{name}}" value="{{value}}">{{/state}}
-            <input type="search" class="form-control" name="wssearch" value="{{search}}" aria-label="{{#str}} workshopreviewsearch, theme_dimensions {{/str}}" placeholder="{{#str}} workshopreviewsearch, theme_dimensions {{/str}}">
-            <button type="submit" class="btn btn-outline-secondary">{{#str}} search, core {{/str}}</button>
-        </form>
-        {{/searchable}}
+        {{#search}}{{> theme_dimensions/workshop_search }}{{/search}}
     </div>
-    {{#by}}<p class="dim-workshop-card__text">{{text}} · <a href="{{url}}">{{#str}} workshopreviewshowall, theme_dimensions {{/str}}</a></p>{{/by}}
     {{#note}}<p class="dim-workshop-card__text">{{note}}</p>{{/note}}
+    {{#found}}{{> theme_dimensions/workshop_finder }}{{/found}}
+    {{#list}}
     {{#empty}}<p class="dim-workshop-card__text">{{empty}}</p>{{/empty}}
     {{#hasrows}}
     <div class="dim-workshop-gradehead" aria-hidden="true">
@@ -107,7 +106,6 @@
                 {{#signs}}<span class="dim-workshop-status{{#attention}} is-attention{{/attention}}">{{#attention}}<i class="fa fa-triangle-exclamation" aria-hidden="true"></i>{{/attention}}{{text}}</span>{{/signs}}
                 {{#byhand}}<span class="dim-workshop-status">{{#str}} workshopreviewbyhand, theme_dimensions {{/str}}</span>{{/byhand}}
                 {{#reviewed}}<span class="dim-workshop-status is-done"><i class="fa fa-check" aria-hidden="true"></i>{{#str}} workshopreviewed, theme_dimensions {{/str}}</span>{{/reviewed}}
-                {{#nowork}}<span class="dim-workshop-status">{{#str}} workshopstaffnotsent, theme_dimensions {{/str}}</span>{{/nowork}}
             </span>
             <span class="dim-workshop-gradelist__strip">{{#strip}}{{> theme_dimensions/workshop_strip }}{{/strip}}</span>
             <span class="dim-workshop-gradelist__grade">{{#hasgrade}}<span class="visually-hidden">{{#str}} workshopreviewforwork, theme_dimensions {{/str}}: </span>{{grade}}<small class="dim-workshop-gradelist__max"> {{max}}</small>{{/hasgrade}}</span>
@@ -118,6 +116,7 @@
     {{#drawn}}<p class="dim-workshop-card__text dim-workshop-card__foot">{{#str}} workshopreviewlegend, theme_dimensions {{/str}}</p>{{/drawn}}
     {{/hasrows}}
     {{{paging}}}
+    {{/list}}
     {{#sample}}
     <p class="dim-workshop-card__foot dim-workshop-draw">
         <a class="btn btn-sm btn-outline-secondary" href="{{url}}" rel="nofollow">{{label}}</a>

@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
-// The grades before they are released: what the signs found, the list of works and one work in detail. Compiled after
+// The grades: what the signs found, the works to review, one work in detail, and the search of the people. Compiled after
 // workshop_staff.scss, whose cards, filters and labels it shares, and only while the switch is on.
 
 body.dimensions-workshop-page {
@@ -270,6 +270,213 @@ body.dimensions-workshop-page {
         width: 2px;
         height: 1rem;
         background-color: var(--dimensions-ink-strong);
+    }
+
+    /* ---- The search of the people ------------------------------------------- */
+    #dim-workshop-grades {
+        scroll-margin-top: 5rem;
+
+        /* The name of the card has a row of its own, so that the box gets the width the lists and the menus leave. */
+        .dim-workshop-card__title {
+            flex: 1 0 100%;
+        }
+
+        form {
+            flex: 1 1 26rem;
+            max-width: none;
+        }
+
+        @include media-breakpoint-down(md) {
+            form,
+            .dim-workshop-seg {
+                flex: 1 0 100%;
+            }
+
+            .dim-workshop-seg {
+                flex-wrap: wrap;
+            }
+
+            .dim-workshop-seg a {
+                flex: 1 1 auto;
+                justify-content: center;
+            }
+
+            .dim-workshop-card__foot > .btn {
+                min-height: 2.75rem;
+                align-content: center;
+            }
+        }
+    }
+
+    .dim-workshop-people__head + .dim-workshop-card__text {
+        padding-block: 0.25rem 0.5rem;
+    }
+
+    .dim-workshop-search {
+        .form-control {
+            flex: 1 1 12rem;
+            min-width: 0;
+        }
+
+        .form-select {
+            flex: 0 1 auto;
+            width: auto;
+            max-width: 13rem;
+        }
+
+        /* On a phone the box has the first row, and the two menus with the button share the second. */
+        @include media-breakpoint-down(md) {
+            flex-wrap: wrap;
+
+            .form-control {
+                flex-basis: 100%;
+                min-height: 2.75rem;
+            }
+
+            .form-select {
+                flex: 1 1 0;
+                min-width: 0;
+                min-height: 2.75rem;
+            }
+
+            .btn {
+                min-height: 2.75rem;
+            }
+        }
+    }
+
+    /* A row of either list: who, the facts, and the grade at the end. */
+    .dim-workshop-sent__grades,
+    .dim-workshop-assessed > li > ul,
+    .dim-workshop-assessed > li > p {
+        grid-column: 1 / -1;
+    }
+
+    .dim-workshop-sent .dim-workshop-gradelist__signs {
+        padding-top: 0.25rem;
+    }
+
+    @include media-breakpoint-up(lg) {
+        .dim-workshop-sent > li {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 6.25rem;
+        }
+
+        .dim-workshop-sent__grades {
+            grid-column: auto;
+        }
+
+        .dim-workshop-assessed > li {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .dim-workshop-sent .dim-workshop-gradelist__grade {
+            grid-column: -2;
+        }
+    }
+
+    .dim-workshop-by {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 0.75rem;
+        padding-inline: 0.5rem;
+        color: var(--dimensions-ink-muted);
+        font-size: 0.875rem;
+
+        ul {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0 0.75rem;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        strong {
+            color: var(--dimensions-ink-strong);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        em {
+            color: var(--dimensions-warning-ink);
+            font-style: normal;
+        }
+    }
+
+    /* Beside what it says of the person the colour alone would not tell a link. */
+    .dim-workshop-by a,
+    .dim-workshop-assessed__author > a {
+        text-decoration: underline;
+    }
+
+    .dim-workshop-assessed {
+        strong {
+            color: var(--dimensions-ink-strong);
+            font-weight: 600;
+        }
+
+        ul {
+            margin: 0;
+            padding: 0 0.75rem;
+            border: 1px solid var(--dimensions-line);
+            border-radius: var(--dimensions-radius-md);
+            list-style: none;
+        }
+
+        ul > li {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.125rem 1rem;
+            align-items: center;
+            padding-block: 0.5rem;
+            font-size: 0.875rem;
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+
+            > :first-child {
+                flex: 1 1 100%;
+            }
+        }
+
+        ul > li + li {
+            border-top: 1px solid var(--dimensions-line);
+        }
+    }
+
+    .dim-workshop-assessed__author,
+    .dim-workshop-assessed__points {
+        color: var(--dimensions-ink-muted);
+    }
+
+    /* A place for each figure, so that they stand under each other. */
+    @include media-breakpoint-up(md) {
+        .dim-workshop-assessed ul > li {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 7.5rem 8.5rem;
+
+            > :nth-child(n + 2) {
+                justify-self: end;
+            }
+
+            > .dim-workshop-assessed__points {
+                grid-column: 3;
+            }
+        }
+    }
+
+    /* On a phone each assessor has a line, tall enough for a finger. */
+    @include media-breakpoint-down(md) {
+        .dim-workshop-by,
+        .dim-workshop-by ul {
+            display: grid;
+            padding-inline: 0;
+        }
+
+        .dim-workshop-by a,
+        .dim-workshop-assessed__author > a {
+            display: inline-block;
+            padding-block: 0.25rem;
+        }
     }
 
     /* ---- One work in detail -------------------------------------------------- */

@@ -1,0 +1,123 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_finder
+
+    The people a search of a Workshop activity found: by who sent a work, or by who assessed it.
+
+    Context variables required for this template:
+    * count - How many are shown or found, may be empty; clear - The address of the whole list, may be empty.
+    * empty - What is said in place of the rows; other - Optional. The other list, where somebody is: label, url.
+    * hassent, sent - The works: title, url, author, signs (text, attention), byhand, reviewed, nowork, strip, hasby, by (name,
+      url, grade, undone), grade, max, hasgrade.
+    * hasassessed, assessed - The people: name, meta, grade, max, hasgrade, hasworks, works (title, url, author, authorurl,
+      undone, gave, points), outside.
+    * drawn - Whether grades are drawn on a line.
+    * more - Optional. The rest of the list: label, url.
+    * paging - The pages (HTML).
+
+    Example context (json):
+    {
+        "count": "Showing 1 of 2", "clear": "", "empty": "", "other": null,
+        "hassent": true,
+        "sent": [{
+            "title": "Maps of the neighbourhood", "url": "#", "author": "Ana", "signs": [{"text": "1 of 2 assessments"}],
+            "byhand": false, "reviewed": false, "nowork": false,
+            "strip": {
+                "label": "Grades received: 47, of 80. Calculated grade: 47.",
+                "from": 59, "width": 0, "apart": false, "dots": [{"at": 59, "times": ""}], "calculated": {"at": 59}
+            },
+            "hasby": true,
+            "by": [{"name": "Bruno", "url": "#", "grade": "47", "undone": false}, {"name": "Carla", "url": "", "grade": "", "undone": true}],
+            "grade": "47", "max": "of 80", "hasgrade": true
+        }],
+        "hasassessed": true,
+        "assessed": [{
+            "name": "Bruno", "meta": "Received 1 work", "grade": "18", "max": "of 20 as assessor", "hasgrade": true, "hasworks": true,
+            "works": [{"title": "Maps of the neighbourhood", "url": "#", "author": "Ana", "authorurl": "#", "undone": false,
+                "gave": "gave 47 of 80", "points": "earned 18 of 20"}],
+            "outside": ""
+        }],
+        "drawn": true,
+        "more": {"label": "Show the other 1", "url": "#"},
+        "paging": ""
+    }
+}}
+{{#count}}<p class="dim-workshop-card__text">{{count}}{{#clear}} · <a href="{{clear}}">{{#str}} workshopreviewshowall, theme_dimensions {{/str}}</a>{{/clear}}</p>{{/count}}
+{{#empty}}
+<p class="dim-workshop-card__text">{{empty}}{{#other}} <a href="{{url}}">{{label}}</a>{{/other}}{{#clear}} · <a href="{{clear}}">{{#str}} workshopreviewshowall, theme_dimensions {{/str}}</a>{{/clear}}</p>
+{{/empty}}
+{{#hassent}}
+<ul class="dim-workshop-gradelist dim-workshop-sent">
+    {{#sent}}
+    <li>
+        <span class="dim-workshop-gradelist__work">
+            {{#title}}{{#url}}<a href="{{url}}">{{title}}</a>{{/url}}{{^url}}<strong>{{title}}</strong>{{/url}}{{/title}}
+            {{#author}}<span class="dim-workshop-works__meta">{{author}}</span>{{/author}}
+            <span class="dim-workshop-gradelist__signs">
+                {{#signs}}<span class="dim-workshop-status{{#attention}} is-attention{{/attention}}">{{#attention}}<i class="fa fa-triangle-exclamation" aria-hidden="true"></i>{{/attention}}{{text}}</span>{{/signs}}
+                {{#byhand}}<span class="dim-workshop-status">{{#str}} workshopreviewbyhand, theme_dimensions {{/str}}</span>{{/byhand}}
+                {{#reviewed}}<span class="dim-workshop-status is-done"><i class="fa fa-check" aria-hidden="true"></i>{{#str}} workshopreviewed, theme_dimensions {{/str}}</span>{{/reviewed}}
+                {{#nowork}}<span class="dim-workshop-status">{{#str}} workshopstaffnotsent, theme_dimensions {{/str}}</span>{{/nowork}}
+            </span>
+        </span>
+        <div class="dim-workshop-sent__grades">
+            {{#strip}}{{> theme_dimensions/workshop_strip }}{{/strip}}
+            {{#hasby}}
+            <div class="dim-workshop-by">
+                <span>{{#str}} workshopfindassessedby, theme_dimensions {{/str}}</span>
+                <ul>
+                    {{#by}}
+                    <li>{{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}{{#grade}} <strong>{{grade}}</strong>{{/grade}}{{#undone}} <em>{{#str}} workshopfindnotdone, theme_dimensions {{/str}}</em>{{/undone}}</li>
+                    {{/by}}
+                </ul>
+            </div>
+            {{/hasby}}
+        </div>
+        <span class="dim-workshop-gradelist__grade">{{#hasgrade}}<span class="visually-hidden">{{#str}} workshopreviewforwork, theme_dimensions {{/str}}: </span>{{grade}}<small> {{max}}</small>{{/hasgrade}}</span>
+    </li>
+    {{/sent}}
+</ul>
+{{/hassent}}
+{{#hasassessed}}
+<ul class="dim-workshop-gradelist dim-workshop-assessed">
+    {{#assessed}}
+    <li>
+        <span class="dim-workshop-gradelist__work">
+            <strong>{{name}}</strong>
+            <span class="dim-workshop-works__meta">{{meta}}</span>
+        </span>
+        <span class="dim-workshop-gradelist__grade">{{#hasgrade}}{{grade}}<small> {{max}}</small>{{/hasgrade}}</span>
+        {{#hasworks}}
+        <ul>
+            {{#works}}
+            <li>
+                <span>{{#url}}<a href="{{url}}">{{title}}</a>{{/url}}{{^url}}{{title}}{{/url}}{{#author}} <span class="dim-workshop-assessed__author">{{#str}} workshopfindauthor, theme_dimensions {{/str}} <a href="{{authorurl}}">{{author}}</a></span>{{/author}}</span>
+                {{#gave}}<span class="dim-workshop-assessed__gave">{{gave}}</span>{{/gave}}
+                {{#undone}}<span class="dim-workshop-status is-attention">{{#str}} workshopfindnotmade, theme_dimensions {{/str}}</span>{{/undone}}
+                {{#points}}<span class="dim-workshop-assessed__points">{{points}}</span>{{/points}}
+            </li>
+            {{/works}}
+        </ul>
+        {{/hasworks}}
+        {{#outside}}<p class="dim-workshop-card__text">{{outside}}</p>{{/outside}}
+    </li>
+    {{/assessed}}
+</ul>
+{{/hasassessed}}
+{{#drawn}}<p class="dim-workshop-card__text dim-workshop-card__foot">{{#str}} workshopreviewlegend, theme_dimensions {{/str}}</p>{{/drawn}}
+{{#more}}<p class="dim-workshop-card__foot"><a class="btn btn-sm btn-outline-secondary" href="{{url}}">{{label}}</a></p>{{/more}}
+{{{paging}}}

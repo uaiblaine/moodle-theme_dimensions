@@ -97,15 +97,17 @@ class mod_workshop_renderer extends \mod_workshop_renderer {
         $show = criteria::param('wsshow', '', PARAM_ALPHA);
         $search = criteria::param('wssearch', '', PARAM_NOTAGS);
         $listpage = criteria::param('wspage', 0, PARAM_INT);
-        $list = $reads && $phase === \workshop::PHASE_EVALUATION ? new workshop_grades(
-            new workshop_signs($staff),
-            $show,
-            $search,
-            $listpage,
-            criteria::param('wswork', 0, PARAM_INT),
-            criteria::param('wsseed', 0, PARAM_INT),
-            criteria::param('wsby', 0, PARAM_INT)
-        ) : null;
+        $list = $reads && $phase >= \workshop::PHASE_EVALUATION ? new workshop_grades(new workshop_signs($staff), [
+            'show' => $show,
+            'search' => $search,
+            'page' => $listpage,
+            'work' => criteria::param('wswork', 0, PARAM_INT),
+            'seed' => criteria::param('wsseed', 0, PARAM_INT),
+            'person' => criteria::param('wsby', 0, PARAM_INT),
+            'state' => criteria::param('wsstate', '', PARAM_ALPHA),
+            'order' => criteria::param('wsorder', '', PARAM_ALPHA),
+            'full' => criteria::param('wsfull', false, PARAM_BOOL),
+        ]) : null;
         $work = $list?->export_work($this);
         if ($work) {
             return $this->render_from_template('theme_dimensions/workshop_review', $work);

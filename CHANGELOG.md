@@ -18,6 +18,16 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
   - The group and the activity stay one line under the header, without a box. The plan's name and its progress are no longer
     printed twice, and the competency is the page's second heading.
   - The class report's table draws every line between two learners, and says that it scrolls sideways only when it does.
+- **Workshop activity: find who sent and who assessed** (2026100757; tier 3: reads grades and names; no table, service or
+  permission change). With *Theme's layout for the Workshop activity* on, once the activity is closed, and while the grades
+  are calculated, the teacher's page:
+  - Lists each work with its grade, the grades it received and who gave them, and finds one by the author or the title.
+  - Lists each assessor with the works they were given, the grade they gave to each, what they earned for it and what they left
+    undone. A press on a name goes from one list to the other.
+  - Shows who sent nothing or left an assessment undone, in the order of the names or of the grades.
+  - Names nobody Moodle would not name to the reader, and stays in the group in view.
+  - Folds Moodle's report of grades once the activity is closed. The filters by initials are there.
+  - *Same grade for all* is pointed out only where the form has two criteria or more: with one, equal grades are a coincidence.
 - **The class report fits the learners on the first screen** (2026100756; tier 3: a new read-only web service; no table or
   permission change).
   - Moodle's selects of learner, group and activity no longer take a band of their own. The activity and the group are in

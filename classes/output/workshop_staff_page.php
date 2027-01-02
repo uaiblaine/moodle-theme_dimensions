@@ -71,7 +71,7 @@ class workshop_staff_page implements \renderable, \templatable {
      * @param string $show Which people of the list to show, '' for the list's own first choice.
      * @param string $search A part of a name to look for.
      * @param int $listpage The page of the list, from 0.
-     * @param workshop_grades|null $grades The grades to look at before they are released, for who may read them.
+     * @param workshop_grades|null $grades The grades, while they are calculated and after, for who may read them.
      */
     public function __construct(
         /** @var workshop_staff What the teacher has in front of them. */
@@ -84,7 +84,7 @@ class workshop_staff_page implements \renderable, \templatable {
         private readonly string $search = '',
         /** @var int The page of the list. */
         private readonly int $listpage = 0,
-        /** @var workshop_grades|null The grades to look at before they are released. */
+        /** @var workshop_grades|null The grades, while they are calculated and after. */
         private readonly ?workshop_grades $grades = null,
     ) {
         $this->workshop = $staff->workshop;
@@ -108,6 +108,7 @@ class workshop_staff_page implements \renderable, \templatable {
             default => [[], []],
         };
         $main[] = $this->own_assessments($output);
+        $grades = $this->grades?->export($output);
         $main = array_values(array_filter($main));
         $aside = array_values(array_filter($aside));
         return [
@@ -128,7 +129,7 @@ class workshop_staff_page implements \renderable, \templatable {
             'aside' => $aside,
             'columns' => $main && $aside,
             'hascards' => $main || $aside,
-            'grades' => $this->grades?->export($output),
+            'grades' => $grades,
             'calculation' => ($this->core['calculation'] ?? '') === '' ? null : [
                 'content' => $this->core['calculation'],
                 // Folded once it has nothing to do, except for who does not see whether it has.
@@ -136,7 +137,8 @@ class workshop_staff_page implements \renderable, \templatable {
             ],
             'report' => ($this->core['report'] ?? '') === '' ? null : [
                 'content' => $this->core['report'],
-                'open' => $this->phase === \workshop::PHASE_CLOSED || !empty($this->core['reportopen']),
+                // Folded while the page has lists of its own.
+                'open' => ($this->phase === \workshop::PHASE_CLOSED && !$grades) || !empty($this->core['reportopen']),
             ],
             'toolbox' => $this->core['toolbox'] ?? '',
         ];

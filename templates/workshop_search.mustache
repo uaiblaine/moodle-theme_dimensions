@@ -1,0 +1,52 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+    @template theme_dimensions/workshop_search
+
+    The search of the people of a Workshop activity. It works without a script; amd/src/workshopsearch.js sends it when a
+    situation or an order is chosen.
+
+    Context variables required for this template:
+    * script - The page the search goes to.
+    * fields - What else it carries: name, value.
+    * text - What is searched, may be empty.
+    * hint - What may be typed.
+    * choices - The menus beside the box, may be empty: name, label and options (value, label, selected).
+
+    Example context (json):
+    {
+        "script": "#",
+        "fields": [{"name": "id", "value": 12}, {"name": "wsshow", "value": "all"}],
+        "text": "Ana",
+        "hint": "Name or title of the work",
+        "choices": [{"name": "wsstate", "label": "Situation", "options": [
+            {"value": "", "label": "All", "selected": true}, {"value": "none", "label": "Not sent", "selected": false}
+        ]}]
+    }
+}}
+<form class="dim-workshop-search" id="dim-workshop-search" method="get" action="{{script}}" role="search">
+    {{#fields}}<input type="hidden" name="{{name}}" value="{{value}}">{{/fields}}
+    <input type="search" class="form-control" name="wssearch" value="{{text}}" aria-label="{{hint}}" placeholder="{{hint}}" autocomplete="off">
+    {{#choices}}
+    <select class="form-select" name="{{name}}" aria-label="{{label}}">
+        {{#options}}<option value="{{value}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/options}}
+    </select>
+    {{/choices}}
+    <button type="submit" class="btn btn-outline-secondary">{{#str}} search, core {{/str}}</button>
+</form>
+{{#js}}
+require(['theme_dimensions/workshopsearch'], (search) => search.init('dim-workshop-search'));
+{{/js}}
