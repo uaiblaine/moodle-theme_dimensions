@@ -61,6 +61,36 @@ Feature: The competency pages and dialogues wear the theme and keep core's actio
     Then I should see "Waiting for review" in the "User competency summary" "dialogue"
     And ".dim-comp-summary" "css_element" should exist in the "User competency summary" "dialogue"
 
+  Scenario: A manager rates a competency on its page in a learner's plan, and the verdict and the scale follow in place
+    Given the following "users" exist:
+      | username | firstname | lastname |
+      | manager1 | Manager   | first    |
+    And the following "role assigns" exist:
+      | user     | role    | contextlevel | reference |
+      | manager1 | manager | System       |           |
+    When I am on the "Kitchen plan|desserts" "theme_dimensions > user competency in plan" page logged in as "manager1"
+    Then I should see "Not rated yet" in the "[data-region='dim-comp-learner-verdict']" "css_element"
+    And "[data-region='dim-comp-learner-scale'] [aria-current]" "css_element" should not exist
+    And I should see "1 of 2" in the "[data-region='dim-comp-person-progress']" "css_element"
+    When I start watching to see if a new page loads
+    And I click on "Rate" "button" in the "[data-region='competency-summary']" "css_element"
+    And I set the field "Rating" to "Great"
+    And I click on "Rate" "button" in the ".competency-grader" "css_element"
+    Then I should see "Rated by Manager first on" in the "[data-region='dim-comp-learner-verdict']" "css_element"
+    And "Great" "tool_lp > competency page rating" should exist
+    And "Yes" "tool_lp > competency page proficiency" should exist
+    And I should see "Great" in the "[data-region='dim-comp-learner-scale'] [aria-current]" "css_element"
+    And I should see "Great" in the "//a[@data-region='dim-comp-learner-entry'][contains(., 'Desserts')]" "xpath_element"
+    And I should see "2 of 2" in the "[data-region='dim-comp-person-progress']" "css_element"
+    And a new page should not have loaded since I started watching
+    # Core's review workflow on the same page.
+    When I click on "Request review" "button"
+    Then I should see "Waiting for review" in the "[data-region='user-competency-status']" "css_element"
+    # The plan's other competencies are links beside it.
+    When I click on "//a[@data-region='dim-comp-learner-entry'][contains(., 'Salads')]" "xpath_element"
+    Then I should see "Salads" in the "[data-region='competency-summary'] h2" "css_element"
+    And I should see "Good" in the "[data-region='dim-comp-learner-scale'] [aria-current]" "css_element"
+
   Scenario: The owner of a plan is taken from core's plan page to the plan overview, and a manager is not
     Given the following "users" exist:
       | username | firstname | lastname |

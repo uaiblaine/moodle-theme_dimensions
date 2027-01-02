@@ -21,8 +21,8 @@
  * After every change of the page's content this module reads what the region says now and writes it into the header:
  *
  * - a plan's page: its status and its counts, from the region's own attributes, and its name and progress left to the header again;
- * - a competency of a plan and a learner's breakdown, which draw one or some of the competencies counted: the
- *   difference between what each said before and says now;
+ * - a competency of a plan, whose page lists the plan's, and a learner's breakdown, which draws some of the competencies
+ *   counted: the difference between what each said before and says now;
  * - the learning plans: the next due date of a plan that is active now;
  * - the competency's title stays the page's second heading, which core's render does not say.
  *
@@ -46,9 +46,9 @@ const SELECTORS = {
     ACTIVEPLAN: '[data-region="plan-node"][data-dim-status="active"]',
     PLANS: '[data-region="plans"]',
     TITLE: 'h4.dim-comp-summary__title',
-    // A row of the breakdown, and core's summary of a competency in a plan with its badge (tool_lp).
-    RATED: '[data-user-competency="true"], [data-region="user-competency-full-info"]',
-    PROFICIENT: '.dim-comp-pill--proficient, .badge.bg-success',
+    // A row of the breakdown, and a competency in the list beside one of a plan (theme_dimensions/competency_learner).
+    RATED: '[data-user-competency="true"], [data-region="dim-comp-learner-entry"]',
+    PROFICIENT: '.dim-comp-pill--proficient, [data-dim-proficient="true"]',
 };
 
 /**

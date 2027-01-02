@@ -395,12 +395,6 @@
     }
 }
 
-// A learner's competency in a course names them in its own head, for the grading dialogue that draws the same template; on
-// the page the header over it has said it.
-.dim-comp-person ~ .dim-comp-ucc .dim-comp-ucc-who {
-    display: none;
-}
-
 // Core's dark mode underlines every link of #region-main but its own controls, at (1,8,1): the neighbours and the names
 // of the picker are places to go, no prose. #page is the second id that wins, as in scss/competencyreport.scss.
 :root[data-bs-theme="dark"] #page #region-main .dim-comp-person a[href].dim-comp-person__neighbour,

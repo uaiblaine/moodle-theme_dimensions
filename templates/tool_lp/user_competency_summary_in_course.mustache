@@ -17,16 +17,15 @@
 {{!
     @template tool_lp/user_competency_summary_in_course
 
-    A learner's competency in a course (admin/tool/lp/user_competency_in_course.php), overridden by Dimensions.
+    A learner's competency in a course as core's scripts draw it, in the breakdown report's "User competency summary"
+    dialogue, overridden by Dimensions. Core's page of it (user_competency_in_course.php) is theme_dimensions/competency_learner.
 
     Mirrors tool_lp/user_competency_summary_in_course of Moodle 5.3 (2026100500),
     admin/tool/lp/templates/user_competency_summary_in_course.mustache. Re-diff it against that file on every
-    core upgrade. tool_lp/renderer renders it (the theme's tool_lp_renderer adds dimband to the first paint);
-    report_competency/grading_popup renders it in the breakdown report's "User competency summary" dialogue, with
-    displayuser; and tool_lp/user_competency_info re-renders it through core/templates from
-    tool_lp_data_for_user_competency_summary_in_course after a rating and replaces the root element with the answer:
-    everything below renders from core's context alone, except the two counts of the band, which the JavaScript
-    counts again from the rows on every render and after every deletion.
+    core upgrade. report_competency/grading_popup renders it, with displayuser, and tool_lp/user_competency_info renders it
+    again through core/templates from tool_lp_data_for_user_competency_summary_in_course after a rating and replaces the root
+    element with the answer: everything below renders from core's context alone, and the JavaScript counts the two counts of the
+    band from the rows on every render and after every deletion.
 
     Kept from core, because tool_lp's modules read them: the root's data-region-id="<uniqid>" (the reloader's root,
     replaced whole), with core's data-region="user-competency-full-info", data-node="user-competency",
@@ -59,7 +58,6 @@
     * coursemodules - the course modules linked to the competency (url, iconurl, name)
     * plans - the learning plans containing the competency the viewer may read (id, name)
     * pluginbaseurl - the address of admin/tool/lp
-    * dimband - first paint only: evidencecount and plancount
 
     Example context (json):
     {
@@ -131,11 +129,7 @@
                 "name": "Writing plan"
             }
         ],
-        "pluginbaseurl": "https://example.com/admin/tool/lp",
-        "dimband": {
-            "evidencecount": 2,
-            "plancount": 1
-        }
+        "pluginbaseurl": "https://example.com/admin/tool/lp"
     }
 }}
 {{#usercompetencysummary}}
@@ -197,12 +191,12 @@
             {{/usercompetencycourse}}
             <div class="dim-comp-ucc-tile">
                 <dt class="dim-comp-ucc-tile__label">{{#str}}competency_usercourse_evidence, theme_dimensions{{/str}}</dt>
-                <dd class="dim-comp-ucc-tile__value" data-dim-figure="evidence">{{#dimband}}{{evidencecount}}{{/dimband}}</dd>
+                <dd class="dim-comp-ucc-tile__value" data-dim-figure="evidence"></dd>
                 <dd class="dim-comp-ucc-tile__sub" data-region="dim-comp-ucc-latest"{{^evidence.0}} hidden{{/evidence.0}}>{{#str}}competency_usercourse_latest, theme_dimensions{{/str}} <span data-dim-figure="latest">{{#evidence.0}}{{userdate}}{{/evidence.0}}</span></dd>
             </div>
             <div class="dim-comp-ucc-tile">
                 <dt class="dim-comp-ucc-tile__label">{{#str}}competency_usercourse_plans, theme_dimensions{{/str}}</dt>
-                <dd class="dim-comp-ucc-tile__value" data-dim-figure="plans">{{#dimband}}{{plancount}}{{/dimband}}</dd>
+                <dd class="dim-comp-ucc-tile__value" data-dim-figure="plans"></dd>
             </div>
         </dl>
     </section>
@@ -223,7 +217,7 @@
 
         EvidenceDelete.register('[data-action="delete-evidence"]', '[data-region="evidence"]');
 
-        // The band's two counts come from the rows this render drew: core's re-render brings no dimband, and
+        // The band's two counts come from the rows this render drew: Mustache counts nothing, and
         // tool_lp/evidence_delete removes a row without re-rendering.
         var rows = competencyElement.find('[data-region="dim-comp-ucc-rows"]');
         var paint = function() {

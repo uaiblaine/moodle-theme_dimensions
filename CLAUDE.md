@@ -2790,7 +2790,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   wrong name fails silently, core's renderer answering). It overrides `render_plans_page()`,
   `render_course_competencies_page()`, `render_user_competency_summary_in_course()`,
   `render_user_evidence_list_page()` and, for the person header (below), `heading()`, `render_plan_page()`, the two other
-  summaries and the navigation of a competency in a course; held by
+  summaries and core's two navigations of a competency, in a plan and in a course; held by
   `tool_lp_renderer_test::test_the_theme_renderer_is_the_one_the_factory_returns`.
 - **The learning plans page has three layers.** (1) `templates/tool_lp/plans_page` renders from core's context
   alone, because `tool_lp/planactions` re-renders it on the client from `tool_lp_data_for_plans_page` after
@@ -2877,18 +2877,18 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   other components' rows are only counted per month, and a page's folded rows are those between its cursor and its
   last record, so each is counted once. The module keeps the records' nodes across core's re-renders and asks again;
   the latest ticket wins.
-- **Twenty-five templates are copies of Moodle 5.3 (2026100500) and must be re-diffed against core on every
+- **Twenty-four templates are copies of Moodle 5.3 (2026100500) and must be re-diffed against core on every
   core upgrade**; each docblock names its core file. `templates/tool_lp/`: `plan_page`, `plans_page`, `course_competencies_page`, `user_evidence_list_page`,
   `progress_bar`,
   `competency_summary`, `competency_path`, `evidence_summary`, `user_summary`, `linked_courses_summary`,
-  `module_navigation`, `competency_plan_navigation`, `user_competency_course_navigation`,
+  `module_navigation`, `user_competency_course_navigation`,
   `related_competencies`, `course_competency_statistics`, `template_statistics`, `competency_grader` (the
   rating dialogue), `user_competency_summary`, `user_competency_summary_in_course`.
   `templates/report_competency/`: `report`, `user_competency_summary`, `user_course_navigation`.
   `templates/block_lp/`: `summary`, `competencies_to_review_page`, `plans_to_review_page`. **Not** copied, on purpose (large, inline JS, drag
   and drop): the `manage_*` pages, the trees and
-  pickers, the rule configuration, and `user_competency_summary_in_plan` (the next
-  candidate). Those are styled by the stylesheet alone.
+  pickers, the rule configuration, and `user_competency_summary_in_plan`, which core's scripts draw in the plan page's dialogue
+  (its page is the theme's own template, below). Those are styled by the stylesheet alone.
 - **The course competencies page (phase 4) has the plans page's three layers**, over core's export of
   `tool_lp\output\course_competencies_page`: the copy renders from core's context alone (core's add, delete, course
   outcome and ratings setting replace `[data-region="coursecompetenciespage"]` and run its js block again, always with
@@ -2975,7 +2975,8 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   `data-node="user-competency"` (ONE ancestor, carrying `data-userid`/`data-competencyid`) and the four
   review `data-action`s inside `data-region="user-competency-status"`. `tool_lp/user_competency_info`: the
   root `data-region-id="<uniqid>"`, replaced on reload. `tool_lp/grade_user_competency_inline`:
-  `#rate_<uniqid>`. The navigation modules: the select ids `module-nav-`, `competency-nav-`, `user-nav-`
+  `#rate_<uniqid>`. A course's competency and the plan's are drawn by `theme_dimensions/competency_learner`, which keeps the same
+  hooks but the `data-region-id` of the reloader it does not use. The navigation modules: the select ids `module-nav-`, `competency-nav-`, `user-nav-`
   `<uniqid>`, and the form class `user-competency-course-navigation` (core's stylesheet hides the select by
   it until form-autocomplete draws). `report_competency/grading_popup`: the root
   `data-region="competency-breakdown-report"` with `data-courseid/userid/moduleid` (it re-renders
@@ -3100,7 +3101,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   - **On a course's pages the header is given to who may read the class (`$class`: neighbours, picker, core's learners taken out
     of its navigation), and to anybody else core shows that learner's ratings** (`reads()`: core's two checks; the breakdown prints
     its heading before them, and core's count of proficient competencies asks only `coursecompetencyview`, which every learner
-    holds). Those keep core's navigation whole under it. A learner on their own page there keeps core's heading (D228).
+    holds). Those keep what core's navigation still offers them under it. A learner on their own page there keeps core's heading (D228).
   - **Identity fields are not core's to copy here: it prints none on these pages** (`identifies()`). In a course only of a
     learner the class report lists to this reader, so a role that outlived its enrolment, a mentor and a tutor of no group see
     none; on a person's pages after core's own check of the page, which `plans.php` and `user_evidence_list.php` ask only after
@@ -3110,8 +3111,9 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
     menu may write another one into the session, and `classreport::link_group()` and `learner_url()` make every link.
   - Core re-renders `plan_page`, `plans_page`, the summaries and the breakdown on the client and knows nothing of the header:
     `amd/src/personheader.js` watches `#region-main` and brings the status, the count, the next due date, the plan's hidden name
-    and progress and the title's level in line. A page that gains a fact gains its reading there. Of a competency in a plan it reads core's own
-    `.badge.bg-success` (`user_competency_summary_in_plan` is not copied; `personheader_scss_test` pins it).
+    and progress and the title's level in line. A page that gains a fact gains its reading there. Of a competency in a plan it reads the
+    list beside it (`data-region="dim-comp-learner-entry"`, `data-dim-proficient`), since a rating may meet the rule of another
+    competency of the plan (`personheader_scss_test` pins both).
   - The picker's props name nobody: its button takes the name from the heading (`nameid`). The component is the class report's
     (`LearnerPicker.tsx`, `onshow`), under `.dim-comp-rview` so its styles hold, redrawn in `scss/personheader.scss`.
   - The root is a `div`: on a person's pages core prints it inside its own `<header>`.
@@ -3127,14 +3129,49 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   the breakdown report's dialogues (opened from the class report's cells) and requests a review from the learning
   plan's: the only gate that runs core's JavaScript against the copies.
   `theme_dimensions_competency_usercourse.feature` (same tag) rates on a learner's competency in a course.
-- **A learner's competency in a course (phase 5) is one template, `user_competency_summary_in_course`.** It renders
-  on core's page and in the breakdown report's grading dialogue (`report_competency/grading_popup`, with
-  `displayuser`), from core's export alone, because `tool_lp/user_competency_info` re-renders it from
-  `tool_lp_data_for_user_competency_summary_in_course` after a rating and replaces the root (`data-region-id`); the
-  evidence rows carry `tool_lp/evidence_summary`'s hooks themselves (a `tr` per piece, not the shared card partial).
-  The band's two counts are the only decoration (`dimband`, from the export, no query) and the template's js block
-  counts the rows again on every render and on each deletion (`MutationObserver`): that block is the re-arm point.
-  Gates `ucc_*`.
+- **A learner's competency in a plan and in a course (2026100759) is `output\learner_competency` over
+  `templates/competency_learner*`**, core's two pages' whole content under the navigation. Invariants:
+  - **One renderer, on the server, for the first paint and for every redraw.** Core's reloader (`tool_lp/user_competency_info`)
+    would draw core's template from core's data on the client, so `amd/src/learnercompetency.js` hands core's grader and review
+    workflow an object of its own: the fragment `learner_competency` (`lib.php`), asked with the root's attributes. A deletion,
+    which core answers by taking the row out and nothing else, is heard by a `MutationObserver` and redrawn too. No rule is
+    written in JavaScript.
+  - **The fragment checks the reader as the page does** (`from_fragment()`): no guest; the learner is the person of the validated
+    context, never a posted id; the plan must be theirs. In a course core's two checks of the reader come first
+    (`require_read()`), in one answer that is the same for a learner of the course, for anybody else and for a course that does
+    not exist: asked after, the order told who is enrolled where. Only then must the learner be one core's page would show this
+    reader (`on_page()`, which asks core's own list of the gradable for one person, so a membership core hides is not told),
+    since the page answers anybody else's address with another learner. Core's own service of the course page checks less: do
+    not copy it.
+  - **What is said of the learner is core's export for that page**, the rater's name included: nothing is read beside it but the
+    scale, the parent's name and, in a plan, the list (`competencylist::of_plan()`, which repeats the two checks of the page of
+    each competency it lists). A piece of evidence core does not list is not guessed: no author, no groups.
+  - **Who set the rating is `judgement::setter()`**, one rule for the page and the plan's list, read newest to oldest by time and
+    then id (core's list of a course breaks a tie the other way). Its table is the docblock's and `judgement_test::cases()`; a
+    case not there is added there first. A course restored is an override with an author who rated nobody.
+  - **New is what a later second holds** (`judgement::since()`): a plugin that stores evidence when it hears of a rating
+    (local_evidencehub does) would otherwise make every rating stale at once.
+  - **A completed plan** shows the ratings of the day, has no strip and no counts, and no Rate: core's exporter still says
+    `cangrade` there and its template does not ask. It has no deletion either, which core does offer: the page says the record is
+    frozen, and the competency's own page deletes.
+  - **The review is a band under the scale** while there is one, its status and its actions together; asking for one is a button
+    beside Rate. Both are core's `data-region="user-competency-status"`, and only one is drawn.
+  - The states' signs and edges have two colours of the sheet's own (`--dim-comp-learner-good`, `-below`), 3:1 on every ground in
+    both modes: the family's edges are fainter and its inks read as black.
+  - Cost: no statement per competency or per piece beyond core's export, which in a course reads one per piece itself. A group
+    draws its first 20 pieces and folds the rest in the page.
+  - The plan's owner is redirected from that page, so their links carry `noredirect=1`. In a course the links name the group
+    (`classreport::link_group()`) for a reader of the class alone.
+  - Comments: the template stands for `tool_lp/comment_area` with the ids `comment/comment.js` reads, and loads them when the
+    fold first opens.
+  - `render_competency_plan_navigation()` prints nothing and the course's navigation has no competencies: the list and the title
+    stand for both.
+  Tests `learner_competency_test`, `judgement_test`, `competencylearner_scss_test`, Jest `learnercompetency`; gates `verdict_*`.
+- **The grading dialogue of the breakdown report is `templates/tool_lp/user_competency_summary_in_course` (phase 5)**, drawn by
+  core's scripts alone (`report_competency/grading_popup`, with `displayuser`, and `tool_lp/user_competency_info` after a
+  rating) from core's data; the evidence rows carry `tool_lp/evidence_summary`'s hooks themselves (a `tr` per piece, not the
+  shared card partial). Mustache counts nothing, so the template's js block counts the rows on every render and on each
+  deletion (`MutationObserver`). Gates `ucc_*`.
 
 ## Focus mode
 

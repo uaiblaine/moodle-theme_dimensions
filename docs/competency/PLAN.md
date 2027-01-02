@@ -211,6 +211,9 @@ A template copy (`user_competency_summary_in_course`): who and what first, with 
 action; a band of four figures; the evidence of this course as a bounded table; linked activities and plans
 below. The list is a page's worth, so it is server-drawn in the data report's look, without its engine.
 
+**Replaced on the page (2026100759)** by `templates/competency_learner`, shared with the competency in a plan: the verdict, the
+scale, what is new and the evidence as a timeline (`CLAUDE.md`, "Competency pages"). What follows is the grading dialogue's.
+
 **Done (phase 5, 2026100648).** `templates/tool_lp/user_competency_summary_in_course` (with its `.upstream`) draws, from
 core's export alone: the learner's picture and name and the competency summary, *Rate* as the one `btn-primary` under
 core's `cangrade` (core's `#rate_<uniqid>` and inline grader); a band of four tiles, a `dl` that keeps core's Behat
