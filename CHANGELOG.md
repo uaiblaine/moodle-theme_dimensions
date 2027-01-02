@@ -5,6 +5,11 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A smart menu item whose address takes the course's name leads to the right address when that name has an `&`, a `<` or a
+  `>`** (2026100762; no table, service or permission change). In the site's drawer and in the profile layer the sign was
+  escaped twice, so the link asked for `A &amp; B` where the course is *A & B*. An address is still refused when a name
+  turns it into a script.
+
 - **A learner's competency says at once how they stand, by whose judgement and what is new since** (2026100759; tier 3: shows
   ratings and evidence, and draws them again through Moodle's fragment service; no table, service or permission change).
   - In a plan and in a course, the rating comes first, in its own words, with what it means and where it comes from: who

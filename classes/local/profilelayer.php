@@ -801,8 +801,8 @@ final class profilelayer {
      * An item's address as a moodle_url, or null for an item without one and for a smart menu item that may not be a link.
      *
      * A Boost Union smart menu item (the one kind with itemdata) holds in its address what stood for its placeholders, a
-     * course's name or a person's, so it is judged as it came out ({@see addressscheme::linkable()}). Core's own items and
-     * the site's custom user menu are their authors' own text, and are not judged.
+     * course's name or a person's, so it is spelled plain and judged ({@see addressscheme::named()}). Core's own items
+     * and the site's custom user menu are their authors' own text, and are not judged.
      *
      * @param \stdClass $item The item; its url is a moodle_url, a string or null.
      * @return \moodle_url|null
@@ -815,8 +815,12 @@ final class profilelayer {
         if (!$url instanceof \moodle_url) {
             return null;
         }
+        if (!isset($item->itemdata)) {
+            return $url;
+        }
+        $address = addressscheme::named($url->out(false));
 
-        return isset($item->itemdata) && !addressscheme::linkable($url->out(false)) ? null : $url;
+        return $address === null ? null : new \moodle_url($address);
     }
 
     /**

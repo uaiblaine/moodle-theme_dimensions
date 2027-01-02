@@ -281,11 +281,14 @@ final class drawernav_test extends \advanced_testcase {
             'a script, in capitals' => ['JavaScript:alert(1)', '#'],
             'a script behind a blank' => [' javascript:alert(1)', '#'],
             'a script spelled with a character reference' => ['javascript&#58;alert(1)', '#'],
+            'a script spelled with a reference Boost Union escaped' => ['javascript&amp;#58;alert(1)', '#'],
             'data' => ['data:text/html,x', '#'],
             'a scheme no link of the navigation names' => ['ftp://example.com/a', '#'],
             'control: https' => ['https://example.com/a?b=1&c=2#d', 'https://example.com/a?b=1&c=2#d'],
             'control: a mail' => ['mailto:someone@example.com', 'mailto:someone@example.com'],
             'control: relative, a colon in the query' => ['course/view.php?name=a:b', 'course/view.php?name=a%3Ab'],
+            'a name Boost Union escaped' => ['/wiki/A &amp; B &lt; C&gt;', 'https://www.example.com/moodle/wiki/A & B < C>'],
+            'a name escaped once more is undone once' => ['https://example.com/A &amp;amp; B', 'https://example.com/A &amp; B'],
             'control: no address' => ['#', '#'],
         ];
     }

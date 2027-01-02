@@ -291,8 +291,11 @@ final class drawer_render_test extends \advanced_testcase {
                 $this->assertSame(1, $links->length, 'Precondition: one link of ' . $title . $mode);
                 $found[$title] = $links->item(0)->getAttribute('href');
             }
-            $this->assertStringStartsWith($CFG->wwwroot . '/wiki/A ', $found['Quote'], 'Still a link of this site.');
-            $this->assertStringEndsWith('C" onmouseover="alert(1)', $found['Quote'], 'The name whole, inside the address.');
+            $this->assertSame(
+                $CFG->wwwroot . '/wiki/A & B < C" onmouseover="alert(1)',
+                $found['Quote'],
+                'Still a link of this site, the name whole and spelled as it is.'
+            );
             $this->assertSame('#', $found['Scheme'], 'A name is no scheme.');
             $this->assertStringStartsWith($CFG->wwwroot . '/wiki/view.php?name=A%20', $found['Query'], 'Control.');
             $this->assertStringEndsWith('&id=2', $found['Query'], 'Control: escaped once.');

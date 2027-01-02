@@ -439,6 +439,7 @@ final class profilelayer_test extends \advanced_testcase {
                 [
                     'Scheme' => '{courseshortname}',
                     'Query' => '/wiki/view.php?name={courseshortname}&id=2',
+                    'Quote' => '/wiki/{coursefullname}?b=1&c=2',
                     'Fixed' => 'https://example.com/a?b=1&c=2',
                 ] as $title => $url
             ) {
@@ -465,7 +466,8 @@ final class profilelayer_test extends \advanced_testcase {
      * A smart menu item whose address a course's name turned into a script gives no row, in the list and in a sub-view;
      * its neighbours stay, and so does an address of any scheme the site wrote in its custom user menu.
      *
-     * Changes that must make it fail: the address of a smart menu item not judged; that of any other item judged too.
+     * Changes that must make it fail: the address of a smart menu item not judged; that of any other item judged too; a
+     * name left as Boost Union escaped it.
      *
      * @return void
      */
@@ -473,7 +475,10 @@ final class profilelayer_test extends \advanced_testcase {
         global $CFG;
         $this->resetAfterTest();
         $user = $this->person();
-        $course = self::getDataGenerator()->create_course(['shortname' => 'javascript:%0Aalert(1)']);
+        $course = self::getDataGenerator()->create_course([
+            'fullname' => 'A & B < C" onmouseover="alert(1)',
+            'shortname' => 'javascript:%0Aalert(1)',
+        ]);
         self::getDataGenerator()->enrol_user($user->id, $course->id, 'student');
         $CFG->customusermenuitems = 'App|moodlemobile://open';
         $this->assertFalse(addressscheme::linkable('moodlemobile://open'), 'Precondition: a scheme the rule refuses.');
@@ -506,6 +511,11 @@ final class profilelayer_test extends \advanced_testcase {
         foreach ($places as $mode => $links) {
             $this->assertArrayNotHasKey('Scheme' . $mode, $links, 'A name is no scheme.');
             $this->assertStringStartsWith($CFG->wwwroot . '/wiki/view.php?name=javascript', $links['Query' . $mode] ?? '');
+            $this->assertSame(
+                $CFG->wwwroot . '/wiki/A & B < C" onmouseover="alert(1)?b=1&c=2',
+                $links['Quote' . $mode] ?? null,
+                'The name spelled as it is: the template escapes it.'
+            );
             $this->assertSame('https://example.com/a?b=1&c=2', $links['Fixed' . $mode] ?? null, 'Control: a fixed address.');
         }
     }

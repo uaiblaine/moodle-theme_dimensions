@@ -74,4 +74,20 @@ final class addressscheme {
     public static function linkable(string $address): bool {
         return !str_contains($address, '&#') && self::allowed($address, self::LINKS);
     }
+
+    /**
+     * The address of a smart menu item, plain, or null when it may not be printed as a link.
+     *
+     * Boost Union puts a course's name into an address through format_string(), which writes `&`, `<` and `>` as character
+     * references. That is undone once, no more: what the name itself spells as a reference stays one. The address is
+     * judged by {@see self::linkable()} after it, because a name can spell a numeric reference this way.
+     *
+     * @param string $address The address \core\url built, unescaped.
+     * @return string|null The address, unescaped.
+     */
+    public static function named(string $address): ?string {
+        $plain = htmlspecialchars_decode($address, ENT_NOQUOTES);
+
+        return self::linkable($plain) ? $plain : null;
+    }
 }
