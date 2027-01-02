@@ -1,0 +1,76 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/competency_learner_evidence
+
+    One piece of evidence of the timeline (theme_dimensions/competency_learner): what happened, when, by whom, its
+    rating, its note and core's delete action.
+
+    Read by core: tool_lp/evidence_delete takes the id from exactly one data-region="evidence" around the pressed
+    data-action="delete-evidence", and removes that element; the rating is a span with the class badge (tool_lp's Behat
+    selector "competency grade"). Every text is plain and printed with a double stash.
+
+    Context variables required for this template:
+    * id - the evidence
+    * before, name, after - the title; name is the part linked to url, where there is one
+    * url - the address core gives with the piece, or empty
+    * when, iso - the date as read and for a machine
+    * who - its author, or empty
+    * place - where it was given, when not on the page's own plan or course
+    * rating - the rating it carries, when the title does not say it
+    * note - the note, or empty
+    * candelete, deletelabel - whether core offers to delete it, and that button's name
+
+    Example context (json):
+    {
+        "id": 11,
+        "before": "Rated 'Proficient' by hand",
+        "name": "",
+        "after": "",
+        "url": "",
+        "when": "15 October 2026, 10:12 AM",
+        "iso": "2026-10-15T10:12:00Z",
+        "who": "Admin User",
+        "place": "",
+        "rating": "",
+        "note": "After a classroom observation.",
+        "candelete": true,
+        "deletelabel": "Delete this evidence: Rated 'Proficient' by hand"
+    }
+}}
+<li class="dim-comp-learner__piece evidence" data-region="evidence" data-id="{{id}}">
+    <div class="dim-comp-learner__what">
+        <p class="dim-comp-learner__event">{{before}}{{#url}}<a href="{{url}}" rel="noreferrer">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}{{after}}</p>
+        <p class="dim-comp-learner__meta"><time datetime="{{iso}}">{{when}}</time>{{#who}} · {{who}}{{/who}}{{#place}} · {{place}}{{/place}}</p>
+        {{#rating}}
+        <p class="dim-comp-learner__mark">
+            <span class="badge dim-comp-pill dim-comp-pill--rated">
+                <i class="fa-solid fa-star dim-comp-pill__icon" aria-hidden="true"></i>
+                {{rating}}
+            </span>
+        </p>
+        {{/rating}}
+        {{#note}}
+        <blockquote class="dim-comp-learner__note">{{note}}</blockquote>
+        {{/note}}
+    </div>
+    {{#candelete}}
+    <button type="button" class="dim-comp-learner__delete" data-action="delete-evidence" aria-label="{{deletelabel}}">
+        <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+    </button>
+    {{/candelete}}
+</li>

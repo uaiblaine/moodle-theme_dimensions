@@ -2,7 +2,7 @@
 Feature: A learner's competency in a course wears the theme and keeps core's rating
   In order to read and rate one learner's competency in my course at a glance
   As a teacher
-  I need the band of figures and the evidence table in the theme's markup, and core's rating dialogue to work in them
+  I need the verdict, the scale and the evidence in the theme's markup, and core's rating dialogue to work in them
 
   Background:
     Given the following config values are set as admin:
@@ -36,21 +36,20 @@ Feature: A learner's competency in a course wears the theme and keeps core's rat
 
   Scenario: A teacher opens a learner's competency in a course and rates it through core's dialogue
     Given I am on the "student1|salads|C1" "theme_dimensions > user competency in course" page logged in as "teacher1"
-    Then ".dim-comp-ucc [data-region='dim-comp-ucc-band']" "css_element" should exist
-    And I should see "Salads are important"
+    Then I should see "Salads" in the "[data-region='competency-summary'] h2" "css_element"
     And "Good" "tool_lp > competency page rating" should exist
+    And I should see "Good" in the "[data-region='dim-comp-learner-scale'] [aria-current]" "css_element"
     And I should see "No evidence" in the "[data-region='evidence-listing']" "css_element"
-    When I click on "Rate" "button" in the ".dim-comp-ucc-primary" "css_element"
+    When I click on "Rate" "button" in the "[data-region='competency-summary']" "css_element"
     Then "Rate" "dialogue" should be visible
     And ".dim-comp-grader" "css_element" should exist in the "Rate" "dialogue"
     And I set the field "Rating" to "Great"
     And I click on "Rate" "button" in the ".competency-grader" "css_element"
-    # Core's inline grader stored the rating and tool_lp/user_competency_info re-rendered the theme's copy from core's
-    # context alone: the band is back, its count drawn by the template's JavaScript, the rating's evidence a table row.
-    Then "Great" "tool_lp > competency page rating" should exist
-    And "Great" "tool_lp > competency grade" should exist in the "[data-region='dim-comp-ucc-rows']" "css_element"
-    And I should see "1" in the "[data-dim-figure='evidence']" "css_element"
-    And ".dim-comp-ucc [data-region='dim-comp-ucc-band']" "css_element" should exist
+    # Core's inline grader stored the rating, and the server drew the competency again in its place.
+    Then I should see "Rated by Teacher first on" in the "[data-region='dim-comp-learner-verdict']" "css_element"
+    And "Great" "tool_lp > competency page rating" should exist
+    And I should see "Great" in the "[data-region='dim-comp-learner-scale'] [aria-current]" "css_element"
+    And I should see "Rated 'Great' by hand" in the "[data-region='evidence-listing']" "css_element"
 
   Scenario: A teacher goes from a learner's competency to the next learner's and, through the picker, to another's
     Given the following "users" exist:
@@ -66,12 +65,12 @@ Feature: A learner's competency in a course wears the theme and keeps core's rat
     # The next learner, on the same competency.
     When I click on "Student second" "link" in the "[data-region='dim-comp-person'] nav" "css_element"
     Then I should see "Student second" in the "[data-region='dim-comp-person'] h2" "css_element"
-    And I should see "Salads are important"
+    And I should see "Salads" in the "[data-region='competency-summary'] h2" "css_element"
     # The picker is the chevron beside the name; its names come from the theme's web service as it opens.
     When I click on "[data-region='dim-comp-rview-picker'] button" "css_element"
     And I click on "Student third" "link" in the "[data-region='dim-comp-rview-picker']" "css_element"
     Then I should see "Student third" in the "[data-region='dim-comp-person'] h2" "css_element"
-    And I should see "Salads are important"
+    And I should see "Salads" in the "[data-region='competency-summary'] h2" "css_element"
     # Every learner is the class report.
     When I click on "[data-region='dim-comp-rview-picker'] button" "css_element"
     And I click on "All learners" "link" in the "[data-region='dim-comp-rview-picker']" "css_element"

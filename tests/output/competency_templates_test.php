@@ -76,7 +76,6 @@ final class competency_templates_test extends \advanced_testcase {
             'tool_lp/user_summary' => 'admin/tool/lp/templates/user_summary.mustache',
             'tool_lp/linked_courses_summary' => 'admin/tool/lp/templates/linked_courses_summary.mustache',
             'tool_lp/module_navigation' => 'admin/tool/lp/templates/module_navigation.mustache',
-            'tool_lp/competency_plan_navigation' => 'admin/tool/lp/templates/competency_plan_navigation.mustache',
             'tool_lp/user_competency_course_navigation' =>
                 'admin/tool/lp/templates/user_competency_course_navigation.mustache',
             'tool_lp/related_competencies' => 'admin/tool/lp/templates/related_competencies.mustache',
@@ -168,14 +167,6 @@ final class competency_templates_test extends \advanced_testcase {
                     "//form//label[starts-with(@for, 'module-nav-')]",
                     "//form//input[@type='hidden'][@name='courseid'][@value='2']",
                     "//form//input[@type='hidden'][@name='mod'][@value='0']",
-                ],
-            ],
-            'tool_lp/competency_plan_navigation' => [
-                ['id="competency-nav-{{uniqid}}"', 'tool_lp/competency_plan_navigation'],
-                [
-                    "//div[contains(@class, 'dim-comp-nav')]//select[starts-with(@id, 'competency-nav-')]" .
-                        "[contains(@class, 'form-select')]/option[@value='3']",
-                    "//label[starts-with(@for, 'competency-nav-')]",
                 ],
             ],
             'tool_lp/user_competency_course_navigation' => [
@@ -398,8 +389,8 @@ final class competency_templates_test extends \advanced_testcase {
                         "[contains(@class, 'btn-primary')][normalize-space(.)='Rate']",
                     "//dt[contains(., 'Proficient')]/following-sibling::dd[1][contains(., 'Yes')]",
                     "//dt[contains(., 'Rating')]/following-sibling::dd[1][contains(., 'Competent')]",
-                    "//*[@data-region='dim-comp-ucc-band']//dd[@data-dim-figure='evidence'][normalize-space(.)='2']",
-                    "//*[@data-region='dim-comp-ucc-band']//dd[@data-dim-figure='plans'][normalize-space(.)='1']",
+                    "//*[@data-region='dim-comp-ucc-band']//dd[@data-dim-figure='evidence']",
+                    "//*[@data-region='dim-comp-ucc-band']//dd[@data-dim-figure='plans']",
                     "//dd[@data-region='dim-comp-ucc-latest'][not(@hidden)]/span[@data-dim-figure='latest']" .
                         "[normalize-space(.)='Tuesday, 13 October 2026, 10:04']",
                     "//*[@data-region='evidence-listing']//table/tbody[@data-region='dim-comp-ucc-rows']" .
@@ -930,7 +921,7 @@ final class competency_templates_test extends \advanced_testcase {
     /**
      * Core's context alone, as tool_lp/user_competency_info re-renders it, still draws the band and the table.
      *
-     * Without the renderer's dimband the two counts are empty until the template's JavaScript counts the rows it drew;
+     * The two counts are empty until the template's JavaScript counts the rows it drew;
      * everything else is drawn from core's keys: the rating, proficiency, the most recent date and every row.
      *
      * @return void
@@ -939,7 +930,6 @@ final class competency_templates_test extends \advanced_testcase {
         $this->resetAfterTest();
         $name = 'tool_lp/user_competency_summary_in_course';
         $context = $this->example_context($name);
-        unset($context['dimband']);
         $xpath = $this->render_under_theme($name, $context);
 
         $tiles = "//*[@data-region='dim-comp-ucc-band']//div[contains(@class, 'dim-comp-ucc-tile')]";
@@ -961,7 +951,7 @@ final class competency_templates_test extends \advanced_testcase {
     /**
      * The template's JavaScript counts the band again on every render and after every deletion.
      *
-     * Core's re-render carries no dimband and tool_lp/evidence_delete removes a row without re-rendering, so the counts
+     * Mustache counts nothing and tool_lp/evidence_delete removes a row without re-rendering, so the counts
      * come from the rows: painted once per render (the js block runs again after each replace) and on each change of
      * the rows' list. PHPUnit runs no JavaScript; this reads the source.
      *

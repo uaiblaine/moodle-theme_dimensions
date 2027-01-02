@@ -70,15 +70,14 @@ const plan = (state: string, status: string, done: number, total: number): strin
     + `<dd data-region="dim-comp-planprogress">${done} of ${total}</dd></dl></div>`;
 
 /**
- * Rows of the breakdown report, or core's summary of one competency in a plan.
+ * Rows of the breakdown report, or the competencies beside one of a plan (templates/competency_learner.mustache).
  *
  * @param {object} rated Competency id => whether the learner is proficient.
- * @param {boolean} summary Whether it is core's summary, with core's own badge.
+ * @param {boolean} list Whether it is the plan's list.
  * @returns {string}
  */
-const rated = (rated: Record<number, boolean>, summary = false): string => Object.entries(rated).map(([id, proficient]) => (summary
-    ? `<div data-region="user-competency-full-info" data-competencyid="${id}"><span class="badge ${proficient ? 'bg-success'
-        : 'bg-danger'}"></span></div>`
+const rated = (rated: Record<number, boolean>, list = false): string => Object.entries(rated).map(([id, proficient]) => (list
+    ? `<a data-region="dim-comp-learner-entry" data-competencyid="${id}"><i${proficient ? ' data-dim-proficient="true"' : ''}></i></a>`
     : `<div data-user-competency="true" data-competencyid="${id}"><span class="dim-comp-pill${proficient
         ? ' dim-comp-pill--proficient' : ''}"></span></div>`)).join('');
 
@@ -112,10 +111,12 @@ describe('the person header', () => {
         expect(part('count').textContent).toBe('3 of 7');
     });
 
-    it('counts a rating given on the page of one competency of a plan', async() => {
-        open(rated({4: false}, true), 1, 2);
-        await redraw(rated({4: true}, true));
-        expect(part('count').textContent).toBe('2 of 2');
+    it('counts on the page of one competency of a plan what its rating did to the others too', async() => {
+        open(rated({4: false, 5: false, 6: true}, true), 1, 3);
+        await redraw(rated({4: true, 5: true, 6: true}, true));
+        expect(part('count').textContent).toBe('3 of 3');
+        await redraw(rated({4: false, 5: true, 6: true}, true));
+        expect(part('count').textContent).toBe('2 of 3');
     });
 
     it('names the next due date among the plans still active', async() => {

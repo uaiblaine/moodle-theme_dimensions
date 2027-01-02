@@ -304,7 +304,7 @@ the page. Moodle's message and contact buttons are in it.
 On the two pages of a course, who may read the class (the class report's own rule, below) has the previous and the next
 learner in it, of Moodle's group and in the class report's order, and a picker beside the name that finds any other or leads to the class report;
 the group and the activity are in a line under it. Who reads only this learner (a mentor, a parent) has the header without
-the others, over Moodle's selectors, and a learner's own page there is Moodle's. Where Moodle does not name a person to the
+the others, and a learner's own page there has Moodle's heading. Where Moodle does not name a person to the
 reader, the page is Moodle's whole. Nothing is stored, and there is no setting.
 
 </details>
@@ -353,19 +353,27 @@ default) switches it off.
 
 ### A competency in a course
 
-![A learner's competency in a course: the rating, proficiency in words, the evidence as a table and the linked activities](docs/screenshots/competency.png)
+![A learner's competency in a course: the rating and where it comes from, the scale, the evidence and the linked activities](docs/screenshots/competency.png)
 
-One page answers "where am I on this competency, here?": the rating, proficiency in words, the course's evidence and
-the activities and plans that hold it.
+One page answers "is this learner there yet, by whose judgement, and what is new since?", in a learning plan and in a
+course.
 
 <details>
 <summary>How it works</summary>
 
-`admin/tool/lp/user_competency_in_course.php` shows the learner and the competency first, with *Rate* as the page's
-one main button where Moodle lets the viewer rate; then a band of four figures (the rating in this course,
-proficiency, the number of pieces of evidence of this course with the most recent one's date, the learning plans
-holding the competency), the course's evidence as a table, and the linked activities and learning plans. Everything
-shown is what Moodle's page exports for the same viewer.
+`admin/tool/lp/user_competency_in_plan.php` and `user_competency_in_course.php` put the rating first, in the scale's own
+words, over one sentence: whether it is the level asked for, and who gave it and when, or that an activity, a course or the
+competency's rule set it. That is read in the evidence Moodle lists on the page; when the piece that set the rating is not
+listed, the sentence says only the level. Under it is the whole scale, with the learner's place and the first proficient
+value marked as the goal; then, when there is some, how many pieces of evidence are newer than the rating; then the
+evidence, since the rating and behind it. *Rate*, the review's buttons and the deletion of evidence are there when Moodle
+offers them, and the page is drawn again in place after each.
+
+A plan's page lists the plan's other competencies with their ratings and what is new in each; a course's page has them under
+the title, with the linked activities and the learning plans at the side. A completed plan shows the ratings it was completed
+with and offers no action, the deletion of evidence included, which Moodle offers there. Everything shown is what Moodle's
+page exports for the same viewer, or what its page of the competency beside would show them. In the breakdown report's grading dialogue the same competency is a band of four figures over a table. Nothing is
+stored, and there is no setting.
 
 Across every competency page, proficiency is never said by colour alone: a rating is a pill with its name and a star;
 beside it, *Proficient* (a check) or *Not proficient* (an exclamation) in words; *Not rated* is a pill of its own. The

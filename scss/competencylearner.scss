@@ -1,0 +1,780 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+// Theme Dimensions - One competency of one learner: the verdict, the scale, what is new and the evidence.
+//
+// templates/competency_learner.mustache, the content of core's pages of a learner's competency in a plan and in a course. The
+// reading order is the page's: the verdict is the largest text under the title, its sentence beside it, the scale under both,
+// what is new at the foot of the same card, and the evidence after it.
+//
+// Every rule is under .dim-comp-learner: this file is concatenated into the theme's main SCSS and reaches every page. Colours
+// are the family tokens, which hold their dark half themselves, so the dark mode needs a rule here only where core's own dark
+// rule on links has to be answered. tests/local/competencylearner_scss_test.php holds the scope and the vocabulary.
+
+.dim-comp-learner {
+    // The two states as a sign or an edge, at 3:1 or more on every ground they stand on, in both modes: the family's fill moved
+    // towards its ink, which is darker than it on a light page and lighter on a dark one.
+    --dim-comp-learner-good: color-mix(in srgb, var(--bs-success) 75%, var(--dimensions-success-ink));
+    --dim-comp-learner-below: color-mix(in srgb, var(--bs-warning) 45%, var(--dimensions-warning-ink));
+
+    color: var(--dimensions-ink);
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: minmax(0, 1fr);
+
+    a:focus-visible,
+    button:focus-visible,
+    summary:focus-visible,
+    .dim-comp-learner__sectiontitle:focus-visible {
+        border-radius: var(--dimensions-radius-sm);
+        outline: var(--dimensions-focus-width) solid var(--dimensions-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .dim-comp-learner__main,
+    .dim-comp-learner__aside {
+        align-content: start;
+        display: grid;
+        gap: .75rem;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dim-comp-learner__card {
+        background: var(--dimensions-surface);
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        color: var(--dimensions-ink);
+        padding: 1rem;
+    }
+
+    // Core's region gives the evidence a margin (scss/competency.scss), which the grid's gap stands for.
+    .dim-comp-learner__card[data-region] {
+        margin: 0;
+    }
+
+    // ---- The head: where it belongs, its name, the actions ----
+
+    .dim-comp-learner__head {
+        align-items: flex-start;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem 1rem;
+    }
+
+    .dim-comp-learner__subject {
+        flex: 1 1 18rem;
+        min-width: 0;
+    }
+
+    .dim-comp-learner__path {
+        color: var(--dimensions-ink-muted);
+        font-size: .8125rem;
+        margin: 0 0 .125rem;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__title {
+        color: var(--dimensions-ink);
+        font-size: 1.5rem;
+        font-weight: 700;
+        line-height: 1.25;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__titlerow {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem 1.25rem;
+    }
+
+    .dim-comp-learner__titlerow .dim-comp-learner__picker {
+        align-items: baseline;
+        display: flex;
+        gap: .5rem;
+        min-width: 0;
+        position: relative;
+    }
+
+    .dim-comp-learner__change {
+        background: transparent;
+        border: 0;
+        border-radius: var(--dimensions-radius-sm);
+        color: var(--dimensions-ink);
+        flex: none;
+        padding: .25rem;
+    }
+
+    // The title is part of its button.
+    .dim-comp-learner__change::after {
+        content: "";
+        inset: 0;
+        position: absolute;
+    }
+
+    .dim-comp-learner__picker:hover .dim-comp-learner__change,
+    .dim-comp-learner__change[aria-expanded="true"] {
+        background: var(--dimensions-surface-alt);
+        color: var(--dimensions-ink);
+    }
+
+    .dim-comp-learner__chevron {
+        font-size: .75rem;
+        vertical-align: middle;
+    }
+
+    .dim-comp-learner__actions {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    // A secondary action in the text's ink: Bootstrap's grey reads as one that cannot be pressed.
+    .btn-outline-secondary {
+        --bs-btn-color: var(--dimensions-ink);
+    }
+
+    // ---- The verdict ----
+
+    .dim-comp-learner__verdict {
+        align-items: baseline;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .125rem .5rem;
+        margin-top: 1rem;
+    }
+
+    .dim-comp-learner__facts {
+        margin: 0;
+        min-width: 0;
+    }
+
+    .dim-comp-learner__rating {
+        align-items: baseline;
+        color: var(--dimensions-ink-muted);
+        display: flex;
+        font-size: 1.25rem;
+        font-weight: 700;
+        gap: .5rem;
+        line-height: 1.3;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    // Core puts a space before and after every dd, each of which would be an item of the row.
+    .dim-comp-learner__rating::before,
+    .dim-comp-learner__rating::after {
+        content: none;
+    }
+
+    .dim-comp-learner__verdict--proficient .dim-comp-learner__rating {
+        color: var(--dimensions-success-ink);
+    }
+
+    .dim-comp-learner__verdict--below .dim-comp-learner__rating {
+        color: var(--dimensions-warning-ink);
+    }
+
+    // Beside the rating while the whole of it fits there, else whole on the next line: its basis is its own width.
+    .dim-comp-learner__sentence {
+        color: var(--dimensions-ink-muted);
+        flex: 0 1 auto;
+        font-size: .875rem;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    // ---- The scale: two to a row on a phone, four or five on a desk, never sideways ----
+
+    .dim-comp-learner__scale {
+        display: grid;
+        gap: .5rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        list-style: none;
+        margin: 1rem 0 0;
+        padding: 0;
+    }
+
+    .dim-comp-learner__value {
+        align-items: baseline;
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink-muted);
+        display: flex;
+        flex-wrap: wrap;
+        font-size: .8125rem;
+        font-weight: 600;
+        gap: 0 .5rem;
+        justify-content: space-between;
+        padding: .5rem;
+    }
+
+    .dim-comp-learner__valuename {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__goal {
+        font-size: .75rem;
+        font-weight: 400;
+    }
+
+    .dim-comp-learner__number {
+        font-size: .75rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 400;
+    }
+
+    .dim-comp-learner__value--goal {
+        border-color: var(--dim-comp-learner-good);
+    }
+
+    .dim-comp-learner__value[aria-current] {
+        background: var(--dimensions-warning-tint);
+        border-color: var(--dim-comp-learner-below);
+        box-shadow: inset 0 0 0 1px var(--dim-comp-learner-below);
+        color: var(--dimensions-warning-ink);
+        font-weight: 700;
+    }
+
+    .dim-comp-learner__scale--proficient .dim-comp-learner__value[aria-current] {
+        background: var(--dimensions-success-tint);
+        border-color: var(--dim-comp-learner-good);
+        box-shadow: inset 0 0 0 1px var(--dim-comp-learner-good);
+        color: var(--dimensions-success-ink);
+    }
+
+    // ---- The strip at the card's foot: what is new, or that the plan is closed ----
+
+    .dim-comp-learner__strip {
+        align-items: baseline;
+        background: var(--dimensions-warning-tint);
+        border-radius: 0 0 var(--dimensions-radius-lg) var(--dimensions-radius-lg);
+        border-top: 1px solid var(--dimensions-warning-edge);
+        color: var(--dimensions-warning-ink);
+        display: flex;
+        font-size: .875rem;
+        gap: .5rem;
+        margin: 1rem -1rem -1rem;
+        padding: .5rem 1rem;
+    }
+
+    .dim-comp-learner__strip:not(:last-child) {
+        border-radius: 0;
+    }
+
+    .dim-comp-learner__strip--review {
+        align-items: center;
+        background: var(--dimensions-brand-tint);
+        border-top-color: var(--dimensions-brand-edge);
+        color: var(--dimensions-brand-ink);
+        flex-wrap: wrap;
+    }
+
+    .dim-comp-learner__reviewstatus {
+        flex: 1 1 12rem;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    // An outline button on a tinted band stands on the page's surface at rest (action-button.md, D56).
+    .dim-comp-learner__strip .btn-outline-secondary:not(:hover):not(:active) {
+        background: var(--dimensions-surface);
+        color: var(--dimensions-ink);
+    }
+
+    .dim-comp-learner__strip--frozen {
+        background: var(--dimensions-neutral-tint);
+        border-top-color: var(--dimensions-neutral-edge);
+        color: var(--dimensions-neutral-ink);
+    }
+
+    // ---- The evidence ----
+
+    .dim-comp-learner__sectiontitle {
+        font-size: 1rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .dim-comp-evidence-empty {
+        font-size: .875rem;
+        margin: .5rem 0 0;
+    }
+
+    .dim-comp-learner__grouptitle {
+        font-size: .8125rem;
+        font-weight: 700;
+        line-height: 1.4;
+        margin: .75rem 0 0;
+    }
+
+    .dim-comp-learner__count {
+        color: var(--dimensions-ink-muted);
+        font-size: .8125rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 400;
+    }
+
+    .dim-comp-learner__timeline {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .dim-comp-learner__piece {
+        align-items: flex-start;
+        display: flex;
+        gap: .75rem;
+        justify-content: space-between;
+        margin: 0;
+        padding: .5rem 0 .5rem 1.25rem;
+        position: relative;
+    }
+
+    .dim-comp-learner__piece::before {
+        background: var(--dimensions-surface);
+        border: .1875rem solid var(--dimensions-accent);
+        border-radius: 50%;
+        box-sizing: border-box;
+        content: "";
+        height: .75rem;
+        left: 0;
+        position: absolute;
+        top: .75rem;
+        width: .75rem;
+        z-index: 1;
+    }
+
+    // The line from one piece to the next of its list.
+    .dim-comp-learner__piece:not(:last-child)::after {
+        background: var(--dimensions-line);
+        bottom: -.75rem;
+        content: "";
+        left: .3125rem;
+        position: absolute;
+        top: .75rem;
+        width: 2px;
+    }
+
+    .dim-comp-learner__timeline--since .dim-comp-learner__piece::before {
+        border-color: var(--dimensions-warning-ink);
+    }
+
+    .dim-comp-learner__what {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__event {
+        font-size: .875rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .dim-comp-learner__meta {
+        color: var(--dimensions-ink-muted);
+        font-size: .8125rem;
+        margin: 0;
+    }
+
+    .dim-comp-learner__mark {
+        margin: .25rem 0 0;
+    }
+
+    .dim-comp-learner__note {
+        background: var(--dimensions-surface-inset);
+        border: 0;
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink);
+        font-size: .875rem;
+        margin: .375rem 0 0;
+        padding: .5rem .75rem;
+        white-space: pre-line;
+    }
+
+    .dim-comp-learner__delete {
+        background: transparent;
+        border: 0;
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink-muted);
+        flex: none;
+        height: 2rem;
+        padding: 0;
+        width: 2rem;
+    }
+
+    .dim-comp-learner__delete:hover {
+        background: var(--dimensions-surface-alt);
+        color: var(--dimensions-danger-ink);
+    }
+
+    .dim-comp-learner__rest > summary {
+        color: var(--dimensions-brand-ink);
+        cursor: pointer;
+        font-size: .875rem;
+        font-weight: 600;
+        padding: .375rem 0;
+        width: fit-content;
+    }
+
+    .dim-comp-learner__rest[open] .dim-comp-learner__more,
+    .dim-comp-learner__rest:not([open]) .dim-comp-learner__fewer {
+        display: none;
+    }
+
+    // ---- The folds, and the short lists beside a competency of a course ----
+
+    .dim-comp-learner__fold > summary {
+        align-items: center;
+        cursor: pointer;
+        display: flex;
+        gap: .5rem;
+        list-style: none;
+    }
+
+    .dim-comp-learner__fold > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .dim-comp-learner__fold > summary .dim-comp-learner__chevron {
+        margin-inline-start: auto;
+    }
+
+    .dim-comp-learner__fold[open] > summary .dim-comp-learner__chevron {
+        transform: rotate(180deg);
+    }
+
+    .dim-comp-learner__foldtitle,
+    .dim-comp-learner__asidetitle {
+        font-size: .875rem;
+        font-weight: 700;
+        line-height: 1.4;
+        margin: 0;
+    }
+
+    .dim-comp-learner__foldbody {
+        display: grid;
+        font-size: .875rem;
+        gap: .5rem;
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: .5rem;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__description > :last-child,
+    .dim-comp-learner__foldbody .dim-comp-eyebrow {
+        margin-bottom: 0;
+    }
+
+    .dim-comp-learner__asidetitle + ul {
+        font-size: .875rem;
+        margin-top: .375rem;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__none {
+        color: var(--dimensions-ink-muted);
+    }
+
+    // ---- The other competencies: a list on a desk, a picker on a phone ----
+
+    .dim-comp-learner__list {
+        display: none;
+    }
+
+    .dim-comp-learner__listtitle {
+        color: var(--dimensions-ink-muted);
+        font-size: .8125rem;
+        font-weight: 600;
+        margin: 0;
+        padding: .25rem .75rem .5rem;
+    }
+
+    .dim-comp-learner__entry {
+        align-items: center;
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink);
+        display: flex;
+        gap: .5rem;
+        margin-bottom: .25rem;
+        padding: .5rem .75rem;
+        text-decoration: none;
+    }
+
+    .dim-comp-learner__entry:hover {
+        background: var(--dimensions-surface-alt);
+        color: var(--dimensions-ink);
+    }
+
+    .dim-comp-learner__entry[aria-current] {
+        background: var(--dimensions-brand-tint);
+        color: var(--dimensions-brand-ink);
+    }
+
+    .dim-comp-learner__entrytext {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .dim-comp-learner__entryname {
+        font-size: .875rem;
+        line-height: 1.35;
+    }
+
+    .dim-comp-learner__entry[aria-current] .dim-comp-learner__entryname {
+        font-weight: 700;
+    }
+
+    .dim-comp-learner__entryrating {
+        font-size: .75rem;
+    }
+
+    .dim-comp-learner__sign {
+        color: var(--dimensions-ink-muted);
+        flex: none;
+        font-size: 1rem;
+    }
+
+    .dim-comp-learner__sign--proficient,
+    .dim-comp-learner__verdict--proficient .dim-comp-learner__rating .fa-solid {
+        color: var(--dim-comp-learner-good);
+    }
+
+    .dim-comp-learner__sign--below,
+    .dim-comp-learner__verdict--below .dim-comp-learner__rating .fa-solid {
+        color: var(--dim-comp-learner-below);
+    }
+
+    .dim-comp-learner__new {
+        background: var(--dimensions-warning-tint);
+        border-color: var(--dimensions-warning-edge);
+        color: var(--dimensions-warning-ink);
+        flex: none;
+    }
+
+    .dim-comp-learner__pick {
+        align-items: stretch;
+        display: flex;
+        gap: .5rem;
+    }
+
+    .dim-comp-learner__pick .dim-comp-learner__picker {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .dim-comp-learner__pickname {
+        align-items: center;
+        background: var(--dimensions-surface);
+        border: 1px solid var(--dimensions-control-line);
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink);
+        display: flex;
+        gap: .5rem;
+        height: 100%;
+        justify-content: space-between;
+        min-height: 2.75rem;
+        overflow-wrap: anywhere;
+        padding: .5rem .75rem;
+        text-align: start;
+        width: 100%;
+    }
+
+    .dim-comp-learner__place {
+        color: var(--dimensions-ink-muted);
+        flex: none;
+        font-size: .8125rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dim-comp-learner__pickname .dim-comp-learner__entryname {
+        flex: 1 1 auto;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .dim-comp-learner__menu {
+        border-color: var(--dimensions-line);
+        border-radius: var(--dimensions-radius-md);
+        max-height: 60vh;
+        max-width: 24rem;
+        min-width: 13.75rem;
+        overflow-y: auto;
+        padding: .25rem;
+    }
+
+    .dim-comp-learner__menu .dropdown-item {
+        border-radius: var(--dimensions-radius-xs);
+        font-size: .875rem;
+        overflow-wrap: anywhere;
+        padding: .375rem .5rem;
+        white-space: normal;
+    }
+
+    .dim-comp-learner__menu .dropdown-item[aria-current] {
+        background: var(--dimensions-brand-tint);
+        color: var(--dimensions-brand-ink);
+        font-weight: 600;
+    }
+
+    .dim-comp-learner__steps {
+        align-items: center;
+        background: var(--dimensions-surface);
+        border: 1px solid var(--dimensions-line);
+        border-radius: var(--dimensions-radius-lg);
+        color: var(--dimensions-ink-muted);
+        display: flex;
+        flex: none;
+        font-size: .8125rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+        gap: .25rem;
+        padding: .1875rem;
+    }
+
+    .dim-comp-learner__step {
+        align-items: center;
+        border-radius: var(--dimensions-radius-md);
+        color: var(--dimensions-ink-muted);
+        display: inline-flex;
+        height: 2rem;
+        justify-content: center;
+        text-decoration: none;
+        width: 2rem;
+    }
+
+    .dim-comp-learner__step .fa {
+        font-size: .75rem;
+    }
+
+    a.dim-comp-learner__step:hover {
+        background: var(--dimensions-surface-alt);
+        color: var(--dimensions-ink);
+    }
+
+    .dim-comp-learner__step--none {
+        color: var(--dimensions-ink-faint);
+    }
+
+    @media (pointer: coarse) {
+        .dim-comp-learner__step,
+        .dim-comp-learner__delete {
+            height: 2.25rem;
+            width: 2.25rem;
+        }
+    }
+
+    @media (min-width: 768px) {
+        .dim-comp-learner__card {
+            padding: 1.25rem;
+        }
+
+        .dim-comp-learner__strip {
+            margin: 1.25rem -1.25rem -1.25rem;
+            padding: .5rem 1.25rem;
+        }
+
+        .dim-comp-learner__scale {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+
+    @media (min-width: 1200px) {
+        .dim-comp-learner__scale--many {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+    }
+}
+
+// A plan on a desk: its competencies beside the one, the two folds side by side under it. On a phone the picker holds the
+// competency's name, and the card's title is for a screen reader.
+.dim-comp-learner--plan {
+    // The picker says the place beside the name.
+    .dim-comp-learner__position {
+        display: none;
+    }
+
+    @media (min-width: 992px) {
+        column-gap: 1.25rem;
+        grid-template-columns: 18.125rem minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+
+        .dim-comp-learner__list {
+            display: block;
+            grid-row: 1 / span 2;
+        }
+
+        .dim-comp-learner__pick {
+            display: none;
+        }
+
+        .dim-comp-learner__aside {
+            align-items: start;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 991.98px) {
+        .dim-comp-learner__pick ~ .dim-comp-learner__main .dim-comp-learner__title {
+            clip-path: inset(50%);
+            height: 1px;
+            overflow: hidden;
+            position: absolute;
+            white-space: nowrap;
+            width: 1px;
+        }
+    }
+}
+
+// A course on a desk: what the competency is made of beside it.
+.dim-comp-learner--course {
+    @media (min-width: 992px) {
+        grid-template-columns: minmax(0, 1fr) 17.5rem;
+    }
+
+    @media (min-width: 1200px) {
+        grid-template-columns: minmax(0, 1fr) 22.5rem;
+    }
+}
+
+// On a phone the two main actions share the card's width.
+@media (max-width: 575.98px) {
+    .dim-comp-learner .dim-comp-learner__actions {
+        flex: 1 1 100%;
+    }
+
+    .dim-comp-learner .dim-comp-learner__actions > * {
+        flex: 1 1 40%;
+    }
+
+    .dim-comp-learner .dim-comp-learner__actions > div > .btn {
+        width: 100%;
+    }
+}
+
+// Core's dark mode underlines every link of #region-main but its own controls, at (1,8,1): the other competencies are places to
+// go, no prose. #page is the second id that wins, as in scss/personheader.scss.
+:root[data-bs-theme="dark"] #page #region-main .dim-comp-learner a[href].dim-comp-learner__entry,
+:root[data-bs-theme="dark"] #page #region-main .dim-comp-learner a[href].dim-comp-learner__step,
+:root[data-bs-theme="dark"] #page #region-main .dim-comp-learner a[href].dropdown-item {
+    text-decoration: none;
+}

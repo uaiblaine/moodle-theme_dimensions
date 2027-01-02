@@ -198,34 +198,18 @@ final class personheader_scss_test extends \basic_testcase {
     }
 
     /**
-     * On the page of a competency in a course the learner is named by the header alone: the head of the content, which the
-     * grading dialogue draws too, leaves the name out only after a header.
+     * What amd/src/personheader.js counts is what the page of a competency of a plan writes: an entry of the plan's list, with
+     * its competency and the sign of a proficient one.
      *
      * @return void
      */
-    public function test_the_content_leaves_the_name_to_the_header(): void {
-        $rules = array_column($this->rules($this->stylesheet()), 2, 0);
-        $selector = '.dim-comp-person ~ .dim-comp-ucc .dim-comp-ucc-who';
-        $this->assertSame('none', $this->declarations($rules[$selector] ?? '')['display'] ?? null);
-        $template = file_get_contents($this->plugin_root() . '/templates/tool_lp/user_competency_summary_in_course.mustache');
-        $this->assertMatchesRegularExpression('~class="dim-comp-ucc-who[ "]~', $template);
-        $this->assertMatchesRegularExpression('~class="dim-comp-ucc" data-node~', $template);
-    }
-
-    /**
-     * What amd/src/personheader.js reads of core's own markup for a competency of a plan, which the theme does not copy.
-     *
-     * @return void
-     */
-    public function test_the_script_reads_what_core_writes(): void {
-        global $CFG;
-        $core = file_get_contents($CFG->dirroot . '/admin/tool/lp/templates/user_competency_summary_in_plan.mustache');
+    public function test_the_script_reads_what_the_plans_list_writes(): void {
+        $template = file_get_contents($this->plugin_root() . '/templates/competency_learner.mustache');
         $script = file_get_contents($this->plugin_root() . '/amd/src/personheader.js');
-        $hooks = ['data-region="user-competency-full-info"', 'data-competencyid="', '{{#proficiency}}bg-success{{/proficiency}}'];
-        foreach ($hooks as $hook) {
-            $this->assertStringContainsString($hook, $core);
+        foreach (['data-region="dim-comp-learner-entry"', 'data-dim-proficient="true"'] as $hook) {
+            $this->assertStringContainsString($hook, $template);
+            $this->assertStringContainsString("[{$hook}]", $script);
         }
-        $this->assertStringContainsString('[data-region="user-competency-full-info"]', $script);
-        $this->assertStringContainsString('.badge.bg-success', $script);
+        $this->assertStringContainsString('data-region="dim-comp-learner-entry" data-competencyid="{{id}}"', $template);
     }
 }

@@ -234,12 +234,13 @@ final class competency_render_test extends \advanced_testcase {
     }
 
     /**
-     * The page of a learner's competency in a course, rendered by tool_lp's renderer for the session user.
+     * A learner's competency in a course as core's scripts draw it in the grading dialogue, for the session user: the
+     * theme's copy of core's template over what core's web service answers.
      *
      * @param \stdClass $course The course.
      * @param \stdClass $learner The learner.
      * @param \core_competency\competency $competency The competency.
-     * @return array Core's own export for the same viewer, and the parsed render.
+     * @return array Core's own export for the viewer, and the parsed render.
      */
     private function render_in_course(\stdClass $course, \stdClass $learner, \core_competency\competency $competency): array {
         global $PAGE;
@@ -247,8 +248,12 @@ final class competency_render_test extends \advanced_testcase {
         $renderer = $PAGE->get_renderer('tool_lp');
         $renderable = new \tool_lp\output\user_competency_summary_in_course($learner->id, $competency->get('id'), $course->id);
         $export = $renderable->export_for_template($renderer);
+        $context = \core_external\external_api::clean_returnvalue(
+            \tool_lp\external::data_for_user_competency_summary_in_course_returns(),
+            $export
+        );
 
-        return [$export, self::parse($renderer->render($renderable))];
+        return [$export, self::parse($renderer->render_from_template('tool_lp/user_competency_summary_in_course', $context))];
     }
 
     /**
@@ -268,10 +273,9 @@ final class competency_render_test extends \advanced_testcase {
     /**
      * A teacher who may rate gets Rate as the one primary action, and the band says what core's export says.
      *
-     * The four figures are read off the page and compared with core's export for the same viewer: the rating's and
-     * proficiency's names, the number of pieces of evidence (two: the system context's is not the course's) with the
-     * most recent one's date, and the number of plans core lists to this viewer. The rows are core's evidence, in
-     * core's order.
+     * What the band says is compared with core's export for the same viewer: the rating's and proficiency's names and the most
+     * recent evidence's date; its two counts are the template's JavaScript's. The rows are core's evidence (two: the system
+     * context's is not the course's), in core's order.
      *
      * @return void
      */
@@ -294,9 +298,7 @@ final class competency_render_test extends \advanced_testcase {
         $proficiency = self::text_of($xpath, "//dt[contains(., 'Proficient')]/following-sibling::dd[1]");
         $this->assertSame($summary->usercompetencycourse->proficiencyname, $proficiency);
         $this->assertCount(2, $summary->evidence);
-        $this->assertSame((string) count($summary->evidence), self::text_of($xpath, "//dd[@data-dim-figure='evidence']"));
         $this->assertSame($summary->evidence[0]->userdate, self::text_of($xpath, "//span[@data-dim-figure='latest']"));
-        $this->assertSame((string) count($export->plans), self::text_of($xpath, "//dd[@data-dim-figure='plans']"));
 
         $exported = array_map(static fn($evidence): int => (int) $evidence->id, $summary->evidence);
         $this->assertSame($exported, self::evidence_rows($xpath));
@@ -308,8 +310,8 @@ final class competency_render_test extends \advanced_testcase {
     /**
      * The learner reading their own competency gets the band and the table, and no Rate.
      *
-     * The learner is the control of the teacher's Rate: same page, same record, core's cangrade false. Their own
-     * active plan is listed to them, so the plans figure is one, as core's export says.
+     * The learner is the control of the teacher's Rate: same record, core's cangrade false. Their own active plan is
+     * listed to them, as core's export says.
      *
      * @return void
      */
@@ -324,42 +326,9 @@ final class competency_render_test extends \advanced_testcase {
         $this->assertSame(0, $xpath->query("//*[contains(concat(' ', @class, ' '), ' btn-primary ')]")->length);
         $this->assertSame(4, $xpath->query("//*[@data-region='dim-comp-ucc-band']//dt")->length);
         $this->assertCount(1, $export->plans);
-        $this->assertSame('1', self::text_of($xpath, "//dd[@data-dim-figure='plans']"));
         $this->assertSame(1, $xpath->query("//li[@data-dim-plan]/a[contains(@href, '/admin/tool/lp/plan.php?id=')]")->length);
         $exported = array_map(static fn($evidence): int => (int) $evidence->id, $export->usercompetencysummary->evidence);
         $this->assertSame($exported, self::evidence_rows($xpath));
-    }
-
-    /**
-     * Core's context alone, as the client re-render receives it, draws the band and the table.
-     *
-     * The export is cleaned through the return structure of tool_lp_data_for_user_competency_summary_in_course, as
-     * the web service does before tool_lp/user_competency_info renders it, and rendered through the theme's template
-     * with no decoration: every row is there and the two counts are left for the template's JavaScript.
-     *
-     * @return void
-     */
-    public function test_a_learners_competency_in_a_course_from_cores_context_alone(): void {
-        global $PAGE;
-        $this->resetAfterTest();
-        [$course, $learner, $teacher, $competency] = $this->learner_in_course();
-        $this->setUser($teacher);
-        $this->under_theme('/admin/tool/lp/user_competency_in_course.php');
-        $renderer = $PAGE->get_renderer('tool_lp');
-        $renderable = new \tool_lp\output\user_competency_summary_in_course($learner->id, $competency->get('id'), $course->id);
-        $context = \core_external\external_api::clean_returnvalue(
-            \tool_lp\external::data_for_user_competency_summary_in_course_returns(),
-            $renderable->export_for_template($renderer)
-        );
-        $this->assertArrayNotHasKey('dimband', $context);
-        $xpath = self::parse($renderer->render_from_template('tool_lp/user_competency_summary_in_course', $context));
-
-        $this->assertSame(1, $xpath->query("//button[starts-with(@id, 'rate_')]")->length);
-        $this->assertSame(4, $xpath->query("//*[@data-region='dim-comp-ucc-band']//dt")->length);
-        $this->assertSame('', self::text_of($xpath, "//dd[@data-dim-figure='evidence']"));
-        $evidence = $context['usercompetencysummary']['evidence'];
-        $this->assertSame($evidence[0]['userdate'], self::text_of($xpath, "//span[@data-dim-figure='latest']"));
-        $this->assertSame(array_map(static fn(array $row): int => (int) $row['id'], $evidence), self::evidence_rows($xpath));
     }
 
     /**

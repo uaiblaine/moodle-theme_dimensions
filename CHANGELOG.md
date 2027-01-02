@@ -5,6 +5,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **A learner's competency says at once how they stand, by whose judgement and what is new since** (2026100759; tier 3: shows
+  ratings and evidence, and draws them again through Moodle's fragment service; no table, service or permission change).
+  - In a plan and in a course, the rating comes first, in its own words, with what it means and where it comes from: who
+    rated it and when, or that an activity, a course or a rule set it.
+  - The whole scale is under it, with the learner's place and the level asked for, whatever its length.
+  - Evidence stored since the rating is pointed out, and the list is in two parts: since the rating and behind it.
+  - In a plan, its competencies are beside the one on show, each with its rating and what is new; on a phone, in a menu. In a
+    course, the title leads to the others. They stand for Moodle's *Jump to competency*.
+  - *About this competency* and the comments are folded; the comments open when there are some.
+  - A rating, a review or a deletion is answered in place, and the keyboard stays where it was.
+  - A review under way is a line under the scale, with who reviews and what can be done.
+  - A completed plan says that its ratings are those of the day it was completed, and its evidence is no longer deleted there.
 - **Every competency page about one learner says whose page it is** (2026100758; tier 3: reads who may see whose ratings; a
   new optional parameter of a read-only web service; no table or permission change).
   - One header on a learner's plans, plan, competency in a plan, evidence and competency, and on their breakdown and

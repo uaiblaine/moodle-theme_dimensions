@@ -53,6 +53,8 @@ class behat_theme_dimensions extends behat_base {
      *   id it does not know.
      * - 'User competency in course' (username, competency idnumber and course shortname joined by
      *   bars, e.g. "student1|salads|C1"): core's page of one learner's competency in a course.
+     * - 'User competency in plan' (plan name, a bar and a competency idnumber, e.g. "Kitchen plan|salads"): core's page of one
+     *   competency of a learning plan, with noredirect=1, so its owner stays on it too.
      * - 'Category showcase' (category idnumber, optionally followed by a bar and a query string,
      *   e.g. "TESTCAT|perpage=1"): the category page with the showcase's own parameters, which is
      *   how a scenario reaches a second page without seeding two dozen courses.
@@ -161,6 +163,15 @@ class behat_theme_dimensions extends behat_base {
                     'userid' => $DB->get_field('user', 'id', ['username' => $username], MUST_EXIST),
                     'competencyid' => $DB->get_field('competency', 'id', ['idnumber' => $idnumber], MUST_EXIST),
                     'courseid' => $DB->get_field('course', 'id', ['shortname' => $shortname], MUST_EXIST),
+                ]);
+            case 'user competency in plan':
+                [$name, $idnumber] = array_pad(explode('|', $identifier, 2), 2, '');
+                $plan = $DB->get_record('competency_plan', ['name' => $name], 'id, userid', MUST_EXIST);
+                return new moodle_url('/admin/tool/lp/user_competency_in_plan.php', [
+                    'userid' => $plan->userid,
+                    'competencyid' => $DB->get_field('competency', 'id', ['idnumber' => $idnumber], MUST_EXIST),
+                    'planid' => $plan->id,
+                    \theme_dimensions\local\competency\ownerredirect::PARAM_STAY => 1,
                 ]);
             default:
                 throw new Exception('Unrecognised theme_dimensions page type "' . $type . '"');

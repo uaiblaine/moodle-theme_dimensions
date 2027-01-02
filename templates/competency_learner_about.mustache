@@ -1,0 +1,71 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/competency_learner_about
+
+    What the competency is, whoever the learner: description, framework, path and cross-references, folded
+    (theme_dimensions/competency_learner). All of it is core's export of the competency, printed with core's own escaping:
+    the description and the two short names are HTML.
+
+    Context variables required for this template:
+    * about - core's competency_summary export
+    * showrelatedcompetencies - whether core shows the cross-references here
+
+    Example context (json):
+    {
+        "about": {
+            "showlinks": false,
+            "competency": {"id": 8, "description": "<p>Plans lessons that lead somewhere.</p>"},
+            "framework": {"shortname": "Teaching excellence"},
+            "taxonomyterm": "Competency",
+            "comppath": {
+                "framework": {"id": 1, "name": "Teaching excellence"},
+                "ancestors": [{"id": 7, "name": "PED", "last": true}],
+                "pluginbaseurl": "https://example.com/admin/tool/lp",
+                "pagecontextid": 1,
+                "showlinks": false
+            },
+            "relatedcompetencies": [{"id": 9, "shortname": "Formative assessment", "idnumber": "FA"}],
+            "hasrelatedcompetencies": true
+        },
+        "showrelatedcompetencies": true
+    }
+}}
+<details class="dim-comp-learner__card dim-comp-learner__fold" data-region="dim-comp-learner-fold" data-key="about">
+    <summary>
+        <span class="dim-comp-learner__foldtitle">{{#str}}competency_learner_about, theme_dimensions{{/str}}</span>
+        <i class="fa fa-chevron-down dim-comp-learner__chevron" aria-hidden="true"></i>
+    </summary>
+    <div class="dim-comp-learner__foldbody">
+        {{#about}}
+        {{#competency.description}}
+        <div class="dim-comp-learner__description">{{{competency.description}}}</div>
+        {{/competency.description}}
+        {{#framework}}
+        <p class="dim-comp-eyebrow competency-origin">{{{shortname}}} · {{taxonomyterm}}</p>
+        {{/framework}}
+        {{#comppath}}
+        {{> tool_lp/competency_path }}
+        {{/comppath}}
+        {{#showrelatedcompetencies}}
+        {{#hasrelatedcompetencies}}
+        {{> tool_lp/related_competencies }}
+        {{/hasrelatedcompetencies}}
+        {{/showrelatedcompetencies}}
+        {{/about}}
+    </div>
+</details>

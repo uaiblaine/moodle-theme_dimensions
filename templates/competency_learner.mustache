@@ -1,0 +1,352 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/competency_learner
+
+    One competency of one learner, in a plan or in a course (theme_dimensions\output\learner_competency): the content of core's
+    user_competency_in_plan.php and user_competency_in_course.php, in the order a reader asks: is the learner there, by whose
+    judgement and when, how far along the scale, what came since, what stands behind it.
+
+    It stands for core's tool_lp/user_competency_summary_in_plan and tool_lp/user_competency_summary_in_course on those two
+    pages, on the first paint and after every action: theme_dimensions/learnercompetency asks the server for it again and
+    replaces the root, whose attributes say what to ask for. Core's template of a course is drawn by core's own scripts in the
+    breakdown report's grading dialogue, and is the theme's copy there.
+
+    Kept from core, because its modules and its Behat steps read them:
+    * data-region="user-competency-full-info" with data-node="user-competency", data-competencyid and data-userid: one around
+      the review buttons (tool_lp/user_competency_workflow), which are in data-region="user-competency-status" by data-action;
+    * the rate button's id, rate_<uniqid>, for tool_lp/grade_user_competency_inline, where core says cangrade;
+    * data-region="competency-summary", data-region="evidence-listing" and, in a course, data-region="coursecompetencyactivities";
+    * a dt "Rating" and a dt "Proficient", each followed by its dd;
+    * the title's id, competency_link_<id>.
+    data-dim-proficient is what theme_dimensions/personheader counts.
+
+    Context variables required for this template: see theme_dimensions\output\learner_competency::export_for_template(). Everything is
+    plain and printed with a double stash, but name, parent and what core exports as HTML (about, the names of the plans).
+
+    Example context (json):
+    {
+        "rootid": "dim-comp-learner",
+        "inplan": true,
+        "contextid": 30,
+        "userid": 6,
+        "competencyid": 8,
+        "planid": 2,
+        "courseid": "",
+        "groupid": -1,
+        "scaleid": 3,
+        "siblings": {
+            "several": true,
+            "title": "Competencies of this plan",
+            "current": "Lesson design",
+            "change": "Lesson design: choose another competency",
+            "position": "1 of 2",
+            "items": [
+                {
+                    "id": 8,
+                    "name": "Lesson design",
+                    "url": "https://example.com/?competencyid=8",
+                    "current": true,
+                    "proficient": true,
+                    "below": false,
+                    "rating": "Proficient",
+                    "new": 1,
+                    "newlabel": "1 new",
+                    "newsaid": "1 new piece of evidence since this rating."
+                },
+                {
+                    "id": 9,
+                    "name": "Formative assessment",
+                    "url": "https://example.com/?competencyid=9",
+                    "current": false,
+                    "proficient": false,
+                    "below": true,
+                    "rating": "Developing",
+                    "new": 0
+                }
+            ],
+            "previous": false,
+            "next": {"url": "https://example.com/?competencyid=9", "label": "Next competency: Formative assessment"}
+        },
+        "parent": "Pedagogy",
+        "idnumber": "LESSONDESIGN",
+        "name": "Lesson design",
+        "cangrade": true,
+        "canrequest": false,
+        "review": {"status": "Waiting for review", "cancel": true, "start": true, "stop": false},
+        "verdict": {
+            "state": "proficient",
+            "proficient": true,
+            "below": false,
+            "rated": true,
+            "rating": "Proficient",
+            "proficiency": "Yes",
+            "sentence": "Meets the level this plan asks for. Rated by Admin User on 15 October 2026."
+        },
+        "scale": {
+            "many": false,
+            "values": [
+                {"number": 1, "name": "Developing", "current": false, "goal": false},
+                {"number": 2, "name": "Proficient", "current": true, "goal": true}
+            ]
+        },
+        "completed": false,
+        "hasnew": true,
+        "new": "1 new piece of evidence since this rating.",
+        "recheck": true,
+        "evidencetitle": "Evidence",
+        "groups": [
+            {
+                "key": "behind",
+                "title": "Behind the rating",
+                "since": false,
+                "count": 1,
+                "items": [
+                    {
+                        "id": 11,
+                        "before": "Rated 'Proficient' by hand",
+                        "name": "",
+                        "after": "",
+                        "url": "",
+                        "when": "15 October 2026, 10:12 AM",
+                        "iso": "2026-10-15T10:12:00Z",
+                        "who": "Admin User",
+                        "place": "",
+                        "rating": "",
+                        "note": "After a classroom observation.",
+                        "candelete": true,
+                        "deletelabel": "Delete this evidence: Rated 'Proficient' by hand"
+                    }
+                ],
+                "hasrest": false,
+                "rest": [],
+                "more": ""
+            }
+        ],
+        "about": {
+            "showlinks": false,
+            "competency": {"id": 8, "description": "<p>Plans lessons that lead somewhere.</p>"},
+            "framework": {"shortname": "Teaching excellence"},
+            "taxonomyterm": "Competency",
+            "relatedcompetencies": [{"id": 9, "shortname": "Formative assessment", "idnumber": "FA"}],
+            "hasrelatedcompetencies": true
+        },
+        "showrelatedcompetencies": true,
+        "course": false,
+        "comments": false
+    }
+}}
+<div class="dim-comp-learner {{#inplan}}dim-comp-learner--plan{{/inplan}}{{^inplan}}dim-comp-learner--course{{/inplan}}" id="{{rootid}}-{{uniqid}}"
+     data-region="dim-comp-learner" data-contextid="{{contextid}}" data-userid="{{userid}}" data-competencyid="{{competencyid}}"
+     data-planid="{{planid}}" data-courseid="{{courseid}}" data-groupid="{{groupid}}" data-scaleid="{{scaleid}}"
+     data-choose="{{#str}}chooserating, tool_lp{{/str}}">
+    {{#inplan}}
+    {{#siblings}}
+    <nav class="dim-comp-learner__list" aria-labelledby="dim-comp-learner-list-{{uniqid}}">
+        <p class="dim-comp-learner__listtitle" id="dim-comp-learner-list-{{uniqid}}">{{title}}</p>
+        <ul class="list-unstyled">
+            {{#items}}
+            <li>
+                <a class="dim-comp-learner__entry" href="{{url}}" data-region="dim-comp-learner-entry" data-competencyid="{{id}}"{{#current}} aria-current="page"{{/current}}>
+                    {{#proficient}}<i class="fa-solid fa-circle-check dim-comp-learner__sign dim-comp-learner__sign--proficient" data-dim-proficient="true" aria-hidden="true"></i>{{/proficient}}
+                    {{^proficient}}
+                    {{#below}}<i class="fa-solid fa-circle-minus dim-comp-learner__sign dim-comp-learner__sign--below" aria-hidden="true"></i>{{/below}}
+                    {{^below}}<i class="fa-regular fa-circle dim-comp-learner__sign" aria-hidden="true"></i>{{/below}}
+                    {{/proficient}}
+                    <span class="dim-comp-learner__entrytext">
+                        <span class="dim-comp-learner__entryname">{{name}}</span>
+                        <span class="dim-comp-learner__entryrating">{{rating}}</span>
+                    </span>
+                    {{#new}}
+                    <span class="dim-comp-pill dim-comp-learner__new" aria-hidden="true">{{newlabel}}</span>
+                    <span class="visually-hidden">{{newsaid}}</span>
+                    {{/new}}
+                </a>
+            </li>
+            {{/items}}
+        </ul>
+    </nav>
+    {{#several}}
+    <div class="dim-comp-learner__pick">
+        <div class="dropdown dim-comp-learner__picker">
+            <button type="button" class="dim-comp-learner__pickname" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="visually-hidden">{{title}}</span>
+                <span class="dim-comp-learner__entryname">{{current}}</span>
+                <span class="dim-comp-learner__place">{{position}}</span>
+                <i class="fa fa-chevron-down dim-comp-learner__chevron" aria-hidden="true"></i>
+            </button>
+            {{> theme_dimensions/competency_learner_menu }}
+        </div>
+        {{> theme_dimensions/competency_learner_steps }}
+    </div>
+    {{/several}}
+    {{/siblings}}
+    {{/inplan}}
+    <div class="dim-comp-learner__main" data-region="user-competency-full-info" data-node="user-competency" data-competencyid="{{competencyid}}" data-userid="{{userid}}">
+        <section class="dim-comp-learner__card" data-region="competency-summary" aria-labelledby="competency_link_{{competencyid}}">
+            <div class="dim-comp-learner__head">
+                <div class="dim-comp-learner__subject">
+                    <p class="dim-comp-learner__path">{{{parent}}}{{#idnumber}} · {{idnumber}}{{/idnumber}}</p>
+                    {{#inplan}}
+                    <h2 class="dim-comp-learner__title" id="competency_link_{{competencyid}}">{{{name}}}</h2>
+                    {{/inplan}}
+                    {{^inplan}}
+                    <div class="dim-comp-learner__titlerow">
+                        {{#siblings}}
+                        {{#several}}
+                        <div class="dropdown dim-comp-learner__picker">
+                            <h2 class="dim-comp-learner__title" id="competency_link_{{competencyid}}">{{{name}}}</h2>
+                            {{! The whole title is the button's to press (scss/competencylearner.scss); Bootstrap finds the list beside the button. }}
+                            <button type="button" class="dim-comp-learner__change" data-bs-toggle="dropdown" data-bs-reference="parent" aria-expanded="false" aria-label="{{change}}">
+                                <i class="fa fa-chevron-down dim-comp-learner__chevron" aria-hidden="true"></i>
+                            </button>
+                            {{> theme_dimensions/competency_learner_menu }}
+                        </div>
+                        {{> theme_dimensions/competency_learner_steps }}
+                        {{/several}}
+                        {{^several}}
+                        <h2 class="dim-comp-learner__title" id="competency_link_{{competencyid}}">{{{name}}}</h2>
+                        {{/several}}
+                        {{/siblings}}
+                    </div>
+                    {{/inplan}}
+                </div>
+                <div class="dim-comp-learner__actions">
+                    {{#cangrade}}
+                    <button type="button" class="btn btn-primary" id="rate_{{uniqid}}" data-region="dim-comp-learner-rate">{{#str}}rate, tool_lp{{/str}}</button>
+                    {{/cangrade}}
+                    {{#canrequest}}
+                    <div data-region="user-competency-status">
+                        <button type="button" class="btn btn-outline-secondary" data-action="request-review">{{#str}}requestreview, tool_lp{{/str}}</button>
+                    </div>
+                    {{/canrequest}}
+                </div>
+            </div>
+            {{#verdict}}
+            <div class="dim-comp-learner__verdict dim-comp-learner__verdict--{{state}}" data-region="dim-comp-learner-verdict" data-state="{{state}}">
+                <dl class="dim-comp-learner__facts">
+                    <dt class="visually-hidden">{{#str}}rating, tool_lp{{/str}}</dt>
+                    <dd class="dim-comp-learner__rating">
+                        {{#proficient}}<i class="fa-solid fa-circle-check" data-dim-proficient="true" aria-hidden="true"></i>{{/proficient}}
+                        {{^proficient}}
+                        {{#below}}<i class="fa-solid fa-circle-minus" aria-hidden="true"></i>{{/below}}
+                        {{^below}}<i class="fa-regular fa-circle" aria-hidden="true"></i>{{/below}}
+                        {{/proficient}}
+                        <span>{{rating}}</span>
+                    </dd>
+                    <dt class="visually-hidden">{{#str}}proficient, tool_lp{{/str}}</dt>
+                    <dd class="visually-hidden">{{proficiency}}</dd>
+                </dl>
+                <p class="dim-comp-learner__sentence">{{sentence}}</p>
+            </div>
+            {{/verdict}}
+            {{#scale}}
+            <ol class="dim-comp-learner__scale{{#many}} dim-comp-learner__scale--many{{/many}} dim-comp-learner__scale--{{verdict.state}}" aria-label="{{#str}}competency_learner_scale, theme_dimensions{{/str}}" data-region="dim-comp-learner-scale">
+                {{#values}}
+                <li class="dim-comp-learner__value{{#goal}} dim-comp-learner__value--goal{{/goal}}"{{#current}} aria-current="true"{{/current}}>
+                    <span class="dim-comp-learner__valuename">{{#many}}<small class="dim-comp-learner__number">{{number}}</small> {{/many}}{{name}}</span>
+                    {{#goal}}<span class="dim-comp-learner__goal">{{#str}}competency_learner_goal, theme_dimensions{{/str}}</span>{{/goal}}
+                </li>
+                {{/values}}
+            </ol>
+            {{/scale}}
+            {{#review}}
+            <div class="dim-comp-learner__strip dim-comp-learner__strip--review" data-region="user-competency-status">
+                <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                <strong class="dim-comp-learner__reviewstatus" data-region="dim-comp-learner-status">{{status}}</strong>
+                {{#start}}<button type="button" class="btn btn-sm btn-outline-secondary" data-action="start-review">{{#str}}startreview, tool_lp{{/str}}</button>{{/start}}
+                {{#stop}}<button type="button" class="btn btn-sm btn-outline-secondary" data-action="stop-review">{{#str}}stopreview, tool_lp{{/str}}</button>{{/stop}}
+                {{#cancel}}<button type="button" class="btn btn-sm btn-outline-secondary" data-action="cancel-review-request">{{#str}}cancelreviewrequest, tool_lp{{/str}}</button>{{/cancel}}
+            </div>
+            {{/review}}
+            {{#completed}}
+            <p class="dim-comp-learner__strip dim-comp-learner__strip--frozen" data-region="dim-comp-learner-frozen">
+                <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                <span>{{#str}}usercompetencyfrozen, tool_lp{{/str}}</span>
+            </p>
+            {{/completed}}
+            {{#hasnew}}
+            <p class="dim-comp-learner__strip" data-region="dim-comp-learner-new">
+                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                <span><strong>{{new}}</strong>{{#recheck}} {{#str}}competency_learner_recheck, theme_dimensions{{/str}}{{/recheck}}</span>
+            </p>
+            {{/hasnew}}
+        </section>
+        <section class="dim-comp-learner__card" data-region="evidence-listing" aria-labelledby="dim-comp-learner-evidence-{{uniqid}}">
+            <h3 class="dim-comp-learner__sectiontitle" id="dim-comp-learner-evidence-{{uniqid}}" data-region="dim-comp-learner-evidence-title" tabindex="-1">{{evidencetitle}}</h3>
+            {{#groups}}
+            {{#title}}
+            <h4 class="dim-comp-learner__grouptitle">{{title}} <span class="dim-comp-learner__count">{{count}}</span></h4>
+            {{/title}}
+            <ol class="dim-comp-learner__timeline{{#since}} dim-comp-learner__timeline--since{{/since}}" data-region="dim-comp-learner-group" data-key="{{key}}">
+                {{#items}}
+                {{> theme_dimensions/competency_learner_evidence }}
+                {{/items}}
+            </ol>
+            {{#hasrest}}
+            <details class="dim-comp-learner__rest" data-region="dim-comp-learner-fold" data-key="{{key}}">
+                <summary>
+                    <span class="dim-comp-learner__more">{{more}}</span>
+                    <span class="dim-comp-learner__fewer">{{#str}}competency_learner_fewer, theme_dimensions{{/str}}</span>
+                </summary>
+                <ol class="dim-comp-learner__timeline{{#since}} dim-comp-learner__timeline--since{{/since}}">
+                    {{#rest}}
+                    {{> theme_dimensions/competency_learner_evidence }}
+                    {{/rest}}
+                </ol>
+            </details>
+            {{/hasrest}}
+            {{/groups}}
+            {{^groups}}
+            <p class="dim-comp-evidence-empty">{{#str}}noevidence, tool_lp{{/str}}</p>
+            {{/groups}}
+        </section>
+    </div>
+    <div class="dim-comp-learner__aside">
+        {{#course}}
+        <section class="dim-comp-learner__card" aria-labelledby="dim-comp-learner-activities-{{uniqid}}">
+            <h3 class="dim-comp-learner__asidetitle" id="dim-comp-learner-activities-{{uniqid}}">{{#str}}competency_learner_activities, theme_dimensions{{/str}}</h3>
+            <ul class="list-unstyled m-0" data-region="coursecompetencyactivities">
+                {{#coursemodules}}
+                <li><a href="{{url}}">{{name}}</a></li>
+                {{/coursemodules}}
+                {{^hascoursemodules}}
+                <li class="dim-comp-learner__none">{{#str}}noactivities, tool_lp{{/str}}</li>
+                {{/hascoursemodules}}
+            </ul>
+        </section>
+        <section class="dim-comp-learner__card" aria-labelledby="dim-comp-learner-plans-{{uniqid}}">
+            <h3 class="dim-comp-learner__asidetitle" id="dim-comp-learner-plans-{{uniqid}}">{{#str}}competency_learner_plans, theme_dimensions{{/str}}</h3>
+            <ul class="list-unstyled m-0">
+                {{#plans}}
+                <li><a href="{{pluginbaseurl}}/plan.php?id={{id}}">{{{name}}}</a></li>
+                {{/plans}}
+                {{^hasplans}}
+                <li class="dim-comp-learner__none">{{#str}}nouserplanswithcompetency, competency{{/str}}</li>
+                {{/hasplans}}
+            </ul>
+        </section>
+        {{/course}}
+        {{> theme_dimensions/competency_learner_about }}
+        {{> theme_dimensions/competency_learner_comments }}
+    </div>
+</div>
+{{#js}}
+require(['theme_dimensions/learnercompetency'], function(Competency) {
+    Competency.init('{{rootid}}-{{uniqid}}');
+});
+{{/js}}

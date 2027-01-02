@@ -1,0 +1,46 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/competency_learner_menu
+
+    The list a competency's title opens: a link to each competency of the same plan or course. Bootstrap's dropdown, with
+    no role of a menu, since each entry is a page (theme_dimensions/competency_learner).
+
+    Context variables required for this template:
+    * items - each name, url and current
+
+    Example context (json):
+    {
+        "several": true,
+        "title": "Competencies of this plan",
+        "current": "Lesson design",
+        "position": "1 of 2",
+        "items": [
+            {"name": "Lesson design", "url": "https://example.com/?competencyid=8", "current": true},
+            {"name": "Formative assessment", "url": "https://example.com/?competencyid=9", "current": false}
+        ],
+        "previous": false,
+        "next": {"url": "https://example.com/?competencyid=9", "label": "Next competency: Formative assessment"}
+    }
+}}
+<div class="dropdown-menu dim-comp-learner__menu">
+    <ul class="list-unstyled m-0">
+        {{#items}}
+        <li><a class="dropdown-item" href="{{url}}"{{#current}} aria-current="page"{{/current}}>{{name}}</a></li>
+        {{/items}}
+    </ul>
+</div>

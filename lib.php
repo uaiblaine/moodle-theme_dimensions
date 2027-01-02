@@ -150,6 +150,10 @@ function theme_dimensions_get_main_scss_content($theme) {
     // under a class only its template and the navigation under it write; it draws the class report's picker its own way.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/personheader.scss');
 
+    // And what it is over on two of those pages, a learner's competency in a plan and in a course; every rule is under a class
+    // only their template writes, and it reads the family tokens post.scss declares.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/competencylearner.scss');
+
     // And the settings export and import page (settingstransfer.php), every rule qualified with the page's root class;
     // it reads the family tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/settingstransfer.scss');
@@ -737,4 +741,20 @@ function theme_dimensions_course_badges(array $courseids): array {
         );
     }
     return $badges;
+}
+
+/**
+ * One competency of one learner, drawn again after an action on core's page of it (core/fragment).
+ *
+ * @param array $args The fragment's arguments ({@see \theme_dimensions\output\learner_competency::from_fragment()}, which
+ *     checks the reader as the page does).
+ * @return string HTML.
+ */
+function theme_dimensions_output_fragment_learner_competency(array $args): string {
+    global $OUTPUT;
+
+    return $OUTPUT->render_from_template(
+        'theme_dimensions/competency_learner',
+        \theme_dimensions\output\learner_competency::from_fragment($args)->export_for_template($OUTPUT)
+    );
 }

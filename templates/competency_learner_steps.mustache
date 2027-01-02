@@ -1,0 +1,55 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/competency_learner_steps
+
+    The previous and the next competency, and the place of this one among them (theme_dimensions/competency_learner).
+
+    Context variables required for this template:
+    * title - what the competencies are of
+    * position - "1 of 5"
+    * previous, next - each url and label, or false at an end
+
+    Example context (json):
+    {
+        "several": true,
+        "title": "Competencies of this plan",
+        "current": "Lesson design",
+        "position": "1 of 2",
+        "items": [
+            {"name": "Lesson design", "url": "https://example.com/?competencyid=8", "current": true},
+            {"name": "Formative assessment", "url": "https://example.com/?competencyid=9", "current": false}
+        ],
+        "previous": false,
+        "next": {"url": "https://example.com/?competencyid=9", "label": "Next competency: Formative assessment"}
+    }
+}}
+<nav class="dim-comp-learner__steps" aria-label="{{title}}">
+    {{#previous}}
+    <a class="dim-comp-learner__step" href="{{url}}" aria-label="{{label}}"><i class="fa fa-chevron-left" aria-hidden="true"></i></a>
+    {{/previous}}
+    {{^previous}}
+    <span class="dim-comp-learner__step dim-comp-learner__step--none" aria-hidden="true"><i class="fa fa-chevron-left"></i></span>
+    {{/previous}}
+    <span class="dim-comp-learner__position">{{position}}</span>
+    {{#next}}
+    <a class="dim-comp-learner__step" href="{{url}}" aria-label="{{label}}"><i class="fa fa-chevron-right" aria-hidden="true"></i></a>
+    {{/next}}
+    {{^next}}
+    <span class="dim-comp-learner__step dim-comp-learner__step--none" aria-hidden="true"><i class="fa fa-chevron-right"></i></span>
+    {{/next}}
+</nav>

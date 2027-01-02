@@ -610,9 +610,11 @@ final class person_header_test extends \advanced_testcase {
             $this->assertSame(1, substr_count($html, 'PersonPicker'), $kind);
             $this->assertSame(['previous', 'next'], array_keys(self::neighbours($html)), $kind);
             $this->assertSame(0, $xpath->query("//select[starts-with(@id, 'user-nav-')]")->length, $kind);
-            $left = $kind === personpage::REPORT ? 'module-nav-' : 'competency-nav-';
-            $this->assertSame(1, $xpath->query("//select[starts-with(@id, '{$left}')]")->length, $kind);
-            $this->assertLessThan(strpos($html, "id=\"{$left}"), strpos($html, self::HEADER), "{$kind}: the header is first.");
+            // Of the report core's activities are left; of a competency nothing is, since its title leads to the others.
+            $this->assertSame($kind === personpage::REPORT ? 1 : 0, $xpath->query('//select')->length, $kind);
+            if ($kind === personpage::REPORT) {
+                $this->assertLessThan(strpos($html, 'id="module-nav-'), strpos($html, self::HEADER), 'The header is first.');
+            }
         }
     }
 
@@ -634,8 +636,8 @@ final class person_header_test extends \advanced_testcase {
     }
 
     /**
-     * A mentor of the learner, who may not read the class, has the header without the other learners, over core's whole
-     * navigation; the learner keeps core's heading and navigation on their own page.
+     * A mentor of the learner, who may not read the class, has the header without the other learners, over what core's
+     * navigation still has to offer; the learner keeps core's heading and navigation on their own page.
      *
      * @return void
      */
@@ -656,23 +658,15 @@ final class person_header_test extends \advanced_testcase {
             $this->assertStringNotContainsString('example.com</', $html, "{$kind}: no identity fields for who may not see them.");
             $this->assertSame([], self::neighbours($html), $kind);
             $this->assertStringNotContainsString('PersonPicker', $html, $kind);
-            // Of the report core offers them nothing to choose, so there is no empty panel.
-            $this->assertSame(
-                $kind === personpage::REPORT ? 0 : 1,
-                substr_count($html, '<div class="dim-comp-nav float-sm-end">'),
-                $kind
-            );
+            // Core offers them nothing to choose but the competency, which the title leads to, so there is no empty panel.
+            $this->assertStringNotContainsString('dim-comp-nav', $html, $kind);
             $this->assertStringNotContainsString('dim-comp-under', $html, $kind);
 
             $this->as_user($this->learners['Bia']);
             $html = $this->course_top($kind);
             $this->assertStringNotContainsString(self::HEADER, $html, $kind);
             $this->assertStringContainsString('page-context-header', $html, $kind);
-            $this->assertSame(
-                $kind === personpage::REPORT ? 0 : 1,
-                substr_count($html, '<div class="dim-comp-nav float-sm-end">'),
-                "{$kind}: no empty panel for the learner either."
-            );
+            $this->assertStringNotContainsString('dim-comp-nav', $html, "{$kind}: no empty panel for the learner either.");
         }
 
         // Who manages the course's competencies without reading the class is offered core's selectors, and keeps them whole.
