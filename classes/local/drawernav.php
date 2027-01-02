@@ -374,7 +374,7 @@ final class drawernav {
      * spelled unescaped, and a string, the custom menu's, comes escaped and is decoded.
      *
      * A smart menu item's address holds what Boost Union put in the place of its placeholders, a course's name or a
-     * person's, so it is judged as it came out ({@see addressscheme::linkable()}): one that may not be a link becomes
+     * person's, so it is spelled plain and judged ({@see addressscheme::named()}): one that may not be a link becomes
      * '#', Boost Union's own address for an item without one. Every other node's address is the site's own text.
      *
      * @param array $node The node.
@@ -387,11 +387,8 @@ final class drawernav {
         } else {
             $address = is_scalar($url) ? html_entity_decode((string) $url, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
         }
-        if (isset($node['itemdata']) && !addressscheme::linkable($address)) {
-            return '#';
-        }
 
-        return $address;
+        return isset($node['itemdata']) ? addressscheme::named($address) ?? '#' : $address;
     }
 
     /**
