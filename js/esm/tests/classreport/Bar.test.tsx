@@ -50,14 +50,15 @@ const RATED = filter('salads', {operator: 1, value: 0});
 const NAME = filter('name', {operator: 2, value: 'Ana'}, 0);
 
 const calls = {
-    onSearch: jest.fn(), onFilter: jest.fn(), onRemoveFilter: jest.fn(), onClearFilters: jest.fn(), onClearAll: jest.fn(),
+    onSearch: jest.fn(), onAim: jest.fn(), onFilter: jest.fn(), onRemoveFilter: jest.fn(), onClearFilters: jest.fn(), onClearAll: jest.fn(),
     onColumn: jest.fn(), onDefaultColumns: jest.fn(), onResetWidths: jest.fn(), onView: jest.fn(),
 };
 
 const given = {
-    labels: named(), assets, narrow: false, total: 2, filters: [RATED], columns: [], maxcolumns: 30, usedefault: true,
+    labels: named(), assets, narrow: false, total: 2, filters: [RATED], columns: [], maxcolumns: 30, elsewhere: 0, usedefault: true,
     haswidths: false, view: 'auto' as const, search: '', searchmin: 2, searching: false, tableurl: '#table',
-    downloadurl: '/download.php?id=3', formats: [{value: 'csv', label: 'CSV'}], moduleid: 0, groupid: 12, appliedsearch: '',
+    downloadurl: '/download.php?id=3', formats: [{value: 'csv', label: 'CSV'}], aim: {moduleid: 0, groupid: 0}, choices: {moduleid: [], groupid: []},
+    appliedsearch: '',
     downloadable: true, downloadheld: false, ...calls,
 };
 
@@ -122,4 +123,43 @@ it.each([
     expect(screen.queryByRole('button', {name: 'download'})).toBeNull();
     rerender(<Bar {...given} {...without} downloadheld />);
     expect(screen.queryByRole('button', {name: 'download'})).toBeNull();
+});
+
+const NAMES = {moduleid: [{id: 5, name: 'Case study'}, {id: 6, name: 'Quiz'}], groupid: [{id: 12, name: 'Blue'}]};
+
+it('offers the activity and the group before the ratings, each on its own, and says the one in force by its name', () => {
+    const {rerender} = render(<Bar {...given} filters={[]} choices={NAMES} />);
+    press('button', 'filters');
+    expect(screen.getAllByRole('radiogroup').map((group) => group.getAttribute('aria-labelledby'))
+        .map((id) => document.getElementById(String(id))?.textContent)).toEqual(['activity', 'group']);
+    press('radio', 'Quiz');
+    press('radio', 'Blue');
+    expect(calls.onAim.mock.calls).toEqual([[{moduleid: 6}], [{groupid: 12}]]);
+    expect(calls.onFilter).not.toHaveBeenCalled();
+
+    rerender(<Bar {...given} filters={[]} choices={NAMES} aim={{moduleid: 6, groupid: 12}} />);
+    expect(chips()).toEqual(['activity: Quiz', 'group: Blue']);
+    press('button', 'Remove filter activity: Quiz');
+    expect(calls.onAim.mock.calls[2]).toEqual([{moduleid: 0}]);
+});
+
+it('lets the reader out of an activity it has no name for, and says nothing of it before the first answer', () => {
+    const {rerender} = render(<Bar {...given} filters={[]} choices={null} aim={{moduleid: 77, groupid: 0}} />);
+    expect(chips()).toEqual([]);
+    rerender(<Bar {...given} filters={[]} choices={NAMES} aim={{moduleid: 77, groupid: 0}} />);
+    expect(chips()).toEqual(['activity']);
+    press('button', 'Remove filter activity');
+    expect(calls.onAim.mock.calls).toEqual([[{moduleid: 0}]]);
+});
+
+it('counts for the limit the chosen columns an activity leaves out', () => {
+    const column = (key: string, active: boolean) => (
+        {key, title: key, sortable: true, "default": true, active, fixed: false}
+    );
+    const columns = [column('comp:1', true), column('comp:2', false)];
+    const {rerender} = render(<Bar {...given} columns={columns} maxcolumns={3} elsewhere={1} />);
+    press('button', 'columns');
+    expect(screen.getByRole('menuitemcheckbox', {name: 'comp:2'})).not.toHaveAttribute('aria-disabled', 'true');
+    rerender(<Bar {...given} columns={columns} maxcolumns={3} elsewhere={2} />);
+    expect(screen.getByRole('menuitemcheckbox', {name: 'comp:2'})).toHaveAttribute('aria-disabled', 'true');
 });

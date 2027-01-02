@@ -73,10 +73,14 @@ final class report_competency_renderer_test extends \advanced_testcase {
      * Put report/competency/index.php of the course under this theme, before any renderer exists.
      *
      * @param int|null $user The `user` parameter of the request, null for none.
+     * @param bool $table Whether the request asks for core's table of the class report.
      * @return report_competency_renderer
      */
-    private function page(?int $user): report_competency_renderer {
+    private function page(?int $user, bool $table = false): report_competency_renderer {
         global $PAGE;
+        if ($table) {
+            $_GET[class_report_view::PARAM_VIEW] = class_report_view::VIEW_TABLE;
+        }
         if ($user !== null) {
             $_GET[classreport::PARAM_USER] = $user;
         }
@@ -160,20 +164,55 @@ final class report_competency_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * The navigation: in class mode "All learners" is chosen and the hidden user is 0; on a breakdown it is offered
-     * first and the learner stays chosen.
+     * Over the class report's view there is no navigation of core's: its bar and its picker are the page's. Where core
+     * finds nobody to grade it draws no report, so there the navigation is the way out and stays.
      *
      * @return void
      */
-    public function test_the_navigation_offers_all_learners(): void {
+    public function test_the_view_has_no_navigation_of_cores_over_it(): void {
         $this->course_with_learner();
         $this->setUser($this->teacher);
         $baseurl = new \moodle_url('/report/competency/index.php');
+        $renderer = $this->page(null);
 
-        $html = $this->page(null)->render(new user_course_navigation($this->learner->id, $this->course->id, $baseurl, 0));
-        $this->assertMatchesRegularExpression('~<option value="0"\s+selected="selected">All learners</option>~', $html);
-        $this->assertStringContainsString('<input type="hidden" name="user" value="0">', $html);
-        $this->assertStringNotContainsString('<option value="' . $this->learner->id . '" selected', $html);
+        $this->assertSame('', $renderer->render(
+            new user_course_navigation($this->learner->id, $this->course->id, $baseurl, 0)
+        ));
+        $html = $renderer->render(new user_course_navigation(0, $this->course->id, $baseurl, 0));
+        $this->assertStringContainsString('user-competency-course-navigation', $html);
+    }
+
+    /**
+     * Over core's table of the class report the navigation is the group selector, which keeps the table, and nothing in a
+     * course without groups; the table itself leads back to the view, the activity in force kept.
+     *
+     * @return void
+     */
+    public function test_the_table_keeps_its_group_selector_and_leads_back(): void {
+        $this->course_with_learner();
+        $this->setUser($this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher'));
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $baseurl = new \moodle_url('/report/competency/index.php');
+        $renderer = $this->page(null, true);
+
+        $nav = new user_course_navigation($this->learner->id, $this->course->id, $baseurl, $page->cmid);
+        $this->assertSame('', $renderer->render($nav), 'No group to choose.');
+        $html = $renderer->render(new report($this->course->id, $this->learner->id, $page->cmid));
+        $this->assertSame(1, preg_match('~<a class="btn[^"]*__back" href="([^"]*)"~', $html, $back));
+        $this->assertSame(
+            (new \moodle_url($baseurl, ['id' => $this->course->id, 'mod' => $page->cmid]))->out(false),
+            html_entity_decode($back[1])
+        );
+
+        global $DB;
+        $DB->set_field('course', 'groupmode', VISIBLEGROUPS, ['id' => $this->course->id]);
+        rebuild_course_cache((int) $this->course->id, true);
+        $this->getDataGenerator()->create_group(['courseid' => $this->course->id]);
+        $html = $renderer->render($nav);
+        $this->assertMatchesRegularExpression('~<input[^>]*name="view"[^>]*value="table"~', $html);
+        $this->assertStringContainsString('name="group"', $html);
+        $this->assertStringNotContainsString('<select id="module-nav-', $html);
+        $this->assertStringNotContainsString(fullname($this->learner), $html);
     }
 
     /**
@@ -191,56 +230,36 @@ final class report_competency_renderer_test extends \advanced_testcase {
         $this->assertMatchesRegularExpression('~<option value="0"\s*>All learners</option>~', $html);
         $this->assertMatchesRegularExpression('~<option value="' . $this->learner->id . '"\s+selected="selected">~', $html);
         $this->assertStringContainsString('<input type="hidden" name="user" value="' . $this->learner->id . '">', $html);
+        $this->assertStringContainsString('<select id="module-nav-', $html);
+        $this->assertStringNotContainsString(get_string('competency_classreport_back', 'theme_dimensions'), $html);
     }
 
     /**
-     * The ids of the learners named by the navigation's learner select, in class mode.
-     *
-     * @param report_competency_renderer $renderer The page's renderer.
-     * @param \stdClass $viewer The viewer.
-     * @return int[] User ids, 0 (the "All learners" entry) included.
-     */
-    private function selector_ids(report_competency_renderer $renderer, \stdClass $viewer): array {
-        global $SESSION;
-        $this->setUser($viewer);
-        $SESSION->activegroup = [];
-        $baseurl = new \moodle_url('/report/competency/index.php');
-        $html = $renderer->render(new user_course_navigation($viewer->id, $this->course->id, $baseurl, 0));
-        $this->assertSame(1, preg_match('~<select id="user-nav-[^"]*">(.*?)</select>~s', $html, $select), 'The learner select.');
-        preg_match_all('~<option value="(\\d+)"~', $select[1], $options);
-        $ids = array_map('intval', $options[1]);
-        sort($ids);
-
-        return $ids;
-    }
-
-    /**
-     * In class mode the learner selector names the learners the report lists: a separate-groups grader in no group
-     * none, one in group A the learners of A, one holding accessallgroups everybody.
+     * In class mode core's navigation names no learner: a separate-groups grader in no group, whose report is empty, would
+     * read everybody in core's list of its active group.
      *
      * @return void
      */
-    public function test_the_selector_follows_the_reports_group_rule(): void {
+    public function test_the_navigation_of_the_class_names_no_learner(): void {
+        global $SESSION;
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
         $this->course = $generator->create_course(['groupmode' => SEPARATEGROUPS, 'groupmodeforce' => 1]);
         $one = $generator->create_and_enrol($this->course, 'student');
-        $two = $generator->create_and_enrol($this->course, 'student');
-        $ingroup = $generator->create_and_enrol($this->course, 'teacher');
         $nogroup = $generator->create_and_enrol($this->course, 'teacher');
-        $editor = $generator->create_and_enrol($this->course, 'editingteacher');
-        $a = $generator->create_group(['courseid' => $this->course->id]);
-        $b = $generator->create_group(['courseid' => $this->course->id]);
-        $generator->create_group_member(['groupid' => $a->id, 'userid' => $one->id]);
-        $generator->create_group_member(['groupid' => $b->id, 'userid' => $two->id]);
-        $generator->create_group_member(['groupid' => $a->id, 'userid' => $ingroup->id]);
+        $generator->create_group(['courseid' => $this->course->id]);
+        $this->setUser($nogroup);
+        $SESSION->activegroup = [];
+        $baseurl = new \moodle_url('/report/competency/index.php');
+        $nav = fn(int $userid): user_course_navigation =>
+            new user_course_navigation($userid, $this->course->id, $baseurl, 0);
         $renderer = $this->page(null);
 
-        $everybody = [0, (int) $one->id, (int) $two->id];
-        sort($everybody);
-        $this->assertSame($everybody, $this->selector_ids($renderer, $editor), 'The control: accessallgroups names everybody.');
-        $this->assertSame([0, (int) $one->id], $this->selector_ids($renderer, $ingroup), 'A group A grader names group A only.');
-        $this->assertSame([0], $this->selector_ids($renderer, $nogroup), 'A grader in no group names only All learners.');
+        $core = $nav((int) $one->id)->export_for_template($renderer);
+        $this->assertSame([(int) $one->id], array_map('intval', array_column($core->users, 'id')), 'The control: core names them.');
+        $html = $renderer->render($nav(0));
+        $this->assertStringContainsString('<select id="module-nav-', $html, 'The control: the navigation is drawn.');
+        $this->assertStringNotContainsString(fullname($one), $html);
     }
 
     /**

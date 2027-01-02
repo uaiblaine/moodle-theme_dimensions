@@ -215,6 +215,15 @@ $functions = [
         'loginrequired' => true,
         'capabilities' => '',
     ],
+    'theme_dimensions_class_report_learners' => [
+        'classname' => 'theme_dimensions\external\class_report_learners',
+        'description' => 'The learners of the class report of competency ratings by name, each with the way to their breakdown.',
+        'type' => 'read',
+        'ajax' => true,
+        'readonlysession' => true,
+        'loginrequired' => true,
+        'capabilities' => '',
+    ],
     'theme_dimensions_set_class_report_preference' => [
         'classname' => 'theme_dimensions\external\set_class_report_preference',
         'description' => 'Store the reader\'s columns and widths on the class report of a course.',

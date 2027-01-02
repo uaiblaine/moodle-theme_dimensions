@@ -62,6 +62,7 @@ final class behat_steps_test extends \basic_testcase {
         'focus mode is switched on for the site',
         'somebody is present in the Jitsi room "..."',
         'the Boost Union flavours "..." are offered as looks',
+        'the activity "..." develops the competency "..."',
         'the browser is on the landing page of course "..."',
         'the category "..." has a crest',
         'the compact navbar gives its navigation more room than the full navbar',

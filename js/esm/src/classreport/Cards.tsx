@@ -16,10 +16,9 @@
 /**
  * The class report's cards: the shared card view (datareport/Cards) with the report's cells.
  *
- * A card is the learner (their name and identity fields), one fixed line saying how many of the shown
- * competencies they are proficient in and how many are rated (from the row's typed ratings, the rows
- * answer's own figures), then a line per shown competency, its title and its rating label, behind "More" on
- * a narrow container.
+ * A card is the learner (their name and identity fields) with, at its end, how many of the shown competencies they
+ * are proficient in (from the row's typed ratings, the rows answer's own figures), then a line per shown competency,
+ * its title and its rating label, behind "More" on a narrow container.
  *
  * @module     theme_dimensions/classreport/Cards
  * @copyright  2026 Anderson Blaine
@@ -49,23 +48,24 @@ type CardsProps = {
  * @param {Array} columns The competency columns shown.
  * @param {Array} identity The identity columns.
  * @param {object} row The row.
- * @returns {object} The card's first line, its fixed line and its list.
+ * @returns {object} The card's first line and its list.
  */
 const content = (labels: Record<string, string>, columns: Column[], identity: Column[], row: LearnerRow): CardContent => {
-    const rated = row.ratings.filter((rating) => rating.grade !== null).length;
     const proficient = row.ratings.filter((rating) => rating.proficient).length;
 
     return {
-        head: <Learner row={row} identity={identity} />,
-        lines: row.ratings.length > 0 ? (
-            <div className="dim-comp-rview-card-line">
-                {fillObject(labels.cardline, {
-                    proficient: num(proficient),
-                    rated: num(rated),
-                    shown: num(row.ratings.length),
-                })}
-            </div>
-        ) : null,
+        head: (
+            <>
+                <Learner row={row} identity={identity} />
+                {row.ratings.length > 0 ? (
+                    <div className="dim-comp-rview-card-score">
+                        {fillObject(labels.of, {part: num(proficient), whole: num(row.ratings.length)})}{' '}
+                        <span className="dim-comp-rview-sub">{labels.proficient}</span>
+                    </div>
+                ) : null}
+            </>
+        ),
+        lines: null,
         fields: columns.map((column) => ({
             key: column.key,
             title: column.title,

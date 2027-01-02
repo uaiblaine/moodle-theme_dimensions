@@ -29,7 +29,7 @@ import {fetchOne} from '@moodle/lms/core/ajax';
 import ClassReportView, {RATED, ROOT, preferenceOf} from '../../src/classreport/ClassReportView';
 import {NONE, percent, tiles} from '../../src/classreport/Band';
 import {downloadHref} from '../../src/classreport/Bar';
-import type {Column, Filter, RowsAnswer, SummaryAnswer, ViewProps} from '../../src/classreport/types';
+import type {Column, CompetencyFigures, Filter, RowsAnswer, SummaryAnswer, ViewProps} from '../../src/classreport/types';
 import {assets} from './barpage';
 
 jest.mock('@moodle/lms/core/ajax', () => ({fetchOne: jest.fn()}));
@@ -39,22 +39,18 @@ const fetched = fetchOne as jest.Mock;
 /** The strings, each its own name, so an assertion reads which string was drawn; a few carry placeholders. */
 const LABELS: Record<string, string> = new Proxy({
     columnlimit: 'At most {$a} competencies.',
-    proficientof: '{$a->proficient} of {$a->learners} proficient',
-    ofcells: '{$a->percent}% of {$a->cells} cells',
-    learnerssub: '{$a} shown',
-    learnerssub_one: '{$a} shown',
+    of: '{$a->part} of {$a->whole}',
+    showall: 'Show all {$a}',
     percent: '{$a}%',
-    meterlabel: '{$a->title}: {$a->percent}%',
     range: '{$a->from}-{$a->to} of {$a->total}',
     resize: 'Resize {$a}',
-    cardline: '{$a->proficient}/{$a->shown}',
 }, {get: (target: Record<string, string>, name: string) => target[name] ?? name});
 
 /** The props the shell writes. */
 const PROPS: ViewProps = {
     courseid: 7,
     moduleid: 0,
-    groupid: 12,
+    groupid: 0,
     reportid: 33,
     perpage: 30,
     perpages: [30, 50, 100],
@@ -107,7 +103,7 @@ const FILTER: Filter = {
 const rowsAnswer = (names: string[], more: Partial<RowsAnswer> = {}): RowsAnswer => ({
     courseid: 7,
     moduleid: 0,
-    groupid: 12,
+    groupid: 0,
     search: '',
     nogroup: false,
     sort: '',
@@ -117,6 +113,9 @@ const rowsAnswer = (names: string[], more: Partial<RowsAnswer> = {}): RowsAnswer
     total: names.length,
     competencies: 2,
     columns: catalogue(2, 2),
+    chosen: ['comp:1', 'comp:2'],
+    modules: [],
+    groups: [],
     rows: names.map((name, i) => ({
         userid: i + 1,
         url: `https://example.com/report/competency/index.php?id=7&user=${i + 1}`,
@@ -142,7 +141,7 @@ const rowsAnswer = (names: string[], more: Partial<RowsAnswer> = {}): RowsAnswer
 const summaryAnswer = (more: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
     courseid: 7,
     moduleid: 0,
-    groupid: 12,
+    groupid: 0,
     search: '',
     nogroup: false,
     learners: 2,
@@ -151,8 +150,8 @@ const summaryAnswer = (more: Partial<SummaryAnswer> = {}): SummaryAnswer => ({
     proficient: 1,
     unrated: 1,
     competencies: [
-        {key: 'comp:1', competencyid: 1, title: 'Competency 1', proficient: 1, notproficient: 0, notrated: 1},
-        {key: 'comp:2', competencyid: 2, title: 'Competency 2', proficient: 0, notproficient: 0, notrated: 2},
+        {key: 'comp:1', competencyid: 1, title: 'Competency 1', areakey: 'f1', area: 'Cookery', proficient: 1, notproficient: 0, notrated: 1},
+        {key: 'comp:2', competencyid: 2, title: 'Competency 2', areakey: 'f1', area: 'Cookery', proficient: 0, notproficient: 0, notrated: 2},
     ],
     ...more,
 });
@@ -212,9 +211,11 @@ const answer = async(request: Request, value: unknown): Promise<void> => {
  *
  * @param {object} rows The first rows answer, or null to leave it pending.
  * @param {object} summary The first summary answer, or null to leave it pending.
+ * @param {object} props What the page writes into the props other than PROPS.
  * @returns {Promise} The shell's root.
  */
-const mount = async(rows: RowsAnswer | null, summary: SummaryAnswer | null): Promise<HTMLElement> => {
+const mount = async(rows: RowsAnswer | null, summary: SummaryAnswer | null,
+        props: Partial<ViewProps> = {}): Promise<HTMLElement> => {
     const shell = document.createElement('div');
     shell.dataset.region = 'dim-comp-classreport';
     const node = document.createElement('div');
@@ -222,7 +223,7 @@ const mount = async(rows: RowsAnswer | null, summary: SummaryAnswer | null): Pro
     document.body.append(shell);
     const start = requests.length;
     await act(async() => {
-        render(<ClassReportView {...PROPS} />, {container: node});
+        render(<ClassReportView {...PROPS} {...props} />, {container: node});
     });
     const own = requests.slice(start);
     if (rows !== null) {
@@ -320,7 +321,7 @@ const sortByLearner = (shell: HTMLElement): void => {
 
 describe('the class report view', () => {
     it('asks for the rows and the band in two requests, each naming the page\'s group, never -1', async() => {
-        const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer());
+        const shell = await mount(rowsAnswer(['Ana', 'Bia']), summaryAnswer(), {groupid: 12});
         expect(to(ROWS)).toHaveLength(1);
         expect(to(SUMMARY)).toHaveLength(1);
         expect(to(ROWS)[0].args).toMatchObject({courseid: 7, moduleid: 0, groupid: 12, page: 0, perpage: 30});
@@ -570,7 +571,7 @@ describe('the class report view', () => {
         await answer(to(PREFERENCE)[0], {usedefault: false, columns: ['comp:1'], widths: []});
         expect(to(ROWS)).toHaveLength(2);
         expect(to(SUMMARY)).toHaveLength(2);
-        expect(to(ROWS)[1].args).toMatchObject({groupid: 12, page: 0});
+        expect(to(ROWS)[1].args).toMatchObject({groupid: 0, page: 0});
     });
 
     it('offers no more than the limit of competency columns and says why', async() => {
@@ -604,7 +605,6 @@ describe('the class report view', () => {
         const band = shell.querySelector('[data-region="dim-comp-rview-band"]') as HTMLElement;
         const value = (name: string): string =>
             band.querySelector(`[data-tile="${name}"] .dim-comp-rview-tile-value`)?.textContent ?? '';
-        expect(value('learners')).toBe('2');
         expect(value('rated')).toBe(NONE);
         expect(value('proficient')).toBe(NONE);
         expect(value('unrated')).toBe(NONE);
@@ -614,13 +614,13 @@ describe('the class report view', () => {
     it('draws a competency over no learner with a dash and no meter, and the others with theirs', async() => {
         const shell = await mount(rowsAnswer(['Ana']), summaryAnswer({learners: 0, cells: 0}));
         const band = shell.querySelector('[data-region="dim-comp-rview-band"]') as HTMLElement;
-        expect(band.querySelectorAll('[role="progressbar"]')).toHaveLength(0);
-        expect(band.querySelector('[data-competency="1"] .dim-comp-rview-hrow-n')?.textContent).toBe(NONE);
+        expect(band.querySelectorAll('.dim-comp-rview-meter-track')).toHaveLength(0);
+        expect(band.querySelector('[data-competency="1"]')?.textContent).toBe(`Competency 1${NONE}`);
 
         const other = await mount(rowsAnswer(['Ana']), summaryAnswer());
-        const meter = other.querySelector('[data-competency="1"] [role="progressbar"]') as HTMLElement;
-        expect(meter.getAttribute('aria-valuenow')).toBe('50');
-        expect(other.querySelector('[data-competency="1"] .dim-comp-rview-hrow-n')?.textContent).toBe('1 of 2 proficient');
+        expect(other.querySelector('[data-competency="1"]')?.textContent).toBe('Competency 150%');
+        const fill = other.querySelector<HTMLElement>('[data-competency="1"] .dim-comp-rview-meter-fill');
+        expect(fill?.style.width).toBe('50%');
     });
 
     it('says why there is no row: none at all, or none under the criteria in force', async() => {
@@ -658,7 +658,7 @@ describe('the class report view', () => {
             shell.dispatchEvent(new CustomEvent(RATED, {bubbles: true, detail: {userid: 1, competencyid: 1, courseid: 7}}));
         });
         expect(to(ROWS)).toHaveLength(3);
-        expect(to(ROWS)[2].args).toMatchObject({page: 1, groupid: 12, countfacets: true});
+        expect(to(ROWS)[2].args).toMatchObject({page: 1, groupid: 0, countfacets: true});
         expect(to(SUMMARY)).toHaveLength(2);
     });
 
@@ -671,7 +671,7 @@ describe('the class report view', () => {
         expect(write).toHaveLength(1);
         expect(write[0].args).toEqual({
             reportid: 33,
-            parameters: JSON.stringify({moduleid: 0, groupid: 12}),
+            parameters: JSON.stringify({moduleid: 0, groupid: 0}),
             values: JSON.stringify({'coursecompetency:rating1_operator': 1, 'coursecompetency:rating1_value': '1'}),
         });
         expect(to(ROWS)).toHaveLength(1);
@@ -1029,6 +1029,213 @@ describe('the class report\'s pure parts', () => {
         expect(percent(1, 3)).toBe(33);
         expect(percent(5, 3)).toBe(100);
         const values = tiles(LABELS, summaryAnswer({cells: 0})).map((tile) => tile.value);
-        expect(values).toEqual(['2', NONE, NONE, '1']);
+        expect(values).toEqual([NONE, NONE, '1']);
+    });
+});
+
+/** What the report can be narrowed to. */
+const NAMES = {modules: [{id: 5, name: 'Case study'}], groups: [{id: 12, name: 'Blue'}, {id: 13, name: 'Red'}]};
+
+/**
+ * Press a button or a link by its text or its label.
+ *
+ * @param {HTMLElement} shell The shell.
+ * @param {string} name The text or the label.
+ * @returns {void}
+ */
+const pressNamed = (shell: HTMLElement, name: string): void => {
+    fireEvent.click(Array.from(shell.querySelectorAll('button')).find((button) =>
+        button.textContent === name || button.getAttribute('aria-label') === name) as HTMLElement);
+};
+
+describe('what the class report is narrowed to', () => {
+    beforeEach(() => window.history.replaceState(null, '', '/report/competency/index.php?id=7'));
+
+    it('reads an activity and a group at once, from the first page, and writes no filter for them', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], {...NAMES, total: 40}), summaryAnswer());
+        pressNamed(shell, '2');
+        press(shell, 0, 'Case study');
+        expect(to(ROWS)[2].args).toMatchObject({moduleid: 5, groupid: 0, page: 0, countfacets: true});
+        expect(to(SUMMARY)[1].args).toEqual({courseid: 7, moduleid: 5, groupid: 0, search: ''});
+        expect(window.location.search).toBe('?id=7&mod=5');
+        press(shell, 1, 'Red');
+        expect(to(ROWS)[3].args).toMatchObject({moduleid: 5, groupid: 13});
+        expect(window.location.search).toBe('?id=7&mod=5&group=13');
+        expect(to(FILTERS)).toHaveLength(0);
+
+        // Everything that leaves the page from here goes with them.
+        await answer(to(ROWS)[3], rowsAnswer(['Bia'], {...NAMES, moduleid: 5, groupid: 13}));
+        const leads = (to: string): URLSearchParams =>
+            new URL((shell.querySelector(`a[role="menuitem"][href*="${to}"]`) as HTMLAnchorElement).href).searchParams;
+        pressNamed(shell, 'view');
+        const table = leads('view=table');
+        expect([table.get('view'), table.get('mod'), table.get('group')]).toEqual(['table', '5', '13']);
+        pressNamed(shell, 'download');
+        const file = leads('download.php');
+        expect(JSON.parse(String(file.get('parameters')))).toEqual({moduleid: 5, groupid: 13});
+
+        // Released, the address says every participant, or core would bring back the group of the session.
+        press(shell, 1, 'any');
+        expect(window.location.search).toBe('?id=7&group=0&mod=5');
+    });
+
+    it('drops the answer asked before a narrowing', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], NAMES), summaryAnswer());
+        press(shell, 1, 'Blue');
+        press(shell, 1, 'Red');
+        await answer(to(ROWS)[1], rowsAnswer(['Stale'], NAMES));
+        expect(names(shell)).toEqual(['Ana']);
+        await answer(to(ROWS)[2], rowsAnswer(['Bia'], NAMES));
+        expect(names(shell)).toEqual(['Bia']);
+    });
+
+    it.each(['clearfilters', 'clearall'])('releases them with the filters on "%s", even when that write fails', async(all) => {
+        const shell = await mount(rowsAnswer(['Ana'], {...NAMES, filters: [chosen(FILTER, '1')]}), summaryAnswer(),
+            {moduleid: 5, groupid: 12});
+        expect(chips(shell)).toBe(3);
+        pressNamed(shell, all);
+        expect(chips(shell)).toBe(0);
+        const reset = to('core_reportbuilder_filters_reset');
+        expect(reset).toHaveLength(1);
+        await act(async() => {
+            reset[0].reject(new Error('down'));
+        });
+        await waitFor(() => expect(to(ROWS)).toHaveLength(2));
+        expect(to(ROWS)[1].args).toMatchObject({moduleid: 0, groupid: 0, page: 0});
+    });
+
+    it('releases them alone with no write, when no filter is stored', async() => {
+        const shell = await mount(rowsAnswer(['Ana'], NAMES), summaryAnswer(), {moduleid: 5, groupid: 0});
+        pressNamed(shell, 'clearfilters');
+        expect(to('core_reportbuilder_filters_reset')).toHaveLength(0);
+        expect(to(ROWS)[1].args).toMatchObject({moduleid: 0});
+    });
+
+    it('keeps the columns chosen outside the activity when one of its own changes', async() => {
+        // The activity shows competencies 1 and 2, the second hidden; 8 and 9 are the course's.
+        const shell = await mount(rowsAnswer(['Ana'], {columns: catalogue(2, 1), chosen: ['comp:1', 'comp:8', 'comp:9']}),
+            summaryAnswer(), {moduleid: 5});
+        pressNamed(shell, 'columns');
+        fireEvent.click(columnBox(shell, 2));
+        expect(to(PREFERENCE)[0].args.columns).toEqual(['comp:1', 'comp:8', 'comp:9', 'comp:2']);
+        fireEvent.click(columnBox(shell, 1));
+        await answer(to(PREFERENCE)[0], {});
+        await waitFor(() => expect(to(PREFERENCE)).toHaveLength(2));
+        expect(to(PREFERENCE)[1].args.columns).toEqual(['comp:8', 'comp:9', 'comp:2']);
+    });
+});
+
+describe('by competency', () => {
+    /**
+     * A competency's figures among 10 learners.
+     *
+     * @param {number} n Which competency.
+     * @param {number} proficient How many are proficient.
+     * @param {string} areakey Its area.
+     * @returns {object} The figures.
+     */
+    const figures = (n: number, proficient: number, areakey: string): CompetencyFigures => ({
+        key: `comp:${n}`, competencyid: n, title: `Competency ${n}`, areakey, area: `Area ${areakey}`, proficient,
+        notproficient: 0, notrated: 10 - proficient,
+    });
+
+    /**
+     * The competencies drawn, in order, those of a closed area left out.
+     *
+     * @param {HTMLElement} shell The shell.
+     * @returns {Array} Their ids.
+     */
+    const drawn = (shell: HTMLElement): string[] =>
+        Array.from(shell.querySelectorAll<HTMLElement>('[data-competency]'))
+            .filter((line) => line.closest('[hidden]') === null).map((line) => String(line.dataset.competency));
+
+    it('shows the three lowest, and every one by area in the course\'s order when asked', async() => {
+        const shell = await mount(rowsAnswer(['Ana']), summaryAnswer({learners: 10, cells: 50, competencies: [
+            figures(1, 9, 'c1'), figures(2, 5, 'c2'), figures(3, 1, 'c1'), figures(4, 5, 'c2'), figures(5, 2, 'c2'),
+        ]}));
+        expect(drawn(shell)).toEqual(['3', '5', '2']);
+        pressNamed(shell, 'Show all 5');
+        expect(drawn(shell)).toEqual(['1', '3', '2', '4', '5']);
+        const heads = Array.from(shell.querySelectorAll<HTMLElement>('[data-area] > button'));
+        // 10 of 20 cells, then 12 of 30.
+        expect(heads.map((head) => head.textContent)).toEqual(['Area c1 2 50%', 'Area c2 3 40%']);
+        fireEvent.click(heads[0]);
+        expect(heads[0].getAttribute('aria-expanded')).toBe('false');
+        expect(drawn(shell)).toEqual(['2', '4', '5']);
+        pressNamed(shell, 'expandall');
+        expect(drawn(shell)).toHaveLength(5);
+        pressNamed(shell, 'collapseall');
+        expect(drawn(shell)).toEqual([]);
+        pressNamed(shell, 'showless');
+        expect(drawn(shell)).toEqual(['3', '5', '2']);
+    });
+
+    it('starts the areas closed when there are many competencies, and offers nothing more with three', async() => {
+        const many = await mount(rowsAnswer(['Ana']), summaryAnswer({learners: 10, competencies:
+            Array.from({length: 13}, (_, i) => figures(i + 1, 5, `c${i % 2}`))}));
+        pressNamed(many, 'Show all 13');
+        expect(drawn(many)).toEqual([]);
+        const few = await mount(rowsAnswer(['Ana']), summaryAnswer({learners: 10, competencies:
+            [figures(1, 9, 'c1'), figures(2, 5, 'c1'), figures(3, 1, 'c1')]}));
+        expect(drawn(few)).toEqual(['1', '2', '3']);
+        expect(few.textContent).not.toContain('Show all');
+        expect(few.textContent).not.toContain('lowestfirst');
+    });
+
+    it('says an activity without a competency as such', async() => {
+        const none = summaryAnswer({cells: 0, competencies: []});
+        const shell = await mount(rowsAnswer(['Ana']), none, {moduleid: 5});
+        expect(shell.textContent).toContain('nocompetencymodule');
+        const course = await mount(rowsAnswer(['Ana']), none);
+        expect(course.textContent).toContain('nocompetencies');
+    });
+});
+
+describe('the learner picker', () => {
+    const LEARNERS = 'theme_dimensions_class_report_learners';
+    const found = {total: 3, learners: [
+        {id: 4, name: 'Ana', identity: 'ana@example.com', url: 'https://example.com/?user=4&group=0'},
+        {id: 5, name: 'Bia', identity: '', url: 'https://example.com/?user=5&group=0'},
+    ]};
+
+    it('asks for the names only once opened, under what is in force, and leads to each', async() => {
+        const shell = await mount(rowsAnswer(['Ana']), summaryAnswer(), {moduleid: 5, groupid: 12});
+        expect(to(LEARNERS)).toHaveLength(0);
+        pressNamed(shell, 'alllearners');
+        await waitFor(() => expect(to(LEARNERS)).toHaveLength(1));
+        expect(to(LEARNERS)[0].args).toEqual({courseid: 7, moduleid: 5, groupid: 12, search: ''});
+        const pop = shell.querySelector('[role="dialog"][aria-label="picker"]') as HTMLElement;
+        const field = pop.querySelector('input') as HTMLInputElement;
+        expect(document.activeElement).toBe(field);
+        await answer(to(LEARNERS)[0], found);
+        const links = Array.from(pop.querySelectorAll('a'));
+        expect(links.map((link) => link.textContent)).toEqual(['alllearners', 'Ana ana@example.com', 'Bia ']);
+        expect(links[0].getAttribute('aria-current')).toBe('page');
+        expect(links[1].href).toBe(found.learners[0].url);
+        expect(pop.querySelector('[role="status"]')?.textContent).toBe('pickermore');
+
+        fireEvent.keyDown(field, {key: 'ArrowDown'});
+        fireEvent.keyDown(links[0], {key: 'ArrowDown'});
+        expect(document.activeElement).toBe(links[1]);
+        fireEvent.keyDown(links[1], {key: 'Escape'});
+        expect(shell.querySelector('[role="dialog"][aria-label="picker"]')).toBeNull();
+        expect(document.activeElement?.textContent).toBe('alllearners');
+    });
+
+    it('draws the newest search alone, sends none of one letter, and closes on a press elsewhere', async() => {
+        const shell = await mount(rowsAnswer(['Ana']), summaryAnswer());
+        pressNamed(shell, 'alllearners');
+        await waitFor(() => expect(to(LEARNERS)).toHaveLength(1));
+        const field = shell.querySelector('[aria-label="picker"] input') as HTMLInputElement;
+        fireEvent.change(field, {target: {value: 'B'}});
+        fireEvent.change(field, {target: {value: 'Bi'}});
+        await waitFor(() => expect(to(LEARNERS)).toHaveLength(2));
+        expect(to(LEARNERS)[1].args.search).toBe('Bi');
+        await answer(to(LEARNERS)[0], found);
+        expect(shell.textContent).not.toContain('ana@example.com');
+        await answer(to(LEARNERS)[1], {total: 0, learners: []});
+        expect(shell.querySelector('[aria-label="picker"] [role="status"]')?.textContent).toBe('pickernone');
+        fireEvent.pointerDown(shell.querySelector('[data-region="dim-comp-rview-rows"]') as HTMLElement);
+        expect(shell.querySelector('[aria-label="picker"]')).toBeNull();
     });
 });

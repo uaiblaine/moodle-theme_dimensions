@@ -223,7 +223,7 @@ export const Grid = <R extends RowBase>({labels, columns, lead, rows, widths, si
             aria-label={labels.grid}
             onScroll={scrolled}
         >
-            <table className="dim-comp-rview-grid" ref={table} style={{width: `${total}px`}}>
+            <table className="dim-comp-rview-grid table-reboot" ref={table} style={{width: `${total}px`}}>
                 <caption className="visually-hidden">{labels.caption}</caption>
                 <colgroup>
                     {columns.map((column) => (
@@ -316,7 +316,7 @@ export const GridSkeleton = ({columns, lead, widths, sizing}: {columns: Column[]
 
     return (
         <div className="dim-comp-rview-gridframe" aria-hidden="true">
-            <table className="dim-comp-rview-grid" style={{width: `${total}px`}}>
+            <table className="dim-comp-rview-grid table-reboot" style={{width: `${total}px`}}>
                 <colgroup>
                     {columns.map((column) => <col key={column.key} style={{width: `${widthOf(sizing, widths, column.key)}px`}} />)}
                 </colgroup>

@@ -27,8 +27,11 @@ namespace theme_dimensions\local\competency;
 use context;
 use context_course;
 use core_competency\api;
+use core_group\visibility;
 use core_reportbuilder\local\helpers\database;
+use core_user\fields;
 use report_competency\output\report;
+use report_competency\output\user_course_navigation;
 use theme_dimensions\local\coursestaff;
 use theme_dimensions\local\plaintext;
 
@@ -82,6 +85,12 @@ final class classreport {
 
     /** @var int The longest search kept, in characters. */
     public const SEARCH_MAX = 100;
+
+    /** @var int The most learners one answer of the page's picker names; a search reaches the others. */
+    public const PICKER_MAX = 50;
+
+    /** @var string The alias of the group a learner's link names ({@see link_group()}). */
+    public const LINK_GROUP = 'linkgroup';
 
     /**
      * Whether the request asks for the class rather than one learner: report/competency/index.php without a
@@ -235,23 +244,6 @@ final class classreport {
     }
 
     /**
-     * The ids of the learners the class report lists to the current user: the report's own rule, as a list.
-     *
-     * One statement over {@see learners()}, so the selector of learners beside the report names exactly the rows the
-     * report would show. A viewer the group rule leaves no row gets an empty list.
-     *
-     * @param context_course $context The course's context.
-     * @return int[] User ids.
-     */
-    public static function learner_ids(context_course $context): array {
-        global $DB;
-
-        [$where, $params] = self::learners($context, 'dimlu.id');
-
-        return array_map('intval', $DB->get_fieldset_sql("SELECT dimlu.id FROM {user} dimlu WHERE {$where}", $params));
-    }
-
-    /**
      * The competencies the class report shows as columns: the viewer's choice, else the first {@see MAX_COLUMNS}.
      *
      * The choice is a list of competency ids ({@see classreportpreference}); only those of the catalogue are kept, in
@@ -294,7 +286,8 @@ final class classreport {
      *
      * @param int $courseid The course.
      * @param int $moduleid A course module of the course the current user can see, or 0; any other reads as unknown.
-     * @return array Competency id => record (id, shortname, idnumber, scaleid), in the course's order.
+     * @return array Competency id => record (id, shortname, idnumber, scaleid, and the area it belongs to: areakey and
+     *     area, its parent competency's or, at the top of a framework, the framework's), in the course's order.
      */
     public static function catalogue(int $courseid, int $moduleid): array {
         global $DB;
@@ -316,10 +309,12 @@ final class classreport {
             $params += ['cmid' => $moduleid, 'cmcourse' => $courseid];
         }
         $records = $DB->get_records_sql(
-            "SELECT c.id, c.shortname, c.idnumber, COALESCE(c.scaleid, f.scaleid) AS scaleid
+            "SELECT c.id, c.shortname, c.idnumber, COALESCE(c.scaleid, f.scaleid) AS scaleid,
+                    p.id AS parentid, p.shortname AS parentname, f.id AS frameworkid, f.shortname AS frameworkname
                FROM {competency_coursecomp} cc
                JOIN {competency} c ON c.id = cc.competencyid
                JOIN {competency_framework} f ON f.id = c.competencyframeworkid
+          LEFT JOIN {competency} p ON p.id = c.parentid
               WHERE cc.courseid = :courseid {$modulesql}
            ORDER BY cc.sortorder, cc.id",
             $params
@@ -332,10 +327,201 @@ final class classreport {
                 'shortname' => (string) $record->shortname,
                 'idnumber' => (string) $record->idnumber,
                 'scaleid' => (int) $record->scaleid,
+                // Core names both beside a course's competency to whoever reads the course's competencies.
+                'areakey' => $record->parentid ? 'c' . (int) $record->parentid : 'f' . (int) $record->frameworkid,
+                'area' => (string) ($record->parentid ? $record->parentname : $record->frameworkname),
             ];
         }
 
         return $competencies;
+    }
+
+    /**
+     * The activities the class report can be narrowed to: those the current user sees that a competency of the course is
+     * linked to, in the course's order.
+     *
+     * The activity in force is listed too when the user sees it, linked to a competency or not, so a page opened on it can
+     * say its name; one they cannot see is unknown here as in {@see catalogue()}.
+     *
+     * @param int $courseid The course.
+     * @param int $moduleid The activity in force, or 0.
+     * @return array Course module id => its name, plain.
+     */
+    public static function offered_modules(int $courseid, int $moduleid): array {
+        global $DB;
+
+        $linked = $DB->get_fieldset_sql(
+            "SELECT DISTINCT mc.cmid
+               FROM {competency_modulecomp} mc
+               JOIN {course_modules} cm ON cm.id = mc.cmid
+               JOIN {competency_coursecomp} cc ON cc.competencyid = mc.competencyid AND cc.courseid = cm.course
+              WHERE cm.course = :courseid",
+            ['courseid' => $courseid]
+        );
+        $wanted = array_flip(array_map('intval', $linked)) + [$moduleid => true];
+        $modules = [];
+        foreach (get_fast_modinfo($courseid)->get_cms() as $cm) {
+            if (isset($wanted[(int) $cm->id]) && $cm->uservisible) {
+                $modules[(int) $cm->id] = plaintext::from_formatted($cm->get_formatted_name(['escape' => false]));
+            }
+        }
+
+        return $modules;
+    }
+
+    /**
+     * The groups the class report can be narrowed to, as core's group selector of the course offers them: every group of
+     * the default grouping to a viewer holding `moodle/site:accessallgroups`, the viewer's own to anybody else.
+     *
+     * The group in force is listed too when the group rule admits it and core shows it to the viewer: with visible groups
+     * core opens the page of a viewer in no group on the course's first one.
+     *
+     * @param \stdClass $course The course.
+     * @param int $groupid The group in force, or 0.
+     * @return array Group id => its name, plain; empty for a course without groups.
+     */
+    public static function offered_groups(\stdClass $course, int $groupid): array {
+        global $USER;
+
+        if ((int) groups_get_course_groupmode($course) === NOGROUPS) {
+            return [];
+        }
+        $context = context_course::instance((int) $course->id);
+        $grouping = (int) $course->defaultgroupingid;
+        $every = has_capability('moodle/site:accessallgroups', $context);
+        $groups = groups_get_all_groups((int) $course->id, $every ? 0 : (int) $USER->id, $grouping);
+        if ($groupid > 0 && !isset($groups[$groupid]) && self::groups($course, $groupid) === [$groupid]) {
+            $groups += array_intersect_key(groups_get_all_groups((int) $course->id, 0, $grouping), [$groupid => true]);
+        }
+
+        return array_map(static fn(\stdClass $group): string => plaintext::format($group->name, $context), $groups);
+    }
+
+    /**
+     * The group a link to a learner's breakdown has to name, for a report whose group a client chose.
+     *
+     * Core's page reads the group from its address into the session, lists the learners of that group and, for a learner
+     * who is not among them, answers with the first one instead. So a link names the group the list was read under. A
+     * viewer limited to several groups of their own reads them all together, which core's page cannot: there each link
+     * names a group of theirs the learner is in, among the memberships core lets the viewer see: a group may keep its
+     * members to themselves, and core's page would not find the learner there either.
+     *
+     * @param \stdClass $course The course.
+     * @param int|null $requested The group a client asked for, or null for the session's choice, which the page keeps.
+     * @param string $useralias The alias of the learner's row of the user table.
+     * @return array [the group every link names or null for none, the SQL of the learner's own one or '', its parameters].
+     */
+    public static function link_group(\stdClass $course, ?int $requested, string $useralias): array {
+        global $DB;
+
+        if ($requested === null || (int) groups_get_course_groupmode($course) === NOGROUPS) {
+            return [null, '', []];
+        }
+        $groups = self::groups($course, $requested);
+        if ($groups === null || count($groups) < 2) {
+            return [$groups[0] ?? 0, '', []];
+        }
+        [$insql, $params] = $DB->get_in_or_equal($groups, SQL_PARAMS_NAMED, database::generate_param_name('_'));
+
+        $seen = '1 = 1';
+        if (!visibility::can_view_all_groups((int) $course->id)) {
+            [$seen, $seenparams] = visibility::sql_member_visibility_where(
+                'dimg',
+                'dimlg',
+                $useralias,
+                database::generate_param_name('_')
+            );
+            $params += $seenparams;
+        }
+
+        return [null, "(SELECT MIN(dimlg.groupid) FROM {groups_members} dimlg
+                          JOIN {groups} dimg ON dimg.id = dimlg.groupid
+                         WHERE dimlg.userid = {$useralias}.id AND dimlg.groupid {$insql} AND {$seen})", $params];
+    }
+
+    /**
+     * A learner's breakdown on core's page, as the class report links it.
+     *
+     * @param int $courseid The course.
+     * @param int $userid The learner.
+     * @param int $moduleid The activity in force, or 0.
+     * @param int|null $groupid The group the page has to be on ({@see link_group()}), or null to leave the session's.
+     * @return \moodle_url
+     */
+    public static function learner_url(int $courseid, int $userid, int $moduleid, ?int $groupid): \moodle_url {
+        $params = ['id' => $courseid, self::PARAM_USER => $userid];
+        if ($moduleid > 0) {
+            $params['mod'] = $moduleid;
+        }
+        if ($groupid !== null) {
+            $params['group'] = $groupid;
+        }
+
+        return new \moodle_url('/report/competency/index.php', $params);
+    }
+
+    /**
+     * The learners of the class report by name, for the picker beside it: the report's own rule ({@see learners()}) and
+     * no filter of it, at most {@see PICKER_MAX} of them.
+     *
+     * The identity is what core shows this viewer of a person in the course
+     * (`core_user\fields::get_identity_fields()`), nothing without `moodle/site:viewuseridentity`. Two statements.
+     *
+     * @param context_course $context The course's context.
+     * @param int $moduleid The activity in force, or 0: the links keep it.
+     * @param int $groupid A group asked for, 0 for every group the group rule admits.
+     * @param string $search Part of a name, as {@see search()} cleans it.
+     * @return array total (how many the search matches) and learners, each: id, name, identity, url.
+     */
+    public static function find_learners(context_course $context, int $moduleid, int $groupid, string $search): array {
+        global $DB;
+
+        $course = get_course((int) $context->instanceid);
+        $viewfullnames = has_capability('moodle/site:viewfullnames', $context);
+        [$where, $params] = self::learners($context, 'u.id', $groupid);
+        $search = self::search($search);
+        if ($search !== '') {
+            [$namesql, $nameparams] = fields::get_sql_fullname('u', $viewfullnames);
+            $where .= ' AND ' . $DB->sql_like($namesql, ':dimsearch', false, false);
+            $params += $nameparams + ['dimsearch' => '%' . $DB->sql_like_escape($search) . '%'];
+        }
+        $total = $DB->count_records_sql("SELECT COUNT(1) FROM {user} u WHERE {$where}", $params);
+        if ($total === 0) {
+            return ['total' => 0, 'learners' => []];
+        }
+
+        $identity = fields::get_identity_fields($context);
+        $names = fields::for_identity($context)->with_name()->get_sql('u', true, '', '', true);
+        // The report's own order, by the name as it is written; a placeholder is used once in a statement.
+        [$sort, $sortparams] = fields::get_sql_fullname('u', $viewfullnames);
+        [$group, $groupsql, $groupparams] = self::link_group($course, $groupid, 'u');
+        $groupselect = $groupsql === '' ? '' : ", {$groupsql} AS " . self::LINK_GROUP;
+        $records = $DB->get_records_sql(
+            "SELECT u.id {$names->selects} {$groupselect}
+               FROM {user} u {$names->joins}
+              WHERE {$where}
+           ORDER BY {$sort}, u.id",
+            $params + $names->params + $groupparams + $sortparams,
+            0,
+            self::PICKER_MAX
+        );
+        $learners = [];
+        foreach ($records as $record) {
+            $shown = array_map(static fn(string $field): string => trim((string) ($record->{$field} ?? '')), $identity);
+            $learners[] = [
+                'id' => (int) $record->id,
+                'name' => fullname($record, $viewfullnames),
+                'identity' => implode(', ', array_filter($shown, static fn(string $value): bool => $value !== '')),
+                'url' => self::learner_url(
+                    (int) $course->id,
+                    (int) $record->id,
+                    $moduleid,
+                    $groupsql === '' ? $group : (int) $record->{self::LINK_GROUP}
+                )->out(false),
+            ];
+        }
+
+        return ['total' => $total, 'learners' => $learners];
     }
 
     /**
@@ -383,5 +569,17 @@ final class classreport {
         $read = static fn(string $name): int => (int) (new \ReflectionProperty($page, $name))->getValue($page);
 
         return [$read('courseid'), max(0, $read('moduleid'))];
+    }
+
+    /**
+     * The course and the learner of core's navigation renderable, without its export, which reads every learner.
+     *
+     * @param user_course_navigation $nav Core's renderable.
+     * @return array [the course id, the learner index.php picked or 0 when nobody can be graded].
+     */
+    public static function navigation_ids(user_course_navigation $nav): array {
+        $read = static fn(string $name): int => (int) (new \ReflectionProperty($nav, $name))->getValue($nav);
+
+        return [$read('courseid'), $read('userid')];
     }
 }

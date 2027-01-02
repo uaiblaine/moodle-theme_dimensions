@@ -42,7 +42,7 @@ use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
 use theme_dimensions\reportbuilder\local\systemreports\class_ratings_table;
 
 /**
- * The class report's three web services: each refusal entered through the service itself, beside the control that is
+ * The class report's four web services: each refusal entered through the service itself, beside the control that is
  * answered; the group rule on rows, figures and facet counts; the cells equal to the report's own table; the column
  * preference (cleaning, one reader's choice, the default, its removal and export, core's services refused); the search
  * on the rows, the figures and the download; and the statements of a call bounded.
@@ -54,6 +54,7 @@ use theme_dimensions\reportbuilder\local\systemreports\class_ratings_table;
  */
 #[CoversClass(class_report_rows::class)]
 #[CoversClass(class_report_summary::class)]
+#[CoversClass(class_report_learners::class)]
 #[CoversClass(set_class_report_preference::class)]
 #[CoversClass(classreportengine::class)]
 #[CoversClass(classreportpreference::class)]
@@ -69,6 +70,9 @@ final class class_report_services_test extends \advanced_testcase {
 
     /** @var string The summary service. */
     private const SUMMARY = 'theme_dimensions_class_report_summary';
+
+    /** @var string The picker's service. */
+    private const LEARNERS = 'theme_dimensions_class_report_learners';
 
     /** @var string The preference's writer. */
     private const SET = 'theme_dimensions_set_class_report_preference';
@@ -217,7 +221,7 @@ final class class_report_services_test extends \advanced_testcase {
     }
 
     /**
-     * The three services with arguments for the fixture's course.
+     * The four services with arguments for the fixture's course.
      *
      * @param int $courseid The course named.
      * @return array Service => arguments.
@@ -226,6 +230,7 @@ final class class_report_services_test extends \advanced_testcase {
         return [
             self::ROWS => ['courseid' => $courseid],
             self::SUMMARY => ['courseid' => $courseid],
+            self::LEARNERS => ['courseid' => $courseid],
             self::SET => ['courseid' => $courseid, 'columns' => ['comp:' . $this->second->get('id')]],
         ];
     }
@@ -864,6 +869,310 @@ final class class_report_services_test extends \advanced_testcase {
         $generator->create_group_member(['groupid' => $a->id, 'userid' => $this->teacher->id]);
 
         return [$a, $b];
+    }
+
+    /**
+     * The picker names the learners the report lists and nobody else, whatever the group posted: a separate-groups grader
+     * reads their own group's, one in no group nobody, an editor everybody. A stored filter of the report does not narrow
+     * it.
+     *
+     * @return void
+     */
+    public function test_the_picker_names_the_learners_of_the_report(): void {
+        $this->class_of_three(SEPARATEGROUPS);
+        [$a, $b] = $this->two_groups();
+        $id = ['courseid' => $this->course->id];
+        $found = function (array $args): array {
+            $ids = array_column($this->answer(self::LEARNERS, $args)['learners'], 'id');
+            sort($ids);
+            return $ids;
+        };
+
+        $this->as_user($this->editor);
+        $this->assertSame($this->ids('zelda', 'yuri', 'xena'), $found($id), 'The control: accessallgroups names everybody.');
+        $this->assertSame($this->ids('yuri'), $found($id + ['groupid' => (int) $b->id]));
+        $this->assertCount(3, $this->answer(self::ROWS, $id)['rows']);
+        $filter = 'coursecompetency:comp' . $this->first->get('id');
+        $report = $this->report_id();
+        \core_reportbuilder\local\helpers\user_filter_manager::set($report, [
+            $filter . '_operator' => \core_reportbuilder\local\filters\select::EQUAL_TO,
+            $filter . '_value' => 3,
+        ]);
+        $this->assertSame(
+            $this->ids('zelda'),
+            self::row_ids($this->answer(self::ROWS, $id)),
+            'The control: the filter narrows the rows.'
+        );
+        $this->assertCount(3, $found($id));
+
+        $this->as_user($this->teacher);
+        $this->assertSame($this->ids('zelda'), $found($id), 'Their own group only.');
+        $this->assertSame($this->ids('zelda'), $found($id + ['groupid' => (int) $a->id]));
+        $this->assertSame([], $found($id + ['groupid' => (int) $b->id]), 'A group they may not read names nobody.');
+
+        $nogroup = $this->getDataGenerator()->create_and_enrol($this->course, 'teacher');
+        $this->as_user($nogroup);
+        $this->assertSame(['total' => 0, 'learners' => []], $this->answer(self::LEARNERS, $id));
+    }
+
+    /**
+     * The id of the fixture's report persistent.
+     *
+     * @return int
+     */
+    private function report_id(): int {
+        global $DB;
+
+        return (int) $DB->get_field('reportbuilder_report', 'id', [
+            'source' => class_ratings::class,
+            'contextid' => context_course::instance($this->course->id)->id,
+        ], MUST_EXIST);
+    }
+
+    /**
+     * The picker searches the full name and names at most its limit, saying how many there are; an identity field is named
+     * to a reader who may see it and to no other; a search over the cap and a negative group are refused.
+     *
+     * @return void
+     */
+    public function test_the_picker_searches_bounds_and_withholds(): void {
+        global $DB;
+        $this->class_of_three();
+        set_config('showuseridentity', 'email');
+        $id = ['courseid' => $this->course->id];
+        $DB->set_field('user', 'lastname', 'O\'Hara & <Sons', ['id' => $this->learners['yuri']->id]);
+
+        $this->as_user($this->teacher);
+        $data = $this->answer(self::LEARNERS, $id + ['search' => 'yUR']);
+        $this->assertSame(1, $data['total']);
+        $this->assertSame('Yuri O\'Hara & <Sons', $data['learners'][0]['name'], 'Plain, the client writes it as text.');
+        $this->assertSame($this->learners['yuri']->email, $data['learners'][0]['identity']);
+        $this->assertCount(3, $this->answer(self::LEARNERS, $id + ['search' => 'y'])['learners'], 'One letter searches nothing.');
+        $this->assertSame(0, $this->answer(self::LEARNERS, $id + ['search' => '%%'])['total'], 'A wildcard is a character.');
+
+        assign_capability(
+            'moodle/site:viewuseridentity',
+            CAP_PROHIBIT,
+            self::role('teacher'),
+            context_course::instance($this->course->id)
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->as_user($this->teacher);
+        $this->assertSame(['', '', ''], array_column($this->answer(self::LEARNERS, $id)['learners'], 'identity'));
+
+        for ($i = 0; $i < classreport::PICKER_MAX; $i++) {
+            $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+        }
+        $data = $this->answer(self::LEARNERS, $id);
+        $this->assertCount(classreport::PICKER_MAX, $data['learners']);
+        $this->assertSame(classreport::PICKER_MAX + 3, $data['total']);
+
+        $this->assert_refused(
+            $this->call(self::LEARNERS, $id + ['search' => str_repeat('a', get_public_category_rows::MAX_QUERY_BYTES + 1)]),
+            'invalidparameter',
+            'A search over the cap'
+        );
+        $this->assert_refused($this->call(self::LEARNERS, $id + ['groupid' => -1]), 'invalidparameter', 'A negative group');
+    }
+
+    /**
+     * A learner's link names the group core's page has to be on, in the rows, in their cell and in the picker: the one
+     * chosen; none chosen, every participant for a reader of them all and, for a grader of two groups of their own, a
+     * group of theirs the learner is in. The page, which posts no group, leaves the session's.
+     *
+     * Core's page answers a learner outside its group with the group's first one, silently.
+     *
+     * @return void
+     */
+    public function test_a_learners_link_names_the_group_they_are_read_under(): void {
+        global $PAGE;
+        $this->class_of_three(SEPARATEGROUPS);
+        [$a, $b] = $this->two_groups();
+        $generator = $this->getDataGenerator();
+        $generator->create_group_member(['groupid' => $b->id, 'userid' => $this->teacher->id]);
+        // A group of the learner's the grader is not in, with the lowest name: never the one named.
+        $other = $generator->create_group(['courseid' => $this->course->id, 'name' => '0']);
+        $generator->create_group_member(['groupid' => $other->id, 'userid' => $this->learners['yuri']->id]);
+        $id = ['courseid' => $this->course->id];
+        $groups = function (array $args): array {
+            $named = [];
+            foreach ($this->answer(self::ROWS, $args)['rows'] as $row) {
+                parse_str((string) parse_url($row['url'], PHP_URL_QUERY), $query);
+                $this->assertStringContainsString(
+                    'href="' . s($row['url']) . '"',
+                    array_column($row['cells'], 'html', 'key')['learner'],
+                    'The name links where the row does.'
+                );
+                $named[(int) $row['userid']] = (int) ($query['group'] ?? -1);
+            }
+            foreach ($this->answer(self::LEARNERS, $args)['learners'] as $learner) {
+                parse_str((string) parse_url($learner['url'], PHP_URL_QUERY), $query);
+                $this->assertSame($named[$learner['id']], (int) ($query['group'] ?? -1), 'The picker links as the rows.');
+            }
+            return $named;
+        };
+        $zelda = (int) $this->learners['zelda']->id;
+        $yuri = (int) $this->learners['yuri']->id;
+
+        $this->as_user($this->teacher);
+        $this->assertEquals([$zelda => (int) $a->id, $yuri => (int) $b->id], $groups($id));
+        $this->assertSame([$yuri => (int) $b->id], $groups($id + ['groupid' => (int) $b->id]));
+        $this->as_user($this->editor);
+        $this->assertSame([0], array_values(array_unique($groups($id))));
+
+        // The page's own report names none.
+        $PAGE->set_url('/report/competency/index.php', $id);
+        manager::reset_caches();
+        $html = class_ratings::for_course(context_course::instance($this->course->id))->output();
+        $this->assertStringContainsString('user=' . $zelda, $html);
+        $this->assertStringNotContainsString('group=', $html);
+    }
+
+    /**
+     * A group that keeps its members to themselves is never the one a learner's link names to a grader who may not see
+     * them: the link would tell the membership, and core's page would not find the learner there. A grader who sees every
+     * group is the control.
+     *
+     * @return void
+     */
+    public function test_a_learners_link_names_no_group_that_hides_its_members(): void {
+        $this->class_of_three(SEPARATEGROUPS);
+        $generator = $this->getDataGenerator();
+        $own = $generator->create_group(['courseid' => $this->course->id, 'visibility' => GROUPS_VISIBILITY_OWN]);
+        $seen = $generator->create_group(['courseid' => $this->course->id]);
+        foreach ([$own, $seen] as $group) {
+            $generator->create_group_member(['groupid' => $group->id, 'userid' => $this->learners['zelda']->id]);
+            $generator->create_group_member(['groupid' => $group->id, 'userid' => $this->teacher->id]);
+        }
+        $named = function (): array {
+            $groups = [];
+            foreach ([self::ROWS => 'rows', self::LEARNERS => 'learners'] as $service => $list) {
+                $found = $this->answer($service, ['courseid' => $this->course->id])[$list];
+                $this->assertCount(1, $found);
+                parse_str((string) parse_url($found[0]['url'], PHP_URL_QUERY), $query);
+                $groups[] = (int) $query['group'];
+            }
+            return $groups;
+        };
+
+        $this->as_user($this->teacher);
+        $this->assertSame([(int) $own->id, (int) $own->id], $named(), 'The control: hidden groups seen.');
+
+        $context = context_course::instance($this->course->id);
+        assign_capability('moodle/course:viewhiddengroups', CAP_PROHIBIT, self::role('teacher'), $context);
+        accesslib_clear_all_caches_for_unit_testing();
+        $this->as_user($this->teacher);
+        $this->assertContains((int) $own->id, classreport::groups($this->course), 'Precondition: they know they are in it.');
+        $this->assertSame([(int) $seen->id, (int) $seen->id], $named());
+    }
+
+    /**
+     * The panel offers the activities a competency of the course is linked to, as the reader sees them, and the one in
+     * force when they see it; a hidden one is named to nobody who cannot see it, asked for or not.
+     *
+     * @return void
+     */
+    public function test_the_activities_offered_are_linked_and_seen(): void {
+        $this->class_of_three();
+        $generator = $this->getDataGenerator();
+        $linked = $generator->create_module('page', ['course' => $this->course->id, 'name' => 'Salt & <b>pepper</b>']);
+        $hidden = $generator->create_module('page', ['course' => $this->course->id, 'visible' => 0]);
+        $plain = $generator->create_module('page', ['course' => $this->course->id]);
+        $this->setAdminUser();
+        api::add_competency_to_course_module($linked->cmid, $this->first->get('id'));
+        api::add_competency_to_course_module($hidden->cmid, $this->first->get('id'));
+        assign_capability(
+            'moodle/course:viewhiddenactivities',
+            CAP_PROHIBIT,
+            self::role('teacher'),
+            context_course::instance($this->course->id)
+        );
+        accesslib_clear_all_caches_for_unit_testing();
+        $id = ['courseid' => $this->course->id];
+        $offered = fn(array $args): array => array_column($this->answer(self::ROWS, $args)['modules'], 'name', 'id');
+
+        $this->as_user($this->editor);
+        $this->assertSame([(int) $linked->cmid, (int) $hidden->cmid], array_keys($offered($id)), 'The control: both are linked.');
+        $this->as_user($this->teacher);
+        $this->assertSame([(int) $linked->cmid => 'Salt & pepper'], $offered($id));
+        $this->assertSame([(int) $linked->cmid], array_keys($offered($id + ['moduleid' => (int) $hidden->cmid])));
+        $this->assertSame(
+            [(int) $linked->cmid, (int) $plain->cmid],
+            array_keys($offered($id + ['moduleid' => (int) $plain->cmid])),
+            'The one in force says its name though no competency is linked to it.'
+        );
+    }
+
+    /**
+     * The panel offers the groups core's selector offers: every group to a reader of them all, their own to anybody
+     * else, none in a course without groups; with visible groups, the one the page is on is named as well.
+     *
+     * @return void
+     */
+    public function test_the_groups_offered_are_cores(): void {
+        global $DB;
+        $this->class_of_three(VISIBLEGROUPS);
+        [$a, $b] = $this->two_groups();
+        $id = ['courseid' => $this->course->id];
+        $offered = function (array $args): array {
+            $ids = array_column($this->answer(self::ROWS, $args)['groups'], 'id');
+            sort($ids);
+            return $ids;
+        };
+
+        $this->as_user($this->editor);
+        $this->assertSame([(int) $a->id, (int) $b->id], $offered($id));
+        $this->as_user($this->teacher);
+        $this->assertSame([(int) $a->id], $offered($id));
+        $this->assertSame([(int) $a->id, (int) $b->id], $offered($id + ['groupid' => (int) $b->id]));
+
+        $DB->set_field('course', 'groupmode', SEPARATEGROUPS, ['id' => $this->course->id]);
+        rebuild_course_cache((int) $this->course->id, true);
+        $this->as_user($this->teacher);
+        $this->assertSame([(int) $a->id], $offered($id + ['groupid' => (int) $b->id]), 'A group they may not read is not named.');
+
+        $DB->set_field('course', 'groupmode', NOGROUPS, ['id' => $this->course->id]);
+        rebuild_course_cache((int) $this->course->id, true);
+        $this->as_user($this->editor);
+        $this->assertSame([], $offered($id));
+    }
+
+    /**
+     * Under an activity the answer still names the columns chosen for the whole course, and each competency of the figures
+     * the area it belongs to: its parent, or its framework at the top.
+     *
+     * @return void
+     */
+    public function test_an_activity_keeps_the_courses_choice_and_the_figures_name_their_area(): void {
+        $this->class_of_three();
+        $lpg = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $child = $lpg->create_competency([
+            'competencyframeworkid' => $this->first->get('competencyframeworkid'),
+            'parentid' => $this->first->get('id'),
+            'shortname' => 'Dressing',
+        ]);
+        $lpg->create_course_competency(['courseid' => $this->course->id, 'competencyid' => $child->get('id')]);
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
+        $this->setAdminUser();
+        api::add_competency_to_course_module($page->cmid, $child->get('id'));
+        $keys = array_map(
+            static fn($competency): string => 'comp:' . $competency->get('id'),
+            [$this->first, $this->second, $child]
+        );
+        $module = ['courseid' => $this->course->id, 'moduleid' => (int) $page->cmid];
+
+        $this->as_user($this->teacher);
+        $this->answer(self::SET, ['courseid' => $this->course->id, 'columns' => [$keys[0], $keys[2]]]);
+        $data = $this->answer(self::ROWS, $module);
+        $this->assertSame([$keys[2]], self::active_competencies($data), 'The control: the activity narrows the columns.');
+        $this->assertSame([$keys[0], $keys[2]], $data['chosen']);
+
+        $figures = $this->answer(self::SUMMARY, ['courseid' => $this->course->id])['competencies'];
+        $framework = new \core_competency\competency_framework($this->first->get('competencyframeworkid'));
+        $this->assertSame([
+            ['f' . $framework->get('id'), $framework->get('shortname')],
+            ['c' . $this->first->get('id'), 'Salads'],
+        ], array_map(static fn(array $one): array => [$one['areakey'], $one['area']], $figures));
     }
 
     /**
