@@ -1,1 +1,1 @@
-s/\$by = \$this->assessors && \$this->assessorid/\$by = \$this->assessorid/;
+s/\$by = \$this->assessors && \$this->asked\['person'\]/\$by = \$this->asked['person']/;

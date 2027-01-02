@@ -5,6 +5,16 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Workshop activity: find who sent and who assessed** (2026100757; tier 3: reads grades and names; no table, service or
+  permission change). With *Theme's layout for the Workshop activity* on, once the activity is closed, and while the grades
+  are calculated, the teacher's page:
+  - Lists each work with its grade, the grades it received and who gave them, and finds one by the author or the title.
+  - Lists each assessor with the works they were given, the grade they gave to each, what they earned for it and what they left
+    undone. A press on a name goes from one list to the other.
+  - Shows who sent nothing or left an assessment undone, in the order of the names or of the grades.
+  - Names nobody Moodle would not name to the reader, and stays in the group in view.
+  - Folds Moodle's report of grades once the activity is closed. The filters by initials are there.
+  - *Same grade for all* is pointed out only where the form has two criteria or more: with one, equal grades are a coincidence.
 - **Workshop activity: the grades to look at before they are released** (2026100755; tier 3: reads grades, one new entry script
   and one new user preference per activity; no table, service or permission change). With *Theme's layout for the Workshop
   activity* on, while the grades are calculated, the teacher's page:

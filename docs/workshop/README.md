@@ -126,7 +126,7 @@ What makes a sign was chosen on a class of known grades: 96 synthetic activities
 | Sign | Rule | On those works |
 |---|---|---|
 | Grades far apart | A grade 40 % of the scale or more from the median of the others | 89 % of the works marked had an assessment out of place; in 44 % the final grade was wrong |
-| Same grade for all | Three assessments or more, all equal | 89 % of the people marked were careless; it finds 45 % of them |
+| Same grade for all | Three assessments or more, all equal, in a form of two criteria or more | 89 % of the people marked were careless; it finds 45 % of them |
 | Assessments missing | Fewer made than given | A count |
 
 | Decision | Reason |
@@ -144,6 +144,40 @@ What makes a sign was chosen on a class of known grades: 96 synthetic activities
 | At most 222 reviews for one activity, the newest | A preference holds 1,333 characters. |
 | Who may not know an author reads the works by their titles | Core's report names every participant to whoever reads the assessments; this page does not. |
 | Nothing is graded here | The weight, the grade and the teacher's own assessment are set on core's pages, each one press away. |
+
+On 1 January 2027 the rules were tried on real grades, published by Vozniuk, Holzer and Gillet in 2015: 60 reports, 1,106
+grades of 57 students and four teachers who graded every report, on one scale of 1 to 5. Three, four or five colleagues were
+drawn for each report, 150 times each.
+
+| Sign | On the real grades | What followed |
+|---|---|---|
+| Grades far apart, as "an assessment is out of place" | Right in 88 to 92 %; a draw would be in 52 to 66 % | The rule stays |
+| Grades far apart, as "the final grade is wrong" | Right in 53 to 58 %; a draw would be in 51 to 56 % | It says where to look and nothing about the grade, as the page does |
+| Same grade for all | 17 % of the students with about three works, 9 % with four, 5 % with five; none of them gave one grade to all their works | Shown only where a form has two criteria or more |
+| A grade corrected by each assessor's habit | As far from the teachers' as the mean is | It stays out |
+
+A form of several criteria gives finer grades and was not tried on real ones.
+
+## Stage 4b: the search of the people
+
+Once the activity is closed the question is about somebody: what a work received and from whom, or which works a person was
+given and what they gave. Core's report filters by the first letters of a name and does not say which work a grade was for.
+One card of `view.php` answers both, and stands beside what is left to review while the grades are calculated.
+
+| Decision | Reason |
+|---|---|
+| One search with two questions, *Who sent* and *Who assessed* | Both are in sight before anything is typed. Two boxes side by side leave one empty; one box with suggestions needs a script. |
+| The box is always open, unlike the family's filter bar | It is the main action of the card. The owner's exception to the bar of the kit. |
+| The search is in the address and has a button | It works without a script. A menu changed by pointer sends it at once; by keyboard it waits, since each arrow changes a closed menu. |
+| Five rows first, the rest one press away in pages of twenty | The report and the tools under the card stay near. |
+| A press on a name carries the person's id, not the name | Two people may have the same name. An id is believed only for somebody in the reader's lists. |
+| Who may not know the authors finds works by title alone, and no id or name in the address tells whose one is | The list would answer what core hides. |
+| Who may not know the assessors has no *Who assessed* | It is a list of them. |
+| With a group in view, an assessor's works outside it are a number | A tutor reads their own group. Core's report names them. |
+| With no group in view, who assessed without being a learner is listed too | A teacher's assessment counts in the grade as the others do. |
+| An assessment without weight is not missing | The teacher settled it, as for the signs. |
+| The line of grades and the names, not the signs, once the activity is closed | Nobody can change a grade any more, and core's page of a work opens in place of the detail. |
+| Core's report starts folded | It has the same facts and the letters. It opens for who turned one of its pages. |
 
 ## Known and left alone
 

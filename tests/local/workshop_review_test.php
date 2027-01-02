@@ -273,9 +273,9 @@ final class workshop_review_test extends \advanced_testcase {
         set_user_preference($name($course * 10 + 1, $cmid), 'abcdef', $second);
 
         $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course]);
-        course_delete_module($page->cmid);
+        \core_courseformat\formatactions::cm($this->course)->delete($page->cmid);
         $this->assertCount(4, $kept(), 'another activity');
-        course_delete_module($cmid);
+        \core_courseformat\formatactions::cm($this->course)->delete($cmid);
         $left = [$name($course, $cmid + 1000), $name($course * 10 + 1, $cmid)];
         $this->assertEqualsCanonicalizing($left, $kept());
         remove_course_contents($this->course->id, false);
