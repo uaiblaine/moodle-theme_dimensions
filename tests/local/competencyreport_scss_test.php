@@ -250,6 +250,32 @@ final class competencyreport_scss_test extends \basic_testcase {
     }
 
     /**
+     * The open picker is drawn over everything the report keeps in place as it scrolls: its list hangs over the grid,
+     * whose sticky cells have a layer of their own.
+     *
+     * Changes that must make it fail: the picker given one layer, open or not, under the grid's.
+     *
+     * @return void
+     */
+    public function test_the_open_picker_is_over_the_grid(): void {
+        $layers = ['open' => 0, 'sticky' => 0];
+        foreach ($this->rules($this->stylesheet()) as [$chain, , $own]) {
+            $declarations = $this->declarations($own);
+            if (str_ends_with($chain, '.dim-comp-rview-picker--open')) {
+                $layers['open'] = (int) ($declarations['z-index'] ?? 0);
+            } else if (str_contains($chain, 'rview-grid')) {
+                $layers['sticky'] = max($layers['sticky'], (int) ($declarations['z-index'] ?? 0));
+            }
+        }
+        $this->assertGreaterThan(0, $layers['sticky'], 'Precondition: the grid has sticky cells with a layer.');
+        $this->assertGreaterThan($layers['sticky'], $layers['open']);
+        $this->assertStringContainsString(
+            "(open ? ' dim-comp-rview-picker--open' : '')",
+            (string) file_get_contents($this->plugin_root() . '/js/esm/src/classreport/LearnerPicker.tsx')
+        );
+    }
+
+    /**
      * A selector's specificity as [ids, classes, elements]: an attribute and a pseudo-class count as a class, a :not()
      * counts as its argument, and the universal selector and the combinators count nothing.
      *

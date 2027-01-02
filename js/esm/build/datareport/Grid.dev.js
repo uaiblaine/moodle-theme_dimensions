@@ -125,7 +125,7 @@ const Grid = /* @__PURE__ */ __name(({
       role: "region",
       "aria-label": labels.grid,
       onScroll: scrolled,
-      children: /* @__PURE__ */ jsxDEV("table", { className: "dim-comp-rview-grid", ref: table, style: { width: `${total}px` }, children: [
+      children: /* @__PURE__ */ jsxDEV("table", { className: "dim-comp-rview-grid table-reboot", ref: table, style: { width: `${total}px` }, children: [
         /* @__PURE__ */ jsxDEV("caption", { className: "visually-hidden", children: labels.caption }, void 0, false, {
           fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
           lineNumber: 227,
@@ -269,7 +269,7 @@ const Grid = /* @__PURE__ */ __name(({
 const GridSkeleton = /* @__PURE__ */ __name(({ columns, lead, widths, sizing }) => {
   const total = columns.reduce((sum, column) => sum + widthOf(sizing, widths, column.key), 0);
   const shapes = ["dim-comp-rview-skb--w80", "dim-comp-rview-skb--w60", "dim-comp-rview-skb--w40"];
-  return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-gridframe", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("table", { className: "dim-comp-rview-grid", style: { width: `${total}px` }, children: [
+  return /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-gridframe", "aria-hidden": "true", children: /* @__PURE__ */ jsxDEV("table", { className: "dim-comp-rview-grid table-reboot", style: { width: `${total}px` }, children: [
     /* @__PURE__ */ jsxDEV("colgroup", { children: columns.map((column) => /* @__PURE__ */ jsxDEV("col", { style: { width: `${widthOf(sizing, widths, column.key)}px` } }, column.key, false, {
       fileName: "public/theme/dimensions/js/esm/src/datareport/Grid.tsx",
       lineNumber: 321,

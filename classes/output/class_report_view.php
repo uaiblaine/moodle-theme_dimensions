@@ -114,11 +114,24 @@ class class_report_view implements renderable, templatable {
      * @return \moodle_url
      */
     public function table_url(): \moodle_url {
-        $params = ['id' => $this->context->instanceid];
-        if ($this->moduleid > 0) {
-            $params['mod'] = $this->moduleid;
+        $url = self::page_url((int) $this->context->instanceid, $this->moduleid);
+        $url->param(self::PARAM_VIEW, self::VIEW_TABLE);
+
+        return $url;
+    }
+
+    /**
+     * The class report's own address, the activity kept; the group is the session's.
+     *
+     * @param int $courseid The course.
+     * @param int $moduleid The activity, or 0.
+     * @return \moodle_url
+     */
+    public static function page_url(int $courseid, int $moduleid): \moodle_url {
+        $params = ['id' => $courseid];
+        if ($moduleid > 0) {
+            $params['mod'] = $moduleid;
         }
-        $params[self::PARAM_VIEW] = self::VIEW_TABLE;
 
         return new \moodle_url('/report/competency/index.php', $params);
     }
@@ -176,40 +189,46 @@ class class_report_view implements renderable, templatable {
      */
     public static function labels(): array {
         return [
+            'activity' => get_string('competency_classreport_activity', 'theme_dimensions'),
+            'alllearners' => get_string('competency_classreport_alllearners', 'theme_dimensions'),
             'bandlabel' => get_string('competency_classreport_bandlabel', 'theme_dimensions'),
             'bar' => get_string('competency_classreport_bar', 'theme_dimensions'),
             'bycompetency' => get_string('competency_classreport_bycompetency', 'theme_dimensions'),
             'caption' => get_string('competency_classreport_caption', 'theme_dimensions'),
-            'cardline' => get_string('competency_classreport_cardline', 'theme_dimensions'),
+            'collapseall' => get_string('competency_classreport_collapseall', 'theme_dimensions'),
             'columnlimit' => get_string('competency_classreport_columnlimit', 'theme_dimensions'),
             'coretable' => get_string('competency_classreport_tableview', 'theme_dimensions'),
             'empty' => get_string('competency_classreport_empty', 'theme_dimensions'),
+            'expandall' => get_string('competency_classreport_expandall', 'theme_dimensions'),
             'grid' => get_string('competency_classreport_grid', 'theme_dimensions'),
+            'group' => get_string('group'),
             'learner' => get_string('competency_classreport_learner', 'theme_dimensions'),
-            'learners' => get_string('competency_classreport_learners', 'theme_dimensions'),
-            'learnerssub' => get_string('competency_classreport_learnerssub', 'theme_dimensions'),
-            'learnerssub_one' => get_string('competency_classreport_learnerssub_one', 'theme_dimensions'),
             'less' => get_string('competency_classreport_less', 'theme_dimensions'),
             'loadband' => get_string('competency_classreport_loadband', 'theme_dimensions'),
             'loaderror' => get_string('competency_classreport_loaderror', 'theme_dimensions'),
             'loading' => get_string('competency_classreport_loading', 'theme_dimensions'),
-            'meterlabel' => get_string('competency_classreport_meterlabel', 'theme_dimensions'),
+            'lowestfirst' => get_string('competency_classreport_lowestfirst', 'theme_dimensions'),
             'more' => get_string('competency_classreport_more', 'theme_dimensions'),
             'morefilters' => get_string('competency_classreport_morefilters', 'theme_dimensions'),
             'morefiltershelp' => get_string('competency_classreport_morefiltershelp', 'theme_dimensions'),
             'next' => get_string('competency_classreport_next', 'theme_dimensions'),
             'nocompetencies' => get_string('competency_classreport_nocompetencies', 'theme_dimensions'),
+            'nocompetencymodule' => get_string('competency_classreport_nocompetencymodule', 'theme_dimensions'),
             'nofacets' => get_string('competency_classreport_nofacets', 'theme_dimensions'),
             'nomatch' => get_string('competency_classreport_nomatch', 'theme_dimensions'),
             'nomatchhelp' => get_string('competency_classreport_nomatchhelp', 'theme_dimensions'),
             'nooptionmatch' => get_string('competency_classreport_nooptionmatch', 'theme_dimensions'),
-            'ofcells' => get_string('competency_classreport_ofcells', 'theme_dimensions'),
+            'of' => get_string('competency_classreport_of', 'theme_dimensions'),
             'pageof' => get_string('competency_classreport_pageof', 'theme_dimensions'),
             'pages' => get_string('competency_classreport_pages', 'theme_dimensions'),
+            'picker' => get_string('competency_classreport_picker', 'theme_dimensions'),
+            'pickererror' => get_string('competency_classreport_pickererror', 'theme_dimensions'),
+            'pickermore' => get_string('competency_classreport_pickermore', 'theme_dimensions'),
+            'pickernone' => get_string('competency_classreport_pickernone', 'theme_dimensions'),
             'percent' => get_string('competency_classreport_percent', 'theme_dimensions'),
             'perpage' => get_string('competency_classreport_perpage', 'theme_dimensions'),
             'previous' => get_string('competency_classreport_previous', 'theme_dimensions'),
-            'proficientof' => get_string('competency_classreport_proficientof', 'theme_dimensions'),
+            'proficient' => get_string('competency_classreport_cardproficient', 'theme_dimensions'),
             'proficienttile' => get_string('competency_classreport_proficienttile', 'theme_dimensions'),
             'range' => get_string('competency_classreport_range', 'theme_dimensions'),
             'ratingsgiven' => get_string('competency_classreport_ratingsgiven', 'theme_dimensions'),
@@ -219,6 +238,8 @@ class class_report_view implements renderable, templatable {
             'scrollhint' => get_string('competency_classreport_scrollhint', 'theme_dimensions'),
             'search' => get_string('competency_classreport_search', 'theme_dimensions'),
             'searchoptions' => get_string('competency_classreport_searchoptions', 'theme_dimensions'),
+            'showall' => get_string('competency_classreport_showall', 'theme_dimensions'),
+            'showless' => get_string('competency_classreport_showless', 'theme_dimensions'),
             'thing' => get_string('competency_classreport_thing', 'theme_dimensions'),
             'things' => get_string('competency_classreport_things', 'theme_dimensions'),
             'unratedsub' => get_string('competency_classreport_unratedsub', 'theme_dimensions'),
@@ -230,7 +251,7 @@ class class_report_view implements renderable, templatable {
      * Export the shell.
      *
      * @param renderer_base $output The renderer.
-     * @return array courseid, the notices part one prints, props (JSON), tableurl, noscript (core's
+     * @return array courseid, the notices the page prints, props (JSON), tableurl, noscript (core's
      *     rendering of the report).
      */
     public function export_for_template(renderer_base $output): array {
@@ -243,10 +264,8 @@ class class_report_view implements renderable, templatable {
         return [
             'courseid' => (int) $this->context->instanceid,
             'nogroup' => $this->report->no_group(),
-            'nocompetency' => $total === 0,
-            'nocompetencynotice' => $this->moduleid > 0
-                ? get_string('competency_classreport_nocompetencymodule', 'theme_dimensions')
-                : get_string('competency_classreport_nocompetency', 'theme_dimensions'),
+            // An activity is the client's to change: the view says it has no competency while it is the one in force.
+            'nocompetency' => $total === 0 && $this->moduleid === 0,
             'props' => json_encode(
                 $this->props(),
                 JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE

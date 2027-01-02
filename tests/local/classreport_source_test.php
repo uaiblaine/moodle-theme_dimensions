@@ -88,13 +88,13 @@ final class classreport_source_test extends \basic_testcase {
     public function test_only_the_newest_answer_is_painted(): void {
         $source = $this->source('ClassReportView.tsx');
         $this->assertSame(1, preg_match(
-            '~getRows\(target, asked, countsowed\.current\)\.then\(async\(answer\) => \{[^}]*await pressThrough\(\);\s*' .
+            '~getRows\(target\.current, asked, countsowed\.current\)\.then\(async\(answer\) => \{[^}]*await pressThrough\(\);\s*' .
             'if \(seq !== rowsseq\.current\) \{\s*return;\s*\}' .
             '.*?setRows\(failed\.current~s',
             $source
         ), 'The rows are painted without the request number compared first.');
         $this->assertSame(1, preg_match(
-            '~getSummary\(target, asked\.search\)\.then\(async\(answer\) => \{[^}]*await pressThrough\(\);\s*' .
+            '~getSummary\(target\.current, asked\.search\)\.then\(async\(answer\) => \{[^}]*await pressThrough\(\);\s*' .
             'if \(seq === bandseq\.current\) \{\s*setSummary\(answer\);~',
             $source
         ), 'The band is painted without the request number compared first.');
@@ -110,10 +110,13 @@ final class classreport_source_test extends \basic_testcase {
      */
     public function test_the_columns_stop_at_the_limit(): void {
         $bar = $this->source('Bar.tsx');
-        $this->assertStringContainsString('const limit = {least: 1, most: props.maxcolumns, note: ', $bar);
+        $this->assertStringContainsString('const limit = {least: 1, most: props.maxcolumns - props.elsewhere, note: ', $bar);
         $this->assertStringContainsString('columns={barColumns(props, limit)}', $bar);
         $view = $this->source('ClassReportView.tsx');
-        $this->assertMatchesRegularExpression('~if \(on && shown > props\.maxcolumns\) \{\s*return;\s*\}~', $view);
+        $this->assertMatchesRegularExpression(
+            '~if \(on && chosenkeys\.length \+ 1 > props\.maxcolumns\) \{\s*return;\s*\}~',
+            $view
+        );
         $this->assertStringContainsString('maxcolumns={props.maxcolumns}', $view);
     }
 
@@ -168,7 +171,7 @@ final class classreport_source_test extends \basic_testcase {
     public function test_the_report_is_drawn_from_what_was_asked(): void {
         $source = $this->source('ClassReportView.tsx');
         $this->assertStringContainsString('countsowed.current = countsowed.current || facets;', $source);
-        $this->assertStringContainsString('getRows(target, asked, countsowed.current)', $source);
+        $this->assertStringContainsString('getRows(target.current, asked, countsowed.current)', $source);
         $this->assertSame(1, preg_match_all('~if \(answer\.counted\) \{\s*countsowed\.current = false;~', $source));
         $this->assertSame(1, substr_count($source, 'countsowed.current = false;'));
         $this->assertStringContainsString(
@@ -268,9 +271,10 @@ final class classreport_source_test extends \basic_testcase {
                 . 'window\.clearTimeout\(searchtimer\.current\);~',
             $source
         );
-        $this->assertSame(1, preg_match('~onClearAll=\{\(\) => \{(.*?)\n                \}\}~s', $source, $clear));
+        $this->assertSame(1, preg_match('~onClearAll=\{\(\) => \{(.*?)\n {20}\}\}~s', $source, $clear));
         $this->assertStringContainsString("typed('');", $clear[1]);
-        $this->assertMatchesRegularExpression('~if \(searched\) \{.*?owed\.current = true;~s', $clear[1]);
+        $this->assertStringContainsString('releaseAll(searched);', $clear[1]);
+        $this->assertMatchesRegularExpression('~if \(searched \|\| moved\) \{.*?owed\.current = true;~s', $source);
     }
 
     /**

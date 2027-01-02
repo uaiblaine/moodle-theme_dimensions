@@ -737,6 +737,23 @@ class behat_theme_dimensions extends behat_base {
     }
 
     /**
+     * Link a competency to an activity of a course, which core's Behat generators do not do.
+     *
+     * @Given /^the activity "(?P<activity>[^"]*)" develops the competency "(?P<competency>[^"]*)"$/
+     * @param string $activity The activity's ID number.
+     * @param string $competency The competency's ID number.
+     * @return void
+     */
+    public function the_activity_develops_the_competency(string $activity, string $competency): void {
+        global $DB;
+
+        \testing_util::get_data_generator()->get_plugin_generator('core_competency')->create_course_module_competency([
+            'cmid' => $DB->get_field('course_modules', 'id', ['idnumber' => $activity], MUST_EXIST),
+            'competencyid' => $DB->get_field('competency', 'id', ['idnumber' => $competency], MUST_EXIST),
+        ]);
+    }
+
+    /**
      * Record that a user completed a course, for a competency, as core's course completion rule does.
      *
      * Core has no Behat generator for competency_evidence; this writes the row through core's own API, with core's own

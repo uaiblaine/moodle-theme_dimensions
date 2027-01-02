@@ -1,13 +1,12 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-import { jsxDEV } from "react/jsx-dev-runtime";
+import { Fragment, jsxDEV } from "react/jsx-dev-runtime";
 /**
  * The class report's cards: the shared card view (datareport/Cards) with the report's cells.
  *
- * A card is the learner (their name and identity fields), one fixed line saying how many of the shown
- * competencies they are proficient in and how many are rated (from the row's typed ratings, the rows
- * answer's own figures), then a line per shown competency, its title and its rating label, behind "More" on
- * a narrow container.
+ * A card is the learner (their name and identity fields) with, at its end, how many of the shown competencies they
+ * are proficient in (from the row's typed ratings, the rows answer's own figures), then a line per shown competency,
+ * its title and its rating label, behind "More" on a narrow container.
  *
  * @module     theme_dimensions/classreport/Cards
  * @copyright  2026 Anderson Blaine
@@ -18,23 +17,33 @@ import { Lines } from "../datareport/cells";
 import { fillObject, num } from "../datareport/str";
 import { Learner, cellHtml } from "./cells";
 const content = /* @__PURE__ */ __name((labels, columns, identity, row) => {
-  const rated = row.ratings.filter((rating) => rating.grade !== null).length;
   const proficient = row.ratings.filter((rating) => rating.proficient).length;
   return {
-    head: /* @__PURE__ */ jsxDEV(Learner, { row, identity }, void 0, false, {
+    head: /* @__PURE__ */ jsxDEV(Fragment, { children: [
+      /* @__PURE__ */ jsxDEV(Learner, { row, identity }, void 0, false, {
+        fileName: "public/theme/dimensions/js/esm/src/classreport/Cards.tsx",
+        lineNumber: 59,
+        columnNumber: 17
+      }),
+      row.ratings.length > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-card-score", children: [
+        fillObject(labels.of, { part: num(proficient), whole: num(row.ratings.length) }),
+        " ",
+        /* @__PURE__ */ jsxDEV("span", { className: "dim-comp-rview-sub", children: labels.proficient }, void 0, false, {
+          fileName: "public/theme/dimensions/js/esm/src/classreport/Cards.tsx",
+          lineNumber: 63,
+          columnNumber: 25
+        })
+      ] }, void 0, true, {
+        fileName: "public/theme/dimensions/js/esm/src/classreport/Cards.tsx",
+        lineNumber: 61,
+        columnNumber: 21
+      }) : null
+    ] }, void 0, true, {
       fileName: "public/theme/dimensions/js/esm/src/classreport/Cards.tsx",
-      lineNumber: 59,
-      columnNumber: 15
-    }),
-    lines: row.ratings.length > 0 ? /* @__PURE__ */ jsxDEV("div", { className: "dim-comp-rview-card-line", children: fillObject(labels.cardline, {
-      proficient: num(proficient),
-      rated: num(rated),
-      shown: num(row.ratings.length)
-    }) }, void 0, false, {
-      fileName: "public/theme/dimensions/js/esm/src/classreport/Cards.tsx",
-      lineNumber: 61,
+      lineNumber: 58,
       columnNumber: 13
-    }) : null,
+    }),
+    lines: null,
     fields: columns.map((column) => ({
       key: column.key,
       title: column.title,

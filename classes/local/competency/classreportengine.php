@@ -203,6 +203,10 @@ final class classreportengine {
             $ratings[$competencyid] = [$grade, preg_replace('/_grade$/', '_proficiency', $grade)];
         }
         $courseid = (int) $tablereport->get_context()->instanceid;
+        $course = get_course($courseid);
+        [$linkgroup, $groupsql] = classreport::link_group($course, $tablereport->requested_group(), 'u');
+        // The learner column's own field, under that column's prefix.
+        $groupalias = $groupsql === '' ? '' : preg_replace('/_.*$/', '_' . classreport::LINK_GROUP, $aliases['learner']);
         $rows = [];
         foreach ($records as $record) {
             $formatted = $table->format_row($record);
@@ -220,13 +224,14 @@ final class classreportengine {
                     'proficient' => $grade > 0 && (int) ($record->{$proficiencyalias} ?? 0) === 1,
                 ];
             }
-            $params = ['id' => $courseid, classreport::PARAM_USER => (int) $record->id];
-            if ($tablereport->moduleid() > 0) {
-                $params['mod'] = $tablereport->moduleid();
-            }
             $rows[] = [
                 'userid' => (int) $record->id,
-                'url' => (new \moodle_url('/report/competency/index.php', $params))->out(false),
+                'url' => classreport::learner_url(
+                    $courseid,
+                    (int) $record->id,
+                    $tablereport->moduleid(),
+                    $groupalias === '' ? $linkgroup : (int) $record->{$groupalias}
+                )->out(false),
                 'ratings' => $values,
                 'cells' => $cells,
             ];
@@ -240,6 +245,9 @@ final class classreportengine {
             'total' => (int) $total,
             'competencies' => $tablereport->total_competencies(),
             'columns' => self::columns($tablereport),
+            'chosen' => self::chosen_keys($tablereport),
+            'modules' => self::choices(classreport::offered_modules($courseid, $tablereport->moduleid())),
+            'groups' => self::choices(classreport::offered_groups($course, $tablereport->requested_group() ?? 0)),
             'rows' => $rows,
             'counted' => $counted,
             'filters' => self::filters($table, $counts),
@@ -300,6 +308,8 @@ final class classreportengine {
                 'key' => 'comp:' . (int) $competency->id,
                 'competencyid' => (int) $competency->id,
                 'title' => plancards::plain((string) $competency->shortname, $context),
+                'areakey' => $competency->areakey,
+                'area' => plancards::plain($competency->area, $context),
                 'proficient' => $competencyproficient,
                 'notproficient' => $competencyrated - $competencyproficient,
                 'notrated' => $learners - $competencyrated,
@@ -400,6 +410,38 @@ final class classreportengine {
         }
 
         return $columns;
+    }
+
+    /**
+     * The competency columns the reader has chosen for the course, whatever the activity.
+     *
+     * An activity narrows the catalogue, and the reader's choice is one for the whole course: a client that changes one
+     * column sends these with that one changed, or the competencies of the other activities would leave the choice.
+     *
+     * @param class_ratings $report The table's report.
+     * @return string[] Column keys, comp:<competency id>, in the course's order.
+     */
+    private static function chosen_keys(class_ratings $report): array {
+        $chosen = $report->moduleid() === 0 ? $report->shown() : classreport::chosen(
+            classreport::catalogue((int) $report->get_context()->instanceid, 0),
+            $report->preference()['columns']
+        );
+
+        return array_map(static fn(int $id): string => 'comp:' . $id, array_keys($chosen));
+    }
+
+    /**
+     * Ids and names as the panel's options.
+     *
+     * @param array $names Id => plain name.
+     * @return array Each: id, name.
+     */
+    private static function choices(array $names): array {
+        return array_map(
+            static fn(int $id, string $name): array => ['id' => $id, 'name' => $name],
+            array_keys($names),
+            array_values($names)
+        );
     }
 
     /**

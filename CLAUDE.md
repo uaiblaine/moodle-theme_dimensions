@@ -3017,7 +3017,8 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   gradable learner, so the URL cannot tell) and `classreport::may_view()`. Class mode overrides the three things
   index.php renders through it: `render_report()` (the system report, NEVER core's export, which inserts a
   `competency_usercompcourse` row per missing competency), `context_header()` (empty: no first learner's heading)
-  and `render_user_course_navigation()` ("All learners", value 0, chosen; the group selector on the class address).
+  and `render_user_course_navigation()` (nothing over the React view; over core's table the group selector alone, on the
+  table's address; where nobody can be graded, so that core draws no report, the group and the activity: the one way out).
   With `?user=` all three are core's. Invariants: **the capability check lives in `classreport::may_view()`**, which
   `class_ratings::can_view()` asks on every door (page, table requests, download), because core's check lived in the
   export the class mode no longer calls; a viewer with per-user grants only gets core's page. **The group rule is a
@@ -3033,10 +3034,9 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   theme's personal data (`local\competency\reportpersistents`, D146); the persistents and their stored filters go with
   the course (`course_deleted` observer, found by the event's `contextid`, the context row being gone), and
   `class_ratings::for_course()` keeps the oldest persistent of a course and deletes a duplicate, no lock (core's own
-  services create persistents without it). **In class mode the learner selector lists `classreport::learner_ids()`**,
-  the report's own group rule, not core's active-group list (a viewer in no group gets only "All learners"); with
-  `?user=` core's list stays. **Every Report Builder door rebuilds the report and re-asks `can_view()` and the group
-  condition**: `core_reportbuilder_retrieve_system_report`, `core_table_get_dynamic_table_content`,
+  services create persistents without it). **In class mode core's navigation names no learner**: its list is the
+  active group's, and a viewer in no group would read everybody; with `?user=` core's list stays. **Every Report
+  Builder door rebuilds the report and re-asks `can_view()` and the group condition**: `core_reportbuilder_retrieve_system_report`, `core_table_get_dynamic_table_content`,
   `core_reportbuilder_set_filters`, `core_reportbuilder_filters_reset` and `download.php`
   (`class_ratings_doors_test`). Core's own Behat for report_competency
   opens index.php without `user`: under this theme that page is the class report, so the theme's scenarios open a
@@ -3044,7 +3044,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   `class_ratings_hooks`, `reportcompetency_*`, `js_classratings_reload`.
 - **The class report's services and columns (phase 6 part two, server half, 2026100651).** One definition:
   `class_ratings` is the rows, columns, group rule, search and filters of the page, of core's table doors, of the
-  download and of the three services (`class_report_rows`, `class_report_summary`, `set_class_report_preference`);
+  download and of the services (`class_report_rows`, `class_report_summary`, `class_report_learners`, `set_class_report_preference`);
   `local\competency\classreportengine` only reads it, through `class_ratings_table` (two statements a page; it never
   writes the session, the reads are `readonlysession`). Every service starts with `classreportengine::locate()` (one
   refusal for a missing course and one the caller cannot enter, `validate_context()`, no guest, competencies enabled,
@@ -3065,7 +3065,7 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   no record** (`class_report_view::props()`: ids of the course, activity, group and report, page sizes, limits, two
   addresses, the formats, the strings; `class_report_view_test` decodes them and looks for the learner and the
   competency, which the noscript holds); **the client posts the page's group** (`class_report_view::page_group()`, what
-  index.php resolved), never -1, on the rows, the summary and core's filter services (as the report's parameters
+  index.php resolved, until the reader chooses another), never -1, on the rows, the summary and core's filter services (as the report's parameters
   `moduleid`/`groupid`); **one writer of the preference**, `theme_dimensions_set_class_report_preference`, and a column
   change is written before the rows and the band are read again (a width is written and read by nobody); **one request
   per call** (`fetchOne`), each region numbering its requests so only the newest answer paints; **the cell's dialogue
@@ -3073,6 +3073,19 @@ or in `scss/competency.scss`, except the learning plans page's cards (below).
   close dispatches `theme_dimensions/classratings:rated` on that root when no Report Builder table holds the cell; the
   view listens there and reads its rows (the page kept) and band again (`classratings_source_test` pins both literals).
   `?view=table` (exactly `table`, `PARAM_ALPHA`) renders part one's page whole. Cell HTML is the view's one HTML sink.
+- **The class report on one screen (2026100756).** The activity and the group are facets of the bar and parameters of the
+  report, never stored filters: `aim()` in `ClassReportView.tsx` changes them, writes the page's address and reads. The
+  rows answer offers them (`modules`: linked to a competency of the course and `uservisible`; `groups`: what core's selector
+  offers), since a name is a record and no prop may hold one. **A link to a learner names the group the rows were read
+  under** (`classreport::link_group()`, in the cell, the row's `url` and the picker): core's page reads the group from its
+  address into the session and answers a learner outside it with the group's first one, silently. Of several groups it names
+  only one whose members core lets the viewer see (`visibility::sql_member_visibility_where()`), or the link would tell a
+  hidden membership. **The column choice is
+  the course's**: under an activity the answer's `chosen` holds the columns outside it, and a write sends them back. The
+  session's group is not written by the view (the reads are `readonlysession`); the next page opened from it does. The
+  picker (`LearnerPicker.tsx`) asks `class_report_learners` when it opens. The bar spans the head's whole width, so its
+  chips start at the page's edge, and the kit's spacer keeps the picker's place (`scss/competencyreport.scss`).
+  Gates `classreport_modules_visible` onwards, at the end of `mutations/gates.conf`.
 - **The filter bar kit** (`local_dimensionskit`, which nothing here depends on; `moodle-dev/docs/designs/shared-filter-bar.md`):
   `js/esm/src/dimensionskit/`, `classes/local/dimensionskit/`, `scss/dimensionskit.scss` and the `kit_` strings are written
   by `mdl kit sync` and held by `tests/dimensionskit_copy_test.php`, whose BASELINE counts the bars still drawn by hand (the

@@ -5,6 +5,18 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **The class report fits the learners on the first screen** (2026100756; tier 3: a new read-only web service; no table or
+  permission change).
+  - Moodle's selects of learner, group and activity no longer take a band of their own. The activity and the group are in
+    *Filters*, apply at once and are kept in the page's address; *All learners* finds a learner by name and opens their page.
+  - The figures take one line. *By competency* shows the three competencies with the fewest proficient learners, whatever
+    their number; *Show all* lists every one by its part of the framework, and each part opens and closes on its own.
+  - *Table view* is now *Moodle table*, in the *View* menu, and has a button back to the report. Another group chosen there
+    keeps the table; the activity is chosen in the report, and a learner is opened from their name.
+  - A learner's link names the group they are read under. Without it Moodle's page could show another learner, the first of
+    the group it remembered.
+  - A column hidden or shown while an activity is chosen no longer drops the columns chosen for the rest of the course.
+  - The *Learners* figure is gone: the bar says how many there are. The lines of the grid are single and the ratings centred.
 - **Workshop activity: the grades to look at before they are released** (2026100755; tier 3: reads grades, one new entry script
   and one new user preference per activity; no table, service or permission change). With *Theme's layout for the Workshop
   activity* on, while the grades are calculated, the teacher's page:

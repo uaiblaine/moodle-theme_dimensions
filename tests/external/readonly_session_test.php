@@ -73,6 +73,7 @@ require_once(__DIR__ . '/../local/category/fixture.php');
 #[CoversClass(get_user_evidence_feed::class)]
 #[CoversClass(class_report_rows::class)]
 #[CoversClass(class_report_summary::class)]
+#[CoversClass(class_report_learners::class)]
 #[CoversClass(classreportengine::class)]
 #[CoversClass(class_ratings::class)]
 final class readonly_session_test extends \advanced_testcase {
@@ -124,6 +125,7 @@ final class readonly_session_test extends \advanced_testcase {
             'theme_dimensions_get_user_evidence_feed' => ['userid' => $userid],
             'theme_dimensions_class_report_rows' => ['courseid' => $competencycourseid],
             'theme_dimensions_class_report_summary' => ['courseid' => $competencycourseid],
+            'theme_dimensions_class_report_learners' => ['courseid' => $competencycourseid],
             'theme_dimensions_get_calendar_range' => ['from' => '2026-11-01', 'to' => '2026-11-30'],
             // Three months, the most one answer covers: the read-only session holds for the longest window too.
             'theme_dimensions_get_calendar_trails' => ['month' => '2026-11', 'months' => 3],
@@ -283,7 +285,8 @@ final class readonly_session_test extends \advanced_testcase {
             \core\session\manager::init_empty_session();
             $this->become(match ($name) {
                 'theme_dimensions_get_course_competency_extras' => $learner,
-                'theme_dimensions_class_report_rows', 'theme_dimensions_class_report_summary' => $teacher,
+                'theme_dimensions_class_report_rows', 'theme_dimensions_class_report_summary',
+                'theme_dimensions_class_report_learners' => $teacher,
                 'theme_dimensions_get_guide_room', 'theme_dimensions_get_guide_live' => $roomlearner,
                 default => $viewer,
             });
@@ -323,6 +326,9 @@ final class readonly_session_test extends \advanced_testcase {
             } else if ($name === 'theme_dimensions_class_report_summary') {
                 // Past the door to the figures: the one learner, unrated in the one competency.
                 $this->assertSame([1, 1], [$result['data']['learners'], $result['data']['unrated']], $name);
+            } else if ($name === 'theme_dimensions_class_report_learners') {
+                // Past the door to the names: the one learner.
+                $this->assertSame([(int) $learner->id], array_column($result['data']['learners'], 'id'), $name);
             } else if ($name === 'theme_dimensions_get_guide_room') {
                 // Past the refusals to the answer: the room's own page.
                 $this->assertStringContainsString('/mod/bigbluebuttonbn/view.php', $result['data']['url'], $name);
@@ -352,7 +358,7 @@ final class readonly_session_test extends \advanced_testcase {
     }
 
     /**
-     * The class report's two reads leave $SESSION alone where the group rule has work: a course in separate groups
+     * The class report's three reads leave $SESSION alone where the group rule has work: a course in separate groups
      * and one in visible groups, a grader in a group, the group posted or not. A service reaches no session path
      * (`groups_get_course_group()` writes $SESSION->activegroup on first use); the control is the page's own path,
      * which builds the report with no posted group and does write it.
@@ -386,7 +392,11 @@ final class readonly_session_test extends \advanced_testcase {
             'no group posted' => ['courseid' => (int) $course->id],
             'a group posted' => ['courseid' => (int) $course->id, 'groupid' => (int) $group->id],
         ];
-        $services = ['theme_dimensions_class_report_rows', 'theme_dimensions_class_report_summary'];
+        $services = [
+            'theme_dimensions_class_report_rows',
+            'theme_dimensions_class_report_summary',
+            'theme_dimensions_class_report_learners',
+        ];
         foreach ($services as $name) {
             foreach ($calls as $label => $args) {
                 \core\session\manager::init_empty_session();
@@ -404,6 +414,8 @@ final class readonly_session_test extends \advanced_testcase {
                 // The control: the whole path ran, to the group's one learner.
                 if ($name === 'theme_dimensions_class_report_rows') {
                     $this->assertSame([(int) $learner->id], array_column($result['data']['rows'], 'userid'), "$name, $label");
+                } else if ($name === 'theme_dimensions_class_report_learners') {
+                    $this->assertSame([(int) $learner->id], array_column($result['data']['learners'], 'id'), "$name, $label");
                 } else {
                     $this->assertSame(1, $result['data']['learners'], "$name, $label");
                 }

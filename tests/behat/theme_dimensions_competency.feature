@@ -149,10 +149,54 @@ Feature: The competency pages and dialogues wear the theme and keep core's actio
     # The dialogue's close told the view, which read its rows again: the cell names the new rating.
     And I should see "Great" in the "Student second" "table_row"
     # Core's table is one link away and keeps part one's page: the same learners, the same choice of columns.
-    When I click on "Table view" "link" in the "[data-region='dim-comp-classreport']" "css_element"
+    When I press "View"
+    And I click on "Moodle table" "link"
     Then I should see "Student second" in the "[data-region='core_reportbuilder/report']" "css_element"
     And I should see "Great" in the "Student second" "table_row"
     And I should not see "Desserts" in the "[data-region='core_reportbuilder/report']" "css_element"
+    And I click on "Back to the class report" "link"
+    And I should see "Student second" in the "[data-region='dim-comp-rview-rows']" "css_element"
+
+  Scenario: A teacher narrows the class report to a group and an activity and opens a learner from it
+    Given the following "groups" exist:
+      | name   | course | idnumber |
+      | Blue   | C1     | G1       |
+      | Yellow | C1     | G2       |
+    And the following "users" exist:
+      | username | firstname | lastname |
+      | student2 | Student   | second   |
+    And the following "course enrolments" exist:
+      | user     | course | role    |
+      | student2 | C1     | student |
+    And the following "group members" exist:
+      | user     | group |
+      | student1 | G1    |
+      | student2 | G2    |
+    And the following "activities" exist:
+      | activity | course | name      | idnumber |
+      | page     | C1     | Dressings | page1    |
+    And the activity "page1" develops the competency "desserts"
+    And I am on the "Course 1" "course editing" page logged in as "admin"
+    And I expand all fieldsets
+    And I set the field "Group mode" to "Visible groups"
+    And I press "Save and display"
+    When I am on the "C1" "report_competency > breakdown" page logged in as "teacher1"
+    And I press "Filters"
+    And I click on "Yellow" "button" in the "[data-region='theme-dimensions-kit-bar']" "css_element"
+    Then I should see "Student second" in the "[data-region='dim-comp-rview-rows']" "css_element"
+    And I should not see "Student first" in the "[data-region='dim-comp-rview-rows']" "css_element"
+    And I click on "Dressings" "button" in the "[data-region='theme-dimensions-kit-bar']" "css_element"
+    And I should see "Desserts" in the "[data-region='dim-comp-rview-rows'] thead" "css_element"
+    And I should not see "Salads" in the "[data-region='dim-comp-rview-rows'] thead" "css_element"
+    # Reloaded, the page opens on the same: its address says so.
+    And I reload the page
+    And I should see "1 learner" in the "[data-region='theme-dimensions-kit-total']" "css_element"
+    And I should not see "Salads" in the "[data-region='dim-comp-rview-rows'] thead" "css_element"
+    # Core's page would answer with Student first if the link did not name the group.
+    When I click on "All learners" "button"
+    And I click on "Student second" "link" in the "[data-region='dim-comp-rview-picker']" "css_element"
+    Then ".dim-comp-report" "css_element" should exist
+    And I should see "Student second" in the "region-main" "region"
 
   Scenario: A manager completes a learner's plan from its card and the card follows the plan
     Given the following "users" exist:

@@ -405,11 +405,18 @@ learner's name opens Moodle's one-learner page (`index.php?id=<course>&user=<lea
 sort by the name or any competency, filter on the name (and the identity fields a viewer may see) and per competency,
 page, and download in Report Builder's formats.
 
-Above it, a band of figures (*Learners*, *Ratings given*, *Proficient*, *Not rated yet*, and per shown competency how
-many learners are proficient), then a bar with the count, *Filters*, *Columns* (at most 30 competencies at once, the
-choice and widths kept per reader and course), *View* (a table or cards; cards on a narrow screen), *Download* and a
-search by name. *Table view* (`index.php?id=<course>&view=table`) shows the same report in Moodle's own table, which is
-also what a browser without JavaScript gets.
+One line leads it: whose ratings these are (*All learners*, which also finds a learner by name and opens their page) and
+a bar with the count, *Filters*, *Columns* (at most 30 competencies at once, the choice and widths kept per reader and
+course), *View* (a table or cards; cards on a narrow screen), *Download* and a search by name. *Filters* holds the
+activity and the group as well: an activity keeps its own competencies as columns, a group its learners, and the page's
+address follows both.
+
+Under it, the figures in one line (*Ratings given*, *Proficient*, *Not rated yet*) and *By competency*, which shows the
+three competencies with the fewest proficient learners; *Show all* lists every one by the part of the framework it
+belongs to, each part opening and closing on its own.
+
+*Moodle table* in the *View* menu (`index.php?id=<course>&view=table`) shows the same report in Moodle's own table, which
+is also what a browser without JavaScript gets, with a button back to the report.
 
 - **Who sees it**: whoever Moodle's page admits for a whole class, asked again on every request and download: access
   to the course, `moodle/competency:coursecompetencyview` or `moodle/competency:coursecompetencymanage`, and
@@ -420,12 +427,13 @@ also what a browser without JavaScript gets.
   somebody they may read but the course does not rate. Teachers, and a mentor or a parent opening a learner of the
   course they may read, are not affected, and there is no setting for it.
 - **Groups**: in a course with separate groups, a teacher without `moodle/site:accessallgroups` sees the learners of the
-  group chosen in the page's group selector, among their own groups, and **none when they are in no group**.
+  group chosen in *Filters*, among their own groups, and **none when they are in no group**. A group chosen there is
+  for this report: Moodle remembers it for the course's other pages once a learner's page or the Moodle table is opened.
 - **Rating**: a teacher holding `moodle/competency:competencygrade` opens Moodle's rating dialogue from a cell; when it
   closes, the report reads its rows and figures again.
-- **Web services**: `theme_dimensions_class_report_rows`, `theme_dimensions_class_report_summary` and
-  `theme_dimensions_set_class_report_preference`. Each asks the report's own rule first, so it lists exactly what the
-  page lists to that reader; the two reads keep the session read-only.
+- **Web services**: `theme_dimensions_class_report_rows`, `theme_dimensions_class_report_summary`,
+  `theme_dimensions_class_report_learners` and `theme_dimensions_set_class_report_preference`. Each asks the report's own
+  rule first, so it lists exactly what the page lists to that reader; the three reads keep the session read-only.
 - Reading the report writes nothing (Moodle's own page creates a rating row for every competency of the learner it
   shows).
 

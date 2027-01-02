@@ -44,9 +44,8 @@ use theme_dimensions\reportbuilder\local\systemreports\class_ratings;
  *   `competency_usercompcourse` row per missing competency of that first learner; drawn as the data report's React
  *   view ({@see class_report_view}), or as core's table with `?view=table`;
  * - {@see context_header()}: nothing instead of the first learner's heading; the page's heading stays the course's;
- * - {@see render_user_course_navigation()}: core's navigation with "All learners" chosen, the group selector
- *   pointing at the class report and the learners named limited to the ones the report lists
- *   ({@see classreport::learner_ids()}).
+ * - {@see render_user_course_navigation()}: nothing over the React view, whose bar and picker hold the activity, the
+ *   group and the learners; over core's table, the group selector alone, on the table's address.
  *
  * With `?user=` or for a viewer who may not read the class (one who reads learners only through per-user grants),
  * every call is core's, through the theme's copy of `report_competency/report`, which is untouched.
@@ -109,6 +108,7 @@ class report_competency_renderer extends \report_competency\output\renderer {
         }
         $shown = $report->shown_competencies();
         $total = $report->total_competencies();
+        $activity = $moduleid > 0 ? (classreport::offered_modules($courseid, $moduleid)[$moduleid] ?? '') : '';
         $data = [
             'courseid' => $courseid,
             'nogroup' => $report->no_group(),
@@ -118,6 +118,12 @@ class report_competency_renderer extends \report_competency\output\renderer {
             'nocompetencynotice' => $moduleid > 0
                 ? get_string('competency_classreport_nocompetencymodule', 'theme_dimensions')
                 : get_string('competency_classreport_nocompetency', 'theme_dimensions'),
+            'backurl' => class_report_view::page_url($courseid, $moduleid)->out(false),
+            'activitynotice' => $activity === '' ? '' : get_string(
+                'competency_classreport_activityonly',
+                'theme_dimensions',
+                $activity
+            ),
             'report' => $report->output(),
         ];
 
@@ -125,57 +131,63 @@ class report_competency_renderer extends \report_competency\output\renderer {
     }
 
     /**
-     * Core's navigation of the report: in class mode with "All learners" chosen and the group selector on the class
-     * report's address; on a breakdown, "All learners" offered first where the viewer may read the class.
+     * Core's navigation of the report: over the class report, what its own controls do not do; on a breakdown, core's with
+     * "All learners" offered first where the viewer may read the class.
      *
-     * Choosing "All learners" sends core's module `user=0`, which is the class mode; core's activity select then keeps
-     * `user=0` too, so an activity narrows the class report's columns.
+     * Choosing "All learners" sends core's module `user=0`, which is the class mode. In class mode no learner is named
+     * here: the report's rows and its picker lead to each under the report's own group rule, which core's list of its
+     * active group does not follow. Over the React view nothing is left, since its bar holds the activity and the group.
+     * Over core's table the group is, on the table's own address. Core's page draws no report at all where nobody can be
+     * graded (the group chosen may be empty): there the group and the activity stay, as the one way out.
      *
      * @param user_course_navigation $nav Core's renderable.
      * @return string
      */
     public function render_user_course_navigation(user_course_navigation $nav) {
-        $data = $nav->export_for_template($this);
-        $courseid = (int) $data->courseid;
-        $classmode = $this->draws_class($courseid);
-        $offered = $classmode || ($courseid > 0 && classreport::may_view(context_course::instance($courseid)));
-        if (!empty($data->hasusers) && $classmode) {
-            // Core lists the gradable users of its active group, where group 0 is everybody: the class report's own
-            // group rule decides who is named here, so the selector never names a learner the report withholds.
-            $admitted = array_flip(classreport::learner_ids(context_course::instance($courseid)));
-            $data->users = array_values(array_filter(
-                $data->users,
-                static fn(\stdClass $user): bool => isset($admitted[(int) $user->id])
-            ));
+        [$courseid, $userid] = classreport::navigation_ids($nav);
+        if ($this->draws_class($courseid)) {
+            $table = class_report_view::table_requested();
+
+            return $userid > 0 && !$table ? '' : $this->render_class_navigation($nav, $table);
         }
-        if (!empty($data->hasusers) && $offered) {
-            foreach ($data->users as $user) {
-                $user->selected = $user->selected && !$classmode;
-            }
+        $data = $nav->export_for_template($this);
+        if (!empty($data->hasusers) && $courseid > 0 && classreport::may_view(context_course::instance($courseid))) {
             array_unshift($data->users, (object) [
                 'id' => 0,
                 'fullname' => get_string('competency_classreport_alllearners', 'theme_dimensions'),
-                'selected' => $classmode,
+                'selected' => false,
             ]);
-        }
-        if ($classmode) {
-            $data->userid = 0;
-            if ($data->groupselector !== '') {
-                $course = get_course($courseid);
-                $params = ['id' => $courseid];
-                if ((int) $data->moduleid > 0) {
-                    $params['mod'] = (int) $data->moduleid;
-                }
-                $data->groupselector = groups_allgroups_course_menu(
-                    $course,
-                    new \moodle_url('/report/competency/index.php', $params),
-                    true,
-                    groups_get_course_group($course, true)
-                );
-            }
         }
 
         return parent::render_from_template('report_competency/user_course_navigation', $data);
+    }
+
+    /**
+     * The group selector of the class report and, where there is no report, the activity's.
+     *
+     * @param user_course_navigation $nav Core's renderable.
+     * @param bool $table Whether the page is core's table of the report: another group is the same table.
+     * @return string Empty for a table in a course without groups.
+     */
+    private function render_class_navigation(user_course_navigation $nav, bool $table): string {
+        $data = $nav->export_for_template($this);
+        $data->userid = 0;
+        $data->users = [];
+        $data->hasusers = false;
+        // Core's script would leave the table for the view with the activity chosen; the view is where it is chosen.
+        $data->hasmodules = !empty($data->hasmodules) && !$table;
+        if ($data->groupselector !== '') {
+            $url = class_report_view::page_url((int) $data->courseid, (int) $data->moduleid);
+            if ($table) {
+                $url->param(class_report_view::PARAM_VIEW, class_report_view::VIEW_TABLE);
+            }
+            $course = get_course((int) $data->courseid);
+            $data->groupselector = groups_allgroups_course_menu($course, $url, true, groups_get_course_group($course, true));
+        }
+
+        return $data->groupselector === '' && !$data->hasmodules
+            ? ''
+            : parent::render_from_template('report_competency/user_course_navigation', $data);
     }
 
     /**
