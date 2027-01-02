@@ -14,7 +14,9 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * The class report's picker: whose ratings the page shows, all the learners here, and the way to one of them.
+ * The picker of the class report: whose ratings the page shows, and the way to one learner or to all of them. Over the
+ * report that is every learner; on a learner's page it is that learner, whom the page names already: there the button is
+ * a chevron beside the name, which a screen reader hears with it.
  *
  * It navigates and filters nothing: a learner is a page of their own (core's breakdown), so the picker stands apart from
  * the filter bar. The names come from theme_dimensions_class_report_learners when it opens and as the reader types,
@@ -34,39 +36,51 @@ import type {KeyboardEvent, ReactElement} from 'react';
 import {hold} from '../datareport/pending';
 import {fill, num} from '../datareport/str';
 import {getLearners} from './repository';
-import type {Target} from './repository';
+import type {LearnersTarget} from './repository';
 import type {LearnersAnswer} from './types';
 
 /** The wait before a typed name is sent, after the last key (data-report.md). */
 const SEARCH_DELAY = 300;
 
+/** The learner whose page it is: their id, their name as the page prints it, and where every learner is. */
+export type OnShow = {id: number, name: string, allurl: string};
+
 type PickerProps = {
     labels: Record<string, string>,
     searchmin: number,
-    target: Target,
+    target: LearnersTarget,
+    onshow?: OnShow,
 };
 
 /**
  * The list: every learner first, then those found; what the list leaves out; or why there is none.
  *
- * @param {object} props The strings, the last answer and whether the last read failed.
+ * @param {object} props The strings, the last answer, whether the last read failed and the learner on show, if one is.
  * @returns {object} The list.
  */
-const Found = ({labels, answer, failed}: {labels: Record<string, string>, answer: LearnersAnswer | null,
-        failed: boolean}): ReactElement => {
+const Found = ({labels, answer, failed, onshow}: {labels: Record<string, string>, answer: LearnersAnswer | null,
+        failed: boolean, onshow?: OnShow}): ReactElement => {
     const more = answer === null ? 0 : answer.total - answer.learners.length;
 
     return (
         <>
             <ul className="dim-comp-rview-picker-list">
                 <li>
-                    <a className="dim-comp-rview-picker-row" href={window.location.href} aria-current="page">
+                    <a
+                        className="dim-comp-rview-picker-row"
+                        href={onshow ? onshow.allurl : window.location.href}
+                        aria-current={onshow ? undefined : 'page'}
+                    >
                         {labels.alllearners}
                     </a>
                 </li>
                 {(answer?.learners ?? []).map((learner) => (
                     <li key={learner.id}>
-                        <a className="dim-comp-rview-picker-row" href={learner.url}>
+                        <a
+                            className="dim-comp-rview-picker-row"
+                            href={learner.url}
+                            aria-current={learner.id === onshow?.id ? 'page' : undefined}
+                        >
                             <span className="dim-comp-rview-c">{learner.name}</span>{' '}
                             {learner.identity === '' ? null : (
                                 <span className="dim-comp-rview-sub">{learner.identity}</span>
@@ -91,7 +105,7 @@ const Found = ({labels, answer, failed}: {labels: Record<string, string>, answer
  * @param {object} props See PickerProps.
  * @returns {object} The button and, while it is open, its layer.
  */
-export const LearnerPicker = ({labels, searchmin, target}: PickerProps): ReactElement => {
+export const LearnerPicker = ({labels, searchmin, target, onshow}: PickerProps): ReactElement => {
     const id = useId();
     const root = useRef<HTMLDivElement | null>(null);
     const button = useRef<HTMLButtonElement | null>(null);
@@ -205,6 +219,7 @@ export const LearnerPicker = ({labels, searchmin, target}: PickerProps): ReactEl
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-controls={open ? id : undefined}
+                aria-label={onshow ? fill(labels.change, onshow.name) : undefined}
                 onClick={() => {
                     setText('');
                     setAnswer(null);
@@ -212,7 +227,7 @@ export const LearnerPicker = ({labels, searchmin, target}: PickerProps): ReactEl
                     setOpen(!open);
                 }}
             >
-                {labels.alllearners}
+                {onshow ? null : labels.alllearners}
                 <span className="dim-comp-rview-chevron" aria-hidden="true" />
             </button>
             {open ? (
@@ -227,7 +242,7 @@ export const LearnerPicker = ({labels, searchmin, target}: PickerProps): ReactEl
                         value={text}
                         onChange={(event) => setText(event.target.value)}
                     />
-                    <Found labels={labels} answer={answer} failed={failed} />
+                    <Found labels={labels} answer={answer} failed={failed} onshow={onshow} />
                 </div>
             ) : null}
         </div>

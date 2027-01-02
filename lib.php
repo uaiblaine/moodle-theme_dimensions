@@ -146,6 +146,10 @@ function theme_dimensions_get_main_scss_content($theme) {
     // only its shell writes; it reads the family tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/competencyreport.scss');
 
+    // And the person header of the competency pages about one learner (theme_dimensions\output\person_header), every rule
+    // under a class only its template and the navigation under it write; it draws the class report's picker its own way.
+    $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/personheader.scss');
+
     // And the settings export and import page (settingstransfer.php), every rule qualified with the page's root class;
     // it reads the family tokens post.scss declares.
     $scss .= file_get_contents($CFG->dirroot . '/theme/dimensions/scss/settingstransfer.scss');

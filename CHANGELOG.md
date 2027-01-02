@@ -5,6 +5,19 @@ All notable changes to `theme_dimensions` are recorded in this file, in the form
 
 ## Unreleased (v5.3-r1-dev)
 
+- **Every competency page about one learner says whose page it is** (2026100758; tier 3: reads who may see whose ratings; a
+  new optional parameter of a read-only web service; no table or permission change).
+  - One header on a learner's plans, plan, competency in a plan, evidence and competency, and on their breakdown and
+    competency in a course: the picture, the name, what of theirs is open and one fact, the next due date or how many
+    competencies they are proficient in. It follows what is done on the page, a rating given or a plan completed.
+  - On the two pages of a course, who may read the class goes to the previous and the next learner by name, and finds any
+    other from the arrow beside the name. Each link keeps the competency or the activity, and the group.
+  - A mentor or a parent gets the header there without the other learners, over Moodle's own selectors. A learner's own page
+    of a course is as it was, without the empty box beside the heading.
+  - An email or another identity field is shown in a course only to who the class report lists that learner to.
+  - The group and the activity stay one line under the header, without a box. The plan's name and its progress are no longer
+    printed twice, and the competency is the page's second heading.
+  - The class report's table draws every line between two learners, and says that it scrolls sideways only when it does.
 - **Workshop activity: find who sent and who assessed** (2026100757; tier 3: reads grades and names; no table, service or
   permission change). With *Theme's layout for the Workshop activity* on, once the activity is closed, and while the grades
   are calculated, the teacher's page:

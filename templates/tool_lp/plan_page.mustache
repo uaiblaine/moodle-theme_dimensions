@@ -1,0 +1,271 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template tool_lp/plan_page
+
+    One learning plan, overridden by Dimensions.
+
+    Mirrors tool_lp/plan_page of Moodle 5.3 (2026100500), admin/tool/lp/templates/plan_page.mustache. Re-diff it
+    against that file on every core upgrade.
+
+    Kept from core: everything but what is listed here. The regions, actions and ids are read by tool_lp/planactions,
+    tool_lp/competencies, tool_lp/user_competency_workflow and tool_lp/user_competency_plan_popup; the first, the
+    second and the last render this template again on the client from core's context and replace data-region="plan-page".
+    Changed: the plan's name is in a heading of its own, beside the link that edits the plan and no longer around it, so
+    that it can be left out where the page's person header says it (dimperson), as the progress is; the region carries the plan's state, its
+    status and the two counts, which theme_dimensions/personheader writes into that header after each render; the
+    progress' sentence is built by the renderer (dimproficientlabel), or by theme_dimensions/labels where core's client
+    re-render brings none.
+    The JavaScript is core's statement for statement, with the constructors capitalised (Mod, ActionsMod) and the long
+    line wrapped, for the template lint a plugin's templates go through and core's do not.
+
+    Context variables required for this template:
+    * plan - core's plan exporter
+    * competencies - array of competency, comppath and usercompetency (or usercompetencyplan, once completed)
+    * competencycount, proficientcompetencycount, proficientcompetencypercentage,
+      proficientcompetencypercentageformatted - the plan's progress
+    * pluginbaseurl, contextid
+    * dimproficientlabel - the progress' sentence, plain; core's data has none
+    * dimperson - whether the page has the person header; core's data has none
+
+    Example context (json):
+    {
+        "plan": {
+            "id": 4,
+            "userid": 3,
+            "name": "Kitchen plan",
+            "description": "<p>Cookery is important.</p>",
+            "statusname": "Active",
+            "isactive": true,
+            "canbeedited": true,
+            "iscompleteallowed": true,
+            "duedate": 1798761600,
+            "duedateformatted": "Friday, 1 January 2027, 12:00 AM"
+        },
+        "competencies": [
+            {
+                "competency": {"id": 1, "shortname": "Salads", "idnumber": "salads"},
+                "usercompetency": {
+                    "gradename": "Good",
+                    "proficiencyname": "Yes",
+                    "statusname": "Idle",
+                    "isrequestreviewallowed": true
+                }
+            }
+        ],
+        "competencycount": 2,
+        "proficientcompetencycount": 1,
+        "proficientcompetencypercentage": 50,
+        "proficientcompetencypercentageformatted": "50",
+        "dimproficientlabel": "1 out of 2 competencies are proficient",
+        "pluginbaseurl": "https://example.com/admin/tool/lp",
+        "contextid": 30
+    }
+}}
+<div data-region="plan-page" data-id="{{plan.id}}" data-userid="{{plan.userid}}" data-dim-state="{{#plan.isactive}}active{{/plan.isactive}}{{!
+    }}{{#plan.isinreview}}review{{/plan.isinreview}}{{#plan.iswaitingforreview}}review{{/plan.iswaitingforreview}}{{!
+    }}{{#plan.iscompleted}}complete{{/plan.iscompleted}}{{#plan.isdraft}}draft{{/plan.isdraft}}"{{!
+    }} data-dim-status="{{plan.statusname}}" data-dim-done="{{proficientcompetencycount}}" data-dim-total="{{competencycount}}">
+    <div class="dim-comp-planhead">
+        <h2 data-region="dim-comp-planname"{{#dimperson}} hidden{{/dimperson}}>{{{plan.name}}}</h2>
+        {{#plan.canbeedited}}
+            <a href="{{pluginbaseurl}}/editplan.php?id={{plan.id}}&amp;userid={{plan.userid}}">
+                {{#pix}}i/settings, core, {{#str}}editplan, tool_lp{{/str}}{{/pix}}
+            </a>
+        {{/plan.canbeedited}}
+    </div>
+    {{#plan.canbeedited}}
+    <div data-region="actions" class="clearfix">
+        <div class="float-start">
+            <!-- Button to add competencies to the plan -->
+            <button class="btn btn-secondary" data-action="add">{{#pix}}t/add{{/pix}} {{#str}}addcompetency, tool_lp{{/str}}</button>
+        </div>
+    </div>
+    {{/plan.canbeedited}}
+    <div data-region="plan-summary" class="mt-1">
+        {{{plan.description}}}
+        <dl>
+            <dt>{{#str}}status, tool_lp{{/str}}</dt>
+            <dd>
+                {{plan.statusname}}
+
+                {{#plan.isinreview}}
+                    - {{plan.reviewer.fullname}}
+                {{/plan.isinreview}}
+
+                {{#plan.iscompleteallowed}}
+                    (<a data-action="plan-complete" href="#">{{#str}}completeplan, tool_lp{{/str}}</a>)
+                {{/plan.iscompleteallowed}}
+                {{#plan.isreopenallowed}}
+                    (<a data-action="plan-reopen" href="#">{{#str}}reopenplan, tool_lp{{/str}}</a>)
+                {{/plan.isreopenallowed}}
+                {{#plan.isrequestreviewallowed}}
+                    (<a data-action="plan-request-review" href="#">{{#str}}requestreview, tool_lp{{/str}}</a>)
+                {{/plan.isrequestreviewallowed}}
+                {{#plan.iscancelreviewrequestallowed}}
+                    (<a data-action="plan-cancel-review-request" href="#">{{#str}}cancelreviewrequest, tool_lp{{/str}}</a>)
+                {{/plan.iscancelreviewrequestallowed}}
+                {{#plan.isstartreviewallowed}}
+                    (<a data-action="plan-start-review" href="#">{{#str}}startreview, tool_lp{{/str}}</a>)
+                {{/plan.isstartreviewallowed}}
+                {{#plan.isstopreviewallowed}}
+                    (<a data-action="plan-stop-review" href="#">{{#str}}stopreview, tool_lp{{/str}}</a>)
+                {{/plan.isstopreviewallowed}}
+                {{#plan.isapproveallowed}}
+                    (<a data-action="plan-approve" href="#">{{#str}}planapprove, tool_lp{{/str}}</a>)
+                {{/plan.isapproveallowed}}
+                {{#plan.isunapproveallowed}}
+                    (<a data-action="plan-unapprove" href="#">{{#str}}planunapprove, tool_lp{{/str}}</a>)
+                {{/plan.isunapproveallowed}}
+
+            </dd>
+            {{#plan.duedate}}
+                <dt>{{#str}}duedate, tool_lp{{/str}}</dt>
+                <dd>{{plan.duedateformatted}}</dd>
+            {{/plan.duedate}}
+            {{#plan.template}}
+                <dt>{{#str}}template, tool_lp{{/str}}</dt>
+                <dd>
+                    {{#canread}}
+                        <a href="{{pluginbaseurl}}/templatecompetencies.php?templateid={{id}}&amp;pagecontextid={{contextid}}">
+                    {{/canread}}
+                    {{{plan.template.shortname}}}{{#canread}}</a>{{/canread}}
+                    {{#plan.isunlinkallowed}}
+                        (<a data-action="plan-unlink" href="#">{{#str}}unlinkplantemplate, tool_lp{{/str}}</a>)
+                    {{/plan.isunlinkallowed}}
+                </dd>
+            {{/plan.template}}
+            {{#description}}
+                <dt>{{#str}}description{{/str}}</dt>
+                <dd>{{{plan.description}}}</dd>
+            {{/description}}
+            <dt data-region="dim-comp-planprogress"{{#dimperson}} hidden{{/dimperson}}>{{#str}}progress, tool_lp{{/str}}</dt>
+            <dd data-region="dim-comp-planprogress"{{#dimperson}} hidden{{/dimperson}}>
+            {{< tool_lp/progress_bar}}
+                {{$progresstext}}
+                    <span data-dim-label="xcompetenciesproficientoutofy" data-dim-label-component="tool_lp" data-dim-label-x="{{proficientcompetencycount}}" data-dim-label-y="{{competencycount}}">{{dimproficientlabel}}</span>
+                {{/progresstext}}
+                {{$percentage}}{{proficientcompetencypercentage}}{{/percentage}}
+                {{$percentlabel}}{{proficientcompetencypercentageformatted}}&nbsp;%{{/percentlabel}}
+            {{/tool_lp/progress_bar}}
+            </dd>
+        </dl>
+    </div>
+    {{#plan.commentarea}}
+        {{#canpostorhascomments}}
+            <div data-region="comments" class="mt-1">
+                {{>tool_lp/comment_area}}
+            </div>
+        {{/canpostorhascomments}}
+    {{/plan.commentarea}}
+    <div data-region="plan-competencies" class="mt-1">
+        <h3>{{#str}}learningplancompetencies, tool_lp{{/str}}</h3>
+        <table class="table generaltable fullwidth managecompetencies">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}shortname, tool_lp{{/str}}</th>
+                    <th scope="col">{{#str}}rating, tool_lp{{/str}}</th>
+                    <th scope="col">{{#str}}proficient, tool_lp{{/str}}</th>
+                    {{^plan.iscompleted}}
+                        <th scope="col">{{#str}}status, tool_lp{{/str}}</th>
+                        <th scope="col">{{#str}}actions, tool_lp{{/str}}</th>
+                    {{/plan.iscompleted}}
+                </tr>
+            </thead>
+            <tbody class="drag-parentnode">
+                {{#competencies}}
+                <tr class="drag-samenode" data-node="user-competency" data-id="{{competency.id}}"
+                        data-competencyid="{{competency.id}}"
+                        data-userid="{{plan.userid}}">
+                    <td>
+                        {{#plan.canbeedited}}
+                        <span class="drag-handlecontainer float-start"></span>
+                        {{/plan.canbeedited}}
+                        <a data-usercompetency="true" href="#">{{{competency.shortname}}}</a>
+                        <em>{{competency.idnumber}}</em>
+                        {{#comppath}}
+                            <br>
+                            <span class="float-start">{{#str}}path, tool_lp{{/str}}&nbsp;</span>{{> tool_lp/competency_path }}
+                        {{/comppath}}
+                    </td>
+                    {{#plan.iscompleted}}
+                        <td>{{usercompetencyplan.gradename}}</td>
+                        <td>{{usercompetencyplan.proficiencyname}}</td>
+                    {{/plan.iscompleted}}
+                    {{^plan.iscompleted}}
+                        <td>{{usercompetency.gradename}}</td>
+                        <td>{{usercompetency.proficiencyname}}</td>
+                        <td>{{usercompetency.statusname}}</td>
+                    {{/plan.iscompleted}}
+                    {{^plan.iscompleted}}
+                        <td>
+                            <ul title="{{#str}}edit{{/str}}" class="user-competency-actions">
+                                <li>
+                                    <a href="#">{{#str}}edit{{/str}}</a><b class="caret"></b>
+                                    <ul class="dropdown dropdown-menu">
+                                        {{#usercompetency.isrequestreviewallowed}}
+                                            <li class="dropdown-item">
+                                                <a href="#" data-action="request-review">{{#pix}}t/edit, core{{/pix}} {{#str}}requestreview, tool_lp{{/str}}</a>
+                                            </li>
+                                        {{/usercompetency.isrequestreviewallowed}}
+                                        {{#usercompetency.iscancelreviewrequestallowed}}
+                                            <li class="dropdown-item">
+                                                <a href="#" data-action="cancel-review-request">{{#pix}}t/edit, core{{/pix}} {{#str}}cancelreviewrequest, tool_lp{{/str}}</a>
+                                            </li>
+                                        {{/usercompetency.iscancelreviewrequestallowed}}
+                                        {{#plan.canbeedited}}
+                                            <li class="dropdown-item">
+                                                <a href="#" data-action="delete-competency-link" data-id="{{competency.id}}">{{#pix}}t/delete, core{{/pix}} {{#str}}delete{{/str}}</a>
+                                            </li>
+                                        {{/plan.canbeedited}}
+                                        <li class="dropdown-item">
+                                            <a href="#" data-action="find-courses-link" data-id="{{competency.id}}">{{#pix}}t/preview, core{{/pix}} {{#str}}findcourses, tool_lp{{/str}}</a>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </td>
+                    {{/plan.iscompleted}}
+                </tr>
+                {{/competencies}}
+            </tbody>
+        </table>
+        {{^competencies}}
+            <p class="alert alert-info">
+                {{#str}}nocompetenciesinlearningplan, tool_lp{{/str}}
+            </p>
+        {{/competencies}}
+    </div>
+</div>
+{{#js}}
+require(['theme_dimensions/labels'], function(Labels) {
+    Labels.init();
+});
+require(['tool_lp/competencies', 'tool_lp/planactions', 'tool_lp/user_competency_workflow',
+        'tool_lp/user_competency_plan_popup'], function(Mod, ActionsMod, UserCompWorkflow, Popup) {
+    var planActions = new ActionsMod('plan');
+
+    (new Mod({{plan.id}}, 'plan', {{contextid}}));
+    (new Popup('[data-region=plan-page]', '[data-usercompetency=true]', {{plan.id}}));
+    planActions.registerEvents();
+
+    var ucw = new UserCompWorkflow();
+    ucw.enhanceMenubar('.user-competency-actions');
+    ucw.on('status-changed', planActions.refresh.bind(planActions, '[data-region="plan-summary"]'));
+    ucw.on('error-occured', planActions.refresh.bind(planActions, '[data-region="plan-summary"]'));
+});
+{{/js}}

@@ -84,6 +84,7 @@ final class competency_templates_test extends \advanced_testcase {
             'tool_lp/template_statistics' => 'admin/tool/lp/templates/template_statistics.mustache',
             'tool_lp/competency_grader' => 'admin/tool/lp/templates/competency_grader.mustache',
             'tool_lp/user_competency_summary' => 'admin/tool/lp/templates/user_competency_summary.mustache',
+            'tool_lp/plan_page' => 'admin/tool/lp/templates/plan_page.mustache',
             'tool_lp/plans_page' => 'admin/tool/lp/templates/plans_page.mustache',
             'tool_lp/course_competencies_page' => 'admin/tool/lp/templates/course_competencies_page.mustache',
             'tool_lp/user_competency_summary_in_course' =>
@@ -248,6 +249,31 @@ final class competency_templates_test extends \advanced_testcase {
                     "//dt[contains(., 'Proficient')]/following-sibling::dd[1][contains(., 'Yes')]",
                     "//dt[contains(., 'Rating')]/following-sibling::dd[1][contains(., 'Competent')]",
                     "//dl[@data-region='evidence-listing']//*[@data-region='evidence'][@data-id='1']",
+                ],
+            ],
+            'tool_lp/plan_page' => [
+                ['data-region="plan-page"', 'data-id="{{plan.id}}"', 'data-userid="{{plan.userid}}"', '{{{plan.name}}}',
+                    '{{pluginbaseurl}}/editplan.php?id={{plan.id}}&amp;userid={{plan.userid}}', 'data-region="actions"',
+                    'data-action="add"', 'data-region="plan-summary"', 'data-action="plan-complete"',
+                    'data-action="plan-reopen"', 'data-action="plan-request-review"',
+                    'data-action="plan-cancel-review-request"', 'data-action="plan-start-review"',
+                    'data-action="plan-stop-review"', 'data-action="plan-approve"', 'data-action="plan-unapprove"',
+                    'data-action="plan-unlink"', '{{< tool_lp/progress_bar}}', '{{>tool_lp/comment_area}}',
+                    'class="drag-parentnode"', 'class="drag-samenode"', 'drag-handlecontainer', 'data-node="user-competency"',
+                    'data-competencyid="{{competency.id}}"', 'data-usercompetency="true"', 'class="user-competency-actions"',
+                    'data-action="request-review"', 'data-action="cancel-review-request"',
+                    'data-action="delete-competency-link"', 'data-action="find-courses-link"',
+                    "'[data-region=plan-page]', '[data-usercompetency=true]'", "enhanceMenubar('.user-competency-actions')"],
+                [
+                    "//div[@data-region='plan-page'][@data-id='4'][@data-userid='3'][@data-dim-state='active']" .
+                        "[@data-dim-status='Active'][@data-dim-done='1'][@data-dim-total='2']",
+                    "//div[contains(@class, 'dim-comp-planhead')]/h2[@data-region='dim-comp-planname'][not(@hidden)]" .
+                        "[normalize-space(.)='Kitchen plan']",
+                    "//div[contains(@class, 'dim-comp-planhead')]/a[contains(@href, '/editplan.php?id=4&userid=3')]",
+                    "//*[@data-region='plan-summary']//a[@data-action='plan-complete']",
+                    "//tr[@data-node='user-competency'][@data-competencyid='1'][@data-userid='3']" .
+                        "//a[@data-usercompetency='true']",
+                    "//ul[@class='user-competency-actions']//a[@data-action='request-review']",
                 ],
             ],
             'tool_lp/plans_page' => [

@@ -930,6 +930,34 @@ final class class_report_services_test extends \advanced_testcase {
     }
 
     /**
+     * On the page of a competency the picker's links stay on it, under the same group; without one they are the breakdown's,
+     * and a negative one is none.
+     *
+     * @return void
+     */
+    public function test_the_pickers_links_stay_on_the_competency(): void {
+        $this->class_of_three(SEPARATEGROUPS);
+        [$a] = $this->two_groups();
+        $this->as_user($this->teacher);
+        $args = ['courseid' => $this->course->id, 'groupid' => (int) $a->id];
+        $competencyid = (int) $this->second->get('id');
+
+        $url = new \moodle_url($this->answer(self::LEARNERS, $args + ['competencyid' => $competencyid])['learners'][0]['url']);
+        $this->assertStringEndsWith('/admin/tool/lp/user_competency_in_course.php', $url->out_omit_querystring());
+        $this->assertSame([
+            'courseid' => (string) $this->course->id,
+            'competencyid' => (string) $competencyid,
+            'userid' => (string) $this->learners['zelda']->id,
+            'group' => (string) $a->id,
+        ], $url->params());
+
+        foreach ([[], ['competencyid' => -1]] as $none) {
+            $url = new \moodle_url($this->answer(self::LEARNERS, $args + $none)['learners'][0]['url']);
+            $this->assertStringEndsWith('/report/competency/index.php', $url->out_omit_querystring());
+        }
+    }
+
+    /**
      * The picker searches the full name and names at most its limit, saying how many there are; an identity field is named
      * to a reader who may see it and to no other; a search over the cap and a negative group are refused.
      *

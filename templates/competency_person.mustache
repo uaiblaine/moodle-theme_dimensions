@@ -1,0 +1,184 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template theme_dimensions/competency_person
+
+    The person header of a competency page about one learner (theme_dimensions\output\person_header): the Design
+    System's person-header.md, full form. It stands for core/context_header on those pages.
+
+    The root is a div, not the header element of the Design System's markup: on the pages of a person core prints it
+    inside its own page header, which may hold no other. The picture is hidden from a screen reader, since the name is
+    beside it. Every name is plain and printed with a double stash.
+
+    The fact is one of two: a progress or a due date. Each is in the page, hidden, where it has nothing to say yet but
+    may have while the reader acts on the page; theme_dimensions/personheader keeps it, the plan's label and what core
+    draws again under the header in line.
+
+    The message and contact buttons follow the name they act on. They are core's own links, with the attributes core_message's scripts bind, and core's
+    span for their words, which the stylesheet keeps for a screen reader.
+
+    The picker is a React mount (js/esm/src/classreport/PersonPicker.tsx, in the class report's own scope,
+    dim-comp-rview); its props are JSON the server encoded for a single-quoted attribute and name nobody.
+
+    Context variables required for this template:
+    * nameid - the heading's id
+    * incourse - whether the page's own title is the course's: the name is a second heading then
+    * name - the learner's name
+    * picture - core's user picture, HTML
+    * plan - the plan's name, state (the label's tone) and status, or false
+    * identity - the identity fields the reader may see, or empty
+    * progress - hidden, done, total, percent, complete, count, words, percentlabel, and the two patterns the script
+      writes the count and the percentage with; or false
+    * due - hidden, date, name and plans (JSON: the dates that may come next); or false
+    * hasbuttons, buttons - core's buttons: url, title, formattedimage, attributes
+    * hasneighbours, previous, next - each name, url and label, or false
+    * picker - the picker's props, JSON, or empty
+
+    Example context (json):
+    {
+        "nameid": "dim-comp-person-name",
+        "incourse": true,
+        "name": "Alex Morgan",
+        "picture": "<span class=\"userinitials size-160\">AM</span>",
+        "plan": {"name": "Teaching Excellence Pathway", "state": "active", "status": "Active"},
+        "identity": "alex@example.com",
+        "progress": {
+            "hidden": false,
+            "done": 4,
+            "total": 5,
+            "percent": 80,
+            "complete": false,
+            "count": "4 of 5",
+            "words": "proficient",
+            "percentlabel": "80%",
+            "countpattern": "{$a->part} of {$a->whole}",
+            "percentpattern": "{$a}%"
+        },
+        "due": {
+            "hidden": false,
+            "date": "15 January 2027",
+            "name": "Staff wellbeing essentials",
+            "plans": "[]"
+        },
+        "hasbuttons": true,
+        "buttons": [
+            {
+                "url": "https://example.com/message/index.php?id=3",
+                "title": "Message",
+                "formattedimage": "t/message",
+                "attributes": [
+                    {"name": "id", "value": "message-user-button"},
+                    {"name": "role", "value": "button"},
+                    {"name": "class", "value": "btn"}
+                ]
+            }
+        ],
+        "hasneighbours": true,
+        "previous": {
+            "name": "Ana Souza",
+            "url": "https://example.com/report/competency/index.php?id=2&user=4",
+            "label": "Previous learner: Ana Souza"
+        },
+        "next": {
+            "name": "Bruno Lima",
+            "url": "https://example.com/report/competency/index.php?id=2&user=5",
+            "label": "Next learner: Bruno Lima"
+        },
+        "picker": "{\"courseid\": 2, \"userid\": 3}"
+    }
+}}
+<div class="dim-comp-person" data-region="dim-comp-person">
+    <span class="dim-comp-person__picture" aria-hidden="true">{{{picture}}}</span>
+    <div class="dim-comp-person__who">
+        <div class="dim-comp-person__title">
+            {{#incourse}}
+            <h2 class="dim-comp-person__name" id="{{nameid}}">{{name}}</h2>
+            {{/incourse}}
+            {{^incourse}}
+            <h1 class="dim-comp-person__name" id="{{nameid}}">{{name}}</h1>
+            {{/incourse}}
+            {{#picker}}
+            <div class="dim-comp-person__picker dim-comp-rview">
+                {{#react}}
+                {
+                    "component": "@moodle/lms/theme_dimensions/classreport/PersonPicker",
+                    "props": {{{picker}}}
+                }
+                {{/react}}
+            </div>
+            {{/picker}}
+            {{#hasbuttons}}
+            <div class="dim-comp-person__buttons">
+                {{#buttons}}
+                <a href="{{url}}"{{#attributes}} {{name}}="{{value}}"{{/attributes}}>
+                    {{#pix}}{{formattedimage}}{{/pix}}
+                    <span class="header-button-title">{{title}}</span>
+                </a>
+                {{/buttons}}
+            </div>
+            {{/hasbuttons}}
+        </div>
+        {{#plan}}
+        <div class="dim-comp-person__context">
+            <span>{{name}}</span>
+            <span class="dim-comp-pill dim-comp-person__status" data-region="dim-comp-person-status" data-state="{{state}}">{{status}}</span>
+        </div>
+        {{/plan}}
+        {{#identity}}
+        <div class="dim-comp-person__context dim-comp-person__context--identity">{{identity}}</div>
+        {{/identity}}
+    </div>
+    {{#progress}}
+    <div class="dim-comp-person__fact" data-region="dim-comp-person-progress" data-done="{{done}}" data-total="{{total}}"
+         data-count="{{countpattern}}" data-percent="{{percentpattern}}"{{#hidden}} hidden{{/hidden}}>
+        <div class="dim-comp-person__figures">
+            <span id="{{nameid}}-progress"><strong data-region="dim-comp-person-count">{{count}}</strong> {{words}}</span>
+            <span class="dim-comp-person__percent" data-region="dim-comp-person-percent" aria-hidden="true">{{percentlabel}}</span>
+        </div>
+        <div class="dim-comp-person__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{percent}}"
+             aria-labelledby="{{nameid}}-progress">
+            <span class="dim-comp-person__fill{{#complete}} dim-comp-person__fill--complete{{/complete}}" style="width: {{percent}}%"></span>
+        </div>
+    </div>
+    {{/progress}}
+    {{#due}}
+    <div class="dim-comp-person__fact dim-comp-person__fact--due" data-region="dim-comp-person-due" data-plans="{{plans}}"{{#hidden}} hidden{{/hidden}}>
+        <span>{{#str}}competency_person_nextdue, theme_dimensions{{/str}}</span>
+        <strong data-region="dim-comp-person-date">{{date}}</strong>
+        <span data-region="dim-comp-person-plan">{{name}}</span>
+    </div>
+    {{/due}}
+    {{#hasneighbours}}
+    <nav class="dim-comp-person__neighbours" aria-label="{{#str}}competency_person_others, theme_dimensions{{/str}}">
+        {{#previous}}
+        <a class="dim-comp-person__neighbour" href="{{url}}" aria-label="{{label}}">
+            <i class="fa fa-chevron-left dim-comp-person__chevron" aria-hidden="true"></i><span>{{name}}</span>
+        </a>
+        {{/previous}}
+        {{#next}}
+        <a class="dim-comp-person__neighbour dim-comp-person__neighbour--next" href="{{url}}" aria-label="{{label}}">
+            <span>{{name}}</span><i class="fa fa-chevron-right dim-comp-person__chevron" aria-hidden="true"></i>
+        </a>
+        {{/next}}
+    </nav>
+    {{/hasneighbours}}
+</div>
+{{#js}}
+require(['theme_dimensions/personheader'], function(Header) {
+    Header.init();
+});
+{{/js}}

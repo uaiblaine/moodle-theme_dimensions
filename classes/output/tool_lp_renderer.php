@@ -29,12 +29,17 @@ use core_competency\plan;
 use core_competency\user_evidence;
 use theme_dimensions\local\competency\coursecompetencies;
 use theme_dimensions\local\competency\evidencelist;
+use theme_dimensions\local\competency\personpage;
 use theme_dimensions\local\competency\plancards;
 use theme_dimensions\local\plaintext;
 use tool_lp\output\course_competencies_page;
+use tool_lp\output\plan_page;
 use tool_lp\output\plans_page;
 use tool_lp\output\template_competencies_page;
+use tool_lp\output\user_competency_course_navigation;
+use tool_lp\output\user_competency_summary;
 use tool_lp\output\user_competency_summary_in_course;
+use tool_lp\output\user_competency_summary_in_plan;
 use tool_lp\output\user_evidence_list_page;
 
 /**
@@ -42,18 +47,23 @@ use tool_lp\output\user_evidence_list_page;
  * competencies page, the band's two counts to the first paint of a learner's competency in a course and the dates to
  * the first paint of the evidence page, and passes every other call through.
  *
- * The class name is derived by the renderer factory for `$PAGE->get_renderer('tool_lp')` (theme_overridden_renderer_factory:
- * `theme_<name>\output\<component>_renderer`); neither Boost nor Boost Union has one. Four methods are overridden:
+ * The class name is derived by the renderer factory for `$PAGE->get_renderer('tool_lp')`
+ * (theme_overridden_renderer_factory: `theme_<name>\output\<component>_renderer`); neither Boost nor Boost Union has one.
  * render_plans_page() renders core's own export, decorated by {@see plancards::decorate()}, through the theme's copy of
  * tool_lp/plans_page. The template renders from core's context alone as well, which is what core's tool_lp/planactions
- * gives it after each row action; amd/src/plancards.js then puts the cards back. render_course_competencies_page()
- * does the same for the course competencies page with {@see coursecompetencies::decorate()}, the copy of
- * tool_lp/course_competencies_page and amd/src/coursecompetencies.js. render_user_competency_summary_in_course()
- * adds dimband to core's export; the template's own JavaScript counts the rows again after core's re-render.
+ * gives it after each row action; amd/src/plancards.js then puts the cards back. render_course_competencies_page() does the
+ * same for the course competencies page with {@see coursecompetencies::decorate()}, the copy of
+ * tool_lp/course_competencies_page and amd/src/coursecompetencies.js. render_user_competency_summary_in_course() adds
+ * dimband to core's export; the template's own JavaScript counts the rows again after core's re-render.
  * render_user_evidence_list_page() dates core's evidence with {@see evidencelist::decorate()} through
- * tool_lp/user_evidence_list_page, which also renders from core's context alone (core's tool_lp/user_evidence_actions
- * gives it after each action); amd/src/competencyevidence.js then adds the platform's records.
+ * tool_lp/user_evidence_list_page, which also renders from core's context alone (core's tool_lp/user_evidence_actions gives
+ * it after each action); amd/src/competencyevidence.js then adds the platform's records.
  * render_template_competencies_page() adds the statistics' sentences alone.
+ *
+ * Where the page has the person header ({@see personpage}), what it says is not said again: heading() and
+ * render_plan_page() leave the plan's name out, and render_user_competency_course_navigation() the learners; the title of
+ * the competency a page is about is its second heading (render_user_competency_summary() and its plan twin). Core's
+ * re-renders on the client know nothing of the header; amd/src/personheader.js brings them in line.
  *
  * Every sentence the copies print from a value (a plan's or a piece of evidence's name in its menu's label, the
  * statistics' counts) is built here from the plain value and printed escaped once ({@see label_plans()},
@@ -66,6 +76,88 @@ use tool_lp\output\user_evidence_list_page;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class tool_lp_renderer extends \tool_lp\output\renderer {
+    /**
+     * A heading of the page; the plan's name over a competency of it is left out where the person header says it.
+     *
+     * user_competency_in_plan.php prints the page's title, which is the plan's name, right under the header.
+     *
+     * @param string $text The heading's text.
+     * @param int $level The heading's level, 1 to 6.
+     * @param string|null $classes The heading's classes.
+     * @param string|null $id The heading's id.
+     * @return string HTML.
+     */
+    public function heading($text, $level = 2, $classes = null, $id = null) {
+        if ((int) $level === 2 && personpage::current($this->page)?->says_heading((string) $text)) {
+            return '';
+        }
+
+        return $this->output->heading($text, $level, $classes, $id);
+    }
+
+    /**
+     * One learning plan: core's data, with its name left to the person header where there is one and the progress'
+     * sentence built from its numbers.
+     *
+     * @param plan_page $page The page.
+     * @return string The page's HTML.
+     */
+    public function render_plan_page(plan_page $page) {
+        $data = $page->export_for_template($this);
+        $data->dimperson = personpage::current($this->page) !== null;
+        $data->dimproficientlabel = get_string('xcompetenciesproficientoutofy', 'tool_lp', (object) [
+            'x' => (int) $data->proficientcompetencycount,
+            'y' => (int) $data->competencycount,
+        ]);
+
+        return parent::render_from_template('tool_lp/plan_page', $data);
+    }
+
+    /**
+     * One competency of a learner: core's data, its title the page's second heading under the person header.
+     *
+     * @param user_competency_summary $page The page.
+     * @return string The page's HTML.
+     */
+    public function render_user_competency_summary(user_competency_summary $page) {
+        $data = $page->export_for_template($this);
+        $data->dimperson = personpage::current($this->page) !== null;
+
+        return parent::render_from_template('tool_lp/user_competency_summary', $data);
+    }
+
+    /**
+     * One competency of a learning plan: as {@see render_user_competency_summary()}.
+     *
+     * @param user_competency_summary_in_plan $page The page.
+     * @return string The page's HTML.
+     */
+    public function render_user_competency_summary_in_plan(user_competency_summary_in_plan $page) {
+        $data = $page->export_for_template($this);
+        $data->dimperson = personpage::current($this->page) !== null;
+
+        return parent::render_from_template('tool_lp/user_competency_summary_in_plan', $data);
+    }
+
+    /**
+     * Core's navigation of a learner's competency in a course, without the learners where the person header has them.
+     *
+     * @param user_competency_course_navigation $nav Core's renderable.
+     * @return string HTML.
+     */
+    public function render_user_competency_course_navigation(user_competency_course_navigation $nav) {
+        $person = personpage::current($this->page);
+        if ($person === null || !$person->class) {
+            return parent::render_user_competency_course_navigation($nav);
+        }
+        $data = clone $person->navigation($this);
+        $data->users = [];
+        $data->hasusers = false;
+        $data->dimperson = true;
+
+        return parent::render_from_template('tool_lp/user_competency_course_navigation', $data);
+    }
+
     /**
      * The learning plans page: core's data, the theme's cards on top.
      *

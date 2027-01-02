@@ -35,7 +35,7 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {useRef} from 'react';
+import {useEffect, useRef} from 'react';
 import type {KeyboardEvent, PointerEvent, ReactElement, ReactNode, UIEvent} from 'react';
 import {widthOf} from './sizing';
 import {fill} from './str';
@@ -91,6 +91,23 @@ export const Grid = <R extends RowBase>({labels, columns, lead, rows, widths, si
     const drag = useRef<{key: string, x: number, width: number, now: number} | null>(null);
 
     const total = columns.reduce((sum, column) => sum + widthOf(sizing, widths, column.key), 0);
+
+    // The words under the grid that say it scrolls sideways (Rows.tsx) are for a table wider than its frame.
+    useEffect(() => {
+        const shown = frame.current;
+        const drawn = table.current;
+        if (!shown || !drawn || typeof ResizeObserver === 'undefined') {
+            return undefined;
+        }
+        const observer = new ResizeObserver(() => {
+            // The table's own width: the last column's handle reaches past it, and would count in the frame's scroll width.
+            shown.classList.toggle('is-wide', drawn.offsetWidth > shown.clientWidth);
+        });
+        observer.observe(shown);
+        observer.observe(drawn);
+
+        return () => observer.disconnect();
+    }, []);
 
     /**
      * The shadow on the lead column's edge, once the frame has scrolled sideways.

@@ -60,6 +60,12 @@ final class class_report_learners extends external_api {
                 0
             ),
             'search' => new external_value(PARAM_TEXT, 'Part of the learner\'s name, two characters or more', VALUE_DEFAULT, ''),
+            'competencyid' => new external_value(
+                PARAM_INT,
+                'A competency the links stay on, 0 for the learner\'s breakdown',
+                VALUE_DEFAULT,
+                0
+            ),
         ]);
     }
 
@@ -70,17 +76,26 @@ final class class_report_learners extends external_api {
      * @param int $moduleid An activity, or 0.
      * @param int $groupid A group, 0 for every group the reader may read; negative is refused.
      * @param string $search Part of a name.
+     * @param int $competencyid A competency the links stay on, or 0. It is written in the links and nothing else: core's
+     *     page asks whether it is the course's.
      * @return array See execute_returns().
      * @throws \invalid_parameter_exception For a search longer than the cap and for a negative group, before anything is read.
      * @throws \core_reportbuilder\exception\report_access_exception When the reader may not read the class report.
      * @throws \moodle_exception For a guest, and with competencies disabled.
      */
-    public static function execute(int $courseid, int $moduleid = 0, int $groupid = 0, string $search = ''): array {
+    public static function execute(
+        int $courseid,
+        int $moduleid = 0,
+        int $groupid = 0,
+        string $search = '',
+        int $competencyid = 0
+    ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'courseid' => $courseid,
             'moduleid' => $moduleid,
             'groupid' => $groupid,
             'search' => $search,
+            'competencyid' => $competencyid,
         ]);
         // The showcase's cap, in bytes, before the search is cleaned and cut to its first hundred characters.
         if (strlen($params['search']) > get_public_category_rows::MAX_QUERY_BYTES) {
@@ -93,7 +108,13 @@ final class class_report_learners extends external_api {
         }
         $context = classreportengine::locate($params['courseid']);
 
-        return classreport::find_learners($context, max(0, $params['moduleid']), $params['groupid'], $params['search']);
+        return classreport::find_learners(
+            $context,
+            max(0, $params['moduleid']),
+            $params['groupid'],
+            $params['search'],
+            max(0, $params['competencyid'])
+        );
     }
 
     /**
@@ -108,7 +129,7 @@ final class class_report_learners extends external_api {
                 'id' => new external_value(PARAM_INT, 'The learner'),
                 'name' => new external_value(PARAM_RAW, 'The full name, plain'),
                 'identity' => new external_value(PARAM_RAW, 'The identity fields the reader may see, plain, or empty'),
-                'url' => new external_value(PARAM_URL, 'The learner\'s breakdown'),
+                'url' => new external_value(PARAM_URL, 'The learner\'s breakdown, or their page of the competency asked for'),
             ]), 'The first of them by name'),
         ]);
     }

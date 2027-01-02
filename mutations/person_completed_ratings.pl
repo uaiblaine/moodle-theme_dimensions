@@ -1,0 +1,2 @@
+# A completed plan counts today's ratings, not those it was completed with.
+s/\$competencies = api::list_plan_competencies\(\$this->plan\);/\$competencies = array_map(fn(\$row) => (object) ['usercompetency' => \\core_competency\\user_competency::get_record(['userid' => \$this->user->id, 'competencyid' => \$row->competency->get('id')]) ?: \\core_competency\\user_competency::create_relation(\$this->user->id, \$row->competency->get('id'))], api::list_plan_competencies(\$this->plan));/;

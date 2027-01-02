@@ -126,7 +126,7 @@ final class report_competency_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * With `user`, the report is core's breakdown through the theme's copy, and the learner's heading is core's.
+     * With `user`, the report is core's breakdown through the theme's copy, and a heading that is no person's is core's.
      *
      * @return void
      */
@@ -216,7 +216,8 @@ final class report_competency_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * On a breakdown the navigation offers "All learners" without choosing it.
+     * On a breakdown without the person header, which these pages have no page type for, core's navigation offers "All
+     * learners" without choosing it. With the header: {@see person_header_test}.
      *
      * @return void
      */
@@ -263,8 +264,8 @@ final class report_competency_renderer_test extends \advanced_testcase {
     }
 
     /**
-     * On a named learner's page the navigation is core's, with core's rule: the same viewer in no group keeps core's
-     * list (the control that the limit belongs to class mode).
+     * On a named learner's page without the person header the navigation is core's, with core's rule: the same viewer in no
+     * group keeps core's list (the control that the limit belongs to class mode).
      *
      * @return void
      */
